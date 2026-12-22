@@ -561,6 +561,13 @@ func Register(router chi.Router, o Options) error {
 		return err
 	}
 
+	noticeStore, err := registerNotices(router, o, cookies, gateway, roles, allowance)
+	if err != nil {
+		return err
+	}
+	// B-BR-EMP-845: the author reads that a record was returned or rejected.
+	decisions := reviewpg.DecisionNotices{Notices: noticeStore}
+
 	// EMP-TRIP-004 (EDR-222): the reviewer read and decision on a stored
 	// trip, structural grants through the trip's stored snapshot.
 	tripStructure := &orgpg.ResourceStructure{Kind: orgpg.TripStructure, Pool: o.Pool}
@@ -569,7 +576,7 @@ func Register(router chi.Router, o Options) error {
 	// EMP-TRIP-015 (EDR-236/237): the same authority proves amendments and the
 	// meter store supersedes an approved amendment's readings.
 	tripReviewAuthority := &orgpg.TripReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: tripStructure}
-	tripReviews := &trippg.ReviewStore{Pool: o.Pool, Authority: tripReviewAuthority, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Amenders: tripReviewAuthority, Readings: meters}
+	tripReviews := &trippg.ReviewStore{Pool: o.Pool, Authority: tripReviewAuthority, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Amenders: tripReviewAuthority, Readings: meters, Notices: decisions}
 	tripReviewAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: tripweb.ReviewRecords{}, Structure: tripStructure, Now: time.Now}
 	if err := tripweb.RegisterReview(router, tripapp.ReviewService{Enabled: true, Repository: tripReviews, NewID: jobs.NewUUIDv4}, cookies, gateway, tripReviewAuthorization); err != nil {
 		return err
@@ -643,7 +650,7 @@ func Register(router chi.Router, o Options) error {
 	budgetExceptions := budgetpg.Exceptions{Pool: o.Pool, Authority: budgetAuthority}
 	expenseStructure := &orgpg.ResourceStructure{Kind: orgpg.ExpenseReviewStructure, Pool: o.Pool}
 	costLinks := trippg.CostLinks{Store: &trippg.Store{}}
-	expenseReviews := expensepg.ReviewStore{Pool: o.Pool, Budgets: budgetExceptions, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{},
+	expenseReviews := expensepg.ReviewStore{Pool: o.Pool, Notices: decisions, Budgets: budgetExceptions, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{},
 		Authority: orgpg.ExpenseReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: expenseStructure}}
 	expenseAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: expenseStructure, Now: time.Now}
 	if err := expenseweb.RegisterReview(router, expenseReviews, cookies, gateway, expenseAuthorization); err != nil {
@@ -659,7 +666,7 @@ func Register(router chi.Router, o Options) error {
 	}
 	fuelingStructure := &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: o.Pool}
 	fuelingAuthority := orgpg.FuelingReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: fuelingStructure}
-	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Budgets: budgetExceptions, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{}, Authority: fuelingAuthority}
+	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Notices: decisions, Budgets: budgetExceptions, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{}, Authority: fuelingAuthority}
 	fuelingAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: fuelingStructure, Now: time.Now}
 	if err := fuelweb.RegisterReview(router, fuelingReviews, cookies, gateway, fuelingAuthorization); err != nil {
 		return err
@@ -743,10 +750,6 @@ func Register(router chi.Router, o Options) error {
 		return err
 	}
 
-	noticeStore, err := registerNotices(router, o, cookies, gateway, roles, allowance)
-	if err != nil {
-		return err
-	}
 	// B-BR-EMP-720..728: temporary delegation of an own role.
 	delegationStore := &accesspg.DelegationStore{Pool: o.Pool, Audit: auditStore, Notices: noticeStore, Authority: &orgpg.DelegationAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Settings: settings}}
 	delegationAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: accessweb.DelegationRecords{}, Now: time.Now}
@@ -800,7 +803,7 @@ func Register(router chi.Router, o Options) error {
 // registerNotices mounts the four own-inbox routes (EMP-NOTIF-001). Their
 // writes use a dedicated route-class admission, not a catalog permission.
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
-	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind())
+	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), expensepg.AdvanceNoticeKind(), accesspg.DelegationNoticeKind(), reviewpg.DecisionNoticeKind())
 	if o.BillingEnabled {
 		definitions = append(definitions, datapg.WatchNoticeKind())
 	}

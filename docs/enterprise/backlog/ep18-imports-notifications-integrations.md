@@ -58,22 +58,6 @@ Organization import and notification paths remain scoped. External integrations 
 - **Risks and assumptions:** The [integration design](../modules/imports-notifications-integrations.md) records the module boundary. Existing manual paths and separate provider, legal and activation approvals apply.
 - **Done when:** The stated result and denials pass the listed validation profiles.
 
-### EMP-NOTIF-004 — App and panel notification centres
-- **Meta:** module NOTIF · phase F3 · cut - · priority P1 · type WEB · size M · state TODO
-- **Objective:** Show scoped app and company-panel notification centres.
-- **Rules and use cases:** REQ-17.2, BR-AUTH-012, BR-AUTH-013, BR-PRIV-016
-- **Depends on:** EMP-NOTIF-001, EMP-PLAT-008, EMP-IDN-018
-- **Read first:** traceability, [architecture](../architecture.md), [privacy](../privacy-security.md) and [offline sync](../offline-sync.md)
-- **Scope:** in: accessible notices, history and permission-aware deep links · out: cross-context notification views
-- **Areas:** existing: scoped storage, jobs, imports and private export conventions · proposed: dedicated organization capabilities and reviewed adapters
-- **Steps:** Pin the stated acceptance and denial cases before changing the owning entry point. Verify the affected consumers.
-- **Deliverable:** Context and read state remain explicit, and opening a link still requires current authorization.
-- **Acceptance:** Context and read state remain explicit, and opening a link still requires current authorization.
-- **Negative cases:** Wrong organization after switch, a revoked link opens content or private payload appears on lock screen.
-- **Validation:** V-APP, V-WEB, V-AUTHZ, V-ISO, V-PRIV · migration: rehearse additive upgrade and recovery if persistent state changes · rollback: close the new entry and preserve accepted evidence
-- **Risks and assumptions:** The [integration design](../modules/imports-notifications-integrations.md) records the module boundary. Existing manual paths and separate provider, legal and activation approvals apply.
-- **Done when:** The stated result and denials pass the listed validation profiles.
-
 ### EMP-INTEG-001 — Integration registry: connections, secrets and health
 - **Meta:** module INTEG · phase F8 · cut - · priority P1 · type DB · size M · state TODO
 - **Objective:** Register scoped integration connections and bounded health state.

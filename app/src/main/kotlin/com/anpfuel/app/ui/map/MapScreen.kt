@@ -169,7 +169,8 @@ fun MapScreen(
     var showRoute by rememberSaveable { mutableStateOf(false) }
     var routeOnMap by rememberSaveable { mutableStateOf(false) }
     var requestOrigin by rememberSaveable { mutableStateOf(false) }
-    var destinationQuery by remember { mutableStateOf("") }
+    // Kept with showRoute: a recreated screen would reopen the sheet without its destination.
+    var destinationQuery by rememberSaveable { mutableStateOf("") }
     var searchText by rememberSaveable { mutableStateOf("") }
     var pendingStart by remember { mutableStateOf<NativeRouteRequest?>(null) }
     var showFilters by remember { mutableStateOf(false) }

@@ -28,6 +28,7 @@
     <string name="road_route_title">途经收费站</string>
     <string name="road_route_button">收费站（%1$d）：%2$s</string>
     <string name="road_route_none">此路线上没有已知的收费站。</string>
+    <string name="road_route_button_none">路线无收费站</string>
     <string name="road_route_no_catalog">此设备上还没有收费站列表。请联网后重试。</string>
     <string name="road_total">通行费合计：%1$s</string>
     <string name="road_total_unknown">价格未公布，未计入合计：%1$d</string>

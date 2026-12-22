@@ -75,6 +75,10 @@ interface ServerStationCacheDao {
     @Query("SELECT * FROM server_station_cache WHERE station_id = :stationId AND scope_key LIKE :namespace || '%' ORDER BY saved_at_millis DESC LIMIT 1")
     suspend fun findByIdInNamespace(stationId: String, namespace: String): ServerStationCacheEntity?
 
+    /** Every stored copy of one CNPJ, newest first: page rows of any scope and single details. */
+    @Query("SELECT * FROM server_station_cache WHERE cnpj_normalized = :cnpj AND scope_key LIKE :namespace || '%' ORDER BY saved_at_millis DESC")
+    suspend fun findByCnpj(cnpj: String, namespace: String): List<ServerStationCacheEntity>
+
     @Query("SELECT `key` FROM server_catalog_meta ORDER BY saved_at_millis ASC, `key` ASC")
     suspend fun scopesOldestFirst(): List<String>
 

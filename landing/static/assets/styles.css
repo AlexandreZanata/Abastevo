@@ -1112,9 +1112,15 @@ a.store-pill {
 .landing-home .nav-button:hover { background: #262626; }
 .landing-home .nav-button span, .landing-home .nav-button span::before, .landing-home .nav-button span::after { width: 18px; background: #ffffff; }
 .landing-home .nav-toggle .site-nav { position: fixed; top: 64px; left: 0; right: 0; bottom: 0; width: auto; margin: 0; padding: 1rem clamp(1rem, 4vw, 4rem) 2rem; overflow-y: auto; border: 0; border-radius: 0; box-shadow: none; background: #000000; }
-.landing-home .nav-toggle .site-nav a { min-height: 64px; padding: 0; border-bottom: 1px solid #262626; border-radius: 0; background: transparent; color: #ffffff; font-family: var(--display); font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; }
+.landing-home .nav-toggle .site-nav a { min-height: 52px; padding: 0; border-bottom: 1px solid #262626; border-radius: 0; background: transparent; color: #ffffff; font-family: var(--display); font-size: 1.0625rem; font-weight: 600; line-height: 1.25; text-decoration: none; }
 .landing-home .nav-toggle .site-nav a:hover, .landing-home .nav-toggle .site-nav a.active { background: transparent; color: #63e7b3; }
-@media (min-width: 76rem) {
+/* B-BR-SEO-66: the GitHub action is its mark; the links need the room. */
+.landing-home .topbar-link { justify-content: center; width: 44px; min-height: 44px; padding: 0; }
+.landing-home .topbar-link .hide-sm { display: none; }
+.landing-home .topnav a:has(small) { flex-direction: column; justify-content: center; gap: 0; line-height: 1.15; }
+.landing-home .topnav small { color: #bbbbbb; font-size: 0.6875rem; font-weight: 500; }
+.landing-home .nav-toggle[open] .site-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: 1rem; }
+@media (min-width: 64rem) {
   .landing-home .topnav { display: flex; }
   .landing-home .nav-toggle { display: none; }
 }
@@ -1123,8 +1129,6 @@ a.store-pill {
 @media (max-width: 75.999rem) {
   .landing-home .topbar-inner:has(.language-picker) { gap: 0.75rem; }
   .landing-home .topbar-actions:has(.language-picker) { gap: 0.25rem; }
-  .landing-home .topbar-actions:has(.language-picker) .topbar-link { padding-inline: 0.5rem; }
-  .landing-home .topbar-actions:has(.language-picker) .topbar-link .hide-sm { display: none; }
 }
 @media (max-width: 47.999rem) { .landing-home .topbar-privacy { display: none; } }
 @media (max-width: 39.999rem) {
@@ -1727,10 +1731,16 @@ html:has(dialog.sheet[open]) { overflow: hidden; }
 /* Keep the full navigation on one line on larger desktops. */
 .landing-home .topnav a, .landing-home .topbar-link, .landing-home .pill-light { white-space: nowrap; }
 html:is(:lang(en), :lang(es)) .landing-home .topbar-inner { gap: 0.75rem; }
-html:is(:lang(en), :lang(es)) .landing-home .topnav a { padding-inline: 0.5rem; white-space: normal; line-height: 1.2; }
-@media (min-width: 76rem) and (max-width: 83.999rem) {
+html:is(:lang(en), :lang(es)) .landing-home .topnav a { padding-inline: 0.5rem; }
+@media (min-width: 64rem) and (max-width: 83.999rem) {
   .landing-home .topbar-inner { gap: 1rem; }
   .landing-home .topnav a { padding-inline: 0.5rem; }
+}
+@media (min-width: 64rem) and (max-width: 75.999rem) {
+  .landing-home .topbar-inner:has(.language-picker) { gap: 0.75rem; padding-inline: 1rem; }
+  .landing-home .topnav { gap: 0; }
+  .landing-home .topnav a, .landing-home .pill-light { padding-inline: 0.5rem; font-size: 0.875rem; }
+  .landing-home .language-picker-globe { display: none; }
 }
 
 /* Home entries: two rows of two products, stacked on phones. */

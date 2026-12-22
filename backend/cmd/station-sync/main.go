@@ -94,19 +94,11 @@ func run() error {
 	guardError := make(chan error, 1)
 	go func() {
 		defer close(done)
-		ticker := time.NewTicker(5 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if err := check(ctx); err != nil {
-					guardError <- err
-					cancel()
-					return
-				}
-			}
+		if err := guard(ctx, check, 5*time.Second, passingLimit, func(err error) {
+			event("guard_refusal", map[string]any{"reason": err.Error()})
+		}); err != nil {
+			guardError <- err
+			cancel()
 		}
 	}()
 	if *rfbUpdate {

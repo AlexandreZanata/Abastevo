@@ -84,7 +84,7 @@ para el tanque entero, con el precio de referencia de la semana:
 La tarjeta considera el tanque entero, de vacío a lleno; para completar a
 partir del indicador, usa la calculadora de esta página. Las capturas de
 pantalla están en la página en portugués, muestran la interfaz en portugués y
-son del 17 de noviembre de 2026. Su ejemplo es un vehículo con tanque de
+son del 17 de noviembre, del 21 de diciembre y del 22 de diciembre de 2026. Su ejemplo es un vehículo con tanque de
 50 litros y la estimación para ese tanque de 50 L en Sorriso, Mato Grosso, con
 la referencia de la ANP, el regulador brasileño del petróleo y los
 combustibles, del 8 al 14 de noviembre de 2026. Consulta el tutorial

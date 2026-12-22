@@ -91,7 +91,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .topbar-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
 .pill-light { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 1rem; border-radius: 999px; background: #ffffff; color: #000000; font-family: var(--font-display); font-size: 0.9375rem; font-weight: 700; text-decoration: none; }
 .topnav a, .topbar-link, .pill-light { white-space: nowrap; }
-html:is(:lang(en), :lang(es)) .topnav a { padding-inline: 0.5rem; white-space: normal; line-height: 1.2; flex-wrap: wrap; gap: 0 0.25rem; }
+html:is(:lang(en), :lang(es)) .topnav a { padding-inline: 0.5rem; }
+.topbar-link { justify-content: center; width: 44px; min-height: 44px; padding: 0; }
+.topbar-link .hide-sm { display: none; }
+.topnav a:has(small) { flex-direction: column; justify-content: center; gap: 0; line-height: 1.15; }
+.topnav small { color: #bbbbbb; font-size: 0.6875rem; font-weight: 500; }
 .pill-light:hover { background: #e2e2e2; }
 .topbar :focus-visible, .footer :focus-visible { outline-color: #ffffff; }
 .nav-toggle { position: static; }
@@ -104,19 +108,23 @@ html:is(:lang(en), :lang(es)) .topnav a { padding-inline: 0.5rem; white-space: n
 .nav-button span::before { top: -6px; }
 .nav-button span::after { top: 6px; }
 .site-nav { display: none; position: fixed; top: 64px; left: 0; right: 0; bottom: 0; z-index: 60; flex-direction: column; padding: 1rem clamp(1rem, 4vw, 4rem) 2rem; overflow-y: auto; background: #000000; }
-.nav-toggle[open] .site-nav { display: flex; }
-.site-nav a { display: flex; align-items: center; min-height: 64px; border-bottom: 1px solid #262626; color: #ffffff; font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; }
+.nav-toggle[open] .site-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: 1rem; }
+.site-nav a { display: flex; align-items: center; min-height: 52px; border-bottom: 1px solid #262626; color: #ffffff; font-family: var(--font-display); font-size: 1.0625rem; font-weight: 600; line-height: 1.25; text-decoration: none; }
 .site-nav a:hover { color: #63e7b3; }
 /* Match the landing header so changing sections never changes the menu mode. */
-@media (min-width: 76rem) {
+@media (min-width: 64rem) {
   .topnav { display: flex; }
   .nav-toggle { display: none; }
   .topbar-inner { gap: 0.75rem; }
   .topnav a { padding-inline: 0.5rem; }
 }
+@media (min-width: 64rem) and (max-width: 75.999rem) {
+  .topbar-inner { padding-inline: 1rem; }
+  .topnav { gap: 0; }
+  .topnav a, .pill-light { padding-inline: 0.5rem; font-size: 0.875rem; }
+  .language-picker-globe { display: none; }
+}
 @media (max-width: 75.999rem) {
-  .topbar-link .hide-sm { display: none; }
-  .topbar-link { width: 44px; min-height: 44px; justify-content: center; padding: 0; }
   .topbar-inner { gap: 0.5rem; }
   .topbar .brand { flex-shrink: 1; min-width: 0; }
   .topbar .brand-logo { flex: none; }

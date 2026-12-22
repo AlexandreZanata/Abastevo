@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-844: the member's own company notices -->
+<resources>
+    <string name="enterprise_notices_title">公司通知</string>
+    <string name="enterprise_notices_open">打开通知</string>
+    <string name="enterprise_notices_copy">公司系统为你记录的内容。通知本身不会打开任何页面，只会告诉你在哪里查看。</string>
+    <string name="enterprise_notices_offline">没有连接。请联网查询你的通知。</string>
+    <string name="enterprise_notices_offline_kept">没有连接。这些是上次查询的通知。</string>
+    <string name="enterprise_notices_failed">现在无法查询。请重试。</string>
+    <string name="enterprise_notices_failed_kept">现在无法查询。这些是上次查询的通知。</string>
+    <string name="enterprise_notices_denied">你无权查看这家公司的通知。</string>
+    <string name="enterprise_notices_unconfirmed">服务器未确认该通知为已读。请再次点按该通知。</string>
+    <string name="enterprise_notices_checked">查询时间：%1$s</string>
+    <string name="enterprise_notices_refresh">立即查询</string>
+    <string name="enterprise_notices_unread_only">只显示新通知</string>
+    <string name="enterprise_notices_empty">还没有通知。</string>
+    <string name="enterprise_notices_empty_unread">没有新通知。</string>
+    <string name="enterprise_notices_more">显示更多</string>
+    <string name="enterprise_notices_state_new">新</string>
+    <string name="enterprise_notices_state_read">已读</string>
+    <string name="enterprise_notices_read">标为已读</string>
+    <string name="enterprise_notices_read_again">再次确认已读</string>
+    <string name="enterprise_notices_closure_title">公司关闭</string>
+    <string name="enterprise_notices_closure">已申请在%1$s关闭公司。</string>
+    <string name="enterprise_notices_reimbursement_title">报销</string>
+    <string name="enterprise_notices_reimbursement_paid">公司登记了一笔付给你的款项。请在“报销”中查看。</string>
+    <string name="enterprise_notices_reimbursement_reversed">公司撤销了一笔付给你的款项记录。请在“报销”中查看。</string>
+    <string name="enterprise_notices_advance_title">预支款</string>
+    <string name="enterprise_notices_advance_given">公司登记了一笔发给你的预支款。</string>
+    <string name="enterprise_notices_advance_settled">公司用预支款结算了你的一笔费用。</string>
+    <string name="enterprise_notices_advance_returned">公司登记了你的一笔预支款退回。</string>
+    <string name="enterprise_notices_advance_reversed">公司撤销了你的一条预支款记录。</string>
+    <string name="enterprise_notices_delegation_title">临时角色</string>
+    <string name="enterprise_notices_delegation_given">你在限定时间内获得了“%1$s”角色。</string>
+    <string name="enterprise_notices_delegation_ended">“%1$s”角色的代理在到期前已结束。</string>
+    <string name="enterprise_notices_returned_title">记录被退回</string>
+    <string name="enterprise_notices_rejected_title">记录被拒绝</string>
+    <string name="enterprise_notices_returned_fueling">你的一条加油记录被退回。请打开记录查看原因，更正后重新提交。</string>
+    <string name="enterprise_notices_returned_expense">你的一条费用记录被退回。请打开记录查看原因，更正后重新提交。</string>
+    <string name="enterprise_notices_returned_trip">你的一条行程记录被退回。请打开记录查看原因，更正后重新提交。</string>
+    <string name="enterprise_notices_rejected_fueling">你的一条加油记录被拒绝。原因在记录中。</string>
+    <string name="enterprise_notices_rejected_expense">你的一条费用记录被拒绝。原因在记录中。</string>
+    <string name="enterprise_notices_rejected_trip">你的一条行程记录被拒绝。原因在记录中。</string>
+    <string name="enterprise_notices_findings_title">待核对的发现</string>
+    <string name="enterprise_notices_findings">公司面板中有待核对的新发现：%1$s。</string>
+    <string name="enterprise_notices_prices_title">ANP 价格</string>
+    <string name="enterprise_notices_prices_up">在%1$s结束的 ANP 调查中，你关注的价格上涨了。</string>
+    <string name="enterprise_notices_prices_down">在%1$s结束的 ANP 调查中，你关注的价格下降了。</string>
+    <string name="enterprise_notices_other_title">公司通知</string>
+    <string name="enterprise_notices_other">此版本的应用还不认识这条通知。请更新应用或打开公司面板。</string>
+</resources>

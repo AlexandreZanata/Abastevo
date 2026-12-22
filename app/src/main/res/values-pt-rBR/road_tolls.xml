@@ -28,6 +28,7 @@
     <string name="road_route_title">Pedágios no caminho</string>
     <string name="road_route_button">Pedágios (%1$d): %2$s</string>
     <string name="road_route_none">Nenhum pedágio conhecido neste caminho.</string>
+    <string name="road_route_button_none">Sem pedágio na rota</string>
     <string name="road_route_no_catalog">A lista de pedágios ainda não está neste aparelho. Conecte à internet e tente de novo.</string>
     <string name="road_total">Total de pedágio: %1$s</string>
     <string name="road_total_unknown">Sem preço informado, fora do total: %1$d</string>

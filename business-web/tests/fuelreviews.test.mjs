@@ -567,3 +567,14 @@ test('B-BR-EMP-765: older servers know no corrections, and inconsistent ones are
   early.history[2].state = 'IN_REVIEW';
   assert.throws(() => parseFuel(early, id));
 });
+
+test('B-BR-EMP-843: the same receipt on another cost is read exactly, and an older server says nothing', () => {
+  const match = { kind: 'EXPENSE', cost_id: uuid(30), reporting_day: '2026-11-25', state: 'IN_REVIEW', paid_centavos: '97350', same_document: false };
+  assert.deepEqual(parseFuel(first, id).matches, []);
+  assert.deepEqual(parseFuel({ ...first, receipt_matches: [match] }, id).matches,
+    [{ kind: 'EXPENSE', id: uuid(30), day: '2026-11-25', review: 'IN_REVIEW', paid: '97350', same: false }]);
+  for (const wrong of [{ kind: 'TRIP' }, { cost_id: id }, { cost_id: 'x' }, { reporting_day: '25/11/2026' }, { state: 'VOIDED' }, { paid_centavos: 97350 }, { paid_centavos: '-1' }, { same_document: 1 }]) {
+    assert.throws(() => parseFuel({ ...first, receipt_matches: [{ ...match, ...wrong }] }, id), JSON.stringify(wrong));
+  }
+  for (const wrong of [[], null, {}, [match, match]]) assert.throws(() => parseFuel({ ...first, receipt_matches: wrong }, id));
+});

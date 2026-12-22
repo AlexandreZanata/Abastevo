@@ -106,7 +106,7 @@ Usa ese dato para calcular el presupuesto mensual, [estimar un viaje](/es/herram
 
 ## En la aplicación
 
-La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/como-calcular-consumo-medio/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre de 2026. La referencia fechada de la ANP se muestra por separado del precio en el surtidor.
+La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/como-calcular-consumo-medio/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre y el 22 de diciembre de 2026. La referencia fechada de la ANP se muestra por separado del precio en el surtidor.
 
 1. En **Vehículos**, toca el icono de lista junto al auto y elige **Carga**.
 2. En **Nuevo registro**, escribe la **Cantidad (L)** y el **Odómetro (km)**, marca **Lleno** cuando corresponda y registra el **Total (R$)**.

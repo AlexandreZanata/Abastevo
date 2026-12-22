@@ -28,6 +28,7 @@
     <string name="road_route_title">Платные участки по пути</string>
     <string name="road_route_button">Платные участки (%1$d): %2$s</string>
     <string name="road_route_none">Известных платных участков на маршруте нет.</string>
+    <string name="road_route_button_none">Без платных участков</string>
     <string name="road_route_no_catalog">Списка платных участков ещё нет на устройстве. Подключитесь к интернету и повторите.</string>
     <string name="road_total">Итого за дорогу: %1$s</string>
     <string name="road_total_unknown">Без опубликованной цены, не в итоге: %1$d</string>

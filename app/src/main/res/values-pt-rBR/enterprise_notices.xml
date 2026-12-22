@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-844: the member's own company notices -->
+<resources>
+    <string name="enterprise_notices_title">Avisos da empresa</string>
+    <string name="enterprise_notices_open">Abrir avisos</string>
+    <string name="enterprise_notices_copy">O que o sistema da empresa registrou para você. Um aviso não abre nada sozinho; ele diz onde olhar.</string>
+    <string name="enterprise_notices_offline">Sem conexão. Conecte-se para consultar seus avisos.</string>
+    <string name="enterprise_notices_offline_kept">Sem conexão. Estes avisos são da última consulta.</string>
+    <string name="enterprise_notices_failed">Não foi possível consultar agora. Tente de novo.</string>
+    <string name="enterprise_notices_failed_kept">Não foi possível consultar agora. Estes avisos são da última consulta.</string>
+    <string name="enterprise_notices_denied">Você não tem acesso aos avisos desta empresa.</string>
+    <string name="enterprise_notices_unconfirmed">O servidor não confirmou o aviso como lido. Toque no aviso de novo.</string>
+    <string name="enterprise_notices_checked">Consultado em %1$s</string>
+    <string name="enterprise_notices_refresh">Consultar agora</string>
+    <string name="enterprise_notices_unread_only">Mostrar só os avisos novos</string>
+    <string name="enterprise_notices_empty">Ainda não há avisos.</string>
+    <string name="enterprise_notices_empty_unread">Não há avisos novos.</string>
+    <string name="enterprise_notices_more">Mostrar mais</string>
+    <string name="enterprise_notices_state_new">Novo</string>
+    <string name="enterprise_notices_state_read">Lido</string>
+    <string name="enterprise_notices_read">Marcar como lido</string>
+    <string name="enterprise_notices_read_again">Confirmar como lido de novo</string>
+    <string name="enterprise_notices_closure_title">Encerramento da empresa</string>
+    <string name="enterprise_notices_closure">Foi pedido o encerramento da empresa para %1$s.</string>
+    <string name="enterprise_notices_reimbursement_title">Reembolso</string>
+    <string name="enterprise_notices_reimbursement_paid">A empresa registrou um pagamento para você. Veja em Reembolsos.</string>
+    <string name="enterprise_notices_reimbursement_reversed">A empresa estornou o registro de um pagamento para você. Veja em Reembolsos.</string>
+    <string name="enterprise_notices_advance_title">Adiantamento</string>
+    <string name="enterprise_notices_advance_given">A empresa registrou um adiantamento entregue a você.</string>
+    <string name="enterprise_notices_advance_settled">A empresa acertou uma despesa sua com um adiantamento.</string>
+    <string name="enterprise_notices_advance_returned">A empresa registrou a devolução de um adiantamento seu.</string>
+    <string name="enterprise_notices_advance_reversed">A empresa estornou um registro de um adiantamento seu.</string>
+    <string name="enterprise_notices_delegation_title">Função temporária</string>
+    <string name="enterprise_notices_delegation_given">Você recebeu a função %1$s por tempo limitado.</string>
+    <string name="enterprise_notices_delegation_ended">Uma substituição na função %1$s terminou antes da data.</string>
+    <string name="enterprise_notices_returned_title">Registro devolvido</string>
+    <string name="enterprise_notices_rejected_title">Registro recusado</string>
+    <string name="enterprise_notices_returned_fueling">Um abastecimento seu foi devolvido. Abra o registro, leia o motivo, corrija e envie de novo.</string>
+    <string name="enterprise_notices_returned_expense">Uma despesa sua foi devolvida. Abra o registro, leia o motivo, corrija e envie de novo.</string>
+    <string name="enterprise_notices_returned_trip">Uma viagem sua foi devolvida. Abra o registro, leia o motivo, corrija e envie de novo.</string>
+    <string name="enterprise_notices_rejected_fueling">Um abastecimento seu foi recusado. O motivo está no registro.</string>
+    <string name="enterprise_notices_rejected_expense">Uma despesa sua foi recusada. O motivo está no registro.</string>
+    <string name="enterprise_notices_rejected_trip">Uma viagem sua foi recusada. O motivo está no registro.</string>
+    <string name="enterprise_notices_findings_title">Achados para conferir</string>
+    <string name="enterprise_notices_findings">Achados novos para conferir no painel da empresa: %1$s.</string>
+    <string name="enterprise_notices_prices_title">Preços da ANP</string>
+    <string name="enterprise_notices_prices_up">O preço acompanhado subiu no levantamento da ANP encerrado em %1$s.</string>
+    <string name="enterprise_notices_prices_down">O preço acompanhado caiu no levantamento da ANP encerrado em %1$s.</string>
+    <string name="enterprise_notices_other_title">Aviso da empresa</string>
+    <string name="enterprise_notices_other">Esta versão do app ainda não conhece este aviso. Atualize o app ou abra o painel da empresa.</string>
+</resources>

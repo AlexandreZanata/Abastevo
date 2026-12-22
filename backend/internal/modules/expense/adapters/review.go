@@ -70,6 +70,8 @@ type ReviewStore struct {
 	Levels    reviewapp.ApprovalLevels
 	// Budgets passes a budget line by an exception. Without it none is passed.
 	Budgets budget.Exceptions
+	// Notices tells the author about a returned or rejected expense.
+	Notices reviewapp.DecisionNotices
 }
 
 func (s ReviewStore) ready(scope kernel.OrgScope, actor organization.CompanyActor, member, target string, action app.ReviewAction) error {
@@ -254,6 +256,15 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 		for _, link := range links {
 			view.Attachments = append(view.Attachments, app.ReviewAttachment{DocumentID: link.DocumentID, StorageState: link.StorageState})
 		}
+		if len(links) > 0 && !action.Own() {
+			matches, err := queries.ExpenseReceiptMatches(ctx, q.ExpenseReceiptMatchesParams{OrgID: org, ExpenseID: id, RowLimit: reviewapp.ReceiptMatchLimit})
+			if err != nil {
+				return err
+			}
+			for _, m := range matches {
+				view.ReceiptMatches = append(view.ReceiptMatches, reviewapp.ReceiptMatch(m))
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -367,10 +378,13 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 			if entry.Approved != "" {
 				company = entry.Approved
 			}
-			return queries.InsertExpenseReview(ctx, q.InsertExpenseReviewParams{
+			if err := queries.InsertExpenseReview(ctx, q.InsertExpenseReviewParams{
 				OrgID: org, ExpenseID: id, ReviewSequence: entry.Sequence, Revision: entry.Revision, Kind: string(entry.Kind), State: string(entry.State), Reason: entry.Reason, Member: member, OperationID: operation,
 				Category: entry.Category, Payer: entry.Payer, PaidCentavos: entry.Paid, CompanyCentavos: company,
-			})
+			}); err != nil {
+				return err
+			}
+			return reviewapp.TellDecisionTx(ctx, tx, scope, s.Notices, reviewapp.Decision{Record: reviewapp.ExpenseApproval, ID: id, Author: source.AuthorMembership, Operation: operation, Sequence: entry.Sequence, Kind: entry.Kind})
 		})
 		if err != nil {
 			return err

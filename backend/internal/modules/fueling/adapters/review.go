@@ -76,6 +76,8 @@ type ReviewStore struct {
 	Levels    reviewapp.ApprovalLevels
 	// Budgets passes a budget line by an exception. Without it none is passed.
 	Budgets budget.Exceptions
+	// Notices tells the author about a returned or rejected fueling.
+	Notices reviewapp.DecisionNotices
 }
 
 func (s ReviewStore) validate(scope kernel.OrgScope, actor organization.CompanyActor, member, fueling string) error {
@@ -242,6 +244,15 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 		result.Attachments = make([]app.ReviewAttachment, 0, len(links))
 		for _, link := range links {
 			result.Attachments = append(result.Attachments, app.ReviewAttachment{DocumentID: link.DocumentID, StorageState: link.StorageState})
+		}
+		if len(links) > 0 {
+			matches, err := queries.FuelingReceiptMatches(ctx, q.FuelingReceiptMatchesParams{OrgID: scope.OrgID().String(), FuelingID: fueling, RowLimit: reviewapp.ReceiptMatchLimit})
+			if err != nil {
+				return err
+			}
+			for _, m := range matches {
+				result.ReceiptMatches = append(result.ReceiptMatches, reviewapp.ReceiptMatch(m))
+			}
 		}
 		return s.Authority.CheckFuelingReviewTx(ctx, tx, scope, actor, member, fueling, false)
 	})
@@ -636,8 +647,11 @@ func (s ReviewStore) applyFuelingReview(ctx context.Context, tx pgx.Tx, scope ke
 	if input.FuelEnteredTank != nil {
 		entered = pgtype.Bool{Bool: *input.FuelEnteredTank, Valid: true}
 	}
-	return queries.InsertFuelingReviewDecision(ctx, q.InsertFuelingReviewDecisionParams{
+	if err := queries.InsertFuelingReviewDecision(ctx, q.InsertFuelingReviewDecisionParams{
 		OrgID: org, FuelingID: fueling, ReviewSequence: view.Sequence + 1, Revision: entry.Revision, Kind: string(entry.Kind), State: string(entry.State),
 		Reason: entry.Reason, Member: member, OperationID: operation, WarningNotes: notes, FuelEnteredTank: entered,
-	})
+	}); err != nil {
+		return err
+	}
+	return reviewapp.TellDecisionTx(ctx, tx, scope, s.Notices, reviewapp.Decision{Record: reviewapp.FuelingApproval, ID: fueling, Author: facts.Author.Memberships[0], Operation: operation, Sequence: view.Sequence + 1, Kind: entry.Kind})
 }

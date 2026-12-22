@@ -77,6 +77,9 @@ import com.anpfuel.app.ui.enterprise.fueling.FuelingViewModel
 import com.anpfuel.app.ui.enterprise.fueling.FuelingsHomeCard
 import com.anpfuel.app.ui.enterprise.fleet.MyAssetsPanel
 import com.anpfuel.app.ui.enterprise.fleet.MyAssetsViewModel
+import com.anpfuel.app.ui.enterprise.notice.CompanyNoticePanel
+import com.anpfuel.app.ui.enterprise.notice.CompanyNoticeViewModel
+import com.anpfuel.app.ui.enterprise.notice.CompanyNoticesHomeCard
 import com.anpfuel.app.ui.enterprise.tracking.EnterpriseTrackingIndicator
 import com.anpfuel.app.ui.enterprise.tracking.MyTrackingHomeCard
 import com.anpfuel.app.ui.enterprise.tracking.MyTrackingPanel
@@ -91,6 +94,7 @@ import com.anpfuel.application.enterprise.EnterpriseAccessError
 import com.anpfuel.application.enterprise.EnterpriseContextState
 import com.anpfuel.application.enterprise.EnterpriseContextSummary
 import com.anpfuel.application.enterprise.expense.OwnReimbursementViewState
+import com.anpfuel.application.enterprise.notice.CompanyNoticeViewState
 import com.anpfuel.application.enterprise.checklist.ChecklistViewState
 import com.anpfuel.application.enterprise.fleet.MeterReadingViewState
 import com.anpfuel.domain.enterprise.EnterpriseOrganizationState
@@ -124,6 +128,8 @@ fun EnterpriseContextScreen(
     readingViewModel: MeterReadingViewModel = hiltViewModel(),
     /** B-BR-EMP-780: what the company still owes the member. */
     reimbursementViewModel: OwnReimbursementViewModel = hiltViewModel(),
+    /** B-BR-EMP-844: the own notices of the company. */
+    noticeViewModel: CompanyNoticeViewModel = hiltViewModel(),
 ) {
     // These are cheap local invalidation flows; keep private presentation current
     // while stopped rather than briefly resuming an earlier confirmed context.
@@ -155,6 +161,9 @@ fun EnterpriseContextScreen(
     val reimbursementState by reimbursementViewModel.state.collectAsState()
     var showReimbursements by remember { mutableStateOf(false) }
     var reimbursementsFor by remember { mutableStateOf<EnterpriseContextSummary?>(null) }
+    val noticeState by noticeViewModel.state.collectAsState()
+    var showNotices by remember { mutableStateOf(false) }
+    var noticesFor by remember { mutableStateOf<EnterpriseContextSummary?>(null) }
     val checklistState by checklistViewModel.state.collectAsState()
     // EMP-GPS-015 (B-BR-EMP-548): the running organization collector of this process, for the indicator of every screen.
     val trackingActivity by trackingViewModel.activity.collectAsState()
@@ -228,6 +237,11 @@ fun EnterpriseContextScreen(
         showReimbursements = false
         reimbursementsFor = null
     }
+    fun closeNotices() {
+        noticeViewModel.withdraw()
+        showNotices = false
+        noticesFor = null
+    }
     // Checklists (EMP-CHECK-002): withdrawn with the same gestures and lifecycle as the trips.
     fun closeChecklists() {
         checklistViewModel.withdraw()
@@ -250,6 +264,7 @@ fun EnterpriseContextScreen(
         closeFuelings()
         closeExpenses()
         closeReimbursements()
+        closeNotices()
         closeChecklists()
         closeMyTracking()
         return true
@@ -293,6 +308,8 @@ fun EnterpriseContextScreen(
         expenseState.context?.partition == renderedSelected.partition && expenseState.context?.membershipId == renderedSelected.membershipId
     val reimbursementsMatch = resumed && renderedSelected != null && reimbursementState.epoch == renderedEpoch &&
         reimbursementState.context?.partition == renderedSelected.partition && reimbursementState.context?.membershipId == renderedSelected.membershipId
+    val noticesMatch = resumed && renderedSelected != null && noticeState.epoch == renderedEpoch &&
+        noticeState.context?.partition == renderedSelected.partition && noticeState.context?.membershipId == renderedSelected.membershipId
     // Checklists are shown only for the exact selected partition, member and epoch; their writes keep their creation partition.
     val checklistMatch = resumed && renderedSelected != null && checklistState.epoch == renderedEpoch &&
         checklistState.context?.partition == renderedSelected.partition && checklistState.context?.membershipId == renderedSelected.membershipId
@@ -311,13 +328,14 @@ fun EnterpriseContextScreen(
         onSend = { if (checklistMatch) checklistViewModel.sendNow(renderedEpoch, checklistState.generation) },
     )
     SecureAccountWindow()
-    DisposableEffect(viewModel, syncViewModel, assetsViewModel, tripViewModel, fuelingViewModel, checklistViewModel, expenseViewModel, receiptViewModel, readingViewModel, reimbursementViewModel) {
+    DisposableEffect(viewModel, syncViewModel, assetsViewModel, tripViewModel, fuelingViewModel, checklistViewModel, expenseViewModel, receiptViewModel, readingViewModel, reimbursementViewModel, noticeViewModel) {
         onDispose { syncViewModel.withdraw(); assetsViewModel.withdraw(); readingViewModel.withdraw(); tripViewModel.withdraw(); fuelingViewModel.withdraw()
-            checklistViewModel.withdraw(); expenseViewModel.withdraw(); reimbursementViewModel.withdraw(); discardReceipt(); trackingViewModel.withdraw(); viewModel.unconfirm() }
+            checklistViewModel.withdraw(); expenseViewModel.withdraw(); reimbursementViewModel.withdraw(); noticeViewModel.withdraw(); discardReceipt(); trackingViewModel.withdraw(); viewModel.unconfirm() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         resumed = true; syncViewModel.invalidateIfStale(); assetsViewModel.invalidateIfStale(); readingViewModel.invalidateIfStale(); tripViewModel.invalidateIfStale()
-        fuelingViewModel.invalidateIfStale(); checklistViewModel.invalidateIfStale(); expenseViewModel.invalidateIfStale(); reimbursementViewModel.invalidateIfStale(); viewModel.invalidateIfStale()
+        fuelingViewModel.invalidateIfStale(); checklistViewModel.invalidateIfStale(); expenseViewModel.invalidateIfStale(); reimbursementViewModel.invalidateIfStale()
+        noticeViewModel.invalidateIfStale(); viewModel.invalidateIfStale()
         if (receiptReturn.waiting) {
             val selected = viewModel.state.value.selected
             val epoch = viewModel.epochs.value
@@ -347,7 +365,7 @@ fun EnterpriseContextScreen(
         val keepEditor = receiptReturn.stop(receiptPickers.pending && (showTrips || showExpenses || showFuelings))
         resumed = false; showSync = false; openedFor = null; recovery = null; syncViewModel.withdraw(); closeAssets()
         closeTrips(keepEditor); closeFuelings(keepEditor); closeExpenses(keepEditor)
-        closeReimbursements(); closeChecklists(); closeMyTracking(); viewModel.unconfirm()
+        closeReimbursements(); closeNotices(); closeChecklists(); closeMyTracking(); viewModel.unconfirm()
     }
     LaunchedEffect(renderedSelected, renderedEpoch, resumed, choosing, state.busy, state.selectionConfirmed) {
         val selected = renderedSelected
@@ -361,6 +379,7 @@ fun EnterpriseContextScreen(
         if (fuelingsFor != null && (fuelingsFor?.partition != selected?.partition || fuelingsFor?.membershipId != selected?.membershipId)) closeFuelings()
         if (expensesFor != null && (expensesFor?.partition != selected?.partition || expensesFor?.membershipId != selected?.membershipId)) closeExpenses()
         if (reimbursementsFor != null && (reimbursementsFor?.partition != selected?.partition || reimbursementsFor?.membershipId != selected?.membershipId)) closeReimbursements()
+        if (noticesFor != null && (noticesFor?.partition != selected?.partition || noticesFor?.membershipId != selected?.membershipId)) closeNotices()
         if (checklistsFor != null && (checklistsFor?.partition != selected?.partition || checklistsFor?.membershipId != selected?.membershipId)) closeChecklists()
         if (myTrackingFor != null && (myTrackingFor?.partition != selected?.partition || myTrackingFor?.membershipId != selected?.membershipId)) closeMyTracking()
         if (!resumed || selected == null) { syncViewModel.withdraw(); showSync = false; openedFor = null }
@@ -387,6 +406,7 @@ fun EnterpriseContextScreen(
             showMyTracking && resumed -> closeMyTracking()
             showChecklists && resumed -> closeChecklists()
             showReimbursements && resumed -> closeReimbursements()
+            showNotices && resumed -> closeNotices()
             showTrips && resumed -> if (tripsMatch && tripState.openTripId != null) tripViewModel.openTrip(null, renderedEpoch, tripState.generation)
                 else closeTrips()
             showFuelings && resumed -> if (fuelingsMatch && fuelingState.openFuelingId != null) fuelingViewModel.openFueling(null, renderedEpoch, fuelingState.generation)
@@ -452,6 +472,17 @@ fun EnterpriseContextScreen(
             },
             onMore = { if (reimbursementsMatch && currentGesture()) reimbursementViewModel.more(renderedEpoch, reimbursementState.generation) },
             onRetry = { if (currentGesture()) reimbursementViewModel.open(renderedSelected, renderedEpoch) },
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) else if (showNotices && resumed && renderedSelected != null && !choosing &&
+            noticesFor?.partition == renderedSelected.partition && noticesFor?.membershipId == renderedSelected.membershipId) CompanyNoticePanel(
+            // A source loss clears the owner; keep only its safe message and withhold every notice.
+            state = if (noticesMatch) noticeState else CompanyNoticeViewState(error = noticeState.error ?: EnterpriseAccessError.STALE),
+            connected = connected,
+            onBack = { closeNotices() },
+            onRefresh = { unreadOnly -> if (noticesMatch && currentGesture()) noticeViewModel.refresh(unreadOnly, renderedEpoch, noticeState.generation) },
+            onMore = { if (noticesMatch && currentGesture()) noticeViewModel.more(renderedEpoch, noticeState.generation) },
+            onRead = { notice -> if (noticesMatch && currentGesture()) noticeViewModel.markRead(notice, renderedEpoch, noticeState.generation) },
+            onRetry = { if (currentGesture()) noticeViewModel.open(renderedSelected, renderedEpoch) },
             modifier = Modifier.fillMaxSize().padding(padding),
         ) else if (showExpenses && resumed && renderedSelected != null && !choosing &&
             expensesFor?.partition == renderedSelected.partition && expensesFor?.membershipId == renderedSelected.membershipId) ExpensePanel(
@@ -691,6 +722,13 @@ fun EnterpriseContextScreen(
                             reimbursementViewModel.open(selected, renderedEpoch)
                             reimbursementsFor = selected
                             showReimbursements = true
+                        }
+                    })
+                    CompanyNoticesHomeCard(onOpen = {
+                        if (currentGesture() && !viewModel.state.value.busy) {
+                            noticeViewModel.open(selected, renderedEpoch)
+                            noticesFor = selected
+                            showNotices = true
                         }
                     })
                     if (controls.tracking) MyTrackingHomeCard(onOpen = {

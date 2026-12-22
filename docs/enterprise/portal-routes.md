@@ -425,10 +425,11 @@ as follows; tests in `portalgen` prove each rule on fixtures.
 
 ## Navigation and accessibility
 
-- Portal header: `Consultar`, `Preços`, `Fiscalização` (gated),
-  `Curiosidades`, `Fórum` (only when the build has editorial posts),
-  `Metodologia`, plus a link back to the Abastevo app/landing. Translated
-  pages list the same sections and the data download page.
+- Portal header: `Preços`, the landing destinations (B-BR-SEO-66) and the
+  station search action. The portal row below lists `Consultar`, `Preços`,
+  `Fiscalização` (gated), `Curiosidades`, `Fórum` (only when the build has
+  editorial posts) and `Metodologia`. Translated pages list the same sections
+  and the data download page.
 - Semantic landmarks, one `<h1>`, skip link, table captions/headers, visible
   focus, keyboard operation, 200% zoom/large font, AA contrast, print styles.
 - Mobile-first responsive layout at the existing 48rem/64rem breakpoints.

@@ -107,12 +107,11 @@ the consumer the right to request immediate tests at the station:
 ## In the app
 
 The abastevo Android app is in development. The captures that illustrate this
-section are on the Portuguese page: they are real, were taken on November 17,
-2026, and show the ANP reference of the week indicated, not the pump price. To
+section are on the Portuguese page: they are real, were taken on December 21 and December 22, 2026, and show the ANP reference of the week indicated, not the pump price. To
 check the source and the date of a price inside the app:
 
-1. On a station's sheet on the map, "Price source" shows whether the value
-   comes from "ANP" or from the "Community", with the survey week and the
+1. On a station's sheet on the map, "Price source", under "Details", shows
+   whether the value comes from "ANP" or from the "Community", with the
    collection date.
 2. In the "Station profile", "Community prices (beta)" and "ANP reference
    price" sit in separate cards.

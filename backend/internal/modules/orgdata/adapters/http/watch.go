@@ -120,7 +120,9 @@ func RegisterWatches(router chi.Router, service app.WatchCommands, cookies compa
 
 func watchError(err error) error {
 	switch {
-	case errors.Is(err, data.ErrDatasetNotFound), errors.Is(err, domain.ErrRightsPending):
+	// The approved series without a sample of the fuel is a missing series, not
+	// an outage that a retry would solve (B-BR-EMP-841).
+	case errors.Is(err, data.ErrDatasetNotFound), errors.Is(err, domain.ErrRightsPending), errors.Is(err, data.ErrSeriesUnavailable):
 		return orgapi.NotFound
 	case errors.Is(err, data.ErrWatchConflict):
 		return orgapi.Conflict

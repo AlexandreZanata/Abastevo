@@ -105,7 +105,7 @@ Preço baixo, sozinho, não prova adulteração, assim como preço alto não gar
 
 ## Como fazer no aplicativo
 
-O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. O aplicativo mostra os resultados de coletas da ANP por posto. Eles ajudam a se informar, mas não substituem a denúncia aos órgãos oficiais descrita neste guia:
+O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro e 22 de dezembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. O aplicativo mostra os resultados de coletas da ANP por posto. Eles ajudam a se informar, mas não substituem a denúncia aos órgãos oficiais descrita neste guia:
 
 1. Abra o perfil do posto e toque em "Consultar análises de qualidade".
 2. A tela "Qualidade do combustível" mostra os resultados por combustível, com o aviso "Resultados de coletas da ANP. Não são garantia da qualidade atual do posto." Quando não há dados, ela informa isso.

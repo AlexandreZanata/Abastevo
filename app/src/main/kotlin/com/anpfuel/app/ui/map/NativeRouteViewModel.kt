@@ -29,6 +29,7 @@ data class NativeRouteUi(
     val findingOrigin: Boolean = false,
     val error: String? = null, val missingMaps: List<String> = emptyList(),
     val searching: Boolean = false, val results: List<MapSearchResult> = emptyList(),
+    val noResults: Boolean = false,
     val tripPreview: Boolean = false,
     val stationSelected: Boolean = false,
     val checkingEntrance: Boolean = false,
@@ -177,9 +178,9 @@ class NativeRouteViewModel @Inject constructor(
     fun search(context:Context, query:String) {
         stopSearch(); val token=searchGeneration
         if(query.trim().length !in 2..256) { state.update { it.copy(results=emptyList(),searching=false) };return }
-        state.update { it.copy(searching=true,results=emptyList()) }
+        state.update { it.copy(searching=true,results=emptyList(),noResults=false) }
         searchDeadline=viewModelScope.launch { delay(30_000); if(token==searchGeneration && state.value.searching) {stopSearch();fail("timeout")} }
-        if (!engine.search(context,query.trim()) { results -> if(token==searchGeneration) {searchDeadline?.cancel();state.update { it.copy(searching=false,results=results.take(50)) }} }) {
+        if (!engine.search(context,query.trim()) { results -> if(token==searchGeneration) {searchDeadline?.cancel();state.update { it.copy(searching=false,results=results.take(50),noResults=results.isEmpty()) }} }) {
             searchDeadline?.cancel();state.update { it.copy(searching=false,error="not-ready") }
         }
     }
@@ -236,7 +237,7 @@ class NativeRouteViewModel @Inject constructor(
     }
 
     fun fail(reason:String) { state.update { it.copy(error=reason) } }
-    fun stopSearch() { ++searchGeneration;searchDeadline?.cancel();engine.cancelSearch();state.update { it.copy(searching=false,results=emptyList()) } }
+    fun stopSearch() { ++searchGeneration;searchDeadline?.cancel();engine.cancelSearch();state.update { it.copy(searching=false,results=emptyList(),noResults=false) } }
     fun cancel() {
         invalidate()
         stopSearch()

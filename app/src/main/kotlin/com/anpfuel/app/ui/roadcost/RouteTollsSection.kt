@@ -66,7 +66,7 @@ internal fun RouteTollsButton(ui: RouteTollsUi, onOpen: () -> Unit) {
         Text(
             when {
                 ui.tolls?.catalogAvailable != true -> stringResource(R.string.road_route_title)
-                summary.charges.isEmpty() -> stringResource(R.string.road_route_none)
+                summary.charges.isEmpty() -> stringResource(R.string.road_route_button_none)
                 summary.priced == 0 -> stringResource(
                     R.string.road_route_button, summary.charges.size, stringResource(R.string.road_price_missing),
                 )

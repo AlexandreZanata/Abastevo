@@ -294,28 +294,33 @@ internal fun MapRouteOverlay(
                                     TextButton(onClick = onDownloads) { Text(stringResource(R.string.map_downloads)) }
                                 }
                                 if (!preview?.maneuvers.isNullOrEmpty()) {
-                                    TextButton(onClick = { showSteps = !showSteps }) {
+                                    TextButton(onClick = { showSteps = true }, modifier = Modifier.testTag("map-route-maneuvers")) {
                                         Text(stringResource(R.string.map_route_steps))
                                     }
                                 }
                             }
                         }
-                        if (showSteps) preview?.maneuvers?.forEach { step -> Text(step.instruction) }
                     }
                 }
             }
         }
     }
-    guidanceSteps?.let { steps ->
-        ModalBottomSheet(onDismissRequest = { guidanceSteps = null }) {
+    // The preview card is short, so its turns open in the same sheet as during guidance.
+    val shownSteps = guidanceSteps ?: preview?.maneuvers?.takeIf { showSteps && !guidance.active }
+    shownSteps?.let { steps ->
+        val close = {
+            guidanceSteps = null
+            showSteps = false
+        }
+        ModalBottomSheet(onDismissRequest = close) {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).padding(horizontal = 20.dp),
+                modifier = Modifier.testTag("map-route-maneuvers-list").fillMaxWidth().heightIn(max = 480.dp).padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.map_route_steps), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { guidanceSteps = null }) {
+                        IconButton(onClick = close, modifier = Modifier.testTag("map-route-maneuvers-close")) {
                             Icon(Icons.Default.Close, stringResource(R.string.feed_close))
                         }
                     }

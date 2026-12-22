@@ -42,15 +42,15 @@ The [document specification](../modules/documents.md) now records the recovered 
 - **Risks and assumptions:** Use the owning expense workflow for recognition and the canonical document rules for detailed fields.
 - **Done when:** Exact arithmetic, race and rollback vectors pass on real PostGIS.
 
-### EMP-DOC-008 — Duplicate detection by access key and content hash
+### EMP-DOC-008 — Duplicate detection by access key
 - **Meta:** module DOC · phase F3 · cut - · priority P1 · type DB · size S · state TODO
-- **Objective:** Identify same-organization document duplicates without merging records automatically.
+- **Objective:** Identify same-organization documents with the same access key without merging records automatically. Matching by file content is delivered (B-BR-EMP-843).
 - **Rules and use cases:** BR-TEN-006, BR-TRUTH-002, BR-PRIV-008, BR-OFFL-004, REQ-10.4
 - **Depends on:** EMP-DOC-002
 - **Read first:** document requirements §10, [domain model](../domain-model.md) §5, [privacy and security](../privacy-security.md) §4
-- **Scope:** in: scoped key and digest matching for review · out: fiscal verification, cross-organization lookup and automatic merges
-- **Areas:** existing: document metadata and digest verification · proposed: scoped duplicate checks
-- **Steps:** Exercise matching key, matching bytes and changed-content retry cases with synthetic data. Keep duplicate evidence scoped.
+- **Scope:** in: scoped key matching for review · out: fiscal verification, cross-organization lookup and automatic merges
+- **Areas:** existing: receipt matches in the review of a cost · proposed: a stored access key and its match
+- **Steps:** Exercise matching key and changed-content retry cases with synthetic data. Keep duplicate evidence scoped.
 - **Deliverable:** A scoped duplicate signal distinct from upload replay.
 - **Acceptance:** A matching document can be presented for authorized review. An operation retry retains its original result.
 - **Negative cases:** Cross-organization existence hint, hash treated as authenticity, a legitimate multi-link receipt automatically removed, or inconsistent concurrent matching.
@@ -121,19 +121,3 @@ The [document specification](../modules/documents.md) now records the recovered 
 - **Validation:** V-WEB, V-AUTHZ, V-ISO, V-MONEY, V-PRIV · migration: none · rollback: hide new views without dropping accepted records
 - **Risks and assumptions:** Detailed screens follow the restored web and document specifications.
 - **Done when:** Company panel role, scope, accessibility and conflict cases pass.
-
-### EMP-DOC-015 — Panel: receipt viewer inside fueling review
-- **Meta:** module DOC · phase F3 · cut C1 · priority P0 · type WEB · size S · state TODO
-- **Objective:** Show the authorized synthetic receipt within company fueling review.
-- **Rules and use cases:** BR-AUTH-011, BR-PRIV-004, BR-AUD-003, BR-OFFL-015, BR-TRUTH-001, OQ-04, UC-PRIV-05
-- **Depends on:** EMP-DOC-003, EMP-FUEL-012
-- **Read first:** approved receipt scope, [privacy and security](../privacy-security.md) §4, [fueling specification](../modules/fuelings.md)
-- **Scope:** in: same-organization C1 receipt viewer and pending or denied states · out: unreviewed real receipts and granting permission from fueling read access
-- **Areas:** existing: company panel, fueling review and document link port · proposed: scoped embedded receipt viewer
-- **Steps:** Exercise linked and pending synthetic receipts, separate content permission, expiry and audited access through the company session.
-- **Deliverable:** A focused receipt view inside fueling review.
-- **Acceptance:** An authorized reviewer opens only the linked document through an audited private capability. Review remains possible when the file is unavailable under its owning rules.
-- **Negative cases:** Fueling read implies document bytes, expired or foreign capability works, or the UI treats a pending attachment as verified.
-- **Validation:** V-WEB, V-AUTHZ, V-ISO, V-PRIV · migration: none · rollback: hide the viewer and preserve review records
-- **Risks and assumptions:** Synthetic scope is approved for C1. Real-data activation has separate gates.
-- **Done when:** The integrated viewer proves allowed, expired, pending and denied cases.

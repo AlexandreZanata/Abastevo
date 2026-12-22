@@ -441,7 +441,8 @@ def inbox_checks(page, context, origin, headers, org, member, other_member):
         expect(choices).to_contain_text("Achados para conferir")
         expect(choices).to_contain_text("Reembolsos de despesas que você pagou")
         expect(choices).to_contain_text("Adiantamentos que você recebeu")
-        expect(choices.locator("button")).to_have_count(4)
+        expect(choices).to_contain_text("Registros devolvidos ou recusados")
+        expect(choices.locator("button")).to_have_count(5)
         market = choices.locator("li").filter(has_text="Variações de preços da ANP")
         market.locator("button").click()
         expect(market).to_contain_text("Silenciado")
@@ -2176,11 +2177,21 @@ def employee_checks(browser, origin, dsn):
             VALUES ('browser-data-mt',1,'Série sintética de preços','MT',5,'abastevo-metrics-v1','sha256:'||repeat('c',64),%s,
                     'sha256:'||repeat('a',64),1,'sha256:'||repeat('b',64),1)
         """, (uuid.uuid4(),))
+        # The API reads a series only when its stored digest matches its content.
+        survey = {"SurveyStart": "2026-12-06", "SurveyEnd": "2026-12-12", "PublishedAt": "2026-12-15T12:00:00Z",
+                  "SourceURL": "https://example.invalid/synthetic-survey",
+                  "Samples": [{"fuel": "DIESEL_S10", "unit": "L", "stations": 5, "observations": 5, "sum_milli_brl": 30000, "min_milli_brl": 5900, "max_milli_brl": 6100}]}
         connection.execute("""
             INSERT INTO enterprise_regional_series
                 (dataset_key,dataset_revision,survey_start,survey_end,published_at,source_url,result_sha256)
-            VALUES ('browser-data-mt',1,current_date-8,current_date-1,now(),'https://example.invalid/synthetic-survey',repeat('d',64))
-        """)
+            VALUES ('browser-data-mt',1,%s,%s,%s,%s,%s)
+        """, (survey["SurveyStart"], survey["SurveyEnd"], survey["PublishedAt"], survey["SourceURL"],
+              hashlib.sha256(json.dumps(survey, separators=(",", ":")).encode()).hexdigest()))
+        connection.execute("""
+            INSERT INTO enterprise_regional_series_samples
+                (dataset_key,dataset_revision,fuel_product,unit_code,stations,observations,sum_milli_brl,minimum_milli_brl,maximum_milli_brl)
+            VALUES ('browser-data-mt',1,%s,%s,%s,%s,%s,%s,%s)
+        """, tuple(survey["Samples"][0].values()))
         connection.execute("""
             INSERT INTO enterprise_data_plan_datasets
                 (product_code,plan_code,plan_revision,dataset_key,dataset_revision,approval_ref)
@@ -2333,6 +2344,24 @@ def employee_checks(browser, origin, dsn):
     replacement.get_by_role("button", name="Revogar").click()
     expect(replacement).to_contain_text("Revogada")
     expect(page.locator("#data-datasets")).to_contain_text("Série sintética de preços")
+    # A series is followed through the real API; a fuel without a sample is not.
+    page.locator("#pricewatches-load").click()
+    expect(page.locator("#pricewatches-status")).to_contain_text("ainda não acompanha")
+    for fuel in ("ETHANOL", "DIESEL_S10"):
+        page.locator("#pricewatches-series").select_option("browser-data-mt")
+        page.locator("#pricewatches-fuel").select_option(fuel)
+        page.locator("#pricewatches-save").click()
+        expect(page.locator("#pricewatches-status")).to_contain_text("não tem amostra oficial" if fuel == "ETHANOL" else "Acompanhamento criado")
+    watched = page.locator("#pricewatches-list > li")
+    expect(watched).to_have_count(1)
+    expect(watched).to_contain_text("Diesel S10")
+    expect(watched).to_contain_text("Série sintética de preços · MT")
+    if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        page.locator("#pricewatches-panel").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "pricewatches.png"))
+    watched.get_by_role("button", name="Parar de acompanhar").click()
+    expect(page.locator("#pricewatches-status")).to_contain_text("deixou de acompanhar")
+    expect(watched).to_have_count(0)
+    print("PASS: a member follows and stops one approved price series; a fuel without a sample is refused")
     with psycopg.connect(dsn) as connection:
         connection.execute("""
             INSERT INTO enterprise_data_source_reviews

@@ -57,4 +57,4 @@ O aplicativo Android do abastevo, em desenvolvimento, guarda os abastecimentos d
 ![Formulário “Novo lançamento” de abastecimento com 40 L, tanque “Cheio”, total de R$ 250,00 e odômetro de 12500 km.](/assets/app/vehicles-07-add-fill-up-720w.webp "Passo 2: abastecimento de exemplo, com valores fictícios.")
 ![Seção “Lançamentos” do veículo mostrando um abastecimento de R$ 250,00 e 40 L, com a marca “Local”.](/assets/app/vehicles-08-fuel-log-entry-720w.webp "Passo 3: o registro guardado em “Lançamentos”.")
 
-Os registros ficam só no aparelho. As capturas são de 17 de novembro de 2026. Veja o tutorial [Veículos e estimativa do tanque](/como-usar/veiculos/).
+Os registros ficam só no aparelho. As capturas são de 17 de novembro e 22 de dezembro de 2026. Veja o tutorial [Veículos e estimativa do tanque](/como-usar/veiculos/).

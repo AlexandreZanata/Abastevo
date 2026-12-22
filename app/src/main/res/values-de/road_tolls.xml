@@ -28,6 +28,7 @@
     <string name="road_route_title">Maut auf der Strecke</string>
     <string name="road_route_button">Maut (%1$d): %2$s</string>
     <string name="road_route_none">Keine bekannte Maut auf dieser Strecke.</string>
+    <string name="road_route_button_none">Route ohne Maut</string>
     <string name="road_route_no_catalog">Die Mautliste ist noch nicht auf diesem Gerät. Verbinde dich mit dem Internet und versuche es erneut.</string>
     <string name="road_total">Maut gesamt: %1$s</string>
     <string name="road_total_unknown">Ohne veröffentlichten Preis, nicht in der Summe: %1$d</string>

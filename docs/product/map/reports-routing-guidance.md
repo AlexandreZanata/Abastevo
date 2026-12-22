@@ -128,7 +128,9 @@ total says how many tolls have no price, are charged by distance or are not
 confirmed. Weekend prices apply when today is Saturday or Sunday.
 
 - The route card shows one line with the total; it opens the full list. The
-  route editor shows the same list under the estimate.
+  route editor shows the same list under the estimate. With no toll in the list
+  the card says "Sem pedágio na rota"; the full list keeps the longer sentence,
+  which says that only known tolls count.
 - Fuel is added only when a vehicle has a saved consumption and its city has an
   ANP price; vehicle, consumption, price, city and week are shown.
 - "Lançar despesa" opens the ledger form in the `TOLLS` category with the
@@ -137,7 +139,7 @@ confirmed. Weekend prices apply when today is Saturday or Sunday.
   storage, to the navigation address or to a request.
 - Without a toll list the section says so; it never reads as "no tolls".
 - Tests: `FindRouteTollsUseCaseTest`, `EstimateRouteFuelUseCaseTest`,
-  `RouteTollsViewModelTest`.
+  `RouteTollsViewModelTest`, `RoadTollStringsTest`.
 
 ### Android station directions
 
@@ -156,6 +158,25 @@ data must allow a download or a different navigator. Only the driver can open
 another maps app for the public station. Send only the destination through
 the system geo handler. If no handler is available, offer a separate explicit
 browser action. Never send the origin, stops, search input or private trips.
+
+B-BR-MAP-ROUTE-03. "Manobras" opens the numbered turns in the same sheet before
+and during guidance, starting at the first turn. Nothing on the route card can
+push them out of sight. Closing the sheet keeps the preview, and a new route
+closes the turns of the old one. Test: `MapRouteOverlayInstrumentedTest`.
+
+B-BR-MAP-ROUTE-04. Every "go to this station" action outside the map starts
+from the station position, found by its CNPJ: first the directory records kept
+on the device, in any scope, then the server within 5 seconds. This covers
+"Ir até o posto" on Explorar, "Mais barato perto de mim" in the station list
+and "Rota e ir" on the station page, also without internet. Only a pin tier
+counts as a position, and two different stations with one CNPJ give none.
+Without a position the planner says that no exact position was found, opens in
+full with the address search first, and says when the search finds nothing. It
+never picks a search result by itself.
+Tests: `FindStationPinUseCaseTest`, `ResolveStationByCnpjUseCaseTest`,
+`DirectoryStationRoomCacheTest`, `HomeViewModelTest`, `StationsViewModelTest`,
+`StationPageViewModelTest`, `NativeRouteViewModelTest`,
+`RouteSearchSectionInstrumentedTest`.
 
 BUC-MAP-ROUTE. Select A, then B before A resolves. Verify B is the only route
 target. With location denied, use a manual origin or open another navigator.

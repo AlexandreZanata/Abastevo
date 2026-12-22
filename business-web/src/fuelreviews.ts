@@ -2,7 +2,7 @@ import { isUuid, may, record } from './model.js';
 import { supplierNames, type SupplierName } from './suppliers.js';
 import { cents } from './expensereviews.js';
 import { thousandths } from './fleet.js';
-import { check, day, decided, instant, known, parseApprovals, partialAck, pending, positive, RESULT, REVIEW, ReceiptQueue, STEP, validReason, parseReceipts } from './reviewqueue.js';
+import { check, day, decided, instant, known, parseApprovals, partialAck, pending, positive, RESULT, REVIEW, ReceiptQueue, STEP, validReason, parseMatches, parseReceipts } from './reviewqueue.js';
 
 export const WARNING = {
   ARITHMETIC_MISMATCH: 'O total informado diverge do cálculo pela quantidade e pelo preço unitário',
@@ -144,7 +144,7 @@ export function parseFuel(raw: unknown, id: string) {
   check((v.amendments === undefined) === (v.amount_locked === undefined) && (v.amount_locked === undefined || typeof v.amount_locked === 'boolean'));
   const amendments = proposals(v.amendments, item);
   check(item.waiting === amendments.some(a => a.state === 'PENDING'));
-  return { ...item, ...latest, amendments, amendable: v.amendments !== undefined && v.voidable === true, amountLocked: v.amount_locked === true, approvals: parseApprovals(v.approvals, item.review, WARNING), place: place(v.place, v.place_linkable), voidable: v.voidable === true, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
+  return { ...item, ...latest, amendments, amendable: v.amendments !== undefined && v.voidable === true, amountLocked: v.amount_locked === true, approvals: parseApprovals(v.approvals, item.review, WARNING), place: place(v.place, v.place_linkable), voidable: v.voidable === true, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, matches: parseMatches(v.receipt_matches, id), attachments };
 }
 // Servers before this field say nothing about the place.
 function place(raw: unknown, linkable: unknown) {

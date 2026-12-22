@@ -9,21 +9,21 @@
       "stepId": "tu27-s1",
       "navTitlePtBr": "Abra as notificações",
       "image": "/assets/app/alerts-01-notifications-720w.webp",
-      "imageSha256": "8e62d2e928b236fcc856fc59dd13017999371ea41f98992698125e804ebc5e49",
+      "imageSha256": "07ab268409e65a64a10a4b5c11b41937a2bc945309e0943dc1b7c8824ab8b132",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Abra as notificações",
       "prerequisite": "Cidade escolhida.",
       "instructionPtBr": "Toque no sino no topo de \"Explorar\".",
       "controlLabelPtBr": "Notificações",
-      "expectedPtBr": "Abre \"Notificações\", com o cartão \"Avisos de preço\".",
+      "expectedPtBr": "Abre \"Notificações\", com os cartões \"Alertas do tempo\" e \"Avisos de preço\". Os alertas do tempo vêm do INMET, valem para a cidade escolhida e não usam sua localização.",
       "recoveryPtBr": "Os avisos continuam listados ali mesmo sem a permissão do celular.",
-      "altPtBr": "Tela “Notificações” com o cartão “Avisos de preço” e o botão para ativar.",
+      "altPtBr": "Tela “Notificações” com os cartões “Alertas do tempo” e “Avisos de preço” e o botão “Ativar notificações”.",
       "target": {
         "x": 40,
-        "y": 470,
+        "y": 728,
         "width": 1000,
-        "height": 595
+        "height": 596
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -31,7 +31,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
       ],
-      "capturedAt": "2026-12-21",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -39,7 +39,7 @@
       "stepId": "tu27-s2",
       "navTitlePtBr": "Permita os avisos",
       "image": "/assets/app/alerts-01-notifications-720w.webp",
-      "imageSha256": "8e62d2e928b236fcc856fc59dd13017999371ea41f98992698125e804ebc5e49",
+      "imageSha256": "07ab268409e65a64a10a4b5c11b41937a2bc945309e0943dc1b7c8824ab8b132",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Permita os avisos",
@@ -51,7 +51,7 @@
       "altPtBr": "Cartão “Avisos de preço” com o botão “Ativar notificações”.",
       "target": {
         "x": 92,
-        "y": 886,
+        "y": 1142,
         "width": 896,
         "height": 130
       },
@@ -61,7 +61,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
       ],
-      "capturedAt": "2026-12-21",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -69,7 +69,7 @@
       "stepId": "tu27-s3",
       "navTitlePtBr": "Alerta do seu veículo",
       "image": "/assets/app/vehicles-03-fuel-and-price-alert-720w.webp",
-      "imageSha256": "1e1351dbe2753dce1d4dff8f6f698d9984552929cd0643e2dc67c928157f4227",
+      "imageSha256": "e7d4c15b43b48161bd2772bf23fc559ecfeb7c068e5171537740ab4bdb2dc871",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Alerta do seu veículo",
@@ -78,10 +78,10 @@
       "controlLabelPtBr": "Avisar quando o preço cair",
       "expectedPtBr": "O alerta acompanha o posto mais barato ou um posto específico.",
       "recoveryPtBr": "Carros 100% elétricos não têm essa chave.",
-      "altPtBr": "Cadastro do veículo com o combustível, a referência de preço e a chave de alerta ligada.",
+      "altPtBr": "Cadastro do veículo com os campos de consumo, a referência de preço e a chave de alerta ligada.",
       "target": {
         "x": 36,
-        "y": 1346,
+        "y": 1340,
         "width": 1008,
         "height": 242
       },
@@ -91,7 +91,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -99,7 +99,7 @@
       "stepId": "tu27-s4",
       "navTitlePtBr": "Crie lembretes",
       "image": "/assets/app/alerts-02-reminders-720w.webp",
-      "imageSha256": "c33bd621a2b4b3fd6a37443cfc9c58ebb4e1455d8c89cf94739aa8f7bd67b380",
+      "imageSha256": "fda78881937d551effa3765b6544e28d3b004599502bb11da72e407d43135942",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Crie lembretes",
@@ -111,9 +111,9 @@
       "altPtBr": "Painel “Meus lembretes” com o lembrete mensal e o aviso de etanol.",
       "target": {
         "x": 120,
-        "y": 548,
+        "y": 526,
         "width": 840,
-        "height": 870
+        "height": 866
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -121,7 +121,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
       ],
-      "capturedAt": "2026-12-21",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

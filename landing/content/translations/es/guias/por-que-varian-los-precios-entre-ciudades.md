@@ -90,7 +90,7 @@ La cuenta cambia si ya ibas a pasar por esa ciudad por otro motivo. Para trayect
 
 ## Compara ciudades en la aplicación
 
-La app Android de Abastevo está en desarrollo. Las capturas reales del 17 de noviembre de 2026, disponibles en la guía en portugués, muestran la referencia de la ANP para la semana indicada. Consulta la estación para saber el precio actual en el surtidor.
+La app Android de Abastevo está en desarrollo. Las capturas reales del 16 de diciembre y del 22 de diciembre de 2026, disponibles en la guía en portugués, muestran la referencia de la ANP para la semana indicada. Consulta la estación para saber el precio actual en el surtidor.
 
 1. Toca el nombre de la ciudad en la parte superior de la pantalla de inicio para abrir **Seleccionar ubicación**.
 2. Escribe el nombre de la ciudad vecina en **Buscar ciudad o estado** y selecciónala. También puedes abrir el estado y usar **Buscar municipio**.

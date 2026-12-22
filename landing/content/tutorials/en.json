@@ -1,5 +1,5 @@
 {
-  "lastmod": "2026-12-21",
+  "lastmod": "2026-12-22",
   "common": {
     "reader": {
       "steps": "Steps",
@@ -36,7 +36,8 @@
     "context": "Lesson",
     "stepCount": "{total} steps",
     "describedCount": "{total} described without screenshots",
-    "portuguese": "The original Portuguese screenshots were captured in November and December 2026 in an emulator using public ANP data."
+    "portuguese": "The original Portuguese screenshots were captured in November and December 2026 in an emulator using public ANP data.",
+    "fictitious": "The exception is the screens marked as illustrative examples, which use fictitious stations and prices."
   },
   "hub": {
     "title": "How to use the Abastevo app",
@@ -196,7 +197,7 @@
           "instruction": "The home screen shows the city and active survey week at the top. Tap the city name to change it later.",
           "expected": "Prices, stations and the map now use the selected city. The example shows São Paulo, SP, for November 8–14, 2026.",
           "recovery": "The city is saved on the device for the next time you open the app.",
-          "visual": "Home screen with SÃO PAULO, SP, November 8–14, 2026, the ANP and Community selector, and “Prices in your city”."
+          "visual": "Home screen with SÃO PAULO, SP, November 8–14, 2026, a R$ 42.50 difference between the lowest and average price for 50 liters, and buttons to see stations and simulate."
         }
       }
     },
@@ -399,14 +400,14 @@
           "instruction": "“Downloading week” shows progress while the app downloads and imports ANP data. Wait, or tap “Cancel”.",
           "expected": "The week is marked “Downloaded” when it finishes.",
           "recovery": "Canceling saves nothing. Tap “Download” to try again later.",
-          "visual": "Download progress bar for November 1–7, 2026 ANP data, with a cancel link."
+          "visual": "Download progress bar for November 1–7, 2026 ANP data, with a cancel button."
         },
         "tu06-s5": {
           "title": "Downloaded",
           "instruction": "A week marked “Downloaded” is stored on the device and can be viewed offline.",
-          "expected": "November 8–14 and November 1–7, 2026 are both downloaded in the example.",
+          "expected": "November 8–14, November 1–7 and October 18–24, 2026 are downloaded in the example.",
           "recovery": "Settings offers “Clear all imported data” if you need space.",
-          "visual": "The two November weeks are marked downloaded. October 18–24, 2026 still has a download button."
+          "visual": "Three weeks are marked downloaded. The other weeks still have a download button."
         },
         "tu06-s6": {
           "title": "Active week at the top",
@@ -434,21 +435,21 @@
           "instruction": "Open “Price history” from the home screen shortcut or select “ANP historical prices” under “Profile”. The chart compares the city average for downloaded weeks.",
           "expected": "The list below the chart shows each average from newest to oldest.",
           "recovery": "If only one week appears, download earlier weeks in “Survey week”.",
-          "visual": "Four regular gasoline bars for Sorriso, MT, with R$ 6.71 for November 8–14, R$ 6.59 for November 1–7 and R$ 6.75 for October 18–24, 2026."
+          "visual": "Four regular gasoline bars for Sorriso, MT, and the list with R$ 6.71 for November 8–14 and R$ 6.59 for November 1–7, 2026."
         },
         "tu07-s2": {
           "title": "Fuel",
           "instruction": "Tap the “Fuel” selector and choose another fuel for the chart.",
-          "expected": "The list includes ethanol, regular gasoline, gasoline with additives, Diesel S500, Diesel S10, CNG, LPG (13 kg) and premium gasoline.",
+          "expected": "The list includes ethanol, regular gasoline, gasoline with additives, Diesel S500, Diesel S10, CNG, LPG (13 kg) and Podium gasoline.",
           "recovery": "Tap outside the list to close it without changing fuel.",
           "visual": "Fuel list with regular gasoline selected and the seven other products available."
         },
         "tu07-s3": {
           "title": "Diesel S10",
           "instruction": "Choose “Diesel S10”. The chart and list show the S10 average for the same weeks.",
-          "expected": "The ANP reference in the example is R$ 7.60 for November 8–14, R$ 7.63 for November 1–7 and R$ 7.70 for October 18–24, 2026.",
+          "expected": "The ANP reference in the example is R$ 7.60 for November 8–14 and R$ 7.63 for November 1–7, 2026.",
           "recovery": "If a week is missing a value, that fuel may have been outside the survey in that city for that period.",
-          "visual": "Sorriso, MT, Diesel S10 chart and weekly list with R$ 7.60, R$ 7.63 and R$ 7.70 for the dates above."
+          "visual": "Sorriso, MT, Diesel S10 chart and weekly list with R$ 7.60 and R$ 7.63 for the dates above."
         },
         "tu07-s4": {
           "title": "Weekly bar",
@@ -490,14 +491,14 @@
           "instruction": "To switch fuel without going back, tap “Fuel” at the top of the list and choose another product.",
           "expected": "The station list reloads for that fuel.",
           "recovery": "Tap outside the list to close it without switching.",
-          "visual": "Fuel picker over Stations with ethanol selected, regular gasoline, gasoline with additives, Diesel S500 and S10, CNG, LPG (13 kg) and premium gasoline."
+          "visual": "Fuel picker over Stations with ethanol selected, regular gasoline, gasoline with additives, Diesel S500 and S10, CNG, LPG (13 kg) and Podium gasoline."
         },
         "tu08-s4": {
           "title": "Search by station name",
           "instruction": "Enter part of the name in “Search by station name” to filter the stations.",
           "expected": "Only matching stations remain. The example searches for jardim under regular gasoline.",
           "recovery": "Clear the search to show all stations again.",
-          "visual": "São Paulo, SP, regular gasoline search for jardim with a R$ 5.49 station collected on November 9, 2026."
+          "visual": "São Paulo, SP, regular gasoline search for jardim with one station at R$ 5.49."
         },
         "tu08-s5": {
           "title": "Map",
@@ -508,17 +509,17 @@
         },
         "tu08-s6": {
           "title": "Filters",
-          "instruction": "In “Filters”, choose a city, the “Price source” (“ANP” or “Community”), “Service” (“Fuel” or “Charging”) and “Fuel product”. Tap “Apply”.",
+          "instruction": "In “Filters”, choose a city, the “Price source” (“ANP” or “Community”), “Service” (“Fuel” or “Charging”) and “Fuel product”. Under “Road”, “Tolls” shows or hides toll points. Tap “Apply”.",
           "expected": "The map shows results for the active filters.",
           "recovery": "“Cancel” closes the panel without changes.",
-          "visual": "Map filters for Sorriso with ANP, Fuel and Charging, regular gasoline, and the Cancel and Apply buttons."
+          "visual": "Map filters for Sorriso with ANP, Fuel and Charging, tolls, regular gasoline, and the Cancel and Apply buttons."
         },
         "tu08-s7": {
-          "title": "Route and go",
-          "instruction": "Tap a station to see the price, “Price source”, survey week and collection date. “Route and go” draws the route. “View profile” opens the station page.",
-          "expected": "The example shows regular gasoline at R$ 6.25 per liter for November 8–14, 2026, collected on November 10. This is that week's ANP reference.",
-          "recovery": "When first used, “Route and go” opens the Android location permission dialog.",
-          "visual": "Sorriso, MT, station card with ANP, R$ 6.25 per liter, the survey week and collection date, and route, profile, price-reporting and favorite actions."
+          "title": "Directions",
+          "instruction": "Tap a station to see the price and collection date. “Details” shows the other fuels, the place and the data source. “Directions” draws the route, and the store icon opens the station profile.",
+          "expected": "The example shows regular gasoline at R$ 6.25 per liter, dated November 10, 2026. “Past survey” means the price is from a week that has already ended.",
+          "recovery": "When first used, “Directions” opens the Android location permission dialog.",
+          "visual": "Posto Dallas card in Sorriso, MT, with R$ 6.25 per liter, November 10, 2026, tabs for prices, place and source, ANP as the source and the “Directions” button."
         }
       }
     },
@@ -536,7 +537,7 @@
       "steps": {
         "tu09-s1": {
           "title": "Station profile",
-          "instruction": "Tap a station on the list, or “View profile” on the map card. The profile shows the name, brand and public address.",
+          "instruction": "Tap a station on the list. On the map, open “Details” on the station card and tap the store icon. The profile shows the name, brand and public address.",
           "expected": "“Route and go” and the price update action appear under the header. Scroll down for prices.",
           "recovery": "Use the arrow at the top to return to the list or map.",
           "visual": "Station profile with Abastevo artwork, name, VIBRA brand, public address in São Paulo, SP, and route and price update actions."
@@ -551,9 +552,9 @@
         "tu09-s3": {
           "title": "ANP reference price",
           "instruction": "The “ANP reference price” card shows the official survey price, collection date and week.",
-          "expected": "The example shows R$ 5.77 per liter, collected November 10, 2026, for November 8–14, 2026.",
+          "expected": "The example shows R$ 5.77 per liter, collected November 10, 2026, for November 8–14, 2026. A newer survey exists, so the card adds “Stale survey — check the pump price.”",
           "recovery": "Confirm today's pump price before filling up.",
-          "visual": "ANP card at R$ 5.77 per liter with the date and week, followed by the option to check quality analyses."
+          "visual": "ANP card at R$ 5.77 per liter with the date, week and stale-survey warning, followed by the option to check quality analyses."
         },
         "tu09-s4": {
           "title": "Community",
@@ -588,7 +589,7 @@
           "instruction": "In “Community prices”, choose the sort order, such as “Most recent”, and the fuel.",
           "expected": "If there are no recent prices, the app says so and invites you to contribute. The community verification rules explain how submissions are checked.",
           "recovery": "Try a different fuel, or open the ANP reference in “Explore”.",
-          "visual": "Community price filters for latest and regular gasoline, a no-recent-prices message, the contribution button and the verification rules link."
+          "visual": "Community price filters for latest and regular gasoline, a no-recent-prices message, the contribution button and the verification rules button."
         },
         "tu10-s3": {
           "title": "Abastevo Forum",
@@ -769,10 +770,10 @@
         },
         "tu13-s3": {
           "title": "Sign in or create a free account",
-          "instruction": "You can check prices without an account. In “Profile”, tap “Sign in or create free account” to rate, comment and vote. You can also open “Premium plan and benefits” to see the vehicle limit before you sign in.",
+          "instruction": "You can check prices without an account. In “Profile”, tap “Sign in or create free account” to rate, comment and vote. You can also open “Abastevo Premium” to see the vehicle limit before you sign in.",
           "expected": "The button opens “Free account”.",
           "recovery": "If you already have an account, use the same sign-in method as before. If you linked Google, tap “Continue with Google” and choose the same account.",
-          "visual": "Profile in guest mode with the “Sign in or create free account” button. The “Premium plan and benefits” card below it shows a limit of three vehicles on this device."
+          "visual": "Profile in guest mode with the “Sign in or create free account” button. The “Abastevo Premium” card below it shows a limit of three vehicles on this device."
         },
         "tu13-s4": {
           "title": "Create account",
@@ -790,10 +791,10 @@
         },
         "tu13-s6": {
           "title": "Privacy",
-          "instruction": "In “Profile”, open “Privacy”. The screen summarizes the rules, links to the full privacy policy and the account deletion page, and shows when the terms were accepted on this device.",
-          "expected": "The summary promises that precise GPS is not published and that photos are temporary verification evidence.",
+          "instruction": "In “Profile”, open “Privacy”. “In the community” sums up the rules. “Documents and acceptance” holds the “Privacy Policy”, the “Terms of Use” and the date you accepted them on this device. “Account and data” has “Your privacy rights” and account deletion on the website.",
+          "expected": "The summary says your exact location is never published and verification photos are temporary.",
           "recovery": "The same documents are available on the website under Privacy and Terms.",
-          "visual": "Privacy and participation summary with links to the full privacy policy and website account deletion and the date you accepted the terms."
+          "visual": "Privacy screen with the community rules, the two documents with the acceptance date, your privacy rights and website account deletion."
         },
         "tu13-s7": {
           "title": "Delete my account",
@@ -826,25 +827,25 @@
       },
       "steps": {
         "tu14-s1": {
-          "title": "Start the contribution",
-          "instruction": "In the “Community” tab, tap the report price button. On the photo screen, pick the station by name or nearby.",
-          "expected": "The list shows the city stations with their public address.",
-          "recovery": "For another city, use the choose city button. To search around you, allow your location.",
-          "visual": "Photo price screen with search by name, nearby, the location request, the city and the station list."
+          "title": "Start with the station",
+          "instruction": "In the “Community” tab, tap “Report price”. The screen asks “Which station are you at?” and, with location on, shows the closest station first.",
+          "expected": "The closest station is highlighted with the “Take price photo” button. The others are listed under “Other stations in” and the city.",
+          "recovery": "Without location, tap “Use my location” or pick a station from the list. To change city, tap its name at the top.",
+          "visual": "“Report price” screen at step 1, with the search field, the closest station, the photo button and other stations in Sorriso, MT. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu14-s2": {
-          "title": "Choose the station",
-          "instruction": "Tap search by name, type part of the name and tap the right station.",
-          "expected": "Only matching stations stay in the list.",
-          "recovery": "Not there? Check the city.",
-          "visual": "Station chooser with search by name selected, typed text and one matching station."
+          "title": "Look for another station",
+          "instruction": "At a different station? Type part of its name in “Search station by name” and tap the right result.",
+          "expected": "Only matching stations are listed, with address and distance.",
+          "recovery": "If it says “No matching stations.”, check the spelling and the city at the top.",
+          "visual": "Station search with text typed and one matching station, with address and distance. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu14-s3": {
           "title": "Tap to photograph",
-          "instruction": "With the station chosen, tap the photograph price button. Change the station if it is wrong.",
-          "expected": "With a connection, the camera opens.",
-          "recovery": "If the app asks you to check the station and connection, check your internet and try again.",
-          "visual": "Photo screen with the selected station, the photograph button and the change station option."
+          "instruction": "Check the name on the station card and tap “Take price photo”. To change it, tap another station in the list.",
+          "expected": "With a connection, the camera opens inside the app.",
+          "recovery": "If it asks you to select the station and check your connection, check your internet and try again.",
+          "visual": "“Report price” screen with the chosen station in the “Selected station” card and the photo button. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu14-s4": {
           "title": "Camera permission",
@@ -855,24 +856,24 @@
         },
         "tu14-s5": {
           "title": "Photograph the price board",
-          "instruction": "The camera opens inside the app. Point it at the board and tap the shutter. Avoid people and licence plates.",
-          "expected": "The photo returns to the review.",
-          "recovery": "If the photo fails, try again. You can also take another one later.",
-          "visual": "The emulator camera shows a test scene, not a real price board."
+          "instruction": "The camera shows the station name at the top. Point it at the board and, when it says “Price board found: take the photo”, tap the round button. Avoid people and licence plates.",
+          "expected": "The photo moves on to step 3, “Review”.",
+          "recovery": "Wrong station? Tap “Change station” at the top. If the photo fails, try again.",
+          "visual": "In-app camera at step 2, with the price board framed, the “board found” notice and the round button. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu14-s6": {
-          "title": "Crop to the prices",
-          "instruction": "In the review, crop to the frame to focus on the prices or read the photo again.",
-          "expected": "The app reads the photo and fills what it can.",
-          "recovery": "If nothing is read, crop closer or add a fuel and type the value.",
-          "visual": "Review with the station, the change station button and the board photo in a frame. Illustrative example with a fictitious station and prices; nothing was sent."
+          "title": "Check the prices",
+          "instruction": "Under “Check the prices”, compare each row with the board. Tap a value to correct it, or “Enlarge” to see the photo larger.",
+          "expected": "Each row shows the fuel, the price and the unit, and the top card says how many prices are in the photo.",
+          "recovery": "Bad photo? Tap “New photo” and take it again.",
+          "visual": "Step 3, price check, with the photo thumbnail, the enlarge and new photo buttons and one row per fuel. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu14-s7": {
-          "title": "Review and send",
-          "instruction": "Check the values or add a missing fuel. Then tap the send button, which shows how many prices go.",
-          "expected": "Empty fields are not sent. The submission shows up in your contributions.",
+          "title": "Send the prices",
+          "instruction": "Use “Add a fuel” for a missing one and tap “Send 5 prices”. The number follows how many prices are filled in.",
+          "expected": "The app saves the prices and starts sending; you can follow it in your contributions.",
           "recovery": "If the connection drops after saving, the prices stay queued and are retried.",
-          "visual": "End of the review with the send 3 prices button. Illustrative example with a fictitious station and prices; nothing was sent."
+          "visual": "End of the price check with the add fuel and change station actions and the send button. Illustrative example with fictitious stations and prices; nothing was sent."
         }
       }
     },
@@ -889,46 +890,46 @@
       },
       "steps": {
         "tu15-s1": {
-          "title": "Start from the photo",
-          "instruction": "After choosing the station and taking the photo, the app opens the review. Nothing is sent until you tap the send button.",
-          "expected": "The photo appears below the chosen station.",
-          "recovery": "Changing the station discards the photo and edited prices; you have to take it again.",
-          "visual": "Review with the station, the change station button and the board photo in a frame. Illustrative example with a fictitious station and prices; nothing was sent."
+          "title": "Start at the price check",
+          "instruction": "After the photo, the app opens “Check the prices”. Nothing is sent until you tap the send button.",
+          "expected": "The top card shows the photo thumbnail, the station name, how many prices there are and the enlarge and new photo buttons.",
+          "recovery": "“Change station”, at the end of the list, asks you to confirm and discards the photo and edited prices.",
+          "visual": "Step 3 with the station photo card, the enlarge and new photo buttons and the fuel list. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu15-s2": {
-          "title": "Crop the board",
-          "instruction": "Pinch and drag the photo inside the frame and tap “Crop to frame”.",
+          "title": "Enlarge and crop the photo",
+          "instruction": "Tap “Enlarge”. Pinch and drag the photo, then tap “Crop to frame”.",
           "expected": "The app reads the prices in the cropped area.",
-          "recovery": "A double tap resets the zoom. “Read again” reads the original photo again.",
-          "visual": "Price board photo inside the crop frame. Illustrative example with a fictitious station and prices; nothing was sent."
+          "recovery": "A double tap resets the zoom. “Read this photo again” repeats the reading, and the X closes without cropping.",
+          "visual": "Enlarged price board photo with the crop frame and the crop and read again buttons. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu15-s3": {
-          "title": "Check every value",
-          "instruction": "Under “Check the prices”, fix each fuel field. An empty field is not sent.",
-          "expected": "Each row shows the fuel, the value and the unit.",
-          "recovery": "If nothing is read, crop closer to the board or type the value.",
-          "visual": "Fuel list with each price to check. Illustrative example with a fictitious station and prices; nothing was sent."
+          "title": "Correct a price",
+          "instruction": "Tap the price that differs from the board and type the right value. While you edit, the pencil turns into an X that removes that fuel.",
+          "expected": "Only the fuels left in the list, with a price, are sent.",
+          "recovery": "If it asks you to check the value, the number does not look like a price: type it again.",
+          "visual": "Podium gasoline row being edited, with the typed value and the X that removes the fuel. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu15-s4": {
-          "title": "Adjust the fuels",
-          "instruction": "Use “Add a fuel” for a missing one and ✕ to remove. A value read without a name asks you to choose the fuel.",
-          "expected": "Only fuels with a value are sent.",
-          "recovery": "If a number is not a fuel price, discard it with ✕.",
-          "visual": "Choose fuel panel for a value read without a name. Illustrative example with a fictitious station and prices; nothing was sent."
+          "title": "Say which fuel it is",
+          "instruction": "When the app reads a price without a name, it asks “Which fuel is this?”. Tap one of the suggestions or “Other”.",
+          "expected": "The price joins the list under the chosen fuel. Without an answer it is left out.",
+          "recovery": "If the number is not a fuel price, ignore it with the X.",
+          "visual": "Card asking which fuel the value belongs to, with two suggestions and the other option. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu15-s5": {
           "title": "Confirm the standard price",
-          "instruction": "If the restricted price warning appears, report only the price anyone gets, with no payment method, app or sign-up, and check the confirmation box.",
-          "expected": "Any edit unchecks the box so you verify again.",
+          "instruction": "If the restricted price warning appears, report only the price anyone gets, with no payment method, app or sign-up, and check the box above the send button.",
+          "expected": "Sending is allowed with the box checked. Editing any price unchecks it so you verify again.",
           "recovery": "Do not send an app-only or members-only price as the standard one.",
           "visual": "Described in words: the warning only appears when the photo shows a price condition."
         },
         "tu15-s6": {
           "title": "Send",
-          "instruction": "Tap the send button. Its number follows the filled fields.",
+          "instruction": "Tap “Send 5 prices”. If a fuel is missing, use “Add a fuel” first.",
           "expected": "The app saves the prices and starts sending.",
           "recovery": "The button needs an attached photo and at least one price. The photo must be sent within 24 hours.",
-          "visual": "End of the review with the send 3 prices button. Illustrative example with a fictitious station and prices; nothing was sent."
+          "visual": "End of the price check with the add fuel and change station actions and the send button. Illustrative example with fictitious stations and prices; nothing was sent."
         }
       }
     },
@@ -946,24 +947,24 @@
       "steps": {
         "tu16-s1": {
           "title": "Wait for the save",
-          "instruction": "After sending, the app says it is saving the reviewed prices and then that they were saved. Tap to go back to the community.",
+          "instruction": "After sending, the app says it is saving the reviewed prices and then that they were saved. Tap to go back to the community, or stay on the screen.",
           "expected": "Sending continues on its own.",
           "recovery": "If the connection drops after saving, the prices stay queued and are retried automatically.",
           "visual": "Saved prices notice with the number queued. Illustrative example with a fictitious station and prices; nothing was sent."
         },
         "tu16-s2": {
           "title": "Confirm the receipt",
-          "instruction": "If you stay on the screen, the app says the prices were sent.",
+          "instruction": "If you stay, the screen changes by itself to “Prices sent” once the server receives them.",
           "expected": "Received by the server is not the same as validated.",
           "recovery": "Do not send the same photo again; follow it under your contributions.",
           "visual": "Prices sent notice saying validation is in progress. Illustrative example with a fictitious station and prices; nothing was sent."
         },
         "tu16-s3": {
           "title": "Understand a refusal",
-          "instruction": "When the app says some prices were refused, the others were received by the server.",
-          "expected": "The reason appears as a code, for example an expired photo.",
-          "recovery": "Take a new photo and review the refused values.",
-          "visual": "Some prices refused notice with the received count and the reason. Illustrative example with a fictitious station and prices; nothing was sent."
+          "instruction": "When it says “Some prices were refused”, the others were received by the server. If none is accepted, the notice is “Prices refused”.",
+          "expected": "The notice says how many prices were received and what to do, such as taking another photo at the station.",
+          "recovery": "Check the price board and, if needed, send again with another photo.",
+          "visual": "Notice that some prices were refused, with the received count and what to do next. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu16-s4": {
           "title": "Follow your submissions",
@@ -1003,7 +1004,7 @@
         "tu17-s2": {
           "title": "Contribute price",
           "instruction": "Tap “Contribute price” on this screen to start a submission.",
-          "expected": "“Take price photo” opens so you can choose a station.",
+          "expected": "“Report price” opens so you can choose a station.",
           "recovery": "After submitting, return here to see the item in the list.",
           "visual": "My contributions showing two buttons to start a price submission."
         }
@@ -1247,10 +1248,10 @@
         },
         "tu26-s3": {
           "title": "Notify when price drops",
-          "instruction": "Choose the fuel type and the “Price reference”, either “Cheapest station” or “Specific station”. Turn on “Notify when price drops” if you want an alert.",
+          "instruction": "Choose the fuel type. If you know it, fill in “Fuel economy (optional)” or tap “Find my model”. Under “Price reference”, pick “Cheapest station” or “Specific station”. Turn on “Notify when price drops” if you want an alert.",
           "expected": "A local notification appears after a weekly import when the tracked price drops.",
           "recovery": "Sync the weekly data so the app can check for a price drop.",
-          "visual": "Vehicle form with regular gasoline, “Cheapest station” and the local price-drop alert turned on."
+          "visual": "Vehicle form with the fuel economy fields, “Cheapest station” and the local price-drop alert turned on."
         },
         "tu26-s4": {
           "title": "Saved vehicle",
@@ -1304,9 +1305,9 @@
         "tu27-s1": {
           "title": "Open notifications",
           "instruction": "Tap the bell at the top of “Explore”.",
-          "expected": "The notifications screen opens with the price alerts card.",
+          "expected": "The notifications screen opens with the “Weather alerts” and price alert cards. Weather alerts come from Brazil's INMET, cover the city you chose and do not use your location.",
           "recovery": "Alerts stay listed there even without the phone permission.",
-          "visual": "Notifications screen with the price alert card and the enable button."
+          "visual": "Notifications screen with the weather alert switch, the price alert card and the enable button."
         },
         "tu27-s2": {
           "title": "Allow the alerts",
@@ -1320,7 +1321,7 @@
           "instruction": "In “Profile”, open your vehicles, add one, choose the fuel and switch on “Notify when price drops”.",
           "expected": "The alert follows the cheapest station or a specific one.",
           "recovery": "Fully electric cars have no such switch.",
-          "visual": "Vehicle form with fuel, price reference and the alert switch on."
+          "visual": "Vehicle form with the fuel economy fields, price reference and the alert switch on."
         },
         "tu27-s4": {
           "title": "Set reminders",
@@ -1353,9 +1354,9 @@
         "tu28-s1": {
           "title": "Sync now",
           "instruction": "Open “Settings” from the home shortcut or the app settings option in “Profile”. “Sync now” gets the latest data. “Change survey week” opens the week list.",
-          "expected": "Preferences include “Sync station detail in background”, “Automatically download the latest survey week”, “Auto sync on Wi‑Fi only” and “Show price history”.",
+          "expected": "Preferences include “Sync station detail in background”, “Automatically download the latest survey week”, “Auto sync on Wi‑Fi only”, “Download maps using mobile data” and “Show price history”.",
           "recovery": "With Wi‑Fi only enabled, auto sync waits for a Wi‑Fi connection.",
-          "visual": "Settings with Sync now, the change-week entry and four enabled preferences."
+          "visual": "Settings with Sync now, the change-week entry and five preferences: four are on and downloading maps with mobile data is off."
         },
         "tu28-s2": {
           "title": "Language",
@@ -1404,7 +1405,7 @@
           "instruction": "“Downloads” shows the total progress and separate packages, including the region map and world base map.",
           "expected": "“Wi-Fi only” means the download does not use mobile data.",
           "recovery": "By default, downloads require Wi-Fi.",
-          "visual": "Mato Grosso package at 46%, 54 MB of 116 MB, with Wi-Fi only, Region map and world base map."
+          "visual": "Mato Grosso package at 66%, 77 MB of 116 MB, with Wi-Fi only, Region map and world base map."
         },
         "tu29-s3": {
           "title": "Check for updates",
@@ -1432,20 +1433,20 @@
           "instruction": "Weeks marked “Downloaded” are available offline, including city averages, surveyed stations and history.",
           "expected": "Stored weeks stay visible without a connection, with the survey date.",
           "recovery": "If a week is not marked downloaded, connect and tap “Download”.",
-          "visual": "Survey panel with November 8–14 and November 1–7, 2026 marked downloaded."
+          "visual": "Survey panel with November 8–14, November 1–7 and October 18–24, 2026 marked downloaded."
         },
         "tu29-s7": {
           "title": "Start navigation",
-          "instruction": "On a station card, “Route and go” plots a route from your current location and shows time and distance.",
-          "expected": "The example shows 8 min · 5.1 km. Edit the route to adjust it or start navigation for guidance.",
+          "instruction": "On a station card on the map, “Directions” plots a route from your current location and shows time and distance.",
+          "expected": "The example shows 8 min · 5.1 km and no tolls on the route. Edit the route to adjust it or start navigation for guidance.",
           "recovery": "Grant location permission in Android settings so the app can find your starting point.",
-          "visual": "Blue route preview in Sorriso, MT, with 8 min · 5.1 km and actions to start navigation, edit the route or see maneuvers."
+          "visual": "Blue route preview in Sorriso, MT, with 8 min · 5.1 km, the no-toll line and actions to start navigation, edit the route or see maneuvers."
         },
         "tu29-s8": {
           "title": "Maneuvers",
-          "instruction": "Open the maneuvers to read the turns before leaving.",
+          "instruction": "Open the maneuvers list to read the turns before leaving.",
           "expected": "The list shows instructions in route order.",
-          "recovery": "The X at the top closes the route preview.",
+          "recovery": "The X on the panel closes the list, and the route stays on screen.",
           "visual": "Sorriso, MT, route preview with the list of upcoming maneuvers open."
         },
         "tu29-s9": {
@@ -1528,13 +1529,13 @@
         "tu31-s4": {
           "title": "Plan the route",
           "instruction": "Tap a station on the map and then the directions button.",
-          "expected": "Distance, time and the route line appear.",
+          "expected": "Distance, time, tolls on the way and the route line appear.",
           "recovery": "If offline maps are missing, download the region first. The destination is approximate: check the entrance.",
           "visual": "Route preview with time, distance and the start navigation button."
         },
         "tu31-s5": {
           "title": "Review the turns",
-          "instruction": "Tap “Directions” to read every turn before you leave.",
+          "instruction": "Tap “Directions” to open the list and read every turn before you leave.",
           "expected": "The list follows the route order.",
           "recovery": "Edit the route to change origin, destination and stops.",
           "visual": "List of route turns."
@@ -1563,7 +1564,7 @@
         "tu32-s1": {
           "title": "Open the hub",
           "instruction": "Tap “Profile” and then the driver hub.",
-          "expected": "The vehicle in use, quick entries and work tracking appear.",
+          "expected": "The vehicle in use, quick entries, work tracking and the “Trip calculator”, which is part of Premium, appear.",
           "recovery": "Without a vehicle, the hub asks you to add one first.",
           "visual": "Driver hub with the vehicle in use and quick entry shortcuts."
         },
@@ -1614,14 +1615,14 @@
           "instruction": "In the “Map” tab, open filters, keep charging selected under service and apply.",
           "expected": "Chargers show up with their own icon next to stations.",
           "recovery": "You can filter by connector. Coverage comes from open sources and is partial.",
-          "visual": "Filters panel with price source, charging service and connectors."
+          "visual": "Filters panel with price source, charging service and tolls."
         },
         "tu33-s2": {
           "title": "Open a charger",
-          "instruction": "Tap the charging icon on the map.",
-          "expected": "The sheet says the ANP has no electricity tariffs and offers route, profile and contribute.",
+          "instruction": "Tap the charging icon on the map, then “Details”.",
+          "expected": "The card says ANP does not supply electric tariffs. From it you can open “Show Community” and “Directions”. The pencil icon lets you contribute and the store icon opens the profile.",
           "recovery": "Check the tariff and availability on site before relying on it.",
-          "visual": "Charger sheet with the tariff notice and route, profile and contribute buttons."
+          "visual": "Charger card with the tariff notice, “Show Community”, contribute and profile icons and the “Directions” button."
         },
         "tu33-s3": {
           "title": "Contribute and plan",

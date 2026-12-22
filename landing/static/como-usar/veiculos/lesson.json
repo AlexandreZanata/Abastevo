@@ -9,7 +9,7 @@
       "stepId": "tu26-s1",
       "navTitlePtBr": "Adicionar veículo",
       "image": "/assets/app/vehicles-01-no-vehicles-720w.webp",
-      "imageSha256": "f9f596d0381d80fed52aa5d58947aa45cdac309f2382e1bb9ae7a8ea7d9bbd7f",
+      "imageSha256": "564c1d22a2356798b5c5c45f11e1322b83f8883e82ac55be2bd40c7b7bccd415",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de veículos vazia",
@@ -21,7 +21,7 @@
       "altPtBr": "O cartão “Seu primeiro veículo” explica o cadastro gratuito e o limite do Premium acima do botão “Adicionar veículo”.",
       "target": {
         "x": 301,
-        "y": 987,
+        "y": 941,
         "width": 478,
         "height": 154
       },
@@ -30,7 +30,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -67,19 +67,19 @@
       "stepId": "tu26-s3",
       "navTitlePtBr": "Referência e alerta",
       "image": "/assets/app/vehicles-03-fuel-and-price-alert-720w.webp",
-      "imageSha256": "1e1351dbe2753dce1d4dff8f6f698d9984552929cd0643e2dc67c928157f4227",
+      "imageSha256": "e7d4c15b43b48161bd2772bf23fc559ecfeb7c068e5171537740ab4bdb2dc871",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Formulário: combustível, referência e alerta",
       "prerequisite": "Nome e tanque preenchidos.",
-      "instructionPtBr": "Escolha o \"Tipo de combustível\" e a \"Referência de preço\": \"Posto mais barato\" ou \"Posto específico\". Ative \"Avisar quando o preço cair\" se quiser um aviso.",
+      "instructionPtBr": "Escolha o \"Tipo de combustível\". Se souber, preencha \"Consumo (opcional)\" ou toque em \"Buscar meu modelo\". Em \"Referência de preço\", marque \"Posto mais barato\" ou \"Posto específico\". Ative \"Avisar quando o preço cair\" se quiser um aviso.",
       "controlLabelPtBr": "Avisar quando o preço cair",
       "expectedPtBr": "O texto do alerta explica: \"Receba uma notificação local após cada importação semanal quando o preço acompanhado cair.\"",
       "recoveryPtBr": "O alerta depende da importação semanal; sem sincronizar não há aviso.",
-      "altPtBr": "Formulário do veículo com “Tipo de combustível” em gasolina comum, “Referência de preço” em “Posto mais barato” e a opção “Avisar quando o preço cair” ativada.",
+      "altPtBr": "Formulário do veículo com os campos de consumo, “Referência de preço” em “Posto mais barato” e a opção “Avisar quando o preço cair” ativada.",
       "target": {
         "x": 36,
-        "y": 1346,
+        "y": 1340,
         "width": 1008,
         "height": 242
       },
@@ -88,7 +88,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -96,7 +96,7 @@
       "stepId": "tu26-s4",
       "navTitlePtBr": "Salvar o veículo",
       "image": "/assets/app/vehicles-04-vehicle-saved-720w.webp",
-      "imageSha256": "d2e0472b0f2bb0e622cae5af5cf4a1ed657eba94ac2d21b463c65e43871b66ad",
+      "imageSha256": "e151a95d736f8127f7538728b9f57fcc576a23d179d300a587b1049b3b879e12",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista com um veículo",
@@ -108,7 +108,7 @@
       "altPtBr": "Tela “Veículos” com o veículo Meu carro, gasolina comum, tanque de 50 L e referência “Posto mais barato”, com os ícones de lançamentos e de excluir.",
       "target": {
         "x": 36,
-        "y": 438,
+        "y": 392,
         "width": 1008,
         "height": 350
       },
@@ -117,7 +117,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -184,7 +184,7 @@
       "stepId": "tu26-s7",
       "navTitlePtBr": "Lançar abastecimento",
       "image": "/assets/app/vehicles-07-add-fill-up-720w.webp",
-      "imageSha256": "e1a6d5a93ad6b3e4371c17bb4758c9045640df2d8e3b538d11c058850a92067c",
+      "imageSha256": "cecdba419cfb19fc51d3d84f0082aaad130c20c4af4ccffd651e479f8ccd22d1",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Novo lançamento preenchido",
@@ -205,7 +205,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/ledger/LedgerEntriesScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -213,7 +213,7 @@
       "stepId": "tu26-s8",
       "navTitlePtBr": "Conferir o lançamento",
       "image": "/assets/app/vehicles-08-fuel-log-entry-720w.webp",
-      "imageSha256": "81438c9be38e5dcdf3f95f67ef08c2721cbf60c6e2b1805725fb138973bf8259",
+      "imageSha256": "dac50592ecc55f6e6d82471983ebce8d335186a225405569a93e3cbe9e87d622",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lançamento registrado",
@@ -234,7 +234,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/ledger/LedgerEntriesScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     }

@@ -1,6 +1,7 @@
 <resources>
     <string name="map_route_go">Маршрут и старт</string>
     <string name="map_route_search">Найти пункт назначения</string>
+    <string name="map_route_unplaced">Точное место не найдено. Выберите пункт назначения в результатах или найдите другой адрес.</string>
     <string name="map_route_edit">Изменить маршрут</string>
     <string name="map_route_locating">Определение текущего местоположения…</string>
     <string name="map_route_calculating">Расчёт маршрута…</string>

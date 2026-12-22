@@ -62,6 +62,8 @@ class StationsViewModelTest {
 
     private val driverEngagement = mockk<com.anpfuel.data.local.preferences.DriverEngagementStore>(relaxed = true)
 
+    private val stationPin = mockk<com.anpfuel.application.usecase.directory.FindStationPinUseCase>()
+
     private lateinit var viewModel: StationsViewModel
 
     private val deviceLocation = DeviceLocation.of(-25.4284, -49.2733)
@@ -92,7 +94,9 @@ class StationsViewModelTest {
             observeNetworkConnectivityUseCase = observeNetworkConnectivityUseCase,
             savedStateHandle = SavedStateHandle(mapOf("fuelProduct" to FuelProduct.ETHANOL.name)),
             driverEngagement = driverEngagement,
+            stationPin = stationPin,
         )
+        coEvery { stationPin(station.cnpj.digits) } returns com.anpfuel.domain.valueobject.GeoCoordinates.of(-25.43, -49.27)
     }
 
     @AfterEach
@@ -166,13 +170,23 @@ class StationsViewModelTest {
 
         assertEquals(
             listOf(
-                StationsNavigationEffect.LaunchMaps(
-                    "POSTO CENTRO, RUA XV DE NOVEMBRO, 1000, Curitiba - PR, Brazil",
-                ),
+                StationsNavigationEffect.LaunchMaps("-25.43,-49.27", "POSTO CENTRO"),
             ),
             effects,
         )
         assertFalse(viewModel.uiState.value.isFindingNearest)
+
+        // Without a known position the address search is the honest fallback.
+        coEvery { stationPin(station.cnpj.digits) } returns null
+        viewModel.onFindNearestStation()
+        advanceUntilIdle()
+        assertEquals(
+            StationsNavigationEffect.LaunchMaps(
+                "POSTO CENTRO, RUA XV DE NOVEMBRO, 1000, Curitiba - PR, Brazil",
+                "POSTO CENTRO",
+            ),
+            effects.last(),
+        )
     }
 
     private fun pageOf(

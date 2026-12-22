@@ -48,6 +48,7 @@ object TankFillCostUiMapper {
             unitPriceSource = estimate?.unitPriceSource,
             photoPath = item.vehicle.photoPath,
             consumption = item.vehicle.consumption,
+            stationCnpj = referenceStation?.cnpj?.digits,
         )
     }
 }

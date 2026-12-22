@@ -208,7 +208,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fuelings\/(?:review\/list|[0-9a-f-]{36}\/(?:void|place\/link|amendments\/(?:propose|decide|withdraw)|review\/(?:read|decide|keep-both)))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/expenses\/(?:(?:review|mine)\/list|[0-9a-f-]{36}\/(?:review\/(?:read|decide)|split\/(?:read|save)|category\/(?:read|set)|mine\/(?:read|resubmit)))$/.test(path) &&
         // EMP-TRIP-022 board: mission reads/commands and the reads it composes.
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:missions\/(?:list|create|[0-9a-f-]{36}\/(?:read|plan|assign|cancel|vehicle\/change|assignees\/list))|fleet\/assets\/(?:list|[0-9a-f-]{36}\/(?:availability\/read|reservations\/list|blocks\/list))|cost-centres\/list)$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:missions\/(?:list|create|[0-9a-f-]{36}\/(?:read|plan|assign|cancel|vehicle\/change|reservations\/request|assignees\/list))|fleet\/assets\/(?:list|[0-9a-f-]{36}\/(?:availability\/read|reservations\/list|blocks\/list))|cost-centres\/list)$/.test(path) &&
         // Scoped trip review and exact meter corrections. Content stays on its audited route.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/trips\/(?:list|review\/list|open\/list|[0-9a-f-]{36}\/(?:read|review\/(?:read|decide)|amendments\/propose|close|handover(?:\/receivers\/list)?))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/checklists\/(?:templates\/(?:create|list|[0-9a-f-]{36}\/(?:read|publish|policy|archive))|assets\/[0-9a-f-]{36}\/applicable)$/.test(path) &&
@@ -229,7 +229,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:tracking\/(?:live\/list|geofences\/(?:list|create|[0-9a-f-]{36}\/change))|trips\/[0-9a-f-]{36}\/(?:location\/live\/read|track\/replay)|routes\/(?:plans\/(?:read|save)|suggestions\/evaluate))$/.test(path) &&
         // Company billing overview and an explicit fleet plan selection.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/subscriptions\/(?:plan\/read|vehicles\/select)$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/data\/(?:usage\/read|keys\/(?:list|issue|[0-9a-f-]{36}\/(?:rotate|revoke)))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/data\/(?:usage\/read|keys\/(?:list|issue|[0-9a-f-]{36}\/(?:rotate|revoke))|watchlists\/(?:list|create|[0-9a-f-]{36}\/disable))$/.test(path) &&
         // Management, maintenance and intelligence commands.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:intelligence\/(?:kpis\/overview|consumption\/read|findings\/(?:list|decide)|settings\/(?:read|save))|approvals\/policy\/(?:read|save)|expense-categories\/(?:list|save)|audit\/events\/list|maintenance\/(?:plans\/(?:list|save)|work-orders\/(?:list|save|review\/(?:list|decide)))|stock\/(?:tanks\/(?:list|save)|movements\/(?:list|record))|consolidation\/grants\/list)$/.test(path) &&
         // Station agreements panel: exactly the reads and commands agreements.ts sends.

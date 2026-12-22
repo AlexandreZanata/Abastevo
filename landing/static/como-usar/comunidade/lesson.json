@@ -40,7 +40,7 @@
       "stepId": "tu10-s2",
       "navTitlePtBr": "Ordenar os preços",
       "image": "/assets/app/community-02-community-prices-empty-720w.webp",
-      "imageSha256": "68ad3514299f43168b77e993dd354361b056ae64946e93ded14d259851b2a8f9",
+      "imageSha256": "c6abb2333a18be5f56f6c102c8ee736731f70322226292e1ccbcfc9ed2093890",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Preços da comunidade sem envios",
@@ -49,7 +49,7 @@
       "controlLabelPtBr": "Mais recentes",
       "expectedPtBr": "Sem envios recentes, o app mostra \"Ainda não há preços recentes\" e convida a contribuir. \"Regras de verificação comunitária\" explica como um preço enviado é conferido.",
       "recoveryPtBr": "Experimente outro combustível ou use a referência ANP na aba \"Explorar\".",
-      "altPtBr": "Seção de preços da comunidade com os filtros “Mais recentes” e gasolina comum, o aviso “Ainda não há preços recentes”, o botão “Colaborar com preço” e o link “Regras de verificação comunitária”.",
+      "altPtBr": "Seção de preços da comunidade com os filtros “Mais recentes” e gasolina comum, o aviso “Ainda não há preços recentes”, o botão “Colaborar com preço” e o botão “Regras de verificação comunitária”.",
       "target": {
         "x": 36,
         "y": 410,
@@ -61,7 +61,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -99,7 +99,7 @@
       "stepId": "tu10-s4",
       "navTitlePtBr": "Filtrar por categoria",
       "image": "/assets/app/forum-02-filter-by-category-720w.webp",
-      "imageSha256": "82478412d6477c0d78d6041db6db80093160dbc25fc6532594f64b9b71431c86",
+      "imageSha256": "c79fbdf68b1f7e8e5b3a9c35dada9c06572e63a89da82b3360b586969deb2b6a",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Fórum filtrado por categoria",
@@ -120,7 +120,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -128,7 +128,7 @@
       "stepId": "tu10-s5",
       "navTitlePtBr": "Ler uma publicação",
       "image": "/assets/app/forum-03-read-article-720w.webp",
-      "imageSha256": "df1331e85df3688c94dc24781e10b1eae92d8f2e12bae9839998b29d95e07a88",
+      "imageSha256": "1b0f7cdb09b5dd9205b641615a9d42ae1e524842f4940e850535978d20608d5d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Publicação aberta",
@@ -144,7 +144,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumDetailScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumTopicFormScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -152,19 +152,19 @@
       "stepId": "tu10-s6",
       "navTitlePtBr": "Ver os comentários",
       "image": "/assets/app/forum-04-reactions-and-comments-720w.webp",
-      "imageSha256": "b02ff1f352d7424ff19b9a2f2b2d3ac76346ec54e6338a7a0547704e1c6d230a",
+      "imageSha256": "e0dbb43272881217327b8689ebbc57528ec634fd850fbeac6ea8aadb9d71ae41",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Fim da publicação com reações e comentários",
       "prerequisite": "Publicação rolada até o fim.",
-      "instructionPtBr": "Role até o fim da publicação. Ali ficam o link \"Ler na fonte: abastevo.com.br\", os botões de comentar, curtir, não curtir e compartilhar, e a lista \"Comentários\", com a marca \"Ao vivo\".",
+      "instructionPtBr": "Role até o fim da publicação. Ali ficam o botão \"Ler na fonte: abastevo.com.br\", os botões de comentar, curtir, não curtir e compartilhar, e a lista \"Comentários\", com a marca \"Ao vivo\".",
       "controlLabelPtBr": "Comentários",
       "expectedPtBr": "A lista pode ser ordenada por \"Mais relevantes\"; sem comentários, o app convida a participar.",
       "recoveryPtBr": "O botão de atualizar no topo recarrega a publicação.",
       "altPtBr": "Fim de uma publicação com o botão “Ler na fonte: abastevo.com.br”, os ícones de comentar, curtir, não curtir e compartilhar, e a seção “Comentários” com a marca “Ao vivo” e o campo de comentário vazio.",
       "target": {
         "x": 30,
-        "y": 656,
+        "y": 855,
         "width": 1020,
         "height": 130
       },
@@ -174,7 +174,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumDetailScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumThread.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -182,7 +182,7 @@
       "stepId": "tu10-s7",
       "navTitlePtBr": "Comentar",
       "image": "/assets/app/forum-05-write-comment-720w.webp",
-      "imageSha256": "9b4a3a712caa0bd9456d6e8fec5248c0067e7180b003233f8f87b81e3f58de1a",
+      "imageSha256": "67170a861c291aa43a2b2319a7c44be66b62ddb90a7552b145784c2574b28936",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Rascunho de comentário",
@@ -193,10 +193,10 @@
       "recoveryPtBr": "O botão \"Publicar\" só fica ativo depois que há texto no campo.",
       "altPtBr": "Campo de comentário com um rascunho de 38 de 280 caracteres e o botão “Publicar” ativo; o comentário não foi enviado.",
       "target": {
-        "x": 706,
-        "y": 1290,
-        "width": 298,
-        "height": 144
+        "x": 740,
+        "y": 1228,
+        "width": 276,
+        "height": 118
       },
       "availability": "Disponível",
       "claimClass": "draft-not-submitted",
@@ -205,7 +205,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationExperienceSection.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationFeedbackSection.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

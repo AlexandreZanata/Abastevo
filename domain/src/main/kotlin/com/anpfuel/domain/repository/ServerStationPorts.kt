@@ -83,5 +83,9 @@ interface ServerStationCache {
 
     suspend fun loadDetail(stationId: String): ServerStation?
 
+    /** The stored station with this CNPJ in any scope or detail; null when two different stations share it. */
+    suspend fun loadByCnpj(cnpj: String): ServerStation? =
+        loadPage()?.items?.filter { it.cnpjNormalized == cnpj }?.singleOrNull()
+
     suspend fun clear()
 }

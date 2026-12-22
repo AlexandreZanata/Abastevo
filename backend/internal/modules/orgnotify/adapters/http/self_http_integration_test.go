@@ -324,6 +324,7 @@ func TestSelfNoticeRoutesOverRealCookiePlaneAndCurrentMembership(t *testing.T) {
 		kind      string
 		mandatory bool
 	}{
+		{"appr.record.decided", false},
 		{"auth.delegation.changed", true},
 		{"exp.advance.changed", false},
 		{"exp.reimbursement.changed", false},

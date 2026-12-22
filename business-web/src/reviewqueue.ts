@@ -279,7 +279,26 @@ export function parseReceipts(raw: unknown) {
   check(new Set(attachments.map(a => a.id)).size === attachments.length);
   return attachments;
 }
-type WithReceipts = RecordRef & { attachments: ReturnType<typeof parseReceipts> };
+// The other costs with the same receipt (B-BR-EMP-843). An older server says nothing.
+export type ReceiptMatch = { kind: 'FUELING' | 'EXPENSE'; id: string; day: string; review: keyof typeof REVIEW; paid: string; same: boolean };
+const COST = { FUELING: 'Abastecimento', EXPENSE: 'Despesa' };
+export function parseMatches(raw: unknown, self: string): ReceiptMatch[] {
+  if (raw === undefined) return [];
+  check(Array.isArray(raw) && raw.length > 0 && raw.length <= 20);
+  const matches = raw.map(value => {
+    const m = record(value);
+    check(known(COST, m.kind) && isUuid(m.cost_id) && m.cost_id !== self && (m.reporting_day === '' || day(m.reporting_day)) &&
+      known(REVIEW, m.state) && typeof m.paid_centavos === 'string' && /^(0|[1-9]\d{0,18})$/.test(m.paid_centavos) && typeof m.same_document === 'boolean');
+    return { kind: m.kind, id: m.cost_id, day: m.reporting_day as string, review: m.state, paid: m.paid_centavos, same: m.same_document };
+  });
+  check(new Set(matches.map(m => m.id)).size === matches.length);
+  return matches;
+}
+export type OpenCost = (kind: ReceiptMatch['kind'], id: string) => void;
+// Enough to read a receipt, and bounded for the memory of a phone.
+const LARGEST_SIDE = 3000;
+const recordOf = (detail: WithReceipts | null): string => detail ? [detail.id, ...detail.attachments.map(a => a.id)].join(':') : '';
+type WithReceipts = RecordRef & { attachments: ReturnType<typeof parseReceipts>; matches?: ReceiptMatch[] };
 
 export abstract class ReceiptQueue<Item extends RecordRef, Detail extends WithReceipts> extends ReviewQueue<Item, Detail> {
   private readonly documents: CheckPanelApi;
@@ -303,8 +322,8 @@ export abstract class ReceiptQueue<Item extends RecordRef, Detail extends WithRe
       } catch (error) {
         if (signal.aborted) return;
         if (error instanceof ApiError && ['denied', 'fresh', 'unauthenticated'].includes(error.kind)) throw error;
-        // Content is never queued for retry. Each new download needs a fresh action.
-        this.show({ phase: 'failed', message: 'Não foi possível baixar o comprovante. Solicite o download novamente.' });
+        // Content is never queued for retry. Each new access needs a fresh action.
+        this.show({ phase: 'failed', message: 'Não foi possível abrir o comprovante. Solicite novamente.' });
       }
     });
     return file;
@@ -367,10 +386,70 @@ export function reviewElements(doc: Document, prefix: string) {
     else if (phase === 'failed' && controller.retryable) el('retry').focus();
     return changed;
   }
-  function attachments<I extends RecordRef, D extends WithReceipts>(controller: ReceiptQueue<I, D>, browser: Window) {
+  // The receipt beside the values it proves (B-BR-EMP-842). It is drawn, never given a
+  // URL, and leaves the page with the record, the company or the permission.
+  const viewer = node('section', ''), viewerTitle = node('h4', ''), viewerNote = node('p', ''), frame = node('div', ''), picture = doc.createElement('canvas'),
+    enlarge = node('button', 'Ampliar'), hide = node('button', 'Fechar comprovante');
+  viewer.id = prefix + '-receipt'; viewer.className = 'receipt-view'; viewer.hidden = true; viewer.setAttribute('aria-labelledby', viewerTitle.id = prefix + '-receipt-title');
+  viewerTitle.tabIndex = -1; viewerNote.className = 'field-help'; viewerNote.setAttribute('role', 'status');
+  frame.className = 'receipt-frame'; frame.tabIndex = 0; frame.setAttribute('role', 'group'); picture.setAttribute('role', 'img');
+  for (const control of [enlarge, hide]) { control.type = 'button'; control.className = 'button-quiet'; }
+  const viewerActions = node('div', ''); viewerActions.className = 'state-actions'; viewerActions.append(enlarge, hide);
+  frame.append(picture); viewer.append(viewerTitle, viewerNote, frame, viewerActions);
+  // Trips have no receipts.
+  doc.getElementById(prefix + '-content-help')?.after(viewer);
+  const same = node('section', ''), sameTitle = node('h4', 'Mesmo comprovante em outro lançamento'), sameHelp = node('p', 'Confira se a compra não foi registrada duas vezes. O aviso não impede a decisão.'), sameList = node('ul', '');
+  same.id = prefix + '-receipt-matches'; same.hidden = true; same.setAttribute('aria-labelledby', sameTitle.id = same.id + '-title'); sameHelp.className = 'field-help'; sameList.className = 'record-list'; sameList.setAttribute('aria-labelledby', sameTitle.id); same.append(sameTitle, sameHelp, sameList); viewer.after(same);
+  let viewed: { id: string; record: string } | null = null;
+  function clearReceipt(): void {
+    viewed = null; viewer.hidden = true; picture.width = picture.height = 0; viewerNote.textContent = '';
+    viewer.classList.remove('is-full'); enlarge.textContent = 'Ampliar'; enlarge.setAttribute('aria-pressed', 'false');
+  }
+  clearReceipt();
+  hide.addEventListener('click', () => { clearReceipt(); el('heading').focus(); });
+  enlarge.addEventListener('click', () => {
+    const full = viewer.classList.toggle('is-full');
+    enlarge.textContent = full ? 'Ajustar à largura' : 'Ampliar'; enlarge.setAttribute('aria-pressed', String(full));
+  });
+  function matched<I extends RecordRef, D extends WithReceipts>(controller: ReceiptQueue<I, D>, open?: OpenCost): void {
+    const matches = controller.state.detail?.matches ?? [], permissions = controller.state.authority?.permissions;
+    same.hidden = matches.length === 0;
+    sameList.replaceChildren(...matches.map(m => {
+      const li = node('li', [COST[m.kind], m.day.split('-').reverse().join('/') || 'Data contábil pendente', money(m.paid), m.kind === 'FUELING' ? REVIEW[m.review].replace(/^(Aprovad|Devolvid)a/, '$1o') : REVIEW[m.review],
+        m.same ? 'Mesmo arquivo ligado aos dois' : 'Arquivo idêntico enviado de novo'].join(' · '));
+      if (open && permissions?.includes(m.kind === 'FUELING' ? 'fuel.fueling.review' : 'exp.expense.review')) {
+        const button = node('button', m.kind === 'FUELING' ? 'Abrir abastecimento' : 'Abrir despesa'), action = node('p', '');
+        button.type = 'button'; button.className = 'button-quiet'; button.disabled = controller.locked;
+        button.addEventListener('click', () => { open(m.kind, m.id); });
+        action.append(button); li.append(action);
+      }
+      return li;
+    }));
+  }
+  function attachments<I extends RecordRef, D extends WithReceipts>(controller: ReceiptQueue<I, D>, browser: Window, open?: OpenCost) {
+    matched(controller, open);
     el('attachments').replaceChildren(); el('content-help').textContent = '';
-    const receipts = controller.state.detail?.attachments;
+    const receipts = controller.state.detail?.attachments, record = recordOf(controller.state.detail);
+    if (viewed && (viewed.record !== record || !controller.canDownload(viewed.id))) clearReceipt();
     if (!receipts) return;
+    async function view(id: string, number: number): Promise<void> {
+      clearReceipt();
+      const file = await controller.content(id), current = controller.state.detail;
+      if (!file || !controller.canDownload(id) || recordOf(current) !== record) return;
+      const mine = viewed = { id, record };
+      let image: ImageBitmap | null = null;
+      try { image = await createImageBitmap(new Blob([file.bytes], { type: file.mediaType })); } catch { /* the note below says it */ }
+      if (viewed !== mine) { image?.close(); return; }
+      viewerTitle.textContent = 'Comprovante ' + number;
+      const scale = image ? Math.min(1, LARGEST_SIDE / Math.max(image.width, image.height)) : 0;
+      picture.width = Math.round((image?.width ?? 0) * scale); picture.height = Math.round((image?.height ?? 0) * scale);
+      if (image) picture.getContext('2d')?.drawImage(image, 0, 0, picture.width, picture.height);
+      image?.close();
+      frame.hidden = enlarge.hidden = !image;
+      frame.setAttribute('aria-label', 'Imagem do comprovante ' + number); picture.setAttribute('aria-label', 'Foto do comprovante ' + number);
+      viewerNote.textContent = image ? 'Confira a foto com os valores informados.' : 'Não foi possível mostrar esta imagem. Baixe o comprovante para abri-lo.';
+      viewer.hidden = false; viewerTitle.focus();
+    }
     async function download(id: string, number: number): Promise<void> {
       const file = await controller.content(id);
       if (!file || !controller.canDownload(id)) return;
@@ -386,13 +465,16 @@ export function reviewElements(doc: Document, prefix: string) {
         const button = node('button', 'Baixar comprovante ' + (i + 1));
         button.type = 'button'; button.className = 'button-quiet'; button.disabled = controller.locked;
         button.addEventListener('click', () => { void download(attachment.id, i + 1); });
-        const action = node('p', ''); action.append(button); li.append(action);
+        const see = node('button', 'Ver comprovante ' + (i + 1));
+        see.type = 'button'; see.className = 'button-quiet'; see.disabled = controller.locked;
+        see.addEventListener('click', () => { void view(attachment.id, i + 1); });
+        const action = node('p', ''); action.className = 'state-actions'; action.append(see, button); li.append(action);
       }
       el('attachments').append(li);
     }
     if (receipts.length === 0) el('attachments').append(node('li', 'Nenhum comprovante vinculado.'));
     else el('content-help').textContent = controller.state.authority?.permissions?.includes('doc.document.view_content') ?
-      'Cada acesso a um comprovante armazenado fica registrado.' : 'Para baixar, é necessária a permissão de conteúdo de documentos.';
+      'Cada acesso a um comprovante armazenado fica registrado.' : 'Para ver ou baixar, é necessária a permissão de conteúdo de documentos.';
   }
   function bind<I extends RecordRef, D extends RecordRef>(controller: ReviewQueue<I, D>, load = () => { void controller.list(false, false); }): void {
     el('load').addEventListener('click', load);

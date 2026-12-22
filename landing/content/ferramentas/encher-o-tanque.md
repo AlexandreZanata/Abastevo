@@ -54,7 +54,7 @@ O aplicativo Android do abastevo, em desenvolvimento, faz uma conta parecida par
 3. Na tela inicial, o cartão "Custo para encher o tanque" mostra a estimativa para o tanque inteiro.
 
 ![Formulário “Adicionar veículo” com o nome Meu carro, a propulsão “Combustão (ICE)” escolhida e a capacidade do tanque de 50 litros.](/assets/app/vehicles-02-name-and-tank-720w.webp "Passo 1: nome do veículo e capacidade do tanque.")
-![Formulário do veículo com “Tipo de combustível” em gasolina comum, “Referência de preço” em “Posto mais barato” e a opção “Avisar quando o preço cair” ativada.](/assets/app/vehicles-03-fuel-and-price-alert-720w.webp "Passo 2: combustível e referência de preço.")
+![Formulário do veículo com os campos de consumo, “Referência de preço” em “Posto mais barato” e a opção “Avisar quando o preço cair” ativada.](/assets/app/vehicles-03-fuel-and-price-alert-720w.webp "Passo 2: combustível e referência de preço.")
 ![Tela inicial em Sorriso, MT, com o cartão “Custo para encher o tanque” para um veículo com tanque de 50 L.](/assets/app/vehicles-05-tank-fill-cost-720w.webp "Passo 3: estimativa de exemplo para um tanque de 50 L, com a referência ANP de 8 a 14 de nov. de 2026.")
 
-O cartão considera o tanque inteiro, de vazio a cheio; para completar a partir do marcador, use a calculadora desta página. As capturas são de 17 de novembro de 2026. Veja o tutorial [Veículos e estimativa do tanque](/como-usar/veiculos/).
+O cartão considera o tanque inteiro, de vazio a cheio; para completar a partir do marcador, use a calculadora desta página. As capturas são de 17 de novembro, 21 de dezembro e 22 de dezembro de 2026. Veja o tutorial [Veículos e estimativa do tanque](/como-usar/veiculos/).

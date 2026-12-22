@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-844: the member's own company notices -->
+<resources>
+    <string name="enterprise_notices_title">Avis de l’entreprise</string>
+    <string name="enterprise_notices_open">Ouvrir les avis</string>
+    <string name="enterprise_notices_copy">Ce que le système de l’entreprise a enregistré pour vous. Un avis n’ouvre rien tout seul ; il indique où regarder.</string>
+    <string name="enterprise_notices_offline">Pas de connexion. Connectez-vous pour consulter vos avis.</string>
+    <string name="enterprise_notices_offline_kept">Pas de connexion. Ces avis datent de la dernière consultation.</string>
+    <string name="enterprise_notices_failed">Impossible de consulter pour l’instant. Réessayez.</string>
+    <string name="enterprise_notices_failed_kept">Impossible de consulter pour l’instant. Ces avis datent de la dernière consultation.</string>
+    <string name="enterprise_notices_denied">Vous n’avez pas accès aux avis de cette entreprise.</string>
+    <string name="enterprise_notices_unconfirmed">Le serveur n’a pas confirmé l’avis comme lu. Touchez de nouveau l’avis.</string>
+    <string name="enterprise_notices_checked">Consulté le %1$s</string>
+    <string name="enterprise_notices_refresh">Consulter maintenant</string>
+    <string name="enterprise_notices_unread_only">Afficher seulement les nouveaux avis</string>
+    <string name="enterprise_notices_empty">Il n’y a pas encore d’avis.</string>
+    <string name="enterprise_notices_empty_unread">Il n’y a pas de nouvel avis.</string>
+    <string name="enterprise_notices_more">Afficher plus</string>
+    <string name="enterprise_notices_state_new">Nouveau</string>
+    <string name="enterprise_notices_state_read">Lu</string>
+    <string name="enterprise_notices_read">Marquer comme lu</string>
+    <string name="enterprise_notices_read_again">Confirmer de nouveau comme lu</string>
+    <string name="enterprise_notices_closure_title">Fermeture de l’entreprise</string>
+    <string name="enterprise_notices_closure">La fermeture de l’entreprise a été demandée pour le %1$s.</string>
+    <string name="enterprise_notices_reimbursement_title">Remboursement</string>
+    <string name="enterprise_notices_reimbursement_paid">L’entreprise a enregistré un paiement pour vous. Voir Remboursements.</string>
+    <string name="enterprise_notices_reimbursement_reversed">L’entreprise a annulé l’enregistrement d’un paiement pour vous. Voir Remboursements.</string>
+    <string name="enterprise_notices_advance_title">Avance</string>
+    <string name="enterprise_notices_advance_given">L’entreprise a enregistré une avance qui vous a été remise.</string>
+    <string name="enterprise_notices_advance_settled">L’entreprise a réglé une de vos dépenses avec une avance.</string>
+    <string name="enterprise_notices_advance_returned">L’entreprise a enregistré la restitution d’une de vos avances.</string>
+    <string name="enterprise_notices_advance_reversed">L’entreprise a annulé un enregistrement d’une de vos avances.</string>
+    <string name="enterprise_notices_delegation_title">Fonction temporaire</string>
+    <string name="enterprise_notices_delegation_given">Vous avez reçu la fonction %1$s pour une durée limitée.</string>
+    <string name="enterprise_notices_delegation_ended">Un remplacement dans la fonction %1$s s’est terminé avant la date prévue.</string>
+    <string name="enterprise_notices_returned_title">Enregistrement renvoyé</string>
+    <string name="enterprise_notices_rejected_title">Enregistrement refusé</string>
+    <string name="enterprise_notices_returned_fueling">Un de vos pleins a été renvoyé. Ouvrez-le, lisez le motif, corrigez et envoyez à nouveau.</string>
+    <string name="enterprise_notices_returned_expense">Une de vos dépenses a été renvoyée. Ouvrez-la, lisez le motif, corrigez et envoyez à nouveau.</string>
+    <string name="enterprise_notices_returned_trip">Un de vos trajets a été renvoyé. Ouvrez-le, lisez le motif, corrigez et envoyez à nouveau.</string>
+    <string name="enterprise_notices_rejected_fueling">Un de vos pleins a été refusé. Le motif figure dans l’enregistrement.</string>
+    <string name="enterprise_notices_rejected_expense">Une de vos dépenses a été refusée. Le motif figure dans l’enregistrement.</string>
+    <string name="enterprise_notices_rejected_trip">Un de vos trajets a été refusé. Le motif figure dans l’enregistrement.</string>
+    <string name="enterprise_notices_findings_title">Constats à vérifier</string>
+    <string name="enterprise_notices_findings">Nouveaux constats à vérifier dans le panneau de l’entreprise : %1$s.</string>
+    <string name="enterprise_notices_prices_title">Prix de l’ANP</string>
+    <string name="enterprise_notices_prices_up">Le prix suivi a augmenté dans l’enquête de l’ANP terminée le %1$s.</string>
+    <string name="enterprise_notices_prices_down">Le prix suivi a baissé dans l’enquête de l’ANP terminée le %1$s.</string>
+    <string name="enterprise_notices_other_title">Avis de l’entreprise</string>
+    <string name="enterprise_notices_other">Cette version de l’application ne connaît pas encore cet avis. Mettez l’application à jour ou ouvrez le panneau de l’entreprise.</string>
+</resources>

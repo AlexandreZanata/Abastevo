@@ -48,6 +48,7 @@
     "description.data": "Baixe os arquivos CSV de postos, preços e resumos da pesquisa da ANP. Confira o manifesto, o período e as condições de uso dos dados.",
     "description.insights": "Entenda o que entra na amostra semanal de preços da ANP. Confira o alcance da coleta, os combustíveis observados e os limites de comparação.",
     "description.source": "Fonte: ANP. Cálculo e exibição: Abastevo.",
+    "nav.findStations": "Consultar preços",
     "nav.prices": "Preços",
     "nav.methodology": "Metodologia",
     "nav.data": "Dados",

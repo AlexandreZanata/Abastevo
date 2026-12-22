@@ -1,6 +1,6 @@
 import { type CompanyTransport, type ContentTransport } from './api.js';
 import { dateTime, money } from './format.js';
-import { type Decision, type Review, REVIEW, reviewElements, STEP } from './reviewqueue.js';
+import { type Decision, type OpenCost, type Review, REVIEW, reviewElements, STEP } from './reviewqueue.js';
 import { mountExpenseCategory } from './expensecategorypanel.js';
 import { mountExpenseSplit } from './expensesplitpanel.js';
 import { mountOverrun } from './overrunpanel.js';
@@ -12,7 +12,7 @@ const share = (review: Review) => review === 'APPROVED' ? 'Parte da empresa' : r
 // An approval of less shows both amounts, so that the one sent never reads as the cost.
 export const shares = (item: { review: Review; company: string; approved: string }): [string, string][] => item.approved ?
   [['Parte da empresa enviada', money(item.company)], ['Valor aprovado para a empresa', money(item.approved)]] : [[share(item.review), money(item.company)]];
-export function mountExpenseReviewPanel(doc: Document, browser: Window, api: CompanyTransport & ContentTransport, sessionLost: (message: string) => void) {
+export function mountExpenseReviewPanel(doc: Document, browser: Window, api: CompanyTransport & ContentTransport, sessionLost: (message: string) => void, openCost?: OpenCost) {
   const elements = reviewElements(doc, 'expenses'), { el, node, input, select, render, bind, fields, attachments, approvals } = elements;
   const controller = new ExpenseReviews(api, draw, sessionLost);
   const decision = select('action');
@@ -55,7 +55,7 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
     states.hidden = !controller.canReview;
     if (changed || filtered !== controller.wanted) pick.value = filtered = controller.wanted;
     if (listedAt) el('stamp').prepend(label + '. ');
-    attachments(controller, browser);
+    attachments(controller, browser, openCost);
     el('request').textContent = limit.textContent = '';
     el('begin').hidden = mine || detail?.review !== 'SUBMITTED';
     el('decision').hidden = mine || detail?.review !== 'IN_REVIEW';

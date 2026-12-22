@@ -568,7 +568,8 @@ func cleanRefreshCandidates(root string, cutoff time.Time) error {
 		return err
 	}
 	for _, entry := range entries {
-		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "portal-") {
+		// ".portal-" is the generator's temporary folder; a process that stops during a build leaves it behind.
+		if !entry.IsDir() || !strings.HasPrefix(strings.TrimPrefix(entry.Name(), "."), "portal-") {
 			continue
 		}
 		info, err := entry.Info()

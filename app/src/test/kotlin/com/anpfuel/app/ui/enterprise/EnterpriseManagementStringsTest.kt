@@ -44,6 +44,10 @@ class EnterpriseManagementStringsTest {
         verify("enterprise_reimbursements.xml")
 
     @Test
+    fun `all company notices keep their fields in all eight locales`() =
+        verify("enterprise_notices.xml")
+
+    @Test
     fun `who acts next and the note of a returned trip keep their fields in all eight locales`() =
         verify("enterprise_reviews.xml")
 

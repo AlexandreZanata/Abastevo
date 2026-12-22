@@ -49,6 +49,10 @@ def intercept(route):
         assert DIST in file.resolve().parents and file.is_file(), file
         route.fulfill(path=file, headers={'Content-Security-Policy': POLICY})
         return
+    if path == '/v1/usage/web':
+        # The shared navigation counts an anonymous visit on every page.
+        assert req.method == 'POST' and 'referer' not in req.headers
+        return route.fulfill(status=204)
     assert not url.query and 'referer' not in req.headers and 'cookie' not in req.all_headers()
     CALLS.append(path)
     if path == '/v1/revendas/catalog':
@@ -108,7 +112,8 @@ def viewport(page, width):
     page.set_viewport_size(dict(width=width, height=960))
     # Chromium can report the previous viewport's media queries until paint.
     page.evaluate('() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))')
-    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+    # A page that really overflows never gets there and fails on the timeout.
+    page.wait_for_function('width => innerWidth === width && document.documentElement.scrollWidth <= width', arg=width)
     assert page.evaluate('''() => {
         const within = elem => elem.getBoundingClientRect().right <= innerWidth;
         return [...document.querySelectorAll('.topbar-actions,.topnav a')].every(within);

@@ -28,6 +28,7 @@
     <string name="road_route_title">Peajes en el camino</string>
     <string name="road_route_button">Peajes (%1$d): %2$s</string>
     <string name="road_route_none">Ningún peaje conocido en este camino.</string>
+    <string name="road_route_button_none">Ruta sin peajes</string>
     <string name="road_route_no_catalog">La lista de peajes aún no está en este dispositivo. Conéctate a internet e inténtalo de nuevo.</string>
     <string name="road_total">Total de peajes: %1$s</string>
     <string name="road_total_unknown">Sin precio informado, fuera del total: %1$d</string>

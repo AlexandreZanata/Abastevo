@@ -7771,6 +7771,20 @@ Evidence.
   `no-store`; the board displays no personal data beyond the fields the routes
   return and never sends a value it did not receive from the server as a
   reference.
+- **B-BR-EMP-840 — The board asks for the mission's reservation.** For a
+  mission in `PLANNED`, `ASSIGNED`, `ACCEPTED` or `DECLINED` with a vehicle and a
+  window that has not started, the board offers the request of B-BR-EMP-414
+  with its purpose. It says that the request holds nothing until somebody with
+  `fleet.reservation.manage` confirms it in the vehicle agenda. When the
+  agenda just read already has a requested or confirmed reservation with the
+  exact window of the mission, the board says so and offers no second request.
+  `RESERVATION_CONFLICT` re-reads the mission and its agenda and says the
+  vehicle is taken at that time; every other answer follows B-BR-EMP-473.
+- **BUC-EMP-417 — The truck of tomorrow's delivery.** Ana planned the delivery
+  of tomorrow 08:00–10:00 with FR-001 and asks for its reservation, "Entrega no
+  cliente". The mission says the reservation was asked for and is not confirmed.
+  Carlos, who manages the reservations, confirms it in the vehicle agenda, and
+  the mission then says the truck is reserved for its time.
 - **BUC-EMP-239 — Plan and hand over a mission from the panel.** A fleet
   manager opens the board, creates "Entrega sintética no cliente" with FR-001
   for tomorrow 08:00–10:00, plans destination text, reason, cost centre and
@@ -9708,6 +9722,64 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-336 — Reconcile a card line after the owning fueling is approved.** An authorized reviewer opens an independently declared company card fueling and decides the recorded revision. A later import with the exact source, approved fueling, amount and declared instant links the statement line to that record. A concurrent or stale decision conflicts. A self review, missing warning note or foreign company leaves the review history and accounting intact.
 
 - **B-BR-EMP-626 — Watch comparable admitted survey periods (EMP-DATA-005).** A company watch follows one approved dataset and fuel. Evaluation proves current plan admission and redistribution approval for the compared revisions. A later survey can report a change only for the same region, measurement method, fuel and unit with valid coverage in both periods. The mean comparison uses the exact sum and station count. The notice names the official survey period represented by the change.
+- **B-BR-EMP-841 — Follow a series from the panel.** A member with
+  `data.key.manage` reads their own active watches and follows one approved series and
+  one fuel, from the revision the server lists. The panel repeats no watch and says
+  that the comparison is daily and that the notice goes only to that member. A series
+  without a valid sample of the fuel is `NOT_FOUND`, never an outage to retry. Stopping
+  a watch keeps its history and sends no further notice.
+- **BUC-EMP-418 — Follow diesel in Mato Grosso.** Ana follows S10 diesel in the series of
+  Mato Grosso. The week after, the official mean changes and she, not the whole company,
+  gets the notice. She tries to follow CNG, which the series does not have, and the panel
+  asks for another fuel. When the contract ends she stops following it.
+- **B-BR-EMP-842 — See the receipt inside the review (EMP-DOC-015).** The review of a
+  fueling and of an expense shows a stored receipt beside the declared values. Opening it
+  needs `doc.document.view_content` and uses the audited content path once per opening;
+  reading the record never does. The picture is drawn in the page without a URL and is
+  cleared when the reviewer closes it, opens another record or a version with other receipts, changes company
+  or loses the permission. A pending, quarantined or failed receipt offers no action. A file
+  the browser cannot draw says so and can still be downloaded, and the review never
+  depends on it.
+- **B-BR-EMP-843 — The same receipt on another cost (EMP-DOC-008).** The review of a
+  fueling or of an expense names the other costs of the same company that carry the same
+  receipt: one document linked to both, or another stored file with the same bytes. Only a
+  stored document counts, because the server verified its digest. Rejected, cancelled and
+  voided costs are left out. The match shows kind, day, state and amount, no vehicle and
+  no person, and opening that cost asks for its own permission. It is a signal: it blocks
+  no decision, merges nothing and says nothing about the authenticity of the receipt. The
+  author never sees it, and another company never matches.
+- **BUC-EMP-419 — The pump photo says 148 litres.** Carla reviews a fueling of 150 L. She
+  opens the receipt, enlarges it and reads 148 L. She returns the fueling with that reason.
+  Two accesses of hers are in the audit when she opens it a second time.
+- **B-BR-EMP-844 — Own company notices in the app (EMP-NOTIF-004).** The Android app
+  lists the notices of the selected company and membership only, through the same self
+  routes as the panel (B-BR-EMP-218). The app writes each sentence from the registered
+  kind and its references, in the language of the app. A notice carries no amount, person
+  or vehicle, opens no page and gives no access; it says where to look. A kind that this
+  version of the app does not know stays in the list with a neutral text, and a known kind
+  with other fields refuses the answer. The list is asked only when the member opens it or
+  asks again, stays in memory with the time of the consultation, and leaves with the
+  company, the account, the session, the background or a denial. Only the confirmation of
+  the server marks a notice as read, and asking again repeats the same operation.
+- **B-BR-EMP-845 — The author learns that a record came back.** When a reviewer returns or
+  rejects a fueling, an expense or a trip, the same transaction leaves one notice for the
+  member who recorded it, and for nobody else. The notice carries two codes, the kind of
+  record and the outcome: no reason, amount, vehicle or reviewer. The reason stays in the
+  record. A repeated delivery of the decision tells nothing again, and a refused decision
+  tells nothing. An approval tells nothing, and neither does the decision about an
+  amendment, because the approved record keeps its state. The member may mute this kind.
+- **BUC-EMP-420 — One photo, two vehicles.** A driver sends the same pump photo with a
+  fueling of the truck and, a day later, with an expense of the van. Carla opens the
+  expense and reads that a fueling of 21/12 for R$ 324,50 has the same receipt. She opens
+  it, compares both and rejects the expense with the reason.
+- **BUC-EMP-421 — The driver learns about the payment.** João paid a toll and Carla records
+  the payment. He opens the notices of that company, reads that a payment to him was
+  registered and finds the amount in his reimbursements. He marks the notice as read and
+  the connection fails: it stays new, he taps again and it is recorded once. When he
+  changes to his other company, the list of the first one is gone.
+- **BUC-EMP-422 — The trip comes back at noon.** Carla returns a trip of João because the
+  stop has no explanation. João opens the notices of the company and reads that a trip of
+  his came back. He opens it in his trips, reads the reason, corrects it and sends it again.
 - **BUC-EMP-337 — Inspect an official price change in a company watch.** A permitted member creates a watch from a published baseline. A repeated evaluation or an unchanged comparison adds no notice. A later comparable observation settles its revision once. A missing sample or withdrawn source cannot publish a price change.
 
 - **B-BR-EMP-627 — Build market comparisons from an explicit admitted basis (EMP-DATA-006).** A private export names two exact prepared regional revisions and one fuel. The company proof and export and Data read permissions are independent of a Data API key. The current active Data plan admits both inputs and their current redistribution reviews must cover each revision. The service checks these facts at request, build and delivery. It reports source, coverage, method and limits. A temporal comparison uses the same geography and non-overlapping survey periods, while a geographic comparison uses the same dates. Both require the same measurement method, fuel and unit and adequate station counts. An exact difference of station means describes the sample. It has no projected savings or company-price input.

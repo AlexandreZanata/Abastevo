@@ -88,6 +88,11 @@ test('pages reference only shipped derivatives, with 9:16 boxes, and none is lef
   assert.deepEqual(unused, [], 'derivatives no page uses must be removed with their provenance entry');
 }));
 
+// The tutorial manifest records a retake; a capture without a date is from the first set.
+const CAPTURE_DATES = new Map(captures.features.flatMap((feature) => feature.steps
+  .map((step) => [`${feature.id}-${step.file.replace(/\.png$/, '')}`, step.capturedOn ?? '2026-11-17'])));
+const dayMonth = (iso) => `${Number(iso.slice(8))} de ${{ 11: 'novembro', 12: 'dezembro' }[iso.slice(5, 7)]}`;
+
 test('every guide and calculator explains how to do it in the app, with real captures', () => builtPages((pages) => {
   const site = loadSite(root);
   const guides = site.guides.map((guide) => [guide.outputRel, 'Como fazer no aplicativo']);
@@ -109,7 +114,9 @@ test('every guide and calculator explains how to do it in the app, with real cap
     assert.equal((strip[0].match(/<figcaption>Passo \d/g) || []).length, figures.length, `${rel} captions name their step`);
     // Honest framing: development status, capture date and no store promise.
     assert.match(section, /em desenvolvimento/, `${rel} states the app is in development`);
-    assert.match(section, /17 de novembro de 2026/, `${rel} dates its captures`);
+    const dates = [...new Set([...strip[0].matchAll(/src="\/assets\/app\/([a-z0-9-]+)-720w\.webp/g)].map((m) => CAPTURE_DATES.get(m[1])))].sort();
+    assert.ok(dates.length > 0 && dates.every(Boolean), `${rel} has captures without a record: ${dates}`);
+    assert.ok(section.includes(`${dates.map(dayMonth).join(', ').replace(/, ([^,]*)$/, ' e $1')} de 2026`), `${rel} dates its captures: ${dates}`);
     assert.match(section, /href="\/como-usar\/[a-z-]+\/"/, `${rel} links the full tutorial`);
     assert.doesNotMatch(section, /baixe o app|baixe já|disponível na Google Play|melhor|nº 1|garantid/i, `${rel} makes a forbidden claim`);
   }
@@ -117,18 +124,18 @@ test('every guide and calculator explains how to do it in the app, with real cap
 
 test('the Markdown capture lookup only resolves the 720w derivative of a shipped capture', () => {
   const info = loadAppCaptures(root);
-  const route = info('/assets/app/map-05-route-preview-720w.webp');
-  assert.deepEqual(route, {
+  const map = info('/assets/app/map-01-stations-on-map-720w.webp');
+  assert.deepEqual(map, {
     width: 360,
     height: 640,
     candidates: [
-      { src: '/assets/app/map-05-route-preview-360w.webp', width: 360 },
-      { src: '/assets/app/map-05-route-preview-720w.webp', width: 720 },
+      { src: '/assets/app/map-01-stations-on-map-360w.webp', width: 360 },
+      { src: '/assets/app/map-01-stations-on-map-720w.webp', width: 720 },
     ],
   });
   assert.equal(info('/assets/app/fuel-prices-01-anp-average-cards-720w.webp').candidates.length, 3);
   assert.equal(info('/assets/app/fuel-prices-01-anp-average-cards-360w.webp'), null);
-  assert.equal(info('/assets/app/contribute-price-05-phone-camera-720w.webp'), null);
+  assert.equal(info('/assets/app/contribute-price-07-type-price-and-send-720w.webp'), null);
   assert.equal(info('/assets/art/car-640w.97ea8555.webp'), null);
   // A root without provenance resolves nothing instead of throwing.
   assert.equal(loadAppCaptures(os.tmpdir())('/assets/app/map-05-route-preview-720w.webp'), null);

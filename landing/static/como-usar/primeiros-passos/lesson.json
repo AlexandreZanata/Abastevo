@@ -99,7 +99,7 @@
       "stepId": "tu01-s4",
       "navTitlePtBr": "Conheça o app",
       "image": "/assets/app/first-open-04-works-offline-720w.webp",
-      "imageSha256": "2b301e962a8f878fa4ef60889dc5c44c9cca521d3e3f4ae0a57dc748791f1c77",
+      "imageSha256": "25ca4c3ead117fc88171e1c6adfcd854da132471548370111a0736d8e4714725",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Conheça o app",
@@ -121,7 +121,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -129,7 +129,7 @@
       "stepId": "tu01-s5",
       "navTitlePtBr": "Indique sua cidade",
       "image": "/assets/app/first-open-07-find-city-720w.webp",
-      "imageSha256": "2cdd1d0e7254b4143a5fba7258c2e7901c94489f2d00142f362468e7e7b17388",
+      "imageSha256": "1df12f1f09bdf3558855a1c2a7c514ee31d6acbf1fb7b27d574ea57e8d4ff074",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Indique sua cidade",
@@ -141,7 +141,7 @@
       "altPtBr": "Tela “Onde você abastece?” com o cartão da pesquisa da ANP e os botões para escolher a cidade.",
       "target": {
         "x": 34,
-        "y": 611,
+        "y": 565,
         "width": 1012,
         "height": 142
       },
@@ -151,7 +151,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
       ],
-      "capturedAt": "2026-12-16",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

@@ -14,7 +14,7 @@ Gate tasks require actual executed evidence. Recovery of this backlog accepts no
 - **Meta:** module REL · phase F2 · cut C1 · priority P0 · type TEST · size M · state TODO
 - **Objective:** Prove C1 from company setup to reviewed fueling with a synthetic receipt.
 - **Rules and use cases:** BR-TEN-007, BR-OFFL-004, VAL-01, VAL-02, VAL-05, VAL-06, VAL-07, VAL-08, VAL-21
-- **Depends on:** EMP-TRIP-006, EMP-TRIP-005, EMP-FUEL-012, EMP-FUEL-011, EMP-DOC-015, EMP-DOC-014, EMP-APPR-005, EMP-OFFL-014, EMP-OFFL-010, EMP-OFFL-007, EMP-OFFL-004, EMP-ORG-014, EMP-IDN-016, EMP-METER-003, EMP-AUTH-009, EMP-AUTH-004, EMP-PUB-001, EMP-PRIV-003, EMP-PLAT-013
+- **Depends on:** EMP-TRIP-006, EMP-TRIP-005, EMP-FUEL-012, EMP-FUEL-011, EMP-DOC-014, EMP-APPR-005, EMP-OFFL-014, EMP-OFFL-010, EMP-OFFL-007, EMP-OFFL-004, EMP-ORG-014, EMP-IDN-016, EMP-METER-003, EMP-AUTH-009, EMP-AUTH-004, EMP-PUB-001, EMP-PRIV-003, EMP-PLAT-013
 - **Read first:** [milestone validation](../testing.md), enterprise roadmap and F0 decisions
 - **Scope:** in: end-to-end scenario, PostGIS, Android and two-organization fixture · out: real-data pilot acceptance
 - **Areas:** existing: scenario fixtures and affected normal entry points · proposed: milestone evidence and acceptance commands

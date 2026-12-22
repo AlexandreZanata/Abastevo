@@ -7,7 +7,7 @@ export interface DataKey {
   id: string; label: string; revision: number; state: keyof typeof DATA_KEY_STATES;
   expiresAt: string; overlapUntil?: string;
 }
-interface Dataset {
+export interface Dataset {
   key: string; revision: string; name: string; region: string; method: string; minimum: number;
 }
 export interface DataUsage {

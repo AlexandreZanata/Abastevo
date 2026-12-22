@@ -79,7 +79,7 @@ def exercise(browser, origin, screenshots):
     expect(review.locator("#expenses-heading")).to_be_focused()
     expect(review.locator("#expenses-fields")).to_contain_text("60,10")
     with review.expect_download() as download:
-        review.locator("#expenses-attachments button").click()
+        review.get_by_role("button", name="Baixar comprovante 1").click()
     assert download.value.suggested_filename == "comprovante-1.jpg"
     review.locator("#expenses-begin").click()
     review.locator("#expenses-action").select_option("RETURN")

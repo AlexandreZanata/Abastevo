@@ -70,7 +70,7 @@ Prefiere estaciones conocidas y compara los precios inusuales con la [referencia
 
 ## En la aplicación
 
-La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/combustivel-adulterado/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre de 2026. Muestran la interfaz y los datos oficiales fechados.
+La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/combustivel-adulterado/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre y el 22 de diciembre de 2026. Muestran la interfaz y los datos oficiales fechados.
 
 1. Abre el perfil de la estación y toca **Consultar análisis de calidad**.
 2. **Calidad del combustible** muestra resultados de la ANP por combustible e indica si faltan datos. Los resultados de una encuesta no garantizan la calidad actual de la estación.
