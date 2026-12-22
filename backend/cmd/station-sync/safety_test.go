@@ -105,3 +105,47 @@ func TestWaitForBudgetZeroWaitChecksOnce(t *testing.T) {
 		t.Fatalf("zero wait must check exactly once: err=%v calls=%d", err, calls)
 	}
 }
+
+// A deployment restarts the API for some seconds and load1 has short peaks.
+// Neither may throw away a running monthly build; a refusal that lasts does.
+func TestGuardStopsOnlyWhenAPassingRefusalLasts(t *testing.T) {
+	refused := passing{errors.New("abastevo HTTPS readiness refused")}
+	calls, seen := 0, 0
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	err := guard(ctx, func(context.Context) error {
+		calls++
+		switch {
+		case calls == 2, calls == 3, calls == 5:
+			return refused
+		case calls == 8:
+			cancel()
+		}
+		return nil
+	}, time.Millisecond, time.Minute, func(error) { seen++ })
+	if err != nil || calls != 8 || seen != 2 {
+		t.Fatalf("a passing refusal stopped the run: err=%v calls=%d seen=%d", err, calls, seen)
+	}
+	calls = 0
+	err = guard(context.Background(), func(context.Context) error { calls++; return refused }, time.Millisecond, 20*time.Millisecond, func(error) {})
+	if !errors.Is(err, refused) || calls < 2 {
+		t.Fatalf("a lasting refusal did not stop the run: err=%v calls=%d", err, calls)
+	}
+}
+
+func TestGuardStopsAtOnceWithoutMemoryOrDisk(t *testing.T) {
+	const gib = 1024 * 1024
+	for name, breach := range map[string]error{
+		"memory": budget(1*gib, 16*gib, 0, 4, 1<<40), "disk": budget(12*gib, 16*gib, 0, 4, 1<<30), "telemetry": budget(1, 0, 0, 4, 1<<40),
+	} {
+		calls := 0
+		err := guard(context.Background(), func(context.Context) error { calls++; return breach }, time.Millisecond, time.Hour, func(error) {})
+		if breach == nil || !errors.Is(err, breach) || calls != 1 {
+			t.Fatalf("%s: err=%v calls=%d", name, err, calls)
+		}
+	}
+	var short passing
+	if err := budget(12*gib, 16*gib, 2.61, 4, 1<<40); !errors.As(err, &short) {
+		t.Fatal("a load peak is not a passing refusal", err)
+	}
+}

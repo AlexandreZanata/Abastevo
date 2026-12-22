@@ -120,8 +120,10 @@ the balanced profile. The updater is limited to one CPU, 7 GiB RAM, no swap,
 64 tasks, 110 minutes plus stop grace, and a 64 GiB private tree budget. It
 checks the existing shared-host reserve every five seconds: at least 3/8 of
 the host's RAM available, 50 GiB free disk, load below 0.65 times CPU count and
-healthy staging HTTPS probes. Guard failures cancel only this process and its
-children. A guard refusal is a failed refresh, not a reason to relax host limits.
+healthy staging HTTPS probes. RAM and disk stop the run at once. Load and the
+HTTPS probe stop it when no check succeeds for two minutes, because a deployment
+restarts the API for some 20 seconds and load1 has short peaks. Guard failures
+cancel only this process and its children. A guard refusal is a failed refresh, not a reason to relax host limits.
 
 The RAM reserve scales with the host: 12 GiB on the 32 GB host it was sized
 for, about 5.9 GiB on the current 4 vCPU / 16 GB VPS. The 7 GiB cap keeps the
