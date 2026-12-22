@@ -78,10 +78,21 @@ stations and city lists stay cheap even when the edge does not cache.
   failure (`5xx`) goes to all who waited for it, so it is not repeated once per
   reader; the next reader asks storage again.
 
-`ANPFUEL_PUBLIC_READS_PER_SECOND` bounds the costly anonymous reads that miss
-the cache, per client address (`/64` for IPv6) with a six-second burst; `0`
-disables it. Refusals are `429` with `Retry-After`. It needs a correct
-`ANPFUEL_TRUSTED_PROXIES`, otherwise every reader shares one allowance.
+`ANPFUEL_PUBLIC_READS_PER_SECOND` bounds what one client address (`/64` for
+IPv6) may ask for when the cache has no answer. Each kind of work has its own
+allowance, so none of them refuses the station screens:
+
+| Kind | Per second | At once |
+|---|---:|---:|
+| Station lists, nearby, price ranking, enforcement list, feed, drivers' ranking | the setting | six seconds of it |
+| Trip and freight calculation | 2 | 20 |
+| City summary, map assertions, driver profile, forum, feedback, contributors | 20 | 200 |
+| Account requests before any proof: recovery, key login, provider login, session refresh, email code | 10 | 100 |
+
+Station detail, prices and profile have none: carriers put many people behind
+one address. Refusals are `429` with `Retry-After`. `0` disables all of them.
+They need a correct `ANPFUEL_TRUSTED_PROXIES`, otherwise every reader shares
+one allowance.
 
 ## Rooms for anonymous reads
 

@@ -1,5 +1,5 @@
-// Package readlimit bounds how fast one client address may run anonymous reads
-// that cost real database work. It is in-process and approximate on purpose:
+// Package readlimit bounds how fast one client address may run anonymous
+// requests that cost real work. It is in-process and approximate on purpose:
 // it protects the shared host from one busy client, it is not a quota. Mobile
 // carriers put many people behind one address, so the allowance is generous
 // and the table forgets idle clients.
@@ -96,7 +96,16 @@ func New(perSecond int, client func(*http.Request) (string, error), costly func(
 	if perSecond <= 0 {
 		return nil
 	}
-	return &Limiter{NewAllowance[netip.Prefix](perSecond*burstSeconds, time.Second/time.Duration(perSecond), now), client, costly}
+	return NewBurst(perSecond, perSecond*burstSeconds, client, costly, now)
+}
+
+// NewBurst is New with an explicit saving: how many requests an idle client
+// may send in one moment.
+func NewBurst(perSecond, burst int, client func(*http.Request) (string, error), costly func(*http.Request) bool, now func() time.Time) *Limiter {
+	if perSecond <= 0 || burst <= 0 {
+		return nil
+	}
+	return &Limiter{NewAllowance[netip.Prefix](burst, time.Second/time.Duration(perSecond), now), client, costly}
 }
 
 // Middleware refuses a client that ran out of allowance with 429.

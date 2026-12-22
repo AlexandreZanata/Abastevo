@@ -5419,6 +5419,8 @@ paths:
                 $ref: '#/components/schemas/ContributorListResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/contributors/me/keys/rotate:
@@ -6232,6 +6234,8 @@ paths:
               schema: {$ref: '#/components/schemas/CommunityDriver'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503': {$ref: '#/components/responses/Unavailable'}
   /v1/community/drivers/{public_alias}/photo:
     get:
@@ -6417,6 +6421,8 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/CommunitySummaryPage'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503': {$ref: '#/components/responses/Unavailable'}
   /v1/community/feed:
     get:
@@ -6654,6 +6660,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           description: The active map generation changed; refresh the viewport.
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '500':
           description: Map overlay projection unavailable.
         '503':
@@ -7657,6 +7665,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/road-costs/freight:
@@ -7727,6 +7737,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/road-costs/weather-alerts:
@@ -9607,6 +9619,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/accounts/sessions/refresh:
     post:
       summary: Rotate a session family with a refresh token.
@@ -9655,6 +9669,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '410':
           $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/accounts/sessions/revoke:
     post:
       summary: Revoke every session of the caller's account.
@@ -10331,6 +10347,8 @@ paths:
                     $ref: '#/components/schemas/FeedbackRatingStats'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Overloaded'
   /v1/feedback/comments:
@@ -10452,6 +10470,8 @@ paths:
                 next_cursor: null
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Overloaded'
   /v1/feedback/comments/{id}/replies:
@@ -10568,6 +10588,8 @@ paths:
                 next_cursor: null
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Overloaded'
   /v1/feedback/comments/{id}/votes:
@@ -10731,6 +10753,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Overloaded'
   /v1/feedback/comments/{id}/report:
@@ -15277,6 +15301,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ForumCategoriesResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/forum/posts:
@@ -15351,6 +15377,8 @@ paths:
                 $ref: '#/components/schemas/ForumFeedResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/forum/posts/{post_id}:
@@ -15379,6 +15407,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/forum/posts/{post_id}/comments:
@@ -15475,6 +15505,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/forum/posts/{post_id}/report:
@@ -15650,6 +15682,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/forum/comments/{comment_id}/report:

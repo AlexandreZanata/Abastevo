@@ -60,6 +60,46 @@ func costlyPublicRead(r *http.Request) bool {
 	return false
 }
 
+// clientAllowances bounds one client address per kind of work, each with its
+// own saving, so a busy route planner or forum never refuses the station
+// screens. perSecond is the configured allowance of the costly station reads;
+// zero turns every allowance off, which is the recovery when the client
+// address cannot be trusted. now may be nil.
+func clientAllowances(perSecond int, client func(*http.Request) (string, error), now func() time.Time) []func(http.Handler) http.Handler {
+	if perSecond <= 0 {
+		return nil
+	}
+	return []func(http.Handler) http.Handler{
+		readlimit.New(perSecond, client, costlyPublicRead, now).Middleware,
+		// A new pair of cities costs up to 60 ms of the only processor.
+		readlimit.NewBurst(2, 20, client, routeCalculation, now).Middleware,
+		// Carriers put many people behind one address: generous on purpose.
+		readlimit.NewBurst(20, 200, client, sharedBoardRead, now).Middleware,
+		readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now).Middleware,
+	}
+}
+
+func routeCalculation(r *http.Request) bool { return readRoom(r) == roomRoutes }
+
+// sharedBoardRead selects the other anonymous reads that scan several rows and
+// that no person needs many times per second.
+func sharedBoardRead(r *http.Request) bool {
+	return !costlyPublicRead(r) && (readRoom(r) == roomCommunity || r.Method == http.MethodGet && r.URL.Path == "/v1/map/assertions")
+}
+
+// unprovenAccountRequest selects the account writes that reach the database
+// before the caller has proved anything.
+func unprovenAccountRequest(r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		return false
+	}
+	switch r.URL.Path {
+	case "/v1/accounts/recovery", "/v1/accounts/keys/login", "/v1/accounts/sessions/refresh", "/v1/accounts/providers/login", "/v1/accounts/email/codes":
+		return true
+	}
+	return false
+}
+
 // Anonymous reads share the ten request connections by room, so a slow or
 // abused part of the product never takes the station screens with it.
 const (

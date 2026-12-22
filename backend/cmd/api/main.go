@@ -133,7 +133,6 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/metrics"
 	"github.com/go-chi/chi/v5"
@@ -261,12 +260,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	router.Use(organizationTelemetry)
 	// The cache answers first: only reads that reach storage spend the
 	// client's allowance and take a place in their room.
-	router.Use(
-		httpserver.AnswerExpired,
-		publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil).Middleware,
-		readlimit.New(cfg.PublicReadsPerSecond, clientIP, costlyPublicRead, nil).Middleware,
-		loadshed.New(readRooms, readRoomWait, readRoom, nil).Middleware,
-	)
+	router.Use(httpserver.AnswerExpired, publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil).Middleware)
+	router.Use(clientAllowances(cfg.PublicReadsPerSecond, clientIP, nil)...)
+	router.Use(loadshed.New(readRooms, readRoomWait, readRoom, nil).Middleware)
 	// Lazy pool: the process boots (live, not ready) while PostgreSQL is
 	// down. Closed after the server drains, at shutdown.
 	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.RequestOptions())
