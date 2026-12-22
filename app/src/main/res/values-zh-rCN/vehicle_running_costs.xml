@@ -85,7 +85,6 @@
     <string name="motor_oil_last_year">最近抽样：%1$s 年</string>
     <string name="motor_oil_failures">近期不合格样品</string>
     <string name="motor_oil_batch">批次 %1$s</string>
-    <string name="motor_oil_bulletin">公报 %1$s</string>
     <string name="motor_oil_note">品牌按字母顺序排列。样品不代表整个市场，也不构成推荐。</string>
     <string name="motor_oil_empty">未找到品牌。</string>
     <string name="motor_oil_unavailable">结果未能加载。请联网重试。</string>

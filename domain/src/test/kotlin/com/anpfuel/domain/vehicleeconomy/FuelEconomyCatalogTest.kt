@@ -65,6 +65,15 @@ class FuelEconomyCatalogTest {
     }
 
     @Test
+    fun `a blank version is told apart by its engine`() {
+        val virtus = model("virtus", brand = "VW", model = "VIRTUS", version = "", gasolineCity = 130)
+        assertEquals("VW VIRTUS 1.0-6V", virtus.name)
+        assertEquals("VW VIRTUS 1.0-6V", virtus.consumption("2026")?.official?.label)
+        assertEquals("VW VIRTUS 1.0-6V", virtus.copy(version = "-").name)
+        assertEquals("VW VIRTUS", virtus.copy(engine = " ").name)
+    }
+
+    @Test
     fun `a version without published values gives no consumption`() {
         assertNull(model("empty").consumption("2026"))
         assertNull(model("ev", propulsion = ModelPropulsion.ELECTRIC, fuel = ModelFuel.ELECTRIC).consumption("2026"))

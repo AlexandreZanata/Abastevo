@@ -85,7 +85,6 @@
     <string name="motor_oil_last_year">Последняя проба: %1$s</string>
     <string name="motor_oil_failures">Недавние пробы не по норме</string>
     <string name="motor_oil_batch">Партия %1$s</string>
-    <string name="motor_oil_bulletin">Бюллетень %1$s</string>
     <string name="motor_oil_note">Марки идут по алфавиту. Пробы не охватывают весь рынок, и это не рекомендация.</string>
     <string name="motor_oil_empty">Марка не найдена.</string>
     <string name="motor_oil_unavailable">Результаты не загрузились. Повторите с интернетом.</string>

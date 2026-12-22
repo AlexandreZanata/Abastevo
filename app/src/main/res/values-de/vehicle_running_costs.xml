@@ -85,7 +85,6 @@
     <string name="motor_oil_last_year">Zuletzt beprobt: %1$s</string>
     <string name="motor_oil_failures">Aktuelle nicht normgerechte Proben</string>
     <string name="motor_oil_batch">Charge %1$s</string>
-    <string name="motor_oil_bulletin">Bulletin %1$s</string>
     <string name="motor_oil_note">Die Marken sind alphabetisch sortiert. Die Proben decken nicht den gesamten Markt ab; dies ist keine Empfehlung.</string>
     <string name="motor_oil_empty">Keine Marke gefunden.</string>
     <string name="motor_oil_unavailable">Die Ergebnisse wurden nicht geladen. Versuche es online erneut.</string>

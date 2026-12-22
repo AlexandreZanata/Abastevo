@@ -85,7 +85,6 @@
     <string name="motor_oil_last_year">Last sampled in %1$s</string>
     <string name="motor_oil_failures">Recent samples out of standard</string>
     <string name="motor_oil_batch">Batch %1$s</string>
-    <string name="motor_oil_bulletin">Bulletin %1$s</string>
     <string name="motor_oil_note">Brands are in alphabetical order. The samples do not cover the whole market, and this is not a recommendation.</string>
     <string name="motor_oil_empty">No brand found.</string>
     <string name="motor_oil_unavailable">The results did not load. Try again online.</string>

@@ -126,6 +126,7 @@ consumption section, free for every vehicle and never required to save.
   ethanol, gasoline or diesel, and kWh/100 km for BEV and PHEV. Only the fields
   the propulsion and fuel can use are shown. The search lists only rows of that
   propulsion and fuel, says when it has none and never suggests a similar one.
+  Where Inmetro left the version blank or as a dash, the engine names the row.
 - Values have one decimal place and a stated range. An impossible value stops
   the save with the reason next to the field; it is never rounded or dropped.
 - A picked row keeps its name and edition. Retyping a published value makes the

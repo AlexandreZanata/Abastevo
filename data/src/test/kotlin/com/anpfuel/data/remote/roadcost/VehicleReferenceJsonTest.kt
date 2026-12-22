@@ -57,6 +57,15 @@ class VehicleReferenceJsonTest {
     }
 
     @Test
+    fun `a version Inmetro left blank is kept and named by its engine`() {
+        val row = vehicle("virtus", """"propulsion":"COMBUSTION","fuel":"FLEX","gasoline_city":133""").replace("\"Sense\"", "\"\"")
+        val model = vehicles(row).vehicles.single()
+
+        assertEquals("", model.version)
+        assertEquals("HYUNDAI HB20 1.0-12V", model.name)
+    }
+
+    @Test
     fun `the copy shipped with the app follows the contract`() {
         val shipped = JSONObject(File("src/main/assets/road-costs/vehicles.json").readText())
         val catalog = VehicleReferenceJson.vehicles(shipped)
@@ -73,12 +82,15 @@ class VehicleReferenceJsonTest {
                 """{"format":"abastevo.home-energy-v1","flag":{"name":"Amarela","month":"2026-12","surcharge_e4":189},"distributors":[
                 {"id":"copel","name":"Copel-DIS","cnpj":"04368898000106","kwh_e4":6750,"valid_from":"2026-06-24","valid_to":"2027-06-23","act":"REH 1"},
                 {"id":"none","name":"Nenhuma","kwh_e4":0},
-                {"id":"acre","name":"Energisa AC","cnpj":null,"kwh_e4":8000,"valid_from":null,"valid_to":null,"act":null}]}""",
+                {"id":"ambar","name":"Âmbar Amazonas","cnpj":null,"kwh_e4":8000,"valid_from":null,"valid_to":null,"act":null}]}""",
             ),
         )
         assertEquals(EnergyFlag("Amarela", "2026-12", 189), energy.flag)
-        assertEquals(listOf("copel", "acre"), energy.distributors.map { it.id })
-        assertEquals("2027-06-23", energy.distributors[0].validTo)
+        // Accents do not push a name to the end of the list.
+        assertEquals(listOf("ambar", "copel"), energy.distributors.map { it.id })
+        assertEquals("2027-06-23", energy.distributors[1].validTo)
+        assertEquals("REH 1", energy.distributors[1].act)
+        assertNull(energy.distributors[0].act)
         assertThrows<Exception> {
             VehicleReferenceJson.energy(JSONObject("""{"format":"abastevo.home-energy-v1","distributors":[{"id":"a","name":"A","kwh_e4":1}]}"""))
         }

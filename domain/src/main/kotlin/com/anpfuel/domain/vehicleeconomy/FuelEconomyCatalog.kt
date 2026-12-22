@@ -31,7 +31,12 @@ data class FuelEconomyModel(
     val mjKm: Int?,
     val rangeKm: Int?,
 ) {
-    val name: String get() = listOf(brand, model, version).filter { it.isNotBlank() }.joinToString(" ")
+    /** Inmetro leaves some versions blank or as a dash; the engine then tells the car apart. */
+    val namedByEngine: Boolean get() = version.none(Char::isLetterOrDigit)
+
+    val name: String
+        get() = listOf(brand, model, if (namedByEngine) engine else version)
+            .filter { it.any(Char::isLetterOrDigit) }.joinToString(" ")
 
     /** Null when the table publishes no usable value for this version. */
     fun consumption(edition: String): VehicleConsumption? {

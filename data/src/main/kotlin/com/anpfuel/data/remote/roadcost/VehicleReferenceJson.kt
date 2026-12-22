@@ -7,6 +7,7 @@ import com.anpfuel.domain.motoroil.MotorOilBrand
 import com.anpfuel.domain.motoroil.MotorOilReport
 import com.anpfuel.domain.motoroil.MotorOilYear
 import com.anpfuel.domain.motoroil.NonconformingOil
+import com.anpfuel.domain.rule.MunicipalitySearchTextNormalizer
 import com.anpfuel.domain.vehicleeconomy.FuelEconomyCatalog
 import com.anpfuel.domain.vehicleeconomy.FuelEconomyModel
 import com.anpfuel.domain.vehicleeconomy.ModelFuel
@@ -69,7 +70,7 @@ internal object VehicleReferenceJson {
             )
         }
         require(distributors.isNotEmpty())
-        return HomeEnergyReference(flag, distributors.distinctBy { it.id }.sortedBy { it.name.uppercase() })
+        return HomeEnergyReference(flag, distributors.distinctBy { it.id }.sortedBy { MunicipalitySearchTextNormalizer.normalize(it.name) })
     }
 
     fun motorOils(root: JSONObject): MotorOilReport {

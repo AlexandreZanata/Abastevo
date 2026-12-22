@@ -85,7 +85,6 @@
     <string name="motor_oil_last_year">Dernier prélèvement en %1$s</string>
     <string name="motor_oil_failures">Échantillons récents non conformes</string>
     <string name="motor_oil_batch">Lot %1$s</string>
-    <string name="motor_oil_bulletin">Bulletin %1$s</string>
     <string name="motor_oil_note">Les marques sont classées par ordre alphabétique. Les échantillons ne couvrent pas tout le marché et ceci n’est pas une recommandation.</string>
     <string name="motor_oil_empty">Aucune marque trouvée.</string>
     <string name="motor_oil_unavailable">Les résultats ne se sont pas chargés. Réessayez en ligne.</string>

@@ -85,7 +85,6 @@
     <string name="motor_oil_last_year">Última muestra en %1$s</string>
     <string name="motor_oil_failures">Muestras recientes fuera de norma</string>
     <string name="motor_oil_batch">Lote %1$s</string>
-    <string name="motor_oil_bulletin">Boletín %1$s</string>
     <string name="motor_oil_note">Las marcas están en orden alfabético. Las muestras no cubren todo el mercado y esto no es una recomendación.</string>
     <string name="motor_oil_empty">No se encontró ninguna marca.</string>
     <string name="motor_oil_unavailable">Los resultados no se cargaron. Inténtalo de nuevo con internet.</string>

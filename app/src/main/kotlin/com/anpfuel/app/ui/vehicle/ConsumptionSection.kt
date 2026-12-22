@@ -229,7 +229,8 @@ private fun ModelRow(model: FuelEconomyModel, edition: String, locale: Locale, o
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(model.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            val detail = listOf(model.engine, model.transmission, model.category).filter { it.isNotBlank() }
+            val detail = listOf(if (model.namedByEngine) "" else model.engine, model.transmission, model.category)
+                .filter { it.any(Char::isLetterOrDigit) }
             if (detail.isNotEmpty()) {
                 Text(
                     detail.joinToString(" · "),

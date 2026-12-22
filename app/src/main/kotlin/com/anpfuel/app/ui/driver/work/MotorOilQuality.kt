@@ -236,6 +236,7 @@ private fun failureText(oil: NonconformingOil): String = listOfNotNull(
     oil.year?.toString(),
     listOfNotNull(oil.grade, oil.level).joinToString(" ").ifEmpty { null },
     oil.batch?.let { stringResource(R.string.motor_oil_batch, it) },
-    oil.bulletin?.let { stringResource(R.string.motor_oil_bulletin, it) },
+    // Published as "1º BOLETIM": it already names itself.
+    oil.bulletin,
     oil.summary,
 ).joinToString(" · ")

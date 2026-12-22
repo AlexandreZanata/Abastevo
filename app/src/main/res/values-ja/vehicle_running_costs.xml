@@ -85,7 +85,6 @@
     <string name="motor_oil_last_year">最終採取：%1$s年</string>
     <string name="motor_oil_failures">最近の規格外サンプル</string>
     <string name="motor_oil_batch">ロット %1$s</string>
-    <string name="motor_oil_bulletin">公報 %1$s</string>
     <string name="motor_oil_note">ブランドは名前順です。サンプルは市場全体を表すものではなく、推奨でもありません。</string>
     <string name="motor_oil_empty">ブランドが見つかりません。</string>
     <string name="motor_oil_unavailable">結果を読み込めませんでした。オンラインで再試行してください。</string>
