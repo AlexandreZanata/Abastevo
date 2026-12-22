@@ -54,8 +54,10 @@ func newCoverageCache(maxEntries int, ttl time.Duration, now func() time.Time) *
 }
 
 // get answers from a fresh entry, joins the load that is running, or starts
-// one. The load belongs to no reader: whoever started it may leave. A failure
-// reaches everyone who waited for it and is not kept.
+// one. The load belongs to no reader and always runs to its end; whoever started
+// it stays that long too, so the place of that request in its room covers the
+// work. Readers who joined may leave. A failure reaches everyone who waited for
+// it and is not kept.
 func (c *coverageCache) get(ctx context.Context, key rankingCoverageKey, load func(context.Context) (rankingCoverage, error)) (rankingCoverage, error) {
 	c.mu.Lock()
 	element, ok := c.entries[key]
@@ -77,6 +79,12 @@ func (c *coverageCache) get(ctx context.Context, key rankingCoverageKey, load fu
 	}
 	entry := element.Value.(*coverageEntry)
 	c.mu.Unlock()
+	if !ok {
+		<-entry.loaded // bounded by coverageLoadTimeout
+		if err := ctx.Err(); err != nil {
+			return rankingCoverage{}, err
+		}
+	}
 	select {
 	case <-entry.loaded:
 		return entry.value, entry.err
