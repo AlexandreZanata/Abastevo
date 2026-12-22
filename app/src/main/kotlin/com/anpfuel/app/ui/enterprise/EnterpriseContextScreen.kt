@@ -822,7 +822,7 @@ internal fun EnterpriseOrganizationHeader(selected: EnterpriseContextSummary) {
 }
 
 @Composable
-internal fun ContextOption(context: EnterpriseContextSummary, enabled: Boolean, onSelect: () -> Unit, waiting: Int = 0) {
+internal fun ContextOption(context: EnterpriseContextSummary, enabled: Boolean, waiting: Int = 0, onSelect: () -> Unit) {
     ContextCard {
         Text(context.organizationName, style = MaterialTheme.typography.titleMedium)
         // B-BR-EMP-785: read from this company's own store; a switch never moves or sends it.

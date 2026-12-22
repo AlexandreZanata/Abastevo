@@ -13,4 +13,5 @@
     <string name="enterprise_review_trip_note_time">La nota queda registrada con la hora del fin del viaje.</string>
     <string name="enterprise_review_trip_note_save">Guardar nota</string>
     <string name="enterprise_review_trip_entry_waiting">Un registro de este viaje todavía no llegó a la empresa. Envíalo antes de volver a enviar el viaje.</string>
+    <string name="enterprise_review_reason_title">Motivo indicado por la empresa</string>
 </resources>

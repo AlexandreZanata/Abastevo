@@ -5,7 +5,7 @@
     <string name="enterprise_reimbursements_open">Открыть возмещения</string>
     <string name="enterprise_reimbursements_copy">Одобренные расходы, которые вы оплатили сами.</string>
     <string name="enterprise_reimbursements_total">Компания ещё должна вам</string>
-    <string name="enterprise_reimbursements_money">R$ %1$s</string>
+    <string name="enterprise_reimbursements_money">R$\u00A0%1$s</string>
     <string name="enterprise_reimbursements_checked">Проверено: %1$s</string>
     <string name="enterprise_reimbursements_refresh">Проверить сейчас</string>
     <string name="enterprise_reimbursements_history">Показать и уже оплаченные</string>
@@ -13,10 +13,10 @@
     <string name="enterprise_reimbursements_empty">Сейчас получать нечего. Расход появится здесь после одобрения компанией.</string>
     <string name="enterprise_reimbursements_empty_history">Возмещений пока нет.</string>
     <string name="enterprise_reimbursements_fuel">Заправка</string>
-    <string name="enterprise_reimbursements_due">Сумма: R$ %1$s</string>
-    <string name="enterprise_reimbursements_paid">Выплачено компанией: R$ %1$s</string>
-    <string name="enterprise_reimbursements_remaining">Осталось получить: R$ %1$s</string>
-    <string name="enterprise_reimbursements_to_return">Компания выплатила на R$ %1$s больше. Обсудите возврат с компанией.</string>
+    <string name="enterprise_reimbursements_due">Сумма: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_paid">Выплачено компанией: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_remaining">Осталось получить: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_to_return">Компания выплатила на R$\u00A0%1$s больше. Обсудите возврат с компанией.</string>
     <string name="enterprise_reimbursements_state_open">Ожидает выплаты</string>
     <string name="enterprise_reimbursements_state_part">Выплачено частично</string>
     <string name="enterprise_reimbursements_state_settled">Выплачено</string>

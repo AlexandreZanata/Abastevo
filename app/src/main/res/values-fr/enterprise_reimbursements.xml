@@ -5,7 +5,7 @@
     <string name="enterprise_reimbursements_open">Ouvrir les remboursements</string>
     <string name="enterprise_reimbursements_copy">Dépenses approuvées que vous avez payées de votre poche.</string>
     <string name="enterprise_reimbursements_total">L’entreprise vous doit encore</string>
-    <string name="enterprise_reimbursements_money">R$ %1$s</string>
+    <string name="enterprise_reimbursements_money">R$\u00A0%1$s</string>
     <string name="enterprise_reimbursements_checked">Consulté le %1$s</string>
     <string name="enterprise_reimbursements_refresh">Consulter maintenant</string>
     <string name="enterprise_reimbursements_history">Afficher aussi celles déjà payées</string>
@@ -13,10 +13,10 @@
     <string name="enterprise_reimbursements_empty">Il n’y a rien à recevoir pour l’instant. Une dépense apparaît ici après l’approbation de l’entreprise.</string>
     <string name="enterprise_reimbursements_empty_history">Il n’y a pas encore de remboursement.</string>
     <string name="enterprise_reimbursements_fuel">Plein de carburant</string>
-    <string name="enterprise_reimbursements_due">Montant : R$ %1$s</string>
-    <string name="enterprise_reimbursements_paid">Payé par l’entreprise : R$ %1$s</string>
-    <string name="enterprise_reimbursements_remaining">Reste à recevoir : R$ %1$s</string>
-    <string name="enterprise_reimbursements_to_return">L’entreprise a payé R$ %1$s de trop. Parlez-lui du retour de cette somme.</string>
+    <string name="enterprise_reimbursements_due">Montant : R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_paid">Payé par l’entreprise : R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_remaining">Reste à recevoir : R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_to_return">L’entreprise a payé R$\u00A0%1$s de trop. Parlez-lui du retour de cette somme.</string>
     <string name="enterprise_reimbursements_state_open">En attente de paiement</string>
     <string name="enterprise_reimbursements_state_part">Payé en partie</string>
     <string name="enterprise_reimbursements_state_settled">Payé</string>

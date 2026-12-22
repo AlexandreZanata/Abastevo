@@ -13,4 +13,5 @@
     <string name="enterprise_review_trip_note_time">备注会以行程结束时间记录。</string>
     <string name="enterprise_review_trip_note_save">保存备注</string>
     <string name="enterprise_review_trip_entry_waiting">此行程有一条记录尚未送达公司。请先发送它，再重新发送行程。</string>
+    <string name="enterprise_review_reason_title">公司给出的原因</string>
 </resources>

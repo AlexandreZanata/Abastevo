@@ -13,4 +13,5 @@
     <string name="enterprise_review_trip_note_time">Die Notiz wird mit der Uhrzeit des Fahrtendes gespeichert.</string>
     <string name="enterprise_review_trip_note_save">Notiz speichern</string>
     <string name="enterprise_review_trip_entry_waiting">Ein Eintrag dieser Fahrt ist noch nicht bei der Firma angekommen. Sende ihn, bevor du die Fahrt erneut sendest.</string>
+    <string name="enterprise_review_reason_title">Von der Firma genannter Grund</string>
 </resources>

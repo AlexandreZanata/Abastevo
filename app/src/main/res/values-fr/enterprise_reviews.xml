@@ -13,4 +13,5 @@
     <string name="enterprise_review_trip_note_time">La note est enregistrée à l’heure de fin du trajet.</string>
     <string name="enterprise_review_trip_note_save">Enregistrer la note</string>
     <string name="enterprise_review_trip_entry_waiting">Un enregistrement de ce trajet n’est pas encore arrivé à l’entreprise. Envoyez-le avant de renvoyer le trajet.</string>
+    <string name="enterprise_review_reason_title">Motif indiqué par l’entreprise</string>
 </resources>

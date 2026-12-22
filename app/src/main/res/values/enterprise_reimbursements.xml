@@ -5,7 +5,7 @@
     <string name="enterprise_reimbursements_open">Open reimbursements</string>
     <string name="enterprise_reimbursements_copy">Approved costs that you paid out of your own pocket.</string>
     <string name="enterprise_reimbursements_total">The company still owes you</string>
-    <string name="enterprise_reimbursements_money">R$ %1$s</string>
+    <string name="enterprise_reimbursements_money">R$\u00A0%1$s</string>
     <string name="enterprise_reimbursements_checked">Checked on %1$s</string>
     <string name="enterprise_reimbursements_refresh">Check now</string>
     <string name="enterprise_reimbursements_history">Also show costs already paid</string>
@@ -13,10 +13,10 @@
     <string name="enterprise_reimbursements_empty">There is nothing to receive now. A cost appears here after the company approves it.</string>
     <string name="enterprise_reimbursements_empty_history">There is no reimbursement yet.</string>
     <string name="enterprise_reimbursements_fuel">Fueling</string>
-    <string name="enterprise_reimbursements_due">Amount: R$ %1$s</string>
-    <string name="enterprise_reimbursements_paid">Paid by the company: R$ %1$s</string>
-    <string name="enterprise_reimbursements_remaining">Still to receive: R$ %1$s</string>
-    <string name="enterprise_reimbursements_to_return">The company paid R$ %1$s more than it owes. Talk to the company about the return.</string>
+    <string name="enterprise_reimbursements_due">Amount: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_paid">Paid by the company: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_remaining">Still to receive: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_to_return">The company paid R$\u00A0%1$s more than it owes. Talk to the company about the return.</string>
     <string name="enterprise_reimbursements_state_open">Waiting for payment</string>
     <string name="enterprise_reimbursements_state_part">Partly paid</string>
     <string name="enterprise_reimbursements_state_settled">Paid</string>

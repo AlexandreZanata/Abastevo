@@ -119,6 +119,7 @@ class EnterpriseTripPresentationDeviceTest {
         val finishes = mutableListOf<TripCapture>()
         val ready = mutableListOf<String>()
         val reviews = mutableListOf<Pair<String, Long?>>()
+        val notes = mutableListOf<Pair<String, String>>()
         var sends = 0
         val opened = mutableListOf<String?>()
     }
@@ -137,6 +138,7 @@ class EnterpriseTripPresentationDeviceTest {
                         { choice, _, capture -> calls.starts += choice to capture }, { trip, type, text -> calls.logs += Triple(trip, type, text) },
                         { _, capture -> calls.finishes += capture }, { _, _ -> warnings }, { calls.ready += it }, { calls.sends++ },
                         onReview = { trip, revision -> calls.reviews += trip to revision },
+                        onNote = { trip, text -> calls.notes += trip to text },
                         onIncident = { trip, report -> calls.incidents += trip to report })
                 }
                 if (framed) CompanyFrame(current.context, panel) else ReviewTheme(content = panel)
@@ -198,6 +200,27 @@ class EnterpriseTripPresentationDeviceTest {
         compose.onNodeWithTag("enterprise-trip-review").assertTextEquals("Viagem aprovada")
         compose.onNodeWithTag("enterprise-trip-resubmit").assertDoesNotExist()
         compose.onNodeWithTag("enterprise-trip-review-reason").assertDoesNotExist()
+    }
+
+    // B-BR-EMP-781, 782 (BUC-EMP-402): the reason, who acts next, a note, and no resubmission while the note is on its way.
+    @Test fun aReturnedTripTakesANoteAndWaitsForItsReceiptBeforeItGoesBack() {
+        val operations = listOf(start, stop, note, finish, submit)
+        val accepted = state(view(book(), operations.associateWith { ack(it) }), open = id(10))
+        val returned = TripAuthorReview(id(10), TripReviewState.RETURNED, 1, 3,
+            "Explique a parada de 40 minutos no pátio", EnterpriseTime.parseInstant("2026-11-15T17:00:00Z"))
+        val (calls, update) = render(accepted.copy(authorReview = returned))
+        scrollTo("enterprise-trip-review-next")
+        compose.onNodeWithTag("enterprise-trip-review-next").assertTextEquals("Próximo passo: você responde ao motivo e reenvia a viagem.")
+        compose.onNodeWithTag("enterprise-trip-note").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("enterprise-trip-note-text").performScrollTo().performTextInput("Fila na doca do cliente")
+        compose.onNodeWithTag("enterprise-trip-save-note").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf(id(10) to "Fila na doca do cliente"), calls.notes)
+        // The save closes the form; the note itself still waits for its receipt.
+        update(state(view(book(), operations.filter { it != note }.associateWith { ack(it) }), open = id(10), saved = note.operationId).copy(authorReview = returned))
+        compose.waitForIdle()
+        scrollTo("enterprise-trip-entry-waiting")
+        compose.onNodeWithTag("enterprise-trip-resubmit").performScrollTo().assertIsNotEnabled()
+        assertTrue(calls.reviews.isEmpty())
     }
 
     @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

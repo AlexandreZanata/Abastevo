@@ -5,7 +5,7 @@
     <string name="enterprise_reimbursements_open">Abrir reembolsos</string>
     <string name="enterprise_reimbursements_copy">Gastos aprobados que pagaste de tu bolsillo.</string>
     <string name="enterprise_reimbursements_total">La empresa todavía te debe</string>
-    <string name="enterprise_reimbursements_money">R$ %1$s</string>
+    <string name="enterprise_reimbursements_money">R$\u00A0%1$s</string>
     <string name="enterprise_reimbursements_checked">Consultado el %1$s</string>
     <string name="enterprise_reimbursements_refresh">Consultar ahora</string>
     <string name="enterprise_reimbursements_history">Mostrar también los ya pagados</string>
@@ -13,10 +13,10 @@
     <string name="enterprise_reimbursements_empty">No hay nada por cobrar ahora. Un gasto aparece aquí después de que la empresa lo aprueba.</string>
     <string name="enterprise_reimbursements_empty_history">Todavía no hay reembolsos.</string>
     <string name="enterprise_reimbursements_fuel">Carga de combustible</string>
-    <string name="enterprise_reimbursements_due">Importe: R$ %1$s</string>
-    <string name="enterprise_reimbursements_paid">Pagado por la empresa: R$ %1$s</string>
-    <string name="enterprise_reimbursements_remaining">Falta cobrar: R$ %1$s</string>
-    <string name="enterprise_reimbursements_to_return">La empresa pagó R$ %1$s de más. Habla con la empresa sobre la devolución.</string>
+    <string name="enterprise_reimbursements_due">Importe: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_paid">Pagado por la empresa: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_remaining">Falta cobrar: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_to_return">La empresa pagó R$\u00A0%1$s de más. Habla con la empresa sobre la devolución.</string>
     <string name="enterprise_reimbursements_state_open">En espera de pago</string>
     <string name="enterprise_reimbursements_state_part">Pagado en parte</string>
     <string name="enterprise_reimbursements_state_settled">Pagado</string>

@@ -71,19 +71,20 @@ internal fun SignOutDialog(question: SignOutQuestion, onSend: () -> Unit, onLeav
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (trip) Text(stringResource(R.string.sign_out_trip_copy)) else WorkCopy(question)
-            }
-        },
-        confirmButton = {
-            // One action per line: the labels stay whole at large font sizes.
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Each action follows the text that explains it: at large font sizes the loss warning still comes before any of them.
                 if (trip) {
+                    Text(stringResource(R.string.sign_out_trip_copy))
                     Button(onClick = onCancel, modifier = action.testTag("sign-out-cancel")) { Text(stringResource(R.string.action_back)) }
                     TextButton(onClick = onLeave, modifier = action.testTag("sign-out-leave")) { Text(stringResource(R.string.sign_out_leave_anyway)) }
                 } else {
-                    if (question.unsent) Button(onClick = onSend, enabled = question.canSend, modifier = action.testTag("sign-out-send")) {
-                        Text(stringResource(if (question.sending) R.string.sign_out_sending else R.string.sign_out_send))
+                    if (question.unsent) {
+                        UnsentCopy(question)
+                        Button(onClick = onSend, enabled = question.canSend, modifier = action.testTag("sign-out-send")) {
+                            Text(stringResource(if (question.sending) R.string.sign_out_sending else R.string.sign_out_send))
+                        }
+                        Text(stringResource(R.string.sign_out_keep_copy))
                     }
+                    if (question.unchecked) Text(stringResource(R.string.sign_out_unchecked_copy), Modifier.testTag("sign-out-unchecked"))
                     OutlinedButton(onClick = onLeave, enabled = !question.sending, modifier = action.testTag("sign-out-leave")) {
                         Text(stringResource(if (question.unsent) R.string.sign_out_keep else R.string.sign_out_leave_anyway))
                     }
@@ -91,24 +92,21 @@ internal fun SignOutDialog(question: SignOutQuestion, onSend: () -> Unit, onLeav
                 }
             }
         },
+        confirmButton = {},
     )
 }
 
 @Composable
-private fun WorkCopy(question: SignOutQuestion) {
+private fun UnsentCopy(question: SignOutQuestion) {
     val polite = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-    if (question.unsent) {
-        val size = Formatter.formatShortFileSize(LocalContext.current, question.bytes)
-        Column(polite.testTag("sign-out-count"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (question.records > 0) Text(stringResource(R.string.sign_out_records, question.records), style = MaterialTheme.typography.titleMedium)
-            if (question.photos > 0) Text(stringResource(R.string.sign_out_photos, question.photos), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.sign_out_size, size))
-        }
-        if (question.sendIncomplete) Text(stringResource(R.string.sign_out_incomplete), polite.testTag("sign-out-incomplete"),
-            color = MaterialTheme.colorScheme.error)
-        if (!question.online) Text(stringResource(R.string.sign_out_offline), polite.testTag("sign-out-offline"))
-        Text(stringResource(R.string.sign_out_keep_copy))
-        Text(stringResource(R.string.sign_out_loss_copy))
+    val size = Formatter.formatShortFileSize(LocalContext.current, question.bytes)
+    Column(polite.testTag("sign-out-count"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (question.records > 0) Text(stringResource(R.string.sign_out_records, question.records), style = MaterialTheme.typography.titleMedium)
+        if (question.photos > 0) Text(stringResource(R.string.sign_out_photos, question.photos), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.sign_out_size, size))
     }
-    if (question.unchecked) Text(stringResource(R.string.sign_out_unchecked_copy), Modifier.testTag("sign-out-unchecked"))
+    if (question.sendIncomplete) Text(stringResource(R.string.sign_out_incomplete), polite.testTag("sign-out-incomplete"),
+        color = MaterialTheme.colorScheme.error)
+    if (!question.online) Text(stringResource(R.string.sign_out_offline), polite.testTag("sign-out-offline"))
+    Text(stringResource(R.string.sign_out_loss_copy))
 }

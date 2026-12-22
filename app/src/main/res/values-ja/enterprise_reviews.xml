@@ -13,4 +13,5 @@
     <string name="enterprise_review_trip_note_time">メモは運行終了時刻で記録されます。</string>
     <string name="enterprise_review_trip_note_save">メモを保存</string>
     <string name="enterprise_review_trip_entry_waiting">この運行の記録がまだ会社に届いていません。運行を再送信する前に送信してください。</string>
+    <string name="enterprise_review_reason_title">会社が示した理由</string>
 </resources>

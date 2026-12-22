@@ -443,7 +443,10 @@ private fun AuthorReview(view: TripView, state: TripViewState, connected: Boolea
     if (decision != null) {
         Text(stringResource(R.string.enterprise_trips_review_recorded, decision.revision, formatted(decision.recordedAt)),
             style = MaterialTheme.typography.bodySmall)
-        if (decision.reason.isNotEmpty()) Text(stringResource(R.string.enterprise_trips_reason, decision.reason), modifier = Modifier.testTag("enterprise-trip-review-reason"))
+        if (decision.reason.isNotEmpty()) Column {
+            Text(stringResource(R.string.enterprise_review_reason_title), style = MaterialTheme.typography.labelLarge)
+            Text(decision.reason, modifier = Modifier.testTag("enterprise-trip-review-reason"))
+        }
         NextStep(nextStep(decision.state, returned), "enterprise-trip-review-next")
     } else if (state.reviewFailed != null) {
         Notice(stringResource(R.string.enterprise_trips_review_unavailable), Modifier.testTag("enterprise-trip-review-failed"))
