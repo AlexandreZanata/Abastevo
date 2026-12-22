@@ -167,7 +167,13 @@ func TestARefreshingReaderNeverMissesAWrite(t *testing.T) {
 }
 
 func TestAReadFromBeforeAWriteIsNotJoined(t *testing.T) {
-	c := New(1<<20, time.Minute, func(string) Rule { return Rule{Shared: true, Young: 5 * time.Second} }, nil)
+	for name, rule := range map[string]Rule{"young": {Shared: true, Young: 5 * time.Second}, "process": {Lifetime: 5 * time.Second}} {
+		t.Run(name, func(t *testing.T) { readsAroundAWrite(t, rule) })
+	}
+}
+
+func readsAroundAWrite(t *testing.T, rule Rule) {
+	c := New(1<<20, time.Minute, func(string) Rule { return rule }, nil)
 	var calls atomic.Int64
 	hold := make(chan struct{})
 	handler := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -207,6 +213,53 @@ func TestAReadFromBeforeAWriteIsNotJoined(t *testing.T) {
 	again := make(chan string, 1)
 	if read(again); <-again != "2" || calls.Load() != 2 {
 		t.Fatal("the older read replaced the newer answer")
+	}
+}
+
+// A path with a Lifetime says no-store to every client and lives only here.
+func TestAProcessOnlyAnswerEndsWithTheNextWrite(t *testing.T) {
+	newBoard := func() *fixture {
+		f := newFixture(t, 1<<20)
+		f.rule, f.control = Rule{Lifetime: 5 * time.Second}, "private, no-store"
+		return f
+	}
+	f := newBoard()
+	first := f.get("/v1/stations/a", nil)
+	for _, header := range []map[string]string{nil, {"Cache-Control": "no-store"}, {"If-None-Match": first.Header().Get("ETag")}, {"If-None-Match": "*"}} {
+		w := f.get("/v1/stations/a", header)
+		if f.calls.Load() != 1 || w.Code != http.StatusOK || w.Body.String() != first.Body.String() || w.Header().Get("Cache-Control") != "private, no-store" || w.Header().Get("Age") != "" {
+			t.Fatalf("%v: calls=%d status=%d %v", header, f.calls.Load(), w.Code, w.Header())
+		}
+	}
+	for _, header := range []map[string]string{{"Signature": "x"}, {"Authorization": "x"}, {"Cookie": "a=b"}, {"X-Unknown": "x"}} {
+		before := f.calls.Load()
+		if f.get("/v1/stations/a", header); f.calls.Load() != before+1 {
+			t.Fatalf("%v was answered from memory", header)
+		}
+		if w := f.get("/v1/stations/a", nil); w.Body.String() != first.Body.String() {
+			t.Fatalf("the answer for %v was kept for everybody", header)
+		}
+	}
+	before := f.calls.Load()
+	f.now = f.now.Add(5 * time.Second)
+	if f.get("/v1/stations/a", nil); f.calls.Load() != before+1 {
+		t.Fatal("the answer outlived its lifetime")
+	}
+	f.router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/v1/changes", nil))
+	if f.get("/v1/stations/a", nil); f.calls.Load() != before+2 {
+		t.Fatal("a reader got an answer from before the write")
+	}
+	for name, change := range map[string]func(*fixture){
+		"error":   func(f *fixture) { f.status = http.StatusNotFound },
+		"cookie":  func(f *fixture) { f.header = map[string]string{"Set-Cookie": "a=b"} },
+		"varying": func(f *fixture) { f.header = map[string]string{"Vary": "Origin"} },
+	} {
+		f := newBoard()
+		change(f)
+		f.get("/v1/stations/a", nil)
+		if f.get("/v1/stations/a", nil); f.calls.Load() != 2 {
+			t.Fatalf("%s: kept", name)
+		}
 	}
 }
 

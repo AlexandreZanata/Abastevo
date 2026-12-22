@@ -65,6 +65,14 @@ stations and city lists stay cheap even when the edge does not cache.
   or takes an answer of at most 5 s. Any write that this process accepts ends
   those answers at once. Prices, promotions and charging reports stay out: a
   person who has just sent one must see it.
+- `/v1/community/feed`, `/v1/community/summary`, `/v1/community/drivers/ranking`
+  and `/v1/forum/categories` say `no-store` to every client and still live here
+  for at most 5 s, because their answer depends on the query only. Any write
+  that this process accepts drops them all before its own answer leaves, so an
+  erased account, a hidden photo or the reader's own post is right in the next
+  read; a change by the worker shows within 5 s. Never add a path whose answer
+  depends on who asks. The bodies carry `generated_at` and no app keeps an
+  `ETag` for them, so they get no `304`.
 - Identical concurrent misses run once. The reader who runs it may leave while
   others wait; the query ends early only when nobody wants the answer. A
   failure (`5xx`) goes to all who waited for it, so it is not repeated once per

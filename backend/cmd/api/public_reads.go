@@ -18,15 +18,23 @@ const publicCacheTTL = 15 * time.Second
 // takes. Installed apps ask for one every time they open these screens.
 const youngAnswer = 5 * time.Second
 
+// boardLifetime keeps the community boards. Their handlers read nothing but
+// the query, so the answer is the same for everybody; a change made outside
+// this process, such as one by the worker, shows after this time at most.
+const boardLifetime = 5 * time.Second
+
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
 // A nearby request holds the reader's position, so not even its URL may be
 // kept in memory. Young answers are for screens whose data comes from imports
 // or from a station owner; a price or a charging report that a person has just
-// sent stays out.
+// sent stays out. The community boards say no-store to every client and are
+// kept only here.
 func sharedPublicRead(path string) publiccache.Rule {
 	switch {
 	case path == "/v1/stations/nearby":
 		return publiccache.Rule{}
+	case path == "/v1/community/feed", path == "/v1/community/summary", path == "/v1/community/drivers/ranking", path == "/v1/forum/categories":
+		return publiccache.Rule{Lifetime: boardLifetime}
 	case strings.HasPrefix(path, "/v1/quality/"):
 		return publiccache.Rule{Shared: true, Young: youngAnswer}
 	case strings.HasPrefix(path, "/v1/stations/"):

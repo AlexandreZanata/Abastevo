@@ -2,7 +2,8 @@
 // reads (B-BR-009, docs/operations/edge-cache.md). It follows shared HTTP
 // cache semantics: only responses the origin already marks `public` with a
 // positive max-age are kept, replays carry Age so no reader sees data older
-// than the origin allowed, and identical concurrent misses run once.
+// than the origin allowed, and identical concurrent misses run once. A Rule
+// names the few paths that go beyond that inside this process.
 //
 // The request side is an allowlist. A request carrying any header that is not
 // known to be neutral (a signature, a session, a range) is never answered from
@@ -43,6 +44,11 @@ type Rule struct {
 	// always do, take an answer of at most this age, or the running read. Such
 	// a reader never gets an answer from before this process's last write.
 	Young time.Duration
+	// Lifetime keeps answers of a path that is the same for everybody although
+	// its headers forbid storing: only this process holds them, every reader
+	// may take them and the next write ends them all. Never set it for a path
+	// whose answer depends on who asks.
+	Lifetime time.Duration
 }
 
 // Cache retains public responses within a byte budget.
@@ -121,14 +127,14 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		key, rule := r.URL.RequestURI(), c.rule(r.URL.Path)
-		if len(key) > maxKeyBytes || !rule.Shared || !neutral(r.Header) {
+		if len(key) > maxKeyBytes || !rule.Shared && rule.Lifetime <= 0 || !neutral(r.Header) {
 			next.ServeHTTP(w, r)
 			return
 		}
-		young := time.Duration(0)
-		if refresh(r.Header) {
+		young := rule.Lifetime
+		if young <= 0 && refresh(r.Header) {
 			if young = rule.Young; young <= 0 {
-				c.fill(w, r, next, key, nil)
+				c.fill(w, r, next, key, rule, nil)
 				return
 			}
 		}
@@ -139,7 +145,7 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 				return
 			}
 			if lead {
-				c.lead(w, r, next, key, shared)
+				c.lead(w, r, next, key, rule, shared)
 				return
 			}
 			select {
@@ -193,7 +199,7 @@ func (c *Cache) lookup(r *http.Request, key string, young time.Duration) (hit *e
 
 // lead runs the handler for everybody who waits. The leading reader may leave
 // without ending it for the others.
-func (c *Cache) lead(w http.ResponseWriter, r *http.Request, next http.Handler, key string, shared *flight) {
+func (c *Cache) lead(w http.ResponseWriter, r *http.Request, next http.Handler, key string, rule Rule, shared *flight) {
 	stop := context.AfterFunc(r.Context(), func() { c.leave(shared) })
 	defer func() {
 		stop()
@@ -205,7 +211,7 @@ func (c *Cache) lead(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		close(shared.done)
 		shared.cancel()
 	}()
-	c.fill(w, r.WithContext(shared.ctx), next, key, shared)
+	c.fill(w, r.WithContext(shared.ctx), next, key, rule, shared)
 }
 
 func (c *Cache) leave(shared *flight) {
@@ -259,7 +265,7 @@ func (c *Cache) remove(element *list.Element) {
 // fill runs the handler for the complete representation, keeps it when the
 // origin shares it, and answers the caller's own condition. shared, when not
 // nil, receives the outcome for the readers who wait.
-func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, key string, shared *flight) {
+func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, key string, rule Rule, shared *flight) {
 	if shared == nil {
 		shared = &flight{}
 	}
@@ -283,7 +289,7 @@ func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		}
 		rec.status = http.StatusOK
 	}
-	if ttl := sharedFor(rec.status, rec.header, c.maxTTL); ttl > 0 {
+	if ttl := c.keepFor(rule, rec); ttl > 0 {
 		pattern := ""
 		if rctx := chi.RouteContext(r.Context()); rctx != nil {
 			pattern = rctx.RoutePattern()
@@ -297,7 +303,7 @@ func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		shared.private = true
 	}
 	copyHeader(w.Header(), rec.header)
-	if rec.status == http.StatusOK && strings.HasPrefix(rec.header.Get("Cache-Control"), "public,") && matches(r, rec.header) {
+	if rec.status == http.StatusOK && isPublic(rec.header) && matches(r, rec.header) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
@@ -375,8 +381,11 @@ func (c *Cache) replay(w http.ResponseWriter, r *http.Request, e *entry) {
 		rctx.RoutePatterns = append(rctx.RoutePatterns[:0], e.pattern)
 	}
 	copyHeader(w.Header(), e.header)
-	w.Header().Set("Age", strconv.Itoa(int(math.Ceil(max(0, c.now().Sub(e.stored).Seconds())))))
-	if matches(r, e.header) {
+	public := isPublic(e.header)
+	if public {
+		w.Header().Set("Age", strconv.Itoa(int(math.Ceil(max(0, c.now().Sub(e.stored).Seconds())))))
+	}
+	if public && matches(r, e.header) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
@@ -395,10 +404,25 @@ func copyHeader(dst, src http.Header) {
 	}
 }
 
-// sharedFor returns how long a response may be shared, zero when it may not.
-func sharedFor(status int, header http.Header, limit time.Duration) time.Duration {
+func isPublic(header http.Header) bool {
+	return strings.HasPrefix(header.Get("Cache-Control"), "public,")
+}
+
+// keepFor returns how long an answer may stay, zero when it may not.
+func (c *Cache) keepFor(rule Rule, rec *recorder) time.Duration {
+	if rec.status != http.StatusOK || rec.header.Get("Set-Cookie") != "" || rec.header.Get("Vary") != "" {
+		return 0
+	}
+	if rule.Lifetime > 0 {
+		return min(rule.Lifetime, c.maxTTL)
+	}
+	return sharedFor(rec.header, c.maxTTL)
+}
+
+// sharedFor returns how long the origin lets a response be shared.
+func sharedFor(header http.Header, limit time.Duration) time.Duration {
 	control := header.Get("Cache-Control")
-	if status != http.StatusOK || !strings.HasPrefix(control, "public,") || header.Get("Set-Cookie") != "" || header.Get("Vary") != "" {
+	if !isPublic(header) {
 		return 0
 	}
 	for _, directive := range strings.Split(control, ",") {

@@ -17,6 +17,16 @@ func TestSharedReadsNeverIncludePositionsOrStreams(t *testing.T) {
 			t.Errorf("%s shared=%v", path, !want)
 		}
 	}
+	for path, want := range map[string]bool{
+		"/v1/community/feed": true, "/v1/community/summary": true, "/v1/community/drivers/ranking": true, "/v1/forum/categories": true,
+		"/v1/community/drivers/driver-x": false, "/v1/community/drivers/driver-x/photo": false, "/v1/forum/posts": false,
+		"/v1/forum/posts/x": false, "/v1/forum/posts/x/comments": false, "/v1/feedback/comments": false, "/v1/contributors": false,
+		"/v1/stations": false, "/v1/observations/x": false, "/v1/contributors/me/observations": false,
+	} {
+		if got := sharedPublicRead(path).Lifetime > 0; got != want {
+			t.Errorf("%s is kept against its headers: %v", path, got)
+		}
+	}
 	station := "/v1/stations/4a20a34c-f487-4d26-be84-73e8145175e5"
 	for path, want := range map[string]bool{
 		station: true, station + "/profile": true, "/v1/quality/summary": true, "/v1/quality/actions/x": true,
