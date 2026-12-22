@@ -12,6 +12,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -114,5 +115,16 @@ class GetCommunityPriceGroupsUseCaseTest {
         assertThrows(DomainException::class.java) {
             kotlinx.coroutines.runBlocking { useCase("   ", FuelProduct.ETHANOL) }
         }
+    }
+
+    @Test
+    fun `a cancelled read is not reported as an outage`() = runTest {
+        every { flag.isEnabled() } returns true
+        coEvery { http.fetchGroups(stationId, null) } throws CancellationException("left the screen")
+
+        val thrown = runCatching { useCase(stationId) }.exceptionOrNull()
+
+        assertInstanceOf(CancellationException::class.java, thrown)
+        coVerify(exactly = 0) { cache.load(any(), any()) }
     }
 }
