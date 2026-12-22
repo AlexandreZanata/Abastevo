@@ -9722,6 +9722,16 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-336 — Reconcile a card line after the owning fueling is approved.** An authorized reviewer opens an independently declared company card fueling and decides the recorded revision. A later import with the exact source, approved fueling, amount and declared instant links the statement line to that record. A concurrent or stale decision conflicts. A self review, missing warning note or foreign company leaves the review history and accounting intact.
 
 - **B-BR-EMP-626 — Watch comparable admitted survey periods (EMP-DATA-005).** A company watch follows one approved dataset and fuel. Evaluation proves current plan admission and redistribution approval for the compared revisions. A later survey can report a change only for the same region, measurement method, fuel and unit with valid coverage in both periods. The mean comparison uses the exact sum and station count. The notice names the official survey period represented by the change.
+- **B-BR-EMP-841 — Follow a series from the panel.** A member with
+  `data.key.manage` reads their own active watches and follows one approved series and
+  one fuel, from the revision the server lists. The panel repeats no watch and says
+  that the comparison is daily and that the notice goes only to that member. A series
+  without a valid sample of the fuel is `NOT_FOUND`, never an outage to retry. Stopping
+  a watch keeps its history and sends no further notice.
+- **BUC-EMP-418 — Follow diesel in Mato Grosso.** Ana follows S10 diesel in the series of
+  Mato Grosso. The week after, the official mean changes and she, not the whole company,
+  gets the notice. She tries to follow CNG, which the series does not have, and the panel
+  asks for another fuel. When the contract ends she stops following it.
 - **BUC-EMP-337 — Inspect an official price change in a company watch.** A permitted member creates a watch from a published baseline. A repeated evaluation or an unchanged comparison adds no notice. A later comparable observation settles its revision once. A missing sample or withdrawn source cannot publish a price change.
 
 - **B-BR-EMP-627 — Build market comparisons from an explicit admitted basis (EMP-DATA-006).** A private export names two exact prepared regional revisions and one fuel. The company proof and export and Data read permissions are independent of a Data API key. The current active Data plan admits both inputs and their current redistribution reviews must cover each revision. The service checks these facts at request, build and delivery. It reports source, coverage, method and limits. A temporal comparison uses the same geography and non-overlapping survey periods, while a geographic comparison uses the same dates. Both require the same measurement method, fuel and unit and adequate station counts. An exact difference of station means describes the sample. It has no projected savings or company-price input.

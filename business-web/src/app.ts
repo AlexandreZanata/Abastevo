@@ -56,6 +56,7 @@ import { PlanOverviewApi } from './subscriptions.js';
 import { mountPlanPanel } from './subscriptionpanel.js';
 import { DataApi } from './data.js';
 import { mountDataPanel } from './datapanel.js';
+import { mountPriceWatches } from './pricewatchpanel.js';
 
 const COPY: Partial<Record<Phase, [string, string]>> = {
   loading: ['Carregando seu espaço', 'Verificando seu acesso. Aguarde um instante.'],
@@ -106,7 +107,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
       'Pessoas e frota': ['employees','people','roles','delegations','structure','fleet','vehicles','suppliers','imports','templates'],
       'Operação': ['approvals','missions','running','triplist','trips','heldtrips','fuels','expenses','heldcosts','checks','ops','gps','maintenance'],
       'Gestão e finanças': ['intel','consumption','history','findinglimits','approvallimits','categories','reimbursements','advances','payables','budgets','periods','exports','audit'],
-      'Empresa': ['legal','ownership','notices','connections','support','subscription','data','agreements'],
+      'Empresa': ['legal','ownership','notices','connections','support','subscription','data','pricewatches','agreements'],
     };
     if (ready) {
       for (const panel of doc.querySelectorAll<HTMLElement>('#workspace > section[aria-labelledby]:not([hidden])')) {
@@ -216,6 +217,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const intel = api ? mountIntelligencePanel(doc, browser, new IntelligenceApi(api), message => controller.reset(message)) : null;
   const agreements = api ? mountAgreementsPanel(doc, browser, new AgreementsApi(api), message => controller.reset(message)) : null;
   const billing = api ? mountPlanPanel(doc, new PlanOverviewApi(api), message => controller.reset(message)) : null;
+  const watches = api ? mountPriceWatches(doc, browser, api, message => controller.reset(message)) : null;
   const data = api ? mountDataPanel(doc, browser, new DataApi(api), message => controller.reset(message)) : null;
   const triplist = api ? mountTripList(doc, api, message => controller.reset(message), {
     trip: id => { void trips?.open(id); }, fuel: id => { void fuels?.open(id); }, expense: id => { void expenses?.review(id); },
@@ -232,7 +234,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     visit(el(section + '-title'));
     void open[key]();
   }) : null;
-  const panels = [approvals, triplist, panel, people, roles, delegations, structure, legal, ownership, gps, fleet, vehicles, suppliers, imports, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, consumption, pastFuels, limits, levels, categories, inbox, maintenance, periods, budgets, reimbursed, advances, payables, support, reports, connectors, agreements, billing, data];
+  const panels = [approvals, triplist, panel, people, roles, delegations, structure, legal, ownership, gps, fleet, vehicles, suppliers, imports, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, consumption, pastFuels, limits, levels, categories, inbox, maintenance, periods, budgets, reimbursed, advances, payables, support, reports, connectors, agreements, billing, data, watches];
   const setup = api ? mountOrganizationSetup(doc, browser, new OrganizationSetupApi(api), message => controller.reset(message), id => {
     if (target.kind !== 'create' && target.kind !== 'setup') return;
     const path = setupPath(id);
