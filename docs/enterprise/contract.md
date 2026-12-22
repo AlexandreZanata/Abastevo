@@ -9992,3 +9992,9 @@ operator path; it does not enable anything by itself.
   approved on truck 12 and belongs to truck 21. The manager voids it, says that the
   fuel did not enter that tank, and Ana records it again on truck 21. The month
   counts one fueling.
+- **B-BR-EMP-654 — Maintain the structure from the panel (UC-ORG-03).** A member
+  with `org.structure.manage` creates, edits, archives and restores units, cost
+  centres and teams, and adds or removes team members. Every change names the
+  revision on screen. An edit returns the stored fields that the form does not
+  show. A refused value, the last unit and a record in use keep the form and the
+  list and say what to do; any other refusal clears the records on screen.

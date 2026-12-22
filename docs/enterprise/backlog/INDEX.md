@@ -8,7 +8,7 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 | Phase | Open tasks |
 |---|---|
 | F0 | 7 |
-| F1 | 12 |
+| F1 | 11 |
 | F2 | 15 |
 | F3 | 42 |
 | F4 | 1 |
@@ -21,7 +21,7 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 |---|---|---|
 | EP00 — Governance, decisions and discovery | [ep00-governance.md](ep00-governance.md) | 7 |
 | EP01 — Platform foundations and privacy | [ep01-platform.md](ep01-platform.md) | 1 |
-| EP02 — Organizations | [ep02-organizations.md](ep02-organizations.md) | 3 |
+| EP02 — Organizations | [ep02-organizations.md](ep02-organizations.md) | 2 |
 | EP03 — Identity, employee accounts and authorization | [ep03-identity-access.md](ep03-identity-access.md) | 6 |
 | EP04 — Offline synchronization | [ep04-sync.md](ep04-sync.md) | 3 |
 | EP05 — Fleet, assets and meters | [ep05-fleet-meters.md](ep05-fleet-meters.md) | 5 |
