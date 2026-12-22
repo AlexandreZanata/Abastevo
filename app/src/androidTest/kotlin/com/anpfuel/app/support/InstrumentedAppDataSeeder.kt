@@ -8,6 +8,7 @@ import com.anpfuel.data.local.AnpFuelDatabase
 import com.anpfuel.data.local.AnpFuelDatabaseMigrations
 import com.anpfuel.data.local.catalog.MunicipalityCatalogSeeder
 import com.anpfuel.data.local.entity.AveragePriceEntity
+import com.anpfuel.data.local.entity.StationPriceEntity
 import com.anpfuel.data.local.entity.SurveyWeekEntity
 import com.anpfuel.data.local.fts.MunicipalityFtsIndexer
 import com.anpfuel.data.mapper.VehicleMapper
@@ -47,6 +48,38 @@ object InstrumentedAppDataSeeder {
     suspend fun seedReturningUserHomeStateWithVehicle(context: Context) {
         seedReturningUserHomeState(context)
         seedSampleVehicle(context)
+    }
+
+    /** The home of [seedReturningUserHomeState] with one surveyed station of the same city and week. */
+    suspend fun seedReturningUserWithStation(context: Context, stationName: String) {
+        seedReturningUserHomeState(context)
+        val surveyWeekId = DomainId.forSurveyWeek(SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13")).value
+        val database = Room.databaseBuilder(context, AnpFuelDatabase::class.java, DATABASE_NAME)
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+            .build()
+        try {
+            database.surveyWeekDao().updateStationImportedAt(surveyWeekId, 1_718_284_800_000L)
+            database.stationPriceDao().insertAll(
+                listOf("ETHANOL" to 3.39, "GASOLINE_REGULAR" to 5.79).map { (fuel, price) ->
+                    StationPriceEntity(
+                        id = "station-$fuel",
+                        surveyWeekId = surveyWeekId,
+                        cnpj = "11222333000181",
+                        legalName = stationName,
+                        tradeName = stationName,
+                        address = "RUA MODELO, 100",
+                        municipality = "CURITIBA",
+                        state = BrazilianState.PARANA.abbreviation,
+                        brand = "BRANCA",
+                        fuelProduct = fuel,
+                        price = price,
+                        collectedAt = "2026-06-09",
+                    )
+                },
+            )
+        } finally {
+            database.close()
+        }
     }
 
     suspend fun seedAppendixA2PostSyncState(context: Context) {
