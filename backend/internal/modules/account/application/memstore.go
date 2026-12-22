@@ -195,13 +195,14 @@ func (m *MemStore) PurgeExpiredFamilies(_ context.Context, beforeUnix int64) (in
 // ceiling and resend cooldown all refuse with admitted=false (no
 // oracle, no rows), otherwise the verifier persists and admitted=true.
 // One mutex guards check+insert so parallel floods cannot overshoot.
-func (m *MemStore) TryIssueCode(_ context.Context, rec domain.EmailCode, nowUnix int64) (bool, error) {
+func (m *MemStore) TryIssueCode(_ context.Context, rec domain.EmailCode, nowUnix int64) (admitted, hasAccount bool, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if acc, ok := m.accounts[rec.AddressHash]; ok {
 		if acc.Status != domain.StatusActive {
-			return false, nil
+			return false, false, nil
 		}
+		hasAccount = true
 	}
 	perAddr := 0
 	for _, i := range m.byAddr[rec.AddressHash] {
@@ -210,7 +211,7 @@ func (m *MemStore) TryIssueCode(_ context.Context, rec domain.EmailCode, nowUnix
 		}
 	}
 	if perAddr >= domain.MaxCodesPerAddressPerHour {
-		return false, nil
+		return false, false, nil
 	}
 	agg := 0
 	for _, c := range m.codes {
@@ -219,18 +220,18 @@ func (m *MemStore) TryIssueCode(_ context.Context, rec domain.EmailCode, nowUnix
 		}
 	}
 	if agg >= domain.MaxAggregateCodesPerHour {
-		return false, nil
+		return false, false, nil
 	}
 	if idx := m.byAddr[rec.AddressHash]; len(idx) > 0 {
 		latest := m.codes[idx[len(idx)-1]]
 		if latest.ConsumedAt == 0 && !domain.CodeExpired(latest.IssuedAt, nowUnix) &&
 			!domain.ResendAllowed(latest.IssuedAt, nowUnix) {
-			return false, nil
+			return false, false, nil
 		}
 	}
 	m.codes = append(m.codes, rec)
 	m.byAddr[rec.AddressHash] = append(m.byAddr[rec.AddressHash], len(m.codes)-1)
-	return true, nil
+	return true, hasAccount, nil
 }
 
 // TryCreateKeyAccount atomically admits one key-account creation

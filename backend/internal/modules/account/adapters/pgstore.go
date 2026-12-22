@@ -228,58 +228,59 @@ func (s *PGStore) DeleteCode(ctx context.Context, id string) error {
 // aggregate ceiling, account usability and cooldown admit inside one
 // transaction. Refusals return admitted=false with no rows and no
 // oracle.
-func (s *PGStore) TryIssueCode(ctx context.Context, rec domain.EmailCode, nowUnix int64) (bool, error) {
+func (s *PGStore) TryIssueCode(ctx context.Context, rec domain.EmailCode, nowUnix int64) (admitted, hasAccount bool, err error) {
 	id, err := mustUUID(rec.ID)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(810001)`); err != nil {
-		return false, err
+		return false, false, err
 	}
 	q := account.New(tx)
 	if row, err := q.FindAccountByAddress(ctx, rec.AddressHash); err == nil {
 		if row.Status != domain.StatusActive {
-			return false, nil
+			return false, false, nil
 		}
+		hasAccount = true
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return false, err
+		return false, false, err
 	}
 	if n, err := q.CountCodesSince(ctx, account.CountCodesSinceParams{
 		AddressHash: rec.AddressHash, Since: stamp(nowUnix - 3600),
 	}); err != nil {
-		return false, err
+		return false, false, err
 	} else if int(n) >= domain.MaxCodesPerAddressPerHour {
-		return false, nil
+		return false, false, nil
 	}
 	if n, err := q.CountAllCodesSince(ctx, stamp(nowUnix-3600)); err != nil {
-		return false, err
+		return false, false, err
 	} else if int(n) >= s.maxCodesPerHour {
 		s.budgetRefused(ctx, BudgetEmailCodes)
-		return false, nil
+		return false, false, nil
 	}
 	if latest, err := q.LatestCode(ctx, rec.AddressHash); err == nil {
 		lr := toCode(latest)
 		if lr.ConsumedAt == 0 && !domain.CodeExpired(lr.IssuedAt, nowUnix) &&
 			!domain.ResendAllowed(lr.IssuedAt, nowUnix) {
-			return false, nil
+			return false, false, nil
 		}
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return false, err
+		return false, false, err
 	}
 	if err := q.InsertCode(ctx, account.InsertCodeParams{
 		ID: id, AddressHash: rec.AddressHash, Salt: rec.Salt, Hash: rec.Hash, IssuedAt: stamp(rec.IssuedAt),
 	}); err != nil {
-		return false, err
+		return false, false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return false, err
+		return false, false, err
 	}
-	return true, nil
+	return true, hasAccount, nil
 }
 
 // TryCreateKeyAccount atomically admits one key-account creation

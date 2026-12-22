@@ -27,8 +27,22 @@ const (
 	CodePurposeSignup   CodePurpose = "signup"
 	CodePurposeRecovery CodePurpose = "recovery"
 	CodePurposeAttach   CodePurpose = "attach"
+	// CodePurposeExisting is chosen by the server alone: the address already
+	// opens an account, so any code mailed to it can replace that account's
+	// key. Only the owner of the mailbox reads it.
+	CodePurposeExisting CodePurpose = "existing"
 )
 
+// CopyFor tells the truth about the code when the address has an account. The
+// person who asked chooses the purpose and may not own the mailbox.
+func (p CodePurpose) CopyFor(hasAccount bool) CodePurpose {
+	if hasAccount && p != CodePurposeRecovery {
+		return CodePurposeExisting
+	}
+	return p
+}
+
+// Valid accepts the purposes that a client may ask for.
 func (p CodePurpose) Valid() bool {
 	return p == "" || p == CodePurposeSignup || p == CodePurposeRecovery || p == CodePurposeAttach
 }
