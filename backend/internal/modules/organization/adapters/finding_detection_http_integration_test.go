@@ -235,11 +235,11 @@ func TestFindingSettingsAreReadAndSavedOverTheirRevision(t *testing.T) {
 		return x.post(t, "/intelligence/settings/read", map[string]any{}, 200, "")["settings"].(map[string]any)
 	}
 	first := read()
-	if first["revision"] != float64(0) || first["duplicate_window_minutes"] != float64(30) || first["outlier_threshold_percent"] != float64(20) || first["reference_source"] != "OFFICIAL" || len(first["enabled_types"].([]any)) != 6 {
+	if first["revision"] != float64(0) || first["duplicate_window_minutes"] != float64(30) || first["outlier_threshold_percent"] != float64(20) || first["reference_source"] != "OFFICIAL" || first["late_entry_days"] != float64(7) || len(first["enabled_types"].([]any)) != 6 {
 		t.Fatal("the limits in use before any change", first)
 	}
 	limits := first["limits"].(map[string]any)
-	if window := limits["duplicate_window_minutes"].(map[string]any); window["min"] != float64(5) || window["max"] != float64(1440) || len(limits) != 8 {
+	if window := limits["duplicate_window_minutes"].(map[string]any); window["min"] != float64(5) || window["max"] != float64(1440) || len(limits) != 9 {
 		t.Fatal("accepted ranges", limits)
 	}
 	save := func(revision any, window int, types []string) map[string]any {
@@ -257,12 +257,22 @@ func TestFindingSettingsAreReadAndSavedOverTheirRevision(t *testing.T) {
 	if got := read(); got["revision"] != float64(1) || got["duplicate_window_minutes"] != float64(60) || len(got["enabled_types"].([]any)) != 2 {
 		t.Fatal("saved limits", got)
 	}
+	// Clients from before late_entry_days do not send it: the stored value stays.
+	late := save(1, 60, []string{"FT-001"})
+	late["late_entry_days"] = 91
+	x.post(t, "/intelligence/settings/save", late, 422, "VALIDATION_FAILED")
+	late["late_entry_days"], late["operation_id"] = 0, onboardingID(t)
+	x.post(t, "/intelligence/settings/save", late, 200, "")
+	x.post(t, "/intelligence/settings/save", save(2, 60, []string{"FT-001"}), 200, "")
+	if got := read(); got["revision"] != float64(3) || got["late_entry_days"] != float64(0) {
+		t.Fatal("the late limit was not kept", got)
+	}
 	x.post(t, "/intelligence/settings/save", save(2, 90, []string{"FT-001"}), 409, "CONFLICT")
-	x.post(t, "/intelligence/settings/save", save(1, 90, []string{"FT-001"}), 200, "")
-	x.post(t, "/intelligence/settings/save", save(1, 45, []string{"FT-001"}), 409, "CONFLICT")
+	x.post(t, "/intelligence/settings/save", save(3, 90, []string{"FT-001"}), 200, "")
+	x.post(t, "/intelligence/settings/save", save(3, 45, []string{"FT-001"}), 409, "CONFLICT")
 	// A client that names no revision keeps working as before.
 	x.post(t, "/intelligence/settings/save", save(nil, 45, []string{"FT-001"}), 200, "")
-	if got := read(); got["revision"] != float64(3) || got["duplicate_window_minutes"] != float64(45) {
+	if got := read(); got["revision"] != float64(5) || got["duplicate_window_minutes"] != float64(45) {
 		t.Fatal("limits after the refused changes", got)
 	}
 }

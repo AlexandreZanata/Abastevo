@@ -136,6 +136,7 @@ keep_active
 kind
 kinds
 label
+late_entry_days
 lead_days
 legal_name
 limit_centavos

@@ -5,6 +5,7 @@ export const WARNING = {
   ARITHMETIC_MISMATCH: 'O total informado diverge do cálculo pela quantidade e pelo preço unitário',
   PRODUCT_NOT_ACCEPTED: 'O produto não consta entre os aceitos pelo veículo',
   OVER_CAPACITY: 'A quantidade passa da capacidade do tanque do veículo, já com a tolerância',
+  LATE_ENTRY: 'O registro chegou muitos dias depois do abastecimento',
 };
 const UNITS = { DIESEL_S10: 'L', DIESEL_S500: 'L', ETHANOL: 'L', GASOLINE_REGULAR: 'L', GASOLINE_ADDITIVED: 'L', GASOLINE_PREMIUM_GRADE: 'L',
   ARLA_32: 'L', CNG: 'M3', ELECTRICITY: 'KWH' };

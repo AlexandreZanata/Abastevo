@@ -80,7 +80,7 @@ func (q *Queries) FindingRules(ctx context.Context, orgID string) (FindingRulesR
 
 const FindingSettings = `-- name: FindingSettings :one
 SELECT duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,
- doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,revision,
+ doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,late_entry_days,reference_source,revision,
  ARRAY(SELECT jsonb_array_elements_text(enabled_types_json))::text[] AS enabled
 FROM org_finding_settings WHERE org_id=$1::text::uuid
 `
@@ -94,6 +94,7 @@ type FindingSettingsRow struct {
 	DocDateToleranceDays        int32    `json:"doc_date_tolerance_days"`
 	PriceThresholdPercent       int32    `json:"price_threshold_percent"`
 	PriceMinDiffCents           int64    `json:"price_min_diff_cents"`
+	LateEntryDays               int32    `json:"late_entry_days"`
 	ReferenceSource             string   `json:"reference_source"`
 	Revision                    int64    `json:"revision"`
 	Enabled                     []string `json:"enabled"`
@@ -111,6 +112,7 @@ func (q *Queries) FindingSettings(ctx context.Context, orgID string) (FindingSet
 		&i.DocDateToleranceDays,
 		&i.PriceThresholdPercent,
 		&i.PriceMinDiffCents,
+		&i.LateEntryDays,
 		&i.ReferenceSource,
 		&i.Revision,
 		&i.Enabled,

@@ -37,6 +37,7 @@ const (
 	WorkOrdersReviewDecidePath   = "/v1/orgs/{org_id}/maintenance/work-orders/review/decide"
 	MaintenanceRequestsMinePath  = "/v1/orgs/{org_id}/maintenance/requests/mine"
 	IntelligenceKPIsOverviewPath = "/v1/orgs/{org_id}/intelligence/kpis/overview"
+	IntelligenceConsumptionPath  = "/v1/orgs/{org_id}/intelligence/consumption/read"
 	IntelligenceFindingsListPath = "/v1/orgs/{org_id}/intelligence/findings/list"
 	IntelligenceFindingsRevPath  = "/v1/orgs/{org_id}/intelligence/findings/review/list"
 	IntelligenceFindingsDecide   = "/v1/orgs/{org_id}/intelligence/findings/decide"
@@ -493,6 +494,24 @@ func (v *kpiOverviewRequest) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
+type consumptionRequest struct {
+	AssetID     string `json:"asset_id"`
+	PeriodStart string `json:"period_start"`
+	PeriodEnd   string `json:"period_end"`
+	Cursor      string `json:"cursor"`
+}
+
+func (consumptionRequest) Credentials() orgapi.Session { return orgapi.Session{} }
+func (v *consumptionRequest) UnmarshalJSON(raw []byte) error {
+	type plain consumptionRequest
+	var in plain
+	if err := strictObject(raw, &in); err != nil {
+		return err
+	}
+	*v = consumptionRequest(in)
+	return nil
+}
+
 type findingDecideRequest struct {
 	SchemaVersion           int    `json:"schema_version"`
 	OperationID             string `json:"operation_id"`
@@ -539,6 +558,7 @@ type findingSettingsSaveRequest struct {
 	PriceMinDiffCents       int64    `json:"price_min_diff_cents"`
 	ReferenceSource         string   `json:"reference_source"`
 	EnabledTypes            []string `json:"enabled_types"`
+	LateEntryDays           *int     `json:"late_entry_days"`
 }
 
 func (findingSettingsSaveRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -875,6 +895,20 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		return err
 	}
 
+	if err := guarded.Register(owned, IntelligenceConsumptionPath, gateway, readRule(app.KpiPolicy()), authorization, app.KpiPolicy(), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, _ access.Decision, in consumptionRequest) (any, error) {
+		actor, err := managementActor(ctx)
+		if err != nil {
+			return nil, mappedError(err)
+		}
+		view, err := service.Consumption(ctx, p.Scope, actor, p.MembershipID, app.ConsumptionQuery{AssetID: in.AssetID, PeriodStart: in.PeriodStart, PeriodEnd: in.PeriodEnd, Cursor: in.Cursor})
+		if err != nil {
+			return nil, mappedError(err)
+		}
+		return map[string]any{"consumption": view, "data_mode": "SYNTHETIC"}, nil
+	}); err != nil {
+		return err
+	}
+
 	if err := guarded.Register(owned, IntelligenceFindingsListPath, gateway, readRule(app.FindingReadPolicy()), authorization, app.FindingReadPolicy(), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, _ emptyReadRequest) (any, error) {
 		actor, err := managementActor(ctx)
 		if err != nil {
@@ -945,7 +979,7 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 			TankTolerancePercent: in.TankTolerancePercent, OutlierThresholdPercent: in.OutlierThresholdPercent,
 			DocQtyTolerancePercent: in.DocQtyTolerancePercent, DocDateToleranceDays: in.DocDateToleranceDays,
 			PriceThresholdPercent: in.PriceThresholdPercent, PriceMinDiffCents: in.PriceMinDiffCents,
-			ReferenceSource: in.ReferenceSource, EnabledTypes: in.EnabledTypes,
+			ReferenceSource: in.ReferenceSource, EnabledTypes: in.EnabledTypes, LateEntryDays: in.LateEntryDays,
 		})
 		if err != nil {
 			return nil, mappedError(err)

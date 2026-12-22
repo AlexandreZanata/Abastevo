@@ -63,7 +63,7 @@ Gate tasks require actual executed evidence. Recovery of this backlog accepts no
 - **Meta:** module REL · phase F3 · cut - · priority P1 · type TEST · size M · state TODO
 - **Objective:** Accept M3 after exact cost, review, allocation and consumption evidence.
 - **Rules and use cases:** EDR-013, BR-MONEY-007, VAL-08, VAL-09, VAL-10, VAL-11, VAL-12, VAL-13, VAL-14, VAL-19, VAL-20, VAL-25
-- **Depends on:** EMP-DOC-010, EMP-FIN-004, EMP-BUDG-004, EMP-APPR-004, EMP-FUEL-008
+- **Depends on:** EMP-DOC-010, EMP-FIN-004, EMP-BUDG-004, EMP-APPR-004
 - **Read first:** [milestone validation](../testing.md), enterprise roadmap and F0 decisions
 - **Scope:** in: full milestone scenarios on one revision · out: narrowing known failure coverage
 - **Areas:** existing: scenario fixtures and affected normal entry points · proposed: milestone evidence and acceptance commands

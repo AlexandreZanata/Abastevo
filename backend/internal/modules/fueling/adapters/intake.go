@@ -347,7 +347,7 @@ func stored(source syncapp.Source, v app.CommandInput, record app.Record) bool {
 	sameText := func(a, b *string) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
 	reading := v.Reading == nil && record.ReadingID == "" && record.MeterID == "" && record.SegmentID == "" ||
 		v.Reading != nil && record.ReadingID == v.Reading.ReadingID && record.MeterID == v.Reading.MeterID && record.SegmentID == v.Reading.SegmentID
-	warnings := slices.IsSorted(record.Warnings) && len(record.Warnings) <= 2 && slices.Contains(record.Warnings, fuel.ArithmeticMismatch) == (record.Difference != nil && *record.Difference > 1)
+	warnings := slices.IsSorted(record.Warnings) && len(record.Warnings) <= 3 && slices.Contains(record.Warnings, fuel.ArithmeticMismatch) == (record.Difference != nil && *record.Difference > 1)
 	return record.ID == v.FuelingID && record.OperationID == v.OperationID && record.PayloadDigest == v.PayloadDigest && record.AssetID == v.AssetID && record.ResponsibleID == v.ResponsibleID &&
 		record.AuthorMembershipID == source.MembershipID && record.EnrollmentID == source.EnrollmentID && record.Declared.OccurredAt.Equal(v.Declared.OccurredAt) &&
 		record.Declared.EntryZone == v.Declared.EntryZone && record.Declared.DeviceOffsetSeconds == v.Declared.DeviceOffsetSeconds &&

@@ -1957,6 +1957,13 @@ def stock_checks(page, dsn, org, asset):
             WHERE org_id=%s AND asset_id=%s AND origin_kind='INTERNAL_STOCK_DISPENSE'""",
                           (org, asset)).fetchall() == [(24000, "APPROVED")]
     print("PASS: lost receipt reply, shortage, one recognized dispense cost, transfer, measurement and reasoned adjustment")
+    # The approved full tank has no meter reading, so nothing can be measured yet.
+    page.locator("#consumption-load").click()
+    expect(page.locator("#consumption-status")).to_have_text("Consumo consultado.")
+    expect(page.locator("#consumption-list li")).to_have_count(1)
+    expect(page.locator("#consumption-list")).to_contain_text("Ainda sem início de medição: há abastecimento sem leitura do medidor.")
+    expect(page.locator("#consumption-list button")).to_have_count(0)
+    print("PASS: the consumption of a vehicle says what is missing instead of a figure")
 
 
 def employee_checks(browser, origin, dsn):

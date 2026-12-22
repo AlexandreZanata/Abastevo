@@ -568,6 +568,7 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/intelligence/kpis/overview",
    "routes": [
+    "POST /v1/orgs/{org_id}/intelligence/consumption/read",
     "POST /v1/orgs/{org_id}/intelligence/kpis/overview"
    ],
    "reason": ""

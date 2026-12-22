@@ -6,6 +6,7 @@ const MOMENT = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle:
 const INTEGER = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const DECIMAL = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const CONSUMPTION = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+const RATIO = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const QUANTITY = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
 const MONEY = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const PRICE = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 3, maximumFractionDigits: 3 });
@@ -62,6 +63,9 @@ export function money(centavos: unknown): string {
 export function pricePerUnit(milliBrl: unknown, unit = 'L'): string { const n = finite(milliBrl); return n === null ? '—' : `${PRICE.format(n / 1000)}/${UNITS[unit] ?? 'unidade'}`; }
 export function quantity(milli: unknown, unit = 'L'): string { const n = finite(milli); return n === null ? '—' : `${QUANTITY.format(n / 1000)} ${UNITS[unit] ?? 'unidades'}`; }
 export function product(code: string): string { return PRODUCTS[code] ?? 'Produto não identificado'; }
+// Usage in metres or seconds over litres, from exact sums.
+export const consumptionRate = (usage: number, milli: number, hours: boolean): string =>
+  hours ? `${RATIO.format(milli * 3.6 / usage)} L/h` : `${RATIO.format(usage / milli)} km/L`;
 export function bytes(value: unknown): string {
   const n = finite(value);
   if (n === null || n < 0) return '—';

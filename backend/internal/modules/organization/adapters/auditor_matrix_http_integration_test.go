@@ -260,6 +260,7 @@ var auditorPositiveRoutes = []string{
 	"/v1/orgs/{org_id}/fleet/assignments/mine/list",
 	"/v1/orgs/{org_id}/fleet/suppliers/names/list",
 	"/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read",
+	"/v1/orgs/{org_id}/intelligence/consumption/read",
 	"/v1/orgs/{org_id}/intelligence/findings/list",
 	"/v1/orgs/{org_id}/intelligence/kpis/overview",
 	"/v1/orgs/{org_id}/ownership-transfer/accept",
@@ -403,6 +404,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	call("/v1/orgs/{org_id}/audit/events/list", map[string]any{}, 200, "", "")
 	call("/v1/orgs/{org_id}/intelligence/findings/list", map[string]any{}, 200, "", "")
 	call("/v1/orgs/{org_id}/intelligence/kpis/overview", map[string]any{}, 200, "", "")
+	call("/v1/orgs/{org_id}/intelligence/consumption/read", map[string]any{}, 200, "", "")
 	if matrixPrivateState(t, fx) != before || auditorExtraState(t, fx) != beforeExtra {
 		t.Fatal("a documented auditor read changed private source state")
 	}
@@ -537,7 +539,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 267 || positive != 47 || denied != 220 {
+	if len(routes) != 268 || positive != 48 || denied != 220 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 

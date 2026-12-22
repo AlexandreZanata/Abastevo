@@ -93,7 +93,7 @@ Every state name below is canonical. "Kind" is O (operational), S (sync), R (rev
 | Live position freshness (derived) | O | `CURRENT`, `STALE`, `NO_SIGNAL` | [gps-navigation](modules/gps-navigation.md) |
 | Operation | S | §2 | [10-offline-sync](offline-sync.md) |
 | Fueling | R | BR-REV states, plus `VOIDED` | [fuelings](modules/fuelings.md) |
-| Consumption interval (derived) | L | `COMPUTED`, `INSUFFICIENT_DATA`, `SUPERSEDED` | [fuelings](modules/fuelings.md) |
+| Consumption interval (derived) | L | `COMPUTED`, `INSUFFICIENT_DATA` | [fuelings](modules/fuelings.md) |
 | Document: storage | L | `UPLOADING`, `RECEIVED`, `STORED`, `QUARANTINED`, `FAILED`, `REPLACED`, `DELETED` | [documents](modules/documents.md) |
 | Document: extraction | L | `NONE`, `PENDING`, `DONE`, `FAILED` | [documents](modules/documents.md) |
 | Document: structure | L | `NOT_APPLICABLE`, `UNCHECKED`, `STRUCTURE_OK`, `STRUCTURE_INVALID` | [documents](modules/documents.md) |

@@ -31776,6 +31776,65 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/intelligence/consumption/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseIntelligenceConsumptionRead
+      summary: Read the measured consumption of each vehicle
+      description: >-
+        Requires kpi.dashboard.read. Consumption is measured only between two approved full
+        tanks of the same vehicle, product and meter (method fuel-consumption-v1). Without
+        asset_id it returns up to 50 vehicles with a fueling, by name, and no spans. With
+        asset_id it returns that vehicle and its 100 newest spans. The period selects spans
+        by the reporting day of the closing fueling. A span without enough evidence has a
+        reason and zero figures, and is never part of a total. Every call reads the current
+        reviews, corrections and readings.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: kpi.dashboard.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseConsumptionRequest'
+      responses:
+        '200':
+          description: The vehicles, their totals and what each one still waits for
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseConsumptionResponse'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/intelligence/findings/list:
     post:
       tags:
@@ -38202,7 +38261,7 @@ components:
         missing_reading_reason is non-null; a reading is recorded through the fleet intake with origin FUELING in the same
         transaction. Server fixes origin APP, author, enrollment, receipt, review state SUBMITTED, the unit/cost-centre
         snapshot at the declared instant and the stored warnings; the paid total is never recomputed and ARITHMETIC_MISMATCH,
-        PRODUCT_NOT_ACCEPTED or OVER_CAPACITY never refuse the fact. Only a NOT_FOUND typed place is stored; other place kinds, non-null
+        PRODUCT_NOT_ACCEPTED, OVER_CAPACITY or LATE_ENTRY never refuse the fact. Only a NOT_FOUND typed place is stored; other place kinds, non-null
         trip_id/contracted_supplier_id and nonempty attachments/depends_on/soft_references stay unavailable until their owners exist.
     EnterpriseExpenseSubmitPayload:
       type: object
@@ -58605,6 +58664,10 @@ components:
               type: string
               minLength: 1
               maxLength: 280
+            LATE_ENTRY:
+              type: string
+              minLength: 1
+              maxLength: 280
         fuel_entered_tank:
           type: boolean
           description: Required when rejecting the fueling.
@@ -58789,7 +58852,7 @@ components:
           type: array
           items:
             type: string
-            enum: [ARITHMETIC_MISMATCH, PRODUCT_NOT_ACCEPTED, OVER_CAPACITY]
+            enum: [ARITHMETIC_MISMATCH, PRODUCT_NOT_ACCEPTED, OVER_CAPACITY, LATE_ENTRY]
         suspected_duplicate:
           type: boolean
         voidable:
@@ -58836,6 +58899,9 @@ components:
                     type: string
                     maxLength: 280
                   OVER_CAPACITY:
+                    type: string
+                    maxLength: 280
+                  LATE_ENTRY:
                     type: string
                     maxLength: 280
               fuel_entered_tank:
@@ -62054,6 +62120,98 @@ components:
       - required: [dimension, dimension_id]
         properties:
           dimension: {enum: [ASSET, UNIT]}
+    EnterpriseConsumptionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        period_start: {type: string, format: date}
+        period_end: {type: string, format: date}
+        cursor: {$ref: '#/components/schemas/EnterpriseUUID'}
+      not: {required: [asset_id, cursor]}
+    EnterpriseConsumptionReason:
+      description: The first missing evidence.
+      type: string
+      enum: [PENDING_REVIEW, DECLARED_GAP, READING_MISSING, READING_SUSPECT, READING_ORDER, METER_CHANGED, MIXED_PRODUCTS, PRODUCT_NOT_ACCEPTED, SHARED_USAGE, CNG_METHOD_UNSUPPORTED, METHOD_UNSUPPORTED, NO_FULL_TANK]
+    EnterpriseConsumptionBasis:
+      description: Usage is in metres for DISTANCE and in seconds for HOURS.
+      type: string
+      enum: [DISTANCE, HOURS]
+    EnterpriseConsumptionTotal:
+      type: object
+      additionalProperties: false
+      required: [product, basis, usage, quantity_milli, cost_centavos, spans, insufficient]
+      properties:
+        product: {type: string}
+        basis: {$ref: '#/components/schemas/EnterpriseConsumptionBasis'}
+        usage: {type: integer, format: int64, minimum: 0}
+        quantity_milli: {type: integer, format: int64, minimum: 0}
+        cost_centavos: {type: integer, format: int64, minimum: 0}
+        spans: {type: integer, minimum: 0}
+        insufficient: {type: integer, minimum: 0}
+    EnterpriseConsumptionVehicle:
+      type: object
+      additionalProperties: false
+      required: [asset_id, name, identifier, totals, waiting]
+      properties:
+        asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        name: {type: string}
+        identifier: {type: string}
+        totals:
+          type: array
+          items: {$ref: '#/components/schemas/EnterpriseConsumptionTotal'}
+        waiting:
+          description: >-
+            Fuelings after the last full tank. since is absent while no full tank can start
+            a measurement. A reason means that the next full tank cannot close a figure.
+          type: object
+          additionalProperties: false
+          required: [fuelings]
+          properties:
+            since: {type: string, format: date-time}
+            fuelings: {type: integer, minimum: 0}
+            reason: {$ref: '#/components/schemas/EnterpriseConsumptionReason'}
+    EnterpriseConsumptionSpan:
+      type: object
+      additionalProperties: false
+      required: [basis, product, opened_at, closed_at, closed_by_fueling_id, opening_reading, closing_reading, usage, quantity_milli, cost_centavos, fuelings]
+      properties:
+        basis: {$ref: '#/components/schemas/EnterpriseConsumptionBasis'}
+        product: {type: string}
+        opened_at: {type: string, format: date-time}
+        closed_at: {type: string, format: date-time}
+        closed_by_fueling_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        opening_reading: {type: integer, format: int64, minimum: 0}
+        closing_reading: {type: integer, format: int64, minimum: 0}
+        usage: {type: integer, format: int64, minimum: 0}
+        quantity_milli: {type: integer, format: int64, minimum: 0}
+        cost_centavos: {type: integer, format: int64, minimum: 0}
+        fuelings: {type: integer, minimum: 1}
+        reason: {$ref: '#/components/schemas/EnterpriseConsumptionReason'}
+    EnterpriseConsumptionResponse:
+      type: object
+      additionalProperties: false
+      required: [consumption, data_mode]
+      properties:
+        consumption:
+          type: object
+          additionalProperties: false
+          required: [method_version, vehicles, spans, next_cursor]
+          properties:
+            method_version: {type: string, enum: [fuel-consumption-v1]}
+            vehicles:
+              type: array
+              maxItems: 50
+              items: {$ref: '#/components/schemas/EnterpriseConsumptionVehicle'}
+            spans:
+              type: array
+              maxItems: 100
+              items: {$ref: '#/components/schemas/EnterpriseConsumptionSpan'}
+            next_cursor:
+              anyOf:
+              - $ref: '#/components/schemas/EnterpriseUUID'
+              - type: 'null'
+        data_mode: {type: string, enum: [SYNTHETIC]}
     EnterpriseF6FindingDecideRequest:
       type: object
       additionalProperties: false
@@ -62084,7 +62242,7 @@ components:
     EnterpriseFindingSettings:
       type: object
       additionalProperties: false
-      required: [revision, reference_source, enabled_types, limits, duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents]
+      required: [revision, reference_source, enabled_types, limits, duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents, late_entry_days]
       properties:
         revision: {type: integer, format: int64, minimum: 0}
         reference_source: {type: string, enum: [OFFICIAL, COMMUNITY, ANNOUNCED, NEGOTIATED]}
@@ -62097,10 +62255,11 @@ components:
         doc_date_tolerance_days: {type: integer, minimum: 0, maximum: 7}
         price_threshold_percent: {type: integer, minimum: 1, maximum: 30}
         price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
+        late_entry_days: {type: integer, minimum: 0, maximum: 90, description: Days after which a received fueling is stored with LATE_ENTRY.}
         limits:
           type: object
           additionalProperties: false
-          required: [duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents]
+          required: [duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents, late_entry_days]
           properties:
             duplicate_window_minutes: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
             max_speed_kmh: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
@@ -62110,6 +62269,7 @@ components:
             doc_date_tolerance_days: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
             price_threshold_percent: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
             price_min_diff_cents: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            late_entry_days: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
     EnterpriseF6FindingSettingsSaveRequest:
       type: object
       additionalProperties: false
@@ -62126,6 +62286,7 @@ components:
         doc_date_tolerance_days: {type: integer, minimum: 0, maximum: 7}
         price_threshold_percent: {type: integer, minimum: 1, maximum: 30}
         price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
+        late_entry_days: {type: integer, minimum: 0, maximum: 90, description: Absent keeps the stored value.}
         reference_source: {type: string, enum: [OFFICIAL, COMMUNITY, ANNOUNCED, NEGOTIATED]}
         enabled_types: {type: array, uniqueItems: true, maxItems: 6, items: {type: string, enum: [FT-001, FT-002, FT-003, FT-004, FT-005, FT-006]}}
     EnterpriseF6AuditEventsListRequest:
