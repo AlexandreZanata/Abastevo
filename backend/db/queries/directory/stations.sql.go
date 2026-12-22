@@ -554,7 +554,8 @@ WITH closest AS MATERIALIZED (
     FROM (
         SELECT s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography AS sphere_m
         FROM directory_stations AS s
-        WHERE s.current_point IS NOT NULL AND NOT $4::boolean
+        WHERE s.current_point IS NOT NULL AND (NOT $4::boolean
+            OR s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography > $5::float8 * 1.01 + 1)
         ORDER BY s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography
         LIMIT $7::int
     ) AS k
@@ -567,6 +568,8 @@ FROM directory_stations
 WHERE current_point IS NOT NULL
     AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography,
         LEAST($3::int, (SELECT reach_m FROM closest)))
+    AND (NOT $4::boolean
+        OR directory_stations.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography >= $5::float8 * 0.99 - 1)
     AND ($4::boolean = FALSE OR
         (ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) > $5::float8) OR
         (ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) = $5::float8 AND id::text > $6::text))
@@ -600,9 +603,9 @@ type NearbyStationsRow struct {
 	DistanceM         interface{}        `json:"distance_m"`
 }
 
-// The first page never measures every station of the radius: the index hands
-// over the closest ones by the spherical distance, which differs from the exact
-// one by less than 1%, and that bounds how far the exact search must look.
+// A page never measures every station of the radius: the index hands over the
+// closest ones after the cursor by the spherical distance, which differs from
+// the exact one by less than 1%, and that bounds how far the exact search looks.
 func (q *Queries) NearbyStations(ctx context.Context, arg NearbyStationsParams) ([]NearbyStationsRow, error) {
 	rows, err := q.db.Query(ctx, nearbyStations,
 		arg.Lon,
