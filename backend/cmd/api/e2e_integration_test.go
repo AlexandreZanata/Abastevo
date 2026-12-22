@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -48,7 +49,7 @@ func TestProductJourneys(t *testing.T) {
 	target := &e2e.Target{Stack: stack, Operator: operator, Contract: contract}
 	t.Run("stack", func(t *testing.T) {
 		api, env := startAPIProcess(t, login.dsn(t, ownerDSN), stack.Env()...)
-		startWorkerProcess(t, env)
+		startWorkerProcess(t, env, pool)
 		target.API = api.base
 		for _, journey := range e2e.Journeys() {
 			t.Run(journey.Name, func(t *testing.T) { journey.Run(t, target) })
@@ -62,8 +63,9 @@ func TestProductJourneys(t *testing.T) {
 }
 
 // startWorkerProcess builds and runs the real worker with the settings of an
-// API process until the test ends.
-func startWorkerProcess(t *testing.T, env []string) {
+// API process until the test ends. It returns once the worker has queued its
+// schedules: before that a signal would end it without a drain.
+func startWorkerProcess(t *testing.T, env []string, owner *pgxpool.Pool) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "worker")
 	if out, err := exec.CommandContext(context.Background(), "go", "build", "-o", path, "../worker").CombinedOutput(); err != nil {
@@ -88,5 +90,12 @@ func startWorkerProcess(t *testing.T, env []string) {
 			said, _ := os.ReadFile(log.Name())
 			t.Logf("worker log: %.20000s", said)
 		}
+	})
+	e2e.Eventually(t, 30*time.Second, "the worker queued nothing", func() bool {
+		var working bool
+		if err := owner.QueryRow(t.Context(), "SELECT EXISTS (SELECT 1 FROM job_queue)").Scan(&working); err != nil {
+			t.Fatal(err)
+		}
+		return working
 	})
 }
