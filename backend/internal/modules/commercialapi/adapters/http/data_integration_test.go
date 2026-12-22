@@ -287,7 +287,7 @@ func (a *dataAPI) week(n int, start time.Time, status string, current bool, repl
 		id, run, start, end, status, end.Add(5*time.Hour+time.Duration(n)*time.Millisecond), replaces)
 	if current {
 		a.exec(`INSERT INTO official_current_revisions (survey_start, survey_end, revision_id) VALUES ($1, $2, $3)
-			ON CONFLICT (survey_start, survey_end) DO UPDATE SET revision_id = EXCLUDED.revision_id`, start, end, id)
+			ON CONFLICT (survey_start, survey_end) DO UPDATE SET revision_id = EXCLUDED.revision_id, switched_at = clock_timestamp()`, start, end, id)
 	}
 	return id
 }

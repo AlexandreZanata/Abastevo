@@ -7,7 +7,7 @@
 openapi: 3.1.0
 info:
   title: Abastevo Data API
-  version: 1.1.0
+  version: 1.2.0
   summary: Managed infrastructure for Brazilian fuel station and official price data
   description: 'Programmatic access to normalized Brazilian fuel stations, current official
 
@@ -658,6 +658,15 @@ paths:
 
         `business`: 24 months, `scale`: full available history). Requires `history.read`.
 
+
+        A corrected week keeps the rows of every published revision, so nothing
+
+        disappears from a series that was already copied. `current` is `true` on the rows of
+
+        the revision in force and `false` on the replaced ones: use the `current` rows for one
+
+        value per observation.
+
         '
       parameters:
       - $ref: '#/components/parameters/StationID'
@@ -702,6 +711,7 @@ paths:
                 history_floor_date: "2026-06-21"
                 items:
                 - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  current: true
                   survey_week_start: "2026-12-13"
                   survey_week_end: "2026-12-19"
                   collected_on: "2026-12-17"
@@ -2589,6 +2599,7 @@ components:
       type: object
       required:
       - revision_id
+      - current
       - survey_week_start
       - survey_week_end
       - collected_on
@@ -2603,6 +2614,10 @@ components:
         revision_id:
           type: string
           format: uuid
+        current:
+          type: boolean
+          description: True when `revision_id` is the revision in force for this survey week, false when a later correction
+            replaced it.
         survey_week_start:
           type: string
           format: date
@@ -2665,6 +2680,7 @@ components:
         history_floor_date: "2026-06-21"
         items:
         - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          current: true
           survey_week_start: "2026-12-13"
           survey_week_end: "2026-12-19"
           collected_on: "2026-12-17"

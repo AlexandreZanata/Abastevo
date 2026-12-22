@@ -218,6 +218,13 @@ func TestDataQueriesAnswerTheSeededValues(t *testing.T) {
 			"source_url": "https://www.gov.br/anp/week-3.xlsx", "source_checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000003",
 		})
 		has(t, "oldest", items[3], map[string]any{"revision_id": older, "collected_on": "2026-12-08", "amount_milli_brl": 5700})
+		// The corrected week keeps the replaced revision; current tells them apart.
+		for _, item := range items {
+			has(t, "revision", item, map[string]any{"current": item["revision_id"] != first})
+			if replaced := item["amount_milli_brl"] == float64(9999); replaced != (item["revision_id"] == first) {
+				t.Error("price of another revision", item)
+			}
+		}
 		if part := rows(a.ok(path + "?from=2026-12-08&to=2026-12-15&fuel_product=GASOLINE_REGULAR")); len(part) != 3 {
 			t.Error(part)
 		}
@@ -263,6 +270,22 @@ func TestDataQueriesAnswerTheSeededValues(t *testing.T) {
 	a.run("usage", func(t *testing.T) {
 		if used := a.ok("/v1/data/usage")["calls_used"].(float64); used < 20 {
 			t.Error("calls", used)
+		}
+	})
+
+	// Correcting an older week changes the series at once, cached or not.
+	a.run("correction", func(t *testing.T) {
+		path := "/v1/data/stations/" + sol + "/prices/history?to=2026-12-12"
+		if items := rows(a.ok(path)); len(items) != 1 || items[0]["current"] != true {
+			t.Fatal(items)
+		}
+		a.price(a.week(5, day("2026-12-06"), "published", true, &older), sol, "GASOLINE_REGULAR", "L", 5701, day("2026-12-08"))
+		items := rows(a.ok(path))
+		if len(items) != 2 {
+			t.Fatal(items)
+		}
+		for _, item := range items {
+			has(t, "corrected", item, map[string]any{"current": item["amount_milli_brl"] == float64(5701)})
 		}
 	})
 

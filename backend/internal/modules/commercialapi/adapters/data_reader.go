@@ -108,7 +108,9 @@ type PriceGroup struct {
 }
 
 type HistoryItem struct {
-	RevisionID      string `json:"revision_id"`
+	RevisionID string `json:"revision_id"`
+	// Current is false once a correction replaced the revision of this week.
+	Current         bool   `json:"current"`
 	SurveyWeekStart string `json:"survey_week_start"`
 	SurveyWeekEnd   string `json:"survey_week_end"`
 	CollectedOn     string `json:"collected_on"`
@@ -206,9 +208,9 @@ func (r *DataReader) CheckSourceRights(ctx context.Context, sourceCode string) (
 	return status, nil
 }
 
-// CacheVersion names what every cached answer depends on: the newest published
-// ANP revision and the rights of both sources. A withdrawal changes it, so an
-// answer that is already cached stops at once too (BR-API-013).
+// CacheVersion names what every cached answer depends on: the published ANP
+// revisions and the rights of both sources. A correction of any week and a
+// withdrawal change it, so answers already cached stop at once (BR-API-013).
 func (r *DataReader) CacheVersion(ctx context.Context) (string, error) {
 	var version string
 	err := r.Pool.QueryRow(ctx, `
@@ -220,6 +222,8 @@ func (r *DataReader) CacheVersion(ctx context.Context) (string, error) {
 			ORDER BY r.survey_end DESC, r.survey_start DESC, r.published_at DESC, r.id DESC
 			LIMIT 1
 		), 'none') || coalesce((
+			SELECT max(switched_at)::text FROM official_current_revisions
+		), '') || coalesce((
 			SELECT string_agg(source_code || status, '' ORDER BY source_code)
 			FROM (
 				SELECT DISTINCT ON (source_code) source_code, status
@@ -686,11 +690,14 @@ func (r *DataReader) StationHistory(ctx context.Context, stationID, fuel, fromDa
 		floorOut = &f
 	}
 	rows, err := r.Pool.Query(ctx, `
-		SELECT p.id, p.revision_id, rv.survey_start, rv.survey_end, p.collected_on,
+		SELECT p.id, p.revision_id, coalesce(c.revision_id = rv.id, false),
+		       rv.survey_start, rv.survey_end, p.collected_on,
 		       p.fuel_product, p.unit, p.amount_milli_brl, run.source_url, run.source_checksum, p.raw_price_text
 		FROM official_station_prices p
 		JOIN official_revisions rv ON rv.id = p.revision_id
 		JOIN official_import_runs run ON run.id = rv.import_run_id
+		LEFT JOIN official_current_revisions c
+		  ON c.survey_start = rv.survey_start AND c.survey_end = rv.survey_end
 		WHERE p.station_id = $1
 		  AND rv.status = 'published'
 		  AND ($2 = '' OR p.fuel_product = $2)
@@ -713,7 +720,7 @@ func (r *DataReader) StationHistory(ctx context.Context, stationID, fuel, fromDa
 		var pid, revID pgtype.UUID
 		var start, end, collected pgtype.Date
 		var it HistoryItem
-		if err := rows.Scan(&pid, &revID, &start, &end, &collected,
+		if err := rows.Scan(&pid, &revID, &it.Current, &start, &end, &collected,
 			&it.FuelProduct, &it.Unit, &it.AmountMilliBRL, &it.SourceURL, &it.SourceChecksum, &it.RawPriceText); err != nil {
 			return nil, "", nil, ErrUnavailable
 		}

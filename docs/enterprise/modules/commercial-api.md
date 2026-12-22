@@ -83,7 +83,7 @@ Sell managed, versioned, reliable programmatic access to organized Brazilian fue
 
 - **Concurrency:** read metering increments a random/key-hashed shard row in `commercial_api_usage_buckets` (`INSERT ... ON CONFLICT DO UPDATE`), eliminating single-row org locks. Hard-cap check sums shards inside the bounded auth/quota cache refresh and periodically reconciles exact counts.
 - **Idempotency:** key issue/rotate/revoke and workspace creation accept `operation_id` UUID (replays converge safely, never revealing an already-committed bearer secret a second time); Stripe webhooks deduplicate on `event_digest` + `payload_digest`.
-- **Corrections:** official ANP corrections create new `official_revisions` rows; API responses expose `revision_id` and `source_checksum` so consumers never splice revisions silently.
+- **Corrections:** official ANP corrections create new `official_revisions` rows; API responses expose `revision_id` and `source_checksum` so consumers never splice revisions silently. Price history keeps the rows of every published revision of a corrected week and marks the ones in force with `current: true`; the other answers use only the revision in force.
 
 ## 9. Events, notifications and integrations
 
