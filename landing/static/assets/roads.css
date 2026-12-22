@@ -1,0 +1,173 @@
+/* Road-cost data pages and calculators (docs/product/road-costs.md). Tokens
+   and the shell come from styles.css; loaded only by the pages that use it. */
+
+.road-page .legal-page { padding-top: 1.5rem; }
+.road-page .breadcrumb-nav { margin-bottom: 1rem; }
+.road-doc { min-width: 0; color: var(--ink); }
+.road-doc a { color: var(--ink); text-underline-offset: 3px; }
+.road-doc p { margin: 0; line-height: 1.6; color: var(--muted); }
+.road-doc h2 { margin: 0 0 1rem; font-size: clamp(1.5rem, 1.3rem + .7vw, 1.75rem); line-height: 1.2; letter-spacing: -.025em; }
+.road-doc small { display: block; font-size: .8125rem; font-weight: 400; line-height: 1.4; color: var(--muted); }
+.road-doc :is(.road-section, .road-search, .road-prose, .road-source) { margin-top: 2.5rem; }
+.road-section { scroll-margin-top: 5rem; }
+.road-section > p { max-width: 48rem; margin-bottom: 1rem; }
+.road-doc [hidden] { display: none; }
+
+/* Opening: title, one line, then the figures. */
+.road-head { padding-bottom: 1.75rem; border-bottom: 1px solid var(--line); }
+.road-head h1 { margin: 0; font-size: clamp(1.9375rem, 1.3rem + 2.6vw, 2.875rem); line-height: 1.1; letter-spacing: -.035em; text-wrap: balance; }
+.road-head p { max-width: 46rem; margin-top: .5rem; font-size: 1.125rem; line-height: 1.5; }
+.road-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 0; margin: 0; padding: 1.25rem 0; border-bottom: 1px solid var(--line); }
+.road-stats > div { display: flex; flex-direction: column; gap: .25rem; min-width: 0; padding: 0 1rem; border-left: 1px solid var(--line); }
+.road-stats > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+.road-stats dt { order: 2; font-size: 1rem; line-height: 1.4; color: var(--muted); }
+.road-stats dd { order: 1; margin: 0; font-family: var(--display); font-size: clamp(1.625rem, 1.2rem + 1.5vw, 2.5rem); font-weight: 800; line-height: 1.1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.road-count { margin-left: .5rem; font-family: var(--sans, inherit); font-size: 1rem; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.road-doc .road-alert { margin-top: 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--ink); border-radius: 12px; color: var(--ink); }
+.road-doc .road-cta { margin-top: 1.5rem; }
+.road-button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: .5rem 1.5rem; border: 1px solid #000; border-radius: 10px; background: #000; color: #fff; font: 700 1rem var(--display); text-decoration: none; cursor: pointer; }
+.road-doc a.road-button { color: #fff; }
+.road-button:hover { background: #333; }
+.road-button:disabled { opacity: .6; cursor: progress; }
+
+/* Search. */
+.road-search label { display: block; margin-bottom: .5rem; font-family: var(--display); font-weight: 700; }
+.road-search-box { display: flex; align-items: center; gap: .5rem; min-height: 60px; padding: 0 1.25rem; border: 1px solid #9a9a9a; border-radius: 12px; }
+.road-search-box:focus-within { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.road-search-box .search-icon { position: static; flex: none; width: 24px; height: 24px; transform: none; color: var(--ink); }
+.road-search-box input { flex: 1; min-width: 0; min-height: 56px; padding: 0 .25rem; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1.0625rem; text-overflow: ellipsis; }
+.road-doc .road-search-status { min-height: 1.6em; margin-top: .5rem; font-size: .9375rem; }
+.road-doc .road-search-empty { color: var(--ink); }
+
+/* Lists. */
+.road-doc :is(.road-rows, .road-links, .road-files, .road-emergency, .road-jump ul) { margin: 0; padding: 0; list-style: none; }
+.road-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); column-gap: 2.5rem; }
+.road-rows li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 56px; border-bottom: 1px solid var(--line); }
+.road-rows a { font-family: var(--display); font-weight: 700; text-decoration: none; }
+.road-rows a::before { content: ""; position: absolute; inset: 0; }
+.road-rows li:hover { background: #fafafa; }
+.road-rows a:focus-visible { outline: 0; }
+.road-rows li:has(a:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
+.road-rows span { flex: none; font-size: .9375rem; color: var(--muted); }
+.road-links { display: flex; flex-wrap: wrap; gap: .25rem 1.75rem; }
+.road-links a, .road-jump a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .125rem; }
+.road-links strong { margin-right: .25rem; font-family: var(--display); }
+.road-jump { margin-top: 1.5rem; }
+.road-doc .road-jump ul { display: flex; flex-wrap: wrap; gap: .5rem; }
+.road-jump a { padding-inline: .875rem; border: 1px solid #c4c4c4; border-radius: 8px; font-weight: 600; text-decoration: none; }
+.road-jump a:hover { border-color: var(--ink); }
+.road-files { display: flex; flex-wrap: wrap; gap: .75rem; }
+.road-files a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 1.25rem; border: 1px solid var(--ink); border-radius: 10px; font-family: var(--display); font-weight: 700; text-decoration: none; }
+.road-files a:hover { background: var(--surface); }
+.road-doc .road-fine { max-width: 56rem; margin: 1rem 0 0; font-size: .9375rem; }
+.road-notes { display: grid; gap: .5rem; max-width: 48rem; margin: 0; padding-left: 1.25rem; line-height: 1.6; color: var(--muted); }
+.road-emergency { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
+.road-emergency a { display: flex; align-items: center; gap: 1rem; min-height: 72px; padding: .75rem 1.25rem; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; }
+.road-emergency a:hover { border-color: var(--ink); }
+.road-emergency strong { font-family: var(--display); font-size: 1.75rem; font-weight: 800; letter-spacing: -.03em; }
+
+/* Tables: labelled blocks on phones, so nothing scrolls sideways. */
+.road-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.road-table :is(th, td) { padding: .75rem 1rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.4; }
+.road-table thead th { border-bottom: 0; background: var(--surface); font-size: .875rem; font-weight: 600; color: var(--muted); }
+.road-table thead th:first-child { border-radius: 8px 0 0 8px; }
+.road-table thead th:last-child { border-radius: 0 8px 8px 0; }
+.road-table tbody th { font-family: var(--display); font-weight: 700; overflow-wrap: anywhere; }
+.road-table tbody th small { font-family: var(--sans, 'Source Sans 3', sans-serif); }
+.road-table tbody tr:hover { background: #fafafa; }
+.road-none { color: var(--muted); }
+.road-status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: .5rem; border: 1px solid var(--muted); border-radius: 50%; }
+.road-status:is([data-status="OFFICIAL"], [data-status="COMMUNITY"])::before { border-color: var(--accent); }
+.road-status[data-status="OFFICIAL"]::before { background: var(--accent); }
+.road-phone { display: inline-block; margin-block: -.25rem; padding-block: .25rem; font-weight: 700; white-space: nowrap; }
+.road-scroll { overflow-x: auto; }
+.road-scroll:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.road-matrix { min-width: 52rem; }
+.road-matrix :is(th, td) { padding-inline: .75rem; }
+.road-matrix :is(thead, tbody) th:first-child { position: sticky; left: 0; min-width: 9rem; background: var(--page); }
+.road-matrix thead th:first-child { background: var(--surface); }
+
+.road-doc .legal-article.road-prose { max-width: 52rem; }
+.road-prose > :first-child { margin-top: 0; }
+.road-doc .road-prose p { margin-bottom: 1rem; }
+.road-doc .road-prose h2 { margin-block: 2.5rem 1rem; font-size: clamp(1.5rem, 1.3rem + .7vw, 1.75rem); }
+.road-doc .road-prose > h2:first-child { margin-top: 0; }
+.road-doc .road-source { padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.road-doc .road-source h2 { margin-bottom: .5rem; font-size: 1.125rem; letter-spacing: -.01em; }
+.road-source p { max-width: 56rem; margin-bottom: .5rem; font-size: .9375rem; }
+
+@media (min-width: 48rem) {
+  .road-stats { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+  .road-stats > div, .road-stats > div:nth-child(odd) { padding: 0 1.75rem; border-left: 1px solid var(--line); }
+  .road-stats > div:first-child { padding-left: 0; border-left: 0; }
+}
+@media (min-width: 48rem) {
+  /* The same columns in every table of a page. */
+  .road-table:not(.road-matrix) { table-layout: fixed; }
+  .road-table:not(.road-matrix) th:first-child { width: 30%; }
+  .road-table :is(td, th) { overflow-wrap: anywhere; }
+}
+@media (max-width: 47.999rem) {
+  .road-table:not(.road-matrix) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .road-table:not(.road-matrix), .road-table:not(.road-matrix) :is(tbody, tr, th, td) { display: block; width: auto; }
+  .road-matrix { min-width: 43rem; table-layout: fixed; }
+  .road-matrix :is(thead, tbody) th:first-child { width: 9.25rem; min-width: 0; }
+  .road-table:not(.road-matrix) tr { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+  .road-table:not(.road-matrix) tr[hidden] { display: none; }
+  .road-table:not(.road-matrix) tbody th { padding: 0 0 .25rem; border: 0; }
+  .road-table:not(.road-matrix) td { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 1rem; padding: .1875rem 0; border: 0; text-align: right; overflow-wrap: anywhere; }
+  .road-table:not(.road-matrix) td::before { content: attr(data-label); grid-row: 1 / span 3; color: var(--muted); text-align: left; }
+  .road-table:not(.road-matrix) td > * { grid-column: 2; }
+  .road-table:not(.road-matrix) td > a { justify-self: end; }
+}
+
+/* Calculators: route search, car picker and freight form. */
+.road-form { margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
+.road-form > :is(.road-form-title, .road-button, .road-result, .road-form-next), .road-freight > :is(.road-modes, .road-mode, .road-check, .road-button) { grid-column: 1 / -1; }
+.learning-page .browse .road-form-title { margin: 0; font-size: 1.125rem; line-height: 1.35; letter-spacing: -.01em; }
+.road-form [data-road-car], .road-form .tool-field { align-content: start; }
+.road-combo { position: relative; }
+.learning-page .browse .road-options { position: absolute; z-index: 30; top: calc(100% + .25rem); left: 0; right: 0; max-height: 20rem; margin: 0; padding: .25rem; overflow-y: auto; list-style: none; border: 1px solid var(--line); border-radius: 12px; background: var(--page); box-shadow: 0 12px 32px rgb(0 0 0 / .14); }
+.learning-page .browse .road-options[hidden] { display: none; }
+.learning-page .browse .road-options li { display: flex; flex-direction: column; justify-content: center; min-height: 44px; margin: 0; padding: .375rem .75rem; border-radius: 8px; color: var(--ink); cursor: pointer; }
+.road-options small { font-size: .8125rem; color: var(--muted); }
+.road-options li:is(:hover, [aria-selected="true"]) { background: var(--surface); }
+.learning-page .browse .road-result:empty { display: none; }
+.learning-page .browse .road-result p { margin: 0 0 .375rem; }
+.learning-page .browse .road-total { font-family: var(--display); font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+.learning-page .browse :is(.road-message, .road-note, .road-form-next, .road-leg) { margin: 0; font-size: .9375rem; line-height: 1.5; color: var(--muted); }
+.learning-page .browse .road-leg { margin-top: .75rem; font-weight: 700; color: var(--ink); }
+.learning-page .browse .road-note { margin-top: .5rem; padding-left: .75rem; border-left: 2px solid var(--ink); }
+.learning-page .browse .road-result .road-note { margin-bottom: .5rem; }
+.learning-page .browse .tool-result .road-note { margin-top: .625rem; color: var(--muted); }
+.learning-page .browse .road-result details + p { margin-top: .75rem; }
+:is(.road-result, .tool-result) summary { min-height: 44px; padding-block: .625rem; font-weight: 600; cursor: pointer; }
+.learning-page .browse .road-tolls { max-width: none; margin: 0; padding: 0; list-style: none; }
+.learning-page .browse .road-tolls li { display: flex; justify-content: space-between; gap: 1rem; margin: 0; padding: .5rem 0; border-bottom: 1px solid var(--line); font-size: .9375rem; line-height: 1.4; color: var(--ink); }
+.road-tolls small { display: block; font-size: .8125rem; color: var(--muted); }
+.road-toll-price { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.road-modes { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin: 0; padding: 0; border: 0; }
+.road-modes legend { margin-bottom: .25rem; padding: 0; font-family: var(--display); font-weight: 700; }
+.road-modes label { display: inline-flex; align-items: center; gap: .625rem; min-height: 44px; cursor: pointer; }
+.road-modes input { width: 22px; height: 22px; accent-color: var(--ink); }
+.road-mode { display: grid; gap: 1.25rem 1rem; }
+.road-mode[hidden] { display: none; }
+/* A city or a car needs the whole row of a phone. */
+@container (max-width: 25rem) { .road-form > .tool-field, .road-mode > .road-combo { grid-column: 1 / -1; } }
+@container (min-width: 20rem) { .road-mode { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.road-check { align-self: start; align-items: flex-start; min-height: 44px; }
+.road-check input { flex: none; margin-top: .125rem; }
+.tool-result .result-strong { font-weight: 700; }
+.road-facts { display: grid; gap: .5rem; margin: 1rem 0; padding-top: 1rem; border-top: 1px solid #dedede; font-size: .9375rem; }
+.road-facts > div { display: flex; justify-content: space-between; gap: 1rem; }
+.road-facts dt { flex: none; color: var(--muted); }
+.road-facts dd { margin: 0; text-align: right; }
+.road-print { width: 100%; margin-top: 1rem; border-color: var(--ink); background: transparent; color: var(--ink); }
+.road-print:hover { background: var(--surface-2); }
+
+@media print {
+  .road-search, .road-jump, .road-cta { display: none; }
+  /* The freight result prints alone, with its date and rule. */
+  body:has(.road-facts) :is(.header, .footer, .breadcrumb-nav, .calc-form, .calc-sections, .browse-side, .browse-head, .road-print, .page-share, .app-invite, .back-to-top, .tool-privacy) { display: none !important; }
+  body:has(.road-facts) .tool-result { padding: 0; background: none; }
+}

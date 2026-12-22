@@ -44,7 +44,7 @@
       }
     },
     "api": {
-      "body": "API REST gestionada con estaciones normalizadas, precios oficiales de la ANP, historial organizado y benchmarks regionales. Plan gratuito con 1.000 consultas/mes y planes desde 99,90 BRL/mes.",
+      "body": "API REST gestionada con estaciones normalizadas, precios oficiales de la ANP, historial organizado, benchmarks regionales, peajes y cálculo de flete. Plan gratuito con 1.000 consultas/mes y planes desde 99,90 BRL/mes.",
       "action": "Abrir portal de la API"
     },
     "empresas": {
@@ -220,6 +220,10 @@
           "title": "Costo del viaje",
           "summary": "Suma combustible y peajes y divide el costo por persona."
         },
+        "calculadora-de-frete": {
+          "title": "Cálculo de flete",
+          "summary": "Piso mínimo de la ANTT más el peaje, por carga y ejes."
+        },
         "consumo-medio": {
           "title": "Consumo medio",
           "summary": "Calcula km/l, litros por 100 km y costo por kilómetro."
@@ -295,7 +299,7 @@
     "guideSearchAll": "Buscar en todas las guías",
     "guideCount": "Guías encontradas: {count}",
     "close": "Cerrar",
-    "calculatorsLead": "Elige una calculadora y haz la cuenta en tu navegador.",
+    "calculatorsLead": "Elige una calculadora y haz la cuenta.",
     "calculatorsNav": "Calculadoras",
     "chooseOne": "Elige la calculadora",
     "clear": "Borrar",
@@ -306,6 +310,7 @@
     "calcNames": {
       "etanol-ou-gasolina": "¿Etanol o gasolina?",
       "custo-de-viagem": "Costo del viaje",
+      "calculadora-de-frete": "Cálculo de flete",
       "consumo-medio": "Consumo medio",
       "custo-por-km": "Costo por km",
       "encher-o-tanque": "Llenar el tanque"
@@ -340,7 +345,7 @@
     "guidesLabel": "guías sobre combustibles",
     "calculatorsTitle": "Calculadoras de combustible",
     "howCalculators": "Cómo funcionan las calculadoras",
-    "howCalculatorsBody": "Cada página muestra la fórmula y un ejemplo resuelto paso a paso, así puedes comprobar la cuenta a mano, incluso con JavaScript desactivado. La versión interactiva calcula en tu navegador: los valores que escribes no se envían, guardan ni asocian contigo.",
+    "howCalculatorsBody": "Cada página muestra la fórmula y un ejemplo resuelto paso a paso, así puedes comprobar la cuenta a mano, incluso con JavaScript desactivado. La versión interactiva calcula en tu navegador. Solo la búsqueda de ruta y el flete usan el servidor de abastevo: recibe las ciudades o la distancia, la carga y los ejes, nunca tu nombre ni tu dirección.",
     "estimates": "Los resultados son estimaciones. El consumo real cambia con el tráfico, la carga, el relieve, la presión de los neumáticos y la forma de conducir, y el precio cambia de estación a estación y de semana a semana.",
     "wherePrices": "Dónde conseguir precios para la cuenta",
     "wherePricesBody": "Usa el precio que viste en el surtidor o consulta los {prices}, siempre con la fecha de recolección. Entiende qué significan esos números en la {methodology}.",
@@ -391,7 +396,7 @@
     "guidesHubTitle": "Guías de abastevo",
     "guidesHubIntro": "Textos breves y verificables sobre cómo se forma el precio, cómo elegir el combustible, cómo gastar menos y qué hacer cuando algo falla en la estación.",
     "toolsHubTitle": "Calculadoras de combustible",
-    "toolsHubIntro": "Cinco calculadoras simples, con la fórmula y un ejemplo resuelto en cada página. La cuenta se hace en tu navegador: nada se envía, guarda ni rastrea.",
+    "toolsHubIntro": "Seis calculadoras simples, con fórmula y ejemplo resuelto. La cuenta se hace en tu navegador; solo la ruta, con peaje y flete, se calcula en el servidor.",
     "mainNav": "Navegación principal",
     "openMenu": "Abrir menú de navegación",
     "brandHome": "abastevo - inicio",
@@ -406,7 +411,9 @@
     "navExplore": "Explorar",
     "navQuestions": "Preguntas",
     "footerLegal": "Código bajo la licencia Abastevo de atribución visible. Abastevo no está afiliado a la ANP. Datos de precios de la ANP: gov.br/anp. Las marcas y los nombres citados pertenecen a sus titulares. Consultar precios no requiere cuenta ni acceso a tu ubicación. Este sitio no usa cookies ni rastreadores.",
-    "legalTranslation": "Esta traducción es informativa. Prevalece la versión original en portugués."
+    "legalTranslation": "Esta traducción es informativa. Prevalece la versión original en portugués.",
+    "toolPrivacyTrip": "Al buscar peajes, las dos ciudades van al servidor de abastevo para calcular la ruta. El precio, el consumo y el resto de la cuenta quedan en tu navegador.",
+    "toolPrivacyFreight": "El trayecto, la carga y los ejes van al servidor de abastevo para hacer el cálculo. El precio y el consumo del diésel quedan en tu navegador."
   },
   "tools": {
     "common": {
@@ -613,8 +620,14 @@
     },
     "encher-o-tanque": {
       "fields": {
-        "alternativo": {"label": "Precio en la otra estación", "hint": "Compara el mismo combustible y forma de pago."},
-        "desvio": {"label": "Distancia extra", "hint": "Indica el rendimiento y los kilómetros adicionales de ida y vuelta."},
+        "alternativo": {
+          "label": "Precio en la otra estación",
+          "hint": "Compara el mismo combustible y forma de pago."
+        },
+        "desvio": {
+          "label": "Distancia extra",
+          "hint": "Indica el rendimiento y los kilómetros adicionales de ida y vuelta."
+        },
         "capacidade": {
           "label": "Capacidad del tanque",
           "hint": "Está en el manual del vehículo, por ejemplo 50.",
@@ -667,6 +680,333 @@
         "fill": "Para completar: cerca de {liters} litros, {cost}.",
         "full": "El tanque entero, de vacío a lleno, costaría {cost}.",
         "range": "Autonomía estimada con el tanque lleno: {range} km."
+      }
+    }
+  },
+  "roads": {
+    "nav": {
+      "title": "Ruta y auto",
+      "menu": "Peajes",
+      "hubTitle": "Datos para tu cuenta: ruta y auto",
+      "tolls": "Peajes por estado",
+      "free-flow": "Free flow (sin barrera)",
+      "phones": "Teléfonos de las rutas",
+      "economy": "Consumo de los autos",
+      "energy": "Tarifa de electricidad",
+      "motor-oil": "Calidad del aceite de motor",
+      "freight": "Piso mínimo de flete"
+    },
+    "more": "Ver también",
+    "pages": {
+      "state": {
+        "title": "Peajes {inState}, Brasil: precios por ruta",
+        "headline": "Peajes {inState}",
+        "summary": "Puntos de cobro: {count}. Rutas: {roads}. Cada precio muestra la fuente y la fecha.",
+        "description": "Precios de peaje {inState} por ruta: auto, moto y camión por eje. Puntos de cobro: {count}. Cada valor con su fuente y su fecha."
+      },
+      "brand": {
+        "title": "Consumo de los autos {brand}: tabla oficial",
+        "headline": "Consumo de los autos {brand}",
+        "summary": "Versiones en la tabla {edition} del Inmetro: {count}. Etanol y gasolina, en ciudad y en ruta.",
+        "description": "Consumo oficial de los autos {brand} en km/l, con etanol y gasolina, en ciudad y en ruta. Versiones en la tabla {edition} del Inmetro: {count}."
+      }
+    },
+    "price": {
+      "none": "No publicado",
+      "free": "No paga",
+      "weekend": "Fin de semana: {price}"
+    },
+    "kind": {
+      "FREE_FLOW": "Sin barrera (free flow)"
+    },
+    "status": {
+      "TABLE": "Tabla oficial ({source})",
+      "OFFICIAL": "Igual a la tabla oficial",
+      "COMMUNITY": "Informado en OpenStreetMap",
+      "UNCONFIRMED": "No confirmado",
+      "UNKNOWN": "Sin precio publicado",
+      "BY_DISTANCE": "Se cobra por la distancia recorrida"
+    },
+    "search": {
+      "empty": "No se encontró nada. Revisa la escritura o busca otra palabra.",
+      "count": "Resultados: {count}",
+      "many": "Resultados: {count}. Se muestran los primeros {shown}; escribe más para reducir.",
+      "failed": "La búsqueda no se abrió. Usa las listas de esta página."
+    },
+    "tolls": {
+      "statTolls": "puntos de cobro",
+      "statGantries": "sin barrera (free flow)",
+      "statRoads": "rutas",
+      "statOfficial": "con precio de la tabla oficial",
+      "search": "Buscar peaje",
+      "searchExample": "Ruta, plaza o concesionaria",
+      "byState": "Peajes por estado",
+      "byRoad": "Peajes por ruta",
+      "countOne": "{count} punto",
+      "countMany": "{count} puntos",
+      "caption": "Peajes de la {road}, {state}",
+      "colName": "Plaza o pórtico",
+      "colCar": "Auto",
+      "colMoto": "Moto",
+      "colAxle": "Camión, por eje",
+      "colStatus": "Origen del precio",
+      "withoutState": "Sin estado identificado: {count}. Están en la búsqueda y en los datos abiertos.",
+      "otherRoads": "Otras vías",
+      "howToRead": "Cómo leer la tabla",
+      "noteAxle": "Camiones y buses pagan el valor por eje por la cantidad de ejes. Un auto con remolque paga 1,5 veces (3 ejes) o 2 veces (4 ejes) el valor del auto.",
+      "noteStatus": "“No confirmado” es un valor antiguo o sin fecha. “No publicado” significa que nadie divulgó el precio: no es un peaje gratis.",
+      "noteDirection": "Algunos puntos cobran en un solo sentido. La calculadora de viaje considera el sentido de la ruta.",
+      "otherStates": "Peajes en otros estados"
+    },
+    "openData": {
+      "title": "Descarga la base de peajes",
+      "body": "La lista completa es abierta: úsala en una planilla, un mapa o un sistema. Mantén la atribución y publica las bases derivadas con la misma licencia, ODbL 1.0.",
+      "json": "Archivo JSON",
+      "csv": "Planilla CSV",
+      "license": "Licencia y atribución",
+      "credit": "Atribución:",
+      "name": "Peajes de Brasil: ubicación y precios",
+      "description": "Plazas y pórticos de peaje de Brasil con posición, concesionaria, precio para auto, moto y eje, fuente y fecha."
+    },
+    "freeFlow": {
+      "statGantries": "puntos sin barrera",
+      "statRoads": "rutas con free flow",
+      "statDue": "para pagar sin tag",
+      "days": "{days} días",
+      "payTitle": "Dónde pagar: canales oficiales",
+      "payBody": "Paga solo en el canal de la concesionaria del tramo. abastevo no recibe pagos ni pide tu patente.",
+      "colPay": "Canal de pago",
+      "colGantry": "Pórtico",
+      "noChannel": "No informado: llama a la concesionaria",
+      "whereTitle": "Dónde hay peaje sin barrera"
+    },
+    "phones": {
+      "statOperators": "concesionarias con teléfono",
+      "statBases": "bases de atención",
+      "emergency": "Emergencia",
+      "search": "Buscar ruta o concesionaria",
+      "searchExample": "Por ejemplo, BR-116",
+      "operators": "Teléfonos de las concesionarias",
+      "colOperator": "Concesionaria",
+      "colRoads": "Ruta",
+      "colPhone": "Teléfono",
+      "colChecked": "Verificado el",
+      "colKm": "Kilómetro (estado)",
+      "none": "No informado",
+      "bases": "Bases de atención por ruta",
+      "basesBody": "Puntos de apoyo de las concesionarias federales publicados por la ANTT. Antes de contar con uno, llama a la concesionaria."
+    },
+    "fuel": {
+      "FLEX": "Flex",
+      "GASOLINE": "Gasolina",
+      "ETHANOL": "Etanol",
+      "DIESEL": "Diésel",
+      "ELECTRIC": "Eléctrico"
+    },
+    "economy": {
+      "statVersions": "versiones",
+      "statBrands": "marcas",
+      "statModels": "modelos",
+      "statEdition": "edición de la tabla del Inmetro",
+      "search": "Buscar tu auto",
+      "searchExample": "Marca, modelo o versión",
+      "byBrand": "Consumo por marca",
+      "byBrandBody": "Cada marca tiene una página, en portugués, con todas las versiones de la tabla.",
+      "versionOne": "{count} versión",
+      "versionMany": "{count} versiones",
+      "versions": "Todas las versiones",
+      "units": "Valores en km/l: ciudad / ruta.",
+      "caption": "Consumo de los autos {brand}",
+      "colVersion": "Modelo y versión",
+      "colFuel": "Combustible",
+      "colEthanol": "Etanol, ciudad / ruta",
+      "colGasoline": "Gasolina o diésel, ciudad / ruta",
+      "colParity": "El etanol conviene hasta, ciudad / ruta",
+      "range": "Autonomía: {km} km",
+      "howToRead": "Cómo leer la tabla",
+      "noteLab": "El consumo viene del ensayo estandarizado del Inmetro. En el uso diario, el tránsito, la carga y el aire acondicionado cambian el resultado.",
+      "noteParity": "“El etanol conviene hasta” es una parte del precio de la gasolina: con 70%, el etanol conviene si cuesta menos del 70% de la gasolina."
+    },
+    "energy": {
+      "statDistributors": "distribuidoras",
+      "statFlagFree": "bandera tarifaria, sin adicional",
+      "statFlag": "bandera tarifaria, con adicional de {price} por kWh",
+      "flagValue": "{name}, {month}",
+      "warning": "Referencia sin impuestos. Tu factura suma ICMS, PIS/Cofins y alumbrado público: usa su valor para una cuenta exacta.",
+      "search": "Buscar distribuidora",
+      "searchExample": "Nombre que aparece en la factura de luz",
+      "table": "Tarifa residencial por distribuidora",
+      "colName": "Distribuidora",
+      "colTariff": "R$ por kWh",
+      "colFlag": "Con la bandera",
+      "colValid": "Vigencia",
+      "colAct": "Acto de la ANEEL",
+      "since": "desde"
+    },
+    "motorOil": {
+      "statSamples": "muestras analizadas",
+      "statBrands": "productos analizados desde {from}",
+      "statYears": "años de los boletines",
+      "warning": "El resultado vale para las muestras recogidas, no para todo el producto de la marca. Esta página no clasifica marcas.",
+      "search": "Buscar aceite",
+      "searchExample": "Nombre del producto o de la empresa",
+      "byYear": "Resultado por año",
+      "byBrand": "Resultado por producto",
+      "byBrandBody": "Muestras de {from} en adelante, en orden alfabético, solo con productos que tienen al menos cinco. Mira la tasa siempre junto a la cantidad de muestras.",
+      "fewBody": "Otros {count} productos tienen menos de cinco muestras. Es poco para calcular una tasa: usa la búsqueda para ver el conteo de cada uno.",
+      "fewSamples": "pocas muestras",
+      "recent": "No conformidades más recientes",
+      "recentBody": "Muestras reprobadas en los últimos boletines de la ANP, con el lote y el motivo publicado.",
+      "colYear": "Año",
+      "colBrand": "Producto",
+      "colSamples": "Muestras",
+      "colFailed": "No conformes",
+      "colRate": "Tasa",
+      "colLast": "Última muestra",
+      "colGrade": "Grado y nivel",
+      "colBatch": "Lote",
+      "colReason": "Motivo",
+      "colBulletin": "Boletín"
+    },
+    "freight": {
+      "statAct": "resolución vigente",
+      "statFrom": "inicio de la vigencia",
+      "statDiesel": "diésel S10 usado en la tabla, por litro",
+      "calculate": "Calcular el flete",
+      "colCargo": "Tipo de carga",
+      "axles": "{count} ejes",
+      "cellNote": "En cada celda: desplazamiento (CCD), en R$ por km, y debajo carga y descarga (CC), en R$. Un guion indica que la ANTT no publica valor para esa combinación.",
+      "tableA": "Tabla A: camión o combinación completa",
+      "tableB": "Tabla B: solo el tractocamión",
+      "tableC": "Tabla C: alto desempeño, combinación completa",
+      "tableD": "Tabla D: alto desempeño, solo el tractocamión"
+    },
+    "cargo": {
+      "SOLID_BULK": "Granel sólido",
+      "LIQUID_BULK": "Granel líquido",
+      "REFRIGERATED": "Refrigerada o calefaccionada",
+      "CONTAINER": "En contenedor",
+      "GENERAL": "Carga general",
+      "NEO_BULK": "Neogranel",
+      "DANGEROUS_SOLID_BULK": "Peligrosa: granel sólido",
+      "DANGEROUS_LIQUID_BULK": "Peligrosa: granel líquido",
+      "DANGEROUS_REFRIGERATED": "Peligrosa: refrigerada o calefaccionada",
+      "DANGEROUS_CONTAINER": "Peligrosa: en contenedor",
+      "DANGEROUS_GENERAL": "Peligrosa: carga general",
+      "PRESSURIZED_BULK": "Granel presurizado"
+    },
+    "source": {
+      "title": "Fuente y fecha",
+      "open": "Abrir la fuente",
+      "independent": "abastevo es independiente y no representa a la ANTT, la ANP, la ANEEL, el Inmetro ni a ninguna concesionaria.",
+      "tolls": "Datos reunidos el {date}, de tablas de la ANTT y de la ARTESP y de OpenStreetMap. Las tarifas cambian: revisa el cartel de la plaza.",
+      "operators": "Datos reunidos el {date}, de los sitios de las concesionarias, de la ANTT y de OpenStreetMap.",
+      "economy": "Programa Brasileño de Etiquetado Vehicular (Inmetro), tabla de {edition}.",
+      "energy": "Tarifas homologadas por la ANEEL (TE + TUSD, residencial B1), con la vigencia de cada distribuidora en la tabla.",
+      "motorOil": "Programa de Monitoreo de Lubricantes (PML) de la ANP, con el año de cada boletín en la tabla.",
+      "freight": "{act}, vigente desde {date}, anexo de la Resolución ANTT n.º 5.867/2020."
+    },
+    "tools": {
+      "vehicles": {
+        "CAR": "Auto",
+        "MOTORCYCLE": "Moto",
+        "CAR_TRAILER_3_AXLES": "Auto con remolque (3 ejes)",
+        "CAR_TRAILER_4_AXLES": "Auto con remolque (4 ejes)",
+        "COMMERCIAL": "Camión o bus, {axles} ejes"
+      },
+      "trip": {
+        "title": "Buscar distancia y peajes",
+        "origin": "Desde",
+        "destination": "Hasta",
+        "cityExample": "Escribe la ciudad",
+        "vehicle": "Vehículo en el peaje",
+        "submit": "Buscar peajes",
+        "manual": "Revisa los valores o complétalos a mano:",
+        "loading": "Buscando la ruta…",
+        "chooseCity": "Elige una ciudad de la lista.",
+        "sameCity": "Elige una ciudad distinta del origen.",
+        "noRoute": "No encontramos ruta entre esas ciudades. Completa la distancia y el peaje a mano.",
+        "failed": "La búsqueda no respondió. Completa la distancia y el peaje a mano: la cuenta funciona igual.",
+        "none": "Ningún peaje conocido en esta ruta.",
+        "foundOne": "{count} peaje: {price}",
+        "foundMany": "{count} peajes: {price}",
+        "distance": "{km} km de ruta.",
+        "distanceBy": "{km} km, pasando por {roads}.",
+        "filled": "Distancia y peaje completados abajo. Puedes cambiar los valores.",
+        "seeTolls": "Ver cada peaje",
+        "outbound": "Ida",
+        "return": "Vuelta",
+        "unknownOne": "{count} peaje sin precio publicado quedó fuera de la suma.",
+        "unknownMany": "{count} peajes sin precio publicado quedaron fuera de la suma.",
+        "unconfirmedOne": "{count} precio no confirmado está en la suma.",
+        "unconfirmedMany": "{count} precios no confirmados están en la suma.",
+        "distanceOne": "{count} peaje cobra por la distancia recorrida y quedó fuera de la suma.",
+        "distanceMany": "{count} peajes cobran por la distancia recorrida y quedaron fuera de la suma.",
+        "weekend": "El sábado y el domingo, la suma es {price}.",
+        "freeFlow": "Hay cobro sin barrera. Sin tag, tienes {days} días para pagar en el canal oficial de la concesionaria.",
+        "freeFlowTag": "sin barrera",
+        "unconfirmedTag": "no confirmado",
+        "byDistance": "Por distancia",
+        "unknownPrice": "No publicado",
+        "noCharge": "No paga"
+      },
+      "car": {
+        "label": "Tu auto (opcional)",
+        "example": "Marca, modelo o versión",
+        "use": "Dónde manejas más",
+        "city": "Ciudad",
+        "highway": "Ruta",
+        "applied": "Consumos de la tabla {edition} del Inmetro. Si ya mediste el tuyo, usa el valor medido.",
+        "failed": "La lista de autos no se abrió. Escribe los consumos abajo."
+      },
+      "freight": {
+        "route": "Trayecto",
+        "byCities": "Elegir ciudades",
+        "byDistance": "Escribir la distancia",
+        "distance": "Distancia con carga",
+        "distanceExample": "Ej.: 408",
+        "tollsField": "Peajes del trayecto",
+        "cargo": "Tipo de carga",
+        "axles": "Ejes del conjunto",
+        "axlesOption": "{count} ejes",
+        "tractorOnly": "Contrato solo del tractocamión",
+        "tractorOnlyHint": "El semirremolque es del contratante o de terceros.",
+        "highPerformance": "Operación de alto desempeño",
+        "highPerformanceHint": "Flota dedicada, prevista en contrato, con hasta 3 horas para carga y descarga.",
+        "emptyReturnField": "Retorno vacío obligatorio",
+        "emptyReturnHint": "Vale para contenedor y flota dedicada por razón sanitaria o certificación.",
+        "dieselPrice": "Precio del diésel",
+        "dieselEconomy": "Consumo del camión",
+        "submit": "Calcular flete",
+        "empty": "Elige el trayecto y toca “Calcular flete”.",
+        "loadingResult": "Calculando…",
+        "review": "Revisa los campos marcados para calcular.",
+        "required": "Campo obligatorio.",
+        "invalid": "Escribe un número mayor que cero, hasta {max}.",
+        "failed": "El cálculo no respondió. Intenta de nuevo o elige “Escribir la distancia”.",
+        "noCell": "La ANTT no publica valor para esa combinación de carga y ejes.",
+        "offline": "Calculado en tu navegador con la tabla publicada en esta página.",
+        "total": "Piso mínimo + peaje",
+        "totalNote": "Valor mínimo para negociar, sin ganancia ni impuestos.",
+        "displacement": "Desplazamiento",
+        "loading": "Carga y descarga",
+        "emptyReturn": "Retorno vacío (92%)",
+        "floor": "Piso mínimo",
+        "tolls": "Peajes de la ruta",
+        "tollsTyped": "Peajes informados",
+        "returnTolls": "En la vuelta, los peajes suman {value} con todos los ejes. Ese valor queda fuera del total.",
+        "noTolls": "Sin peaje en esta cuenta: suma el valor del trayecto, que es obligatorio por ley.",
+        "perKm": "Valor por km",
+        "diesel": "Diésel de la ida",
+        "dieselNote": "El diésel es solo información: ya forma parte de los coeficientes del piso.",
+        "factRoute": "Trayecto",
+        "factCargo": "Carga",
+        "factAxles": "Ejes",
+        "factTable": "Regla",
+        "tableValue": "Tabla {table}, {act}, desde {date}",
+        "axlesUsed": "{axles} (la tabla usa la columna de {used})",
+        "notIncluded": "No entran en el piso: ganancia, impuestos, tasas y administración. Se negocian aparte. Es una estimación para negociar, no un dictamen legal.",
+        "print": "Imprimir"
       }
     }
   }

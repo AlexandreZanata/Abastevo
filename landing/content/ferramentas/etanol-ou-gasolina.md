@@ -6,11 +6,12 @@ summary: Compare os preços na bomba pela regra dos 70% ou pelo consumo real do 
 slug: etanol-ou-gasolina
 primaryQuery: calculadora etanol ou gasolina
 datePublished: 2026-11-14
-dateModified: 2026-11-17
+dateModified: 2026-12-21
 related:
   - /guias/etanol-ou-gasolina/
   - /guias/como-calcular-consumo-medio/
   - /guias/gasolina-comum-ou-aditivada/
+  - /consumo-de-carros/
   - /precos/
 ---
 
@@ -29,6 +30,8 @@ relação = preço do etanol ÷ preço da gasolina
 - O preço-limite do etanol é o preço da gasolina multiplicado por 0,70.
 
 Os 70% são uma média. Se você mediu o consumo do seu carro com os dois combustíveis, a referência passa a ser a relação entre os consumos (km/l com etanol ÷ km/l com gasolina), que é mais precisa para aquele veículo. Veja como medir no guia [como calcular o consumo médio do carro](/guias/como-calcular-consumo-medio/).
+
+Não mediu? Escolha a versão exata do seu carro no campo “Seu carro”: a calculadora usa os valores da tabela do Inmetro. Eles também estão na página de [consumo dos carros](/consumo-de-carros/).
 
 ## Exemplo resolvido
 

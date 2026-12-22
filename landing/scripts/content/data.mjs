@@ -104,12 +104,17 @@ export const GITHUB_URL = 'https://github.com/AlexandreZanata/abastevo';
 export const TOOL_NAV_LABELS = {
   'etanol-ou-gasolina': 'Etanol ou gasolina',
   'custo-de-viagem': 'Custo de viagem',
+  'calculadora-de-frete': 'Calculadora de frete',
   'consumo-medio': 'Consumo médio',
   'custo-por-km': 'Custo por km',
   'encher-o-tanque': 'Encher o tanque',
 };
 
-// Visible form controls for each calculator. Field names must match the
+// Calculators in the order of the hub, the side list and the footer. The
+// freight form is in road-tools.mjs: it asks the API instead of computing here.
+export const TOOL_ORDER = ['etanol-ou-gasolina', 'custo-de-viagem', 'calculadora-de-frete', 'consumo-medio', 'custo-por-km', 'encher-o-tanque'];
+
+// Visible form controls for each calculator that runs in the browser. Field names must match the
 // TOOL_SPECS rules in src/tools.ts (verified by tests/tools.test.mjs).
 const PRICE_HINT = 'Em reais por litro, com vírgula, como na bomba: 6,29 ou 6,299.';
 const KML_HINT = 'Quilômetros por litro, por exemplo 12,5. Veja como medir no guia de consumo médio.';

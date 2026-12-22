@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { buildSite } from '../scripts/build.mjs';
 import { checkDist } from '../scripts/check.mjs';
 import { loadLocales } from '../scripts/content/i18n.mjs';
+import { defaultRoadsDir, loadRoadData } from '../scripts/content/road-data.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const translationsDir = path.join(root, 'tests', 'fixtures', 'i18n');
@@ -213,7 +214,7 @@ test('localized guide navigation restores the Portuguese navigation groups and c
     assert.match(header, /href="\/en\/how-to\/">/);
     assert.match(header, /class="pill-light hide-sm" href="\/en\/search\/">/);
     const footer = guide.match(/<footer class="footer">[\s\S]*?<\/footer>/)?.[0];
-    assert.equal((footer.match(/<nav aria-label=/g) || []).length, 5);
+    assert.equal((footer.match(/<nav aria-label=/g) || []).length, 6);
     assert.match(footer, /href="\/en\/fuel-prices\/sp\//);
     assert.match(footer, /href="\/contribuidores\/" hreflang="pt-BR"/);
     assert.match(footer, /href="\/excluir-conta\/" hreflang="pt-BR"/);
@@ -301,8 +302,10 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
         'why-fuel-prices-vary-by-city',
       ]],
       categories: ['prices-and-taxes', 'choosing-fuel', 'fuel-economy', 'rights-and-quality', 'data-and-transparency'],
-      ferramentas: ['tools', ['cost-per-km-calculator', 'ethanol-or-gasoline-calculator', 'fill-up-cost-calculator', 'fuel-consumption-calculator', 'trip-fuel-cost-calculator']],
+      ferramentas: ['tools', ['cost-per-km-calculator', 'ethanol-or-gasoline-calculator', 'fill-up-cost-calculator', 'freight-cost-calculator', 'fuel-consumption-calculator', 'trip-fuel-cost-calculator']],
       paginas: ['', ['about', 'contributors', 'editorial-policy']],
+      estradas: ['', ['car-fuel-economy', 'electricity-rates', 'free-flow-tolls', 'highway-phone-numbers', 'minimum-freight-rates', 'motor-oil-quality', 'tolls']],
+      tolls: '/en/tolls/',
       disclosure: 'This English version was translated and reviewed with AI against the Portuguese original, which prevails.',
     },
     es: {
@@ -317,8 +320,10 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
         'identificar-y-denunciar-combustible-adulterado', 'por-que-varian-los-precios-entre-ciudades',
       ]],
       categories: ['precios-e-impuestos', 'elegir-combustible', 'ahorro-de-combustible', 'derechos-y-calidad', 'datos-y-transparencia'],
-      ferramentas: ['herramientas', ['calculadora-consumo-medio', 'calculadora-costo-de-viaje', 'calculadora-costo-por-km', 'calculadora-etanol-o-gasolina', 'calculadora-llenar-el-tanque']],
+      ferramentas: ['herramientas', ['calculadora-consumo-medio', 'calculadora-costo-de-viaje', 'calculadora-costo-por-km', 'calculadora-de-flete', 'calculadora-etanol-o-gasolina', 'calculadora-llenar-el-tanque']],
       paginas: ['', ['politica-editorial', 'sobre']],
+      estradas: ['', ['aceite-de-motor', 'consumo-de-autos', 'peaje-free-flow', 'peajes', 'piso-minimo-de-flete', 'tarifa-de-electricidad', 'telefonos-de-rutas']],
+      tolls: '/es/peajes/',
       disclosure: 'Esta versión en español fue traducida y revisada con IA a partir del original en portugués, que prevalece.',
     },
   };
@@ -326,6 +331,7 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
     // ADR-027: a translation ships only as `reviewed`, and the record names
     // the AI review instead of a person.
     const routes = [];
+    const { states, brands } = loadRoadData(defaultRoadsDir(root));
     const registry = loadLocales(root);
     for (const [code, locale] of Object.entries(production)) {
       const { reviewers } = registry.locales.find((entry) => entry.code === code);
@@ -340,7 +346,8 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
       for (const slug of locale.categories) {
         routes.push([code, `${locale.prefix}/${locale.guias[0]}/${slug}/`]);
       }
-      for (const dir of ['guias', 'ferramentas', 'paginas']) {
+      for (const { uf } of states) routes.push([code, `${locale.tolls}${uf.toLowerCase()}/`]);
+      for (const dir of ['guias', 'ferramentas', 'paginas', 'estradas']) {
         const [segment, slugs] = locale[dir];
         const files = fs.readdirSync(path.join(root, 'content', 'translations', code, dir)).sort();
         assert.deepEqual(files, slugs.map((slug) => `${slug}.md`), `${code}/${dir} holds exactly the launched pages`);
@@ -362,7 +369,7 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
     // The registry flags alone, with no test override, emit both locales.
     buildSite({ projectRoot: root, outDir, canonicalOrigin: origin, storeState: 'prelaunch' });
     const sitemap = read(outDir, 'sitemap.xml');
-    assert.equal((sitemap.match(/<url>/g) || []).length, 66 + routes.length, 'sitemap adds exactly the indexable locale pages to the pt-BR set');
+    assert.equal((sitemap.match(/<url>/g) || []).length, 74 + states.length + brands.length + routes.length, 'sitemap adds exactly the indexable locale pages to the pt-BR set');
     for (const [code, route] of routes) {
       const html = read(outDir, `${route.slice(1)}index.html`);
       assert.ok(sitemap.includes(`<loc>${origin}${route}</loc>`), `sitemap lists ${route}`);
@@ -503,7 +510,7 @@ La cuenta divide el precio del etanol entre el precio de la gasolina.
     assert.ok(staleTool.includes('<meta name="robots" content="noindex,follow">'), 'stale tool is noindex,follow');
     assert.ok(!staleTool.includes('rel="canonical"'), 'stale tool omits canonical');
     assert.ok(!staleTool.includes('data-page-share'), 'a stale calculator has no share action');
-    assert.ok(staleTool.includes('El original en portugués se actualizó el 17 de noviembre de 2026.'), 'stale tool renders staleNote');
+    assert.ok(staleTool.includes('El original en portugués se actualizó el 21 de diciembre de 2026.'), 'stale tool renders staleNote');
     assert.equal(hreflangs(staleTool).length, 0, 'stale tool omits hreflang');
     assert.ok(!read(outDir, 'sitemap.xml').includes('/es/herramientas/calculadora-stale/'), 'stale tool stays out of sitemap');
 

@@ -87,7 +87,9 @@ test('every landing page carries the shared footer hubs, with the forum link', (
   for (const category of loadSite(root).categories) assert.ok(guias.includes(`href="${category.route}"`));
   const ferramentas = column('Ferramentas');
   assert.ok(ferramentas.includes('href="/ferramentas/"'));
-  assert.equal((ferramentas.match(/href="\/ferramentas\/[a-z-]+\/"/g) || []).length, 5);
+  assert.equal((ferramentas.match(/href="\/ferramentas\/[a-z-]+\/"/g) || []).length, 6);
+  const estrada = column('Estrada e carro');
+  for (const page of loadSite(root).roadPages) assert.ok(estrada.includes(`href="${page.route}"`), `estrada ${page.route}`);
   const projeto = column('Projeto');
   for (const href of ['/sobre/', '/politica-editorial/', 'https://github.com/AlexandreZanata/abastevo']) assert.ok(projeto.includes(`href="${href}"`), `projeto ${href}`);
   assert.ok(projeto.includes('<a href="/forum/">Fórum</a>'), 'projeto links the editorial forum');

@@ -1,0 +1,265 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from '../scripts/build.mjs';
+import { checkDist } from '../scripts/check.mjs';
+import { ethanolParity, loadRoadData, RoadDataError, searchIndexes, tollsCsv } from '../scripts/content/road-data.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const roadsDir = path.join(root, 'tests', 'fixtures', 'roads');
+const ORIGIN = 'https://abastevo.com.br';
+// Controls that src/road-tools.ts reads by name.
+const FREIGHT_FIELDS = [
+  'trajeto', 'origem', 'destino', 'distancia_km', 'pedagio_km', 'carga', 'eixos', 'so_cavalo', 'alto_desempenho', 'retorno_vazio',
+  'diesel_preco', 'diesel_consumo',
+];
+
+const compiledDir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-roads-js-'));
+const localTsc = path.join(root, 'node_modules', '.bin', 'tsc');
+execFileSync(fs.existsSync(localTsc) ? localTsc : 'tsc', ['--project', path.join(root, 'tsconfig.json'), '--outDir', compiledDir], { cwd: root, stdio: 'pipe' });
+const load = (name) => import(pathToFileURL(path.join(compiledDir, name)).href);
+const rules = await load('road-tools.js');
+const pages = await load('road-pages.js');
+const lib = await load('road-lib.js');
+
+const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-roads-dist-'));
+build({ projectRoot: root, outDir, origin: ORIGIN, roadsDir });
+test.after(() => {
+  fs.rmSync(compiledDir, { recursive: true, force: true });
+  fs.rmSync(outDir, { recursive: true, force: true });
+});
+
+const read = (rel) => fs.readFileSync(path.join(outDir, rel), 'utf8');
+const page = (route) => read(path.join(route, 'index.html'));
+const strings = (html) => JSON.parse(html.match(/<script type="application\/json" id="road-i18n">([\s\S]*?)<\/script>/)[1]);
+
+/** Copies the fixture, changes one file and returns the directory. */
+function changed(t, file, mutate) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-roads-data-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.cpSync(roadsDir, dir, { recursive: true });
+  const target = path.join(dir, file);
+  const data = JSON.parse(fs.readFileSync(target, 'utf8'));
+  mutate(data);
+  fs.writeFileSync(target, JSON.stringify(data));
+  return dir;
+}
+
+test('the snapshot loads by state and road, and a charge without a reference keeps its state', () => {
+  const data = loadRoadData(roadsDir);
+  assert.deepEqual(data.states.map(({ uf }) => uf), ['PR', 'SP']);
+  assert.equal(data.states.flatMap(({ tolls }) => tolls).length, data.tolls.tolls.length);
+  assert.equal(data.withoutState, 0);
+  assert.equal(data.states[0].roads.at(-1).road, null, 'roads without a reference come last');
+  assert.ok(data.roads.every(({ road, ufs }) => road && ufs.length > 0));
+  assert.deepEqual(data.roads.find(({ road }) => road === 'BR-116').ufs, ['PR', 'SP']);
+});
+
+test('a toll without an identified state stays in the search and in the open data', (t) => {
+  const dir = changed(t, 'tolls.json', (data) => { data.tolls[0].uf = null; });
+  const data = loadRoadData(dir);
+  assert.equal(data.withoutState, 1);
+  assert.equal(data.states.flatMap(({ tolls }) => tolls).length, data.tolls.tolls.length - 1);
+  assert.equal(searchIndexes(data)['road-tolls.json'].length, data.tolls.tolls.length);
+  assert.equal(tollsCsv(data).trim().split('\n').length, data.tolls.tolls.length + 1);
+});
+
+test('a broken snapshot stops the build and names the problem', (t) => {
+  const cases = [
+    ['tolls.json', (d) => { d.tolls[0].car = 18.4; }, /osm-1: car must be integer centavos/],
+    ['tolls.json', (d) => { d.tolls[0].moto = -1; }, /osm-1: moto must be integer centavos/],
+    ['tolls.json', (d) => { d.tolls[1].id = d.tolls[0].id; }, /duplicate id osm-1/],
+    ['tolls.json', (d) => { d.tolls[0].price_source = null; }, /osm-1: an official price needs its source/],
+    ['tolls.json', (d) => { d.tolls[0].uf = 'XX'; }, /osm-1: invalid uf/],
+    ['tolls.json', (d) => { d.license = 'CC0-1.0'; }, /tolls\.license must be ODbL-1\.0/],
+    ['tolls.json', (d) => { d.attribution = ''; }, /tolls\.attribution is required/],
+    ['tolls.json', (d) => { d.format = 'other'; }, /format must be abastevo\.road-tolls-v1/],
+    ['operators.json', (d) => { d.operators[0].payment_url = 'http://example.com/'; }, /payment_url must be an https URL/],
+    ['operators.json', (d) => { d.operators[0].site = 'https://example.com/"onclick="x'; }, /site must be an https URL/],
+    ['vehicles.json', (d) => { d.vehicles[0].ethanol_city = 9.3; }, /a-1: ethanol_city must be tenths/],
+    ['energy.json', (d) => { d.distributors[0].kwh_e4 = 0; }, /d-1: needs a name and a tariff/],
+    ['motor-oils.json', (d) => { d.brands[0].nonconforming = 99; }, /Óleo Zeta: invalid counts/],
+    ['freight-floor.json', (d) => { d.tables.pop(); }, /freight\.tables must be A, B, C and D/],
+    ['freight-floor.json', (d) => { d.tables[0].rows[0].axles[5].ccd_e4 = null; }, /GENERAL: invalid cell 5/],
+  ];
+  for (const [file, mutate, pattern] of cases) {
+    const dir = changed(t, file, mutate);
+    assert.throws(() => loadRoadData(dir), (err) => err instanceof RoadDataError && pattern.test(err.message), String(pattern));
+  }
+  assert.throws(() => loadRoadData(path.join(roadsDir, 'missing')), /tolls\.json: ENOENT/);
+});
+
+test('toll pages tell zero, unknown, unconfirmed and by-distance prices apart, and escape names', () => {
+  const html = page('pedagios/sp') + page('pedagios/pr');
+  const row = (name) => html.match(new RegExp(`<tr[^>]*>(?:(?!</tr>)[\\s\\S])*${name}[\\s\\S]*?</tr>`))?.[0];
+  assert.match(row('Praça Norte'), /R\$ 18,40[\s\S]*R\$ 9,20[\s\S]*Tabela oficial \(ANTT\)/);
+  assert.match(row('Praça Sul'), /R\$ 4,30[\s\S]*Não paga/, 'a published zero is free');
+  assert.match(row('Praça do Litoral'), /R\$ 18,00/, 'the weekend price is shown apart');
+  assert.match(row('Pórtico da Serra'), /R\$ 5,60[\s\S]*Não publicado[\s\S]*OpenStreetMap/, 'null is not published, never zero');
+  assert.match(row('Pórtico por trecho'), /Cobrado pela distância percorrida/);
+  assert.doesNotMatch(row('Pórtico por trecho'), /R\$/);
+  assert.match(html, /Praça &lt;Oeste&gt; &amp; Cia/);
+  assert.doesNotMatch(html, /<Oeste>/);
+  assert.match(page('pedagios/pr'), /Outras vias/);
+});
+
+test('every data page names its source and date, and makes no promise', () => {
+  const routes = ['pedagios', 'pedagios/sp', 'free-flow', 'telefones-das-rodovias', 'consumo-de-carros', 'consumo-de-carros/aurora', 'tarifa-de-energia', 'oleo-de-motor', 'piso-minimo-de-frete'];
+  for (const route of routes) {
+    const html = page(route);
+    const source = html.match(/<section class="road-source">[\s\S]*?<\/section>/)?.[0];
+    assert.ok(source, `${route} has its source block`);
+    assert.match(source, /20\d\d/, `${route} dates its source`);
+    assert.match(source, /não representa/, `${route} says it is independent`);
+    assert.doesNotMatch(html, /preço de hoje|tempo real|menor preço garantido/i, `${route} makes no promise`);
+    assert.doesNotMatch(html, /<script(?![^>]*(?:src=|application\/(?:ld\+)?json))[^>]*>/, `${route} has no inline script`);
+  }
+});
+
+test('free flow keeps the due date, the official channel and no payment form', () => {
+  const html = page('free-flow');
+  assert.match(html, /30 dias/);
+  assert.match(html, /href="https:\/\/example\.com\/pagar"/);
+  assert.doesNotMatch(html.match(/<main[\s\S]*<\/main>/)[0], /<form|placa do veículo/i);
+});
+
+test('motor oil rates need five samples and nothing is ranked', () => {
+  const html = page('oleo-de-motor');
+  assert.match(html, /Óleo Zeta[\s\S]*?5,0%/);
+  assert.doesNotMatch(html.match(/<main[\s\S]*<\/main>/)[0], /Alfa Motor[\s\S]{0,400}25,0%/);
+  assert.doesNotMatch(html, /melhor óleo|pior óleo|ranking/i);
+});
+
+test('the freight page prints the act and every cell of the tables', () => {
+  const html = page('piso-minimo-de-frete');
+  assert.match(html, /Portaria SUROC 22\/2026/);
+  assert.match(html, /6,8284/);
+  assert.match(html, /657,56/);
+});
+
+test('the toll base is downloadable under the ODbL with its attribution', () => {
+  const raw = fs.readFileSync(path.join(roadsDir, 'tolls.json'), 'utf8');
+  assert.equal(read('pedagios/dados/abastevo-pedagios.json'), raw, 'the reviewed file is published as it is');
+  const csv = read('pedagios/dados/abastevo-pedagios.csv').trim().split('\n');
+  assert.equal(csv.length, JSON.parse(raw).tolls.length + 1);
+  assert.match(csv[0], /^id,name,kind,operator,road,uf,lat,lon,car,moto,axle,/);
+  const licence = read('pedagios/dados/LICENCA.txt');
+  assert.match(licence, /Open Database License \(ODbL\) 1\.0/);
+  assert.ok(licence.includes(JSON.parse(raw).attribution));
+  assert.match(licence, /https:\/\/www\.openstreetmap\.org\/copyright/);
+  const html = page('pedagios');
+  for (const file of ['abastevo-pedagios.json', 'abastevo-pedagios.csv', 'LICENCA.txt']) assert.ok(html.includes(`href="/pedagios/dados/${file}"`), file);
+  assert.match(html, /"@type": ?"Dataset"/);
+  assert.match(html, /opendatacommons\.org\/licenses\/odbl/);
+  assert.match(tollsCsv({ tolls: { tolls: [{ id: 'x', name: 'A, "B"' }] } }), /\nx,"A, ""B""",/);
+});
+
+test('the fixture site passes every release check', () => {
+  assert.doesNotThrow(() => checkDist({ projectRoot: root, distDir: outDir, origin: ORIGIN }));
+});
+
+const toll = (fields) => ({ name: 'T', kind: 'PLAZA', road: 'BR-116', uf: 'SP', car: 1000, moto: 500, axle: 900, price_status: 'OFFICIAL', by_distance: false, ...fields });
+
+test('toll classes follow B-BR-ROAD-04', () => {
+  const { tollCharge } = rules;
+  assert.equal(tollCharge(toll(), 'MOTORCYCLE'), 500);
+  assert.equal(tollCharge(toll(), 'CAR'), 1000);
+  assert.equal(tollCharge(toll({ car: 430 }), 'CAR_TRAILER_3_AXLES'), 645);
+  assert.equal(tollCharge(toll({ car: 435 }), 'CAR_TRAILER_3_AXLES'), 653, 'half a centavo rounds up');
+  assert.equal(tollCharge(toll(), 'CAR_TRAILER_4_AXLES'), 2000);
+  assert.equal(tollCharge(toll(), 'COMMERCIAL_2'), 1800);
+  assert.equal(tollCharge(toll(), 'COMMERCIAL_9'), 8100);
+  assert.equal(tollCharge(toll({ moto: 0 }), 'MOTORCYCLE'), 0);
+  assert.equal(tollCharge(toll({ axle: null }), 'COMMERCIAL_5'), null);
+  assert.equal(tollCharge(toll({ car_weekend: 1200 }), 'CAR', true), 1200);
+  assert.equal(tollCharge(toll({ car_weekend: null }), 'CAR', true), 1000);
+  for (const vehicle of ['COMMERCIAL_1', 'COMMERCIAL_10', 'BICYCLE', '']) assert.equal(tollCharge(toll(), vehicle), null, vehicle);
+});
+
+test('a sum never hides what is unknown, unconfirmed or charged by distance', () => {
+  const summary = rules.summarizeTolls([
+    toll({ car_weekend: 1200 }),
+    toll({ car: 0 }),
+    toll({ car: null }),
+    toll({ price_status: 'UNCONFIRMED' }),
+    toll({ kind: 'FREE_FLOW', by_distance: true, car: 700 }),
+  ], 'CAR');
+  assert.deepEqual(summary, { total: 2000, weekend: 2200, priced: 3, unknown: 1, unconfirmed: 1, byDistance: 1, freeFlow: 1 });
+});
+
+test('the freight floor matches the worked example of the contract', () => {
+  const data = JSON.parse(read(path.join('assets', fs.readdirSync(path.join(outDir, 'assets')).find((name) => /^road-freight\.[a-f0-9]+\.json$/.test(name)))));
+  const input = { distanceKm: 408, axles: 5, cargo: 'GENERAL', combination: true, highPerformance: false, emptyReturn: false };
+  const { freightFloor } = rules;
+  const quote = freightFloor(data, input);
+  assert.deepEqual([quote.table, quote.displacement, quote.loading, quote.empty_return, quote.floor], ['A', 278599, 65756, 0, 344355]);
+  const back = freightFloor(data, { ...input, emptyReturn: true });
+  assert.equal(back.empty_return, 256311, '92% of the return, rounded half up');
+  assert.equal(back.floor, 600666);
+  assert.equal(freightFloor(data, { ...input, combination: false }).table, 'B');
+  assert.equal(freightFloor(data, { ...input, highPerformance: true }).table, 'C');
+  assert.equal(freightFloor(data, { ...input, combination: false, highPerformance: true }).table, 'D');
+  assert.equal(freightFloor(data, { ...input, axles: 8 }).axles_used, 7, 'the next lower column');
+  assert.equal(freightFloor(data, { ...input, axles: 2, cargo: 'PRESSURIZED_BULK' }).axles_used, 5, 'the next higher when there is none');
+  assert.equal(freightFloor(data, { ...input, cargo: 'LIQUID_BULK' }), null, 'a missing row is never guessed');
+});
+
+test('the freight request carries the route and the cargo, never the diesel values', () => {
+  const input = { from: '4106902', to: '3550308', axles: 6, cargo: 'GENERAL', combination: true, highPerformance: false, emptyReturn: true, dieselPriceMilli: 6190, dieselKmLTenths: 22 };
+  assert.equal(rules.freightQuery(input), 'from=4106902&to=3550308&axles=6&cargo=GENERAL&combination=true&high_performance=false&empty_return=true');
+  assert.equal(rules.freightQuery({ ...input, from: undefined, to: undefined, distanceKm: 408 }), 'distance_km=408&axles=6&cargo=GENERAL&combination=true&high_performance=false&empty_return=true');
+  assert.equal(rules.dieselCost(408000, input), 114796, '408 km at 2.2 km/l and R$ 6,190');
+  assert.equal(rules.dieselCost(408000, { ...input, dieselKmLTenths: undefined }), null);
+});
+
+test('searches ignore accents and case, and cells keep unknown apart from zero', () => {
+  const rows = [['Praça São João', 1, 'Exemplo', 'BR-116', 'SP', 0, null, 900, 1, 0], ['Sem estado', 0, '', 'BR-101', '', 500, 250, 500, 0, 0], ['Por trecho', 1, '', '', 'RJ', null, null, null, 3, 1]];
+  const textOf = (row) => row.slice(0, 5).join(' ');
+  assert.deepEqual(pages.searchRows(rows, 'SAO joao', textOf).map(([name]) => name), ['Praça São João']);
+  assert.deepEqual(pages.searchRows(rows, '   ', textOf), []);
+  assert.deepEqual(pages.searchRows(rows, 'br-116 rj', textOf), []);
+  const words = strings(page('pedagios'));
+  const [free, noState, distance] = rows.map((row) => pages.tollCells(row, words));
+  assert.deepEqual(free.slice(1), ['Não paga', 'Não publicado', 'R$ 9,00', words.status.COMMUNITY]);
+  assert.equal(noState[0].detail, 'BR-101');
+  assert.deepEqual(distance.slice(1), ['—', '—', '—', words.status.BY_DISTANCE]);
+  assert.equal(pages.oilCells(['X', 'Y', 4, 1, 2026], strings(page('oleo-de-motor')))[3], strings(page('oleo-de-motor')).fewSamples);
+});
+
+test('city suggestions put the exact name before longer ones', () => {
+  const options = ['São Paulo das Missões', 'São Paulo', 'Campo de São Paulo'].map((label) => ({ label, text: lib.plain(label) }));
+  assert.deepEqual(lib.matchOptions(options, 'sao pau').map(({ label }) => label), ['São Paulo', 'São Paulo das Missões', 'Campo de São Paulo']);
+  assert.deepEqual(lib.matchOptions(options, ''), []);
+});
+
+test('consumption break-even uses the car itself and needs both fuels', () => {
+  assert.ok(Math.abs(ethanolParity({ ethanol_city: 93, gasoline_city: 134 }, 'city') - 93 / 134) < 1e-12);
+  assert.equal(ethanolParity({ ethanol_city: null, gasoline_city: 134 }, 'city'), null);
+  const html = page('consumo-de-carros/aurora');
+  assert.match(html, /9,3[\s\S]*13,4/);
+  assert.match(html, /69,4%/);
+});
+
+test('the freight calculator works in three languages with the same controls', () => {
+  for (const route of ['ferramentas/calculadora-de-frete', 'en/tools/freight-cost-calculator', 'es/herramientas/calculadora-de-flete']) {
+    const html = page(route);
+    const form = html.match(/<form[^>]*data-road-freight[\s\S]*?<\/form>/)?.[0];
+    assert.ok(form, `${route} has the form`);
+    for (const name of FREIGHT_FIELDS) assert.match(form, new RegExp(`name="${name}"`), `${route}: ${name}`);
+    for (const [, id] of form.matchAll(/<(?:input|select)[^>]* id="([^"]+)"/g)) assert.match(html, new RegExp(`<label[^>]*for="${id}"`), `${route}: ${id} has a label`);
+    assert.match(html, /data-tool-fallback>/, `${route} explains itself without JavaScript`);
+    assert.match(html, /\/assets\/road-tools\.[a-f0-9]+\.js/);
+  }
+});
+
+test('the site reads /v1/road-costs from its own origin and keeps nothing', () => {
+  const source = ['road-lib.ts', 'road-pages.ts', 'road-tools.ts'].map((name) => fs.readFileSync(path.join(root, 'src', name), 'utf8')).join('\n');
+  assert.doesNotMatch(source, /https?:\/\//);
+  assert.doesNotMatch(source, /localStorage|sessionStorage|document\.cookie|innerHTML|geolocation/);
+  assert.match(source, /\/v1\/road-costs\/trip/);
+  assert.match(source, /\/v1\/road-costs\/freight/);
+});
