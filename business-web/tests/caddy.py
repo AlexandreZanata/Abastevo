@@ -57,6 +57,7 @@ def run():
         old_search = f"dados/busca/{old_release}"
         for relative, body in {
                 "retained-assets/assets/styles.0a1b2c3d.css": "earlier landing style",
+                "retained-assets/assets/art/scene.0a1b2c3d.webp": "earlier landing picture",
                 f"releases/{old_release}/{old_search}/indice.json": "earlier index",
                 f"releases/{old_release}/{old_search}/p/n-pos.json": "earlier prefix",
                 f"releases/{old_release}/{old_search}/precos/parts/{'1' * 16}-000000.json": "earlier part",
@@ -244,6 +245,7 @@ def run():
             immutable = "public, max-age=31536000, immutable"
             for route, expected in (
                     ("/assets/styles.0a1b2c3d.css", b"earlier landing style"),
+                    ("/assets/art/scene.0a1b2c3d.webp", b"earlier landing picture"),
                     (f"/dados/busca/{new_release}/indice.json", b"current index"),
                     (f"/{old_search}/indice.json", b"earlier index"),
                     (f"/{old_search}/p/n-pos.json", b"earlier prefix"),

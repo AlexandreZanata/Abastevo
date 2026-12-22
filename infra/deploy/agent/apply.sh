@@ -419,23 +419,26 @@ apply_smoke() {
 # release they came from, so those files outlive it in a tree that the web tier
 # reads after the current landing. Copies, not links: a link shares the build
 # time of the archive, and the age here counts from the last release that used
-# the file. Only fingerprinted names qualify; their content never changes.
+# the file. Only fingerprinted names qualify, pictures and fonts included;
+# their content never changes.
 apply_retain_assets() {
-    local kept="$ABASTEVO_LANDING_ROOT/retained-assets/assets" from file name
+    local kept="$ABASTEVO_LANDING_ROOT/retained-assets/assets" from name folder
     install -d -m 0755 "$ABASTEVO_LANDING_ROOT/retained-assets" "$kept" || return 1
     for from in "$@"; do
-        for file in "$from"/assets/*; do
-            name="${file##*/}"
-            [[ -f "$file" && "$name" =~ ^[A-Za-z0-9_-]+\.[0-9a-f]{8}\.(js|css|json)$ ]] || continue
+        [[ -d "$from/assets" ]] || continue
+        while IFS= read -r name; do
+            [[ "$name" =~ ^([A-Za-z0-9_-]+/)?[A-Za-z0-9_-]+\.[0-9a-f]{8}\.(js|css|json|webp|svg|png|woff2)$ ]] || continue
             if [[ -f "$kept/$name" ]]; then
                 touch "$kept/$name" || return 1
                 continue
             fi
-            install -m 0644 "$file" "$kept/.$name.partial" || return 1
-            mv -f "$kept/.$name.partial" "$kept/$name" || return 1
-        done
+            folder="$kept/$(dirname "$name")"
+            [[ -d "$folder" ]] || install -d -m 0755 "$folder" || return 1
+            install -m 0644 "$from/assets/$name" "$folder/.partial" || return 1
+            mv -f "$folder/.partial" "$kept/$name" || return 1
+        done < <(find "$from/assets/" -mindepth 1 -maxdepth 2 -type f -printf '%P\n')
     done
-    find "$kept" -mindepth 1 -maxdepth 1 -type f -mtime "+$ABASTEVO_ASSET_KEEP_DAYS" -delete
+    find "$kept" -mindepth 1 -maxdepth 2 -type f -mtime "+$ABASTEVO_ASSET_KEEP_DAYS" -delete
 }
 
 apply_landing() {

@@ -38,10 +38,10 @@ Apply (`ABASTEVO_APPLY=1`), in fixed order:
    index that the served `/consultar/` page names. Every address carries its own
    query, so an edge cache cannot answer for the release under test.
 6. Extract the signed landing layer to `releases/<sha>`, copy the fingerprinted
-   CSS, JS and JSON of the old and new landing to `retained-assets/assets/`, and
-   switch the relative `current` symlink atomically (last 5 releases kept);
-   smoke again. Retained files leave `ABASTEVO_ASSET_KEEP_DAYS` (30) after the
-   last release that used them.
+   files of the old and new landing (CSS, JS, JSON, pictures, fonts) to
+   `retained-assets/assets/`, and switch the relative `current` symlink
+   atomically (last 5 releases kept); smoke again. Retained files leave
+   `ABASTEVO_ASSET_KEEP_DAYS` (30) after the last release that used them.
 7. Write `current.json` last, then a `abastevo-deploy-receipt-v1` receipt.
 
 Any failure after the image update runs `rollout undo` and restores the

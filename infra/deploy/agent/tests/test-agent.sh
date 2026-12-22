@@ -985,8 +985,9 @@ make_current_old "$CASE"
 prepare_landing "$CASE" 1
 OLD_ASSETS="$CASE/landing/releases/$FIXTURE_OLD_SHA/assets"
 RETAINED="$CASE/landing/retained-assets/assets"
-mkdir -p "$OLD_ASSETS/brand" "$RETAINED"
-for name in styles.0a1b2c3d.css main.1a2b3c4d.js brand/logo.0a1b2c3d.svg logo.svg notes.0a1b2c3d.html; do
+mkdir -p "$OLD_ASSETS/brand" "$OLD_ASSETS/art" "$OLD_ASSETS/fonts" "$RETAINED"
+for name in styles.0a1b2c3d.css main.1a2b3c4d.js art/scene-640w.2a1b3c4d.webp art/mark.2a1b3c4d.svg \
+    fonts/text.3a1b2c4d.woff2 fonts/OFL.txt brand/logo.svg logo.svg notes.0a1b2c3d.html; do
     printf 'old %s\n' "$name" > "$OLD_ASSETS/$name"
 done
 # tar gives files their build time, so an asset still in use can look old.
@@ -996,11 +997,15 @@ printf 'recent\n' > "$RETAINED/styles.eeeeeeee.css"
 printf 'old main.1a2b3c4d.js\n' > "$RETAINED/main.1a2b3c4d.js"
 touch -d "40 days ago" "$RETAINED/styles.ffffffff.css" "$RETAINED/main.1a2b3c4d.js"
 touch -d "20 days ago" "$RETAINED/styles.eeeeeeee.css"
+# The unit runs with this umask; the web tier reads the files as another user.
+OLD_UMASK="$(umask)"; umask 0077
 expect_success "apply retains assets" run_agent_apply "$CASE"
-assert_eq "retained assets" "$(find "$RETAINED" -mindepth 1 -printf '%f\n' | sort | tr '\n' ' ')" \
-    "main.1a2b3c4d.js styles.0a1b2c3d.css styles.eeeeeeee.css "
+umask "$OLD_UMASK"
+assert_eq "retained assets" "$(find "$RETAINED" -type f -printf '%P\n' | sort | tr '\n' ' ')" \
+    "art/mark.2a1b3c4d.svg art/scene-640w.2a1b3c4d.webp fonts/text.3a1b2c4d.woff2 main.1a2b3c4d.js styles.0a1b2c3d.css styles.eeeeeeee.css "
 assert_eq "retained asset content" "$(cat "$RETAINED/styles.0a1b2c3d.css" 2>/dev/null)" "old styles.0a1b2c3d.css"
 assert_eq "retained asset is readable by the web tier" "$(stat -c '%a' "$RETAINED/styles.0a1b2c3d.css" 2>/dev/null)" "644"
+assert_eq "retained folder is readable by the web tier" "$(stat -c '%a' "$RETAINED/art" "$RETAINED/art/mark.2a1b3c4d.svg" 2>/dev/null | tr '\n' ' ')" "755 644 "
 CASE="$(new_case apply-retained-before-switch)"
 make_current_old "$CASE"
 prepare_landing "$CASE" 1
