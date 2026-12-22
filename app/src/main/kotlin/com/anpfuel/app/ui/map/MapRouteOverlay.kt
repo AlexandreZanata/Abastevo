@@ -119,6 +119,7 @@ internal fun MapRouteOverlay(
     val preview = route.preview
     val progress = guidance.progress
     val waiting = route.findingOrigin || route.checkingEntrance || route.building || guidance.starting
+    var showSteps by remember(preview) { mutableStateOf(false) }
     var guidanceSteps by remember(guidance.active) { mutableStateOf<List<RouteManeuver>?>(null) }
     val destination = guidance.destinationLabel.ifBlank {
         route.destination?.label.orEmpty().ifBlank { stringResource(R.string.map22_destination) }
@@ -292,15 +293,14 @@ internal fun MapRouteOverlay(
                                 if (route.offerDownloads) {
                                     TextButton(onClick = onDownloads) { Text(stringResource(R.string.map_downloads)) }
                                 }
-                                val maneuvers = preview?.maneuvers.orEmpty()
-                                if (maneuvers.isNotEmpty()) {
-                                    // In its own sheet: this card scrolls and would open the list out of sight.
-                                    TextButton(onClick = { guidanceSteps = maneuvers }, modifier = Modifier.testTag("map-route-steps")) {
+                                if (!preview?.maneuvers.isNullOrEmpty()) {
+                                    TextButton(onClick = { showSteps = !showSteps }) {
                                         Text(stringResource(R.string.map_route_steps))
                                     }
                                 }
                             }
                         }
+                        if (showSteps) preview?.maneuvers?.forEach { step -> Text(step.instruction) }
                     }
                 }
             }

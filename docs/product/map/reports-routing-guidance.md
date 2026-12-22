@@ -128,9 +128,7 @@ total says how many tolls have no price, are charged by distance or are not
 confirmed. Weekend prices apply when today is Saturday or Sunday.
 
 - The route card shows one line with the total; it opens the full list. The
-  route editor shows the same list under the estimate. With no toll in the list
-  the card says "Sem pedágio na rota"; the full list keeps the longer sentence,
-  which says that only known tolls count.
+  route editor shows the same list under the estimate.
 - Fuel is added only when a vehicle has a saved consumption and its city has an
   ANP price; vehicle, consumption, price, city and week are shown.
 - "Lançar despesa" opens the ledger form in the `TOLLS` category with the
@@ -139,7 +137,7 @@ confirmed. Weekend prices apply when today is Saturday or Sunday.
   storage, to the navigation address or to a request.
 - Without a toll list the section says so; it never reads as "no tolls".
 - Tests: `FindRouteTollsUseCaseTest`, `EstimateRouteFuelUseCaseTest`,
-  `RouteTollsViewModelTest`, `RoadTollStringsTest`.
+  `RouteTollsViewModelTest`.
 
 ### Android station directions
 
