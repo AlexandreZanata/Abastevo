@@ -121,7 +121,12 @@ fun NotificationsScreen(
         onSignIn = onSignIn,
         onRefresh = viewModel::refresh,
         onOpenItem = { viewModel.open(it)?.let(onOpenTarget) },
-        reminders = { DriverReminderAction() },
+        reminders = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                WeatherAlertCard()
+                DriverReminderAction()
+            }
+        },
     )
     state.detail?.let { WeeklyNoticeSheet(it, onClose = viewModel::closeDetail, onRetry = viewModel::retryDetail) }
 }
@@ -368,4 +373,5 @@ private fun iconOf(content: AppNotificationContent): ImageVector = when (content
     is AppNotificationContent.ContributionDecided -> if (content.validated) Icons.Outlined.CheckCircle else Icons.Outlined.HighlightOff
     is AppNotificationContent.CityAverageDrop, is AppNotificationContent.VehiclePriceDrop -> Icons.AutoMirrored.Outlined.TrendingDown
     is AppNotificationContent.NewSurveyWeek -> Icons.Outlined.CalendarMonth
+    is AppNotificationContent.WeatherWarning -> weatherIcon(content.alert.severity)
 }

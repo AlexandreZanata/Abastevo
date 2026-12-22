@@ -64,6 +64,7 @@ import com.anpfuel.app.ui.components.SkeletonLine
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.FilterChip
 import com.anpfuel.app.ui.designsystem.TextButton
+import com.anpfuel.app.ui.notifications.WeatherAlertCard
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.model.StorageUsage
 import com.anpfuel.domain.model.UserPreferences
@@ -116,6 +117,7 @@ fun SettingsScreen(
         onNavigateToPrivacy = onNavigateToPrivacy,
         onOpenNotificationSettings = { viewModel.openNotificationSettings(context) },
         modifier = modifier,
+        weatherAlerts = { WeatherAlertCard(title = stringResource(R.string.settings_notifications_section)) },
     )
 }
 
@@ -145,6 +147,7 @@ private fun SettingsContent(
     onNavigateToPrivacy: () -> Unit = {},
     onOpenNotificationSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    weatherAlerts: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val numberFormat = NumberFormat.getIntegerInstance()
@@ -286,8 +289,11 @@ private fun SettingsContent(
                         )
                     }
 
+                    weatherAlerts?.invoke()
                     if (uiState.showNotificationPermissionHint) {
-                        SettingsGroup(title = stringResource(R.string.settings_notifications_section)) {
+                        SettingsGroup(
+                            title = stringResource(R.string.settings_notifications_section).takeIf { weatherAlerts == null },
+                        ) {
                             SettingsRow(
                                 icon = Icons.Default.Notifications,
                                 title = stringResource(R.string.settings_open_notification_settings),
