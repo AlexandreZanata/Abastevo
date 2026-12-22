@@ -20,6 +20,9 @@ FROM representation_grants
 WHERE account_id = @account_id AND station_id = @station_id AND status = 'active'
   AND valid_from <= now() AND (valid_to IS NULL OR valid_to > now());
 
+-- name: HasSuspendedGrant :one
+SELECT EXISTS (SELECT 1 FROM representation_grants WHERE account_id = @account_id AND station_id = @station_id AND status = 'suspended');
+
 -- name: RepresentationCandidates :many
 -- Bounded keyset pages for the public badge. Account liveness stays an injected port.
 SELECT id, account_id

@@ -25,6 +25,28 @@ type signedProfileOwner struct{}
 // maxProfileBody is the largest signed request: one document in base64.
 const maxProfileBody = (profiledomain.MaxProofBytes+2)/3*4 + (8 << 10)
 
+// documentSlots lets few large requests in at once: a signature is checked over
+// the whole body, so an unsigned one would otherwise fill the memory first.
+func documentSlots(n int) func(http.Handler) http.Handler {
+	slots := make(chan struct{}, n)
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.ContentLength >= 0 && r.ContentLength <= 64<<10 {
+				next.ServeHTTP(w, r)
+				return
+			}
+			select {
+			case slots <- struct{}{}:
+				defer func() { <-slots }()
+				next.ServeHTTP(w, r)
+			default:
+				w.Header().Set("Retry-After", "5")
+				httpapi.WriteError(w, r, http.StatusServiceUnavailable, "proof.busy", "too many documents at once; try again", nil)
+			}
+		})
+	}
+}
+
 // requireSignedProfile asks for the device's signature on every request and
 // keeps the account it belongs to, for signedProfileSession to compare.
 func requireSignedProfile(owner func(*http.Request) (string, error)) func(http.Handler) http.Handler {

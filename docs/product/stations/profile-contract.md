@@ -47,11 +47,9 @@ Items marked `[OPEN]` are explicitly unresolved and block their owning task — 
 
 ## Retention, backup and privacy
 
-- Granted cases: signed authorization retained while the grant is
-  active + 2 years audit `[CALIBRATE: legal review]`; denied/
-  withdrawn/appeal-superseded: 90 days; expired unused challenges:
-  24 h; embedded photos/scans: all-copy 24 h cap (packaging as PDF
-  never evades it). Backups inherit retention and purge expired proof
+- Every document, whatever kind its sender declares: 24 h, all copies.
+  One account keeps at most 6 at a time. The decision and the digest
+  stay as audit; expired unused challenges: 24 h. Backups inherit retention and purge expired proof
   before restore; restore replays deletion/revocation ledgers first.
 - Public DTOs/logs/jobs/fixtures carry: badge state, business fields,
   at-time reply attribution. Never: CPF, private documents, keys,

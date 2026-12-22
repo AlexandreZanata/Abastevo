@@ -345,6 +345,9 @@ func confirmActor(ctx context.Context, tx pgx.Tx, m app.Mutation) error {
 	} else if err != nil {
 		return domain.ErrUnavailable
 	}
+	if _, err := q.ShareMemberRoles(ctx, member); err != nil {
+		return domain.ErrUnavailable
+	}
 	held, err := q.MemberPermissions(ctx, member)
 	if err != nil {
 		return domain.ErrUnavailable

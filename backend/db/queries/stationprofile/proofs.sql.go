@@ -11,6 +11,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countLiveAccountProofs = `-- name: CountLiveAccountProofs :one
+SELECT count(*)::int FROM claim_proofs p JOIN profile_claims c ON c.id = p.claim_id
+WHERE c.account_id = $1 AND p.status NOT IN ('expired', 'deleted')
+`
+
+func (q *Queries) CountLiveAccountProofs(ctx context.Context, accountID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countLiveAccountProofs, accountID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countUsableProofs = `-- name: CountUsableProofs :one
 SELECT count(*)::int FROM claim_proofs
 WHERE claim_id = $1 AND status IN ('received', 'verified') AND expires_at > now()

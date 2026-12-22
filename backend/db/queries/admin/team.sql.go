@@ -487,6 +487,32 @@ func (q *Queries) ShareLiveMember(ctx context.Context, id pgtype.UUID) (pgtype.U
 	return id_2, err
 }
 
+const shareMemberRoles = `-- name: ShareMemberRoles :many
+SELECT r.id FROM backoffice_member_roles mr JOIN backoffice_roles r ON r.id = mr.role_id
+WHERE mr.member_id = $1 ORDER BY r.id FOR SHARE OF r
+`
+
+// The same for the roles: an edit that committed first is seen.
+func (q *Queries) ShareMemberRoles(ctx context.Context, memberID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, shareMemberRoles, memberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateMember = `-- name: UpdateMember :exec
 UPDATE backoffice_members
 SET name = $1, account_id = $2::uuid, access_until = $3::timestamptz,

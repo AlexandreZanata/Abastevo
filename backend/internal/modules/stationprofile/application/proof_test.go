@@ -5,6 +5,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	profiledomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/domain"
 )
 
 type fakeProofStore struct {
@@ -62,6 +64,18 @@ func (f *fakeProofStore) MarkProofExpired(_ context.Context, id string) error {
 	row.Status = "expired"
 	f.proofs[id] = row
 	return nil
+}
+
+func (f *fakeProofStore) LiveProofs(context.Context, string) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, row := range f.proofs {
+		if row.Status != "expired" && row.Status != "deleted" {
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (f *fakeProofStore) MarkProofDeleted(_ context.Context, id string) error {
@@ -280,13 +294,14 @@ func TestSubmitProofStorageFailureIsRetried(t *testing.T) {
 	if _, _, err := submit(); err == nil {
 		t.Fatal("storage failure accepted")
 	}
+	// Storage may have kept the object, so its row stays for the purge.
 	for _, stored := range proofs.proofs {
-		if stored.Status != "deleted" {
-			t.Fatalf("a document without bytes stayed %s", stored.Status)
+		if stored.Status == "deleted" || stored.Status == "expired" {
+			t.Fatalf("nothing would delete the bytes: %s", stored.Status)
 		}
 	}
 	bytes.fail = nil
-	if _, created, err := submit(); err != nil || !created || len(bytes.objects) != 1 {
+	if _, created, err := submit(); err != nil || created || len(bytes.objects) != 1 {
 		t.Fatalf("retry = %v, %v, objects %d", created, err, len(bytes.objects))
 	}
 	if after, _ := claims.Claim(context.Background(), row.ID); after.State != "in_review" {
@@ -303,6 +318,47 @@ func TestSubmitProofStorageFailureIsRetried(t *testing.T) {
 	}
 	if _, _, err := submit(); err == nil {
 		t.Fatal("an expired document came back under its old record")
+	}
+}
+
+// A lost answer frees the declaration once the bytes are surely gone.
+func TestSubmitProofDiscardsBytesOfALostAnswer(t *testing.T) {
+	claims, proofs := &fakeClaimStore{}, &fakeProofStore{}
+	bytes := &lostAnswer{}
+	row, declaration := openProofClaim(t, claims)
+	ports := proofTestPorts(proofs, &bytes.fakeProofBytes, &claimStoreAdapter{claims: claims, declaration: declaration})
+	ports.Bytes = bytes
+	if _, _, err := SubmitProof(context.Background(), ports, "acc-1", row.ID, declaration.ID, "a.pdf", "application/pdf", "scan", pdfBody()); err == nil {
+		t.Fatal("lost answer accepted")
+	}
+	if len(bytes.objects) != 0 {
+		t.Fatal("the document stayed in storage")
+	}
+	for _, stored := range proofs.proofs {
+		if stored.Status != "deleted" {
+			t.Fatalf("declaration still held: %s", stored.Status)
+		}
+	}
+}
+
+type lostAnswer struct{ fakeProofBytes }
+
+func (l *lostAnswer) Put(ctx context.Context, key string, body []byte) error {
+	_ = l.fakeProofBytes.Put(ctx, key, body)
+	return errorString("timeout")
+}
+
+func TestSubmitProofBoundsLiveDocuments(t *testing.T) {
+	claims, proofs := &fakeClaimStore{}, &fakeProofStore{proofs: map[string]ProofRow{}}
+	for i := range profiledomain.MaxLiveProofs {
+		id := string(rune('a' + i))
+		proofs.proofs[id] = ProofRow{ID: id, Status: "received"}
+	}
+	bytes := &fakeProofBytes{}
+	row, declaration := openProofClaim(t, claims)
+	ports := proofTestPorts(proofs, bytes, &claimStoreAdapter{claims: claims, declaration: declaration})
+	if _, _, err := SubmitProof(context.Background(), ports, "acc-1", row.ID, declaration.ID, "a.pdf", "application/pdf", "scan", pdfBody()); err != ErrProofLimit || len(bytes.objects) != 0 {
+		t.Fatalf("limit = %v, objects %d", err, len(bytes.objects))
 	}
 }
 

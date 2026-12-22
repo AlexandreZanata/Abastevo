@@ -212,6 +212,22 @@ func (q *Queries) GrantAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID
 	return account_id, err
 }
 
+const hasSuspendedGrant = `-- name: HasSuspendedGrant :one
+SELECT EXISTS (SELECT 1 FROM representation_grants WHERE account_id = $1 AND station_id = $2 AND status = 'suspended')
+`
+
+type HasSuspendedGrantParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	StationID pgtype.UUID `json:"station_id"`
+}
+
+func (q *Queries) HasSuspendedGrant(ctx context.Context, arg HasSuspendedGrantParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasSuspendedGrant, arg.AccountID, arg.StationID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const latestReviewMessage = `-- name: LatestReviewMessage :one
 SELECT reason FROM claim_decisions WHERE claim_id = $1 ORDER BY decided_at DESC, id DESC LIMIT 1
 `

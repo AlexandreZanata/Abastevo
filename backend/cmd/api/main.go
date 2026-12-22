@@ -806,7 +806,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if cfg.StationClaimsEnabled {
 		claimBytes = claimdocuments.Storage{Config: cfg.R2}
 		claimVerifier := &identityauth.Verifier{Pool: pool.Underlying(), Authority: cfg.CanonicalHost, MaxBody: maxProfileBody}
-		claimRoutes = router.With(requireSignedProfile(func(r *http.Request) (string, error) {
+		claimRoutes = router.With(documentSlots(4), requireSignedProfile(func(r *http.Request) (string, error) {
 			id, err := claimVerifier.Verify(r.Context(), r)
 			if err != nil {
 				return "", err

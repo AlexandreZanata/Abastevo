@@ -270,7 +270,7 @@ class StagingManifests(unittest.TestCase):
         self.assertIn("mc ilm import owned/abastevo-dev-photos",script)
         lifecycle=json.loads(script.split("<<'LIFECYCLE'\n",1)[1].split("\nLIFECYCLE",1)[0])
         prefixes={rule["Filter"]["Prefix"]:rule["Expiration"]["Days"] for rule in lifecycle["Rules"]}
-        self.assertEqual(prefixes,{"q/":1,"f/":1,"org/":1,"training/":1})
+        self.assertEqual(prefixes,{"q/":1,"f/":1,"org/":1,"claims/":1,"training/":1})
         self.assertTrue(all(rule["Status"]=="Enabled" for rule in lifecycle["Rules"]))
 
     def test_render_keeps_shell_variables(self):

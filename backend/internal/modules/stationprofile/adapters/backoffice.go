@@ -71,6 +71,16 @@ func (b Backoffice) Decide(ctx context.Context, in Review) (Reviewed, error) {
 	if err := domain.CheckReview(in.Decision, in.Checks, facts); err != nil {
 		return Reviewed{}, err
 	}
+	if in.Decision == domain.DecisionApproved {
+		// Lifting a suspension is its own power (B-BR-BO-36).
+		suspended, err := q.HasSuspendedGrant(ctx, stationprofile.HasSuspendedGrantParams{AccountID: account, StationID: row.StationID})
+		if err != nil {
+			return Reviewed{}, err
+		}
+		if suspended {
+			return Reviewed{}, domain.ErrGrantState
+		}
+	}
 	decision, grant, err := b.records(claim, in, facts.RegisteredCNPJ)
 	if err != nil {
 		return Reviewed{}, err
@@ -88,7 +98,7 @@ func (b Backoffice) Decide(ctx context.Context, in Review) (Reviewed, error) {
 		done.GrantID = grant.ID
 		return done, b.syncOperator(ctx, claim, facts.RegisteredCNPJ)
 	case in.Decision == domain.DecisionDenied:
-		_, err = q.ShortenProofs(ctx, stationprofile.ShortenProofsParams{ClaimID: id, Until: pgTime(time.Now().Add(domain.ClosedProofRetention))})
+		_, err = q.ShortenProofs(ctx, stationprofile.ShortenProofsParams{ClaimID: id, Until: pgTime(time.Now().Add(domain.ProofRetention))})
 	}
 	return done, err
 }

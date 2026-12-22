@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -276,6 +277,8 @@ func (s Suite) openDocument(w http.ResponseWriter, r *http.Request) {
 		invalid(w, r)
 		return
 	}
+	// The key of one opening never opens another document.
+	m.RequestHash = fmt.Sprintf("%x", sha256.Sum256([]byte(m.RequestHash+"\x00"+proof)))
 	file, err := views.New(s.Pool).StationDocument(r.Context(), views.StationDocumentParams{ID: uid(proof), ClaimID: uid(m.TargetID)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		adminhttp.WriteError(w, r, http.StatusNotFound, "admin.not-found")
@@ -299,6 +302,11 @@ func (s Suite) openDocument(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil || result.Status != http.StatusOK {
 		s.Admin.FinishMutation(w, r, result, err, false)
+		return
+	}
+	if result.Replayed {
+		// A repeated key wrote no audit record, so it shows nothing.
+		s.Admin.FinishMutation(w, r, result, admindomain.ErrConflict, false)
 		return
 	}
 	head := w.Header()

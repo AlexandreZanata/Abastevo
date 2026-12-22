@@ -86,6 +86,8 @@ func failProof(w http.ResponseWriter, r *http.Request, err error) {
 		httpapi.WriteError(w, r, http.StatusNotFound, "proof.not-found", "claim or declaration not found", nil)
 	case errors.Is(err, application.ErrClaimClosed) || errors.Is(err, application.ErrClaimProof):
 		httpapi.WriteError(w, r, http.StatusConflict, "proof.closed", "claim or declaration is no longer open", nil)
+	case errors.Is(err, application.ErrProofLimit):
+		httpapi.WriteError(w, r, http.StatusTooManyRequests, "proof.limit", "too many documents; try again tomorrow", nil)
 	case errors.Is(err, application.ErrProofStorage):
 		httpapi.WriteError(w, r, http.StatusServiceUnavailable, "proof.storage-unavailable", "proof storage not configured", nil)
 	case errors.Is(err, profileDomain.ErrProofFormat), errors.Is(err, profileDomain.ErrProofSize),

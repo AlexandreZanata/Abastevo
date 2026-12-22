@@ -941,10 +941,15 @@ function wireRoles(): void {
   });
 }
 
+// Without a session nobody was recognised yet: a failed entry or a new key.
+function auditActor(event: AuditEvent): string {
+  return event.member_name || (event.session_id ? 'dono' : 'sem sessão');
+}
+
 function renderAuditRow(event: AuditEvent): HTMLLIElement {
   const row = document.createElement('li');
   row.appendChild(text('strong', event.action));
-  row.appendChild(text('span', ` · ${event.member_name ?? 'dono'} · alvo ${event.target_id} · em ${formatDateTime(event.at)} · ${event.reason}`));
+  row.appendChild(text('span', ` · ${auditActor(event)} · alvo ${event.target_id} · em ${formatDateTime(event.at)} · ${event.reason}`));
   return row;
 }
 

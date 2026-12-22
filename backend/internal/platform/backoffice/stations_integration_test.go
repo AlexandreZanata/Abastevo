@@ -117,6 +117,7 @@ func TestStationClaims_BO30_BO31_QueueDetailAndDocument(t *testing.T) {
 
 	open := list + "/" + claimID(1) + "/documents/" + proofID(1)
 	reason := map[string]any{"reason": "análise do pedido"}
+	p.key = "77777777-0000-4000-8000-000000000001"
 	w := p.send(who, "POST", open, reason)
 	if w.Code != 200 || w.Body.String() != "%PDF-1.7 documento 1" {
 		t.Fatalf("document %d %q", w.Code, w.Body)
@@ -129,6 +130,24 @@ func TestStationClaims_BO30_BO31_QueueDetailAndDocument(t *testing.T) {
 	opened := `SELECT count(*)::text FROM admin_audit_events WHERE action='admin.station-claim.document'`
 	if p.scan(opened) != "1" {
 		t.Fatal("opening is not in the audit")
+	}
+	// One key opens one document once: repeating it shows nothing, because the
+	// audit would not know (B-BR-BO-10, B-BR-BO-31).
+	second := "eeeeeeee-0000-4000-8000-000000000099"
+	p.exec(`INSERT INTO claim_declarations(id,claim_id,nonce_digest,expected_digest,declaration,expires_at,state) VALUES ($1,$2,'other','d','declaração',now()+interval '30 minutes','consumed')`, second, claimID(1))
+	p.exec(`INSERT INTO claim_proofs(id,claim_id,declaration_id,sha256,bytes_size,evidence_kind,object_key,expires_at)
+		SELECT $1,claim_id,$1,md5('other')||md5('other'),bytes_size,evidence_kind,object_key||'2',expires_at FROM claim_proofs WHERE id=$2`, second, proofID(1))
+	other := sha256.Sum256([]byte("%PDF-1.7 outro"))
+	docs.stored["claims/"+claimID(1)+"/x.pdf2"] = []byte("%PDF-1.7 outro")
+	p.exec(`UPDATE claim_proofs SET sha256=$2 WHERE id=$1`, second, hex.EncodeToString(other[:]))
+	for _, path := range []string{open, list + "/" + claimID(1) + "/documents/" + second} {
+		if w := p.send(who, "POST", path, reason); w.Code == 200 || strings.Contains(w.Body.String(), "%PDF") {
+			t.Fatalf("a repeated key opened a document: %d", w.Code)
+		}
+	}
+	p.key = ""
+	if p.scan(opened) != "1" {
+		t.Fatal("a repeated key changed the audit")
 	}
 	// Another request's document, an expired one and changed bytes stay closed.
 	p.refused(who, "POST", list+"/"+claimID(3)+"/documents/"+proofID(1), reason, 404, "admin.not-found")
@@ -202,6 +221,15 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 	state("reactivate", 409, "station-claim.representation-state")
 	state("suspend", 200, "")
 	badge(false)
+	// A new request never lifts the suspension (B-BR-BO-36).
+	p.exec(`INSERT INTO profile_claims(id,account_id,station_id,operator_cnpj,operator_source,role,scopes,state) SELECT $1,account_id,station_id,operator_cnpj,operator_source,role,scopes,'in_review' FROM profile_claims WHERE id=$2`, claimID(9), claimID(1))
+	p.exec(`INSERT INTO claim_declarations(id,claim_id,nonce_digest,expected_digest,declaration,expires_at) VALUES ($1,$2,'ninth','d','declaração',now()+interval '30 minutes')`, proofID(9), claimID(9))
+	p.exec(`INSERT INTO claim_proofs(id,claim_id,declaration_id,sha256,bytes_size,evidence_kind,object_key,expires_at) SELECT $1,$2,$1,sha256,bytes_size,evidence_kind,object_key||'9',expires_at FROM claim_proofs WHERE id=$3`, proofID(9), claimID(9), proofID(1))
+	p.refused(who, "POST", "/v1/admin/station-claims/"+claimID(9)+"/decide", decision("approved"), 409, "station-claim.representation-state")
+	badge(false)
+	p.exec(`DELETE FROM claim_proofs WHERE claim_id=$1`, claimID(9))
+	p.exec(`DELETE FROM claim_declarations WHERE claim_id=$1`, claimID(9))
+	p.exec(`DELETE FROM profile_claims WHERE id=$1`, claimID(9))
 	p.exec(`UPDATE directory_identifiers SET normalized_value='11444777000161' WHERE station_id=$1`, station)
 	state("reactivate", 409, "station-claim.registry-changed")
 	p.exec(`UPDATE directory_identifiers SET normalized_value=$2 WHERE station_id=$1`, station, registeredCNPJ)
@@ -222,7 +250,7 @@ func TestStationClaims_BO33_BO36_ApprovalAndRepresentation(t *testing.T) {
 	p.call(who, "POST", other, decision("needs_information"), 200)
 	p.call(who, "POST", other, decision("denied"), 200)
 	if got := p.scan(`SELECT concat_ws(' ',(SELECT string_agg(decision,',' ORDER BY decided_at) FROM claim_decisions WHERE claim_id=$1),
-		(SELECT expires_at < now()+interval '91 days' FROM claim_proofs WHERE claim_id=$1))`, claimID(2)); got != "needs_information,denied t" {
+		(SELECT expires_at < now()+interval '25 hours' FROM claim_proofs WHERE claim_id=$1))`, claimID(2)); got != "needs_information,denied t" {
 		t.Fatalf("denial %q", got)
 	}
 	if closed := p.call(who, "GET", query("/v1/admin/station-claims", "view", "closed"), nil, 200)["items"].([]any); len(closed) != 2 {

@@ -41,6 +41,10 @@ UPDATE claim_proofs
 SET status = @status
 WHERE id = @id AND status = 'received';
 
+-- name: CountLiveAccountProofs :one
+SELECT count(*)::int FROM claim_proofs p JOIN profile_claims c ON c.id = p.claim_id
+WHERE c.account_id = @account_id AND p.status NOT IN ('expired', 'deleted');
+
 -- name: CountUsableProofs :one
 SELECT count(*)::int FROM claim_proofs
 WHERE claim_id = @claim_id AND status IN ('received', 'verified') AND expires_at > now();

@@ -30,6 +30,8 @@ type ProofStore interface {
 	ListExpiredProofs(ctx context.Context, limit int) ([]ProofRow, error)
 	MarkProofExpired(ctx context.Context, id string) error
 	MarkProofDeleted(ctx context.Context, id string) error
+	// LiveProofs counts the documents of one account that still hold bytes.
+	LiveProofs(ctx context.Context, accountID string) (int, error)
 	SetProofStatus(ctx context.Context, id, status string) error
 	BumpAttempts(ctx context.Context, declarationID string) (int64, error)
 	ConsumeDeclaration(ctx context.Context, declarationID string) error
@@ -62,6 +64,7 @@ type ProofBytes interface {
 var (
 	ErrProofStorage = errors.New("stationprofile: proof storage not configured")
 	ErrProofClaim   = errors.New("stationprofile: claim is not open for proof")
+	ErrProofLimit   = errors.New("stationprofile: too many documents of this account")
 )
 
 // ProofPorts isolates proof intake and expiry.
@@ -123,6 +126,13 @@ func SubmitProof(ctx context.Context, ports ProofPorts, accountID, claimID, decl
 	row, err := ports.Proofs.ProofByHash(ctx, claimID, sha)
 	created := false
 	if errors.Is(err, ErrClaimNotFound) {
+		live, liveErr := ports.Proofs.LiveProofs(ctx, accountID)
+		if liveErr != nil {
+			return Proof{}, false, liveErr
+		}
+		if live >= profiledomain.MaxLiveProofs {
+			return Proof{}, false, ErrProofLimit
+		}
 		id, idErr := ports.NewID()
 		if idErr != nil {
 			return Proof{}, false, idErr
@@ -145,7 +155,7 @@ func SubmitProof(ctx context.Context, ports ProofPorts, accountID, claimID, decl
 	}
 	if err := ports.Bytes.Put(ctx, key, body); err != nil {
 		if created {
-			_ = ports.Proofs.MarkProofDeleted(ctx, row.ID)
+			discard(ctx, ports, row)
 		}
 		return Proof{}, false, err
 	}
@@ -154,6 +164,17 @@ func SubmitProof(ctx context.Context, ports ProofPorts, accountID, claimID, decl
 		return Proof{}, false, err
 	}
 	return mapProof(row), created, nil
+}
+
+// discard frees the declaration only after the bytes are surely gone: storage
+// may keep an object whose answer was lost. Otherwise the row stays, the same
+// document can be sent again, and the purge deletes it on time.
+func discard(ctx context.Context, ports ProofPorts, row ProofRow) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if ports.Bytes.Delete(ctx, row.ObjectKey) == nil {
+		_ = ports.Proofs.MarkProofDeleted(ctx, row.ID)
+	}
 }
 
 // ownedOpenClaim resolves the owner's open claim for proof binding:
@@ -170,8 +191,9 @@ func ownedOpenClaim(ctx context.Context, store ClaimStore, accountID, claimID st
 }
 
 // PurgeExpired deletes the bytes of due proofs and then marks them expired, so
-// a failed deletion is tried again. Rows stay as audit; bytes purge physically. Restore replays this ledger
-// before reads/writes (privacy-owned) so expired proof never revives.
+// a failed deletion is tried again and never holds back the others. Rows stay
+// as audit; bytes purge physically. Restore replays this ledger before
+// reads/writes (privacy-owned) so expired proof never revives.
 func PurgeExpired(ctx context.Context, ports ProofPorts, limit int) (int64, error) {
 	if ports.Bytes == nil {
 		return 0, ErrProofStorage
@@ -181,16 +203,19 @@ func PurgeExpired(ctx context.Context, ports ProofPorts, limit int) (int64, erro
 		return 0, err
 	}
 	var purged int64
+	var failed error
 	for _, row := range rows {
-		if err := ports.Bytes.Delete(ctx, row.ObjectKey); err != nil {
-			return purged, err
+		err := ports.Bytes.Delete(ctx, row.ObjectKey)
+		if err == nil {
+			err = ports.Proofs.MarkProofExpired(ctx, row.ID)
 		}
-		if err := ports.Proofs.MarkProofExpired(ctx, row.ID); err != nil {
-			return purged, err
+		if err != nil {
+			failed = errors.Join(failed, err)
+			continue
 		}
 		purged++
 	}
-	return purged, nil
+	return purged, failed
 }
 
 func mapProof(row ProofRow) Proof {

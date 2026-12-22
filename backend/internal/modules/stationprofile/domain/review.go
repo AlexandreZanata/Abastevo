@@ -1,9 +1,6 @@
 package domain
 
-import (
-	"errors"
-	"time"
-)
+import "errors"
 
 // Outcomes of a backoffice review (B-BR-BO-33, B-BR-BO-34).
 const (
@@ -11,9 +8,6 @@ const (
 	DecisionDenied          = "denied"
 	DecisionMoreInformation = "needs_information"
 )
-
-// ClosedProofRetention bounds the documents of a denied or cancelled request.
-const ClosedProofRetention = 90 * 24 * time.Hour
 
 var (
 	ErrReviewInput    = errors.New("stationprofile: unknown review decision")

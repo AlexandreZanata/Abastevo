@@ -11,6 +11,11 @@ SELECT id FROM backoffice_members
 WHERE id = @id AND state = 'ACTIVE' AND (access_until IS NULL OR access_until > clock_timestamp())
 FOR SHARE;
 
+-- The same for the roles: an edit that committed first is seen.
+-- name: ShareMemberRoles :many
+SELECT r.id FROM backoffice_member_roles mr JOIN backoffice_roles r ON r.id = mr.role_id
+WHERE mr.member_id = @member_id ORDER BY r.id FOR SHARE OF r;
+
 -- name: LockMember :one
 SELECT * FROM backoffice_members WHERE id = @id FOR UPDATE;
 

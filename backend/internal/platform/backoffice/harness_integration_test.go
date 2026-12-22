@@ -25,6 +25,8 @@ const panelOrigin = "https://admin.example.invalid"
 
 // panel drives the real routes with the database login of production.
 type panel struct {
+	// key repeats one Idempotency-Key when set.
+	key    string
 	t      *testing.T
 	f      *orgtest.Fixture
 	router chi.Router
@@ -70,6 +72,9 @@ func (p *panel) send(who person, method, path string, body any) *httptest.Respon
 	key, err := jobs.NewUUIDv4()
 	if err != nil {
 		p.t.Fatal(err)
+	}
+	if p.key != "" {
+		key = p.key
 	}
 	r := httptest.NewRequestWithContext(p.t.Context(), method, path, bytes.NewReader(raw))
 	r.Header.Set("Content-Type", "application/json")

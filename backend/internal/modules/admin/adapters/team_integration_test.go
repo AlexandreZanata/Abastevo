@@ -331,6 +331,37 @@ func TestTeam_BO03_RemovalAndCommandNeverBothWin(t *testing.T) {
 	}
 }
 
+// A role edit that is committing makes a command of its holder wait and then
+// refuse: the command never acts on the power that just left (B-BR-BO-03).
+func TestTeam_BO03_RoleEditAndCommandNeverBothWin(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	role := h.role("Moderação", "moderation.read", "moderation.decide")
+	_, key := h.member("Ana Lúcia", role)
+	session := h.login(key)
+	edit, err := h.store.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rollback(edit)
+	if _, err := edit.Exec(ctx, `UPDATE backoffice_roles SET permissions='{moderation.read}' WHERE id=$1`, role); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- h.alive(session, "moderation.decide") }()
+	select {
+	case err := <-done:
+		t.Fatalf("the command did not wait for the edit: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := edit.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("a removed power still acted: %v", err)
+	}
+}
+
 func TestTeam_BO09_BO11_ConflictsAndLimits(t *testing.T) {
 	h := newTeam(t)
 	ctx := context.Background()

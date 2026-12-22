@@ -83,7 +83,8 @@ permissions, so nobody can raise their own access or someone else's.
   competing.
 - **BO-31** Documents need `claims.documents`. Each opening is audited before
   the first byte is sent. The answer is `application/pdf`, `no-store`,
-  sandboxed and never a storage address. An expired document answers `404`.
+  sandboxed and never a storage address. An expired document answers `404`. A repeated
+  idempotency key shows no document: one key opens one document once.
 - **BO-32** The bytes are checked against the stored SHA-256 before they are
   shown; a difference is `503`.
 - **BO-33** Approval states what was checked (identity, authority and CNPJ),
@@ -96,7 +97,9 @@ permissions, so nobody can raise their own access or someone else's.
 - **BO-35** Nobody decides a request of the app account linked to them.
 - **BO-36** A representation can be suspended, reactivated or ended with a
   reason. It takes effect on the next check of the station surface. Ended is
-  final.
+  final. A new
+  request never lifts a suspension: the suspended representation is
+  reactivated or ended first.
 - **BO-37** Receiving requests from the public stays behind
   `ANPFUEL_STATION_CLAIMS_ENABLED` (default off), because it starts the
   collection of personal documents. It needs private storage, a device
@@ -106,7 +109,10 @@ permissions, so nobody can raise their own access or someone else's.
   makes its documents due at once. The private storage sweep runs every
   minute, deletes the bytes first and then marks the record, so a failed
   deletion is tried again and no copy outlives its 24 hours by more than one
-  pass.
+  pass. One account
+  keeps at most 6 documents. When storage gives no clear answer, the record
+  stays so that the sweep still deletes the bytes; the bucket rule for
+  `claims/` is the second barrier.
 
 ## 3. Use cases
 
