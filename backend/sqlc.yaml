@@ -984,6 +984,8 @@ sql:
       - db/migrations/000334_organization_fueling_void.sql
       - db/migrations/000341_organization_suppliers.sql
       - db/migrations/000348_organization_fueling_places.sql
+      - db/migrations/000349_organization_approval_levels.sql
+      - db/migrations/000351_organization_fueling_amendments.sql
     gen:
       go:
         package: fueling

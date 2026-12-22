@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000349.
+-- Schema version: 000351.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -273,6 +273,8 @@ GRANT SELECT, INSERT ON TABLE public.org_fuel_redemptions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fuel_tank_movements TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fuel_tank_reconciliations TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_fuel_tanks TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_amendment_ends TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_amendments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_change_holds TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_duplicate_decisions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_place_links TO :"runtime_role";
@@ -511,4 +513,7 @@ GRANT EXECUTE ON FUNCTION public.org_approval_people(uuid,text,uuid,bigint) TO :
 GRANT EXECUTE ON FUNCTION public.org_approval_standing(uuid,text,uuid,bigint,bigint,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_station_plan_reviews_at(uuid,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_amendment_people(uuid,uuid) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_amendment_warnings(uuid,uuid) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_amount_locked(uuid,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone) TO :"runtime_role";
