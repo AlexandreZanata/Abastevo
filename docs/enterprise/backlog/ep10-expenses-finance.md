@@ -74,22 +74,6 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 
-### EMP-FIN-003 — Advances and settlement against expenses
-- **Meta:** module FIN · phase F3 · cut - · priority P2 · type API · size M · state TODO
-- **Objective:** Track advances and exact settlements against eligible expenses.
-- **Rules and use cases:** EDR-013, BR-MONEY-001, BR-MONEY-007, BR-AUD-001, REQ-11.1, REQ-11.4
-- **Depends on:** EMP-FIN-002
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: scoped advances, allocations and outstanding balance · out: real money movement or recording an advance as cost
-- **Areas:** existing: reimbursements and exact allocation conventions · proposed: advance and settlement commands
-- **Steps:** Pin partial settlement, excess amount, concurrent attempts and surviving balance.
-- **Deliverable:** An audited advance and settlement workflow.
-- **Acceptance:** Settlement records source links and exact balances. The recognized expense stays distinct.
-- **Negative cases:** Over-settlement, cross-organization link, rounding loss or duplicate advance on replay.
-- **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-MONEY · migration: prove additive upgrade and recovery if persistent state changes · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-FIN-007 — Panel: payables, reimbursements and payments
 - **Meta:** module FIN · phase F3 · cut - · priority P1 · type WEB · size M · state TODO
 - **Objective:** Present supplier payables beside the delivered reimbursements and their recorded payments in the company panel.

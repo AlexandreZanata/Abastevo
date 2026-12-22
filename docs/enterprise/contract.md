@@ -3123,7 +3123,7 @@ Evidence.
   A payable is an amount the organization owes, recorded with exactly one kind
   from the closed list SUPPLIER, REIMBURSEMENT and CARD_STATEMENT; ADVANCE,
   PAYMENT, PAYABLE and every unknown, empty, padded or differently cased
-  token are INVALID (advances belong to EMP-FIN-003). Each kind names exactly
+  token are INVALID (an advance has its own ledger, B-BR-EMP-770). Each kind names exactly
   its own counterparty and no other: REIMBURSEMENT the beneficiary employee,
   SUPPLIER the supplier plus an optional supplier document, CARD_STATEMENT the
   statement; a missing or extra counterparty is INVALID. A payable has 1..1000

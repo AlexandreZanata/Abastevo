@@ -58,6 +58,27 @@ the cost.
 - A cost that is voided after its payment becomes `OVERPAID` until the
   payment is reversed.
 
+### Advance to an employee
+
+Money given before the expense (B-BR-EMP-770..779, BUC-EMP-398..400,
+EDR-437, EDR-438). It is never a cost. `org_advance_entries` stores the
+giving, the settlements, the returns and their reversals, append-only.
+`org_advances` derives the balance: given = settled + returned + open.
+
+- A settlement is one payment of the reimbursement of an approved cost of
+  the same employee, recorded in the same transaction. What the cost still
+  owes comes from `org_reimbursements`. Reversing that payment, from either
+  history, reopens the advance.
+- `/v1/orgs/{org_id}/advances/list`, `/give`, `/{advance_id}/read`,
+  `/{advance_id}/settle`, `/{advance_id}/return` and `/{advance_id}/reverse`
+  need organization-wide `fin.payment.record`. The commands need fresh
+  proof, and all but `/give` need the revision the member saw. A settlement
+  also names the revision of the reimbursement.
+- `/mine/list` needs `exp.expense.read` and returns the member's own
+  advances with their entries.
+- There is no request or approval of an advance, and the app does not show
+  advances: the employee reads them in the company panel.
+
 ### Single-level review of a direct expense
 
 BR-EXP-001, BR-APPR-001 and UC-APPR-01 apply to the signed
