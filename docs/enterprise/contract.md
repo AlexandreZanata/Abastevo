@@ -10519,15 +10519,18 @@ operator path; it does not enable anything by itself.
   to stay. Leaving never deletes them. They stay sealed to the same account,
   server and company, are read by nobody else, and are sent after the same
   account enters again and opens the company. The question says that uninstalling
-  the app or erasing the phone loses them. Company data that cannot be read at
-  that moment is announced as not checked and never counted as zero. A person
-  without company data sees no question.
+  the app or erasing the phone loses them, and that the device erases them 30 days
+  after the last contact of that company with the server (BR-PRIV-018). Company
+  data that cannot be read at that moment is announced as not checked and never
+  counted as zero. A person without company data sees no question.
 - **B-BR-EMP-784 — A running trip comes first.** With a trip in progress on this
-  device, leaving the account asks the driver to pause or finish it. A paused
-  trip does not prevent leaving.
+  device, leaving the account first asks the driver to pause or finish it and says
+  that the trip stays open and its track stops. The driver can still leave: an
+  archived company accepts neither command, and nobody is held in an account. A
+  paused trip raises no such question.
 - **B-BR-EMP-785 — What waits in each company.** The choice of context shows, for
-  each company, how many records of this device were not sent yet. The number
-  comes from the company's own sealed store and changes nothing in it.
+  each company, how many records and photos of this device were not sent yet. The
+  number comes from the company's own sealed store and changes nothing in it.
 - **B-BR-EMP-786 — Two sets of stores.** Personal code reads no company store and
   company code reads no personal store: vehicles, garage, fuelings, price
   contributions, favourites and alerts. A test refuses such a dependency in
