@@ -5642,16 +5642,34 @@ paths:
           description: Exact bound bytes stored, or existing receipt replayed; verification and publication remain pending.
         '403':
           description: Invalid or expired upload capability.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
         '413':
           description: Body exceeds the reserved size.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
         '415':
           description: Content type differs from the reservation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
         '422':
           description: Size or hash differs from the reservation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
         '429':
           description: Transfer admission exhausted or another claim is active.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
         '503':
           description: Bounded ingress or storage unavailable; retry under the same reservation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
   /v1/uploads/{upload_id}:
     get:
       summary: Owner upload status (signed).

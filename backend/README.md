@@ -116,6 +116,14 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
   `python3 scripts/backend-integration-shard.py --package ./internal/modules/organization/adapters --shard 0 --shards 4`
   or `--rest`. The matrix and `SHARDED` must agree
   (`python3 scripts/tests/test-backend-integration-shard.py`).
+- Two suites in `cmd/api` start the real process and guard the API as a whole:
+  `TestEveryContractOperationAnswersAsDocumented` calls every operation of the
+  contract without credentials, and `TestPublicReadsReturnTheExpectedValues`
+  compares the public reads of a known directory with reviewed answers
+  (`ANPFUEL_EXPECTED_READS_WRITE=1` rewrites them; review the difference).
+- Before a release, `python3 scripts/api-parity.py --reference URL --candidate URL`
+  compares every anonymous read of the live version with the new one, each on
+  its own copy of the same backup. Any difference fails.
 - Use `-count=1` after editing OpenAPI files or vectors: the Go test cache does
   not track them. `go test -run '^$'` only compiles and is never test evidence.
 - `ANPFUEL_TEST_RUNTIME_GRANTS=script` reruns the orgtest suites and the API
