@@ -17,7 +17,7 @@ func trackingWorkerHandlers(enabled bool, pool *pgxpool.Pool) ([]jobs.Handler, e
 	return enterprisesuite.TrackingHandlers(enterprisesuite.Options{Enabled: enabled, Pool: pool})
 }
 
-// trackingRetentionSchedule deletes expired positions of every company 
+// trackingRetentionSchedule deletes expired positions of every company
 // hour (BR-GPS-035..036, B-BR-EMP-649).
 func trackingRetentionSchedule(enabled bool) jobs.Schedule {
 	return jobs.Schedule{
