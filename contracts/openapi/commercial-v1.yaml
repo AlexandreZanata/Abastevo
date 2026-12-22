@@ -242,7 +242,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -332,7 +332,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -413,7 +413,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -485,7 +485,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -550,7 +550,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -1618,7 +1618,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -2224,6 +2224,7 @@ components:
           type:
           - string
           - 'null'
+          description: Lower-case code of the source that gave `address`, such as `anp`. Null when it is not recorded.
         address:
           type: object
           additionalProperties: true
@@ -2242,10 +2243,16 @@ components:
           type: string
         location_quality:
           type: string
+          description: 'Origin of `coordinates`: `reviewed` was checked by a person, `anp-reported` comes from the ANP
+            registry, `address-point` from the IBGE address census and `osm-mapped` from OpenStreetMap. `city-centroid`
+            and `unknown` come without coordinates.'
           enum:
           - unknown
           - city-centroid
           - reviewed
+          - osm-mapped
+          - anp-reported
+          - address-point
         coordinates:
           oneOf:
           - $ref: '#/components/schemas/Coordinates'
@@ -2267,7 +2274,7 @@ components:
         cnpj_normalized: "00000000000191"
         display_name: Posto Exemplo
         legal_name: POSTO EXEMPLO LTDA
-        address_source: ANP
+        address_source: anp
         address:
           city: São Paulo
           state: SP
@@ -2313,7 +2320,7 @@ components:
           cnpj_normalized: "00000000000191"
           display_name: Posto Exemplo
           legal_name: POSTO EXEMPLO LTDA
-          address_source: ANP
+          address_source: anp
           address:
             city: São Paulo
             state: SP
@@ -2356,7 +2363,7 @@ components:
           cnpj_normalized: "00000000000191"
           display_name: Posto Exemplo
           legal_name: POSTO EXEMPLO LTDA
-          address_source: ANP
+          address_source: anp
           address:
             city: São Paulo
             state: SP
@@ -2398,7 +2405,7 @@ components:
           cnpj_normalized: "00000000000191"
           display_name: Posto Exemplo
           legal_name: POSTO EXEMPLO LTDA
-          address_source: ANP
+          address_source: anp
           address:
             city: São Paulo
             state: SP
@@ -2445,7 +2452,7 @@ components:
           cnpj_normalized: "00000000000191"
           display_name: Posto Exemplo
           legal_name: POSTO EXEMPLO LTDA
-          address_source: ANP
+          address_source: anp
           address:
             city: São Paulo
             state: SP

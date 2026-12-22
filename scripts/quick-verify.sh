@@ -203,6 +203,7 @@ if [[ "$SELECTION" == "docs-only" ]]; then
         echo "== docs-only subset: contract reference integrity =="
         (cd backend && go test -count=1 ./internal/platform/apicontract/...)
         vacuum lint -r contracts/openapi/vacuum-rules.yaml contracts/openapi/v1.yaml --no-update-check
+        vacuum lint -r contracts/openapi/vacuum-rules.yaml contracts/openapi/commercial-v1.yaml --no-update-check
     fi
 else
     if runs go; then
