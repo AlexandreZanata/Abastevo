@@ -148,12 +148,13 @@ kubectl -n "$NS" rollout status deploy/"$DEPLOY" --timeout=300s
 
 Check the live strategy first (`kubectl -n "$NS" get deploy "$DEPLOY" -o
 jsonpath='{.spec.strategy}'`). The repository manifest asks for `maxSurge: 1,
-maxUnavailable: 0`, but the deploy agent switches the live deployment to the
-gap strategy (`maxSurge: 0, maxUnavailable: 1`) whenever the namespace CPU
-quota leaves no surge headroom (`ABASTEVO_ALLOW_SURGE`), and it does not
-restore it afterwards (receipt field `strategy_restored`). Under the gap
-strategy the previous pod stops before the new one starts, exactly as in every
-agent deploy: the API is unavailable for the start-up time, and a new pod that
+maxUnavailable: 0`, and since 2026-12-22 the live deployment uses it: the photo
+storage has its own pod, so two API pods can overlap. The deploy agent still
+falls back to the gap strategy (`maxSurge: 0, maxUnavailable: 1`) when the
+namespace CPU quota leaves no room for the second pod within
+`ABASTEVO_SURGE_WAIT`; the receipt field `strategy_restored` tells whether the
+strategy was put back. Under the gap strategy the previous pod stops before the
+new one starts: the API is unavailable for the start-up time, and a new pod that
 cannot log in or read the schema ledger never becomes ready, so the API stays
 down until Rollback finishes. Run step 5 only when the rollback block is ready
 to paste, and go to Rollback at once if the rollout does not finish.
