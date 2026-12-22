@@ -1324,6 +1324,41 @@ def people_checks(page, context, origin, headers, org, person):
     print("PASS: employee record corrected, repeated record compared and joined, closed record kept read-only")
 
 
+def licence_checks(page, dsn, org, person):
+    """EMP-IDN-014: the control, a valid and an expired licence, and the removal, on the actual API."""
+    def field(key):
+        return page.locator("#people-licence" + key)
+
+    page.locator("#people-filter").select_option("ACTIVE")
+    page.locator("#people-list li", has_text=person).get_by_role("button").click()
+    expect(field("-state")).to_be_hidden()
+    field("-load").click()
+    expect(field("-state")).to_have_text("O controle de CNH está desligado. Nenhum dado de CNH é guardado.")
+    expect(field("-form")).to_be_hidden()
+    capture_panel_response(page, "/maintenance/plans/save", lambda: field("-control").click())
+    expect(field("-state")).to_have_text("CNH não informada.")
+    expect(field("-state")).to_be_focused()
+    field("-b").check()
+    field("-d").check()
+    field("-expiry").fill("2099-05-31")
+    capture_panel_response(page, "/driver-profile/change", lambda: field("-save").click())
+    expect(field("-state")).to_contain_text("CNH válida até 31/05/2099. Categorias: B, D.")
+    field("-expiry").fill("2020-01-31")
+    capture_panel_response(page, "/driver-profile/change", lambda: field("-save").click())
+    expect(field("-state")).to_contain_text("CNH vencida em 31/01/2020.")
+    expect(page.locator("#people-status")).to_contain_text("a validade já passou")
+    if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        field("").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "licence.png"))
+    capture_panel_response(page, "/driver-profile/change", lambda: field("-erase").click())
+    expect(field("-state")).to_have_text("CNH não informada.")
+    capture_panel_response(page, "/maintenance/plans/save", lambda: field("-control").click())
+    expect(field("-form")).to_be_hidden()
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT licence_categories,licence_expiry_day,revision FROM org_driver_profiles WHERE org_id=%s", (org,)).fetchall() == [([], None, 3)]
+    print("PASS: licence control turned on, licence saved, shown as expired, erased, control turned off")
+
+
 def vehicle_checks(page, dsn, org, vehicle):
     """EMP-FLT: stop, return, reserve and block one vehicle on the actual API."""
     status = page.locator("#vehicles-status")
@@ -2352,6 +2387,7 @@ def employee_checks(browser, origin, dsn):
         expect(approver.locator("#budgets-panel")).to_be_hidden()
         structure_checks(page, dsn, other_org)
         people_checks(page, context, origin, headers, other_org, approver_name)
+        licence_checks(page, dsn, other_org, approver_name)
         vehicle_checks(page, dsn, other_org, "Caminhão sintético")
         implement_checks(page, dsn, other_org, "Caminhão sintético")
         company_checks(page, dsn, other_org)
