@@ -266,7 +266,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	)
 	// Lazy pool: the process boots (live, not ready) while PostgreSQL is
 	// down. Closed after the server drains, at shutdown.
-	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.RequestOptions())
+	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.RequestOptions().WithGeography())
 	if err != nil {
 		return err
 	}
