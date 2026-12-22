@@ -35,7 +35,7 @@ import threading
 
 SHARDED = {
     "./internal/modules/organization/adapters": 3,
-    "./internal/platform/apicontract": 2,
+    "./internal/platform/apicontract": 1,
     "./cmd/api": 1,
 }
 REST = 3

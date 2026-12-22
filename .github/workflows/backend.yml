@@ -78,8 +78,7 @@ jobs:
           - { leg: "organization adapters 1/3", package: "./internal/modules/organization/adapters", shard: 0, shards: 3 }
           - { leg: "organization adapters 2/3", package: "./internal/modules/organization/adapters", shard: 1, shards: 3 }
           - { leg: "organization adapters 3/3", package: "./internal/modules/organization/adapters", shard: 2, shards: 3 }
-          - { leg: "api contract 1/2", package: "./internal/platform/apicontract", shard: 0, shards: 2 }
-          - { leg: "api contract 2/2", package: "./internal/platform/apicontract", shard: 1, shards: 2 }
+          - { leg: "api contract", package: "./internal/platform/apicontract", shard: 0, shards: 1 }
           - { leg: "api process", package: "./cmd/api", shard: 0, shards: 1 }
           - { leg: "other packages 1/3", package: "", shard: 0, shards: 3 }
           - { leg: "other packages 2/3", package: "", shard: 1, shards: 3 }

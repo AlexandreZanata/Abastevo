@@ -66,8 +66,10 @@ jobs:
             gradle-
       - name: Test Android release versioning and publication guards
         run: python3 -m unittest discover -s scripts/android -p 'test_*.py'
+      # The three variants of the app compile side by side in one Kotlin daemon,
+      # which does not fit in the 2 GB of gradle.properties.
       - name: Run unit tests
-        run: ./gradlew test --no-daemon --max-workers=4
+        run: ./gradlew test --no-daemon --max-workers=4 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" -Pkotlin.daemon.jvmargs=-Xmx6g
 
   record:
     needs: [test]

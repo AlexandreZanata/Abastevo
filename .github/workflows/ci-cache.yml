@@ -69,7 +69,7 @@ jobs:
           java-version: 17
       - run: |
           echo 'allprojects { tasks.withType<AbstractTestTask>().configureEach { enabled = false } }' > "$RUNNER_TEMP/compile-only.init.gradle.kts"
-          ./gradlew test --no-daemon --max-workers=4 -I "$RUNNER_TEMP/compile-only.init.gradle.kts"
+          ./gradlew test --no-daemon --max-workers=4 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" -Pkotlin.daemon.jvmargs=-Xmx6g -I "$RUNNER_TEMP/compile-only.init.gradle.kts"
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
