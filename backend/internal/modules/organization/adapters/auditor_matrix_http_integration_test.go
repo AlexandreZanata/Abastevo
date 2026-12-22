@@ -238,6 +238,7 @@ var auditorPositiveRoutes = []string{
 	"/v1/orgs/{org_id}/documents/{document_id}/content/access",
 	"/v1/orgs/{org_id}/documents/{document_id}/content/read",
 	"/v1/orgs/{org_id}/employees/list",
+	"/v1/orgs/{org_id}/employees/{employee_id}/driver-profile/read",
 	"/v1/orgs/{org_id}/employees/{employee_id}/read",
 	"/v1/orgs/{org_id}/expenses/mine/list",
 	"/v1/orgs/{org_id}/expenses/{expense_id}/mine/read",
@@ -342,6 +343,11 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 		t.Fatal("auditor employee list", len(items))
 	}
 	call("/v1/orgs/{org_id}/employees/{employee_id}/read", map[string]any{}, 200, "", "")
+	// EMP-IDN-014: the licence control was never turned on, so nothing is
+	// informed and nothing reads as eligible.
+	if profile := call("/v1/orgs/{org_id}/employees/{employee_id}/driver-profile/read", map[string]any{}, 200, "", ""); profile["control_enabled"] != false || profile["eligibility"] != "NOT_INFORMED" {
+		t.Fatal("auditor driver profile read", profile)
+	}
 	// Even an organization-wide read grant on the own-submission routes
 	// returns only this membership's records. No signed receipt exists here.
 	if mine := call("/v1/orgs/{org_id}/expenses/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
@@ -522,7 +528,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 263 || positive != 44 || denied != 219 {
+	if len(routes) != 265 || positive != 45 || denied != 220 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 

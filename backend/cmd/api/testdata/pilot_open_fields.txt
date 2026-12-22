@@ -100,6 +100,7 @@ eval_day
 existing_id
 expected_consumption
 expected_end
+expected_revision
 expected_tenure_id
 expected_transfer_id
 expires_at

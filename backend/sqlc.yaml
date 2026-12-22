@@ -50,6 +50,7 @@ sql:
       - db/migrations/000193_employee_merge.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000200_invitation_erasure_corrections.sql
+      - db/migrations/000343_organization_driver_profiles.sql
     gen:
       go:
         package: membership

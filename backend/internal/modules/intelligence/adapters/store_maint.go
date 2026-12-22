@@ -321,7 +321,7 @@ func (s *Store) SavePlan(ctx context.Context, scope kernel.OrgScope, actor app.A
 			}
 			if in.SubjectKind == "EMPLOYEE" {
 				var licenceOn bool
-				_ = tx.QueryRow(ctx, `SELECT COALESCE((SELECT hold_active FROM org_retention_and_holds WHERE org_id=$1::uuid AND record_kind='POLICY' AND category='DRIVER_LICENCE_CONTROL' ORDER BY created_at DESC LIMIT 1), false)`, org).Scan(&licenceOn)
+				_ = tx.QueryRow(ctx, `SELECT org_driver_licence_control($1::uuid)`, org).Scan(&licenceOn)
 				if !licenceOn {
 					return ErrControlDisabled
 				}

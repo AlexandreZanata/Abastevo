@@ -155,7 +155,7 @@ func (c CredentialRef) Reference(scope kernel.OrgScope) (AccountRef, CredentialK
 }
 
 // DriverProfileRef represents the optional employee association only. Licence
-// fields and eligibility are owned by IDN-014; no person/driver ID is invented.
+// facts and eligibility are in DriverLicence; no person/driver ID is invented.
 type DriverProfileRef struct {
 	privateValue
 	org        kernel.OrgID
