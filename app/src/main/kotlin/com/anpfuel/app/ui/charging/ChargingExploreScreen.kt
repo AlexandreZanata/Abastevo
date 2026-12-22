@@ -89,6 +89,7 @@ fun ChargingExploreScreen(
         onOpenCommunity = onOpenCommunity,
         onAddChargingSite = onAddChargingSite,
         modifier = modifier,
+        homeCharging = { HomeChargingAction(DomainId.from(vehicleId), it) },
     )
 }
 
@@ -110,6 +111,7 @@ internal fun ChargingExploreContent(
     modifier: Modifier = Modifier,
     onMinPowerChanged: (Long?) -> Unit = {},
     onAddChargingSite: (() -> Unit)? = null,
+    homeCharging: (@Composable (Modifier) -> Unit)? = null,
 ) {
     AnpScaffold(
         modifier = modifier.fillMaxSize(),
@@ -229,6 +231,7 @@ internal fun ChargingExploreContent(
                 OutlinedButton(onClick = onRefresh, enabled = !uiState.isLoading && !uiState.isRefreshing, modifier = Modifier.weight(1f)) {
                     Text(text = stringResource(R.string.charging_explore_refresh))
                 }
+                homeCharging?.invoke(Modifier.weight(1f))
             }
             if (uiState.isLoading) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))

@@ -42,6 +42,7 @@ object AnpFuelDatabaseMigrations {
         MIGRATION_35_36,
         MIGRATION_36_37,
         MIGRATION_37_38,
+        MIGRATION_38_39,
     )
 
     val MIGRATION_1_2: Migration = object : Migration(1, 2) {
@@ -943,6 +944,19 @@ object AnpFuelDatabaseMigrations {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("DROP INDEX IF EXISTS idx_station_survey_muni_product")
             db.execSQL("DROP INDEX IF EXISTS idx_station_price_asc")
+        }
+    }
+
+    /** B-BR-ROAD-07: optional consumption per vehicle; existing rows stay without one. */
+    val MIGRATION_38_39: Migration = object : Migration(38, 39) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            listOf(
+                "ethanol_city_tenths", "ethanol_highway_tenths",
+                "gasoline_city_tenths", "gasoline_highway_tenths",
+                "diesel_city_tenths", "diesel_highway_tenths", "kwh_100km_tenths",
+            ).forEach { db.execSQL("ALTER TABLE vehicle ADD COLUMN $it INTEGER") }
+            listOf("official_model_id", "official_model_label", "official_model_edition")
+                .forEach { db.execSQL("ALTER TABLE vehicle ADD COLUMN $it TEXT") }
         }
     }
 }
