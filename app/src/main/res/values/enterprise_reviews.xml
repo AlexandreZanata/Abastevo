@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-781, 782: who acts after a company decision, and the note of a returned trip -->
+<resources>
+    <string name="enterprise_review_next_company">Next step: the company checks it and decides.</string>
+    <string name="enterprise_review_next_author">Next step: you correct it and send it again.</string>
+    <string name="enterprise_review_next_author_trip">Next step: you answer the reason and send the trip again.</string>
+    <string name="enterprise_review_next_blocked">You cannot correct it here now. Talk to the company.</string>
+    <string name="enterprise_review_next_closed">This record is closed. If you disagree, talk to the company.</string>
+    <string name="enterprise_review_next_approved">You have nothing to do. Only the company can change an approved record.</string>
+    <string name="enterprise_review_trip_company_fixes">Is a reading, a time or the vehicle wrong? Only the company corrects it.</string>
+    <string name="enterprise_review_trip_note">Add a note</string>
+    <string name="enterprise_review_trip_note_title">Note to the company</string>
+    <string name="enterprise_review_trip_note_time">The note is recorded with the time of the end of the trip.</string>
+    <string name="enterprise_review_trip_note_save">Save note</string>
+    <string name="enterprise_review_trip_entry_waiting">A record of this trip has not reached the company yet. Send it before you send the trip again.</string>
+</resources>

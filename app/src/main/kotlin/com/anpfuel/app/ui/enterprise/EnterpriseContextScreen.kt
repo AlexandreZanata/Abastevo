@@ -524,6 +524,7 @@ fun EnterpriseContextScreen(
             onReview = { trip, revision ->
                 if (tripsMatch && currentGesture()) tripViewModel.review(trip, revision, renderedEpoch, tripState.generation)
             },
+            onNote = { trip, text -> if (tripsMatch && currentGesture()) tripViewModel.note(trip, text, renderedEpoch, tripState.generation) },
             onSend = { if (tripsMatch) tripViewModel.sendNow(renderedEpoch, tripState.generation) },
             capture = receiptCapture,
             onAttach = { owner, target, draft -> if (tripsMatch) tripViewModel.attach(owner, target, draft, renderedEpoch, tripState.generation) },

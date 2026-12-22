@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-781, 782: who acts after a company decision, and the note of a returned trip -->
+<resources>
+    <string name="enterprise_review_next_company">Próximo passo: a empresa confere e decide.</string>
+    <string name="enterprise_review_next_author">Próximo passo: você corrige e reenvia.</string>
+    <string name="enterprise_review_next_author_trip">Próximo passo: você responde ao motivo e reenvia a viagem.</string>
+    <string name="enterprise_review_next_blocked">Não é possível corrigir aqui agora. Fale com a empresa.</string>
+    <string name="enterprise_review_next_closed">Este registro está encerrado. Se você discorda, fale com a empresa.</string>
+    <string name="enterprise_review_next_approved">Você não precisa fazer nada. Só a empresa muda um registro aprovado.</string>
+    <string name="enterprise_review_trip_company_fixes">Leitura, horário ou veículo errado? Só a empresa corrige.</string>
+    <string name="enterprise_review_trip_note">Adicionar nota</string>
+    <string name="enterprise_review_trip_note_title">Nota para a empresa</string>
+    <string name="enterprise_review_trip_note_time">A nota fica registrada com o horário do fim da viagem.</string>
+    <string name="enterprise_review_trip_note_save">Salvar nota</string>
+    <string name="enterprise_review_trip_entry_waiting">Um registro desta viagem ainda não chegou à empresa. Envie-o antes de reenviar a viagem.</string>
+</resources>

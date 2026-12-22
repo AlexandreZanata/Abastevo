@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-781, 782: who acts after a company decision, and the note of a returned trip -->
+<resources>
+    <string name="enterprise_review_next_company">Prochaine étape : l’entreprise vérifie et décide.</string>
+    <string name="enterprise_review_next_author">Prochaine étape : vous corrigez et renvoyez.</string>
+    <string name="enterprise_review_next_author_trip">Prochaine étape : vous répondez au motif et renvoyez le trajet.</string>
+    <string name="enterprise_review_next_blocked">Correction impossible ici pour l’instant. Parlez à l’entreprise.</string>
+    <string name="enterprise_review_next_closed">Cet enregistrement est clos. En cas de désaccord, parlez à l’entreprise.</string>
+    <string name="enterprise_review_next_approved">Vous n’avez rien à faire. Seule l’entreprise modifie un enregistrement approuvé.</string>
+    <string name="enterprise_review_trip_company_fixes">Relevé, horaire ou véhicule erroné ? Seule l’entreprise le corrige.</string>
+    <string name="enterprise_review_trip_note">Ajouter une note</string>
+    <string name="enterprise_review_trip_note_title">Note pour l’entreprise</string>
+    <string name="enterprise_review_trip_note_time">La note est enregistrée à l’heure de fin du trajet.</string>
+    <string name="enterprise_review_trip_note_save">Enregistrer la note</string>
+    <string name="enterprise_review_trip_entry_waiting">Un enregistrement de ce trajet n’est pas encore arrivé à l’entreprise. Envoyez-le avant de renvoyer le trajet.</string>
+</resources>
