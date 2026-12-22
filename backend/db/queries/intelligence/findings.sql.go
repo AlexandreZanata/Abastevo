@@ -260,7 +260,7 @@ WITH accepted AS (
  FROM org_fuelings f JOIN LATERAL (
   SELECT a.state,a.revision,a.corrected_quantity,a.corrected_paid_centavos FROM org_fueling_review_entries a
   WHERE (a.org_id,a.fueling_id)=(f.org_id,f.id) ORDER BY a.sequence DESC LIMIT 1
- ) h ON h.state NOT IN('REJECTED','CANCELLED')
+ ) h ON h.state NOT IN('REJECTED','CANCELLED','VOIDED')
  WHERE f.org_id=$4::text::uuid AND f.occurred_at<$5
   AND f.occurred_at>=$2::timestamptz-make_interval(mins=>$1::int)
 )
@@ -485,7 +485,7 @@ SELECT f.id::text AS id,f.asset_id::text AS asset_id,f.author_membership_id::tex
 FROM org_fuelings f
 JOIN LATERAL (
  SELECT a.state,a.revision,a.corrected_quantity FROM org_fueling_review_entries a WHERE (a.org_id,a.fueling_id)=(f.org_id,f.id) ORDER BY a.sequence DESC LIMIT 1
-) h ON h.state NOT IN('REJECTED','CANCELLED')
+) h ON h.state NOT IN('REJECTED','CANCELLED','VOIDED')
 CROSS JOIN LATERAL (SELECT org_fueling_warning_codes(f.org_id,f.id,h.revision) AS codes) w
 WHERE f.org_id=$1::text::uuid AND f.occurred_at>=$2 AND f.occurred_at<$3
  AND w.codes && ARRAY['OVER_CAPACITY','PRODUCT_NOT_ACCEPTED']

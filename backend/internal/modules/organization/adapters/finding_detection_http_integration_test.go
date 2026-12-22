@@ -176,10 +176,16 @@ func TestFindingDetectionAsksOnceAndFollowsTheRecords(t *testing.T) {
 	if got := x.findings(t); !strings.Contains(got, "FT-003 fueling:"+over+" OPEN") || !strings.Contains(got, again+" OPEN") {
 		t.Fatalf("over capacity and third:\n%s", got)
 	}
-	for _, id := range []string{over, third} {
-		x.decide(t, id, "OPEN", "", 1, nil)
-		x.decide(t, id, "REJECT", "Synthetic wrong record", 2, nil)
+	x.decide(t, third, "OPEN", "", 1, nil)
+	x.decide(t, third, "REJECT", "Synthetic wrong record", 2, nil)
+	// Approval keeps the question; only voiding the approved record ends it.
+	x.decide(t, over, "OPEN", "", 1, nil)
+	x.decide(t, over, "APPROVE", "", 2, map[string]any{"OVER_CAPACITY": "Synthetic checked warning"})
+	x.detect(t)
+	if got := x.findings(t); !strings.Contains(got, "FT-003 fueling:"+over+" OPEN") {
+		t.Fatalf("an approved record lost its question:\n%s", got)
 	}
+	x.post(t, "/fuelings/"+over+"/void", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 3, "reason": "Synthetic wrong vehicle", "fuel_entered_tank": false}, 200, "")
 	x.detect(t)
 	if got := x.findings(t); !strings.Contains(got, "FT-003 fueling:"+over+" SUPERSEDED") || !strings.Contains(got, again+" SUPERSEDED") {
 		t.Fatalf("an ended record kept its question:\n%s", got)
