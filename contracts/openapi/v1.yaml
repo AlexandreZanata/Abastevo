@@ -17537,6 +17537,202 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/budgets/lines/{line_id}/exceptions/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseBudgetLineExceptionList
+      summary: List the approvals that passed a budget line
+      description: >-
+        EMP-BUDG-004. Requires organization-wide budg.budget.manage. The last approval comes first, with the amount above the
+        limit at that moment. A later void or correction changes the consumption of the line, not this list.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: budg.budget.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: line_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseBudgetLineListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: The approvals that passed the line. The signed cursor is bound to this session, line and page size.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseBudgetExceptionListResponse'
+              example:
+                items:
+                - operation_id: 7b0e2a54-0000-4000-8000-000000002102
+                  record_kind: EXPENSE
+                  record_id: 7b0e2a54-0000-4000-8000-000000002103
+                  sequence: 3
+                  over_centavos: '15000'
+                  reason: Tyre burst on the road
+                  recorded_at: '2026-12-22T09:00:00Z'
+                next_cursor: ''
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/budgets/overrun/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseBudgetOverrunPolicyRead
+      summary: Read whether an approval may pass a budget line
+      description: >-
+        EMP-BUDG-004. Requires organization-wide budg.budget.manage. policy_revision 0 means that the company never set the rule, and
+        an approval above a line is refused. maximum_centavos is how far above its limit a line may stay, and 0 is no maximum.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: budg.budget.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseBudgetOverrunPolicyRead'
+            example: {}
+      responses:
+        '200':
+          description: The rule in force.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseBudgetOverrunPolicy'
+              example:
+                policy_revision: 1
+                allowed: true
+                maximum_centavos: '50000'
+                changed_at: '2026-12-22T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/budgets/overrun/save:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseBudgetOverrunPolicySave
+      summary: Change whether an approval may pass a budget line
+      description: >-
+        EMP-BUDG-004. Requires fresh company proof and organization-wide budg.budget.manage. The whole rule is sent. policy_revision is
+        the one the read showed. The next approval follows the new rule, and each version is kept. A maximum needs allowed.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: budg.budget.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseBudgetOverrunPolicySave'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002104
+              policy_revision: 0
+              allowed: true
+              maximum_centavos: '50000'
+      responses:
+        '200':
+          description: The revision of the rule.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseBudgetOverrunPolicySaved'
+              example:
+                policy_revision: 1
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/reimbursements/list:
     post:
       tags:
@@ -17952,7 +18148,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseExpenseReviewDecide
       summary: Review a submitted direct expense
-      description: Requires fresh independent proof. Open the current submission before deciding it. Return and rejection require a reason. A closed period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. Where the company amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company. approved_company_centavos accepts part of the submitted share. An approval in full, or above the lowest amount already given, returns 409 CONFLICT.
+      description: Requires fresh independent proof. Open the current submission before deciding it. Return and rejection require a reason. A closed period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. While the company allows an exception, the details of BUDGET_EXCEEDED say who may send the approval again with budget_exception (B-BR-EMP-795). Where the company amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company. approved_company_centavos accepts part of the submitted share. An approval in full, or above the lowest amount already given, returns 409 CONFLICT.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -18381,7 +18577,7 @@ paths:
       operationId: enterpriseFuelingReviewDecide
       summary: Record an authorized fueling review decision
       description: A new decision requires a writable financial period for the linked expense reporting day.
-        A locked period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. Authorized retries replay the original decision. Where the amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company.
+        A locked period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. While the company allows an exception, the details of BUDGET_EXCEEDED say who may send the approval again with budget_exception (B-BR-EMP-795). Authorized retries replay the original decision. Where the amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -18653,7 +18849,9 @@ paths:
         BR-AMD-002. The approval appends the proposed values as the next approved version and needs a note for each
         warning. A refusal needs a reason and changes nothing. Who proposed, the author and the responsible employee do
         not decide. Where the amount needs more people, an approval that is not the last one answers PENDING with
-        approval_step. Revision is the review sequence of this fueling.
+        approval_step. A larger amount above a configured budget line returns 409 BUDGET_EXCEEDED. While the company allows an
+        exception, its details say who may send the approval again with budget_exception (B-BR-EMP-795). Revision is the review
+        sequence of this fueling.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -50815,7 +51013,7 @@ components:
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         revision: {type: integer, minimum: 1}
     EnterpriseError:
-      description: Registered organization failure with safe text and bounded field codes. A permission denial can identify only the registered missing key in details (field permission, code equal to the key); it contains no record metadata. Incomplete setup refuses operational commands with ORG_SETUP_INCOMPLETE (409); checklist details carry only source keys name, time_zone, active_unit, active_owner or terms with code REQUIRED.
+      description: Registered organization failure with safe text and bounded field codes. A permission denial can identify only the registered missing key in details (field permission, code equal to the key); it contains no record metadata. Incomplete setup refuses operational commands with ORG_SETUP_INCOMPLETE (409); checklist details carry only source keys name, time_zone, active_unit, active_owner or terms with code REQUIRED. BUDGET_EXCEEDED says in the field budget_exception who may approve above the budget (B-BR-EMP-795).
       example:
         error: {code: NOT_FOUND, message: Organization request unavailable or refused, trace_id: req-org-synthetic, details: []}
       allOf:
@@ -54994,6 +55192,33 @@ components:
                     format: date-time
                     description: Optional exact UTC instant; only a RESERVATION_CONFLICT window bound (field conflict_window,
                       code STARTS_AT or ENDS_AT), never a record, person or reason.
+                  budget:
+                    type: object
+                    additionalProperties: false
+                    required: [policy_revision, maximum_centavos, lines]
+                    description: >-
+                      Only a BUDGET_EXCEEDED of a person who may approve above the budget (field budget_exception, code AVAILABLE
+                      or ABOVE_MAXIMUM). OTHER_PERSON has no line and no amount.
+                    properties:
+                      policy_revision: {type: integer, format: int64, minimum: 1}
+                      maximum_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$', description: How far above its limit a line may stay. 0 is no maximum.}
+                      lines:
+                        type: array
+                        minItems: 1
+                        maxItems: 100
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [line_id, period_start, period_end, dimension, target_id, category, limit_centavos, over_centavos]
+                          properties:
+                            line_id: {type: string, format: uuid}
+                            period_start: {type: string, format: date}
+                            period_end: {type: string, format: date, description: Exclusive reporting day.}
+                            dimension: {type: string, enum: [ORGANIZATION, UNIT, COST_CENTRE, ASSET, EMPLOYEE]}
+                            target_id: {type: string, maxLength: 36, description: Empty for ORGANIZATION.}
+                            category: {type: string, enum: ['', FUEL, TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER], description: Empty for every category.}
+                            limit_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+                            over_centavos: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
     HealthStatus:
       description: Minimal liveness/readiness envelope.
       type: object
@@ -59152,6 +59377,8 @@ components:
           type: string
           pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
           description: Only with APPROVE. The part of the submitted company share that the company accepts, up to all of it. Less than the share needs a reason. Without it the approval is in full (B-BR-EMP-750).
+        budget_exception:
+          $ref: '#/components/schemas/EnterpriseBudgetException'
     EnterpriseExpenseCorrection:
       type: object
       additionalProperties: false
@@ -59358,7 +59585,7 @@ components:
     EnterpriseBudgetLine:
       type: object
       additionalProperties: false
-      required: [line_id, period_start, period_end, dimension, limit_centavos, consumed_centavos, pending_centavos, held_centavos, available_centavos, over_committed]
+      required: [line_id, period_start, period_end, dimension, limit_centavos, consumed_centavos, pending_centavos, held_centavos, available_centavos, over_committed, exception_count]
       properties:
         line_id:
           $ref: '#/components/schemas/EnterpriseUUID'
@@ -59394,6 +59621,89 @@ components:
           pattern: '^(0|-?[1-9][0-9]*)$'
         over_committed:
           type: boolean
+        exception_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Approvals that passed this line as an exception.
+    EnterpriseBudgetException:
+      type: object
+      additionalProperties: false
+      required: [policy_revision, reason, lines]
+      description: >-
+        Only with an approval. It passes exactly these lines by exactly these amounts, under this revision of the rule. When
+        anything differs the approval answers BUDGET_EXCEEDED again, and when no line needs it, CONFLICT (B-BR-EMP-791, 794). The
+        person also holds budg.budget.manage over the whole company and has no other part in the record (B-BR-EMP-792).
+      properties:
+        policy_revision: {type: integer, format: int64, minimum: 1}
+        reason: {type: string, minLength: 1, maxLength: 280}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [line_id, over_centavos]
+            properties:
+              line_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              over_centavos: {type: string, pattern: '^[1-9][0-9]{0,18}$', description: The amount above the limit of the line with this approval.}
+    EnterpriseBudgetExceptionListResponse:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [operation_id, record_kind, record_id, sequence, over_centavos, reason, recorded_at]
+            properties:
+              operation_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              record_kind: {type: string, enum: [EXPENSE, FUELING]}
+              record_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              sequence: {type: integer, format: int64, minimum: 3, description: The review entry of the approval.}
+              over_centavos: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+              reason: {type: string, minLength: 1, maxLength: 280}
+              recorded_at: {type: string, format: date-time}
+        next_cursor: {type: string, maxLength: 2048}
+        data_mode: {type: string, enum: [SYNTHETIC, PILOT]}
+    EnterpriseBudgetOverrunPolicyRead:
+      type: object
+      additionalProperties: false
+      properties: {}
+    EnterpriseBudgetOverrunPolicy:
+      type: object
+      additionalProperties: false
+      required: [policy_revision, allowed, maximum_centavos]
+      properties:
+        policy_revision: {type: integer, format: int64, minimum: 0}
+        allowed: {type: boolean}
+        maximum_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+        changed_at: {type: string, format: date-time}
+    EnterpriseBudgetOverrunPolicySave:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, policy_revision, allowed, maximum_centavos]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        policy_revision: {type: integer, format: int64, minimum: 0}
+        allowed: {type: boolean}
+        maximum_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+    EnterpriseBudgetOverrunPolicySaved:
+      type: object
+      additionalProperties: false
+      required: [policy_revision, replayed]
+      properties:
+        policy_revision: {type: integer, format: int64, minimum: 1}
+        replayed: {type: boolean}
     EnterpriseReimbursementItem:
       type: object
       additionalProperties: false
@@ -59913,6 +60223,8 @@ components:
               maxLength: 280
         fuel_entered_tank:
           type: boolean
+        budget_exception:
+          $ref: '#/components/schemas/EnterpriseBudgetException'
           description: Required when rejecting the fueling.
     EnterpriseFuelingReviewListRequest:
       type: object
@@ -60057,6 +60369,8 @@ components:
         reason: {type: string, maxLength: 280, description: Required for a refusal.}
         warning_notes:
           $ref: '#/components/schemas/EnterpriseFuelingAmendmentNotes'
+        budget_exception:
+          $ref: '#/components/schemas/EnterpriseBudgetException'
     EnterpriseFuelingAmendmentWithdrawal:
       type: object
       additionalProperties: false

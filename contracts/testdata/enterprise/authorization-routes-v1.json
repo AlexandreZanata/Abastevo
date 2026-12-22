@@ -98,7 +98,10 @@
    "representative_route": "POST /v1/orgs/{org_id}/budgets/lines/list",
    "routes": [
     "POST /v1/orgs/{org_id}/budgets/lines/create",
-    "POST /v1/orgs/{org_id}/budgets/lines/list"
+    "POST /v1/orgs/{org_id}/budgets/lines/list",
+    "POST /v1/orgs/{org_id}/budgets/lines/{line_id}/exceptions/list",
+    "POST /v1/orgs/{org_id}/budgets/overrun/read",
+    "POST /v1/orgs/{org_id}/budgets/overrun/save"
    ]
   },
   {

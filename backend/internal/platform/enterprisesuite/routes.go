@@ -196,7 +196,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, fuelpg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, expensepg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, expensepg.ReimbursementAuditDefinitions()...)
-	definitions = append(definitions, budgetpg.LineAudit)
+	definitions = append(definitions, budgetpg.LineAudit, budgetpg.OverrunPolicyAudit)
 	definitions = append(definitions, fleetpg.SupplierAuditDefinitions()...)
 	definitions = append(definitions, supportpg.Definitions()...)
 	definitions = append(definitions, trippg.ClosureAuditDefinitions()...)
@@ -621,7 +621,8 @@ func Register(router chi.Router, o Options) error {
 	if err := heldweb.Register(router, heldapp.Service{Enabled: true, Repository: heldCosts}, cookies, gateway, heldCostAuthorization); err != nil {
 		return err
 	}
-	budgetLines := budgetpg.Store{Pool: o.Pool, Audit: auditStore, Authority: orgpg.BudgetAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
+	budgetAuthority := orgpg.BudgetAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}
+	budgetLines := budgetpg.Store{Pool: o.Pool, Audit: auditStore, Authority: budgetAuthority}
 	budgetAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}
 	support := supportpg.Store{Pool: o.Pool, Audit: auditStore, Authority: orgpg.SupportAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
 	if err := supportweb.Register(router, support, cookies, gateway, budgetAuthorization); err != nil {
@@ -630,16 +631,21 @@ func Register(router chi.Router, o Options) error {
 	if err := budgetweb.Register(router, budgetLines, cookies, gateway, budgetAuthorization); err != nil {
 		return err
 	}
+	// EMP-BUDG-004 the rule that lets an approval pass a line, and its uses.
+	if err := budgetweb.RegisterOverruns(router, budgetLines, cookies, gateway, budgetAuthorization); err != nil {
+		return err
+	}
+	budgetExceptions := budgetpg.Exceptions{Pool: o.Pool, Authority: budgetAuthority}
 	expenseStructure := &orgpg.ResourceStructure{Kind: orgpg.ExpenseReviewStructure, Pool: o.Pool}
 	costLinks := trippg.CostLinks{Store: &trippg.Store{}}
-	expenseReviews := expensepg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{},
+	expenseReviews := expensepg.ReviewStore{Pool: o.Pool, Budgets: budgetExceptions, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{},
 		Authority: orgpg.ExpenseReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: expenseStructure}}
 	expenseAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: expenseStructure, Now: time.Now}
 	if err := expenseweb.RegisterReview(router, expenseReviews, cookies, gateway, expenseAuthorization); err != nil {
 		return err
 	}
 	fuelingStructure := &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: o.Pool}
-	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{},
+	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Budgets: budgetExceptions, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{},
 		Authority: orgpg.FuelingReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: fuelingStructure}}
 	fuelingAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: fuelingStructure, Now: time.Now}
 	if err := fuelweb.RegisterReview(router, fuelingReviews, cookies, gateway, fuelingAuthorization); err != nil {
