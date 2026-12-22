@@ -88,6 +88,20 @@ fn category_values(row: &[String]) -> Option<Vec<Option<i64>>> {
     )
 }
 
+/// Motorcycle price per plaza. The row carries dashes or nothing when the
+/// contract exempts motorcycles; one dash among prices is only a missing value.
+fn motorcycle_values(row: &[String], plazas: usize) -> Result<Vec<Option<i64>>, RoadError> {
+    let mut values = category_values(row).unwrap_or_default();
+    if values.iter().any(Option::is_some) {
+        values.resize(plazas, None);
+        return Ok(values);
+    }
+    if trimmed(row).iter().skip(2).any(|cell| cell.contains(',')) {
+        return refuse("motorcycle row with prices in unknown columns");
+    }
+    Ok(vec![Some(0); plazas])
+}
+
 fn header_numbers(row: &[String]) -> Option<Vec<(u32, bool)>> {
     let cells = trimmed(row);
     cells
@@ -138,33 +152,20 @@ fn table_tariff(table: &[Vec<String>], date: &str) -> Result<Option<OperatorTari
     let Some(cars) = category_values(&table[car_row]) else {
         return refuse("tariff table without values");
     };
-    // The motorcycle row carries dashes or nothing when the contract exempts it.
-    let motos: Option<Vec<i64>> = table
+    let motos = table
         .iter()
         .find(|row| {
             trimmed(row)
                 .get(1)
                 .is_some_and(|cell| fold(cell).starts_with("MOTOCICLETA"))
         })
-        .map(|row| {
-            let cells = trimmed(row);
-            let values: Vec<i64> = cells
-                .iter()
-                .filter(|c| c.contains(','))
-                .filter_map(|c| br_decimal(c, 2))
-                .collect();
-            // The multiplier (0,5 or 0,0) is the first decimal of the row.
-            if values.len() > cars.len() {
-                values[values.len() - cars.len()..].to_vec()
-            } else {
-                vec![0; cars.len()]
-            }
-        });
+        .map(|row| motorcycle_values(row, cars.len()))
+        .transpose()?;
     let trucks: Option<Vec<Option<i64>>> =
         position("2", "CAMINHAO").and_then(|at| category_values(&table[at]));
     let price = |index: usize| Price {
         car: cars[index],
-        moto: cars[index].and_then(|_| motos.as_ref().map(|values| values[index])),
+        moto: cars[index].and_then(|_| motos.as_ref().and_then(|values| values[index])),
         axle: trucks
             .as_ref()
             .and_then(|values| values.get(index).copied().flatten())
@@ -271,6 +272,26 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(tariff.price(None).unwrap().moto, Some(150));
+    }
+
+    #[test]
+    fn one_dash_does_not_exempt_motorcycles_everywhere() {
+        let rows = |moto: &str| {
+            page(&format!(
+                "<tr><td>P1</td><td>P2</td><td>P3</td></tr>\
+                 <tr><td>1</td><td>Automóvel</td><td>2</td><td>Simples</td><td>1,0</td><td>10,80</td><td>10,80</td><td>-</td></tr>\
+                 <tr><td>11</td><td>Motocicletas</td>{moto}</tr>"
+            ))
+        };
+        let read = |moto: &str| parse_tariff_page(&rows(moto));
+        let paid =
+            read("<td>2</td><td>Simples</td><td>0,5</td><td>5,40</td><td>5,40</td><td>-</td>")
+                .unwrap();
+        assert_eq!(paid.price(Some(2)).unwrap().moto, Some(540));
+        assert_eq!(paid.price(Some(3)), Some(&Price::default()));
+        let exempt = read("<td>-</td><td>Dupla</td><td>-</td><td>-</td><td>-</td><td>-</td>");
+        assert_eq!(exempt.unwrap().price(Some(1)).unwrap().moto, Some(0));
+        assert!(read("<td>2</td><td>0,5</td><td>5,40</td><td>5,40</td><td>-</td>").is_err());
     }
 
     #[test]

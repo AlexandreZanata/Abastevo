@@ -16,6 +16,8 @@ const MATCH_M: f64 = 2_500.0;
 /// The regulator's position can be kilometres off; a booth of the same
 /// operator with the same name this close is still that plaza.
 const NAMED_M: f64 = 8_000.0;
+/// The same, when the road is also the same.
+const NAMED_ON_ROAD_M: f64 = 15_000.0;
 /// A booth this close to a listed plaza is that plaza.
 const SAME_SPOT_M: f64 = 300.0;
 const ROAD_M: f64 = 1_500.0;
@@ -746,7 +748,12 @@ fn plaza_of(located: &[Located], group: &[usize], plazas: &[Plaza]) -> Option<(b
                 .map(|point| distance_m(point, plaza.point))
                 .fold(f64::INFINITY, f64::min);
             let named = place_name(&plaza.label).is_some_and(|name| names.contains(&fold(&name)));
-            let limit = if named { NAMED_M } else { MATCH_M };
+            let same_road = group.iter().any(|m| located[*m].road == plaza.road);
+            let limit = match (named, same_road) {
+                (true, true) => NAMED_ON_ROAD_M,
+                (true, false) => NAMED_M,
+                (false, _) => MATCH_M,
+            };
             (distance <= limit).then_some((!named, distance, at))
         })
         .min_by(|a, b| (a.0).cmp(&b.0).then(a.1.total_cmp(&b.1)))
@@ -928,16 +935,17 @@ fn from_osm(
     let operator = members.iter().find_map(|m| m.operator.clone());
     let place = place(sources, (lat, lon));
     let by_distance = members[0].by_distance();
-    let plaza = plaza_of(located, group, plazas)
+    let matched = plaza_of(located, group, plazas)
         .filter(|(named, _)| *named || !by_distance)
-        .map(|(_, at)| &plazas[at]);
+        .map(|(_, at)| at);
+    let plaza = matched.map(|at| &plazas[at]);
     let by_distance = by_distance && plaza.is_none();
     if let Some(plaza) = plaza {
-        for (flag, other) in used.iter_mut().zip(plazas) {
-            let same = other.operator == plaza.operator
-                && points
-                    .iter()
-                    .any(|p| distance_m((p.0, p.1), other.point) <= MATCH_M);
+        for (at, (flag, other)) in used.iter_mut().zip(plazas).enumerate() {
+            let near = points
+                .iter()
+                .any(|p| distance_m((p.0, p.1), other.point) <= MATCH_M);
+            let same = matched == Some(at) || (other.operator == plaza.operator && near);
             if same && !*flag {
                 *flag = true;
                 counts.antt_matched += 1;
@@ -1160,10 +1168,10 @@ fn decide(
     osm: Option<(&Price, Option<&str>)>,
     today: &str,
 ) -> Decision {
-    if let Some((tariff, price)) = tariff
-        .and_then(|t| Some((t, t.price(number)?)))
-        .filter(|(_, price)| price.car.is_some())
-    {
+    if let Some((tariff, price)) = tariff.and_then(|t| Some((t, t.price(number)?))) {
+        if price.car.is_none() {
+            return Decision::unknown();
+        }
         let mut price = price.clone();
         price.moto = price.moto.or_else(|| osm.and_then(|(osm, _)| osm.moto));
         return Decision {
@@ -1286,6 +1294,26 @@ mod tests {
     }
 
     #[test]
+    fn a_plaza_listed_without_a_car_price_never_takes_the_map_value() {
+        let table = OperatorTariff {
+            date: "2026-11-05".into(),
+            uniform: None,
+            by_number: BTreeMap::from([(1, price(1080)), (3, Price::default())]),
+        };
+        let osm = price(1080);
+        let decision = decide(
+            Some(&table),
+            Some(3),
+            Some((&osm, Some("2026-12-01"))),
+            "2026-12-21",
+        );
+        assert_eq!(
+            (decision.status, decision.source, decision.price),
+            ("UNKNOWN", None, Price::default())
+        );
+    }
+
+    #[test]
     fn a_ramp_is_a_toll_of_its_own_but_a_stale_side_is_not() {
         let mut counts = TollCounts::default();
         let mut ramp = [
@@ -1350,7 +1378,12 @@ mod tests {
         assert_eq!(plaza_of(&[booth.clone()], &[0], &plazas), Some((true, 1)));
         booth.node.lat = -23.05;
         assert_eq!(plaza_of(&[booth.clone()], &[0], &plazas), Some((true, 1)));
-        booth.node.lat = -23.1;
+        booth.node.lat = -23.12;
+        assert_eq!(plaza_of(&[booth.clone()], &[0], &plazas), Some((true, 1)));
+        booth.road = "BR-381".into();
+        assert_eq!(plaza_of(&[booth.clone()], &[0], &plazas), None);
+        booth.road = "BR-116".into();
+        booth.node.lat = -23.16;
         assert_eq!(plaza_of(&[booth], &[0], &plazas), None);
     }
 
