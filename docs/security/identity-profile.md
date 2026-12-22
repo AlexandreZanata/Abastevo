@@ -105,3 +105,7 @@ path, authority or query invalidates the proof. Challenge metadata and verificat
 time come from the server. Failure consumes neither challenge; successful rotation
 consumes both and revokes the old key atomically. This implements B-BR-004/005
 without password recovery or a tenant model.
+
+A 401 judges the proof. When the server cannot check it, for example because the
+database does not answer, the evidence, community, privacy and Premium routes and
+the key check of the account binding answer 503 instead, so a phone keeps its key.

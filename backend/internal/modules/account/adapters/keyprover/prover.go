@@ -8,7 +8,8 @@
 // Every failure — unknown or revoked keys, contributor mismatch,
 // expired or oversized windows, malformed proofs, bad signatures —
 // denies uniformly with domain.ErrKeyProofDenied, so no oracle
-// distinguishes failure classes. Keys resolve through the injected
+// distinguishes failure classes. Only a lookup that nobody could answer
+// reports domain.ErrKeyUnavailable. Keys resolve through the injected
 // KeyLookup (owned by identity, wired in main); this package never
 // imports another module's tables.
 package keyprover
@@ -19,6 +20,7 @@ import (
 	"crypto/elliptic"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"math/big"
 	"strconv"
@@ -38,7 +40,7 @@ func BindMessage(accountID, contributorID string, expiry int64) string {
 }
 
 // KeyLookup resolves a fingerprint to its owner and JWK coordinates.
-// Any error denies the proof uniformly.
+// Any error denies the proof uniformly, except domain.ErrKeyUnavailable.
 type KeyLookup func(ctx context.Context, fingerprint string) (contributorID, jwkX, jwkY string, revoked bool, err error)
 
 // Prover implements domain.KeyProver over device keys.
@@ -66,6 +68,9 @@ func (p Prover) VerifyKeyProof(ctx context.Context, accountID, contributorID, pr
 		return deny()
 	}
 	owner, x, y, revoked, err := p.Keys(ctx, fingerprint)
+	if errors.Is(err, domain.ErrKeyUnavailable) {
+		return "", domain.ErrKeyUnavailable
+	}
 	if err != nil {
 		return deny()
 	}
