@@ -14,11 +14,14 @@ name="${EMULATOR_NAME:-abastevo-device-tests}"
 port="${EMULATOR_PORT:-5580}"
 log="${EMULATOR_LOG:-${TMPDIR:-/tmp}/$name.log}"
 serial="emulator-$port"
+# Without this the tool that creates the phone follows XDG_CONFIG_HOME, which GitHub sets, and the emulator does not.
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 
 phone() { "$ANDROID_HOME/platform-tools/adb" -s "$serial" "$@"; }
 
 case "${1:-}" in
   start)
+    mkdir -p "$ANDROID_AVD_HOME"
     echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" --silent create avd --force --name "$name" --package "$image" --device pixel_6
     nohup "$ANDROID_HOME/emulator/emulator" -avd "$name" -port "$port" -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
       -gpu swiftshader -camera-back none -camera-front none -memory 4096 -cores 4 -partition-size 4096 >"$log" 2>&1 &
