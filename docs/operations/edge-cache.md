@@ -14,6 +14,9 @@ method+URL, and purges on moderation or schedule.
 | `GET /v1/stations/{id}/prices` | `public, max-age=60` | yes | Community section carries `expires_at`; clients must honor projection expiry over the TTL |
 | `GET /v1/stations/{id}/official-prices?...` | `public, max-age=60` | yes | Revision-aware history |
 | `GET /v1/stations/nearby?...` | `no-store` | n/a | Request position never cached, logged or echoed |
+| `GET /v1/road-costs/{catalog}` | `public, max-age=3600` | yes | Snapshot shipped with the server; carries no identity |
+| `GET /v1/road-costs/trip?...`, `/freight?...` | `public, max-age=3600` | n/a | Municipality codes only, never a position |
+| `GET /v1/road-costs/weather-alerts?...` | `public, max-age=300` | n/a | One municipality code |
 | All writes/owner reads/uploads/exports | `no-store` | n/a | Signed and owner-scoped |
 | All error envelopes | `no-store` | n/a | Owner data never sits in shared caches |
 

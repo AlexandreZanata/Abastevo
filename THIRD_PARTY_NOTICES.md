@@ -16,6 +16,11 @@ sources, dependencies, fonts and other third-party material.
   [third-party attribution](docs/assets/attribution.md).
 - OpenStreetMap map data and other geocoding/map providers retain their required
   on-screen attribution and source terms; see [data sources](docs/architecture/data-sources.md).
+- Road-cost data: toll points and the road graph are derived from
+  OpenStreetMap (ODbL 1.0); energy tariffs come from ANEEL (ODbL 1.0); toll
+  plazas and roadside bases from ANTT (CC BY); help and free-flow channels from
+  Sem Parar open data (CC BY 4.0). Sources, licences and the open files are in
+  [the source register](docs/architecture/sources/road-costs.md).
 - OpenCNPJ is a separate offline backend preparation tool, not part of the APK.
   Its selected MIT notice and pinned binary/source provenance are preserved by
   [the registry installation](infra/deploy/registry/README.md).

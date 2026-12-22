@@ -1,37 +1,42 @@
 # Road costs: tolls, trips, freight and vehicle running costs
 
 Road costs answer one question: how much does this trip cost, and why. They
-join facts that already have an owner (ANTT, ARTESP, OpenStreetMap, Inmetro,
+join facts that already have an owner (ANTT, OpenStreetMap, Inmetro,
 ANEEL, ANP, INMET) with the fuel prices Abastevo already serves. Every value
 carries its source and date. A value that nobody published is shown as
 missing, never estimated in silence.
 
 The data is prepared offline by the Rust tool in `tools/station-prep`
-(`prepare_road_costs`, `extract_road_network`, `prepare_road_graph`), reviewed
-as a versioned snapshot in `backend/internal/modules/roadcost/snapshot/` and
+(`extract_road_network`, `prepare_road_costs`), reviewed as a versioned snapshot in `backend/internal/modules/roadcost/snapshot/` and
 served by the API. Sources and rights are in the
 [source register](../architecture/sources/road-costs.md).
 
 ## B-BR-ROAD-01 Toll catalog
 
 - One toll is one place where a charge happens: a plaza or a free-flow gantry.
-  Booths or gantries of the same operator, kind and direction pair less than
-  400 m apart are one toll.
+  Booths and gantries of the same operator less than 400 m apart are one toll:
+  a plaza that became free flow keeps both on the map and charges once. It is
+  shown as free flow, because the person may have to pay later. Booths up to
+  2.5 km apart with the same plaza number in the ANTT list are one toll too.
+- A booth beside the main road with another price, on another road of the map,
+  is a toll of its own (a ramp).
 - A toll keeps every charging point with its position and the travel bearing
   in which it charges. A charge that exists in one direction only is never
   added to the other direction.
 - Positions come from OpenStreetMap when a mapped booth exists, otherwise from
-  ANTT. ANTT positions that fall more than 1.5 km from the concession's own
-  road are dropped, not moved.
-- Tolls marked inactive or carrying an inactivation date are excluded.
+  ANTT. An ANTT position more than 1.5 km from the concession's own road, with
+  no booth of the same operator within 2.5 km, is dropped, not moved.
+- Tolls marked inactive or carrying an inactivation date are excluded, and so
+  are ferries, town entry fees, points outside Brazil and booths with neither
+  operator nor price (private gates).
 
 ## B-BR-ROAD-02 Toll price and its status
 
 Prices are integer centavos for three bases: `car` (two axles, single wheel),
 `moto` and `axle` (commercial vehicle, per axle). Precedence:
 
-1. The regulator's current table (`ANTT`, `ARTESP`), when the plaza is
-   identified in it. Status `OFFICIAL`.
+1. The regulator's current table (`ANTT`), when the plaza is identified in
+   it. Status `OFFICIAL`. `ARTESP` is reserved: no current table exists yet.
 2. The OpenStreetMap value, when the same value exists in the current table of
    that concession. Status `OFFICIAL`, source `OSM`.
 3. The OpenStreetMap value checked in the last 12 months. Status `COMMUNITY`.
@@ -49,6 +54,11 @@ notice and never added to the total.
 - A toll is on the route when the route passes within 60 m of one of its
   points and the route's bearing there is within 60 degrees of the point's
   bearing. A point without bearing matches both directions.
+- Points of the same toll less than 3 km apart along the route are one pass:
+  one direction can have its own booths.
+- A route between two cities takes the free lanes where lanes charged by
+  distance run beside them (Dutra between São Paulo and Guarulhos). A route
+  drawn by the person's own map keeps the lanes it uses.
 - Each toll counts once per pass. A round trip is two routes: the return is
   matched against the reversed bearings, so one-way charges are not doubled.
 - The app matches on the device. The route and the position never leave it.
@@ -132,7 +142,8 @@ only. It informs maintenance; it never ranks brands.
   calculators and pages, and the open data files.
 - Premium: the trip calculator that joins every factor and keeps the plan.
 - Commercial API: managed queries ([decision 030](../decisions/030-abastevo-commercial-api.md)).
-  A catalog query costs 1 call; a trip or freight calculation costs 5.
+  A catalog query costs 1 call; a trip or freight calculation costs 5
+  ([decision 031](../decisions/031-road-cost-data-and-calculation-pricing.md)).
 
 ## Data contract
 
@@ -146,7 +157,8 @@ otherwise. Dates are `YYYY-MM-DD`. `null` means not published.
  "license": "ODbL-1.0", "attribution": "...",
  "tolls": [{"id": "osm-1797706004", "name": "São Miguel do Iguaçu",
    "kind": "PLAZA", "operator": "EPR Iguaçu", "operator_id": "epr-iguacu",
-   "road": "BR-277", "uf": "PR", "lat": -25.42703, "lon": -54.36410,
+   "road": "BR-277", "uf": "PR", "municipality": "São Miguel do Iguaçu",
+   "lat": -25.42703, "lon": -54.36410,
    "points": [[-25.42690, -54.36420, 59], [-25.42716, -54.36400, 239]],
    "car": 1840, "moto": 0, "axle": 1840,
    "car_weekend": null, "moto_weekend": null, "axle_weekend": null,
@@ -184,7 +196,7 @@ table); `mj_km` is hundredths of MJ/km.
 `GET /v1/road-costs/energy`: `{"format": "abastevo.home-energy-v1", "flag":
 {"name", "month", "surcharge_e4"}, "distributors": [{"id", "name", "cnpj",
 "kwh_e4", "valid_from", "valid_to", "act"}]}`. `_e4` is ten-thousandths of a
-real per kWh.
+real per kWh; `act` is `null` when ANEEL leaves it empty.
 
 `GET /v1/road-costs/motor-oils`: `{"format": "abastevo.motor-oils-v1",
 "years": [{"year", "samples", "nonconforming"}], "brands": [{"brand",
@@ -208,14 +220,15 @@ only municipalities with a road connection in the graph.
  "distance_m": 408000, "duration_s": 17000, "roads": ["BR-116"],
  "ufs": ["PR", "SP"], "tolls": [], "totals": {"car": 0, "moto": 0,
  "axle": 0, "priced": 0, "unknown": 0, "unconfirmed": 0, "by_distance": 0},
- "generated_on": "2026-12-21"}
+ "generated_on": "2026-12-21", "attribution": "..."}
 ```
 
 `tolls` items have the catalog fields without `points`. `404
-road-costs.no-route` when no road connects the two municipalities.
+road-costs.no-route` when no road connects the two municipalities and `404
+road-costs.unknown-municipality` when one of them has no road in the graph.
 
-`GET /v1/road-costs/freight` takes `from` and `to`, or `distance_km`; plus
-`axles` (2..9), `cargo`, `combination` (default true), `high_performance`,
+`GET /v1/road-costs/freight` takes `from`, `to` and `avoid_tolls`, or
+`distance_km` and an optional `toll` in centavos; plus `axles` (2..9), `cargo`, `combination` (default true), `high_performance`,
 `empty_return`, `diesel_price_milli`, `diesel_km_l_tenths`:
 
 ```json
@@ -223,8 +236,14 @@ road-costs.no-route` when no road connects the two municipalities.
  "table": "A", "cargo": "GENERAL", "axles": 5, "axles_used": 5,
  "distance_m": 408000, "displacement": 278599, "loading": 65756,
  "empty_return": 0, "floor": 344355, "toll": 0, "toll_unknown": 0,
- "total": 344355, "diesel": null, "trip": null}
+ "toll_return": null, "total": 344355,
+ "diesel": null, "trip": null, "attribution": "..."}
 ```
+
+`toll_return` is the toll of the empty return: information, not in the total,
+because the act does not say who pays it. With both diesel parameters,
+`diesel` is `{"liters_milli", "cost", "price_milli", "km_l_tenths"}`. `trip` is
+the trip object above, or `null` for a typed distance.
 
 `cargo`: `SOLID_BULK`, `LIQUID_BULK`, `REFRIGERATED`, `CONTAINER`, `GENERAL`,
 `NEO_BULK`, `DANGEROUS_SOLID_BULK`, `DANGEROUS_LIQUID_BULK`,
@@ -236,5 +255,11 @@ road-costs.no-route` when no road connects the two municipalities.
 "severity": "POTENTIAL_DANGER" | "DANGER" | "GREAT_DANGER", "starts_at",
 "ends_at", "risks": [], "instructions": [], "source_url"}]}`.
 
+`GET /v1/road-costs/road-graph`: the derived graph as an open file (ODbL 1.0);
+its layout is in the [source register](../architecture/sources/road-costs.md).
+
 Every catalog response has an `ETag` and `Cache-Control: public,
-max-age=3600`. Errors use the canonical envelope.
+max-age=3600`. Errors use the canonical envelope
+with `road-costs.invalid-parameter` (400, also for an unknown parameter),
+`road-costs.busy` (503) and `road-costs.weather-unavailable` (503).
+`ANPFUEL_ROAD_COSTS_ENABLED=false` removes every route above.
