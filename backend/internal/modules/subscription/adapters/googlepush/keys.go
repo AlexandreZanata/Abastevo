@@ -72,7 +72,7 @@ func (k *HTTPKeys) Key(ctx context.Context, kid string) (*rsa.PublicKey, error) 
 		case !known && !k.fetched.IsZero() && age < unknownKeyRefresh:
 			k.mu.Unlock()
 			return nil, domain.ErrUnauthorized
-		case failed:
+		case failed, ctx.Err() != nil: // Last, so a caller whose own refresh timed out can use a known key.
 			k.mu.Unlock()
 			return nil, domain.ErrUnavailable
 		case loading == nil:
@@ -85,9 +85,6 @@ func (k *HTTPKeys) Key(ctx context.Context, kid string) (*rsa.PublicKey, error) 
 			case <-loading:
 			case <-ctx.Done():
 			}
-		}
-		if ctx.Err() != nil {
-			return nil, domain.ErrUnavailable
 		}
 	}
 }

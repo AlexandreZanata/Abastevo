@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
@@ -147,4 +148,41 @@ func TestHTTPKeysOutageUsesKnownKeysForABoundedTime(t *testing.T) {
 	now = now.Add(10 * time.Second)
 	expect("withdrawn", "k1", domain.ErrUnauthorized, 5)
 	expect("back", "k3", nil, 5)
+}
+
+// Google that hangs is no better than Google that refuses: the caller whose
+// refresh timed out also goes on with the key it knows.
+func TestHTTPKeysCallerThatRefreshedUsesTheKnownKeyWhenGoogleHangs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		hang, body := false, keySet(t, "k1")
+		keys := &HTTPKeys{Client: &http.Client{Transport: google(func(r *http.Request) (*http.Response, error) {
+			if hang {
+				<-r.Context().Done()
+				return nil, r.Context().Err()
+			}
+			return answer(http.StatusOK, body)
+		})}}
+		// Verify gives each callback this long for the key.
+		ask := func(kid string) error {
+			ctx, cancel := context.WithTimeout(t.Context(), domain.ProviderTimeout)
+			defer cancel()
+			_, err := keys.Key(ctx, kid)
+			return err
+		}
+		if err := ask("k1"); err != nil {
+			t.Fatal(err)
+		}
+		hang = true
+		time.Sleep(time.Hour)
+		if err := ask("k1"); err != nil {
+			t.Error("a known key was refused:", err)
+		}
+		if err := ask("k2"); !errors.Is(err, domain.ErrUnavailable) {
+			t.Error("unknown key:", err)
+		}
+		time.Sleep(keysGrace)
+		if err := ask("k1"); !errors.Is(err, domain.ErrUnavailable) {
+			t.Error("a key past its grace:", err)
+		}
+	})
 }
