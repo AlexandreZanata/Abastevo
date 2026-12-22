@@ -5633,7 +5633,7 @@ Evidence.
   instants: start, then events by identity, then finish); each item keeps its
   fact type, actor, declared instant and entry zone, and server receipt, so
   type and receipt stay distinguishable. Held events are not timeline facts.
-  No read route is added (panel reads belong to EMP-TRIP-006).
+  The company reads it with the trip (B-BR-EMP-704, B-BR-EMP-706).
 - **BUC-EMP-161 — Log a trip's facts offline.** During the VAL-01 trip the
   driver records an arrival, a note and a departure; each is delivered as its
   own `trip.event.record`, accepted once with one acknowledgement, and the
@@ -5725,8 +5725,8 @@ Evidence.
   /v1/orgs/{org_id}/trips/review/list` (`trip.trip.review`, read, within
   the reviewer's reach, B-BR-EMP-700) pages the
   trips whose latest entry is `SUBMITTED` or `IN_REVIEW` in submission order
-  with the same minimal fields and the submission instant. The timeline and
-  the panel screens remain EMP-TRIP-006.
+  with the same minimal fields and the submission instant. The list of every
+  trip and the timeline are B-BR-EMP-703..706.
 - **B-BR-EMP-347 — What return and rejection mean now.** `RETURNED` records
   what to fix for the author and is not terminal; the correction loop — a
   new revision through events and amendments, then `RESUBMIT` — belongs to
@@ -6030,8 +6030,8 @@ Evidence.
   Commands require fresh proof. The assignee's own mission list targets the
   membership itself under `trip.trip.start`. A mission of another
   organization is `NOT_FOUND` with no data. `AUDITOR` holds neither key and is
-  `FORBIDDEN` on every mission route; reads of missions by auditors belong to
-  the trip panel reads (EMP-TRIP-006/022).
+  `FORBIDDEN` on every mission route; an auditor reads
+  the trips a mission became (B-BR-EMP-703).
 - **B-BR-EMP-358 — History, receipts and audit.** The mission head, its
   insert-only transitions and insert-only command receipts are forced-RLS and
   never deleted; the head changes only together with the transition of its
@@ -8969,7 +8969,7 @@ Evidence.
   correction or summary revision changes it; nothing is stored or emitted.
 - **B-BR-EMP-494 — The GPS part is a recorded-track read.** The answer is a
   server port with no route: its caller proves the reader's trip read first
-  (EMP-TRIP-006). Inside the read transaction the GPS source is served only
+  (B-BR-EMP-704). Inside the read transaction the GPS source is served only
   when the EMP-GPS-012 authority proves `gps.track.read` over the stored trip
   for the reader's current company proof and membership; without that grant
   the GPS source is `WITHHELD` with no value, quality or coverage, the basis
@@ -8980,8 +8980,8 @@ Evidence.
   is returned, and a failed record returns nothing. An unknown trip or another
   organization's trip is `NOT_FOUND` and records nothing; an invalid proof is
   refused before anything is read.
-- **BUC-EMP-250 — Read a trip's distances.** A trip owner (the future trip
-  panel, EMP-TRIP-006) asks for a finished trip's distances and receives the
+- **BUC-EMP-250 — Read a trip's distances.** A trip owner (a future part of
+  the trip read) asks for a finished trip's distances and receives the
   odometer distance with its two readings, the GPS distance with coverage,
   quality and gaps, the planned distance and the estimate as not informed,
   the basis and the divergence evaluation; a missing value says why and never
@@ -10199,7 +10199,7 @@ operator path; it does not enable anything by itself.
   again and keeps what the member typed. State and flags are always text.
 - **B-BR-EMP-700 — A list shows what the member can open.** The asset list, the
   held readings, trips, fuelings and expenses, the trip, fueling and expense
-  reviews, the open trips, the missions, the reports and the checklist runs
+  reviews, the trips, the open trips, the missions, the reports and the checklist runs
   open for a member whose grant covers one unit, cost centre, team or asset
   (BR-AUTH-004). A record is listed exactly when the same grants open that one
   record: the facts are the same stored ones (B-BR-EMP-236..240) and an empty
@@ -10217,6 +10217,71 @@ operator path; it does not enable anything by itself.
   name, serial number, fleet number or plate, up to 80 characters, together
   with the state and kind filters. Case and accents never matter and
   separators do not matter in an identifier. The search never widens the reach.
+- **B-BR-EMP-703 — Every trip has a list, not only the pending ones.** `POST
+  /v1/orgs/{org_id}/trips/list` (`trip.trip.read`, read, within the member's
+  reach, B-BR-EMP-700) pages the stored trips from the latest start to the
+  oldest, whatever their state. It accepts together an operational state, a
+  review state, a first and a last reporting day, and a part of up to 80
+  characters of the vehicle's name, fleet number or plate or of the name of the
+  person responsible for the trip (compared as in B-BR-EMP-702). A row has the
+  vehicle, the responsible person, the start, the end and how the trip ended
+  (driver finish, manager closure or cancellation), the reporting day and the
+  three states of B-BR-EMP-705. The cursor belongs to the account, the
+  organization, the page size and every filter: with another filter it is
+  malformed. A filter never widens the reach.
+- **B-BR-EMP-704 — One trip is read with its timeline.** `POST
+  /v1/orgs/{org_id}/trips/{trip_id}/read` (`trip.trip.read` over the stored
+  asset, unit, cost centre and teams of the trip, proved before and after the
+  read in the same transaction) returns the trip, the start and final readings in
+  use with the approved corrections, or why one is missing, the usage they give
+  and whether a revision was approved, the review entries, the closure, the
+  handovers and the timeline: start, pause, resume, stop, arrival, departure,
+  note, report, handover, finish, closure or cancellation, each with its declared
+  instant and the instant the server received it. The timeline keeps the first 150 facts and says when there are
+  more. It computes no working time (EDR-028). A trip of another organization
+  is `NOT_FOUND`; one outside the reach is `FORBIDDEN` with no data. An
+  own-records grant opens neither read: the driver's own trips stay on the
+  own-trips routes (B-BR-EMP-398).
+- **B-BR-EMP-705 — Operational, sync and review states are three texts.** The
+  operational state says what happened to the trip. The review state says what
+  the company decided, `DRAFT` while the driver did not submit. The sync state
+  says only what the server has: the trip is received, and `held_records` counts
+  the records of that trip that arrived and still wait for a decision
+  (B-BR-EMP-407). None is derived from another, a received trip is never shown as
+  approved, and a count is not a reason: the held record itself needs
+  `trip.trip.review`.
+- **B-BR-EMP-706 — The trip read never says where.** No answer of these two
+  reads has a coordinate, a stop's place, the text the driver typed in a note, a
+  stop or a pause, or the description of a report: a stop, an arrival and a
+  departure show kind and time only. The reasons of a cancellation, a closure, a
+  handover and a review decision are shown, because they are the recorded ground
+  of a decision about the trip. The recorded track keeps its own permission
+  (B-BR-EMP-435..437).
+- **B-BR-EMP-707 — The costs of a trip keep their own permission.** The fueling
+  and expense review lists accept `trip_id`: only the costs whose accepted
+  operation names that trip and that the reviewer's reach covers. An unknown
+  trip, another organization's trip and a trip without costs are the same empty
+  list. The trip read itself returns no cost and no amount, so
+  a member without `fuel.fueling.review` or `exp.expense.review` learns nothing
+  from it.
+- **B-BR-EMP-708 — Expenses are listed by state.** The expense review list
+  accepts one `state` and then lists only the expenses whose latest entry has it,
+  decided ones included, with the exact paid and company amounts of that entry.
+  The screen names each amount by its state: before approval it is a value under
+  review, never an approved cost, and a list has no sum. `state` and `trip_id`
+  belong to the reviewer's list; on the member's own list they are malformed.
+- **B-BR-EMP-709 — One inbox shows what waits for the member.** The panel has
+  one section with the queues the member may review: trips, fuelings,
+  expenses, maintenance quotes and records held from trips, fuelings, expenses
+  and meters. A quote waits once the workshop chose one, and a held record
+  waits even after its deadline. A queue without permission is not mentioned.
+  Each shows how many records wait, read from the first page of its own list;
+  when there are more, it says "at least" and never shows a total it does not
+  know. A queue that failed says so and is not shown as empty. The inbox
+  decides nothing: it opens the queue's own section, where the record, its
+  revision and the reason are. It says that a record made by the member needs
+  another reviewer (BR-REV-003), and it is emptied when the company, the
+  session or the permissions change.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10262,3 +10327,17 @@ operator path; it does not enable anything by itself.
   plate, and reviews the fuelings recorded in Norte. A truck that moved to Sul
   last week left his fleet list, but the trip it made in Norte before that stays
   in his review queue. Ana, who manages the company, sees both.
+- **BUC-EMP-373 — What happened to a trip.** Ana looks for the trips of "abc-1d23"
+  in November and opens one that João finished. She sees that it is finished,
+  received and approved, that it left at 08:00, stopped at 10:20, went on at
+  10:45 and ended at 12:10, the two readings and the 184 km between them, and the
+  fueling recorded on the way. The stop has no place and no note. One late record
+  of João's phone still waits, and she opens the held records to decide it.
+- **BUC-EMP-374 — A decided expense.** Carla, from finance, lists the approved
+  expenses, finds the toll of R$ 32,50 with R$ 32,50 as the company's share, and
+  reads who returned it first and why. She changes the filter to the ones under
+  review: the same screen calls those amounts values under review.
+- **BUC-EMP-375 — What waits for me.** Bruno supervises Norte. He opens the inbox
+  and sees 3 trips and 1 held trip record of Norte, and a notice that the list is
+  partial. He does not see fuelings or expenses, which he may not review. He opens
+  the trips, approves two, comes back, updates the inbox and sees one left.

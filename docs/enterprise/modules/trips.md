@@ -34,6 +34,16 @@ returned revision. Acceptance advances it once. Later office amendments
 have a separate review and never authorize field resubmission. Keep reviewer
 identities, internal notes and correction evidence out of this projection.
 
+**UC-TRIP-04 — Look at any trip.** A member with `trip.trip.read` lists the
+trips of the reach, whatever their state, with filters by operational state,
+review state, reporting day and a part of the vehicle's or the responsible
+person's identification, and opens one with its timeline, readings, usage,
+handovers, closure and review entries
+(`POST /v1/orgs/{org_id}/trips/list` and `/trips/{trip_id}/read`,
+B-BR-EMP-703..706, BUC-EMP-373). The read shows no place and no text the driver
+typed. Its fuelings and expenses come from their own review lists, with their
+own permission (B-BR-EMP-707). Deciding stays in the review of UC-TRIP-02.
+
 **UC-TRIP-03 — Hand over or close.** A currently permitted supervisor records the handover or justified closure of eligible open work. The panel offers only the people the server would accept as receivers and marks trips open for more than 30 hours. Missing final evidence remains missing and never becomes an invented distance (B-BR-EMP-636, BUC-EMP-347).
 
 ## 6. States and transitions
@@ -61,7 +71,7 @@ A trip from 184 320 000 m to 184 610 000 m records 290 000 m of meter evidence. 
 | ID | Surface | Objective | Actor | Data and actions | Validation |
 |---|---|---|---|---|---|
 | SCR-TRIP-01 | APP | Execute an eligible trip | Scoped driver | Reading, start, typed events, pause and finish | Durable offline state, accessible controls and explicit gaps |
-| SCR-TRIP-02 | PANEL | Inspect and review | Scoped reviewer | Timeline, current revision and linked evidence | No self-approval, stale conflict and five shared states |
+| SCR-TRIP-02 | PANEL | Inspect and review | Member with `trip.trip.read`; the decision needs `trip.trip.review` | List with filters, timeline, readings, linked costs, current revision | No self-approval, stale conflict and five shared states |
 | SCR-TRIP-03 | PANEL | Plan and hand over work | Scoped planner | Missions, assignments and reasons | Current asset scope and permission, history retained |
 
 ### iOS driver lifecycle
