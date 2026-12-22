@@ -1390,12 +1390,9 @@ def vehicle_checks(page, dsn, org, vehicle):
 
 def reach_checks(browser, page, origin, headers, dsn, org, vehicle, member_name, member_key):
     """B-BR-EMP-700 and 701: a supervisor of one unit works in the panel on that part only."""
-    import uuid
-    from datetime import datetime, timedelta, timezone
-
     def post(tail, status=200, **data):
         reply = page.context.request.post(origin + "/v1/orgs/" + org + "/" + tail, headers=headers, data=data)
-        assert reply.status == status, "Reach fixture failed: " + tail
+        assert reply.status == status, "Reach fixture failed: " + tail + " " + reply.text()[:200]
         return reply.json()
 
     with psycopg.connect(dsn) as db:
@@ -1411,8 +1408,7 @@ def reach_checks(browser, page, origin, headers, dsn, org, vehicle, member_name,
          plate="", serial_number="", usage_basis="DISTANCE", unit_id=away, category={"new_label": "Outro"},
          tanks=[{"role": "MAIN", "capacity_milli": "50000", "products": ["DIESEL_S10"]}], expected_consumption=[])
     post("roles/assign", 201, schema_version=1, operation_id=str(uuid.uuid4()), membership_id=member, role="SUPERVISOR", scope="UNIT", target_id=unit,
-         valid_from=(datetime.now(timezone.utc) + timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ"), reason="Supervisão da filial")
-    time.sleep(2)
+         reason="Supervisão da filial")
     context = browser.new_context(ignore_https_errors=True)
     try:
         person, errors = context.new_page(), []
