@@ -83,12 +83,14 @@ func VerifyLinkGraph(dir string, opts LinkGraphOptions) (LinkGraphResult, error)
 		return LinkGraphResult{}, err
 	}
 	exists := map[string]bool{}
-	for _, rel := range files {
+	for _, file := range files {
+		rel := file.path
 		exists[rel] = true
 	}
 	pages := map[string]*graphPage{}
 	languagePages := map[string]portalLanguagePage{}
-	for _, rel := range files {
+	for _, file := range files {
+		rel := file.path
 		if !strings.HasSuffix(rel, "index.html") {
 			continue
 		}

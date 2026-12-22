@@ -185,13 +185,9 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		now = time.Now
 	}
 
-	verified, err := Verify(opts.ArtifactDir, VerifyOptions{SiteURL: opts.SiteURL, OfficialOnly: opts.OfficialOnly, Context: opts.Context})
+	verified, portalManifest, scanned, err := verifyOne(opts.ArtifactDir, VerifyOptions{SiteURL: opts.SiteURL, OfficialOnly: opts.OfficialOnly, Context: opts.Context})
 	if err != nil {
 		return ReleaseState{}, fmt.Errorf("%w: %w", ErrReleaseCandidate, err)
-	}
-	portalManifest, err := readPortalManifest(opts.ArtifactDir)
-	if err != nil {
-		return ReleaseState{}, err
 	}
 	content := verified.ContentSHA256
 	releaseMeta := releaseMetadata(portalManifest)
@@ -296,7 +292,7 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 				return ReleaseState{}, err
 			}
 		}
-		if err := verifyReleaseDir(opts.Context, tmp, opts.SiteURL, content, opts.OfficialOnly); err != nil {
+		if err := verifyPlaced(opts, tmp, content, scanned); err != nil {
 			return ReleaseState{}, fmt.Errorf("portal release: copied artifact verification: %w", err)
 		}
 		if err := os.Rename(tmp, releasePath); err != nil {
@@ -835,6 +831,40 @@ func verifyReleaseDir(ctx context.Context, path, siteURL, expected string, offic
 	return nil
 }
 
+// verifyPlaced proves that dir holds the artifact that was just scanned. Hard
+// links are the same files, so a stat shows whether anybody wrote to them
+// since. Reading them again would check the same bytes twice, and that took a
+// third of a national refresh. If any file is a copy, everything is read.
+func verifyPlaced(opts PromoteOptions, dir, content string, scanned []artifactFile) error {
+	placed, err := walkArtifact(opts.Context, dir)
+	if err != nil {
+		return err
+	}
+	if len(placed) != len(scanned) {
+		return fmt.Errorf("portal release: %d files placed, %d scanned", len(placed), len(scanned))
+	}
+	for i, file := range placed {
+		if file.path != scanned[i].path {
+			return fmt.Errorf("portal release: unexpected file %s", file.path)
+		}
+		if file.inode == (fileInode{}) || file.inode != scanned[i].inode {
+			return verifyReleaseDir(opts.Context, dir, opts.SiteURL, content, opts.OfficialOnly)
+		}
+		if file != scanned[i] {
+			return fmt.Errorf("portal release: %s changed after its scan", file.path)
+		}
+	}
+	// The manifest was read before the scan took its state of the files.
+	manifest, err := readPortalManifest(dir)
+	if err != nil {
+		return err
+	}
+	if digest, err := manifestContentDigest(manifest); err != nil || digest != content {
+		return fmt.Errorf("portal release: content hash mismatch")
+	}
+	return nil
+}
+
 func releasePath(root, content string) string {
 	name := releaseName(content)
 	return filepath.Join(root, ReleaseDir, name)
@@ -886,7 +916,7 @@ var linkFile = os.Link
 
 // copyFile places one verified artifact file into a release. On the same
 // filesystem it hardlinks (the generator never rewrites a file in place,
-// and the placed release is verified afterwards); otherwise it copies.
+// and verifyPlaced checks the result); otherwise it copies.
 // Durability comes from one syncFilesystem after the whole tree on Linux,
 // or a per-file fsync elsewhere.
 func copyFile(src, dst string) error {

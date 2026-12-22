@@ -2,7 +2,6 @@ package portalgen
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -63,14 +62,7 @@ func legacyBacklog(t *testing.T) (root, a, b, c string) {
 	stale, _ := findRelease(before, a)
 	// Real stale releases own their files: the refresh job deletes the
 	// candidate after promotion. Copy, so nothing else links them.
-	saved := filepath.Join(t.TempDir(), "stale")
-	link := linkFile
-	linkFile = func(string, string) error { return errors.New("copy instead") }
-	err := copyArtifact(context.Background(), releasePath(root, a), saved)
-	linkFile = link
-	if err != nil {
-		t.Fatal(err)
-	}
+	saved := privateCopy(t, releasePath(root, a))
 	c = promoteFixture(t, releaseCandidate(t, "Posto Legado C"), root).Current
 	if err := os.Rename(saved, releasePath(root, a)); err != nil {
 		t.Fatal(err)

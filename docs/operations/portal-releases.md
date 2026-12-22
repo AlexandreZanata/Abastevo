@@ -39,6 +39,11 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
   that finds a record with its own inputs skips the generation and promotes
   that candidate. The promotion verifies every file as usual; a damaged
   candidate is deleted and built again in the same run.
+- The promotion reads each candidate file once and checks its hash, privacy
+  rules, links and size budgets on those same bytes. The release is then placed
+  by hard links, so the second check only compares the inode, size and
+  modification time of every file, and the hash of the manifest. If any file
+  had to be copied, everything is read again.
 - A run deletes every other folder that the generator left in `candidates/`
   after it wrote its receipt, so do not keep anything there under a `portal-`
   name.

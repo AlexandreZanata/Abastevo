@@ -101,7 +101,11 @@ func TestPromoteStoppedAnywhereLeavesAConsistentRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	stoppedBefore, stoppedAfter := 0, 0
+	stops := []int{probe.checks - 2, probe.checks - 1} // The cleanup comes last.
 	for left := 0; left < probe.checks; left += probe.checks / 13 {
+		stops = append(stops, left)
+	}
+	for _, left := range stops {
 		root := prepare()
 		state, err := Promote(options(root, &stopAfter{left: left}))
 		got := currentFixture(t, root).ContentSHA256
