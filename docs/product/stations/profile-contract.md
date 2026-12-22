@@ -73,11 +73,12 @@ Items marked `[OPEN]` are explicitly unresolved and block their owning task — 
 
 ## Explicitly open (blocking, not defaulted)
 
-- `[OPEN/P31-T01]` permitted signature verifier (maintained tool vs
-  contracted adapter vs documented manual process) after access/
-  license/security verification; gov.br signing-API eligibility for
-  this private app; VALIDAR automation suitability (public interface
-  is not assumed to be an app API).
+- `[OPEN/P31-T01]` automatic signature verifier (maintained tool or
+  contracted adapter) after access/license/security verification; gov.br
+  signing-API eligibility for this private app; VALIDAR automation
+  suitability (public interface is not assumed to be an app API). Until then
+  a person verifies and decides in the [backoffice](../backoffice.md)
+  (BO-30..BO-38).
 - `[OPEN/P31-T02]` Receita/QSA access path and corporate-act
   retrieval procedure; joint-signature and matrix/filial rules
   source; ANP Consulta Posto Web automation rights.

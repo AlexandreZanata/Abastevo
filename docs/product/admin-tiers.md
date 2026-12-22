@@ -6,7 +6,7 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
 
 | Term | Meaning |
 |---|---|
-| Admin | The project owner holding the single administrative key. Not an app account. |
+| Admin | The project owner holding the single administrative key. Not an app account. Employees with their own keys and limited permissions follow the [backoffice rules](backoffice.md). |
 | Admin key | `abv_admin_` + 43 base64url chars (32 random bytes). Lives only in the owner's password manager. |
 | Admin session | Opaque server session obtained by presenting the key once. |
 | Tier | Named bundle of capabilities from the frozen catalog (§3). |

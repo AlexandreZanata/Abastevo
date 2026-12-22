@@ -21,11 +21,17 @@ import {
   type GrantView,
   type SnapshotContributor,
   type StaffAssignment,
+  type Whoami,
 } from './api.js';
 import { USAGE_PATH, UsageView } from './usage.js';
 import { STATIONS_PATH, StationLookup } from './stations.js';
 import { PILOTS_PATH, PilotsView } from './pilots.js';
-import { SupportDesk, SupportFormatError, type SupportState } from './support.js';
+import { MODERATION_PATH, ModerationView } from './moderation.js';
+import { ClaimsView } from './claims.js';
+import { TEAM_PATH, TeamView } from './team.js';
+import { OVERVIEW_PATH, OverviewView } from './overview.js';
+import { SUPPORT_PATH, SupportView } from './supportview.js';
+import { clear as clearChildren, node as el } from './dom.js';
 import {
   defaultEndDate,
   endDateError,
@@ -49,7 +55,6 @@ const ACCOUNTS_PATH = '/admin/accounts/';
 const CONTRIBUTORS_PATH = '/admin/contributors/';
 const FORUM_PATH = '/admin/forum/';
 const AUDIT_PATH = '/admin/audit/';
-const SUPPORT_PATH = '/admin/support/';
 let selectedForumPost: ForumPostDetail | null = null;
 let forumCursor = '';
 let forumCommentsCursor = '';
@@ -65,34 +70,57 @@ const api = new AdminApi(sameOriginFetch, () => {
   goLogin();
 });
 
-const support = new SupportDesk(api, renderSupport, () => crypto.randomUUID());
+const supportView = new SupportView(api);
 const usageView = new UsageView(api);
 const stationLookup = new StationLookup(api);
 const pilotsView = new PilotsView(api, () => crypto.randomUUID());
+const moderationView = new ModerationView(api);
+const claimsView = new ClaimsView(api, allows);
+const teamView = new TeamView(api);
+const overviewView = new OverviewView(api, navigate);
+
+// What the session may open. The server decides; the panel only hides what
+// would be refused. "owner" is not a permission of any role.
+let access: { owner: boolean; permissions: string[] } = { owner: false, permissions: [] };
+const ROUTE_NEEDS: Record<string, string> = {
+  [ACCOUNTS_PATH]: 'accounts.read',
+  [CONTRIBUTORS_PATH]: 'contributors.read',
+  [FORUM_PATH]: 'forum.read',
+  [MODERATION_PATH]: 'moderation.read',
+  [PILOTS_PATH]: 'companies.read',
+  [SUPPORT_PATH]: 'companies.support',
+  [AUDIT_PATH]: 'audit.read',
+  [USAGE_PATH]: 'usage.read',
+  [TEAM_PATH]: 'owner',
+};
+const SECTION_NEEDS: Record<string, string> = {
+  'grant-section': 'accounts.benefits',
+  'roles-section': 'accounts.badges',
+  'link-section': 'contributors.manage',
+  'visibility-section': 'contributors.manage',
+  'forum-create-section': 'forum.publish',
+  'forum-comments-card': 'forum.comments',
+  'claims-section': 'claims.read',
+  'representations-section': 'claims.read',
+};
+
+function allows(permission: string | undefined): boolean {
+  return permission === undefined || access.owner || access.permissions.includes(permission);
+}
+
 const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
-  [STATIONS_PATH]: ['view-stations'],
+  [OVERVIEW_PATH]: ['view-overview', () => void overviewView.load()],
+  [MODERATION_PATH]: ['view-moderation', () => moderationView.load()],
+  [TEAM_PATH]: ['view-team', () => void teamView.load()],
+  [STATIONS_PATH]: ['view-stations', () => claimsView.load()],
   [SUPPORT_PATH]: ['view-support'],
   [USAGE_PATH]: ['view-usage', () => void usageView.load()],
   [PILOTS_PATH]: ['view-pilots', () => void pilotsView.load()],
 };
 
-function el<T extends HTMLElement>(id: string): T {
-  const node = document.getElementById(id);
-  if (node === null) {
-    throw new Error(`missing element #${id}`);
-  }
-  return node as T;
-}
-
 function setAlert(id: string, message: string): void {
   const node = el<HTMLParagraphElement>(id);
   node.textContent = message;
-}
-
-function clearChildren(node: HTMLElement): void {
-  while (node.firstChild !== null) {
-    node.removeChild(node.firstChild);
-  }
 }
 
 function text(tag: string, content: string): HTMLElement {
@@ -119,12 +147,10 @@ function navigate(path: string): void {
 
 function goLogin(): void {
   api.clearSession();
+  access = { owner: false, permissions: [] };
   navigate(LOGIN_PATH);
 }
 
-function goAccounts(): void {
-  navigate(ACCOUNTS_PATH);
-}
 
 function wireNav(): void {
   const nav = el<HTMLElement>('main-nav');
@@ -134,12 +160,12 @@ function wireNav(): void {
       return;
     }
     event.preventDefault();
-    navigate(anchor.getAttribute('data-route') ?? ACCOUNTS_PATH);
+    navigate(anchor.getAttribute('data-route') ?? OVERVIEW_PATH);
   });
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-team']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -161,8 +187,13 @@ function showAuthed(viewId: string): void {
   const nav = el<HTMLElement>('main-nav');
   nav.hidden = false;
   const path = window.location.pathname;
-  for (const link of nav.querySelectorAll('a[data-route]')) {
-    link.setAttribute('aria-current', link.getAttribute('data-route') === path ? 'page' : 'false');
+  for (const link of nav.querySelectorAll<HTMLElement>('a[data-route]')) {
+    const target = link.getAttribute('data-route') ?? '';
+    link.setAttribute('aria-current', target === path ? 'page' : 'false');
+    link.hidden = !allows(ROUTE_NEEDS[target]);
+  }
+  for (const [id, permission] of Object.entries(SECTION_NEEDS)) {
+    el<HTMLElement>(id).hidden = !allows(permission);
   }
   el<HTMLElement>('session-info').hidden = false;
   el<HTMLButtonElement>('logout-button').hidden = false;
@@ -172,10 +203,12 @@ function route(): void {
   // The CSRF token never survives a full load, so the authed views are only
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
-  const path = window.location.pathname;
   stationLookup.leave();
-  leaveSupport();
-  pilotsView.leave();
+  for (const view of [supportView, pilotsView, moderationView, claimsView, teamView, overviewView]) view.leave();
+  if (api.hasSession() && !allows(ROUTE_NEEDS[window.location.pathname])) {
+    window.history.replaceState({}, '', OVERVIEW_PATH);
+  }
+  const path = window.location.pathname;
   const simple = api.hasSession() ? SIMPLE_VIEWS[path] : undefined;
   if (simple !== undefined) {
     showAuthed(simple[0]);
@@ -208,51 +241,6 @@ function route(): void {
   showLogin();
 }
 
-// Company data never outlives the view: every route change clears it.
-function leaveSupport(): void {
-  el<HTMLInputElement>('support-company').value = '';
-  support.clear();
-}
-
-const SUPPORT_NOTICES: Record<SupportState['notice'], string> = {
-  '': '',
-  REQUESTED: 'Pedido registrado. Informe a referência à empresa e consulte depois que ela autorizar.',
-  READ: 'Consulta registrada na auditoria da empresa.',
-  EXPIRED: 'O prazo autorizado terminou. As quantidades foram removidas.',
-};
-
-function renderSupport(state: SupportState): void {
-  const { counts } = state;
-  el<HTMLElement>('support-current').hidden = state.requestId === '';
-  el<HTMLElement>('support-reference').textContent = state.requestId;
-  el<HTMLElement>('support-scope').textContent = state.orgId;
-  el<HTMLButtonElement>('support-read').disabled = state.busy;
-  el<HTMLElement>('support-result').hidden = counts === null;
-  el<HTMLElement>('support-total').textContent = counts === null ? '' : String(counts.total);
-  el<HTMLElement>('support-linked').textContent = counts === null ? '' : String(counts.linked);
-  el<HTMLElement>('support-unmatched').textContent = counts === null ? '' : String(counts.unmatched);
-  el<HTMLElement>('support-expiry').textContent = counts === null ? '' : formatDateTime(counts.expiresAt);
-  el<HTMLElement>('support-status').textContent = state.busy ? 'Aguardando o servidor…' : SUPPORT_NOTICES[state.notice];
-  setAlert('support-error', state.error === null || isUnauthorized(state.error) ? ''
-    : state.error instanceof SupportFormatError ? 'Resposta inesperada. Nenhum dado foi exibido.'
-    : errorMessage(state.error));
-}
-
-function wireSupport(): void {
-  el<HTMLFormElement>('support-request').addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!api.hasSession() || window.location.pathname !== SUPPORT_PATH) return;
-    const orgId = el<HTMLInputElement>('support-company').value.trim().toLowerCase();
-    if (!isUuid(orgId)) {
-      setAlert('support-error', 'Informe o código da empresa, no formato exibido no painel dela.');
-      return;
-    }
-    void support.request(orgId);
-  });
-  el<HTMLButtonElement>('support-read').addEventListener('click', () => { void support.read(); });
-  el<HTMLButtonElement>('support-end').addEventListener('click', leaveSupport);
-}
-
 async function refreshContributors(): Promise<void> {
   const stateSelect = el<HTMLSelectElement>('claims-state');
   claimsState = isClaimState(stateSelect.value) ? stateSelect.value : '';
@@ -261,8 +249,8 @@ async function refreshContributors(): Promise<void> {
   await loadClaims(false);
 }
 
-function renderHeader(fingerprint: string, expiresAt: string): void {
-  el<HTMLElement>('session-fingerprint').textContent = fingerprint;
+function renderHeader({ fingerprint, expiresAt, name }: Whoami): void {
+  el<HTMLElement>('session-fingerprint').textContent = name === '' ? fingerprint : name;
   const expiry = el<HTMLTimeElement>('session-expiry');
   expiry.dateTime = expiresAt;
   expiry.textContent = formatDateTime(expiresAt);
@@ -419,12 +407,43 @@ function wireLogin(): void {
       }
       try {
         const session = await api.whoami();
-        renderHeader(session.fingerprint, session.expiresAt);
+        access = { owner: session.owner, permissions: session.permissions };
+        renderHeader(session);
       } catch {
         return;
       }
-      goAccounts();
+      navigate(OVERVIEW_PATH);
     })();
+  });
+  wireInvitation(keyInput);
+}
+
+// An employee exchanges the invitation for a personal key, shown only here.
+function wireInvitation(keyInput: HTMLInputElement): void {
+  const invitation = el<HTMLInputElement>('invitation');
+  const result = el<HTMLElement>('invitation-result');
+  const key = el<HTMLInputElement>('personal-key');
+  el<HTMLFormElement>('invitation-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    setAlert('invitation-error', '');
+    void (async () => {
+      try {
+        const accepted = await api.acceptInvitation(invitation.value.trim());
+        key.value = accepted.key;
+        el<HTMLElement>('personal-key-name').textContent = accepted.name;
+        result.hidden = false;
+      } catch (error) {
+        setAlert('invitation-error', error instanceof ApiError && error.status === 401 ? 'Convite inválido, usado ou vencido. Peça um novo ao dono.' : errorMessage(error));
+      } finally {
+        invitation.value = '';
+      }
+    })();
+  });
+  el<HTMLButtonElement>('personal-key-use').addEventListener('click', () => {
+    keyInput.value = key.value;
+    key.value = '';
+    result.hidden = true;
+    keyInput.focus();
   });
 }
 
@@ -522,7 +541,6 @@ function boot(): void {
   wireContributors();
   wireRoles();
   wireAudit();
-  wireSupport();
   wireForum();
   window.addEventListener('popstate', route);
   route();
@@ -926,7 +944,7 @@ function wireRoles(): void {
 function renderAuditRow(event: AuditEvent): HTMLLIElement {
   const row = document.createElement('li');
   row.appendChild(text('strong', event.action));
-  row.appendChild(text('span', ` · alvo ${event.target_id} · em ${formatDateTime(event.at)} · ${event.reason}`));
+  row.appendChild(text('span', ` · ${event.member_name ?? 'dono'} · alvo ${event.target_id} · em ${formatDateTime(event.at)} · ${event.reason}`));
   return row;
 }
 

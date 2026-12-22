@@ -1,0 +1,197 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { compileApp, jsonResponse, settle } from './support/fake-dom.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const id = (n) => `7b0e2a54-0000-4000-8000-00000000040${n}`;
+let app;
+before(() => { app = compileApp(root); });
+after(() => app.cleanup());
+
+// Logs in and opens one route. The handler answers every call of the view.
+async function open(path, handler, { who = { owner: true, member_name: '', permissions: [] }, background = [] } = {}) {
+  const page = await app.mount({
+    background: ['/v1/admin/overview', ...background],
+    fetchHandler(input, init) {
+      if (input === '/v1/admin/session') {
+        return jsonResponse(200, init.method === 'POST'
+          ? { csrf_token: 'fixture-session', expires_at: '2026-12-22T20:00:00Z' }
+          : { key_fingerprint: 'fixture', expires_at: '2026-12-22T20:00:00Z', ...who });
+      }
+      return handler(input, init);
+    },
+  });
+  page.byId('admin-key').value = 'fixture-login';
+  page.byId('login-form').dispatch('submit');
+  await settle();
+  page.window.popTo(path);
+  await settle();
+  return page;
+}
+const buttons = (node) => node.querySelectorAll('button');
+const press = (node, text) => {
+  const found = buttons(node).find((b) => b.textContent.startsWith(text));
+  assert.ok(found, `no button "${text}" in ${buttons(node).map((b) => b.textContent).join(' | ')}`);
+  found.click();
+  return settle();
+};
+const typeReason = (node, text) => { node.querySelectorAll('textarea').concat(node.querySelectorAll('input[type="text"]')).at(-1).value = text; };
+
+// BO-01, BO-04: the panel offers only what the roles open.
+test('an employee sees the own name and lands on the first screen when a route is not allowed', async () => {
+  const page = await open('/admin/audit/', () => jsonResponse(500, {}), { who: { owner: false, member_name: 'Ana Revisora', permissions: ['claims.read'] }, background: ['/v1/admin/station-claims', '/v1/admin/station-representations'] });
+  assert.equal(page.byId('session-fingerprint').textContent, 'Ana Revisora');
+  assert.equal(page.window.location.pathname, '/admin/overview/');
+  assert.equal(page.byId('view-audit').hidden, true);
+  page.window.popTo('/admin/stations/');
+  await settle();
+  assert.equal(page.byId('claims-section').hidden, false);
+  page.window.popTo('/admin/team/');
+  await settle();
+  assert.equal(page.byId('view-team').hidden, true);
+});
+
+test('without the permission the station requests are neither shown nor asked for', async () => {
+  const page = await open('/admin/stations/', () => assert.fail('no request expected'), { who: { owner: false, member_name: 'Beto', permissions: ['forum.read'] } });
+  assert.equal(page.byId('claims-section').hidden, true);
+  assert.equal(page.byId('representations-section').hidden, true);
+  assert.equal(page.byId('view-stations').hidden, false);
+});
+
+// BUC-BO-02: the key appears once and leaves the page when it is used.
+test('an invitation becomes a personal key that fills the login', async () => {
+  const sent = [];
+  const page = await app.mount({ fetchHandler(input, init) {
+    sent.push([input, JSON.parse(init.body)]);
+    return sent.length === 1 ? jsonResponse(401, { error: { code: 'admin.denied' } }) : jsonResponse(201, { name: 'Ana', key: 'abv_staff_fixture' });
+  } });
+  page.byId('invitation').value = ' abv_invite_fixture ';
+  page.byId('invitation-form').dispatch('submit');
+  await settle();
+  assert.match(page.byId('invitation-error').textContent, /Convite inválido/);
+  assert.equal(page.byId('invitation').value, '');
+  page.byId('invitation').value = 'abv_invite_fixture';
+  page.byId('invitation-form').dispatch('submit');
+  await settle();
+  assert.deepEqual(sent[1], ['/v1/admin/team/accept', { invitation: 'abv_invite_fixture' }]);
+  assert.equal(page.byId('personal-key').value, 'abv_staff_fixture');
+  page.byId('admin-key').focus = () => {};
+  page.byId('personal-key-use').click();
+  assert.equal(page.byId('admin-key').value, 'abv_staff_fixture');
+  assert.equal(page.byId('personal-key').value, '');
+  assert.equal(page.byId('invitation-result').hidden, true);
+});
+
+const report = { id: id(1), target_type: 'FORUM_COMMENT', target_id: id(2), status: 'OPEN', priority: 'P1', reason: 'HARASSMENT', detail: '', opened_at: '2026-12-20T12:00:00Z' };
+
+test('moderation shows the content as text, and a lost answer repeats the same decision', async () => {
+  const sent = [];
+  let decided = false;
+  const page = await open('/admin/moderation/', (input, init) => {
+    if (init.method === 'POST') {
+      sent.push([input, JSON.parse(init.body), init.headers['Idempotency-Key']]);
+      if (sent.length === 1) throw new TypeError('network');
+      decided = true;
+      return jsonResponse(200, { id: report.id, status: 'RESOLVED' });
+    }
+    if (input.startsWith('/v1/admin/moderation/cases?')) {
+      return jsonResponse(200, decided ? { items: [], counts: [], next_cursor: '' } : { items: [report], counts: [{ target_type: 'FORUM_COMMENT', open: 1 }], next_cursor: '' });
+    }
+    assert.equal(input, `/v1/admin/moderation/cases/${report.id}`);
+    return jsonResponse(200, { case: report, history: [], allowed: ['REVIEW', 'INVALIDATE'], content: { state: 'PUBLIC', author: 'motorista', title: '', body: '<img src=x>', created_at: null, station: null, facts: { post_id: 'x' } } });
+  });
+  assert.match(page.byId('moderation-type').textContent, /Comentário do fórum \(1\)/);
+  await press(page.byId('moderation-list'), 'Comentário do fórum');
+  const detail = page.byId('moderation-case');
+  assert.match(detail.textContent, /Ofensa ou assédio.*<img src=x>/s);
+  assert.doesNotMatch(detail.textContent, /post_id/);
+  await press(detail, 'Retirar conteúdo');
+  assert.equal(sent.length, 0);
+  assert.match(page.byId('moderation-detail-error').textContent, /10 a 200/);
+  typeReason(detail, 'Ofensa clara a outra pessoa');
+  await press(detail, 'Retirar conteúdo');
+  assert.match(page.byId('moderation-detail-error').textContent, /Falha de rede/);
+  await press(detail, 'Retirar conteúdo');
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[0], sent[1]);
+  assert.deepEqual(sent[0].slice(0, 2), [`/v1/admin/moderation/cases/${report.id}/decide`, { action: 'INVALIDATE', reason: 'Ofensa clara a outra pessoa' }]);
+  assert.equal(page.byId('moderation-detail').hidden, true);
+  assert.equal(page.byId('moderation-status').textContent, 'Conteúdo retirado. Nenhuma denúncia aguardando.');
+});
+
+const station = { id: id(3), name: 'Posto Modelo', uf: 'MT' };
+const request = { id: id(4), station, cnpj: '11222333000181', role: 'administrator', state: 'in_review', documents: 1, documents_until: '2026-12-23T12:00:00Z', competing: true, created_at: '2026-12-22T12:00:00Z', updated_at: '2026-12-22T12:00:00Z' };
+const requestDetail = {
+  claim: { id: id(4), station, address: { street: 'Rua A', number: '10' }, role: 'administrator', scopes: ['profile.edit'], state: 'in_review', requested_cnpj: '11222333000181', registered_cnpj: '11222333000181', created_at: request.created_at },
+  requester: { account_id: id(5), alias: 'dono-do-posto', status: 'active', since: '2026-01-01T00:00:00Z' },
+  documents: [{ id: id(6), kind: 'scan', state: 'AVAILABLE', bytes: 1_048_576, created_at: request.created_at, expires_at: request.documents_until }, { id: id(7), kind: 'mandate', state: 'EXPIRED', bytes: 5, created_at: request.created_at, expires_at: request.created_at }],
+  history: [], competing: [], representations: [], allowed: ['approved', 'needs_information', 'denied'],
+};
+
+test('a station request opens its document and is approved only with the three checks', async () => {
+  const sent = [];
+  const page = await open('/admin/stations/', (input, init) => {
+    if (init.method !== 'POST') return jsonResponse(200, input.startsWith('/v1/admin/station-claims?') ? { items: [request], next_cursor: '' } : requestDetail);
+    sent.push([input, JSON.parse(init.body)]);
+    return input.includes('/documents/') ? new Response('%PDF-1.7', { status: 200, headers: { 'Content-Type': 'application/pdf' } }) : jsonResponse(200, { id: id(4), state: 'approved', representation_id: id(8) });
+  }, { background: ['/v1/admin/station-representations'] });
+  assert.match(page.byId('claims-queue-list').textContent, /há outro pedido para este posto/);
+  await press(page.byId('claims-queue-list'), 'Posto Modelo');
+  const detail = page.byId('claims-case');
+  assert.match(detail.textContent, /Rua A, 10/);
+  assert.match(detail.textContent, /11\.222\.333\/0001-81/);
+  assert.equal(buttons(detail).filter((b) => b.textContent.startsWith('Abrir')).length, 1, 'a deleted document has no button');
+  const created = [];
+  const revoked = [];
+  URL.createObjectURL = (blob) => { created.push(blob.size); return 'blob:fixture'; };
+  URL.revokeObjectURL = (address) => revoked.push(address);
+  await press(detail, 'Abrir');
+  assert.deepEqual(created, [8]);
+  assert.equal(sent[0][0], `/v1/admin/station-claims/${id(4)}/documents/${id(6)}`);
+  assert.equal(detail.querySelector('a').getAttribute('rel'), 'noopener');
+  typeReason(detail, 'Conferido com o contrato social');
+  await press(detail, 'Aprovar');
+  assert.equal(sent.length, 1);
+  assert.match(page.byId('claims-detail-error').textContent, /três conferências/);
+  for (const box of detail.querySelectorAll('input[type="checkbox"]')) box.checked = true;
+  await press(detail, 'Aprovar');
+  assert.deepEqual(sent[1], [`/v1/admin/station-claims/${id(4)}/decide`, { decision: 'approved', checks: { identity: true, authority: true, registry: true }, reason: 'Conferido com o contrato social' }]);
+  assert.deepEqual(revoked, ['blob:fixture'], 'the document leaves the page with the request');
+  assert.equal(page.byId('claims-case').children.length, 0);
+});
+
+test('the owner creates a role and an invitation that is shown once', async () => {
+  const sent = [];
+  const role = { id: id(1), name: 'Moderação', permissions: ['moderation.read'], revision: 3, people: 1, updated_at: '2026-12-22T12:00:00Z' };
+  const team = { permissions: ['moderation.read', 'moderation.decide'], roles: [role], members: [{ id: id(2), name: 'Ana', state: 'ACTIVE', role_ids: [role.id], revision: 2, invite_expires_at: null, access_until: null, created_at: '', activated_at: null, last_login_at: null }] };
+  const page = await open('/admin/team/', (input, init) => {
+    if (init.method !== 'POST') return jsonResponse(200, team);
+    sent.push([input, JSON.parse(init.body)]);
+    return input.endsWith('/members') ? jsonResponse(201, { member_id: id(3), expires_at: '2026-12-25T12:00:00Z', invitation: 'abv_invite_once' }) : jsonResponse(200, { id: role.id, revision: 4 });
+  });
+  await press(page.byId('team-roles'), 'Editar');
+  const form = page.byId('team-form');
+  const [read, decide] = form.querySelectorAll('input[type="checkbox"]');
+  assert.deepEqual([read.checked, decide.checked], [true, false]);
+  decide.checked = true;
+  form.querySelectorAll('input').at(-1).value = 'Passa a decidir casos';
+  await press(form, 'Salvar cargo');
+  assert.deepEqual(sent[0], [`/v1/admin/team/roles/${role.id}/edit`, { name: 'Moderação', permissions: ['moderation.read', 'moderation.decide'], reason: 'Passa a decidir casos', revision: 3 }]);
+
+  await press(page.byId('team-actions'), 'Convidar pessoa');
+  await press(form, 'Criar convite');
+  assert.match(page.byId('team-form-error').textContent, /10 a 500/);
+  const inputs = form.querySelectorAll('input');
+  inputs[0].value = 'Beto';
+  form.querySelectorAll('input[type="checkbox"]')[0].checked = true;
+  inputs.at(-1).value = 'Novo moderador da equipe';
+  await press(form, 'Criar convite');
+  assert.deepEqual(sent[1], ['/v1/admin/team/members', { name: 'Beto', role_ids: [role.id], account_id: '', access_until: null, reason: 'Novo moderador da equipe' }]);
+  assert.equal(page.byId('team-invitation').value, 'abv_invite_once');
+  assert.equal(page.byId('team-invited').hidden, false);
+  page.window.popTo('/admin/overview/');
+  await settle();
+  assert.equal(page.byId('team-invitation').value, '');
+  assert.equal(page.byId('team-invited').hidden, true);
+});

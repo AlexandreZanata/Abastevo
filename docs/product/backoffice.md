@@ -43,7 +43,8 @@ permissions, so nobody can raise their own access or someone else's.
   and says nothing about the target.
 - **BO-05** The owner invites a person by name. The answer shows a single-use
   invitation (`abv_invite_` + 43 base64url characters, 32 random bytes) once.
-  It expires after 72 hours; a new invitation cancels the earlier one.
+  It expires after 72 hours; a new invitation cancels the earlier one. A retry
+  of the same command answers without the value.
 - **BO-06** The person exchanges the invitation for a personal key
   (`abv_staff_` + 43 characters) shown once to them only. The owner never sees
   it, so an audited action belongs to that person. The server stores SHA-256 of
@@ -65,7 +66,8 @@ permissions, so nobody can raise their own access or someone else's.
 
 - **BO-20** The queue lists open cases, highest priority and oldest first, by
   type. The detail adds the reported content that is already public or was
-  public, its state and the earlier decisions. It never shows who reported.
+  public, its state and the earlier decisions. It never shows who reported. A
+  quality report is itself the case, so its private text is shown.
 - **BO-21** Decisions are the operator actions of
   [the runbook](../operations/moderation-feedback.md) and run the same code:
   audit, visibility and jobs commit together. `BLOCK` needs `moderation.block`.
@@ -76,8 +78,9 @@ permissions, so nobody can raise their own access or someone else's.
 ### Station requests
 
 - **BO-30** The queue lists open requests to represent a station, oldest first,
-  with station, registered CNPJ, role, state and number of documents. Two open
-  requests for one station are marked as competing.
+  with station, registered CNPJ, role, state, number of documents and the hour
+  the last one expires. Two open requests for one station are marked as
+  competing.
 - **BO-31** Documents need `claims.documents`. Each opening is audited before
   the first byte is sent. The answer is `application/pdf`, `no-store`,
   sandboxed and never a storage address. An expired document answers `404`.
@@ -85,7 +88,9 @@ permissions, so nobody can raise their own access or someone else's.
   shown; a difference is `503`.
 - **BO-33** Approval states what was checked (identity, authority and CNPJ),
   needs a document that is still available, an active account and the same
-  registered CNPJ as when the request was made. It creates one narrow grant.
+  registered CNPJ as when the request was made. The registered CNPJ is the
+  active one of the official station registry. It creates one narrow grant,
+  records the company as the station's operator and shows the public badge.
 - **BO-34** Denial and requests for more information need a reason that the
   person who asked will read. Internal notes stay in the audit.
 - **BO-35** Nobody decides a request of the app account linked to them.
@@ -94,7 +99,12 @@ permissions, so nobody can raise their own access or someone else's.
   final.
 - **BO-37** Receiving requests from the public stays behind
   `ANPFUEL_STATION_CLAIMS_ENABLED` (default off), because it starts the
-  collection of personal documents.
+  collection of personal documents. It needs private storage, a device
+  signature over the whole body and a session of the same account. Editing the
+  profile, official replies, prices and agreements stay closed either way.
+- **BO-38** Deleting an account ends its open requests and representations and
+  makes its documents due at once. The daily retention job deletes the bytes
+  first and then marks the record, so a failed deletion is tried again.
 
 ## 3. Use cases
 
