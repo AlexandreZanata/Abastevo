@@ -213,14 +213,6 @@ func run() error {
 		}
 		return evidencestorage.Put(ctx, httpClient, pre.URL, contentType, body)
 	}
-	enqueueImport := func(ctx context.Context, payload officialjobs.ImportPayload, dedupe string) error {
-		encoded, err := json.Marshal(payload)
-		if err != nil {
-			return err
-		}
-		_, err = jobs.Enqueue(ctx, raw, "anp-import", encoded, dedupe, 3, time.Time{})
-		return err
-	}
 	enqueueEnterpriseExport := func(ctx context.Context, payload enterprisejobs.BuildPayload, dedupe string) (jobs.EnqueueResult, error) {
 		encoded, err := json.Marshal(payload)
 		if err != nil {
@@ -649,12 +641,12 @@ func run() error {
 		"anp-discovery": officialjobs.Discovery{
 			Fetch:       &fetcher,
 			ListingBase: source.ANPFilesBase,
-			Enqueue:     enqueueImport,
+			Enqueue:     enqueueOfficialImport(raw),
 			// ANP has published as late as the Tuesday after a survey week;
 			// a week still missing on Wednesday means its files moved.
 			MissingWeekGrace: 3 * 24 * time.Hour,
 		},
-		"anp-import":                         officialImport,
+		"anp-import":                         spaced(officialImport, officialImportWaits),
 		forumjobs.ForumBulletinGenerateKind:  forumjobs.BulletinGenerate{Generator: bulletinGenerator},
 		forumjobs.ForumModerationAppliedKind: forumjobs.ModerationApplied{Reports: forumStore},
 		"geocode-station": directoryjobs.Geocode{
@@ -850,7 +842,7 @@ func run() error {
 				}, observationID, commandRef)
 			},
 		},
-		"verify-evidence": evidencejobs.Verify{
+		"verify-evidence": spaced(evidencejobs.Verify{
 			Store: evidenceStore,
 			NewID: jobs.NewUUIDv4,
 			Verify: func(ctx context.Context, sess evidencedomain.Session) (evidenceapp.Outcome, error) {
@@ -867,7 +859,7 @@ func run() error {
 					Upload:   uploadFinal,
 				}, sess)
 			},
-		},
+		}, verifyEvidenceWaits),
 		// Price recomputation (P06-T05): trigger observations resolve
 		// their key, eligible votes assemble through ports, Compute
 		// decides, and the versioned projection persists under the
