@@ -187,7 +187,7 @@ unit fails), every 4 hours while it keeps firing, and once when it resolves.
 | `offsite_stale` | warning | `.offsite-pulled` in that directory exists and is older than 72 h (the [off-host pull](../../../docs/operations/backup.md#off-host-copy) stopped) |
 | `release_rejected` | critical | the newest release was refused and the older one keeps running (`checked.json` against `current.json`); names the stage |
 | `deploy_hold` | critical | an incomplete rollback holds every release |
-| `pod_unhealthy` | critical | a service container died with an error in the last 12 min, cannot start (`CrashLoopBackOff`, image or config errors), or its pod is not ready for 5 min; Job pods are left out |
+| `pod_unhealthy` | critical | a service container ended in the last 12 min (a kill by the liveness probe ends with code 0), cannot start (`CrashLoopBackOff`, image or config errors), or its pod is not ready for 5 min; Job pods are left out |
 | `api_errors` | warning, critical from 50% | at least 20 API answers and 5% of all since the last run are 5xx (health probes left out); names the worst route. Read from the pod's private metrics through a port-forward |
 | `edge_down` | critical | the host's `caddy.service` is not active |
 | `public_site_down` | critical | `https://abastevo.com.br/` or its `/health/ready` gives no 200 in three attempts 20 s apart, through DNS and Cloudflare |

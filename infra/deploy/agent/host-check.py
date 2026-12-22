@@ -387,9 +387,11 @@ class Checker:
                 died = container.get("lastState", {}).get("terminated") or {}
                 if waiting in STUCK_REASONS:
                     troubles.append(f"{name} {waiting}")
-                elif died.get("exitCode") and died.get("finishedAt") \
+                elif died.get("finishedAt") \
                         and hours_since(self.now, parse_time(died["finishedAt"])) * 60 <= self.s.restart_minutes:
-                    troubles.append(f"{name} {died.get('reason') or 'Error'}")
+                    # Exit code 0 is no comfort: a server that the liveness
+                    # probe ends drains and leaves with it.
+                    troubles.append(f"{name} {(died.get('reason') or 'Error') if died.get('exitCode') else 'restarted'}")
             ready = self.ready_condition(pod)
             if len(troubles) == known and ready.get("status") != "True" and ready.get("lastTransitionTime") \
                     and hours_since(self.now, parse_time(ready["lastTransitionTime"])) * 60 >= self.s.unready_minutes:

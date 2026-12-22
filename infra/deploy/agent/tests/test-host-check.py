@@ -327,10 +327,15 @@ class Pods(Base):
         finding = self.rules()["pod_unhealthy"]
         self.assertEqual((finding["severity"], finding["key"]), ("critical", "abastevo-temp-api/worker OOMKilled"))
 
-    def test_an_older_restart_and_a_clean_exit_are_quiet(self):
-        self.host.pods = [pod(finished=timedelta(hours=3), reason="OOMKilled", code=137),
-                          pod(finished=timedelta(minutes=2), reason="Completed", code=0)]
+    def test_an_older_restart_is_quiet(self):
+        self.host.pods = [pod(finished=timedelta(hours=3), reason="OOMKilled", code=137)]
         self.assertNotIn("pod_unhealthy", self.rules())
+
+    def test_a_container_that_the_liveness_probe_ended_pages(self):
+        # The API and the web server drain on SIGTERM and exit with 0, so a
+        # process that stopped answering looks like a clean end.
+        self.host.pods = [pod(container="api", finished=timedelta(minutes=2), reason="Completed", code=0)]
+        self.assertEqual(self.rules()["pod_unhealthy"]["key"], "abastevo-temp-api/api restarted")
 
     def test_job_pods_are_not_services(self):
         # The evaluator ends in Error by design while an alert fires.
