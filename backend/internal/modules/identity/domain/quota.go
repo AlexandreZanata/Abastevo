@@ -46,6 +46,28 @@ func DefaultQuotaPolicy() QuotaPolicy {
 	}
 }
 
+// AddressQuotaPolicy is the budget of one client address (ClientNetwork). A
+// carrier or an office puts many people behind one IPv4 address, so it is
+// well above the budget of one key, which stays in DefaultQuotaPolicy.
+// Registration counts new keys only. Writes have no address budget.
+func AddressQuotaPolicy() QuotaPolicy {
+	return QuotaPolicy{
+		Version: 1,
+		Ops: map[string]OperationQuota{
+			OperationRegister:  {Limit: 100, Window: time.Hour},
+			OperationChallenge: {Limit: 1200, Window: time.Hour},
+		},
+	}
+}
+
+// WideAddressQuotaPolicy is the budget of one IPv6 /48. It bounds new keys
+// only: challenges are cheap, and a carrier serves many people from one /48.
+func WideAddressQuotaPolicy() QuotaPolicy {
+	wide := AddressQuotaPolicy().Widened()
+	delete(wide.Ops, OperationChallenge)
+	return wide
+}
+
 // Lookup returns the budget for an operation.
 func (p QuotaPolicy) Lookup(operation string) (OperationQuota, error) {
 	q, ok := p.Ops[operation]

@@ -159,3 +159,22 @@ func TestHashWideIPSubject(t *testing.T) {
 		}
 	}
 }
+
+// Many people share one address, one person has one key. The key budget is
+// also the base of the invitation and company write limits, so it never
+// grows together with the address budget.
+func TestAddressPolicyIsSeparateFromTheKeyPolicy(t *testing.T) {
+	key, address, wide := DefaultQuotaPolicy(), AddressQuotaPolicy(), WideAddressQuotaPolicy()
+	if key.Ops[OperationRegister].Limit != 10 || key.Ops[OperationChallenge].Limit != 60 || key.Ops[OperationWrite].Limit != 200 {
+		t.Errorf("key budget changed: %+v", key.Ops)
+	}
+	if address.Ops[OperationRegister].Limit != 100 || address.Ops[OperationChallenge].Limit != 1200 {
+		t.Errorf("address budget = %+v", address.Ops)
+	}
+	if wide.Ops[OperationRegister].Limit != 400 {
+		t.Errorf("wide budget = %+v", wide.Ops)
+	}
+	if _, limited := wide.Ops[OperationChallenge]; limited {
+		t.Error("a whole carrier network shares one challenge budget")
+	}
+}

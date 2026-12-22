@@ -5353,6 +5353,8 @@ paths:
                 expires_at: '2026-09-28T00:05:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/contributors:
     post:
       summary: Register key ownership with proof (anonymous).
@@ -5397,6 +5399,8 @@ paths:
                 existed: false
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     get:
       tags:
       - community

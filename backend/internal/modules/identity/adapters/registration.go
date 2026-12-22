@@ -115,6 +115,15 @@ func (r *Registrar) IssueChallenge(ctx context.Context, fingerprint, purpose str
 	}, nil
 }
 
+// KnownKey reports whether a fingerprint already belongs to a contributor.
+func (r *Registrar) KnownKey(ctx context.Context, fingerprint string) (bool, error) {
+	_, err := identity.New(r.pool).FindKeyByFingerprint(ctx, fingerprint)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // Register verifies the key proof, then consumes the challenge and creates
 // the contributor plus key atomically. A valid proof for a known fingerprint
 // returns the existing identity (Existed); failures consume nothing.
