@@ -1,10 +1,11 @@
 import { isUuid, record } from './model.js';
+import { type Overrun, parseOverrun } from './overruns.js';
 
 export type Failure = 'unauthenticated' | 'fresh' | 'denied' | 'unavailable' | 'cancelled' | 'limited' | 'conflict' | 'review' | 'invalid';
 export class ApiError extends Error {
   readonly code: string;
   readonly fields: readonly string[];
-  constructor(readonly kind: Failure, code = '', fields: string[] = []) {
+  constructor(readonly kind: Failure, code = '', fields: string[] = [], readonly overrun: Overrun | null = null) {
     super('Company request refused');
     this.code = SAFE_CODES.has(code) ? code : '';
     this.fields = Object.freeze(fields.filter(safeField));
@@ -137,7 +138,7 @@ export class CompanyApi implements SessionPort {
   }
   #safeError(raw: Record<string, unknown>, kind: Failure): ApiError {
     const fields = Array.isArray(raw.details) ? raw.details.slice(0, 32).map(v => record(v).field).filter((v): v is string => typeof v === 'string' && safeField(v)) : [];
-    return new ApiError(kind, typeof raw.code === 'string' ? raw.code : '', fields);
+    return new ApiError(kind, typeof raw.code === 'string' ? raw.code : '', fields, raw.code === 'BUDGET_EXCEEDED' ? parseOverrun(raw.details) : null);
   }
   async #businessError(response: Response, kind: Failure): Promise<ApiError> {
     try { return this.#safeError(record((await this.#json(response)).error), kind); } catch { return new ApiError(kind); }
@@ -215,7 +216,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/memberships\/[0-9a-f-]{36}\/(?:notifications\/self\/(?:list|[0-9a-f-]{36}\/read)|notification-preferences\/self\/(?:read|update))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/integrations\/connections\/(?:list|configure|[0-9a-f-]{36}\/(?:activate|disable|fuel-card\/(?:preview|confirm)))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/finance\/periods\/(?:list|(?!0000)\d{4}-(?:0[1-9]|1[0-2])\/(?:read|close|reopen))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/budgets\/lines\/(?:list|create)$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/budgets\/(?:lines\/(?:list|create|[0-9a-f-]{36}\/exceptions\/list)|overrun\/(?:read|save))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/suppliers\/(?:create|list|names\/list|[0-9a-f-]{36}\/(?:update|archive))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reimbursements\/(?:list|mine\/list|[0-9a-f-]{36}\/(?:read|pay|reverse))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/support\/(?:list|decide)$/.test(path) &&
