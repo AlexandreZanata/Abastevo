@@ -618,6 +618,11 @@ expect_success "plan with old receipts" run_agent "$CASE"
 assert_eq "receipts after pruning" \
     "$(find "$CASE/receipts" -type f -printf '%f\n' | sed -E 's/^plan-[0-9].*/plan-new/' | sort | tr '\n' ' ')" \
     "baseline-old.json deploy-old.json failure-old.json plan-new plan-recent.json "
+CASE="$(new_case plan-prune-refused)"
+mkdir "$CASE/no-find"
+printf '#!/bin/sh\nexit 1\n' > "$CASE/no-find/find"
+chmod +x "$CASE/no-find/find"
+PATH="$CASE/no-find:$PATH" expect_success "a failed pruning does not stop a run" run_agent "$CASE"
 
 echo "== unchanged release writes a no-change receipt =="
 CASE="$(new_case no-change)"

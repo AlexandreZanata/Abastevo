@@ -337,6 +337,14 @@ class Pods(Base):
         self.host.pods = [pod(), pod(owner="Job", ready=False, waiting="CrashLoopBackOff", finished=timedelta(minutes=1))]
         self.assertNotIn("pod_unhealthy", self.rules())
 
+    def test_a_pod_that_an_eviction_or_a_reboot_left_behind_is_quiet(self):
+        # It stays in the list as Failed after its replacement serves; an alarm
+        # that never ends would teach the owner to ignore the channel.
+        left = pod(name="abastevo-temp-web-old", app="abastevo-temp-web", ready=False, ready_since=timedelta(days=2))
+        left["status"]["phase"] = "Failed"
+        self.host.pods = [pod(), left]
+        self.assertNotIn("pod_unhealthy", self.rules())
+
     def test_a_pod_that_cannot_start_or_stays_unready_pages(self):
         for name in ("CrashLoopBackOff", "ImagePullBackOff", "ErrImageNeverPull", "CreateContainerConfigError"):
             self.host.pods = [pod(waiting=name)]

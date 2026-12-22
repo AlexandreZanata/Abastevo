@@ -366,8 +366,9 @@ class Checker:
         if code != 0:
             raise RuntimeError("kubectl get pods")
         # Job pods end by design, the evaluator's even in Error while it alerts.
+        # An evicted pod stays listed as Failed after its replacement serves.
         return [p for p in json.loads(out)["items"]
-                if not any(o.get("kind") == "Job" for o in p["metadata"].get("ownerReferences") or [])]
+                if p["status"].get("phase") not in ("Succeeded", "Failed") and not any(o.get("kind") == "Job" for o in p["metadata"].get("ownerReferences") or [])]
 
     @staticmethod
     def ready_condition(pod):

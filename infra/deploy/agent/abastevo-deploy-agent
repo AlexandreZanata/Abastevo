@@ -426,7 +426,8 @@ chmod 0600 "$receipt_tmp"
 mv "$receipt_tmp" "$ABASTEVO_RECEIPT_DIR/$receipt_name"
 # A plan every four minutes only shows that the agent is alive; what happened to
 # a release is in the deploy, failure and baseline receipts, which stay.
-find "$ABASTEVO_RECEIPT_DIR" -maxdepth 1 -type f -name 'plan-*.json' -mtime +13 -delete
+find "$ABASTEVO_RECEIPT_DIR" -maxdepth 1 -type f -name 'plan-*.json' -mtime +13 -delete \
+    || log "old plan receipts were not removed"
 
 log "plan written: $receipt_name ($action)"
 
