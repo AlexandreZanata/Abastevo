@@ -19,6 +19,8 @@ replay; they never create or reassign a station.
 
 Geo nearby query uses `ST_DWithin` on geography (metres), indexed bounding prefilter then distance ordering and stable UUID tie-break. The first page asks the index for its closest stations first and shrinks the radius to them. No computed full-table distance sort without indexed radius restriction. Verify plans with realistic density and EXPLAIN ANALYZE. [PostGIS documentation](https://postgis.net/docs/ST_DWithin.html) defines units and index behavior.
 
+The first distance of a database session loads PostGIS and its projection data (40–90 ms on the server). The API opens its sessions with that done and keeps two of them idle, so readers do not wait for it; a session whose preparation fails still works.
+
 ## Official ownership
 
 - `official_import_runs(id,source_url,source_checksum,parser_version,discovered_at,status,started_at,finished_at,row_counts,error_summary)`; unique dataset identity+checksum+parser version; same bytes with changed parser produce a traceable reprocessing revision.
