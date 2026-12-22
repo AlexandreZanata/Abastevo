@@ -16,7 +16,9 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
   retained-generations/gen-…/
   state.json                         enterprise-portal-release-v1, mode 0600
   .promote.lock                      flock shared by promote, rollback, withdraw, retain, prune
-  candidates/, portal-refresh-state.json, map/   owned by other tools
+  candidates/                        builds of the refresh job, not served
+  portal-refresh-state.json          receipt of the last refresh run
+  map/                               owned by the map tools
 ```
 
 ## A refresh run
@@ -29,6 +31,17 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
 - A shutdown ends a run between two files. The live release and the refresh
   receipt stay as they were, the job returns to the queue with its attempt, and
   partial folders stay on disk for the next run.
+- `state.json` stores the inputs of each release: `generation_key`,
+  `export_content_sha256` and the official pin. A run whose inputs equal those
+  of the live release only writes its receipt (`last_outcome: noop`), whatever
+  an earlier receipt says.
+- A finished candidate has a record beside it, `candidates/<name>.json`. A run
+  that finds a record with its own inputs skips the generation and promotes
+  that candidate. The promotion verifies every file as usual; a damaged
+  candidate is deleted and built again in the same run.
+- A run deletes every other folder that the generator left in `candidates/`
+  after it wrote its receipt, so do not keep anything there under a `portal-`
+  name.
 - Once `current` has moved, a run always writes `state.json` before it stops.
 
 ## B-BR-ESP-REL-01 — Release retention

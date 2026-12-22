@@ -60,6 +60,8 @@ var (
 	ErrReleaseWithdrawn   = errors.New("portal release: release withdrawn")
 	ErrOfficialRevoked    = errors.New("portal release: official revision revoked")
 	ErrNoCurrentRelease   = errors.New("portal release: no current release")
+	// ErrReleaseCandidate wraps every reason to refuse the candidate itself.
+	ErrReleaseCandidate = errors.New("portal release: candidate verification")
 )
 
 type Release struct {
@@ -72,8 +74,13 @@ type Release struct {
 	OfficialLeaseID        string `json:"official_lease_id,omitempty"`
 	OfficialEdition        string `json:"official_edition,omitempty"`
 	OfficialSourceChecksum string `json:"official_source_checksum,omitempty"`
-	Withdrawn              bool   `json:"withdrawn,omitempty"`
-	WithdrawalReason       string `json:"withdrawal_reason,omitempty"`
+	// GenerationKey and ExportContentSHA256 are the build inputs next to the
+	// official pin. They tell a refresh that the live release already answers
+	// the current inputs. Releases from older workers do not have them.
+	GenerationKey       string `json:"generation_key,omitempty"`
+	ExportContentSHA256 string `json:"export_content_sha256,omitempty"`
+	Withdrawn           bool   `json:"withdrawn,omitempty"`
+	WithdrawalReason    string `json:"withdrawal_reason,omitempty"`
 }
 
 type ReleaseState struct {
@@ -100,6 +107,12 @@ type OfficialRevocation struct {
 	WithdrawnAt string `json:"withdrawn_at"`
 }
 
+// ReleaseInputs names what a release was generated from.
+type ReleaseInputs struct {
+	GenerationKey       string
+	ExportContentSHA256 string
+}
+
 type PromoteOptions struct {
 	ArtifactDir     string
 	RootDir         string
@@ -110,6 +123,9 @@ type PromoteOptions struct {
 	OfficialOnly    bool
 	RetainKeep      int
 	RetainMaxBytes  int64
+	// Inputs are stored on the release entry with the switch. Zero values
+	// keep what the entry already has.
+	Inputs ReleaseInputs
 	// Context optionally ends the promotion between two files. It is never
 	// checked between the pointer switch and the state write. A stop during
 	// the cleanup that follows reports ErrReleasePrune: the release is live.
@@ -171,7 +187,7 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 
 	verified, err := Verify(opts.ArtifactDir, VerifyOptions{SiteURL: opts.SiteURL, OfficialOnly: opts.OfficialOnly, Context: opts.Context})
 	if err != nil {
-		return ReleaseState{}, fmt.Errorf("portal release: candidate verification: %w", err)
+		return ReleaseState{}, fmt.Errorf("%w: %w", ErrReleaseCandidate, err)
 	}
 	portalManifest, err := readPortalManifest(opts.ArtifactDir)
 	if err != nil {
@@ -230,7 +246,8 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		if _, err := rebuildRetained(opts.RootDir, state, []string{content}, opts.RetainKeep, opts.RetainMaxBytes, true); err != nil {
 			return ReleaseState{}, fmt.Errorf("portal release: asset preparation: %w", err)
 		}
-		if state.Current != content || !ok || wasWithdrawn {
+		recorded := recordInputs(&release, opts.Inputs)
+		if state.Current != content || !ok || wasWithdrawn || recorded {
 			previous := state.Current
 			if previous == content {
 				previous = state.Previous
@@ -303,14 +320,16 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 	if err := switchCurrent(opts.RootDir, targetName); err != nil {
 		return ReleaseState{}, err
 	}
-	state = updateRelease(state, Release{
+	next := Release{
 		ContentSHA256: content, PromotedAt: now().UTC().Format(time.RFC3339),
 		Pages: verified.Pages, Files: verified.Files, Bytes: verified.Bytes,
 		OfficialRevisionID:     releaseMeta.OfficialRevisionID,
 		OfficialLeaseID:        releaseMeta.OfficialLeaseID,
 		OfficialEdition:        releaseMeta.OfficialEdition,
 		OfficialSourceChecksum: releaseMeta.OfficialSourceChecksum,
-	}, content, current)
+	}
+	recordInputs(&next, opts.Inputs)
+	state = updateRelease(state, next, content, current)
 	if err := writeReleaseState(opts.RootDir, state); err != nil {
 		return ReleaseState{}, err
 	}
@@ -610,6 +629,40 @@ func updateRelease(state ReleaseState, next Release, content, previous string) R
 	return state
 }
 
+// recordInputs stores known inputs on the entry and reports a change.
+func recordInputs(release *Release, inputs ReleaseInputs) bool {
+	before := *release
+	if inputs.GenerationKey != "" && inputs.ExportContentSHA256 != "" {
+		release.GenerationKey = inputs.GenerationKey
+		release.ExportContentSHA256 = inputs.ExportContentSHA256
+	}
+	return *release != before
+}
+
+// RecordInputs stores the inputs on an existing release entry. It serves
+// releases whose content was proven equal to a build from those inputs.
+func RecordInputs(root, content string, inputs ReleaseInputs) error {
+	unlock, err := lockRelease(root)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	state, ok := LoadReleaseState(root)
+	if !ok {
+		return ErrReleaseState
+	}
+	for i := range state.Releases {
+		if state.Releases[i].ContentSHA256 != content {
+			continue
+		}
+		if !recordInputs(&state.Releases[i], inputs) {
+			return nil
+		}
+		return writeReleaseState(root, state)
+	}
+	return ErrReleaseUnavailable
+}
+
 func findRelease(state ReleaseState, content string) (Release, bool) {
 	for _, release := range state.Releases {
 		if release.ContentSHA256 == content {
@@ -746,6 +799,13 @@ func readPortalManifest(dir string) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("portal release: portal manifest invalid")
 	}
 	return manifest, nil
+}
+
+// ArtifactContent returns the content hash that an artifact's manifest claims.
+// Verify proves it.
+func ArtifactContent(dir string) (string, error) {
+	manifest, err := readPortalManifest(dir)
+	return manifest.ContentSHA256, err
 }
 
 func releaseMetadata(manifest Manifest) Release {
