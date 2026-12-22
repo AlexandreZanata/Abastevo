@@ -329,3 +329,5 @@ func TestOwnerStatusSurvivesConsumedDeclaration(t *testing.T) {
 		t.Fatal("terminal/declaration state lost")
 	}
 }
+
+func (f *fakeClaimStore) ReviewMessage(context.Context, string) (string, error) { return "", nil }

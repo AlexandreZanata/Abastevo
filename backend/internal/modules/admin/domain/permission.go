@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/base64"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -113,6 +114,9 @@ var routePermissions = map[string]Permission{
 	"POST /v1/admin/organizations/{org_id}/support/request":   CompaniesSupport,
 	"POST /v1/admin/organizations/{org_id}/support/read":      CompaniesSupport,
 }
+
+// Routes lists every route of the table.
+func Routes() []string { return slices.Sorted(maps.Keys(routePermissions)) }
 
 // RoutePermission returns what one route needs. Unknown routes need the owner.
 func RoutePermission(method, pattern string) (Permission, bool) {

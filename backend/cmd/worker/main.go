@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	revendas "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/revendas/adapters"
 	"log/slog"
 	"net/http"
 	"os"
@@ -20,9 +19,13 @@ import (
 	"syscall"
 	"time"
 
+	revendas "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/revendas/adapters"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/cmd/internal/claimdocuments"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/cmd/internal/driverphotos"
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	dbdirectory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
+	dbstationprofile "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/stationprofile"
 	accountadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
 	accountapple "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/apple"
 	accountjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/jobs"
@@ -72,6 +75,8 @@ import (
 	qualityjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/jobs"
 	qualityread "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/read"
 	safetyadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/safety/adapters"
+	stationpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/adapters"
+	stationapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/stationprofile/application"
 	subscriptionadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters"
 	subscriptionjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters/jobs"
 	subscriptiondomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
@@ -427,6 +432,11 @@ func run() error {
 				return accountapp.ErrErasurePending
 			}
 
+			// B-BR-BO-38: station requests, representations and documents.
+			if err := pgx.BeginFunc(ctx, raw, func(tx pgx.Tx) error { return stationpg.EraseAccount(ctx, tx, id) }); err != nil {
+				return err
+			}
+
 			// B-BR-NOTIF-02: the account notification inbox.
 			notificationsDone, notificationsErr := notificationsStore.EraseAccountBatch(ctx, id, 500)
 			if notificationsErr != nil {
@@ -466,7 +476,19 @@ func run() error {
 	// return (one per client address and operation) are deleted here; a
 	// check only replaces its own subject's window. Evidence media purges
 	// on its hourly sweeper.
+	claimDocuments := stationapp.ProofPorts{Proofs: stationpg.ProofStore{Q: dbstationprofile.New(raw)}, Clock: time.Now}
+	if cfg.R2 != nil {
+		claimDocuments.Bytes = claimdocuments.Storage{Config: cfg.R2}
+	}
 	retentionPurges := []privacyapp.NamedPurge{
+		{Name: "station-claim-documents", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
+			// Without storage there is no document to remove.
+			if claimDocuments.Bytes == nil {
+				return privacyapp.CategoryReport{}, nil
+			}
+			count, err := stationapp.PurgeExpired(ctx, claimDocuments, privacyapp.RetentionBatch)
+			return privacyapp.CategoryReport{Purged: count}, err
+		}},
 		{Name: "company-web-sessions", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
 			count, oldest, err := (&companysession.Store{Pool: raw}).PurgeExpired(ctx, time.Now(), privacyapp.RetentionBatch)
 			return privacyapp.CategoryReport{Purged: count, OldestOverdue: oldest}, err

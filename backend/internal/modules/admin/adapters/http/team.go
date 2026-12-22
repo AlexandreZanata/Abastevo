@@ -92,8 +92,9 @@ func (h Handler) team(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, team)
 }
 
-// teamMutation decodes one body, checks the reason and gives the command.
-func (h Handler) teamMutation(w http.ResponseWriter, r *http.Request, action, target string, dst any, reason func() string) (app.Mutation, bool) {
+// Command decodes one body, checks the reason and gives the audited mutation
+// of the route. The target is the {id} of the path.
+func (h Handler) Command(w http.ResponseWriter, r *http.Request, action, target string, dst any, reason func() string) (app.Mutation, bool) {
 	session, ok := SessionFromContext(r.Context())
 	if !ok {
 		writeAdminError(w, r, http.StatusUnauthorized, "admin.denied")
@@ -123,7 +124,7 @@ func (h Handler) saveRole(w http.ResponseWriter, r *http.Request) {
 	if id != "" {
 		action = "admin.team.role-edit"
 	}
-	m, ok := h.teamMutation(w, r, action, "backoffice_role", &dto, func() string { return dto.Reason })
+	m, ok := h.Command(w, r, action, "backoffice_role", &dto, func() string { return dto.Reason })
 	if !ok {
 		return
 	}
@@ -135,7 +136,7 @@ func (h Handler) archiveRole(w http.ResponseWriter, r *http.Request) {
 	var dto struct {
 		Reason string `json:"reason"`
 	}
-	m, ok := h.teamMutation(w, r, "admin.team.role-archive", "backoffice_role", &dto, func() string { return dto.Reason })
+	m, ok := h.Command(w, r, "admin.team.role-archive", "backoffice_role", &dto, func() string { return dto.Reason })
 	if !ok {
 		return
 	}
@@ -158,7 +159,7 @@ func (d memberDTO) input(id string) app.MemberInput {
 
 func (h Handler) inviteMember(w http.ResponseWriter, r *http.Request) {
 	var dto memberDTO
-	m, ok := h.teamMutation(w, r, "admin.team.member-invite", "backoffice_member", &dto, func() string { return dto.Reason })
+	m, ok := h.Command(w, r, "admin.team.member-invite", "backoffice_member", &dto, func() string { return dto.Reason })
 	if !ok {
 		return
 	}
@@ -170,7 +171,7 @@ func (h Handler) reinviteMember(w http.ResponseWriter, r *http.Request) {
 	var dto struct {
 		Reason string `json:"reason"`
 	}
-	m, ok := h.teamMutation(w, r, "admin.team.member-reinvite", "backoffice_member", &dto, func() string { return dto.Reason })
+	m, ok := h.Command(w, r, "admin.team.member-reinvite", "backoffice_member", &dto, func() string { return dto.Reason })
 	if !ok {
 		return
 	}
@@ -189,7 +190,7 @@ func (h Handler) finishInvite(w http.ResponseWriter, r *http.Request, invited ap
 
 func (h Handler) editMember(w http.ResponseWriter, r *http.Request) {
 	var dto memberDTO
-	m, ok := h.teamMutation(w, r, "admin.team.member-edit", "backoffice_member", &dto, func() string { return dto.Reason })
+	m, ok := h.Command(w, r, "admin.team.member-edit", "backoffice_member", &dto, func() string { return dto.Reason })
 	if !ok {
 		return
 	}
@@ -202,7 +203,7 @@ func (h Handler) memberState(action, state string) http.HandlerFunc {
 		var dto struct {
 			Reason string `json:"reason"`
 		}
-		m, ok := h.teamMutation(w, r, action, "backoffice_member", &dto, func() string { return dto.Reason })
+		m, ok := h.Command(w, r, action, "backoffice_member", &dto, func() string { return dto.Reason })
 		if !ok {
 			return
 		}

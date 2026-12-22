@@ -57,6 +57,19 @@ func (q *Queries) BumpDeclarationAttempts(ctx context.Context, id pgtype.UUID) (
 	return i, err
 }
 
+const cancelAccountClaims = `-- name: CancelAccountClaims :execrows
+UPDATE profile_claims SET state = 'cancelled', updated_at = now()
+WHERE account_id = $1 AND state NOT IN ('approved', 'denied', 'cancelled', 'expired')
+`
+
+func (q *Queries) CancelAccountClaims(ctx context.Context, accountID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelAccountClaims, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const consumeDeclaration = `-- name: ConsumeDeclaration :execrows
 UPDATE claim_declarations
 SET state = 'consumed', consumed_at = now()

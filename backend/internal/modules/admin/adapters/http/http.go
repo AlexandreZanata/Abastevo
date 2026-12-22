@@ -625,6 +625,13 @@ func writeAdminError(w http.ResponseWriter, r *http.Request, status int, code st
 	httpapi.WriteError(w, r, status, code, "admin request refused", nil)
 }
 
+// WriteError and WriteJSON give other admin surfaces the same answers.
+func WriteError(w http.ResponseWriter, r *http.Request, status int, code string) {
+	writeAdminError(w, r, status, code)
+}
+
+func WriteJSON(w http.ResponseWriter, status int, value any) { writeJSON(w, status, value) }
+
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	raw, err := json.Marshal(value)
 	if err != nil {

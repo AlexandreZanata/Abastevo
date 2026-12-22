@@ -11,6 +11,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countUsableProofs = `-- name: CountUsableProofs :one
+SELECT count(*)::int FROM claim_proofs
+WHERE claim_id = $1 AND status IN ('received', 'verified') AND expires_at > now()
+`
+
+func (q *Queries) CountUsableProofs(ctx context.Context, claimID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countUsableProofs, claimID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createProof = `-- name: CreateProof :one
 
 INSERT INTO claim_proofs (id, claim_id, declaration_id, sha256, bytes_size, format, evidence_kind, object_key, expires_at)
@@ -62,6 +74,20 @@ func (q *Queries) CreateProof(ctx context.Context, arg CreateProofParams) (Claim
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const expireAccountProofs = `-- name: ExpireAccountProofs :execrows
+UPDATE claim_proofs SET expires_at = LEAST(expires_at, now())
+WHERE status NOT IN ('expired', 'deleted')
+  AND claim_id IN (SELECT id FROM profile_claims WHERE account_id = $1)
+`
+
+func (q *Queries) ExpireAccountProofs(ctx context.Context, accountID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, expireAccountProofs, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getProof = `-- name: GetProof :one
@@ -200,6 +226,25 @@ type SetProofStatusParams struct {
 
 func (q *Queries) SetProofStatus(ctx context.Context, arg SetProofStatusParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setProofStatus, arg.Status, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const shortenProofs = `-- name: ShortenProofs :execrows
+UPDATE claim_proofs SET expires_at = LEAST(expires_at, $1::timestamptz)
+WHERE claim_id = $2 AND status NOT IN ('expired', 'deleted')
+`
+
+type ShortenProofsParams struct {
+	Until   pgtype.Timestamptz `json:"until"`
+	ClaimID pgtype.UUID        `json:"claim_id"`
+}
+
+// A closed request keeps its documents for a shorter time, never longer.
+func (q *Queries) ShortenProofs(ctx context.Context, arg ShortenProofsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, shortenProofs, arg.Until, arg.ClaimID)
 	if err != nil {
 		return 0, err
 	}

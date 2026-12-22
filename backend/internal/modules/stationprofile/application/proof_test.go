@@ -77,11 +77,15 @@ type fakeProofBytes struct {
 	mu      sync.Mutex
 	objects map[string][]byte
 	deleted []string
+	fail    error
 }
 
 func (f *fakeProofBytes) Put(_ context.Context, key string, body []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.fail != nil {
+		return f.fail
+	}
 	if f.objects == nil {
 		f.objects = map[string][]byte{}
 	}
@@ -108,6 +112,9 @@ func (f *fakeProofBytes) Get(_ context.Context, key string) ([]byte, error) {
 func (f *fakeProofBytes) Delete(_ context.Context, key string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.fail != nil {
+		return f.fail
+	}
 	delete(f.objects, key)
 	f.deleted = append(f.deleted, key)
 	return nil
@@ -260,6 +267,45 @@ func TestSubmitProofWithoutStorageRefuses(t *testing.T) {
 	}
 }
 
+// Storage that stops answers with an error, leaves no document a reviewer
+// could count on, and the same upload works afterwards.
+func TestSubmitProofStorageFailureIsRetried(t *testing.T) {
+	claims, proofs := &fakeClaimStore{}, &fakeProofStore{}
+	bytes := &fakeProofBytes{fail: errorString("storage down")}
+	row, declaration := openProofClaim(t, claims)
+	ports := proofTestPorts(proofs, bytes, &claimStoreAdapter{claims: claims, declaration: declaration})
+	submit := func() (Proof, bool, error) {
+		return SubmitProof(context.Background(), ports, "acc-1", row.ID, declaration.ID, "a.pdf", "application/pdf", "scan", pdfBody())
+	}
+	if _, _, err := submit(); err == nil {
+		t.Fatal("storage failure accepted")
+	}
+	for _, stored := range proofs.proofs {
+		if stored.Status != "deleted" {
+			t.Fatalf("a document without bytes stayed %s", stored.Status)
+		}
+	}
+	bytes.fail = nil
+	if _, created, err := submit(); err != nil || !created || len(bytes.objects) != 1 {
+		t.Fatalf("retry = %v, %v, objects %d", created, err, len(bytes.objects))
+	}
+	if after, _ := claims.Claim(context.Background(), row.ID); after.State != "in_review" {
+		t.Fatalf("state %s", after.State)
+	}
+	// The purge keeps a row whose bytes it could not delete.
+	bytes.fail = errorString("storage down")
+	if purged, err := PurgeExpired(context.Background(), ports, 100); err == nil || purged != 0 {
+		t.Fatalf("purge = %d, %v", purged, err)
+	}
+	bytes.fail = nil
+	if purged, err := PurgeExpired(context.Background(), ports, 100); err != nil || purged != 1 {
+		t.Fatalf("purge again = %d, %v", purged, err)
+	}
+	if _, _, err := submit(); err == nil {
+		t.Fatal("an expired document came back under its old record")
+	}
+}
+
 func TestPurgeExpiredDeletesBytesKeepsRows(t *testing.T) {
 	claims := &fakeClaimStore{}
 	proofs := &fakeProofStore{}
@@ -328,3 +374,5 @@ func (f *fakeProofStore) ConsumeDeclaration(_ context.Context, declarationID str
 func (f *fakeProofStore) ExpireDeclaration(_ context.Context, declarationID string) error {
 	return nil
 }
+
+func (a *claimStoreAdapter) ReviewMessage(context.Context, string) (string, error) { return "", nil }

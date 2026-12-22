@@ -40,3 +40,17 @@ WHERE id = @id;
 UPDATE claim_proofs
 SET status = @status
 WHERE id = @id AND status = 'received';
+
+-- name: CountUsableProofs :one
+SELECT count(*)::int FROM claim_proofs
+WHERE claim_id = @claim_id AND status IN ('received', 'verified') AND expires_at > now();
+
+-- A closed request keeps its documents for a shorter time, never longer.
+-- name: ShortenProofs :execrows
+UPDATE claim_proofs SET expires_at = LEAST(expires_at, @until::timestamptz)
+WHERE claim_id = @claim_id AND status NOT IN ('expired', 'deleted');
+
+-- name: ExpireAccountProofs :execrows
+UPDATE claim_proofs SET expires_at = LEAST(expires_at, now())
+WHERE status NOT IN ('expired', 'deleted')
+  AND claim_id IN (SELECT id FROM profile_claims WHERE account_id = @account_id);

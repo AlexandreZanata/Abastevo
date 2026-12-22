@@ -118,6 +118,7 @@ const (
 	keyForumEnabled                = "ANPFUEL_FORUM_ENABLED"
 	keyEnterpriseBillingEnabled    = "ANPFUEL_ENTERPRISE_BILLING_ENABLED"
 	keyEnterpriseEnabled           = "ANPFUEL_ENTERPRISE_ENABLED"
+	keyStationClaimsEnabled        = "ANPFUEL_STATION_CLAIMS_ENABLED"
 	keyEnterpriseDeviceLimit       = "ANPFUEL_ENTERPRISE_DEVICE_LIMIT"
 	keyEnterpriseWebhookKeyRoot    = "ANPFUEL_ENTERPRISE_WEBHOOK_KEY_ROOT"
 	keyEnterpriseAccountingKeyRoot = "ANPFUEL_ENTERPRISE_ACCOUNTING_KEY_ROOT"
@@ -174,6 +175,9 @@ type Config struct {
 	QualityRevalidationEnabled         bool
 	// DriverEnabled gates private driver report/command routes and worker cleanup.
 	DriverEnabled bool
+	// StationClaimsEnabled receives requests to represent a station with their
+	// private documents (B-BR-BO-37). It needs private storage.
+	StationClaimsEnabled bool
 	// ForumEnabled gates forum read endpoints, news collection and admin surface.
 	ForumEnabled bool
 	// EnterpriseEnabled gates private organization surfaces; default off.
@@ -473,6 +477,14 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		cfg.ForumEnabled = enabled
 	}
 
+	if raw, present := getenv(keyStationClaimsEnabled); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("ANPFUEL_STATION_CLAIMS_ENABLED must be boolean")
+		}
+		cfg.StationClaimsEnabled = enabled
+	}
+
 	if raw, present := getenv(keyEnterpriseEnabled); present {
 		enabled, err := strconv.ParseBool(raw)
 		if err != nil {
@@ -736,6 +748,9 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 	cfg.R2 = r2
+	if cfg.StationClaimsEnabled && cfg.R2 == nil {
+		return Config{}, fmt.Errorf("ANPFUEL_STATION_CLAIMS_ENABLED needs the private storage variables")
+	}
 	cfg.Payments = loadPayments(getenv, cfg.Env)
 	cfg.StoreBilling = loadStoreBilling(getenv)
 	cfg.RewardedAds = loadRewardedAds(getenv)
