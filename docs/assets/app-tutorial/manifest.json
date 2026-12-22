@@ -346,8 +346,8 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "b8a7a9fd93184cfa7d2fb76dd681bded0a0c629ef173a81a7f37bce6c2a4f341",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "f40f43553a1ac29502084f354d7d979740b818e741ab5e1f7f9545ef71b65b9e",
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
         },
         {
           "file": "02-more-fuels.png",
@@ -579,7 +579,8 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "773e9c416df336840b9a04c312c04c250ab98d487e898ca7dbc0c09ef5bb08ff"
+          "sha256": "32716a294f7a8675a892c830dc10a25b1307e23b428e3fcdb090b75bc67a40ef",
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
         },
         {
           "file": "07-anp-reference-price.png",
@@ -888,7 +889,8 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "9a9858d82a25eb9150b13bbe80f310b16477927587cbb0d28ec7f76aa725d968"
+          "sha256": "af1cc42b2337210217f2c1ea83d92ccea1d7fc6bbd841a1afe9d47d6c83070c5",
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
         },
         {
           "file": "06-route-maneuvers.png",
@@ -994,9 +996,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "8–14 Nov 2026 stays active; the newer weeks listed above it were published after the frozen data set."
           },
-          "sha256": "15cfefdc793be91a2c87fce0a638a9a2271335230384de965f36bf6d59615cbd"
+          "sha256": "ebd8ac319906a4e40b8851531d5b69d164a2fdbd031c79be20ce7267e518343a",
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
         },
         {
           "file": "03-downloading-week.png",
@@ -1250,7 +1254,8 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "af126fa0e13dc412e359ed7db228f9055ed8dffd168af24a25e74fed9d646a92"
+          "sha256": "19449a2177874d94895acf356a6e8fdd9e56b03353da51964967268df568b49a",
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
         },
         {
           "file": "06-fuel-log.png",
@@ -1802,9 +1807,10 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "notes": "Captured as guest: the public feed needs no account."
           },
-          "sha256": "1bbb6aadb17ac1d37be718cd8caa6c4bf3c355d7c018b2740dc303c813150a11"
+          "sha256": "85c495b183e4dedb0e659cd71f463a3236935b5aba7c303ce72e02e3a1f413d6",
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
         },
         {
           "file": "02-filter-by-category.png",

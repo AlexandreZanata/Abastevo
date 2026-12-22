@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "docs/assets/app-tutorial/manifest.json"
-APP_ID = "com.anpfuel.app.debug"
+APP_ID = "com.abastevo.debug"
 KEYBOARD_PACKAGE = "com.google.android.inputmethod.latin"
 DEMO = "am broadcast -a com.android.systemui.demo -e command"
 

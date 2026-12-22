@@ -7,6 +7,7 @@
   "steps": [
     {
       "stepId": "tu13-s1",
+      "navTitlePtBr": "Ler os termos",
       "image": "/assets/app/first-open-01-terms-gate-720w.webp",
       "imageSha256": "ee078326d05f348b6341caad72cbecdd1f82456ae096e2037989e9d6c4fa5a20",
       "nativeWidth": 1080,
@@ -36,6 +37,7 @@
     },
     {
       "stepId": "tu13-s2",
+      "navTitlePtBr": "Aceitar e continuar",
       "image": "/assets/app/first-open-02-accept-terms-720w.webp",
       "imageSha256": "137846b5b0719f0672ff69fc8b03764630373051915bdc83de7846f7a8bd4c34",
       "nativeWidth": 1080,
@@ -64,6 +66,7 @@
     },
     {
       "stepId": "tu13-s3",
+      "navTitlePtBr": "Entrar ou criar conta",
       "image": "/assets/app/account-01-guest-profile-720w.webp",
       "imageSha256": "8cf315987810b7c33643089f0e9587cd0a80baa07b405d8ac328603fe8ecb77d",
       "nativeWidth": 1080,
@@ -93,13 +96,14 @@
     },
     {
       "stepId": "tu13-s4",
+      "navTitlePtBr": "Criar a conta",
       "textOnly": true,
       "state": "Criação de conta",
       "prerequisite": "Tela \"Conta gratuita\" aberta.",
       "instructionPtBr": "Se aparecer \"Continuar com o Google\", escolha sua Conta Google e confirme o \"Nome público\" no primeiro acesso. Para usar e-mail, toque em \"Criar conta por e-mail\", informe \"Nome público\" e \"E-mail\" e toque em \"Enviar código\". Digite o código de 6 dígitos recebido e toque em \"Verificar código\".",
       "controlLabelPtBr": "Criar conta por e-mail",
-      "expectedPtBr": "Seu nome aparece no fórum e nos comentários. Seu e-mail é privado. Se o app mostrar a chave da conta, guarde-a em local seguro.",
-      "recoveryPtBr": "Já tem uma chave? Use \"Entrar com a chave\" e depois \"Vincular Google\" pelo Perfil. Se perdeu a chave, toque em \"Perdi minha chave\" e informe seu e-mail de recuperação. Ao verificar o código, você substitui a chave antiga e encerra as sessões nos outros aparelhos.",
+      "expectedPtBr": "Seu nome aparece no fórum e nos comentários. Seu e-mail é privado. Se o app mostrar a chave da conta, guarde-a em local seguro. Recuperar uma chave perdida substitui a antiga e encerra as sessões nos outros aparelhos.",
+      "recoveryPtBr": "Já tem uma chave? Use \"Entrar com a chave\" e depois \"Vincular Google\" pelo Perfil. Se perdeu a chave, toque em \"Perdi minha chave\", informe seu e-mail de recuperação e verifique o código.",
       "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura de tela, para que a chave da conta nunca apareça em imagens.",
       "availability": "Disponível",
       "claimClass": "text-only",
@@ -113,6 +117,7 @@
     },
     {
       "stepId": "tu13-s5",
+      "navTitlePtBr": "Conferir a conta",
       "image": "/assets/app/account-02-signed-in-profile-720w.webp",
       "imageSha256": "9f3c4308be000f5330d0ad8e7d4ac4a79a050146b3ccccd608dc43684ee693aa",
       "nativeWidth": 1080,
@@ -143,6 +148,7 @@
     },
     {
       "stepId": "tu13-s6",
+      "navTitlePtBr": "Ver a privacidade",
       "image": "/assets/app/help-and-privacy-02-privacy-and-terms-720w.webp",
       "imageSha256": "d150e4de7aef68e5bac22a0b3d7ca9261a055c29482e16916e678fb3aee54d8b",
       "nativeWidth": 1080,
@@ -172,6 +178,7 @@
     },
     {
       "stepId": "tu13-s7",
+      "navTitlePtBr": "Excluir a conta",
       "textOnly": true,
       "state": "Exclusão de conta",
       "prerequisite": "Conta conectada e aparelho com internet.",
@@ -191,6 +198,7 @@
     },
     {
       "stepId": "tu13-s8",
+      "navTitlePtBr": "Usar como visitante",
       "image": "/assets/app/account-03-after-account-deletion-720w.webp",
       "imageSha256": "8cf315987810b7c33643089f0e9587cd0a80baa07b405d8ac328603fe8ecb77d",
       "nativeWidth": 1080,

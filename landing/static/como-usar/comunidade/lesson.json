@@ -7,6 +7,7 @@
   "steps": [
     {
       "stepId": "tu10-s1",
+      "navTitlePtBr": "Abrir a Comunidade",
       "image": "/assets/app/community-01-community-tab-720w.webp",
       "imageSha256": "480a5ac4aeddcc0ad970ededc90c9e6a8be405ea47f679f67a51c20c80322b1c",
       "nativeWidth": 1080,
@@ -37,6 +38,7 @@
     },
     {
       "stepId": "tu10-s2",
+      "navTitlePtBr": "Ordenar os preços",
       "image": "/assets/app/community-02-community-prices-empty-720w.webp",
       "imageSha256": "68ad3514299f43168b77e993dd354361b056ae64946e93ded14d259851b2a8f9",
       "nativeWidth": 1080,
@@ -65,17 +67,18 @@
     },
     {
       "stepId": "tu10-s3",
+      "navTitlePtBr": "Abrir o fórum",
       "image": "/assets/app/forum-01-forum-feed-720w.webp",
-      "imageSha256": "1714a8fd2cf55743c82a06d791a3b55765c2a84b43ef8a722c3bb81dc3d70e49",
+      "imageSha256": "ab4c3b20c8a8a315d85e05aadde92a96bf15391b1f6ed1eb61dcae084e11bd66",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de publicações do fórum",
       "prerequisite": "Aba \"Comunidade\" aberta.",
-      "instructionPtBr": "Toque em \"Fórum Abastevo\" para ler as publicações. Cada item mostra o autor, a categoria e há quanto tempo foi publicado.",
+      "instructionPtBr": "Toque em \"Fórum Abastevo\" para ler as publicações. Cada item mostra o autor, a categoria e quando foi publicado.",
       "controlLabelPtBr": "Fórum Abastevo",
       "expectedPtBr": "Publicações da equipe aparecem com o selo de verificado e a categoria \"Editorial\".",
       "recoveryPtBr": "O botão de atualizar no topo recarrega a lista.",
-      "altPtBr": "Tela “Fórum Abastevo” com as abas “Todos”, “Combustíveis” e “Eletromobilidade” e duas publicações editoriais sobre a pesquisa semanal da ANP e sobre etanol ou gasolina.",
+      "altPtBr": "Tela “Fórum Abastevo” com as abas “Todos”, “Combustíveis” e “Eletromobilidade” e duas publicações editoriais: como calcular o lucro real por corrida e como planejar as paradas para abastecer em uma viagem longa.",
       "target": {
         "x": 20,
         "y": 384,
@@ -88,12 +91,13 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-21",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu10-s4",
+      "navTitlePtBr": "Filtrar por categoria",
       "image": "/assets/app/forum-02-filter-by-category-720w.webp",
       "imageSha256": "82478412d6477c0d78d6041db6db80093160dbc25fc6532594f64b9b71431c86",
       "nativeWidth": 1080,
@@ -122,6 +126,7 @@
     },
     {
       "stepId": "tu10-s5",
+      "navTitlePtBr": "Ler uma publicação",
       "image": "/assets/app/forum-03-read-article-720w.webp",
       "imageSha256": "df1331e85df3688c94dc24781e10b1eae92d8f2e12bae9839998b29d95e07a88",
       "nativeWidth": 1080,
@@ -145,13 +150,14 @@
     },
     {
       "stepId": "tu10-s6",
+      "navTitlePtBr": "Ver os comentários",
       "image": "/assets/app/forum-04-reactions-and-comments-720w.webp",
       "imageSha256": "b02ff1f352d7424ff19b9a2f2b2d3ac76346ec54e6338a7a0547704e1c6d230a",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Fim da publicação com reações e comentários",
       "prerequisite": "Publicação rolada até o fim.",
-      "instructionPtBr": "No fim da publicação ficam o link \"Ler na fonte: abastevo.com.br\", os botões de comentar, curtir, não curtir e compartilhar, e a lista \"Comentários\" com a marca \"Ao vivo\".",
+      "instructionPtBr": "Role até o fim da publicação. Ali ficam o link \"Ler na fonte: abastevo.com.br\", os botões de comentar, curtir, não curtir e compartilhar, e a lista \"Comentários\", com a marca \"Ao vivo\".",
       "controlLabelPtBr": "Comentários",
       "expectedPtBr": "A lista pode ser ordenada por \"Mais relevantes\"; sem comentários, o app convida a participar.",
       "recoveryPtBr": "O botão de atualizar no topo recarrega a publicação.",
@@ -174,6 +180,7 @@
     },
     {
       "stepId": "tu10-s7",
+      "navTitlePtBr": "Comentar",
       "image": "/assets/app/forum-05-write-comment-720w.webp",
       "imageSha256": "9b4a3a712caa0bd9456d6e8fec5248c0067e7180b003233f8f87b81e3f58de1a",
       "nativeWidth": 1080,
@@ -204,10 +211,11 @@
     },
     {
       "stepId": "tu10-s8",
+      "navTitlePtBr": "Criar um tópico",
       "textOnly": true,
       "state": "Formulário de novo tópico",
       "prerequisite": "Conta gratuita conectada.",
-      "instructionPtBr": "O botão de lápis no \"Fórum Abastevo\" abre \"Novo tópico\": preencha \"Título\", \"Categoria\" e \"Conteúdo\". Estado, município, combustível e \"Nome público (opcional)\" são opcionais. \"Publicar tópico\" envia.",
+      "instructionPtBr": "No \"Fórum Abastevo\", toque no botão de lápis para abrir \"Novo tópico\". Preencha \"Título\", \"Categoria\" e \"Conteúdo\". Estado, município, combustível e \"Nome público (opcional)\" são opcionais. Para enviar, toque em \"Publicar tópico\".",
       "controlLabelPtBr": "Novo tópico",
       "expectedPtBr": "O tópico segue as mesmas regras de moderação dos comentários.",
       "recoveryPtBr": "Se desistir, volte com a seta no topo: nada é enviado.",

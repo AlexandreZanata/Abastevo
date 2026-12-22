@@ -15,6 +15,7 @@
     "privacy": "El enlace abre la calculadora sin los valores ingresados."
   },
   "appInvite": {
+    "hubLink": "Descargar en Google Play",
     "guide": {
       "title": "Compara precios antes de cargar combustible",
       "body": "Consulta la encuesta semanal de la ANP y los precios de las estaciones de servicio encuestadas en tu ciudad sin crear una cuenta."
@@ -29,14 +30,30 @@
     }
   },
   "home": {
+    "states": {
+      "search": "Buscar estado o sigla",
+      "regionsLabel": "Regiones",
+      "all": "Todas las regiones",
+      "empty": "No se encontró ningún estado.",
+      "regions": {
+        "north": "Norte",
+        "northeast": "Nordeste",
+        "centralWest": "Centro-Oeste",
+        "southeast": "Sudeste",
+        "south": "Sur"
+      }
+    },
     "empresas": {
-      "body": "Organiza la flota, invita a conductores y consulta los viajes. El piloto gratuito requiere aprobación de Abastevo.",
-      "action": "Abrir Empresas (PT-BR)"
+      "lead": "Registra vehículos, invita conductores y sigue los viajes de tu flota.",
+      "action": "Entrar al panel",
+      "pilot": "Solicitar el piloto gratuito",
+      "note": "El acceso depende de la aprobación del equipo de Abastevo."
     },
     "revendas": {
-      "title": "¿Qué coche gasta menos?",
-      "body": "Compara gratis el gasto de combustible o recarga de dos vehículos. Por 79,90 BRL al mes, los concesionarios pueden generar propuestas con su marca en PDF e imagen con código QR.",
-      "action": "Comparar coches gratis"
+      "lead": "Compara el gasto mensual y anual de dos coches con combustible o recarga.",
+      "action": "Comparar coches gratis",
+      "plan": "Plan para concesionarios · R$ 79,90/mes",
+      "note": "Crea propuestas con tu marca en PDF o imagen y compártelas con un código QR."
     },
     "title": "Precios de combustibles en Brasil por estado y ciudad",
     "description": "Compara precios de gasolina (nafta), etanol y diésel en Brasil por ciudad y estación, en reales por litro. Consulta la fecha de la encuesta semanal de la ANP.",
@@ -77,42 +94,6 @@
         "title": "Fiscalización",
         "body": "Multas oficiales publicadas por la ANP."
       }
-    },
-    "persona": {
-      "title": "Para quienes cargan combustible cada semana",
-      "intro": "Para quienes necesitan datos claros y reales sobre el abastecimiento de combustible.",
-      "driver": {
-        "title": "Conductor particular",
-        "body": "Si cargas combustible con frecuencia, compara los datos con su fuente y fecha."
-      },
-      "rideshare": {
-        "title": "Conductor de aplicaciones de transporte",
-        "body": "Si recorres muchos kilómetros, calcula cuánto cuesta llenar el tanque."
-      },
-      "fleet": {
-        "title": "Responsable de una flota pequeña",
-        "body": "Compara precios por ciudad para planificar dónde cargar combustible."
-      },
-      "tutorial": "Mira cómo usar la aplicación",
-      "guides": "Lee las guías"
-    },
-    "data": {
-      "title": "Datos abiertos en tu navegador",
-      "intro": "Consulta estaciones de servicio, precios y registros oficiales de la ANP en páginas públicas y gratuitas, sin crear una cuenta ni instalar nada. Cada cifra indica su período, fuente y muestra.",
-      "search": {
-        "title": "Busca estaciones de servicio y precios",
-        "body": "Busca por estado, municipio, nombre o CNPJ. Los resultados indican la fecha de recolección."
-      },
-      "enforcement": {
-        "title": "Fiscalización oficial",
-        "body": "Multas publicadas por la ANP, con su fuente y una explicación de los límites de los datos."
-      },
-      "methodology": {
-        "title": "Metodología",
-        "body": "De dónde salen los datos, cómo se actualizan y cuáles son sus límites."
-      },
-      "consult": "Consulta los datos",
-      "seeMethodology": "Consulta la metodología"
     },
     "app": {
       "title": "Qué puedes hacer con la aplicación",
@@ -185,6 +166,69 @@
         "question": "¿Necesito una cuenta para consultar precios?",
         "answer": "Puedes consultar precios en el sitio y en la aplicación sin crear una cuenta. Para publicar o responder en el foro, crea una cuenta gratuita en la aplicación. Ningún pago aumenta la confianza en un precio ni mejora la posición de una estación de servicio."
       }
+    },
+    "guides": {
+      "read": "Leer guía",
+      "cards": {
+        "etanol-ou-gasolina": {
+          "title": "¿Etanol o gasolina?\nCuándo usar la regla del 70%",
+          "summary": "Compara el precio por litro y el consumo de tu coche para saber qué combustible conviene."
+        },
+        "como-e-formado-o-preco-da-gasolina": {
+          "title": "¿Cómo se forma el precio de la gasolina?",
+          "summary": "Conoce las cinco partes que componen el precio en el surtidor."
+        },
+        "icms-sobre-combustiveis": {
+          "title": "¿Cómo funciona el ICMS sobre combustibles?",
+          "summary": "Entiende el cobro por litro y el caso del etanol hidratado."
+        },
+        "como-economizar-combustivel": {
+          "title": "Cómo ahorrar combustible en el día a día",
+          "summary": "Qué cambia con la conducción, la presión y el mantenimiento."
+        },
+        "combustivel-adulterado": {
+          "title": "Cómo identificar combustible adulterado",
+          "summary": "Averigua qué pruebas pedir y dónde denunciar."
+        },
+        "direitos-do-consumidor-no-posto": {
+          "title": "Tus derechos en la estación de servicio",
+          "summary": "Mira qué revisar en el surtidor, en el pago y en el comprobante."
+        }
+      }
+    },
+    "tools": {
+      "compare": {
+        "title": "¿Etanol o gasolina?",
+        "intro": "Compara los precios por litro con la regla del 70%.",
+        "ethanol": "Etanol",
+        "gasoline": "Gasolina",
+        "exampleEthanol": "R$ 4,19",
+        "exampleGasoline": "R$ 6,29",
+        "ethanolWins": "El etanol tiende a convenir",
+        "gasolineWins": "La gasolina tiende a convenir",
+        "tie": "Los dos casi empatan",
+        "ratio": "Cuesta el {percent} del precio de la gasolina.",
+        "invalid": "Indica los dos precios para comparar.",
+        "more": "Usar el consumo de mi coche"
+      },
+      "cards": {
+        "custo-de-viagem": {
+          "title": "Costo del viaje",
+          "summary": "Suma combustible y peajes y divide el costo por persona."
+        },
+        "consumo-medio": {
+          "title": "Consumo medio",
+          "summary": "Calcula km/l, litros por 100 km y costo por kilómetro."
+        },
+        "custo-por-km": {
+          "title": "Costo por km",
+          "summary": "Compara un coche de combustión con uno eléctrico."
+        },
+        "encher-o-tanque": {
+          "title": "¿Cuánto cuesta llenar el tanque?",
+          "summary": "Mira cuántos litros faltan, el precio y la autonomía estimada."
+        }
+      }
     }
   },
   "languageName": "Español",
@@ -236,6 +280,32 @@
     }
   },
   "chrome": {
+    "guidesHeading": "Guías sobre combustibles",
+    "guidesLead": "Entiende los precios, elige el combustible y conoce tus derechos en la estación.",
+    "subjects": "Temas",
+    "allGuides": "Todas las guías",
+    "chooseSubject": "Elige el tema",
+    "guideSearch": "Buscar en las guías",
+    "guideSearchClear": "Borrar búsqueda",
+    "guideEmpty": "Ninguna guía coincide con esa búsqueda.",
+    "guideSearchAll": "Buscar en todas las guías",
+    "guideCount": "Guías encontradas: {count}",
+    "close": "Cerrar",
+    "calculatorsLead": "Elige una calculadora y haz la cuenta en tu navegador.",
+    "calculatorsNav": "Calculadoras",
+    "chooseOne": "Elige la calculadora",
+    "clear": "Borrar",
+    "decrease": "Una persona menos",
+    "increase": "Una persona más",
+    "optional": "Opcional",
+    "exampleShort": "Ej.: {example}",
+    "calcNames": {
+      "etanol-ou-gasolina": "¿Etanol o gasolina?",
+      "custo-de-viagem": "Costo del viaje",
+      "consumo-medio": "Consumo medio",
+      "custo-por-km": "Costo por km",
+      "encher-o-tanque": "Llenar el tanque"
+    },
     "team": "Equipo abastevo",
     "skip": "Saltar al contenido",
     "breadcrumb": "Ruta de navegación",
@@ -254,8 +324,6 @@
     "languages": "Idiomas",
     "editorial": "Texto del {team}. Esta versión en español fue traducida y revisada con IA a partir del original en portugués, que prevalece. Consulta la {policy} y cómo pedir una corrección.",
     "policy": "política editorial",
-    "guidesTitle": "Guías de abastevo",
-    "allGuidesOf": "Todas las guías de {category}",
     "categoriesNav": "Categorías de guías",
     "calculators": "Calculadoras para hacer la cuenta",
     "guidesExplain": "Las guías explican el razonamiento; las {tools} hacen la cuenta con tus números, sin registro.",
@@ -264,12 +332,9 @@
     "howGuides": "Cómo se elaboran las guías",
     "howGuidesBody": "Las guías las escribe en portugués el {team}, citan la fuente oficial de cada dato y muestran la fecha de la última revisión. Las versiones en español se traducen y revisan con IA. Los precios citados son siempre ejemplos; para valores reales, consulta los {prices} con la fecha de recolección. Reglas completas en la {policy}.",
     "pricesLabel": "precios de referencia por estado",
-    "articles": "Artículos",
-    "otherCategories": "Otras categorías",
     "categoryFooter": "Consulta todas las {guides}, usa las {tools} o revisa los {prices}.",
     "guidesLabel": "guías sobre combustibles",
     "calculatorsTitle": "Calculadoras de combustible",
-    "chooseCalculator": "Elige una calculadora",
     "howCalculators": "Cómo funcionan las calculadoras",
     "howCalculatorsBody": "Cada página muestra la fórmula y un ejemplo resuelto paso a paso, así puedes comprobar la cuenta a mano, incluso con JavaScript desactivado. La versión interactiva calcula en tu navegador: los valores que escribes no se envían, guardan ni asocian contigo.",
     "estimates": "Los resultados son estimaciones. El consumo real cambia con el tráfico, la carga, el relieve, la presión de los neumáticos y la forma de conducir, y el precio cambia de estación a estación y de semana a semana.",
@@ -279,14 +344,12 @@
     "methodology": "metodología",
     "relatedGuides": "Guías relacionadas",
     "toolFallback": "La calculadora interactiva necesita JavaScript. Sin él, la cuenta sigue siendo simple: sigue la fórmula y el ejemplo resuelto de abajo.",
-    "calculate": "Calcular",
     "toolPrivacy": "La cuenta se hace en tu navegador. Nada de lo que escribes se envía ni se guarda.",
     "sampleDetour": "Precio medio y mínimo por litro del enlace para la semana que terminó el",
     "samplePrices": "Precios medios del enlace para la semana que terminó el",
     "sampleEdit": "Comprueba los precios de la estación y ajusta los valores si hace falta.",
     "toolPrices": "Precios de referencia para la cuenta",
     "toolPricesBody": "Usa el precio que viste en el surtidor o consulta los {prices}, con la fecha de recolección. Un precio de referencia es una muestra de la semana encuestada, no una garantía del valor en la estación hoy.",
-    "otherTools": "Otras herramientas",
     "browserOs": "Cualquier navegador moderno",
     "browserRequirements": "El cálculo interactivo usa JavaScript; la fórmula y el ejemplo funcionan sin él.",
     "pageUpdated": "Actualizado el {date} · {team}",
@@ -312,12 +375,14 @@
     "footerDelete": "Eliminar cuenta",
     "footerTerms": "Términos",
     "homeStatesTitle": "Precios por estado",
-    "homeSeePrices": "Ver precios por estado",
+    "homeSeePrices": "Ver todos los precios",
     "homeHowCollected": "Cómo se recolectan los precios",
     "homeGuides": "Guías populares",
     "homeAllGuides": "Ver todas las guías",
+    "homeAllGuidesShort": "Ver todas",
     "homeTools": "Herramientas",
     "homeAllTools": "Ver todas las herramientas",
+    "homeAllToolsShort": "Ver todas",
     "guidesHubTitle": "Guías de abastevo",
     "guidesHubIntro": "Textos breves y verificables sobre cómo se forma el precio, cómo elegir el combustible, cómo gastar menos y qué hacer cuando algo falla en la estación.",
     "toolsHubTitle": "Calculadoras de combustible",
@@ -340,6 +405,8 @@
   },
   "tools": {
     "common": {
+      "empty": "Completa los campos para ver el resultado.",
+      "missing": "Falta informar: {fields}.",
       "review": "Revisa los campos destacados para calcular.",
       "unknown": "Herramienta desconocida: {id}",
       "validation": {
@@ -358,31 +425,43 @@
     "etanol-ou-gasolina": {
       "fields": {
         "gasolina": {
-          "label": "Precio de la gasolina (BRL/litro)",
+          "label": "Precio de la gasolina",
           "hint": "En reales por litro, con coma, como en el surtidor: 6,29 o 6,299.",
           "unit": "reales por litro",
           "example": "6,29"
         },
         "etanol": {
-          "label": "Precio del etanol (BRL/litro)",
+          "label": "Precio del etanol",
           "hint": "En reales por litro, por ejemplo 4,19.",
           "unit": "reales por litro",
           "example": "4,19"
         },
         "consumo_gasolina": {
-          "label": "Consumo con gasolina (km/l, opcional)",
+          "label": "Consumo con gasolina",
           "hint": "Completa los dos consumos para usar la relación de tu auto en vez del 70 %.",
           "unit": "km/l",
           "example": "12,5"
         },
         "consumo_etanol": {
-          "label": "Consumo con etanol (km/l, opcional)",
+          "label": "Consumo con etanol",
           "hint": "Medido en tu auto, de tanque a tanque.",
           "unit": "km/l",
           "example": "8,7"
         }
       },
       "messages": {
+        "viewBest": "Conviene más",
+        "viewEthanol": "Etanol",
+        "viewGasoline": "Gasolina",
+        "viewTie": "Empate",
+        "viewRatio": "El etanol cuesta",
+        "viewRatioValue": "{percent} de la gasolina",
+        "viewThreshold": "Referencia",
+        "viewThresholdOwn": "{percent} (tu auto)",
+        "viewThresholdRule": "{percent} (regla general)",
+        "viewMaxPrice": "El etanol conviene hasta",
+        "viewKmEthanol": "Por km con etanol",
+        "viewKmGasoline": "Por km con gasolina",
         "missingConsumption": "Para usar el consumo de tu auto, completa los dos consumos (gasolina y etanol) o deja ambos en blanco.",
         "ethanolCheaper": "Resultado: el etanol tiende a salir más barato por kilómetro recorrido.",
         "gasolineCheaper": "Resultado: la gasolina tiende a salir más barata por kilómetro recorrido.",
@@ -397,19 +476,19 @@
     "custo-de-viagem": {
       "fields": {
         "distancia": {
-          "label": "Distancia del viaje (km)",
+          "label": "Distancia",
           "hint": "Solo ida. Marca \"ida y vuelta\" para duplicar.",
           "unit": "km",
           "example": "430"
         },
         "consumo": {
-          "label": "Consumo del vehículo (km/l)",
+          "label": "Consumo",
           "hint": "Kilómetros por litro, por ejemplo 12,5. Mira cómo medirlo en la guía de consumo medio.",
           "unit": "km/l",
           "example": "12"
         },
         "preco": {
-          "label": "Precio del combustible (BRL/litro)",
+          "label": "Precio por litro",
           "hint": "En reales por litro, con coma, como en el surtidor: 6,29 o 6,299.",
           "unit": "reales por litro",
           "example": "6,29"
@@ -418,19 +497,25 @@
           "label": "Ida y vuelta"
         },
         "pedagio": {
-          "label": "Total de peajes (BRL, opcional)",
+          "label": "Peajes",
           "hint": "Suma todos los peajes del trayecto que vas a hacer.",
           "unit": "reales",
           "example": "45,80"
         },
         "pessoas": {
-          "label": "Personas para dividir (opcional)",
+          "label": "Personas",
           "hint": "Número entero, por ejemplo 2.",
           "unit": "personas",
           "example": "2"
         }
       },
       "messages": {
+        "viewTotal": "Total del viaje",
+        "viewFuel": "Combustible ({liters} L)",
+        "viewTolls": "Peajes",
+        "viewDistance": "Distancia (ida y vuelta)",
+        "viewKm": "{km} km",
+        "viewPerPerson": "Por persona",
         "total": "Costo total estimado: {total}.",
         "distance": "Distancia considerada: {distance} km{trip}.",
         "roundTrip": " (ida y vuelta)",
@@ -442,25 +527,31 @@
     "consumo-medio": {
       "fields": {
         "distancia": {
-          "label": "Distancia recorrida (km)",
+          "label": "Distancia recorrida",
           "hint": "Kilómetros recorridos desde el último tanque lleno (cuentakilómetros parcial).",
           "unit": "km",
           "example": "412"
         },
         "litros": {
-          "label": "Litros cargados para completar (l)",
+          "label": "Litros cargados",
           "hint": "Litros del surtidor al volver a llenar el tanque, por ejemplo 35,6.",
           "unit": "litros",
           "example": "35,6"
         },
         "preco": {
-          "label": "Precio por litro (BRL, opcional)",
+          "label": "Precio por litro",
           "hint": "Para calcular también el costo por kilómetro.",
           "unit": "reales por litro",
           "example": "6,29"
         }
       },
       "messages": {
+        "viewAverage": "Consumo medio",
+        "viewKml": "{value} km/l",
+        "viewPer100": "Cada 100 km",
+        "viewLiters": "{value} L",
+        "viewSpent": "Gasto en la carga",
+        "viewPerKm": "Costo por km",
         "average": "Consumo medio: {value} km/l.",
         "per100": "El mismo consumo en litros: {value} litros cada 100 km.",
         "costPerKm": "Costo por km: {cost} (gasto en la carga: {spent})."
@@ -469,37 +560,44 @@
     "custo-por-km": {
       "fields": {
         "preco_combustivel": {
-          "label": "Precio del combustible (BRL/litro)",
+          "label": "Precio del combustible",
           "hint": "En reales por litro, con coma, como en el surtidor: 6,29 o 6,299.",
           "unit": "reales por litro",
           "example": "6,29"
         },
         "consumo": {
-          "label": "Consumo del auto de combustión (km/l)",
+          "label": "Consumo a combustión",
           "hint": "Kilómetros por litro, por ejemplo 12,5. Mira cómo medirlo en la guía de consumo medio.",
           "unit": "km/l",
           "example": "12"
         },
         "tarifa_kwh": {
-          "label": "Tarifa de energía (BRL/kWh)",
+          "label": "Tarifa eléctrica",
           "hint": "Valor por kWh con impuestos, de la factura de luz o de la estación de carga, por ejemplo 0,95.",
           "unit": "reales por kWh",
           "example": "0,95"
         },
         "consumo_eletrico": {
-          "label": "Consumo del auto eléctrico (km/kWh)",
+          "label": "Consumo del eléctrico",
           "hint": "Kilómetros por kWh, por ejemplo 6,5. Si tienes kWh/100 km, divide 100 por ese valor.",
           "unit": "km/kWh",
           "example": "6,5"
         },
         "km_mes": {
-          "label": "Kilómetros por mes (opcional)",
+          "label": "Kilómetros por mes",
           "hint": "Para estimar el gasto mensual de energía de cada auto.",
           "unit": "km",
           "example": "1.200"
         }
       },
       "messages": {
+        "viewCheaper": "Gasta menos por km",
+        "viewElectric": "Eléctrico",
+        "viewCombustion": "Combustión",
+        "viewTie": "Empate",
+        "viewMonthlyCombustion": "Combustión en {km} km",
+        "viewMonthlyElectric": "Eléctrico en {km} km",
+        "viewDifference": "Diferencia por km",
         "electricCheaper": "Resultado: el eléctrico gasta {difference} menos por km en energía.",
         "combustionCheaper": "Resultado: el auto de combustión gasta {difference} menos por km en energía.",
         "tie": "Resultado: los dos gastan prácticamente lo mismo por km en energía.",
@@ -510,16 +608,16 @@
     },
     "encher-o-tanque": {
       "fields": {
-        "alternativo": {"label": "Precio en la otra estación (R$/litro, opcional)", "hint": "Compara el mismo combustible y forma de pago."},
-        "desvio": {"label": "Distancia adicional total (km, opcional)", "hint": "Indica el rendimiento y los kilómetros adicionales de ida y vuelta."},
+        "alternativo": {"label": "Precio en la otra estación", "hint": "Compara el mismo combustible y forma de pago."},
+        "desvio": {"label": "Distancia extra", "hint": "Indica el rendimiento y los kilómetros adicionales de ida y vuelta."},
         "capacidade": {
-          "label": "Capacidad del tanque (litros)",
+          "label": "Capacidad del tanque",
           "hint": "Está en el manual del vehículo, por ejemplo 50.",
           "unit": "litros",
           "example": "50"
         },
         "nivel": {
-          "label": "Nivel actual del tanque",
+          "label": "Nivel actual",
           "options": {
             "0": "Vacío (en reserva)",
             "12.5": "1/8",
@@ -532,19 +630,29 @@
           }
         },
         "preco": {
-          "label": "Precio del combustible (BRL/litro)",
+          "label": "Precio por litro",
           "hint": "En reales por litro, con coma, como en el surtidor: 6,29 o 6,299.",
           "unit": "reales por litro",
           "example": "6,29"
         },
         "consumo": {
-          "label": "Consumo del vehículo (km/l, opcional)",
+          "label": "Consumo",
           "hint": "Para estimar la autonomía con el tanque lleno.",
           "unit": "km/l",
           "example": "12"
         }
       },
       "messages": {
+        "viewFill": "Para llenar el tanque",
+        "viewLiters": "Litros",
+        "viewLitersValue": "{value} L",
+        "viewFull": "Tanque completo",
+        "viewRange": "Autonomía con tanque lleno",
+        "viewKm": "{value} km",
+        "viewDetour": "Combustible del desvío",
+        "viewSaved": "Ahorro en la otra estación",
+        "viewCostlier": "La otra estación sale más cara",
+        "viewSame": "Diferencia entre estaciones",
         "precision": "Usa hasta tres decimales.",
         "incomplete": "Indica el rendimiento, el otro precio y la distancia extra para comparar.",
         "saved": "Ahorro estimado de {amount} en la otra estación.",

@@ -30,8 +30,9 @@ test('both tutorial hubs and all steps are available in their languages without 
         : 'Traducción y revisión con IA. Prevalece el original en portugués.';
       assert.ok(index.includes(review), `translation review on ${hub}`);
       assert.ok(index.includes(`<html lang="${code}">`));
-      assert.equal([...index.matchAll(/class="lesson-step chapter-card"/g)].length, 30);
-      assert.equal([...index.matchAll(/ data-pending>/g)].length, 30 - sourceChapters.length);
+      assert.equal(new Set([...index.matchAll(/ data-chapter="(TU\d\d)"/g)].map(([, id]) => id)).size, 30);
+      assert.equal([...index.matchAll(/<li data-tutorial /g)].length, sourceChapters.length);
+      assert.equal([...index.matchAll(/<span class="next-status">/g)].length, 30 - sourceChapters.length);
       assert.ok(sitemap.includes(`<loc>${origin}${hub}</loc>`));
       let count = 0;
       for (const source of sourceChapters) {
@@ -46,6 +47,9 @@ test('both tutorial hubs and all steps are available in their languages without 
         assert.ok(readPage(source.route).includes(`hreflang="${code}" href="${origin}${route}"`));
         const lesson = JSON.parse(fs.readFileSync(path.join(root, 'static', path.dirname(source.source), 'lesson.json'), 'utf8'));
         const steps = [...html.matchAll(/<li class="lesson-step" id="([^"]+)"( data-text-only)?>([\s\S]*?)<\/li>/g)];
+        const row = index.slice(index.indexOf(`href="${route}"`)).split('</a>')[0];
+        const unit = code === 'en' ? 'steps' : 'pasos';
+        assert.ok(row.includes(`<span class="tutorial-steps">${lesson.steps.length} ${unit}</span>`), `step count of ${route}`);
         assert.deepEqual(steps.map(([, id]) => id), lesson.steps.map(({ stepId }) => stepId));
         assert.doesNotMatch(html, /<img\b[^>]+\/assets\/app\//, `no Portuguese app screenshots embedded in ${route}`);
         for (const [i, [, id, marker, markup]] of steps.entries()) {
@@ -53,8 +57,9 @@ test('both tutorial hubs and all steps are available in their languages without 
             assert.ok(markup.includes(code === 'en' ? 'Premium plan and benefits' : 'Plan y beneficios Premium'));
             assert.ok(markup.includes(code === 'en' ? 'three vehicles on this device' : 'tres vehículos en este dispositivo'));
           }
-          assert.match(markup, /<h2>[^<]+<\/h2>/);
-          assert.equal([...markup.matchAll(/<p><strong>/g)].length, 2, `${id} keeps outcome and recovery instructions`);
+          assert.match(markup, /<h2 tabindex="-1">[^<]+<\/h2>/);
+          assert.match(markup, /<h3>[^<]+<\/h3>\s*<p>/, `${id} keeps its expected outcome`);
+          assert.match(markup, /<details class="lesson-recovery">\s*<summary>[\s\S]*?<\/summary>\s*<p>/, `${id} keeps recovery instructions`);
           assert.equal(Boolean(marker), Boolean(lesson.steps[i].textOnly));
           if (marker) {
             assert.match(markup, /class="lesson-text-only"/);

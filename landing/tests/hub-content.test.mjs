@@ -76,22 +76,36 @@ test('tutorial hub covers all 30 chapters with journeys and no dead links', () =
       assert.ok(fs.existsSync(path.join(outDir, rel)), `dead chapter link ${link[0]}`);
     }
 
-    // 4b. A published chapter is one whole-card link; an unpublished one has no
-    // link and says why it is not there yet.
-    const cards = [...hubHtml.matchAll(/<li class="lesson-step chapter-card"( data-pending)?>([\s\S]*?)<\/li>/g)];
-    assert.equal(cards.length, 30, 'every chapter is a card');
-    for (const [, pending, body] of cards) {
-      const links = body.match(/<a /g) || [];
-      assert.match(body, /<span class="chapter-id">TU\d\d<\/span>/);
-      if (pending) {
-        assert.equal(links.length, 0, 'an unpublished chapter must not be a link');
-        assert.match(body, /<span class="lesson-availability">(Em breve|Planejado)<\/span>/);
-      } else {
-        assert.equal(links.length, 1, 'a published chapter has exactly one link');
-        assert.match(body, /<span class="lesson-availability">Disponível<\/span><\/p><h3><a href="\/como-usar\/[a-z-]+\/">/);
-      }
+    // 4b. A published chapter is one whole-row link showing the step count of
+    // its own lesson data; an announced one has no link and says why.
+    const published = [...hubHtml.matchAll(/<li data-tutorial data-chapter="(TU\d\d)"[^>]*>([\s\S]*?)<\/li>/g)];
+    assert.equal(published.length, 16);
+    for (const [, id, body] of published) {
+      assert.equal((body.match(/<a /g) || []).length, 1, `${id} has exactly one link`);
+      const [, slug] = body.match(/^<a class="tutorial-row" href="\/como-usar\/([a-z-]+)\/">/) || [];
+      const lesson = JSON.parse(fs.readFileSync(path.join(root, 'static', 'como-usar', slug, 'lesson.json'), 'utf8'));
+      assert.equal(lesson.lessonId, id, `${slug} is listed as its own chapter`);
+      assert.ok(body.includes(`<span class="tutorial-steps">${lesson.steps.length} passos</span>`), `${id} step count`);
     }
-    assert.equal(cards.filter(([, pending]) => !pending).length, 16);
+    const upcoming = [...hubHtml.matchAll(/<li data-chapter="(TU\d\d)">([\s\S]*?)<\/li>/g)];
+    assert.equal(upcoming.length, 14);
+    for (const [, id, body] of upcoming) {
+      assert.doesNotMatch(body, /<a /, `${id} must not be a link`);
+      assert.match(body, /<span class="next-status">(Em breve|Planejado)<\/span>$/);
+    }
+    assert.doesNotMatch(hubHtml, /<details class="next-tutorials" open/);
+
+    // 4c. Each subject counts its own rows, and chapter codes and development
+    // notes are not part of the visible text.
+    const topics = [...hubHtml.matchAll(/<section class="topic" id="([a-z-]+)" data-topic-panel>([\s\S]*?)<\/section>/g)];
+    assert.equal(topics.length, 4);
+    for (const [, id, body] of topics) {
+      const rows = (body.match(/<li data-tutorial /g) || []).length;
+      assert.match(body, new RegExp(`data-topic-count [^>]*>${rows} tutoriais</p>`), `${id} count`);
+      assert.equal(id === 'jornada-comunidade', body.includes('href="/como-usar/comunidade/"'), `${id} community tutorial`);
+    }
+    const visible = hubHtml.match(/<main[\s\S]*?<\/main>/)[0].replace(/<[^>]*>/g, ' ');
+    assert.doesNotMatch(visible, /TU\d\d|FLAG_SECURE|CS01/);
 
     // 5. Availability vocabulary and destinations preserved.
     assert.match(hubHtml, /Em breve/);

@@ -1,12 +1,23 @@
 {
   "lastmod": "2026-12-14",
   "common": {
+    "reader": {
+      "steps": "Pasos",
+      "seeAll": "Ver todos los pasos",
+      "progress": "Paso {n} de {total}",
+      "expected": "Resultado esperado",
+      "recovery": "Si el paso falla",
+      "previous": "Anterior",
+      "next": "Siguiente paso",
+      "nextTutorial": "Siguiente tutorial",
+      "finish": "Terminar la lectura",
+      "about": "Sobre este tutorial"
+    },
     "translationNote": "Traducción y revisión con IA. Prevalece el original en portugués.",
     "metaLabel": "Tutorial",
     "available": "Disponible",
     "planned": "Planificado",
     "soon": "Próximamente",
-    "chapters": "Ver capítulos",
     "all": "Todos los tutoriales",
     "step": "Paso",
     "expected": "Resultado esperado",
@@ -30,29 +41,36 @@
   "hub": {
     "title": "Cómo usar la aplicación Abastevo",
     "description": "Aprende a usar Abastevo en Android paso a paso. Elige ciudad, consulta los precios de la ANP, usa la comunidad y navega sin conexión.",
+    "heading": "Cómo usar Abastevo",
+    "lead": "Aprende a usar la aplicación con tutoriales paso a paso.",
     "intro": "Sigue los tutoriales de la app Android de Abastevo en desarrollo. Cada capítulo explica qué control usar, qué resultado esperar y qué hacer si algo falla. Los enlaces a las capturas originales abren la versión en portugués.",
-    "statuses": "Los capítulos marcados como Disponible incluyen las instrucciones completas. Los marcados como Próximamente o Planificado aparecen sin enlace hasta su publicación.",
-    "start": "Por dónde empezar",
+    "sourcesTitle": "Fuentes y contexto de las capturas",
+    "sources": "Las capturas originales en portugués se tomaron en noviembre y diciembre de 2026 en un emulador, con ubicación simulada y datos públicos de la ANP. Muestran la encuesta del 8 al 14 de noviembre de 2026, salvo indicación en el paso, o un estado vacío declarado. Consulta la estación para saber el precio actual en el surtidor. Las pantallas protegidas o con fallos conocidos se describen en texto.",
+    "subjects": "Temas",
+    "close": "Cerrar",
+    "search": "Buscar tutorial",
+    "searchClear": "Borrar búsqueda",
+    "upcoming": "Próximos tutoriales",
+    "empty": "Ningún tutorial coincide con tu búsqueda.",
+    "results": "Tutoriales encontrados: {count}",
+    "tutorialCount": "{total} tutoriales",
+    "tutorialCountOne": "{total} tutorial",
+    "stepCount": "{total} pasos",
+    "stepCountOne": "{total} paso",
     "journeys": [
       {
-        "title": "Conductores, ciudades y semanas",
-        "description": "Elige ciudad, usa Explorar y lee la tabla y el historial de la ANP."
+        "title": "Ciudad y precios"
       },
       {
-        "title": "Comunidad, cuenta y precios",
-        "description": "Crea una cuenta con nombre público y correo verificado, aporta precios y sigue tus envíos."
+        "title": "Cuenta y comunidad"
       },
       {
-        "title": "Estaciones y ajustes",
-        "description": "Consulta el perfil de estaciones y administra vehículos, alertas y ajustes."
+        "title": "Estaciones y ajustes"
       },
       {
-        "title": "Ayuda y uso sin conexión",
-        "description": "Recupérate sin internet y consulta las reglas de la comunidad."
+        "title": "Ayuda y uso sin conexión"
       }
-    ],
-    "sourcesTitle": "Fuentes y contexto de las capturas",
-    "sources": "Las capturas originales en portugués se tomaron en noviembre y diciembre de 2026 en un emulador, con ubicación simulada y datos públicos de la ANP. Muestran la encuesta del 8 al 14 de noviembre de 2026, salvo indicación en el paso, o un estado vacío declarado. Consulta la estación para saber el precio actual en el surtidor. Las pantallas protegidas o con fallos conocidos se describen en texto."
+    ]
   },
   "pending": {
     "TU01": {
@@ -247,9 +265,9 @@
         "tu06-s3": {
           "title": "Descargar",
           "instruction": "Cada semana indica cuándo se actualizó. Toca “Descargar” para guardar una semana anterior en el dispositivo.",
-          "expected": "La semana en uso figura como “Actual” y “Descargada”. Las otras ofrecen “Descargar”.",
+          "expected": "La semana más reciente figura como “Actual” y, cuando ya está en el dispositivo, “Descargada”. Las otras ofrecen “Descargar”.",
           "recovery": "Necesitas conexión para descargar una semana.",
-          "visual": "Del 8 al 14 de noviembre de 2026 figura como actual y descargada. Del 1 al 7 de noviembre y del 18 al 24 de octubre de 2026 tienen botón de descarga."
+          "visual": "Del 13 al 19 de diciembre de 2026 figura como actual y descargada. Del 6 al 12 de diciembre y del 29 de noviembre al 5 de diciembre de 2026 tienen botón de descarga."
         },
         "tu06-s4": {
           "title": "Descargando semana",
@@ -449,10 +467,10 @@
         },
         "tu10-s3": {
           "title": "Foro Abastevo",
-          "instruction": "Toca “Foro Abastevo” para leer publicaciones. Cada elemento muestra autor, categoría y tiempo desde la publicación.",
+          "instruction": "Toca “Foro Abastevo” para leer publicaciones. Cada elemento muestra autor, categoría y cuándo se publicó.",
           "expected": "Las publicaciones del equipo tienen un sello de verificado y la categoría “Editorial”.",
           "recovery": "Toca actualizar arriba para volver a cargar la lista.",
-          "visual": "Foro con Todos, Combustibles y Electromovilidad y dos publicaciones editoriales sobre la ANP y etanol o gasolina."
+          "visual": "Foro con Todos, Combustibles y Electromovilidad y dos publicaciones editoriales sobre la ganancia real por viaje en aplicaciones y la planificación de paradas en viajes largos."
         },
         "tu10-s4": {
           "title": "Combustibles",
@@ -901,7 +919,7 @@
           "instruction": "Para usar precios sin internet, abre “Semana de encuesta” y toca “Descargar” en las semanas que quieras guardar.",
           "expected": "Cuando se guarda, la semana figura como “Descargada”.",
           "recovery": "Conéctate a internet antes de descargar.",
-          "visual": "Del 8 al 14 de noviembre de 2026 figura como actual y descargada. Del 1 al 7 de noviembre y del 18 al 24 de octubre de 2026 muestran Descargar."
+          "visual": "Del 13 al 19 de diciembre de 2026 figura como actual y descargada. Del 6 al 12 de diciembre y del 29 de noviembre al 5 de diciembre de 2026 muestran Descargar."
         },
         "tu29-s6": {
           "title": "Descargada",

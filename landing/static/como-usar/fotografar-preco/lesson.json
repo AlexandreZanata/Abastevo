@@ -7,13 +7,14 @@
   "steps": [
     {
       "stepId": "tu14-s1",
+      "navTitlePtBr": "Abrir a contribuição",
       "image": "/assets/app/contribute-price-01-choose-station-720w.webp",
       "imageSha256": "fc24e2ba69b582d1e333439c4d8685260a927978f1022989e65c90c59e07041a",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Escolha do posto",
       "prerequisite": "Conta gratuita conectada.",
-      "instructionPtBr": "Na aba \"Comunidade\", toque em \"Colaborar com preço\". A tela \"Fotografar preço\" pede primeiro o posto: confira a cidade (\"Escolher cidade\" troca) e veja a lista.",
+      "instructionPtBr": "Na aba \"Comunidade\", toque em \"Colaborar com preço\". A tela \"Fotografar preço\" pede primeiro o posto. Confira a cidade (para trocar, use \"Escolher cidade\") e veja a lista.",
       "controlLabelPtBr": "Escolher cidade",
       "expectedPtBr": "A lista mostra os postos da cidade com o endereço público.",
       "recoveryPtBr": "Se o app pedir para entrar, crie uma conta gratuita na aba \"Perfil\"; consultar preços continua livre.",
@@ -37,6 +38,7 @@
     },
     {
       "stepId": "tu14-s2",
+      "navTitlePtBr": "Escolher o posto",
       "image": "/assets/app/contribute-price-02-search-station-720w.webp",
       "imageSha256": "ec10e2a6c6501577006cb54470230b4f94e0afa9392ec135184c87ebaaa406ae",
       "nativeWidth": 1080,
@@ -67,6 +69,7 @@
     },
     {
       "stepId": "tu14-s3",
+      "navTitlePtBr": "Abrir a câmera",
       "image": "/assets/app/contribute-price-03-station-selected-720w.webp",
       "imageSha256": "8aad30e79f99466f8b941b5782277dd81934d301dbbc9fa8f7b32b6ab8954943",
       "nativeWidth": 1080,
@@ -95,6 +98,7 @@
     },
     {
       "stepId": "tu14-s4",
+      "navTitlePtBr": "Permitir a câmera",
       "image": "/assets/app/contribute-price-04-allow-camera-720w.webp",
       "imageSha256": "71a3bc3969e33babb104e256879b8e7b65e4f5c6bcc315fcc06d5fb5ae03affb",
       "nativeWidth": 1080,
@@ -123,6 +127,7 @@
     },
     {
       "stepId": "tu14-s5",
+      "navTitlePtBr": "Fotografar o painel",
       "textOnly": true,
       "state": "Câmera aberta",
       "prerequisite": "Permissão de câmera concedida.",
@@ -143,6 +148,7 @@
     },
     {
       "stepId": "tu14-s6",
+      "navTitlePtBr": "Recortar a foto",
       "textOnly": true,
       "state": "Foto anexada",
       "prerequisite": "Foto tirada.",
@@ -162,6 +168,7 @@
     },
     {
       "stepId": "tu14-s7",
+      "navTitlePtBr": "Revisar e enviar",
       "textOnly": true,
       "state": "Revisão e envio",
       "prerequisite": "Foto anexada.",

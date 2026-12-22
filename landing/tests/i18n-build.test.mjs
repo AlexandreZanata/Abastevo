@@ -137,8 +137,8 @@ test('multilingual build: reviewed pages, hubs, sitemap, head and switcher', () 
     assert.ok(en.includes('Ethanol pays off when its price is below 70%'), 'article body is in the HTML without JavaScript');
 
     const tool = read(outDir, 'en/tools/ethanol-or-gasoline-calculator/index.html');
-    assert.ok(tool.includes('Gasoline price (BRL/liter)'));
-    assert.ok(tool.includes('Calculate'));
+    assert.ok(tool.includes('Gasoline price'));
+    assert.ok(tool.includes('data-tool-clear hidden>Clear</button>'));
     assert.ok(tool.includes('The math runs in your browser.'));
     assert.ok(!tool.includes('Preço da gasolina'));
     assert.ok(tool.includes('data-tool="etanol-ou-gasolina"'), 'calculator keeps its pt-BR form id');
@@ -397,7 +397,7 @@ test('production locales: every translation is AI-reviewed, fresh and emitted wi
       const categoryNav = guideHub.match(/<nav class="category-nav"[\s\S]*?<\/nav>/)?.[0];
       assert.deepEqual(
         [...categoryNav.matchAll(/href="([^"]+)"/g)].map((match) => match[1]),
-        locale.categories.map((slug) => `${locale.prefix}/${locale.guias[0]}/${slug}/`),
+        [`${locale.prefix}/${locale.guias[0]}/`, ...locale.categories.map((slug) => `${locale.prefix}/${locale.guias[0]}/${slug}/`)],
         `${code} guides link every localized category`,
       );
       for (const [pageCode, route] of routes.filter(([pageCode]) => pageCode === code)) {

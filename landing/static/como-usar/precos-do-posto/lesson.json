@@ -7,6 +7,7 @@
   "steps": [
     {
       "stepId": "tu09-s1",
+      "navTitlePtBr": "Abrir o perfil",
       "image": "/assets/app/stations-05-station-profile-720w.webp",
       "imageSha256": "3dbda3402d32d46cec29f729c69b1685ec456b86d4617339fb73fb3677279b48",
       "nativeWidth": 1080,
@@ -41,8 +42,9 @@
     },
     {
       "stepId": "tu09-s2",
+      "navTitlePtBr": "Preços da comunidade",
       "image": "/assets/app/stations-06-community-and-anp-prices-720w.webp",
-      "imageSha256": "d87772a567da9c68ab22d17bb6b3ea5de3b33b0cb034b523b6767e476fbdbd69",
+      "imageSha256": "9fe830017a8416151b26317a49e3173acb78a9f1830e5b5f413206e3d6fb7dae",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Cartões de comunidade e ANP",
@@ -54,9 +56,9 @@
       "altPtBr": "Perfil do posto com gasolina comum escolhida, o cartão “Preços da comunidade (beta)” sem preço recente e, separado, o cartão “Preço de referência ANP” com R$ 5,77.",
       "target": {
         "x": 46,
-        "y": 746,
-        "width": 986,
-        "height": 510
+        "y": 771,
+        "width": 988,
+        "height": 512
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -67,12 +69,13 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationFeedbackSection.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationPageScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-21",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu09-s3",
+      "navTitlePtBr": "Referência da ANP",
       "image": "/assets/app/stations-07-anp-reference-price-720w.webp",
       "imageSha256": "d978e8b62418bda3868c49e83f25e8bed3194eaf8b062628442eee7313e9d77c",
       "nativeWidth": 1080,
@@ -102,6 +105,7 @@
     },
     {
       "stepId": "tu09-s4",
+      "navTitlePtBr": "Alternar a fonte",
       "image": "/assets/app/fuel-prices-06-community-prices-720w.webp",
       "imageSha256": "2df48c755613f41f42fe1752095f4b909c06490257797b2b5a89124a90b283b9",
       "nativeWidth": 1080,

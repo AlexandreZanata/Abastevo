@@ -8,8 +8,8 @@ test('illustrated scenes ship responsive bounded derivatives with distinct categ
   const art = JSON.parse(fs.readFileSync(path.join(root, 'static/assets/art/provenance.json'), 'utf8'));
   const html = fs.readFileSync(path.join(root, 'static/index.html'), 'utf8');
   const scenes = art.sources.filter(source => source.accent);
-  assert.equal(scenes.length, 7); // LH09 adds the owner-supplied open-data scene.
-  assert.equal(new Set(scenes.map(source => source.accent)).size, 7);
+  assert.equal(scenes.length, 4); // consult, check, contribute and fleet: the Explore cards.
+  assert.equal(new Set(scenes.map(source => source.accent)).size, 4);
   for (const scene of scenes) {
     const outputs = art.outputs.filter(output => output.role === scene.name);
     assert.deepEqual(outputs.map(output => output.width), [320, 640]);
@@ -37,7 +37,7 @@ test('illustrated scenes ship responsive bounded derivatives with distinct categ
   assert.doesNotMatch(heroSvg, /<text\b|<image\b|<script\b|href=/, 'hero art is local vector geometry without text');
   const heroSource = art.sources.find(source => source.name === 'hero-mark');
   assert.deepEqual(fs.readFileSync(path.resolve(root, '..', heroSource.master)), fs.readFileSync(path.join(root, 'static/assets/art', hero[0].file)));
-  assert.equal((html.match(/class="card-art card-art-/g) || []).length, 6);
+  assert.equal((html.match(/class="card-art card-art-/g) || []).length, 3);
   assert.doesNotMatch(html, /class="hero-stats"/); // Preserve the owner's OpenCode removal.
   assert.match(html, /\{\{HOME_TEXT:search\.app\}\}/);
   assert.match(html, /assets\/app\/fuel-prices-01-anp-average-cards-720w\.webp/); // LH09: real captures live in the gallery.

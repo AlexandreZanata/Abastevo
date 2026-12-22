@@ -1,12 +1,23 @@
 {
   "lastmod": "2026-12-14",
   "common": {
+    "reader": {
+      "steps": "Steps",
+      "seeAll": "See all steps",
+      "progress": "Step {n} of {total}",
+      "expected": "What to expect",
+      "recovery": "If the step fails",
+      "previous": "Previous",
+      "next": "Next step",
+      "nextTutorial": "Next tutorial",
+      "finish": "Finish reading",
+      "about": "About this tutorial"
+    },
     "translationNote": "Translated and reviewed with AI. The Portuguese original takes precedence.",
     "metaLabel": "App tutorial",
     "available": "Available",
     "planned": "Planned",
     "soon": "Coming soon",
-    "chapters": "See chapters",
     "all": "All tutorials",
     "step": "Step",
     "expected": "What to expect",
@@ -30,29 +41,36 @@
   "hub": {
     "title": "How to use the Abastevo app",
     "description": "Step-by-step Abastevo Android tutorials on choosing a city, checking weekly ANP prices, browsing the community and using the app offline.",
+    "heading": "How to use Abastevo",
+    "lead": "Learn the app with step-by-step tutorials.",
     "intro": "Follow the step-by-step tutorials for the Abastevo Android app in development. Each chapter explains the controls, expected results and what to do if a step fails. Original screenshots are linked in Portuguese.",
-    "statuses": "Available chapters have full instructions. Coming soon and Planned chapters are listed without links until publication.",
-    "start": "Where to start",
+    "sourcesTitle": "Sources and screenshot context",
+    "sources": "Original screenshots in Portuguese were taken in November and December 2026 in an emulator with synthetic location and public ANP data. They show the November 8–14, 2026 survey unless a step says otherwise, or a stated empty state. Check the station for its current pump price. Protected screens and screens with known defects have text instructions.",
+    "subjects": "Subjects",
+    "close": "Close",
+    "search": "Search tutorials",
+    "searchClear": "Clear search",
+    "upcoming": "Upcoming tutorials",
+    "empty": "No tutorials match your search.",
+    "results": "Tutorials found: {count}",
+    "tutorialCount": "{total} tutorials",
+    "tutorialCountOne": "{total} tutorial",
+    "stepCount": "{total} steps",
+    "stepCountOne": "{total} step",
     "journeys": [
       {
-        "title": "Drivers, cities and survey weeks",
-        "description": "Choose a city, use Explore, and read the ANP table and price history."
+        "title": "City and prices"
       },
       {
-        "title": "Community, accounts and prices",
-        "description": "Create a free account with a public name and a verified email, contribute prices and track submissions."
+        "title": "Account and community"
       },
       {
-        "title": "Stations and settings",
-        "description": "Open station profiles and manage vehicles, alerts and app settings."
+        "title": "Stations and settings"
       },
       {
-        "title": "Help and offline use",
-        "description": "Recover without a connection and read the community rules."
+        "title": "Help and offline use"
       }
-    ],
-    "sourcesTitle": "Sources and screenshot context",
-    "sources": "Original screenshots in Portuguese were taken in November and December 2026 in an emulator with synthetic location and public ANP data. They show the November 8–14, 2026 survey unless a step says otherwise, or a stated empty state. Check the station for its current pump price. Protected screens and screens with known defects have text instructions."
+    ]
   },
   "pending": {
     "TU01": {
@@ -247,9 +265,9 @@
         "tu06-s3": {
           "title": "Download",
           "instruction": "Each week shows when it was updated. Tap “Download” to keep a previous week on your device.",
-          "expected": "The active week is marked “Current” and “Downloaded”. Other weeks offer “Download”.",
+          "expected": "The newest week is marked “Current” and, once on your device, “Downloaded”. Other weeks offer “Download”.",
           "recovery": "You need an internet connection to download a week.",
-          "visual": "November 8–14, 2026 is current and downloaded. November 1–7 and October 18–24, 2026 have download buttons."
+          "visual": "December 13–19, 2026 is current and downloaded. December 6–12 and November 29 to December 5, 2026 have download buttons."
         },
         "tu06-s4": {
           "title": "Downloading week",
@@ -449,10 +467,10 @@
         },
         "tu10-s3": {
           "title": "Abastevo Forum",
-          "instruction": "Tap “Abastevo Forum” to browse posts. Each item shows the author, category and time since publication.",
+          "instruction": "Tap “Abastevo Forum” to browse posts. Each item shows the author, category and publication time.",
           "expected": "Staff posts show a verified badge and the “Editorial” category.",
           "recovery": "Refresh at the top to reload the list.",
-          "visual": "Forum categories include All, Fuels and Electromobility. Two editorial posts cover the ANP survey and ethanol versus gasoline."
+          "visual": "Forum categories include All, Fuels and Electromobility. Two editorial posts cover real profit per ride for app drivers and planning fuel stops on long trips."
         },
         "tu10-s4": {
           "title": "Fuels",
@@ -901,7 +919,7 @@
           "instruction": "To use prices offline, open “Survey week” and tap “Download” next to the weeks you want to keep.",
           "expected": "The week is marked “Downloaded” when saved.",
           "recovery": "Connect to the internet before you download a week.",
-          "visual": "November 8–14, 2026 is current and downloaded. November 1–7 and October 18–24, 2026 have download buttons."
+          "visual": "December 13–19, 2026 is current and downloaded. December 6–12 and November 29 to December 5, 2026 have download buttons."
         },
         "tu29-s6": {
           "title": "Downloaded",

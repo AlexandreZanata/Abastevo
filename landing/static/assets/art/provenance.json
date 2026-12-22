@@ -24,18 +24,6 @@
       "accent": "#F57C00"
     },
     {
-      "name": "driver",
-      "master": "docs/assets/landing/illustrated-20261012/masters/driver.png",
-      "sha256": "d23def8706f091af37e2e3d568542b96ea3e552a1fd1442448473abb04a8eb7f",
-      "accent": "#7954C7"
-    },
-    {
-      "name": "ride-driver",
-      "master": "docs/assets/landing/illustrated-20261012/masters/ride-driver.png",
-      "sha256": "ff86a9f3e3d47f2969912bb56aa507d370ebce62ba467700f3520a293363eb06",
-      "accent": "#008B95"
-    },
-    {
       "name": "fleet",
       "master": "docs/assets/landing/fleet-android-20261012/fleet-native.png",
       "sha256": "2fdbafa4144348b4bde996031afc430232a0a323ae6078e7d6c0f300135079c5",
@@ -73,13 +61,6 @@
       "sha256": "06c0780347c457cfe87f6f743a8ae4c9dfe24d5b3984a9a299e968ca1545b16f"
     },
     {
-      "name": "open-data",
-      "master": "docs/assets/landing/open-data-20261026/open-data.png",
-      "sha256": "7026b3dbc42c725815ec8cb44262490e3dc46788ee5d4bc6718fb1383ebfda5f",
-      "accent": "#E0A100",
-      "nativeDimensions": "1448x1086"
-    },
-    {
       "name": "not-found",
       "generator": "built-in image_gen",
       "generatedDate": "2026-11-10",
@@ -99,11 +80,32 @@
       "method": "Hand-authored SVG composed by docs/assets/landing/hero-mark-20261117/compose.py: the approved brand mark (docs/assets/brand/abastevo-logo.svg, paths verbatim, ids prefixed) on a dotted field with two route ribbons in the mark colours, pins and two abstract interface cards. No text, numerals, raster or external reference."
     },
     {
-      "name": "open-data-thumbnails",
-      "generator": "built-in image_gen",
-      "generatedDate": "2026-11-21",
-      "references": ["driver", "ride-driver", "fleet", "open-data"],
-      "method": "Three transparent 3D illustrations for station search, enforcement records and methodology. Each 1254x1254 PNG was trimmed, resized and centered on a 320x240 transparent canvas with ImageMagick, then exported as WebP at quality 87 and method 6."
+      "name": "guide-pumps",
+      "master": "docs/assets/landing/guide-photo-20261221/pumps.png",
+      "sha256": "bdd2bd638e5e33388b631a7ac38db58c700faf0b99b58772625016f391cb0441",
+      "nativeDimensions": "789x426",
+      "method": "Grayscale crop of the fuel nozzle photo in the home mockup the owner supplied on 2026-12-21. WebP quality 82, method 6."
+    },
+    {
+      "name": "guide-thumb-nozzles",
+      "master": "docs/assets/landing/guide-thumbs-20261221/nozzles.png",
+      "sha256": "8947d10759e0646f55609e689fe11546f1ce7b4ba7ac9e272709b0dad2eff8f1",
+      "nativeDimensions": "227x131",
+      "method": "Grayscale crop of the fuel nozzles thumbnail in the guides mockup the owner supplied on 2026-12-21. WebP quality 86, method 6."
+    },
+    {
+      "name": "guide-thumb-receipt",
+      "master": "docs/assets/landing/guide-thumbs-20261221/receipt.png",
+      "sha256": "fb45f5a7afe306c3caf25fcb933d6bcba5e3d7385450fa6d10e049604903c306",
+      "nativeDimensions": "227x131",
+      "method": "Grayscale crop of the receipt and calculator thumbnail in the guides mockup the owner supplied on 2026-12-21. WebP quality 86, method 6."
+    },
+    {
+      "name": "guide-thumb-station",
+      "master": "docs/assets/landing/guide-thumbs-20261221/station.png",
+      "sha256": "19673198617d1203a91bcc42dd325351fce8efb449e22d4824f893b935ab8478",
+      "nativeDimensions": "227x131",
+      "method": "Grayscale crop of the street with a filling station thumbnail in the guides mockup the owner supplied on 2026-12-21. WebP quality 86, method 6."
     }
   ],
   "outputs": [
@@ -150,34 +152,6 @@
       "role": "contribute"
     },
     {
-      "file": "driver-scene-320w.4e37f3bb.webp",
-      "sha256": "4e37f3bba5991d78711bc9261f124865740dd18bdc2eb21f6e603655d222d244",
-      "bytes": 11190,
-      "width": 320,
-      "role": "driver"
-    },
-    {
-      "file": "driver-scene-640w.f2c0ed08.webp",
-      "sha256": "f2c0ed08f1175f8627876621d68651adb25bc4c376cd4e5f3e63b0c05c95dc7b",
-      "bytes": 28958,
-      "width": 640,
-      "role": "driver"
-    },
-    {
-      "file": "ride-driver-scene-320w.bc8d7dd5.webp",
-      "sha256": "bc8d7dd5c6768c5dbeac5ee4526b0e7efc06568d12b21a6218aa79e16b337c02",
-      "bytes": 13726,
-      "width": 320,
-      "role": "ride-driver"
-    },
-    {
-      "file": "ride-driver-scene-640w.08091f7f.webp",
-      "sha256": "08091f7f4fd54ac56764d991269416de85db5bf1abb58e7b0e9de1114f05cead",
-      "bytes": 34394,
-      "width": 640,
-      "role": "ride-driver"
-    },
-    {
       "file": "fleet-scene-320w.9966cf64.webp",
       "sha256": "9966cf64dab8e29b17928640476539fdfa1cf01e06fe98c1a672508d2e1b7ddd",
       "bytes": 11332,
@@ -190,20 +164,6 @@
       "bytes": 28112,
       "width": 640,
       "role": "fleet"
-    },
-    {
-      "file": "open-data-scene-320w.88ac7060.webp",
-      "sha256": "88ac7060484fec832aaf3e14ea47fc7e2388ac8a8ef3e0e0e4f839683721906d",
-      "bytes": 12556,
-      "width": 320,
-      "role": "open-data"
-    },
-    {
-      "file": "open-data-scene-640w.107a308d.webp",
-      "sha256": "107a308d094fc4dcf68070a2121cc89e65477f5ede2ea9642468dc760422f9e8",
-      "bytes": 30160,
-      "width": 640,
-      "role": "open-data"
     },
     {
       "file": "not-found-480w.d0671397.webp",
@@ -226,25 +186,39 @@
       "role": "hero-mark"
     },
     {
-      "file": "station-search-thumbnail.8868c3d5.webp",
-      "sha256": "8868c3d5c1f6d53aab028d0bbdd653699268b1a7ed0d8d74a5f525aaa02ddf7f",
-      "bytes": 7088,
-      "width": 320,
-      "role": "open-data-thumbnails"
+      "role": "guide-pumps",
+      "file": "guide-pumps-480w.bdc1b4e4.webp",
+      "sha256": "bdc1b4e47cd0a3b50301dd5b4eba8a2be38faff8c1f3685bb24bc1a62446a76e",
+      "bytes": 13814,
+      "width": 480
     },
     {
-      "file": "official-inspection-thumbnail.b80e5323.webp",
-      "sha256": "b80e5323d0cf624febf2945839512429f06e3fac59a72ba520f1a05a4f98ddf9",
-      "bytes": 5934,
-      "width": 320,
-      "role": "open-data-thumbnails"
+      "role": "guide-pumps",
+      "file": "guide-pumps-789w.4fb88e58.webp",
+      "sha256": "4fb88e588ffd2c078652d6ba15eb29cd5ca0ae972bf60c1cf0e929eb2735a5bb",
+      "bytes": 24806,
+      "width": 789
     },
     {
-      "file": "methodology-thumbnail.9441c6a9.webp",
-      "sha256": "9441c6a9f9a98e626e3d652090d6ab8ceb436bfc1d20befb518758a236b2b801",
-      "bytes": 9984,
-      "width": 320,
-      "role": "open-data-thumbnails"
+      "role": "guide-thumb-nozzles",
+      "file": "guide-thumb-nozzles-227w.d16ab153.webp",
+      "sha256": "d16ab153e4b8fa7fb8d1b6676ae782cf0a4833fa28edfd98eef1aa9b05fd2e7e",
+      "bytes": 4960,
+      "width": 227
+    },
+    {
+      "role": "guide-thumb-receipt",
+      "file": "guide-thumb-receipt-227w.38c5595e.webp",
+      "sha256": "38c5595e00c93722c272462d88edcb5c06f4554bb04558fc840edfa4eba6a506",
+      "bytes": 4036,
+      "width": 227
+    },
+    {
+      "role": "guide-thumb-station",
+      "file": "guide-thumb-station-227w.9544d7cc.webp",
+      "sha256": "9544d7cce2435bf9a42410f2c286e4f23bbcb9bcfc19750f3702b3143fa7e74f",
+      "bytes": 8184,
+      "width": 227
     }
   ],
   "export4k": {

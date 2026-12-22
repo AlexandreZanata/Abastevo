@@ -91,23 +91,36 @@
 .rv td:last-child { font-weight: 700; }
 .rv-output .rv-actions { margin-block: 1rem; }
 .rv-output .rv-actions > * { flex: 1 0 auto; }
-.rv details { border-top: 1px solid var(--rv-rule); }
-.rv summary { cursor: pointer; font: 750 1.08rem/1.4 var(--font-display); padding-block: 1.15rem; letter-spacing: -.025em; }
+.rv details:not(.faq-item) { border-top: 1px solid var(--rv-rule); }
+.rv summary:not(.faq-summary) { cursor: pointer; font: 750 1.08rem/1.4 var(--font-display); padding-block: 1.15rem; letter-spacing: -.025em; }
 .rv details p { max-width: 78ch; margin-bottom: 1rem; }
-.rv #method { margin-top: 1.8rem; }
+.rv #method { margin-top: 2rem; }
+.rv .rv-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.25rem 2.5rem; padding-right: 1.5rem; }
+.rv .rv-steps h3 { margin-bottom: .5rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 1.125rem; letter-spacing: -.02em; }
+.rv .rv-steps p { margin: 0; }
 .rv .rv-note,.rv #account-message:not(:empty),.rv #sales:not(:empty),.rv #received { border-left: 3px solid var(--rv-ink); background: var(--rv-soft); padding: .85rem 1rem; }
 .rv #received, .rv #return:not(:empty) { margin-top: 1rem; }
 .rv #invalid { color: #981620; font-weight: 600; }
 .rv :is(#account-message,#invalid,#sales,#free-message,#file-message):empty { display: none; }
-.rv-store,.rv-export,.rv-questions,.rv #history { padding-top: 2.8rem; border-top: 1px solid var(--rv-rule); margin-top: 2.8rem; }
-.rv-store #plan { font-size: clamp(2.05rem,4vw,3.25rem); letter-spacing: -.055em; }
-.rv-kicker { font-weight: 750; margin-bottom: .8rem; }
-.rv-price { font: 800 2.7rem/1.25 var(--font-display); margin-top: 1.5rem; letter-spacing: -.06em; }
-.rv-price span { font-size: 1.1rem; letter-spacing: 0; color: var(--rv-muted); }
-.rv-store ul { padding-left: 1.3rem; margin: 1.3rem 0; }
-.rv-store li + li { margin-top: .65rem; }
-.rv-account { border-radius: 1.25rem; border: 1px solid var(--rv-rule); padding: clamp(1.1rem,2.5vw,2rem); }
+/* Two classes, to outrank the landing rule that zeroes section padding. */
+.rv :is(.rv-export, .rv-questions, #history) { margin-top: 3.5rem; padding-top: 3rem; border-top: 1px solid var(--rv-rule); }
+.rv .rv-store { margin-top: 3rem; padding: clamp(1.25rem, 4vw, 3.5rem); border-radius: 1.5rem; background: var(--surface); }
+.rv-store #plan { margin-bottom: 1.5rem; font-size: clamp(1.875rem, 1.3rem + 2.2vw, 2.75rem); line-height: 1.1; letter-spacing: -.035em; text-wrap: balance; }
+.rv-kicker { margin-bottom: 1rem; font: 700 .9375rem/1.3 var(--font-display); color: var(--rv-muted); }
+.rv-price { font: 800 3rem/1.1 var(--font-display); letter-spacing: -.05em; }
+.rv-price span { font-size: 1.125rem; font-weight: 600; letter-spacing: 0; color: var(--rv-muted); }
+.rv-benefits { display: grid; gap: .875rem; margin: 1.75rem 0; padding: 0; list-style: none; }
+.rv-benefits li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: .75rem; }
+.rv-benefits li::before { content: ""; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--rv-ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.500 4 4 8-9'/%3E%3C/svg%3E") center / .875rem no-repeat; }
+.rv-terms { display: grid; gap: .75rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.rv .rv-terms .rv-hint { font-size: .9375rem; }
+.rv-account { border-radius: 1.25rem; padding: clamp(1.25rem, 2.5vw, 2rem); background: white; box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 28px rgb(0 0 0 / .06); }
+.rv .rv-account :is(.rv-note, #sales:not(:empty), #account-message:not(:empty)) { border: 0; border-radius: .75rem; background: var(--surface); }
 .rv-account :is(#auth,#member,#handoff) > * + * { margin-top: 1rem; }
+.rv .rv-account #signup summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; list-style: none; }
+.rv #signup summary::-webkit-details-marker { display: none; }
+.rv #signup summary::after { content: ""; flex: none; width: .625rem; height: .625rem; margin: 0 .25rem .25rem 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.rv #signup[open] summary::after { margin-bottom: -.25rem; transform: rotate(225deg); }
 .rv #card { width: 100%; height: auto; max-width: 30rem; margin-inline: auto; border: 1px solid var(--rv-rule); border-radius: .65rem; }
 .rv #history h2,.rv-questions h2 { margin-bottom: 1rem; }
 .rv #records article { padding-block: 1rem; border-bottom: 1px solid var(--rv-rule); }
@@ -133,5 +146,6 @@
   .rv table { font-size: .925rem; }
   .rv th:first-child { width: 17%; }
   .rv .rv-actions > * { width: 100%; }
-  .rv .rv-store, .rv .rv-questions { margin-top: 1.3rem; padding-top: 1.5rem; }
+  .rv .rv-store { margin-top: 1.5rem; }
+  .rv .rv-questions { margin-top: 2rem; padding-top: 2rem; }
 }

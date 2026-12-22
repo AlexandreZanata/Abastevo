@@ -285,7 +285,7 @@ Landing pages: `/como-usar/comunidade/`, `/como-usar/denunciar-abuso/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`forum/01-forum-feed.png`](forum/01-forum-feed.png) | "Fórum Abastevo" lists posts with author, category and time; the pencil starts a new topic. _(sorriso-mt; signed in)_ |
+| 01 | [`forum/01-forum-feed.png`](forum/01-forum-feed.png) | "Fórum Abastevo" lists posts with author, category and time; the pencil starts a new topic. _(sorriso-mt)_ |
 | 02 | [`forum/02-filter-by-category.png`](forum/02-filter-by-category.png) | Category tabs filter the feed (fuels, e-mobility, traffic law…). _(sorriso-mt; signed in)_ |
 | 03 | [`forum/03-read-article.png`](forum/03-read-article.png) | Open a post to read it in full. _(sorriso-mt; signed in)_ |
 | 04 | [`forum/04-reactions-and-comments.png`](forum/04-reactions-and-comments.png) | At the end: comment, like, dislike, share and the live comment list. _(sorriso-mt; signed in)_ |

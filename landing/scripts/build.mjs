@@ -24,6 +24,8 @@ import {
   renderLocalizedFooter,
   renderHeaderLanguagePicker,
 } from './content/layouts.mjs';
+import { renderPortugueseHub } from './content/tutorials.mjs';
+import { renderPortugueseLesson } from './content/reader.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -78,10 +80,19 @@ export function validateStoreState(storeState, storeUrl) {
 
 // Only coarse, fixed campaign names go to Play. Never include the current
 // route, a user's city, a search term or values from a calculator.
-function renderPlayButton(locale, storeUrl, campaign) {
+function playHref(storeUrl, campaign) {
   const link = new URL(storeUrl);
   link.searchParams.set('referrer', `utm_source=abastevo_site&utm_medium=web&utm_campaign=${campaign}`);
-  return `<a href="${escapeHtml(link.href)}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer"><span class="store-btn-icon" aria-hidden="true"><svg fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg></span><span class="store-btn-text"><strong>${escapeHtml(t(locale, 'home.app.play.publishedTitle'))}</strong><small>${escapeHtml(t(locale, 'home.app.play.publishedDetail'))}</small></span></a>`;
+  return escapeHtml(link.href);
+}
+
+/** The tutorial hub offers the app under its subject list, not in a box. */
+function renderHubPlayLink(locale, storeUrl) {
+  return `<a href="${playHref(storeUrl, 'tutorial')}" class="hub-play" target="_blank" rel="noopener" referrerpolicy="no-referrer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><span>${escapeHtml(t(locale, 'appInvite.hubLink'))}</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></a>`;
+}
+
+function renderPlayButton(locale, storeUrl, campaign) {
+  return `<a href="${playHref(storeUrl, campaign)}" class="store-btn store-pill" target="_blank" rel="noopener" referrerpolicy="no-referrer"><span class="store-btn-icon" aria-hidden="true"><svg fill="currentColor" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg></span><span class="store-btn-text"><strong>${escapeHtml(t(locale, 'home.app.play.publishedTitle'))}</strong><small>${escapeHtml(t(locale, 'home.app.play.publishedDetail'))}</small></span></a>`;
 }
 
 function renderShareActions(entry, locale, origin) {
@@ -102,6 +113,10 @@ function renderShareActions(entry, locale, origin) {
 
 function addPageActions(html, entry, locale, storeUrl, shareOrigin) {
   if (!entry.indexable || entry.stale) return html;
+  if (entry.kind === 'tutorial-hub' || entry.route === '/como-usar/') {
+    if (storeUrl && !html.includes('<!-- HUB_PLAY -->')) throw new Error(`Missing action placement for ${entry.route}`);
+    return html.replace('<!-- HUB_PLAY -->', () => (storeUrl ? renderHubPlayLink(locale, storeUrl) : ''));
+  }
   let family;
   let before = '</article>';
   if (['guide', 'html-guide', 'guides-hub', 'category'].includes(entry.kind)) {
@@ -109,7 +124,8 @@ function addPageActions(html, entry, locale, storeUrl, shareOrigin) {
     if (entry.kind === 'guide') before = '<section class="article-section" aria-labelledby="continue-explorando">';
   } else if (['tool', 'tools-hub'].includes(entry.kind)) {
     family = 'calculator';
-    if (entry.kind === 'tool') before = '<!-- AFTER_CALCULATOR -->';
+    // The hub holds a calculator too; keep the actions next to its result.
+    if (entry.kind === 'tool' || html.includes('<!-- AFTER_CALCULATOR -->')) before = '<!-- AFTER_CALCULATOR -->';
   } else if (['tutorial', 'tutorial-hub'].includes(entry.kind) || entry.route.startsWith('/como-usar/')) {
     family = 'tutorial';
     if (html.includes('<nav class="lesson-nav"')) before = '<nav class="lesson-nav"';
@@ -128,6 +144,15 @@ function addPageActions(html, entry, locale, storeUrl, shareOrigin) {
           ${renderPlayButton(locale, storeUrl, family)}
         </aside>` : '';
   return html.replace(before, () => [share, invite, before].filter(Boolean).join('\n        '));
+}
+
+// The edge caches images for a year, so a retaken capture needs a new URL while
+// its file name keeps the capture stem.
+function versionAppImages(html, staticAppDir) {
+  const { outputs } = JSON.parse(fs.readFileSync(path.join(staticAppDir, 'provenance.json'), 'utf8'));
+  const versions = new Map(outputs.map((output) => [output.file, output.sha256.slice(0, 8)]));
+  return html.replaceAll(/\/assets\/app\/([a-z0-9-]+\.webp)/g,
+    (url, file) => (versions.has(file) ? `${url}?v=${versions.get(file)}` : url));
 }
 
 export function copyAppAssets(staticAppDir, outAppDir) {
@@ -444,6 +469,9 @@ export function build(options = {}) {
       let html;
       if (entry.kind === 'static' || entry.kind === 'html-guide') {
         html = entry.chrome === 'home' ? homeHtml : readStatic(entry.source);
+        if (entry.route === '/como-usar/') html = html.replace('<!-- TUTORIAL_HUB -->', () => renderPortugueseHub(root));
+        const lesson = entry.route.match(/^\/como-usar\/([a-z0-9-]+)\/$/)?.[1];
+        if (lesson && html.includes('<ol class="lesson-steps">')) html = renderPortugueseLesson(root, lesson, html);
       } else if (entry.kind === 'locale-home') {
         html = renderLocaleHome(origin, locale, renderHomeMain(mainTemplate, site, locale, storeState), appSchema);
       } else if (entry.kind === 'guide') {
@@ -560,6 +588,8 @@ export function build(options = {}) {
           html = html.replace('<head>', '<head>\n  <meta name="robots" content="noindex, nofollow">');
         }
       }
+
+      html = versionAppImages(html, path.join(staticDir, 'assets', 'app'));
 
       const destPath = path.join(outDir, destRel);
       fs.mkdirSync(path.dirname(destPath), { recursive: true });

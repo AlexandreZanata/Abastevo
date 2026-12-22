@@ -277,24 +277,24 @@
       "master": "docs/assets/app-tutorial/fuel-prices/01-anp-average-cards.png",
       "width": 360,
       "height": 640,
-      "bytes": 17144,
-      "sha256": "57b4d8e3228b44fa03cd15dd05badd4f132d5252a2df7049b246b9c520689d2d"
+      "bytes": 16960,
+      "sha256": "7bee6c340f4ae2da81c775eaae56314a9de32564072adabb2a6dcbde0e5f3768"
     },
     {
       "file": "fuel-prices-01-anp-average-cards-720w.webp",
       "master": "docs/assets/app-tutorial/fuel-prices/01-anp-average-cards.png",
       "width": 720,
       "height": 1280,
-      "bytes": 38046,
-      "sha256": "cfaeaaaf71e9feff9465aef6d33c6e03285cf84aee73229a6daab30ad41dfc37"
+      "bytes": 38004,
+      "sha256": "fbd09d1312a6dcba81b00a2d4c63801037b6feea64220dfb75eeab3f9f259d2d"
     },
     {
       "file": "fuel-prices-01-anp-average-cards-1080w.webp",
       "master": "docs/assets/app-tutorial/fuel-prices/01-anp-average-cards.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 58056,
-      "sha256": "597b22a4db0912ffcf84e704389ffb5baeebeee882c2a1534752158cb31ee9cb"
+      "bytes": 58178,
+      "sha256": "3d63edc51586cea02a42f04cbfa8649082d1a433a22f51837c4cb282eedd482c"
     },
     {
       "file": "fuel-prices-02-more-fuels-360w.webp",
@@ -541,24 +541,24 @@
       "master": "docs/assets/app-tutorial/stations/06-community-and-anp-prices.png",
       "width": 360,
       "height": 640,
-      "bytes": 20920,
-      "sha256": "4780b4e433965f6bc434fe998e9bc8ba4a3cdc7810529b9dc472a6111fc96488"
+      "bytes": 20400,
+      "sha256": "b2f438478b081f6abd0b6cc5e9320dfcc0ce9ac1ef07e224579bbd23aea793bb"
     },
     {
       "file": "stations-06-community-and-anp-prices-720w.webp",
       "master": "docs/assets/app-tutorial/stations/06-community-and-anp-prices.png",
       "width": 720,
       "height": 1280,
-      "bytes": 47352,
-      "sha256": "d87772a567da9c68ab22d17bb6b3ea5de3b33b0cb034b523b6767e476fbdbd69"
+      "bytes": 46906,
+      "sha256": "9fe830017a8416151b26317a49e3173acb78a9f1830e5b5f413206e3d6fb7dae"
     },
     {
       "file": "stations-06-community-and-anp-prices-1080w.webp",
       "master": "docs/assets/app-tutorial/stations/06-community-and-anp-prices.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 73460,
-      "sha256": "8cc461e43c786aa092fd3d716774234fdb4af5bf9d7d81a16984a4836be83478"
+      "bytes": 73248,
+      "sha256": "d2fc4c8e29b4ad96e4837a5a930a6ee66e241cc7402fcc2ff5865100a1349152"
     },
     {
       "file": "stations-07-anp-reference-price-360w.webp",
@@ -837,16 +837,16 @@
       "master": "docs/assets/app-tutorial/map/05-route-preview.png",
       "width": 360,
       "height": 640,
-      "bytes": 36262,
-      "sha256": "f5c3038ab316911aa4ca551d603582cd18720839db181f35fa46740c6aba271a"
+      "bytes": 28760,
+      "sha256": "c3ee66020927c93ae8c62814eb36f24662da90c157618f8e05a9094fa225fc82"
     },
     {
       "file": "map-05-route-preview-720w.webp",
       "master": "docs/assets/app-tutorial/map/05-route-preview.png",
       "width": 720,
       "height": 1280,
-      "bytes": 103544,
-      "sha256": "2df54ebd8fada9c514abe4fa44899e7f344a4c0282ae8c1e3bb13772070add07"
+      "bytes": 72770,
+      "sha256": "45720215b64d406f4dd66040cd4a3d05877ce2f53bbb2618d99f3296aaed9eea"
     },
     {
       "file": "map-06-route-maneuvers-360w.webp",
@@ -909,24 +909,24 @@
       "master": "docs/assets/app-tutorial/survey-weeks/02-week-list.png",
       "width": 360,
       "height": 640,
-      "bytes": 17756,
-      "sha256": "b52358ec79736d758081214feebcbe7986a8bcb31200b3fb44ca2533a955a6a8"
+      "bytes": 18360,
+      "sha256": "38b8f34f757f4f692bb4cea1d9e365ea6d07fff6de0c86fd724403ae12f63f84"
     },
     {
       "file": "survey-weeks-02-week-list-720w.webp",
       "master": "docs/assets/app-tutorial/survey-weeks/02-week-list.png",
       "width": 720,
       "height": 1280,
-      "bytes": 40120,
-      "sha256": "423ef15e106b7e807fc35370ad3b9756ba9d55d2d9cfaf673f894dc1bb641457"
+      "bytes": 41422,
+      "sha256": "453630c97ba43bf41788256bf1b494b16d8e6336a9f2920cb140f2b791d93f9c"
     },
     {
       "file": "survey-weeks-02-week-list-1080w.webp",
       "master": "docs/assets/app-tutorial/survey-weeks/02-week-list.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 63378,
-      "sha256": "bc7f453aba8eb11425743a059cea19b6199fb8119f8b8cd8747c968a5bd210b9"
+      "bytes": 65122,
+      "sha256": "0e4ae9e309ea0f8e76a66071e3fe5e09c9e7779a2fef934297e6956e7f619b2c"
     },
     {
       "file": "survey-weeks-03-downloading-week-360w.webp",
@@ -1203,24 +1203,24 @@
       "master": "docs/assets/app-tutorial/vehicles/05-tank-fill-cost.png",
       "width": 360,
       "height": 640,
-      "bytes": 19234,
-      "sha256": "03b10d20a4177089d81d3c5110d09d1aaeff804ceb7b31719c0ef076038e4050"
+      "bytes": 19722,
+      "sha256": "5292c149c0d4202ccbc23273473176c3f1c14196cdebeac58b0c205ef957b743"
     },
     {
       "file": "vehicles-05-tank-fill-cost-720w.webp",
       "master": "docs/assets/app-tutorial/vehicles/05-tank-fill-cost.png",
       "width": 720,
       "height": 1280,
-      "bytes": 41704,
-      "sha256": "3f20f968ed170c2f61e744b98d1b00fef78dc1a6d80672f2d90504510e974471"
+      "bytes": 43456,
+      "sha256": "d8ba365690a6efec8bdf6c9599c29566f85af3721486a8a7821824b0ccc1c306"
     },
     {
       "file": "vehicles-05-tank-fill-cost-1080w.webp",
       "master": "docs/assets/app-tutorial/vehicles/05-tank-fill-cost.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 64036,
-      "sha256": "91f86ef11ef9034b67c2b261d854f83e97a13c842367be9288224499e1e803c1"
+      "bytes": 66010,
+      "sha256": "41eb6ab575681b1f261dee25c02cd8cab467991a85d874abce16fb8d291cb94a"
     },
     {
       "file": "vehicles-06-fuel-log-360w.webp",
@@ -1566,24 +1566,24 @@
       "master": "docs/assets/app-tutorial/forum/01-forum-feed.png",
       "width": 360,
       "height": 640,
-      "bytes": 29144,
-      "sha256": "0f89537783f4e7733b5cc1a0133c27fbe4df105a4e58658b60481e478c991401"
+      "bytes": 32120,
+      "sha256": "de4e234a83e1e7e89d43e6e0eebc7847c5dca7d47e97647e174d5734444a61dc"
     },
     {
       "file": "forum-01-forum-feed-720w.webp",
       "master": "docs/assets/app-tutorial/forum/01-forum-feed.png",
       "width": 720,
       "height": 1280,
-      "bytes": 69948,
-      "sha256": "1714a8fd2cf55743c82a06d791a3b55765c2a84b43ef8a722c3bb81dc3d70e49"
+      "bytes": 75672,
+      "sha256": "ab4c3b20c8a8a315d85e05aadde92a96bf15391b1f6ed1eb61dcae084e11bd66"
     },
     {
       "file": "forum-01-forum-feed-1080w.webp",
       "master": "docs/assets/app-tutorial/forum/01-forum-feed.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 108850,
-      "sha256": "ce5735edff1221f23a395ff9abe4f47708da240df720c34c415bbd3c873ca762"
+      "bytes": 119200,
+      "sha256": "fa13d46a05da2d0f0a43782b7312735a66a4c05c5b73dd771adced75ca0174d4"
     },
     {
       "file": "forum-02-filter-by-category-360w.webp",
