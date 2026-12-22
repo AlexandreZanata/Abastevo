@@ -327,6 +327,15 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	rawPool := pool.Underlying()
 	usageStore := usageadapters.Store{Pool: rawPool}
 	usageRecorder.Store = usageStore
+	if cfg.UsageDatabaseURL != "" {
+		// The own database may be a standby, which cannot store the counts.
+		counters, err := database.Open(context.Background(), cfg.UsageDatabaseURL, database.CounterOptions())
+		if err != nil {
+			return err
+		}
+		defer counters.Close()
+		usageRecorder.Store = usageadapters.Store{Pool: counters.Underlying()}
+	}
 	router.Post("/v1/usage/web", traffic.Web)
 	jobQueue := platformjobs.NewQueue(rawPool)
 	scrapeCtx := func() (context.Context, context.CancelFunc) {

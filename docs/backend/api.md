@@ -154,6 +154,9 @@ restart.
 - **Live conversations** need a primary. The listener logs `forum.stream` with
   `standby` once, asks again every 10 seconds on the connection it holds, and
   logs `listening` after a promotion; streams open by then reload.
+- **Usage counts** go to the database named by `ANPFUEL_USAGE_DATABASE_URL`
+  through one connection of its own, opened with the first count. While that
+  database is away they wait in memory, with one `usage.flush_failed` a minute.
 
 ## Compatibility and cache safety
 
