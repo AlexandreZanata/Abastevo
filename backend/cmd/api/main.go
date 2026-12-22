@@ -130,6 +130,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/moderationsuite"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
@@ -728,7 +729,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// answered 404. Free account sessions authorize writes; public history
 	// and tariff ranking follow the existing charging-read gate.
 	registerChargingSurfaces(router,
-		chargingprepared.ObservationStore{Pool: rawPool},
+		chargingprepared.ObservationStore{Pool: rawPool, Cases: moderationsuite.ChargingCases(rawPool)},
 		func(ctx context.Context, familyID, accessToken string) (string, error) {
 			return accountService.ValidateAccess(ctx, familyID, accessToken)
 		},
