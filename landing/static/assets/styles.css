@@ -1733,8 +1733,8 @@ html:is(:lang(en), :lang(es)) .landing-home .topnav a { padding-inline: 0.5rem; 
   .landing-home .topnav a { padding-inline: 0.5rem; }
 }
 
-/* Home entries: Revendas and Empresas side by side, stacked on phones. */
-.landing-home .products { display: grid; padding-block: clamp(2.75rem, 7vw, 6rem); border-bottom: 1px solid var(--line); }
+/* Home entries: two rows of two products, stacked on phones. */
+.landing-home .products { display: grid; padding-block: clamp(2.75rem, 7vw, 6rem); }
 .product { min-width: 0; }
 .product + .product { margin-top: 2.5rem; padding-top: 2.5rem; border-top: 1px solid var(--line); }
 .product h2 { font: 800 clamp(1.75rem, 1.2rem + 2.2vw, 3rem)/1.15 var(--font-display); letter-spacing: -.04em; }
@@ -1742,20 +1742,16 @@ html:is(:lang(en), :lang(es)) .landing-home .topnav a { padding-inline: 0.5rem; 
 .landing-home .product-cta { display: inline-flex; align-items: center; gap: 1rem; min-height: 56px; padding: .5rem 2rem; border-radius: 999px; background: var(--btn); color: var(--on-btn); font: 700 clamp(1rem, .9rem + .4vw, 1.25rem)/1.25 var(--font-display); text-decoration: none; }
 .landing-home .product-cta:hover { background: var(--btn-hover); }
 .product-link { display: table; margin-top: 1.25rem; padding-block: .5rem; font: 600 clamp(1.0625rem, .95rem + .4vw, 1.25rem)/1.4 var(--font-display); text-decoration: underline; text-underline-offset: .3em; }
+p.product-link { text-decoration: none; }
 .product-note { margin-top: .5rem; color: var(--muted); }
 @media (min-width: 60rem) {
-  .landing-home .products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .product:first-child { padding-right: 3.5rem; }
-  .product + .product { margin: 0; padding: 0 0 0 3.5rem; border-top: 0; border-left: 1px solid var(--line); }
+  .landing-home .products { --row-gap: clamp(3rem, 5vw, 4.5rem); grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: calc(var(--row-gap) * 2 + 1px); }
+  .product, .product + .product { position: relative; margin: 0; padding: 0 3.5rem 0 0; border-top: 0; }
+  .product:nth-child(even) { padding: 0 0 0 3.5rem; border-left: 1px solid var(--line); }
+  /* One line per row, as wide as both columns and clear of the vertical one. */
+  .product:nth-child(odd):not(:first-child)::before { content: ""; position: absolute; top: calc(-1px - var(--row-gap)); left: 0; width: 200%; height: 1px; background: var(--line); }
 }
-.landing-home .home-api { padding-block: clamp(2rem, 5vw, 3.5rem); border-bottom: 1px solid var(--line); }
-.home-api .shell { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 3rem; }
-.home-api .shell > div { flex: 1 1 28rem; min-width: 0; }
-.home-api h2 { font: 800 clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem)/1.15 var(--font-display); letter-spacing: -.035em; }
-.home-api .product-lead { max-width: 44rem; margin-bottom: 0; }
-.home-api .product-link { margin-top: 0; }
 
-/* The product divider already separates the state list. */
 .landing-home .home-states { padding-block: clamp(2.5rem, 4vw, 3.5rem) clamp(2.5rem, 5vw, 4.5rem); }
 .home-states [hidden] { display: none; }
 .state-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem 2rem; margin-bottom: 1.5rem; }
@@ -2019,13 +2015,6 @@ html.capture-zoom-open { overflow: hidden; }
   margin-top: 0.75rem;
 }
 
-/* Home introduction for local editors. The product stylesheet lives on /pauta/ only. */
-.landing-home .home-pauta { background: var(--tint-green); }
-.landing-home .home-pauta .shell { display: flex; align-items: center; flex-wrap: wrap; gap: 1.5rem 3rem; padding-block: clamp(2rem, 5vw, 3.75rem); }
-.landing-home .home-pauta .shell div { flex: 1 1 33rem; }
-.landing-home .home-pauta .h2 { font-size: clamp(1.8rem, 3.5vw, 2.5rem); }
-.landing-home .home-pauta .h2 + p { max-width: 60ch; margin-top: .8rem; color: #28433a; font-size: 1.125rem; line-height: 1.45; }
-.landing-home .home-pauta .btn-dark { text-align: center; padding-block: .75rem; }
 @media (min-width: 72rem) {
   .landing-home .topnav a { padding-inline: .5rem; }
 }

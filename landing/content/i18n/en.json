@@ -31,10 +31,10 @@
   },
   "home": {
     "pauta": {
-      "label": "Abastevo Pauta · For newsrooms",
-      "title": "Turn weekly gas prices into local news",
-      "intro": "See the price range for 50 liters in your city. Use the ANP survey to prepare a graphic, a web story and a radio script in Portuguese.",
-      "action": "Try the free preview in Portuguese"
+      "lead": "Show how much the cost of 50 liters of gasoline changed in your city.",
+      "action": "Try the free preview",
+      "audience": "For newsrooms",
+      "note": "Create a graphic, a web story and a radio script in Portuguese."
     },
     "states": {
       "search": "Search state or code",
@@ -50,8 +50,10 @@
       }
     },
     "api": {
-      "body": "Managed REST API with normalized fuel stations, official ANP prices, organized history, regional benchmarks, tolls and freight costs. Free tier with 1,000 calls/month and paid plans from BRL 99.90/month.",
-      "action": "Open API portal"
+      "lead": "Connect ANP prices, stations, tolls and freight costs to your system.",
+      "action": "Open API portal",
+      "plan": "1,000 free calls per month",
+      "note": "Paid plans from BRL 99.90/month."
     },
     "empresas": {
       "lead": "Register vehicles, invite drivers and follow your fleet’s trips.",

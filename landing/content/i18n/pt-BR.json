@@ -31,10 +31,10 @@
   },
   "home": {
     "pauta": {
-      "label": "Abastevo Pauta · Para redações",
-      "title": "A gasolina da semana vira notícia",
-      "intro": "Veja quanto variam 50 litros na sua cidade. Prepare uma arte, uma nota para o site e um roteiro para rádio com a pesquisa da ANP.",
-      "action": "Testar a prévia grátis"
+      "lead": "Mostre quanto variou o custo de 50 litros de gasolina na sua cidade.",
+      "action": "Testar prévia grátis",
+      "audience": "Para redações",
+      "note": "Gere uma arte, uma nota para o site e um roteiro para rádio."
     },
     "states": {
       "search": "Buscar estado ou sigla",
@@ -50,8 +50,10 @@
       }
     },
     "api": {
-      "body": "API REST gerenciada com postos normalizados, preços oficiais da ANP, histórico organizado, benchmarks regionais, pedágios e cálculo de frete. Plano gratuito com 1.000 consultas/mês e planos pagos a partir de R$ 99,90/mês.",
-      "action": "Acessar portal da API"
+      "lead": "Integre preços da ANP, postos, pedágios e cálculo de frete ao seu sistema.",
+      "action": "Acessar portal da API",
+      "plan": "1.000 consultas grátis por mês",
+      "note": "Planos pagos a partir de R$ 99,90/mês."
     },
     "empresas": {
       "lead": "Cadastre veículos, convide motoristas e acompanhe as viagens da sua frota.",
