@@ -163,6 +163,16 @@ func TrackingPolicyValidation(field, reason string) error {
 	return Unavailable
 }
 
+// DelegationValidation exposes only the frozen refusals of a new delegation
+// (B-BR-EMP-720, B-BR-EMP-722), never the person or the limit.
+func DelegationValidation(field, reason string) error {
+	switch field + ":" + reason {
+	case "valid_to:BEYOND_MAXIMUM", "membership_id:SELF", "membership_id:NOT_ACTIVE":
+		return fieldFailure{field, reason}
+	}
+	return Unavailable
+}
+
 // UnitDuplicate accepts only the source-owned active uniqueness fields.
 func UnitDuplicate(field string) error {
 	if field != "name" && field != "code" {

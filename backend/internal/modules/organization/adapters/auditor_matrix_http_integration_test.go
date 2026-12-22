@@ -539,7 +539,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 271 || positive != 48 || denied != 223 {
+	if len(routes) != 274 || positive != 48 || denied != 226 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 

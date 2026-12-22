@@ -178,6 +178,7 @@ func TestChecklistRunPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.
 	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 242 rehearsal", err)
 	}
+	f.GrantAuthorityRead(t)
 	f.GrantFleetUsage(t)
 	// The pre-existing template takes a BLOCKING run on the upgraded schema;
 	// the vehicle is then BLOCKED and the usage sources still answer.

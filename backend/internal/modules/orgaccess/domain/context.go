@@ -20,7 +20,7 @@ var scopedHints = []struct {
 }{
 	{"fleet.asset.read", false}, {"fleet.asset.manage", true}, {"fleet.asset.assign", true}, {"fleet.reservation.manage", true}, {"meter.reading.correct", true},
 	{"trip.mission.manage", false}, {"trip.trip.read", false}, {"trip.trip.review", false}, {"trip.trip.close_for_other", false},
-	{"fuel.fueling.review", false}, {"exp.expense.review", false}, {"check.incident.manage", false},
+	{"fuel.fueling.review", false}, {"exp.expense.review", false}, {"check.incident.manage", false}, {"auth.delegation.manage", true},
 }
 
 // ScopedHints returns the permissions the member currently holds only over a
@@ -56,7 +56,7 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 	// find.finding.resolve and org.group.manage gate only fresh-proof routes
 	// (the consolidation list included), so they follow the write controls.
 	for _, permission := range []Permission{"idn.employee.read", "idn.employee.manage", "idn.invitation.manage", "subs.plan.manage",
-		"find.finding.resolve", "org.group.manage", "org.lifecycle.manage", "org.ownership.transfer", "fleet.asset.manage", "fleet.asset.assign", "fleet.reservation.manage", "meter.reading.correct", "auth.role.assign", "idn.membership.manage", "rpt.export.run", "import.batch.run", "fin.period.reopen"} {
+		"find.finding.resolve", "org.group.manage", "org.lifecycle.manage", "org.ownership.transfer", "fleet.asset.manage", "fleet.asset.assign", "fleet.reservation.manage", "meter.reading.correct", "auth.role.assign", "auth.delegation.manage", "idn.membership.manage", "rpt.export.run", "import.batch.run", "fin.period.reopen"} {
 		if permission != "idn.employee.read" && !fresh {
 			continue
 		}
@@ -108,8 +108,9 @@ func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment
 	if !canInvite {
 		return permissions, grants, nil
 	}
+	// Only roles the member holds can be given: a received one never can.
 	roles := make([]Role, 0, len(assignments))
-	for _, a := range assignments {
+	for _, a := range OwnAssignments(assignments) {
 		v, e := a.Snapshot(scope)
 		if e != nil {
 			return nil, nil, e

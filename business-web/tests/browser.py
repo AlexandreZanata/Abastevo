@@ -1224,6 +1224,70 @@ def supplier_checks(page, dsn, org):
     return created["supplier_id"]
 
 
+def delegation_checks(page, dsn, org, browser, origin, member_name, member_key):
+    """EMP-AUTH-007: the owner lends a role, the substitute gains it at once and loses it at once."""
+    root = "/v1/orgs/" + org + "/delegations/"
+
+    def field(key):
+        return page.locator("#delegations-" + key)
+
+    status, listing = field("status"), field("list")
+    field("load").click()
+    expect(status).to_have_text("Nenhuma substituição valendo ou agendada.")
+    field("new").press("Enter")
+    expect(field("heading")).to_be_focused()
+    field("reason").fill("Férias")
+    field("search").fill(member_name)
+    field("search").press("Enter")
+    expect(field("member")).to_be_focused()
+    expect(field("reason")).to_have_value("Férias")
+    field("member").select_option(label=member_name)
+    expect(field("role").locator("option[value='OWNER'], option[value='ADMIN']")).to_have_count(0)
+    field("role").select_option("FLEET_MANAGER")
+    field("end").fill(field("end").get_attribute("max"))
+    created = capture_panel_response(page, root + "create", lambda: field("save").click(), 201)
+    expect(status).to_contain_text("Substituição criada")
+    expect(field("new")).to_be_focused()
+    expect(listing).to_contain_text("Você passou para " + member_name + " · Valendo")
+    context = browser.new_context(ignore_https_errors=True)
+    try:
+        person, errors = context.new_page(), []
+        person.on("pageerror", lambda error: errors.append(str(error)))
+        person.goto(origin + "/empresas/")
+        person.locator("#account-key").fill(member_key)
+        capture_panel_login(person, lambda: person.locator("#login-button").click())
+
+        def reopen():
+            """The received role changes what the panel offers only after a new read of the company."""
+            expect(person.locator("#organization-open")).to_be_enabled()
+            person.locator("#organization-select").select_option(org)
+            person.locator("#organization-open").click()
+            person.locator("#fleet-load").click()
+            expect(person.locator("#fleet-list")).to_contain_text("Caminhão sintético")
+
+        reopen()
+        expect(person.locator("#fleet-new")).to_be_visible()
+        expect(person.locator("#roles-panel")).to_be_hidden()
+        person.locator("#notices-unread").click()
+        expect(person.locator("#notices-list")).to_contain_text("recebeu por tempo limitado")
+        capture_panel_response(page, root + created["id"] + "/revoke", lambda: listing.get_by_role("button").click())
+        expect(status).to_contain_text("Substituição encerrada")
+        expect(listing).to_be_hidden()
+        reopen()
+        expect(person.locator("#fleet-new")).to_be_hidden()
+        assert not errors, "Browser error for the substitute: " + "; ".join(errors)
+    finally:
+        context.close()
+    field("history").click()
+    expect(listing).to_contain_text("Encerrada em")
+    expect(listing.get_by_role("button")).to_have_count(0)
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT role, revision, ended_at IS NOT NULL FROM org_delegations WHERE org_id=%s AND id=%s",
+                          (org, created["id"])).fetchall() == [("FLEET_MANAGER", 2, True)]
+    print("PASS: a lent role reaches the substitute at once, never includes roles, and ends at once")
+
+
 def structure_checks(page, dsn, org):
     """EMP-ORG-015: edit, team links, a refused archive and a restore on the actual API."""
     root = "/v1/orgs/" + org + "/"
@@ -2514,6 +2578,7 @@ def employee_checks(browser, origin, dsn):
         close_delivery()
         supervisor_key = redeem(supervisor_invite, "ACTIVE")
         reach_checks(browser, page, origin, headers, dsn, other_org, "Caminhão sintético", supervisor_name, supervisor_key)
+        delegation_checks(page, dsn, other_org, browser, origin, supervisor_name, supervisor_key)
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver, supplier)
         budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
         reimbursement_checks(page, dsn, other_org, asset)

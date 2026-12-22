@@ -418,7 +418,7 @@ func TestReachListsExactlyWhatEachRecordOpens(t *testing.T) {
 	if w, p := context(whole); !slices.Contains(w, any("fleet.asset.manage")) || len(p) != 0 {
 		t.Error("the whole-company context", w, p)
 	}
-	if w, p := context(partial[0]); len(w) != 0 || !slices.Contains(p, any("fleet.asset.read")) || !slices.Contains(p, any("trip.trip.read")) || !slices.Contains(p, any("trip.trip.review")) || len(p) != 12 {
+	if w, p := context(partial[0]); len(w) != 0 || !slices.Contains(p, any("fleet.asset.read")) || !slices.Contains(p, any("trip.trip.read")) || !slices.Contains(p, any("trip.trip.review")) || !slices.Contains(p, any("auth.delegation.manage")) || len(p) != 13 {
 		t.Error("the partial context", w, p)
 	}
 	if w, p := context(refused[0]); slices.Contains(w, any("exp.expense.review")) || slices.Contains(w, any("trip.trip.review")) || len(p) != 0 {

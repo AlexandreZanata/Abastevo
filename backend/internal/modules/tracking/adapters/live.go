@@ -166,6 +166,7 @@ func (s *LiveStore) ReadLive(ctx context.Context, scope kernel.OrgScope, actor a
 		AccessID:     reqID,
 		RequestID:    reqID,
 		Binding:      liveBinding(scope, "read", request.TripID),
+		DelegationID: decision.DelegationID(),
 	}
 	if err := s.Access.RecordAccess(ctx, scope, record); err != nil {
 		return app.LiveTripView{}, app.ErrAccessUnrecorded
@@ -288,6 +289,7 @@ func (s *LiveStore) ListLive(ctx context.Context, scope kernel.OrgScope, actor a
 			AccessID:     reqID,
 			RequestID:    reqID,
 			Binding:      liveBinding(scope, "list-empty"),
+			DelegationID: decision.DelegationID(),
 		}); err != nil {
 			return app.LiveListView{}, app.ErrAccessUnrecorded
 		}
@@ -307,6 +309,7 @@ func (s *LiveStore) ListLive(ctx context.Context, scope kernel.OrgScope, actor a
 			AccessID:     reqID,
 			RequestID:    reqID,
 			Binding:      liveBinding(scope, "list", item.TripID),
+			DelegationID: decision.DelegationID(),
 		}); err != nil {
 			return app.LiveListView{}, app.ErrAccessUnrecorded
 		}

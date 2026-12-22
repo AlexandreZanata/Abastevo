@@ -14,10 +14,10 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Meta:** module APPR · phase F3 · cut - · priority P1 · type DOM · size S · state TODO
 - **Objective:** Route approvals to substitutes only under current delegation.
 - **Rules and use cases:** BR-AUTH-007, BR-AUTH-008, BR-AUTH-014, BR-REV-003, BR-REV-004, BR-AUD-005, REQ-11.4
-- **Depends on:** EMP-APPR-002, EMP-AUTH-007
+- **Depends on:** EMP-APPR-002
 - **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
 - **Scope:** in: pure routing and delegation checks · out: implied permanent permission or self-approval
-- **Areas:** existing: authorized delegation and approval policy · proposed: approver resolution rules
+- **Areas:** existing: delegation as a live grant with record-level exclusions (EDR-423..426) and approval policy · proposed: approver resolution rules and notices to the substitute
 - **Steps:** Pin the expiry boundary, revoked delegator, actor attribution and record-level exclusions.
 - **Deliverable:** Deterministic routing with an explicit delegation basis.
 - **Acceptance:** A substitute may act only while scope and time permit and each action records the delegation.

@@ -44,7 +44,7 @@ func (recorder AccessAudit) Record(ctx context.Context, scope kernel.OrgScope, m
 	sum := sha256.Sum256(raw)
 	access := audit.SensitiveAccess{Category: audit.DocumentContent, Stage: stage, AccountID: member.AccountID,
 		MembershipID: member.MembershipID, TargetID: object.DocumentID, AccessID: accessID, RequestID: requestID,
-		Binding: hex.EncodeToString(sum[:])}
+		Binding: hex.EncodeToString(sum[:]), DelegationID: object.DelegationID}
 	if err := (auditstore.AccessLog{Runner: recorder.Runner}).RecordAccess(ctx, scope, access); err != nil {
 		return domain.ErrUnavailable
 	}

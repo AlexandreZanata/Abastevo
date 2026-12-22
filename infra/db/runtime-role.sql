@@ -10,8 +10,8 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000349. Relations: 496 granted, 6 without access.
--- Sequences: 7. Explicit functions: 5.
+-- Schema version: 000349. Relations: 497 granted, 6 without access.
+-- Sequences: 7. Explicit functions: 7.
 
 BEGIN;
 SELECT pg_catalog.set_config('abastevo.runtime_role', :'runtime_role', true);
@@ -310,6 +310,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_data_rate_windows TO :"runtime_
 GRANT SELECT, INSERT ON TABLE public.org_data_request_receipts TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_data_usage_terms TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_data_watchlists TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_delegations TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_device_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_device_enrollments TO :"runtime_role";
 -- no access: public.org_document_fiscal_consultations
@@ -578,7 +579,9 @@ GRANT USAGE ON SEQUENCE public.org_notification_notices_position_seq TO :"runtim
 GRANT USAGE ON SEQUENCE public.org_tracking_live_revision_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_work_orders_number_seq TO :"runtime_role";
 -- Functions the runtime calls that PUBLIC cannot execute.
+GRANT EXECUTE ON FUNCTION public.org_approval_giver(uuid,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_approval_levels(uuid,bigint) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_approval_people(uuid,text,uuid,bigint) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_approval_standing(uuid,text,uuid,bigint,bigint,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_station_plan_reviews_at(uuid,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone) TO :"runtime_role";
@@ -622,7 +625,7 @@ BEGIN
     FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.prosecdef
      AND pg_catalog.has_function_privilege(role_name, p.oid, 'EXECUTE')
-     AND p.oid::regprocedure::text <> ALL (ARRAY['org_approval_levels(uuid,bigint)', 'org_approval_standing(uuid,text,uuid,bigint,bigint,uuid)', 'org_billing_station_plan_reviews_at(uuid,timestamp with time zone)', 'org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone)', 'org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone)']::text[]);
+     AND p.oid::regprocedure::text <> ALL (ARRAY['org_approval_giver(uuid,uuid)', 'org_approval_levels(uuid,bigint)', 'org_approval_people(uuid,text,uuid,bigint)', 'org_approval_standing(uuid,text,uuid,bigint,bigint,uuid)', 'org_billing_station_plan_reviews_at(uuid,timestamp with time zone)', 'org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone)', 'org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone)']::text[]);
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'runtime role can execute SECURITY DEFINER functions: %', bad;
   END IF;

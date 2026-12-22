@@ -12,6 +12,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	membership "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
@@ -19,6 +20,7 @@ import (
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
+	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -396,6 +398,16 @@ func (s *Store) ResolveHeldCost(ctx context.Context, scope kernel.OrgScope, kind
 		}
 		if err := app.Decide(item.view, in); err != nil {
 			return err
+		}
+		if item.view.Responsible != nil {
+			// B-BR-EMP-725: nor a held cost of the person behind a delegation.
+			free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, in.ReviewItemID, item.view.Responsible.EmployeeID)
+			if err != nil {
+				return err
+			}
+			if !free {
+				return review.ErrSelfApproval
+			}
 		}
 		repeated, err := s.Audit.RecordChangeTx(ctx, tx, scope, bound, func(ctx context.Context, tx pgx.Tx) error {
 			if err := check(tx); err != nil {

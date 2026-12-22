@@ -9,6 +9,7 @@ import (
 
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/document/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -71,7 +72,7 @@ func (a CurrentAuthority) CheckDocumentTx(ctx context.Context, tx pgx.Tx, scope 
 	if prepared.Subject().MembershipID() != actor.MembershipID {
 		return access.ErrNoMembership
 	}
-	return nil
+	return accesspg.NoteDelegationsTx(ctx, tx, actor.AccountID, prepared.Delegations())
 }
 
 // CheckTargetTx applies a target owner's policy through the same Prepare
@@ -102,7 +103,7 @@ func (a CurrentAuthority) CheckTargetTx(ctx context.Context, tx pgx.Tx, scope ke
 	if prepared.Subject().MembershipID() != actor.MembershipID {
 		return access.ErrNoMembership
 	}
-	return nil
+	return accesspg.NoteDelegationsTx(ctx, tx, actor.AccountID, prepared.Delegations())
 }
 
 // lazyFacts resolves the owner's target facts when Prepare asks for them.

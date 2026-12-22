@@ -11,6 +11,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/jackc/pgx/v5"
@@ -887,6 +888,11 @@ func (s *Store) ReviewWorkOrder(ctx context.Context, scope kernel.OrgScope, acto
 			return err
 		}
 		if samePerson {
+			return plan.ErrSelfApproval
+		}
+		if free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, in.WorkOrderID, reqMember, selector); err != nil {
+			return err
+		} else if !free {
 			return plan.ErrSelfApproval
 		}
 		decision := plan.QuoteReview{State: plan.WorkOrderState(state), Requester: reqMember, Selector: selector, Reviewer: member,

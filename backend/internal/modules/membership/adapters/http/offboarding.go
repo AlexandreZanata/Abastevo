@@ -70,7 +70,9 @@ func offboardingView(v app.OffboardingView) map[string]any {
 		}
 	}
 	out["scope_version"] = d.OffboardingScopeVersion
-	out["pending_sources"] = []string{"MANAGED_ACCESS", "DEVICE_ENROLMENTS", "DELEGATIONS", "OPERATIONAL_WORK", "LATE_INTAKE"}
+	// Delegations are no source of open work: what the member gave or received
+	// stops with the membership (B-BR-EMP-723).
+	out["pending_sources"] = []string{"MANAGED_ACCESS", "DEVICE_ENROLMENTS", "OPERATIONAL_WORK", "LATE_INTAKE"}
 	return out
 }
 func offboardingAck(v app.OffboardingResult) map[string]any {

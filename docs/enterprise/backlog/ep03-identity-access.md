@@ -58,18 +58,3 @@ C1 uses invitations for existing accounts. Managed corporate activation and its 
 - **Risks and assumptions:** Unsent work on a lost device is handled under the documented policy and not claimed recovered.
 - **Done when:** Recovery and old-device denial pass through the normal entry points.
 
-### EMP-AUTH-007 — Temporary delegation and substitutes
-- **Meta:** module AUTH · phase F3 · cut - · priority P1 · type API · size S · state TODO
-- **Objective:** Enable time-bounded delegation without expanding the delegator's rights.
-- **Rules and use cases:** BR-AUTH-007, BR-AUTH-008, BR-AUTH-014, BR-AUD-005, BR-REV-003, UC-AUTH-03
-- **Depends on:** EMP-AUTH-005
-- **Read first:** [permissions specification](../permissions.md) §§4–5 and 8, [validation scenarios](../testing.md)
-- **Scope:** in: scoped delegation, substitute authority, expiry and audit · out: independent substitute grants
-- **Areas:** existing: scoped assignments, organization contacts and audit · proposed: delegation state and commands
-- **Steps:** Pin server-time expiry, upstream grant revocation and delegated audit. Verify record separation of duties still applies.
-- **Deliverable:** A bounded, revocable delegation workflow.
-- **Acceptance:** The delegate can act only inside the approved scope and time. The audit record identifies both actor and delegation.
-- **Negative cases:** No end date, excessive scope, lost delegator rights, foreign substitute or delegation enabling self-approval.
-- **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM · migration: additive delegation storage · rollback: stop new delegations and retain history
-- **Risks and assumptions:** Substitute designation routes work. Authority comes from a valid role or delegation.
-- **Done when:** Expiry, revocation and denied approvals pass on synthetic organizations.

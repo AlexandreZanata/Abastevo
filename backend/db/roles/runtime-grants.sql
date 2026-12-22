@@ -241,6 +241,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_data_rate_windows TO :"runtime_
 GRANT SELECT, INSERT ON TABLE public.org_data_request_receipts TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_data_usage_terms TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_data_watchlists TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_delegations TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_device_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_device_enrollments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_document_links TO :"runtime_role";
@@ -504,7 +505,9 @@ GRANT USAGE ON SEQUENCE public.charging_catalog_control_events_id_seq TO :"runti
 GRANT USAGE ON SEQUENCE public.org_notification_notices_position_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_tracking_live_revision_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_work_orders_number_seq TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_approval_giver(uuid,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_approval_levels(uuid,bigint) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_approval_people(uuid,text,uuid,bigint) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_approval_standing(uuid,text,uuid,bigint,bigint,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_station_plan_reviews_at(uuid,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone) TO :"runtime_role";

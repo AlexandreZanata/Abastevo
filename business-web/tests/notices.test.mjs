@@ -66,6 +66,13 @@ test('a reimbursement notice names the change without an amount or another shape
  }
  for(const bad of [{},{change:'OTHER'},{change:'PAYMENT',amount:'1'}]){const {box}=fixture(()=>page([changed(bad)]));await box.list();assert.equal(box.state.items.length,0);}
 });
+test('a delegation notice names the role and the change, never a person',async()=>{
+ const kind='auth.delegation.changed',changed=params=>({...first,kind,template:kind,params});
+ for(const [change,text] of [['GIVEN',/recebeu por tempo limitado a função Supervisor\. /],['ENDED',/função Supervisor foi encerrada/]]){
+  const {box}=fixture(()=>page([changed({change,role:'SUPERVISOR'})]));await box.list();assert.match(box.state.items[0].text,text);
+ }
+ for(const bad of [{change:'GIVEN'},{change:'OTHER',role:'SUPERVISOR'},{change:'GIVEN',role:'OWNER'},{change:'GIVEN',role:'SUPERVISOR',name:'Ana'}]){const {box}=fixture(()=>page([changed(bad)]));await box.list();assert.equal(box.state.items.length,0);}
+});
 test('the initial preference omits revision and the next update carries it; mandatory alerts cannot be muted',async()=>{
  const {box,calls}=fixture((path,b)=>path===preferences+'read'?prefs():({...mode,operation_id:b.operation_id,replayed:false,
    preference:{...preference,revision:(b.revision??0)+1,muted:b.muted}}));

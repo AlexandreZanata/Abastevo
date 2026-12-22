@@ -14,6 +14,7 @@ import (
 	intel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -380,6 +381,16 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 			}
 			if in.Revision != nil && rev != *in.Revision {
 				return app.ErrConflict
+			}
+			if in.Action != "RELEASE" {
+				// B-BR-EMP-725: nor a finding of the person behind a delegation.
+				free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, in.FindingID)
+				if err != nil {
+					return err
+				}
+				if !free {
+					return app.ErrFindingSelfResolve
+				}
 			}
 			switch in.Action {
 			case "TAKE":

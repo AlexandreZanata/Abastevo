@@ -16,6 +16,7 @@ import (
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/expense"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	organization "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
@@ -194,6 +195,9 @@ func (s ReimbursementStore) RecordReimbursement(ctx context.Context, scope kerne
 	var revision int64
 	var replayed bool
 	err = s.transaction(ctx, scope, actor, member, app.ReimbursementWrite, func(tx pgx.Tx, queries *q.Queries) error {
+		if err := reimbursedByDelegate(ctx, tx, queries, scope, actor.AccountID, id); err != nil {
+			return err
+		}
 		var err error
 		replayed, err = s.Audit.RecordChangeTx(ctx, tx, scope, record, func(ctx context.Context, tx pgx.Tx) error {
 			row, entries, err := readReimbursement(ctx, queries, org, actor.AccountID, id)
@@ -225,6 +229,27 @@ func (s ReimbursementStore) RecordReimbursement(ctx context.Context, scope kerne
 		return 0, false, err
 	}
 	return revision, replayed, nil
+}
+
+// reimbursedByDelegate refuses to pay the person behind a delegation
+// (B-BR-EMP-725). It runs before the audit event, which names the delegation.
+func reimbursedByDelegate(ctx context.Context, tx pgx.Tx, queries *q.Queries, scope kernel.OrgScope, account, id string) error {
+	noted, err := accesspg.NotedDelegationTx(ctx, tx)
+	if err != nil || noted == "" {
+		return err
+	}
+	row, _, err := readReimbursement(ctx, queries, scope.OrgID().String(), account, id)
+	if err != nil {
+		return err
+	}
+	free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, id, row.EmployeeID)
+	if err != nil {
+		return err
+	}
+	if !free {
+		return review.ErrSelfApproval
+	}
+	return nil
 }
 
 // tell asks for one notice to the employee. Without an active membership

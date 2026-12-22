@@ -90,8 +90,7 @@ func StructuralCandidate(scope kernel.OrgScope, member string, assignments []Ass
 	if !canonicalID(member) || now.IsZero() {
 		return false, ErrAssignmentInvalid
 	}
-	catalog := SystemCatalog()
-	if _, err := catalog.Lookup(Owner, permission); err != nil {
+	if _, err := SystemCatalog().Lookup(Owner, permission); err != nil {
 		return false, err
 	}
 	for _, assignment := range assignments {
@@ -109,7 +108,7 @@ func StructuralCandidate(scope kernel.OrgScope, member string, assignments []Ass
 		if !valid {
 			continue
 		}
-		rule, err := catalog.Lookup(v.Role, permission)
+		rule, err := assignment.Rule(permission)
 		if err != nil {
 			return false, err
 		}
@@ -131,8 +130,7 @@ func SelfCandidate(scope kernel.OrgScope, member string, assignments []Assignmen
 	if !canonicalID(member) || now.IsZero() {
 		return false, ErrAssignmentInvalid
 	}
-	catalog := SystemCatalog()
-	if _, err := catalog.Lookup(Owner, permission); err != nil {
+	if _, err := SystemCatalog().Lookup(Owner, permission); err != nil {
 		return false, err
 	}
 	for _, assignment := range assignments {
@@ -150,7 +148,7 @@ func SelfCandidate(scope kernel.OrgScope, member string, assignments []Assignmen
 		if !valid {
 			continue
 		}
-		rule, err := catalog.Lookup(v.Role, permission)
+		rule, err := assignment.Rule(permission)
 		if err != nil {
 			return false, err
 		}
@@ -238,8 +236,7 @@ func CoveringRules(scope kernel.OrgScope, member string, assignments []Assignmen
 	if _, err := kernel.ParseOrgID(member); err != nil || now.IsZero() {
 		return nil, ErrAssignmentInvalid
 	}
-	catalog := SystemCatalog()
-	if _, err := catalog.Lookup(Owner, permission); err != nil {
+	if _, err := SystemCatalog().Lookup(Owner, permission); err != nil {
 		return nil, err
 	}
 	var result []Rule
@@ -258,7 +255,7 @@ func CoveringRules(scope kernel.OrgScope, member string, assignments []Assignmen
 		if !valid {
 			continue
 		}
-		rule, err := catalog.Lookup(v.Role, permission)
+		rule, err := assignment.Rule(permission)
 		if err != nil {
 			return nil, err
 		}

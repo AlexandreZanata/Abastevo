@@ -69,6 +69,7 @@ func TestChecklistRunQueueAndContentHintContractsAreExact(t *testing.T) {
 		"agree.agreement.manage",
 		"agree.authorization.issue",
 		"audit.event.read",
+		"auth.delegation.manage",
 		"auth.role.assign",
 		"back.support.approve",
 		"budg.budget.manage",

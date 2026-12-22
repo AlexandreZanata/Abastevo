@@ -11,6 +11,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/document/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/document/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	mediaapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgmedia/application"
@@ -71,7 +72,8 @@ func (m MediaAuthority) Resolve(ctx context.Context, scope kernel.OrgScope, memb
 		}
 		object = media.Object{OrgID: scope.OrgID().String(), DocumentID: row.ID, SHA256: row.OriginalSha256, MIME: row.OriginalType,
 			Bytes: row.OriginalBytes, Revision: row.StorageRevision, Synthetic: row.DataMode == app.DataMode, Ready: storage == domain.Stored}
-		return nil
+		object.DelegationID, err = accesspg.NotedDelegationTx(ctx, tx)
+		return err
 	})
 	if err != nil {
 		if ctx.Err() != nil {

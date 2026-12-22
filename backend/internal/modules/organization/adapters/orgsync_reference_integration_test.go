@@ -423,6 +423,7 @@ func TestReferenceFeedPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing
 	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 224 rehearsal", err)
 	}
+	f.GrantAuthorityRead(t)
 	f.GrantReferenceFeed(t)
 	x := selfIntakeState{syncFixtureState: fx, assets: assets, installed: installed}
 	feed := referencePull(t, referenceStore(x), fx, nil)

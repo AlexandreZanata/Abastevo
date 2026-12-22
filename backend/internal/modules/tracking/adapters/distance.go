@@ -11,6 +11,7 @@ import (
 
 	fleetapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	auditapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
@@ -111,6 +112,7 @@ func (s *DistanceStore) ReadDistances(ctx context.Context, scope kernel.OrgScope
 		return app.DistanceView{}, err
 	}
 	var facts app.DistanceFacts
+	var delegation string
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
 		// The recorded-track grant is proved first, under the GPS-012 lock
 		// order; only its absence withholds the GPS source, every other
@@ -129,6 +131,9 @@ func (s *DistanceStore) ReadDistances(ctx context.Context, scope kernel.OrgScope
 		facts.Trip = record
 		if facts.Withheld {
 			return nil
+		}
+		if delegation, err = accesspg.NotedDelegationTx(ctx, tx); err != nil {
+			return err
 		}
 		return latestSummary(ctx, tx, scope.OrgID().String(), request.TripID, &facts)
 	})
@@ -161,7 +166,7 @@ func (s *DistanceStore) ReadDistances(ctx context.Context, scope kernel.OrgScope
 		return app.DistanceView{}, app.ErrAccessUnrecorded
 	}
 	record := audit.SensitiveAccess{Category: audit.LocationTrack, Stage: audit.AccessIssued, AccountID: actor.AccountID, MembershipID: request.MembershipID, TargetID: request.TripID,
-		AccessID: issued, RequestID: issued, Binding: distanceBinding(scope, view)}
+		AccessID: issued, RequestID: issued, Binding: distanceBinding(scope, view), DelegationID: delegation}
 	if err := s.Access.RecordAccess(ctx, scope, record); err != nil {
 		return app.DistanceView{}, app.ErrAccessUnrecorded
 	}
