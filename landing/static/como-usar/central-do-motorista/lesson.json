@@ -9,19 +9,19 @@
       "stepId": "tu32-s1",
       "navTitlePtBr": "Abra a Central",
       "image": "/assets/app/driver-hub-03-guest-driver-hub-720w.webp",
-      "imageSha256": "b1db70a7ab8359f8b4324af1eca7143fb02c64c84f0f0f3daf0866550c2b59e0",
+      "imageSha256": "342f8696d9291602c00a7357a0c1e1aa960c149e63d8784a31a8bde8798da074",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Abra a Central",
       "prerequisite": "App aberto.",
       "instructionPtBr": "Toque em \"Perfil\" e em \"Central do motorista\".",
       "controlLabelPtBr": "Central do motorista",
-      "expectedPtBr": "Aparecem o veículo em uso, os lançamentos rápidos e o controle do trabalho.",
+      "expectedPtBr": "Aparecem o veículo em uso, os lançamentos rápidos, o controle do trabalho e, em \"Viagens\", a \"Calculadora de viagem\", que faz parte do Premium.",
       "recoveryPtBr": "Sem veículo, aparece \"Comece pelo veículo\" com \"Abrir veículos\".",
       "altPtBr": "Central do motorista com o veículo em uso e os atalhos de abastecimento, recarga e turno.",
       "target": {
         "x": 42,
-        "y": 1058,
+        "y": 1012,
         "width": 996,
         "height": 362
       },
@@ -30,7 +30,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubScreen.kt"
       ],
-      "capturedAt": "2026-12-21",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -87,7 +87,7 @@
       "stepId": "tu32-s4",
       "navTitlePtBr": "Registre um abastecimento",
       "image": "/assets/app/vehicles-07-add-fill-up-720w.webp",
-      "imageSha256": "e1a6d5a93ad6b3e4371c17bb4758c9045640df2d8e3b538d11c058850a92067c",
+      "imageSha256": "cecdba419cfb19fc51d3d84f0082aaad130c20c4af4ccffd651e479f8ccd22d1",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Registre um abastecimento",
@@ -108,7 +108,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -116,7 +116,7 @@
       "stepId": "tu32-s5",
       "navTitlePtBr": "Acompanhe o resultado",
       "image": "/assets/app/vehicles-08-fuel-log-entry-720w.webp",
-      "imageSha256": "81438c9be38e5dcdf3f95f67ef08c2721cbf60c6e2b1805725fb138973bf8259",
+      "imageSha256": "dac50592ecc55f6e6d82471983ebce8d335186a225405569a93e3cbe9e87d622",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Acompanhe o resultado",
@@ -137,7 +137,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     }

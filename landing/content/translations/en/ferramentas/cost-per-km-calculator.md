@@ -86,7 +86,7 @@ useful for this math:
    of a detour.
 
 The captures are on the Portuguese page, show the Portuguese interface and
-were taken on November 17, 2026. Their example is an estimate for a 50 L tank
+were taken on December 21 and December 22, 2026. Their example is an estimate for a 50 L tank
 in Sorriso, Mato Grosso, with the reference from ANP, Brazil's oil and fuels
 regulator, for November 8 to 14, 2026, and a route to a station summarized as
 8 min · 5.1 km. See the tutorials

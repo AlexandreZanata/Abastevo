@@ -9,7 +9,7 @@
       "stepId": "tu23-s1",
       "navTitlePtBr": "Conhecer o perfil",
       "image": "/assets/app/stations-05-station-profile-720w.webp",
-      "imageSha256": "3dbda3402d32d46cec29f729c69b1685ec456b86d4617339fb73fb3677279b48",
+      "imageSha256": "9f2796aeedef1d07e08ea7f1aa6673e5a6376780faed198fb39f5f8ab4a3fe8b",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Perfil do posto",
@@ -36,7 +36,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationDetailSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationPageScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -44,7 +44,7 @@
       "stepId": "tu23-s2",
       "navTitlePtBr": "Ver a qualidade",
       "image": "/assets/app/stations-08-fuel-quality-720w.webp",
-      "imageSha256": "c1423563033171477dec6038d735503a89aef13fcc14af2376c78fdc3fe47cde",
+      "imageSha256": "28c15fcf4b14986565b041b08ffa64997ed74247be2d7d98c7edf19e4cc6f716",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Qualidade do combustível sem dados",
@@ -65,7 +65,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/quality/QualityScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

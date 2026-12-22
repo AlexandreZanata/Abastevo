@@ -77,7 +77,7 @@ Cada gasolina debe cumplir la especificación. Si el auto falla, pierde potencia
 
 ## En la aplicación
 
-La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/gasolina-comum-ou-aditivada/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre de 2026 y muestran la referencia fechada de la ANP. Los precios del surtidor se presentan por separado.
+La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/gasolina-comum-ou-aditivada/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre y el 21 de diciembre de 2026 y muestran la referencia fechada de la ANP. Los precios del surtidor se presentan por separado.
 
 1. En **Precios en tu ciudad**, compara **Gasolina regular** y **Gasolina con aditivos**. Cada tarjeta indica el promedio semanal de la ANP y el número de estaciones encuestadas.
 2. Abre **Estaciones** desde una tarjeta y alterna el grado en **Combustible**. **Gasolina prémium** aparece como opción separada.

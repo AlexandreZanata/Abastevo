@@ -90,7 +90,7 @@ The calculation changes if you are already passing through the city for another 
 
 ## Compare cities in the app
 
-The Abastevo Android app is in development. The real app screenshots dated November 17, 2026, in the Portuguese guide show the ANP reference for the displayed week. Check the station for its current pump price.
+The Abastevo Android app is in development. The real app screenshots dated December 16 and December 22, 2026, in the Portuguese guide show the ANP reference for the displayed week. Check the station for its current pump price.
 
 1. On the home screen, tap the city name at the top to open **Select location**.
 2. Type the neighboring city in **Search city or state** and select it. You can also open the state and use **Search municipality**.

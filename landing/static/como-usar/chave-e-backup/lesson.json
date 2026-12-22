@@ -9,7 +9,7 @@
       "stepId": "tu12-s1",
       "navTitlePtBr": "Abra a entrada por chave",
       "image": "/assets/app/account-01-guest-profile-720w.webp",
-      "imageSha256": "8cf315987810b7c33643089f0e9587cd0a80baa07b405d8ac328603fe8ecb77d",
+      "imageSha256": "08ff617b09e1a1f780f9ab452d11f3b3d24a44ea4de2cac876aefb0e26e57c7d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Abra a entrada por chave",
@@ -21,7 +21,7 @@
       "altPtBr": "Perfil de visitante com o botão “Entrar ou criar conta gratuita”.",
       "target": {
         "x": 74,
-        "y": 568,
+        "y": 527,
         "width": 930,
         "height": 144
       },
@@ -31,7 +31,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/auth/AccountKeyCard.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

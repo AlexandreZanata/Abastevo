@@ -92,7 +92,7 @@ Os [preços de referência por estado e cidade](/precos/) mostram a média da pe
 
 ## Como fazer no aplicativo
 
-O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são telas reais do app, feitas em 17 de novembro de 2026 e em 21 de dezembro de 2026. Registrar no aplicativo ajuda outros motoristas, mas não substitui a reclamação aos órgãos indicados neste guia:
+O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são telas reais do app, feitas em 17 de novembro e 21 de dezembro de 2026. Registrar no aplicativo ajuda outros motoristas, mas não substitui a reclamação aos órgãos indicados neste guia:
 
 1. Viu um preço diferente do divulgado? Em "Comunidade", toque em "Informar preço", escolha o posto e use "Fotografar preço" para registrar o painel de preços. Não fotografe pessoas nem placas de veículos.
 2. Nome ou endereço do posto está errado? No perfil do posto, "Sugerir correção" envia uma sugestão, que é analisada antes de alterar o mapa.

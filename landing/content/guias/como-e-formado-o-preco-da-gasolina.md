@@ -98,7 +98,7 @@ Se a dúvida é qual combustível colocar no tanque, a [calculadora etanol ou ga
 
 ## Como fazer no aplicativo
 
-O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. O aplicativo mostra o preço final ao consumidor, já com todas as parcelas descritas neste guia:
+O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 21 de dezembro e 22 de dezembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. O aplicativo mostra o preço final ao consumidor, já com todas as parcelas descritas neste guia:
 
 1. Em "Preços na sua cidade", o cartão "Gasolina comum" mostra a média semanal da ANP na cidade e o número de postos pesquisados.
 2. Toque no cartão, escolha um posto e role até "Preço de referência ANP": o valor vem com a data da coleta e a semana da pesquisa.

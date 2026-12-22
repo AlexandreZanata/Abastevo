@@ -65,4 +65,4 @@ O aplicativo Android do abastevo, em desenvolvimento, mostra os dois preços de 
 ![Lista “Preços na sua cidade” em São Paulo, SP, com o filtro em “Menor preço” e cartões de etanol, gasolina comum e gasolina aditivada.](/assets/app/fuel-prices-05-lowest-price-720w.webp "Passo 2: os mesmos cartões com “Menor preço”.")
 ![Tela “Publicação” com um texto editorial do abastevo sobre como fazer a conta entre etanol e gasolina antes de abastecer.](/assets/app/forum-03-read-article-720w.webp "Passo 3: publicação editorial no “Fórum Abastevo”.")
 
-No exemplo da primeira captura, a média do etanol dividida pela da gasolina comum é 4,09 ÷ 6,34 ≈ 0,65. As capturas são de 17 de novembro de 2026. Veja o tutorial [Consultar a tabela ANP](/como-usar/precos-anp/).
+No exemplo da primeira captura, a média do etanol dividida pela da gasolina comum é 4,09 ÷ 6,34 ≈ 0,65. As capturas são de 17 de novembro, 21 de dezembro e 22 de dezembro de 2026. Veja o tutorial [Consultar a tabela ANP](/como-usar/precos-anp/).

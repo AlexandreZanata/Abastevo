@@ -82,7 +82,7 @@ whole tank, with the week's reference price:
 
 The card considers the whole tank, empty to full; to fill up from the gauge
 level, use the calculator on this page. The captures are on the Portuguese
-page, show the Portuguese interface and were taken on November 17, 2026. Their
+page, show the Portuguese interface and were taken on November 17, December 21 and December 22, 2026. Their
 example is an estimate for a vehicle with a 50-liter tank in Sorriso, Mato
 Grosso, with the reference from ANP, Brazil's oil and fuels regulator, for
 November 8 to 14, 2026. See the tutorial

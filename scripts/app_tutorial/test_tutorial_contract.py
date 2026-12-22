@@ -263,6 +263,17 @@ class EmulatorHelperTest(unittest.TestCase):
         self.assertTrue(any(f"--locales {capture['locale']['app']}" in c for c in flat))
         self.assertTrue(any(f"persist.sys.timezone {capture['locale']['timezone']}" in c for c in flat))
 
+    def test_setup_hides_the_device_profile_cutout_and_reset_restores_it(self):
+        # Newer system images emulate the profile's punch-hole cutout, which
+        # makes the status bar taller than in the frozen captures.
+        capture = emulator.capture_conditions()
+        profile = capture["device"]["profile"]
+        setup = " ".join(" ".join(c) for c in emulator.setup_commands(capture))
+        reset = " ".join(" ".join(c) for c in emulator.reset_commands(capture))
+        for package in (f"com.android.internal.emulation.{profile}", f"com.android.systemui.emulation.{profile}"):
+            self.assertIn(f"cmd overlay disable {package}", setup)
+            self.assertIn(f"cmd overlay enable {package}", reset)
+
     def test_gps_uses_synthetic_city_fix(self):
         capture = emulator.capture_conditions()
         lat, lon = capture["syntheticLocation"]["sorriso-mt"]

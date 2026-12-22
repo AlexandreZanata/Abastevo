@@ -83,7 +83,7 @@ O consumo de um veículo a diesel também depende muito da forma de dirigir e da
 
 ## Como fazer no aplicativo
 
-O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. Para comparar o custo dos dois tipos na mesma semana, como este guia recomenda:
+O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 22 de dezembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. Para comparar o custo dos dois tipos na mesma semana, como este guia recomenda:
 
 1. Em "Preços na sua cidade", role a lista até os cartões "Diesel S500" e "Diesel S10" e compare os dois valores de referência.
 2. Abra "Histórico" e escolha "Diesel S10" no seletor "Combustível" para ver a média da cidade nas semanas baixadas.

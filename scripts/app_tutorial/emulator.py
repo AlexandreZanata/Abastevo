@@ -6,7 +6,8 @@ Only emulator serials are accepted: tutorial captures never use a physical
 phone. Commands:
 
   setup         locale, timezone, demo-mode status bar, 1080x1920@420, Wi-Fi
-                only, on-screen keyboard off, screen kept awake
+                only, on-screen keyboard off, screen kept awake, device
+                profile cutout emulation off (restart the framework once)
   gps CITY      synthetic location fix (sao-paulo-sp or sorriso-mt)
   shot PATH     screenshot saved as opaque RGB PNG (fails on a black capture,
                 which means a FLAG_SECURE screen)
@@ -46,6 +47,16 @@ def check_serial(serial: str | None) -> str:
     return serial
 
 
+def cutout_overlays(capture: dict) -> tuple[str, ...]:
+    """Overlays that emulate the device profile's display cutout.
+
+    System images from late 2026 enable them by default; with the cutout the
+    status bar is taller than in the frozen captures.
+    """
+    profile = capture["device"]["profile"]
+    return (f"com.android.internal.emulation.{profile}", f"com.android.systemui.emulation.{profile}")
+
+
 def setup_commands(capture: dict) -> list[list[str]]:
     size = capture["display"]["wmSize"]
     density = str(capture["display"]["density"])
@@ -70,6 +81,8 @@ def setup_commands(capture: dict) -> list[list[str]]:
         "settings put secure stylus_handwriting_enabled 0",
         "settings put secure show_ime_with_hard_keyboard 0",
         f"pm disable-user --user 0 {KEYBOARD_PACKAGE}",
+        # Older images have no such overlay: ignore the error.
+        *(f"cmd overlay disable {package} 2>/dev/null; true" for package in cutout_overlays(capture)),
     ]
     commands = [["shell", line] for line in shell]
     # System locale and timezone need root (available on google_apis images).
@@ -80,7 +93,7 @@ def setup_commands(capture: dict) -> list[list[str]]:
     return commands
 
 
-def reset_commands() -> list[list[str]]:
+def reset_commands(capture: dict) -> list[list[str]]:
     return [["shell", line] for line in (
         f"{DEMO} exit",
         "wm size reset",
@@ -88,6 +101,7 @@ def reset_commands() -> list[list[str]]:
         f"pm enable {KEYBOARD_PACKAGE}",
         "settings put secure show_ime_with_hard_keyboard 1",
         "svc data enable",
+        *(f"cmd overlay enable {package} 2>/dev/null; true" for package in cutout_overlays(capture)),
     )]
 
 
@@ -146,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
                 run(serial, command, args.dry_run)
             print("setup done; restart the app so the locale applies")
         elif args.command == "reset":
-            for command in reset_commands():
+            for command in reset_commands(capture):
                 run(serial, command, args.dry_run)
         elif args.command == "gps":
             run(serial, gps_command(capture, args.city), args.dry_run)
