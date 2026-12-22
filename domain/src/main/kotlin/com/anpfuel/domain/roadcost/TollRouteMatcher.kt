@@ -118,7 +118,7 @@ class TollRouteMatcher(tolls: List<Toll>) {
     private fun passes(approaches: Map<IndexedPoint, List<Approach>>): List<TollPass> {
         val hits = HashMap<Toll, MutableList<Double>>()
         approaches.forEach { (indexed, found) ->
-            found.splitByGap { it.along }.forEach { near ->
+            found.splitByGap(SAME_APPROACH_METERS) { it.along }.forEach { near ->
                 // The bearing that counts is the one where the route is closest.
                 val closest = near.minOf { it.offset }
                 near.firstOrNull { it.aligned && it.offset <= closest + SAME_PLACE_METERS }
@@ -126,16 +126,16 @@ class TollRouteMatcher(tolls: List<Toll>) {
             }
         }
         return hits.flatMap { (toll, alongs) ->
-            alongs.sorted().splitByGap { it }.map { TollPass(toll, it.first().toLong()) }
+            alongs.sorted().splitByGap(SAME_PASS_METERS) { it }.map { TollPass(toll, it.first().toLong()) }
         }.sortedWith(compareBy({ it.alongMeters }, { it.toll.id }))
     }
 
     /** Splits a list ordered along the route where the vehicle left and came back. */
-    private fun <T> List<T>.splitByGap(along: (T) -> Double): List<List<T>> {
+    private fun <T> List<T>.splitByGap(gapMeters: Double, along: (T) -> Double): List<List<T>> {
         val groups = ArrayList<MutableList<T>>()
         forEach { item ->
             val last = groups.lastOrNull()
-            if (last == null || along(item) - along(last.last()) > SAME_PASS_METERS) {
+            if (last == null || along(item) - along(last.last()) > gapMeters) {
                 groups += mutableListOf(item)
             } else {
                 last += item
@@ -158,8 +158,11 @@ class TollRouteMatcher(tolls: List<Toll>) {
         /** Joints of the polyline this close to the nearest point count as the same place. */
         const val SAME_PLACE_METERS = 5.0
 
-        /** Points of one toll are less than 400 m apart (B-BR-ROAD-01); further than this is another pass. */
-        const val SAME_PASS_METERS = 1_000.0
+        /** Coming back to one point after this much road is another approach, with its own bearing. */
+        const val SAME_APPROACH_METERS = 1_000.0
+
+        /** Points of one toll are up to 2.5 km apart (B-BR-ROAD-01); further than this is another pass. */
+        const val SAME_PASS_METERS = 3_000.0
         const val CELL_DEGREES = 0.02
         const val PIECE_METERS = 2_000.0
         const val METERS_PER_DEGREE = 111_195.0

@@ -52,6 +52,25 @@ class TollRouteMatcherTest {
     }
 
     @Test
+    fun `booths of one toll far apart on the same road are one pass`() {
+        // B-BR-ROAD-01: a plaza being replaced by gantries can have both, 1.4 km apart here.
+        val apart = 1_400 / 111_195.0
+        val tolls = listOf(toll("one", points = listOf(at(-24.9, 0.0, 0), at(-24.9 + apart, 0.0, 0))))
+
+        assertEquals(listOf("one"), ids(tolls, north))
+    }
+
+    @Test
+    fun `turning back soon after a toll keeps the charge of the first direction`() {
+        // The way back runs 10 m east, closer to the point, but against its bearing.
+        val east = -49.0 + 10.0 / (111_195.0 * cos(Math.toRadians(-24.9)))
+        val route = line(-24.92 to -49.0, -24.89 to -49.0, steps = 30) + line(-24.89 to east, -24.92 to east, steps = 30)
+        val tolls = listOf(toll("north", points = listOf(at(-24.9, 10.0, 0))))
+
+        assertEquals(listOf("north"), ids(tolls, route))
+    }
+
+    @Test
     fun `driving through the same toll again is a second pass`() {
         val there = line(-25.0 to -49.0, -24.8 to -49.0, steps = 50)
         val tolls = listOf(toll("both", points = listOf(at(-24.9, 0.0, 0), at(-24.9, 15.0, 180))))
