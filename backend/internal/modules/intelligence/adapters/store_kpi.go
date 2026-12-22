@@ -340,38 +340,31 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 				out = map[string]any{"finding_id": fid, "deduplicated": false, "state": "OPEN", "severity": sev}
 			}
 		case "REPROCESS":
-			runID, _ := s.NewID()
-			pStart := time.Now().UTC().AddDate(0, -1, 0)
-			pEnd := time.Now().UTC()
+			runID, err := s.NewID()
+			if err != nil {
+				return app.ErrUnavailable
+			}
+			now := time.Now().UTC()
+			window := detection{org: org, run: runID, operation: in.OperationID, member: member, from: now.AddDate(0, -1, 0), to: now, untracked: true}
 			if in.PeriodStart != "" {
-				if p, err := parseDay(in.PeriodStart); err == nil {
-					pStart = p
+				if window.from, err = parseDay(in.PeriodStart); err != nil {
+					return app.ErrInvalid
 				}
 			}
 			if in.PeriodEnd != "" {
-				if p, err := parseDay(in.PeriodEnd); err == nil {
-					pEnd = p
+				if window.to, err = parseDay(in.PeriodEnd); err != nil {
+					return app.ErrInvalid
 				}
+				window.to = window.to.AddDate(0, 0, 1) // The last day counts whole.
 			}
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO org_finding_runs(org_id,id,operation_id,method_version,period_start,period_end,state,requested_by_membership_id)
-				VALUES($1::uuid,$2::uuid,$3::uuid,'findings-v1',$4,$5,'RUNNING',$6::uuid)`,
-				org, runID, in.OperationID, pStart, pEnd, member); err != nil {
-				return mapPGErr(err)
+			if !window.from.Before(window.to) || window.to.Sub(window.from) > maxDetectionWindow {
+				return app.ErrInvalid
 			}
-			tag, err := tx.Exec(ctx, `
-				UPDATE org_findings SET state='SUPERSEDED', superseded_by_run_id=$2::uuid, revision=revision+1, updated_at=clock_timestamp()
-				WHERE org_id=$1::uuid AND state IN('OPEN','IN_REVIEW')`, org, runID)
+			raised, superseded, err := detectTx(ctx, tx, s.NewID, window)
 			if err != nil {
 				return mapPGErr(err)
 			}
-			supCount := int(tag.RowsAffected())
-			_, err = tx.Exec(ctx, `UPDATE org_finding_runs SET state='COMPLETED', superseded_count=$3, completed_at=clock_timestamp() WHERE org_id=$1::uuid AND id=$2::uuid`,
-				org, runID, supCount)
-			if err != nil {
-				return mapPGErr(err)
-			}
-			out = map[string]any{"run_id": runID, "state": "COMPLETED", "superseded_count": supCount}
+			out = map[string]any{"run_id": runID, "state": "COMPLETED", "raised_count": raised, "superseded_count": superseded}
 		default:
 			if !validUUID(in.FindingID) {
 				return app.ErrInvalid

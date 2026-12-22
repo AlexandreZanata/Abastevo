@@ -56,6 +56,7 @@ func AuditDefinitions() []audit.Definition {
 		{"find.finding.decided", "finding"},
 		{"find.settings.updated", "organization"},
 		{"find.run.completed", "findingrun"},
+		{findingRunAudit, "findingrun"},
 		{"org.group.grant.updated", "organization"},
 		{"f6.governance.updated", "organization"},
 	}

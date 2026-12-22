@@ -718,7 +718,7 @@ func Register(router chi.Router, o Options) error {
 // registerNotices mounts the four own-inbox routes (EMP-NOTIF-001). Their
 // writes use a dedicated route-class admission, not a catalog permission.
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
-	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind())
+	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind())
 	if o.BillingEnabled {
 		definitions = append(definitions, datapg.WatchNoticeKind())
 	}

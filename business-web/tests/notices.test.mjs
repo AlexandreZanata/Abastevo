@@ -52,6 +52,13 @@ test('selected member only, no unrelated role hint, bound unread pagination and 
  assert.deepEqual(box.state.items.map(v=>v.id),[second.id]);
  box.select({...auth,organization:{...auth.organization,membershipId:'invalid'}});await box.list();assert.equal(calls.length,3);
 });
+test('new findings show only their number and refuse any other shape',async()=>{
+ const kind='find.finding.raised',raised=count=>({...first,kind,template:kind,params:{count}});
+ for(const [n,text] of [['1',/1 novo achado para/],['12',/12 novos achados/]]){
+  const {box}=fixture(()=>page([raised(n)]));await box.list();assert.match(box.state.items[0].text,text);
+ }
+ for(const bad of ['0','-1','1e3','<b>',7]){const {box}=fixture(()=>page([raised(bad)]));await box.list();assert.equal(box.state.items.length,0);}
+});
 test('the initial preference omits revision and the next update carries it; mandatory alerts cannot be muted',async()=>{
  const {box,calls}=fixture((path,b)=>path===preferences+'read'?prefs():({...mode,operation_id:b.operation_id,replayed:false,
    preference:{...preference,revision:(b.revision??0)+1,muted:b.muted}}));

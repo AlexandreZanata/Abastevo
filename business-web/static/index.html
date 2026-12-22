@@ -737,7 +737,12 @@
             <section id="intel-kpis-section" aria-labelledby="intel-kpis-title"><h3 id="intel-kpis-title">Indicadores e referências</h3>
               <div id="intel-filters" class="inline-form"><label for="intel-dimension">Recorte</label><select id="intel-dimension"><option value="ORG">Empresa</option><option value="UNIT">Unidade</option><option value="ASSET">Veículo ou máquina</option></select><label class="check-label"><input id="intel-include-pending" type="checkbox">Incluir registros pendentes de revisão</label></div>
               <ul id="intel-kpi-list" class="record-list" aria-labelledby="intel-kpis-title"></ul></section>
-            <section id="intel-findings-section" aria-labelledby="intel-findings-title"><div class="section-heading"><h3 id="intel-findings-title">Achados operacionais</h3><button id="intel-detect-btn" class="button-quiet" type="button">Executar detecção de achados</button></div><ul id="intel-finding-list" class="record-list" aria-labelledby="intel-findings-title"></ul></section>
+            <section id="intel-findings-section" aria-labelledby="intel-findings-title"><div class="section-heading"><h3 id="intel-findings-title">Achados operacionais</h3><button id="intel-detect-btn" class="button-quiet" type="button">Executar detecção de achados</button></div><ul id="intel-finding-list" class="record-list" aria-labelledby="intel-findings-title"></ul>
+              <form id="intel-finding-decide" autocomplete="off" hidden>
+                <div class="field-grid"><div><label for="intel-finding-choice">Achado em aberto</label><select id="intel-finding-choice" required></select></div><div><label for="intel-finding-decision">Decisão</label><select id="intel-finding-decision" required></select></div></div>
+                <label for="intel-finding-reason">Justificativa</label><textarea id="intel-finding-reason" maxlength="500" rows="3" required></textarea>
+                <button class="button-primary" type="submit">Registrar decisão</button>
+              </form></section>
             <section id="intel-maint-section" aria-labelledby="intel-maint-title"><h3 id="intel-maint-title">Planos preventivos e ordens de serviço</h3><ul id="intel-maint-list" class="record-list" aria-labelledby="intel-maint-title"></ul>
             </section>
             <section id="intel-stock-section" aria-labelledby="intel-stock-title"><h3 id="intel-stock-title">Estoque interno de combustível</h3><ul id="intel-stock-list" class="record-list" aria-labelledby="intel-stock-title"></ul>

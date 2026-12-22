@@ -437,13 +437,16 @@ def inbox_checks(page, context, origin, headers, org, member, other_member):
         page.locator("#notices-preferences").click()
         choices = page.locator("#notices-options")
         expect(choices).to_contain_text("Obrigatório")
-        expect(choices.locator("button")).to_have_count(1)
-        choices.locator("button").click()
-        expect(choices).to_contain_text("Silenciado")
+        # Both optional kinds can be muted; the closure notice cannot.
+        expect(choices).to_contain_text("Achados para conferir")
+        expect(choices.locator("button")).to_have_count(2)
+        market = choices.locator("li").filter(has_text="Variações de preços da ANP")
+        market.locator("button").click()
+        expect(market).to_contain_text("Silenciado")
         page.locator("#notices-preferences").click()
-        expect(choices).to_contain_text("Voltar a receber")
-        choices.locator("button").click()
-        expect(choices.locator("button")).to_have_text("Silenciar")
+        expect(market).to_contain_text("Voltar a receber")
+        market.locator("button").click()
+        expect(market.locator("button")).to_have_text("Silenciar")
         for suffix in ("/notifications/self/list", "/notification-preferences/self/read"):
             denied = context.request.post(root + "/memberships/" + other_member + suffix, headers=headers, data={})
             assert denied.status == 404 and not ({"notices", "preferences"} & denied.json().keys())
@@ -1413,6 +1416,33 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     print("PASS: maintenance schedule, due projection, independent quote return and approval, hold, release and one recognized cost")
 
 
+def finding_checks(page, dsn, org, asset):
+    finding = str(uuid.uuid4())
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        db.execute("""INSERT INTO org_findings(org_id,id,finding_type,subject_key,asset_id,severity,state,method_version,title,non_proof_note,evidence_json)
+            VALUES(%s,%s,'FT-004',%s,%s,'MEDIUM','OPEN','findings-v1','Consumo fora da faixa histórica do ativo','Não comprova irregularidade.',
+            '{"source":"detector","usage":500000,"usage_unit":"METRE","quantity_milli":200000,"baseline_usage":3600000,"baseline_quantity_milli":1050000,"baseline_spans":6}')""",
+                   (org, finding, "interval:" + finding, asset))
+    page.locator("#intel-load").click()
+    line = page.locator("#intel-finding-list li").filter(has_text="2,50 km/L neste intervalo")
+    expect(line).to_contain_text("3,43 km/L nos 6 intervalos anteriores")
+    form = page.locator("#intel-finding-decide")
+    form.locator("#intel-finding-choice").select_option(value=finding)
+    form.locator("#intel-finding-decision").select_option(value="EXPLAIN")
+    form.locator("button").click()
+    expect(line).to_contain_text("Aberto")
+    form.locator("#intel-finding-reason").fill("Trecho com serra e carga cheia")
+    form.locator("button").click()
+    expect(line).to_contain_text("Justificado")
+    expect(form.locator("option[value='" + finding + "']")).to_have_count(0)
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT state,decision_reason FROM org_findings WHERE org_id=%s AND id=%s", (org, finding)).fetchone() == \
+            ("EXPLAINED", "Trecho com serra e carga cheia")
+    print("PASS: finding evidence in plain words and one written decision")
+
+
 def stock_checks(page, dsn, org, asset):
     page.locator("#intel-tank-create summary").click()
     tanks = page.locator("#intel-stock-list")
@@ -1992,6 +2022,7 @@ def employee_checks(browser, origin, dsn):
     page.locator("#intel-include-pending").check()
     expect(readings).to_contain_text("0 pendentes")
     stock_checks(page, dsn, other_org, asset)
+    finding_checks(page, dsn, other_org, asset)
     with psycopg.connect(dsn) as db:
         db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (other_org,))
         assert db.execute("SELECT count(*) FROM org_assets WHERE org_id=%s", (other_org,)).fetchone() == (1,)

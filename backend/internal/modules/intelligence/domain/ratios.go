@@ -8,6 +8,8 @@ import (
 )
 
 type RatioInterval struct {
+	// ClosedBy is the fueling that closed the span.
+	ClosedBy      string
 	AssetID       string
 	Product       string
 	DriverID      string

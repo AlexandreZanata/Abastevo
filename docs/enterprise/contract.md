@@ -10026,6 +10026,38 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-360 — Hand the company to a partner.** Carla proposes the transfer to
   Diego and chooses to stay as an administrator. Diego opens the panel, sees the
   proposal and accepts. Carla's panel stops offering the owner's commands.
+- **B-BR-EMP-661 — Hourly detection of findings.** Every hour the worker visits
+  each `ACTIVE` company whose fuelings, readings or thresholds changed since its
+  last run and evaluates the enabled types FT-001..FT-004 over the last 35 days.
+  The window grows, to 400 days at most, to reach a record accepted late and the
+  oldest finding still open. "Accepted" is accepted by the server
+  (BR-FIND-012): a rejected or voided fueling no longer counts, and a fueling
+  still waiting for approval does. Each company is read in its own transaction
+  under its own scope, and one company's failure never stops the others.
+- **B-BR-EMP-662 — One question per difference.** The subject key names the
+  records: the pair of fuelings, the reading, the fueling, or the fueling that
+  closes a consumption interval. An open or a decided finding of the same type,
+  subject and method is not raised again, also with two runs at once. An open
+  finding that its records no longer support becomes `SUPERSEDED` with the run
+  that saw it; a decided one keeps its outcome. A run raises at most 500 of one
+  type and withdraws nothing of a type that reached that number.
+- **B-BR-EMP-663 — Who is told.** A run that raised findings writes one audit
+  event (`find.run.scheduled`) and sends one `find.finding.raised` notice with
+  only their number to every active member whose role holds
+  `find.finding.resolve` for the whole company. The notice can be muted. A
+  company where nobody holds it keeps the findings without a notice.
+- **B-BR-EMP-664 — A run asked by a person.** `REPROCESS` runs the same rules
+  over the period asked (one month when absent, 400 days at most) and answers
+  how many findings it raised and withdrew. Only this run withdraws findings
+  recorded by hand, which name no instant.
+- **B-BR-EMP-665 — The panel shows and decides.** The list states the compared
+  values in plain words and leaves out what it does not recognise. A decision
+  needs a written justification; the server refuses it on the member's own
+  record (BR-FIND-007).
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
+- **BUC-EMP-362 — A repeated fueling.** João sends the same fueling twice under
+  two identifiers. Within the hour Ana receives one notice, opens the finding,
+  sees both records with 13 minutes between them and rejects one. The finding is
+  withdrawn by the next run.

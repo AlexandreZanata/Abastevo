@@ -273,3 +273,21 @@ test('activation counts only server-confirmed work and omits inaccessible or unk
   delete overview.activation;
   assert.deepEqual(activationRows((await api.kpiOverview('org','ASSET',false,fleetID)).activation), []);
 });
+
+test('a finding shows the compared values in plain words and leaves unknown data out', async () => {
+  const { evidenceLine, undecided, isDecision } = await load('findings');
+  const at = { occurred_at: 'not a date' };
+  assert.equal(evidenceLine('FT-001', { ...at, product: 'DIESEL_S10', quantity_milli: 150000, paid_centavos: 97350, minutes_between: 13 }).replace(/\u00a0/g, ' '),
+    'dois registros de Diesel S10 com 150 L e R$ 973,50 · 13 min entre eles');
+  assert.equal(evidenceLine('FT-002', { meter_kind: 'ODOMETER', value: 184300000, previous_value: 184700000, flags: ['READING_BELOW_PREVIOUS', '<b>'] }),
+    'leitura de 184.300 km · anterior de 184.700 km · menor que a anterior');
+  assert.match(evidenceLine('FT-003', { product: 'ETHANOL', quantity_milli: 300000, capacity_milli: 275000, product_accepted: true }), /300 L de Etanol · tanques cadastrados comportam 275 L/);
+  assert.match(evidenceLine('FT-003', { product: 'ETHANOL', quantity_milli: 300000, capacity_milli: 0, product_accepted: false }), /não aceitam este produto/);
+  assert.equal(evidenceLine('FT-004', { usage: 500000, quantity_milli: 200000, baseline_usage: 3600000, baseline_quantity_milli: 1050000, baseline_spans: 6, usage_unit: 'METRE' }),
+    '2,50 km/L neste intervalo · 3,43 km/L nos 6 intervalos anteriores');
+  assert.match(evidenceLine('FT-004', { usage: 36000, quantity_milli: 120000, usage_unit: 'SECOND' }), /^12,00 L\/h neste intervalo$/);
+  assert.equal(evidenceLine('FT-009', { value: '<script>' }), '');
+  assert.equal(evidenceLine('FT-004', { usage: 0, quantity_milli: 0 }), '');
+  assert.deepEqual(['OPEN', 'IN_REVIEW', 'CONFIRMED', 'SUPERSEDED'].map(undecided), [true, true, false, false]);
+  assert.equal(isDecision('CONFIRM') && !isDecision('toString'), true);
+});

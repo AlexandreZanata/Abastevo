@@ -4,7 +4,8 @@ import { check, day, instant, known } from './reviewqueue.js';
 
 const closure = 'org.lifecycle.closure_requested';
 const market = 'data.watch.changed';
-const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP' };
+const findings = 'find.finding.raised';
+const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir' };
 const localDay = (day: string) => day.split('-').reverse().join('/');
 
 // Render only registered local templates. Neither current producer issues
@@ -17,6 +18,10 @@ function notice(raw: unknown) {
   if (v.kind === closure) {
     check(day(params.closes_on) && Object.keys(params).length === 1);
     text = 'Foi solicitado o encerramento da empresa para ' + localDay(params.closes_on) + '.';
+  } else if (v.kind === findings) {
+    const raised = params.count;
+    check(Object.keys(params).length === 1 && typeof raised === 'string' && /^[1-9]\d{0,8}$/.test(raised));
+    text = raised === '1' ? 'Há 1 novo achado para conferir em Achados operacionais.' : 'Há ' + raised + ' novos achados para conferir em Achados operacionais.';
   } else {
     check(Object.keys(params).length === 3 && day(params.survey_end) && params.source === 'ANP' &&
       (params.change === 'INCREASE' || params.change === 'DECREASE'));
