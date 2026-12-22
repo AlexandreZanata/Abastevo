@@ -36,6 +36,7 @@ ORDER BY l.document_id;
 -- The signed fact stays SUBMITTED forever. Only its latest review entry
 -- reflects the decision. The primary key keeps the page stable as it changes.
 -- Only the fuelings within the reviewer's reach are listed (B-BR-EMP-700).
+-- A trip lists only its linked fuelings (B-BR-EMP-707).
 SELECT f.id::text AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
        COALESCE(r.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
        COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state
@@ -49,6 +50,8 @@ LEFT JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
 WHERE f.org_id=sqlc.arg('org_id')::text::uuid
   AND (sqlc.arg('after_id')::text='' OR f.id>NULLIF(sqlc.arg('after_id')::text,'')::uuid)
   AND (sqlc.arg('history')::boolean OR r.state IN ('SUBMITTED','IN_REVIEW'))
+  AND (sqlc.arg('trip_id')::text='' OR f.operation_id=ANY(ARRAY(SELECT l.operation_id FROM org_trip_cost_links l
+       WHERE l.org_id=sqlc.arg('org_id')::text::uuid AND l.trip_id=NULLIF(sqlc.arg('trip_id')::text,'')::uuid)))
   AND (sqlc.arg(reach_all)::boolean OR f.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR f.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[])
   OR f.asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=f.org_id AND l.team_id=ANY(sqlc.arg(reach_teams)::text[]::uuid[]) AND l.employee_id IN(f.author_employee_id,f.responsible_employee_id)
    AND l.started_at<=f.received_at AND(l.ended_at IS NULL OR l.ended_at>f.received_at)))

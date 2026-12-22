@@ -19,7 +19,7 @@ var scopedHints = []struct {
 	write      bool
 }{
 	{"fleet.asset.read", false}, {"fleet.asset.manage", true}, {"fleet.asset.assign", true}, {"fleet.reservation.manage", true}, {"meter.reading.correct", true},
-	{"trip.mission.manage", false}, {"trip.trip.review", false}, {"trip.trip.close_for_other", false},
+	{"trip.mission.manage", false}, {"trip.trip.read", false}, {"trip.trip.review", false}, {"trip.trip.close_for_other", false},
 	{"fuel.fueling.review", false}, {"exp.expense.review", false}, {"check.incident.manage", false},
 }
 

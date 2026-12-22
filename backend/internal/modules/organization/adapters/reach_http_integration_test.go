@@ -179,6 +179,7 @@ func TestReachListsExactlyWhatEachRecordOpens(t *testing.T) {
 		{name: "held trips", path: base + "/sync/reviews/trips/list", id: "review_item_id", permission: "trip.trip.review", open: read("/sync/reviews/trips/", "/read")},
 		{name: "held fuelings", path: base + "/sync/reviews/fuelings/list", id: "review_item_id", permission: "fuel.fueling.review", open: read("/sync/reviews/fuelings/", "/read")},
 		{name: "held expenses", path: base + "/sync/reviews/expenses/list", id: "review_item_id", permission: "exp.expense.review", open: read("/sync/reviews/expenses/", "/read")},
+		{name: "trips", path: base + "/trips/list", id: "trip_id", permission: "trip.trip.read", open: read("/trips/", "/read")},
 		{name: "trip reviews", path: base + "/trips/review/list", id: "trip_id", permission: "trip.trip.review", open: read("/trips/", "/review/read")},
 		{name: "fueling reviews", path: base + "/fuelings/review/list", id: "fueling_id", permission: "fuel.fueling.review", open: read("/fuelings/", "/review/read")},
 		{name: "expense reviews", path: base + "/expenses/review/list", id: "expense_id", permission: "exp.expense.review", open: read("/expenses/", "/review/read")},
@@ -417,7 +418,7 @@ func TestReachListsExactlyWhatEachRecordOpens(t *testing.T) {
 	if w, p := context(whole); !slices.Contains(w, any("fleet.asset.manage")) || len(p) != 0 {
 		t.Error("the whole-company context", w, p)
 	}
-	if w, p := context(partial[0]); len(w) != 0 || !slices.Contains(p, any("fleet.asset.read")) || !slices.Contains(p, any("trip.trip.review")) || len(p) != 11 {
+	if w, p := context(partial[0]); len(w) != 0 || !slices.Contains(p, any("fleet.asset.read")) || !slices.Contains(p, any("trip.trip.read")) || !slices.Contains(p, any("trip.trip.review")) || len(p) != 12 {
 		t.Error("the partial context", w, p)
 	}
 	if w, p := context(refused[0]); slices.Contains(w, any("exp.expense.review")) || slices.Contains(w, any("trip.trip.review")) || len(p) != 0 {

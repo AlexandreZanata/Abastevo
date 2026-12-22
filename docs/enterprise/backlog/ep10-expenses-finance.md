@@ -58,22 +58,6 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 
-### EMP-APPR-005 — Panel: approvals inbox
-- **Meta:** module APPR · phase F3 · cut C1 · priority P0 · type WEB · size M · state TODO
-- **Objective:** Present an authorized approval inbox in the company panel.
-- **Rules and use cases:** BR-REV-003, BR-REV-004, BR-REV-005, BR-REV-007, BR-AUTH-012, BR-AUTH-013
-- **Depends on:** EMP-APPR-001, EMP-PLAT-008
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: scoped pending records, status, reasons and decisions · out: client-side authorization and later policy-only actions in C1
-- **Areas:** existing: /empresas/ scaffold and review APIs · proposed: approval inbox
-- **Steps:** Test narrow scope, decision conflicts and accessibility through the company session.
-- **Deliverable:** An accessible approval inbox with truthful server results.
-- **Acceptance:** A reviewer sees only authorized items and server-confirmed decisions.
-- **Negative cases:** Foreign item after context switch, stale result, unaudited approval or missing reason hidden by the UI.
-- **Validation:** V-WEB, V-AUTHZ, V-ISO, V-PRIV · migration: none in this task · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-APPR-007 — App: my submissions and returned items
 - **Meta:** module APPR · phase F3 · cut - · priority P1 · type APP · size S · state TODO
 - **Objective:** Show a member their own submissions, returned reasons and pending corrections.
@@ -103,22 +87,6 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Acceptance:** Only allowed categories are selectable for new operations and history remains readable.
 - **Negative cases:** Foreign category, stale edit, retired category accepted unexpectedly or historical cost reclassified silently.
 - **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM · migration: prove additive upgrade and recovery if persistent state changes · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
-### EMP-EXP-005 — Panel: expenses list, detail and review
-- **Meta:** module EXP · phase F3 · cut - · priority P1 · type WEB · size M · state TODO
-- **Objective:** Expose scoped expense lists, detail and review in the company panel.
-- **Rules and use cases:** BR-REV-003, BR-REV-004, BR-REV-007, BR-REV-009, BR-AUTH-011, REQ-11.1
-- **Depends on:** EMP-EXP-002, EMP-APPR-001, EMP-PLAT-008
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: status, exact company amount and authorized review · out: implicit document-content access and client decisions
-- **Areas:** existing: /empresas/ scaffold, expense and review APIs · proposed: expense views
-- **Steps:** Test filters, pending versus approved values, forbidden document reads and concurrent decision feedback.
-- **Deliverable:** Accessible expense list and review screens.
-- **Acceptance:** The company amount, scope and review status are visible and reflect the authoritative server revision.
-- **Negative cases:** Foreign expense visible, pending totals treated as approved, stale approval or receipt permission bypass.
-- **Validation:** V-WEB, V-AUTHZ, V-ISO, V-MONEY, V-PRIV · migration: none in this task · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
 - **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 

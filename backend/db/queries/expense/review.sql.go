@@ -119,12 +119,16 @@ FROM org_expenses e LEFT JOIN LATERAL (
 WHERE e.org_id=$1::text::uuid AND e.origin_kind='DIRECT'
  AND ($2::text='' OR e.id>NULLIF($2::text,'')::uuid)
  AND (NOT $3::boolean OR e.author_membership_id=$4::text::uuid)
- AND ($5::boolean OR CASE WHEN $3::boolean
-      THEN h.state='RETURNED' ELSE COALESCE(h.state,e.review_state) IN ('SUBMITTED','IN_REVIEW') END)
- AND ($6::boolean OR e.unit_id=ANY($7::text[]::uuid[]) OR e.cost_centre_id=ANY($8::text[]::uuid[])
-  OR e.asset_id=ANY($9::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=e.org_id AND l.team_id=ANY($10::text[]::uuid[]) AND l.employee_id IN(e.author_employee_id)
+ AND CASE WHEN $5::text<>'' THEN COALESCE(h.state,e.review_state)=$5::text
+      WHEN $6::boolean THEN true
+      WHEN $3::boolean THEN COALESCE(h.state='RETURNED',false)
+      ELSE COALESCE(h.state,e.review_state) IN ('SUBMITTED','IN_REVIEW') END
+ AND ($7::text='' OR e.operation_id=ANY(ARRAY(SELECT l.operation_id FROM org_trip_cost_links l
+      WHERE l.org_id=$1::text::uuid AND l.trip_id=NULLIF($7::text,'')::uuid)))
+ AND ($8::boolean OR e.unit_id=ANY($9::text[]::uuid[]) OR e.cost_centre_id=ANY($10::text[]::uuid[])
+  OR e.asset_id=ANY($11::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=e.org_id AND l.team_id=ANY($12::text[]::uuid[]) AND l.employee_id IN(e.author_employee_id)
    AND l.started_at<=e.received_at AND(l.ended_at IS NULL OR l.ended_at>e.received_at)))
-ORDER BY e.id LIMIT $11::int
+ORDER BY e.id LIMIT $13::int
 `
 
 type ExpenseReviewQueueParams struct {
@@ -132,7 +136,9 @@ type ExpenseReviewQueueParams struct {
 	AfterID          string   `json:"after_id"`
 	Mine             bool     `json:"mine"`
 	Member           string   `json:"member"`
+	State            string   `json:"state"`
 	History          bool     `json:"history"`
+	TripID           string   `json:"trip_id"`
 	ReachAll         bool     `json:"reach_all"`
 	ReachUnits       []string `json:"reach_units"`
 	ReachCostCentres []string `json:"reach_cost_centres"`
@@ -156,14 +162,17 @@ type ExpenseReviewQueueRow struct {
 
 // The first entry is the immutable signed DIRECT receipt. Never list
 // FUELING projections here, even in the author's history. The author reaches
-// every own cost; a reviewer only the reach (B-BR-EMP-700).
+// every own cost; a reviewer only the reach (B-BR-EMP-700). A state lists that
+// latest state alone and a trip its linked costs alone (B-BR-EMP-707..708).
 func (q *Queries) ExpenseReviewQueue(ctx context.Context, arg ExpenseReviewQueueParams) ([]ExpenseReviewQueueRow, error) {
 	rows, err := q.db.Query(ctx, expenseReviewQueue,
 		arg.OrgID,
 		arg.AfterID,
 		arg.Mine,
 		arg.Member,
+		arg.State,
 		arg.History,
+		arg.TripID,
 		arg.ReachAll,
 		arg.ReachUnits,
 		arg.ReachCostCentres,

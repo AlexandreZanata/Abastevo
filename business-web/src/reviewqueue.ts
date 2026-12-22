@@ -67,6 +67,8 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
   protected abstract readonly resource: 'trips' | 'fuelings' | 'expenses';
   protected get audience(): 'review' | 'mine' { return 'review'; }
   protected relevant(state: Review): boolean { return pending(state); }
+  // An optional filter of the history, sent with each page.
+  protected get narrowed(): { state?: Review } { return {}; }
   protected refresh(item: Item, detail: Detail): Item { return { ...item, review: detail.review, revision: detail.revision }; }
   protected abstract readonly permission: string;
   protected abstract parseRow(raw: unknown): Item;
@@ -127,12 +129,12 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
     const cursor = next ? this.state.cursor : '';
     await this.run(async (org, signal) => {
       const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + this.audience + '/list',
-        { limit: 20, ...(cursor && { cursor }), ...(history && { history }) }, signal);
+        { limit: 20, ...(cursor && { cursor }), ...(history && { history, ...this.narrowed }) }, signal);
       if (signal.aborted) return;
       check(isDataMode(raw.data_mode) && Array.isArray(raw.items) && raw.items.length <= 20 &&
         typeof raw.next_cursor === 'string' && raw.next_cursor.length <= 8192 && (!raw.next_cursor || raw.next_cursor !== cursor));
       const items = raw.items.map(item => this.parseRow(item));
-      check(new Set(items.map(i => i.id)).size === items.length && (history || items.every(i => this.relevant(i.review))));
+      check(new Set(items.map(i => i.id)).size === items.length && items.every(i => history ? !this.narrowed.state || i.review === this.narrowed.state : this.relevant(i.review)));
       this.show({ phase: 'ready', items, history, cursor: raw.next_cursor, listedAt: new Date().toISOString(), detail: null });
     });
   }

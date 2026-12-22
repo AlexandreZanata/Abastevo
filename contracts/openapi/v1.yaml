@@ -17540,7 +17540,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseExpenseReviewList
       summary: List direct expenses pending review
-      description: Requires exp.expense.review. Only the direct expenses inside the member's reach are listed (B-BR-EMP-700). By default includes SUBMITTED and IN_REVIEW. Set history to true to include all of them.
+      description: Requires exp.expense.review. Only the direct expenses inside the member's reach are listed (B-BR-EMP-700). By default includes SUBMITTED and IN_REVIEW. Set history to true to include all of them, state to list one latest state (B-BR-EMP-708) or trip_id to list the costs linked to one trip (B-BR-EMP-707).
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -17559,7 +17559,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EnterpriseExpenseReviewListRequest'
+              $ref: '#/components/schemas/EnterpriseExpenseReviewQueueRequest'
             example:
               limit: 20
       responses:
@@ -17896,8 +17896,9 @@ paths:
       operationId: enterpriseFuelingReviewList
       summary: List pending fuelings or browse review history
       description: Requires fuel.fueling.review. Only the fuelings inside the member's reach are listed
-        (B-BR-EMP-700). The default includes SUBMITTED and IN_REVIEW records. Set history to true to include final decisions. The UUID keyset cursor is bound to the
-        organization, account, membership, route, filter and page size. No document content or location is returned.
+        (B-BR-EMP-700). The default includes SUBMITTED and IN_REVIEW records. Set history to true to include final decisions and trip_id to list the
+        fuelings linked to one trip (B-BR-EMP-707). The UUID keyset cursor is bound to the
+        organization, account, membership, route, filters and page size. No document content or location is returned.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -26762,6 +26763,129 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/trips/list:
+    post:
+      tags:
+      - enterprise-trips
+      operationId: enterpriseTripList
+      summary: List every trip of the organization
+      description: Current company cookie and exact Origin/CSRF. Fixed trip.trip.read permission. Returns the stored trips inside
+        the member's reach (B-BR-EMP-700), latest start first, whatever their state, with optional filters by operational
+        state, review state, first and last reporting day and a part of the vehicle's or the responsible person's
+        identification. The operational, review and sync states are separate; held_records counts the records of the trip
+        that arrived and still wait for a decision. The keyset cursor is bound to the caller, the limit and every filter.
+        No reading, coordinate, stop or typed text (EMP-TRIP-006, B-BR-EMP-703, B-BR-EMP-705).
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: trip.trip.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseTripListRequest'
+            example:
+              limit: 20
+              operational_state: COMPLETED
+      responses:
+        '200':
+          description: Private current page of trips.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseTripPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/trips/{trip_id}/read:
+    post:
+      tags:
+      - enterprise-trips
+      operationId: enterpriseTripRead
+      summary: Read one trip with its timeline
+      description: Current company cookie and exact Origin/CSRF. Fixed trip.trip.read permission covering the trip (ORG, or
+        UNIT/COST_CENTRE/TEAM/ASSET through the trip's stored asset, start unit and cost centre and the teams of its author
+        or driver at the start receipt). Returns the three states, the readings and usage in use, the review entries, the
+        closure, the handovers and the first 150 timeline facts with kind, declared instant and server receipt. No
+        coordinate, place, note, stop or pause text, report description, cost or amount. An own-records grant does not open
+        it. An unknown or another organization's trip is NOT_FOUND (EMP-TRIP-006, B-BR-EMP-704..706).
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: trip.trip.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: trip_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseTripReviewReadRequest'
+            example: {}
+      responses:
+        '200':
+          description: Private current trip.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseTripView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/trips/review/list:
     post:
       tags:
@@ -26829,8 +26953,8 @@ paths:
         (ORG, or UNIT/COST_CENTRE/TEAM/ASSET through the trip's stored asset, start unit and cost centre and the teams
         of its author or driver at the start receipt). Returns only the decision context (trip, asset, driver employee,
         operational state, start and finish instants or the supervisor closure of a trip completed without a finish
-        (EMP-TRIP-014), start reporting day, review state and revision, and the append-only entry history). No reading value, run clock, coordinate or document content; lists and the
-        timeline are EMP-TRIP-006. An unknown or another organization's trip is NOT_FOUND (EMP-TRIP-004,
+        (EMP-TRIP-014), start reporting day, review state and revision, and the append-only entry history). No reading value, run clock, coordinate or document content; the timeline is
+        enterpriseTripRead. An unknown or another organization's trip is NOT_FOUND (EMP-TRIP-004,
         B-BR-EMP-346).
       security:
       - CompanySessionCookie: []
@@ -34756,6 +34880,418 @@ components:
         effective_revision: 0
         effective_usage: null
         amendments: []
+        data_mode: SYNTHETIC
+    EnterpriseStoredTripState:
+      type: string
+      enum:
+      - IN_PROGRESS
+      - PAUSED
+      - COMPLETED
+      - CANCELLED
+    EnterpriseTripListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        cursor:
+          type: string
+          minLength: 1
+        operational_state:
+          $ref: '#/components/schemas/EnterpriseStoredTripState'
+        review_state:
+          $ref: '#/components/schemas/EnterpriseTripReviewState'
+        from_day:
+          type: string
+          format: date
+        to_day:
+          type: string
+          format: date
+        search:
+          type: string
+          maxLength: 80
+          description: Part of the vehicle's name, fleet number or plate, or of the responsible person's name; case, accents and separators do not matter.
+      example:
+        limit: 20
+        operational_state: COMPLETED
+        from_day: '2026-11-01'
+        to_day: '2026-11-30'
+        search: abc-1d23
+    EnterpriseTripItem:
+      type: object
+      additionalProperties: false
+      properties:
+        trip_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        asset_label:
+          type: string
+        responsible_membership_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        responsible_name:
+          type: string
+          description: Empty when the profile has no name.
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        ended_by:
+          type:
+          - string
+          - 'null'
+          enum:
+          - FINISH
+          - CLOSURE
+          - CANCELLATION
+          - null
+        reporting_day:
+          type: string
+          format: date
+        operational_state:
+          $ref: '#/components/schemas/EnterpriseStoredTripState'
+        review_state:
+          $ref: '#/components/schemas/EnterpriseTripReviewState'
+        held_records:
+          type: integer
+          minimum: 0
+          description: Records of this trip that arrived and still wait for a decision.
+      required:
+      - trip_id
+      - asset_id
+      - asset_label
+      - responsible_membership_id
+      - responsible_name
+      - started_at
+      - ended_at
+      - ended_by
+      - reporting_day
+      - operational_state
+      - review_state
+      - held_records
+      example:
+        trip_id: 7b0e2a54-0000-4000-8000-000000008701
+        asset_id: 7b0e2a54-0000-4000-8000-000000008201
+        asset_label: Caminhão 12 · FROTA-12 · ABC1D23
+        responsible_membership_id: 7b0e2a54-0000-4000-8000-000000008302
+        responsible_name: Bruno Sintético
+        started_at: '2026-11-14T08:00:00Z'
+        ended_at: '2026-11-14T12:10:00Z'
+        ended_by: FINISH
+        reporting_day: '2026-11-14'
+        operational_state: COMPLETED
+        review_state: SUBMITTED
+        held_records: 1
+    EnterpriseTripPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseTripItem'
+        next_cursor:
+          type: string
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+          - PILOT
+      required:
+      - items
+      - next_cursor
+      - data_mode
+      example:
+        items:
+        - trip_id: 7b0e2a54-0000-4000-8000-000000008701
+          asset_id: 7b0e2a54-0000-4000-8000-000000008201
+          asset_label: Caminhão 12 · FROTA-12 · ABC1D23
+          responsible_membership_id: 7b0e2a54-0000-4000-8000-000000008302
+          responsible_name: Bruno Sintético
+          started_at: '2026-11-14T08:00:00Z'
+          ended_at: '2026-11-14T12:10:00Z'
+          ended_by: FINISH
+          reporting_day: '2026-11-14'
+          operational_state: COMPLETED
+          review_state: SUBMITTED
+          held_records: 1
+        next_cursor: ''
+        data_mode: SYNTHETIC
+    EnterpriseTripReading:
+      type: object
+      additionalProperties: false
+      description: A reading in use, with the approved corrections, in exact base units; or the recorded reason why it is missing.
+      properties:
+        kind:
+          type:
+          - string
+          - 'null'
+          enum:
+          - ODOMETER
+          - HOUR_METER
+          - null
+        value:
+          type:
+          - string
+          - 'null'
+          pattern: ^(0|[1-9][0-9]{0,18})$
+        missing_reason:
+          type:
+          - string
+          - 'null'
+        corrected:
+          type: boolean
+      required:
+      - kind
+      - value
+      - missing_reason
+      - corrected
+      example:
+        kind: ODOMETER
+        value: '184320000'
+        missing_reason: null
+        corrected: false
+    EnterpriseTripTimelineFact:
+      type: object
+      additionalProperties: false
+      description: One fact with kind and instants only. The reason is the recorded ground of a cancellation, a closure or a handover; a text the driver typed in a note, a stop or a pause is never returned.
+      properties:
+        fact_type:
+          type: string
+          enum:
+          - START
+          - NOTE
+          - STOP
+          - ARRIVAL
+          - DEPARTURE
+          - INCIDENT
+          - DAMAGE
+          - PAUSE
+          - RESUME
+          - CANCEL
+          - HANDOVER
+          - CLOSURE
+          - FINISH
+        at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+        reason:
+          type:
+          - string
+          - 'null'
+      required:
+      - fact_type
+      - at
+      - received_at
+      - reason
+      example:
+        fact_type: STOP
+        at: '2026-11-14T10:20:00Z'
+        received_at: '2026-11-14T12:15:00Z'
+        reason: null
+    EnterpriseTripHandoverFact:
+      type: object
+      additionalProperties: false
+      properties:
+        handed_over_at:
+          type: string
+          format: date-time
+        from_name:
+          type: string
+        to_name:
+          type: string
+        reason:
+          type: string
+      required:
+      - handed_over_at
+      - from_name
+      - to_name
+      - reason
+      example:
+        handed_over_at: '2026-11-14T10:00:00Z'
+        from_name: Bruno Sintético
+        to_name: João Sintético
+        reason: Troca de turno
+    EnterpriseTripView:
+      type: object
+      additionalProperties: false
+      properties:
+        trip_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        asset_label:
+          type: string
+        responsible_membership_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        responsible_name:
+          type: string
+          description: Empty when the profile has no name.
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        ended_by:
+          type:
+          - string
+          - 'null'
+          enum:
+          - FINISH
+          - CLOSURE
+          - CANCELLATION
+          - null
+        reporting_day:
+          type: string
+          format: date
+        operational_state:
+          $ref: '#/components/schemas/EnterpriseStoredTripState'
+        review_state:
+          $ref: '#/components/schemas/EnterpriseTripReviewState'
+        held_records:
+          type: integer
+          minimum: 0
+          description: Records of this trip that arrived and still wait for a decision.
+        revision:
+          type: integer
+          minimum: 1
+          description: The review revision.
+        effective_revision:
+          type: integer
+          minimum: 0
+          description: The approved revision in effect; 0 when the trip was never approved.
+        operational_revision:
+          type: integer
+          minimum: 1
+        received_at:
+          type: string
+          format: date-time
+          description: When the server received the start.
+        start_reading:
+          $ref: '#/components/schemas/EnterpriseTripReading'
+        final_reading:
+          oneOf:
+          - $ref: '#/components/schemas/EnterpriseTripReading'
+          - type: 'null'
+        usage:
+          $ref: '#/components/schemas/EnterpriseTripRevisionUsage'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnterpriseTripReviewEntry'
+        closure:
+          oneOf:
+          - $ref: '#/components/schemas/EnterpriseTripClosure'
+          - type: 'null'
+        handovers:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnterpriseTripHandoverFact'
+        timeline:
+          type: array
+          minItems: 1
+          maxItems: 150
+          items:
+            $ref: '#/components/schemas/EnterpriseTripTimelineFact'
+        timeline_truncated:
+          type: boolean
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+          - PILOT
+      required:
+      - trip_id
+      - asset_id
+      - asset_label
+      - responsible_membership_id
+      - responsible_name
+      - started_at
+      - ended_at
+      - ended_by
+      - reporting_day
+      - operational_state
+      - review_state
+      - held_records
+      - revision
+      - effective_revision
+      - operational_revision
+      - received_at
+      - start_reading
+      - final_reading
+      - usage
+      - history
+      - closure
+      - handovers
+      - timeline
+      - timeline_truncated
+      - data_mode
+      example:
+        trip_id: 7b0e2a54-0000-4000-8000-000000008701
+        asset_id: 7b0e2a54-0000-4000-8000-000000008201
+        asset_label: Caminhão 12 · FROTA-12 · ABC1D23
+        responsible_membership_id: 7b0e2a54-0000-4000-8000-000000008302
+        responsible_name: Bruno Sintético
+        started_at: '2026-11-14T08:00:00Z'
+        ended_at: '2026-11-14T12:10:00Z'
+        ended_by: FINISH
+        reporting_day: '2026-11-14'
+        operational_state: COMPLETED
+        review_state: SUBMITTED
+        held_records: 1
+        revision: 1
+        effective_revision: 0
+        operational_revision: 2
+        received_at: '2026-11-14T08:00:05Z'
+        start_reading:
+          kind: ODOMETER
+          value: '184320000'
+          missing_reason: null
+          corrected: false
+        final_reading:
+          kind: null
+          value: null
+          missing_reason: Painel apagado
+          corrected: false
+        usage:
+          revision: 1
+          status: NOT_MEASURED
+          kind: null
+          distance: null
+          reason: READING_ABSENT
+        history:
+        - sequence: 1
+          kind: SUBMIT
+          revision: 1
+          state: SUBMITTED
+          reason: ''
+          actor_membership_id: 7b0e2a54-0000-4000-8000-000000008302
+          recorded_at: '2026-11-14T12:15:00Z'
+        closure: null
+        handovers: []
+        timeline:
+        - fact_type: START
+          at: '2026-11-14T08:00:00Z'
+          received_at: '2026-11-14T08:00:05Z'
+          reason: null
+        - fact_type: FINISH
+          at: '2026-11-14T12:10:00Z'
+          received_at: '2026-11-14T12:15:00Z'
+          reason: null
+        timeline_truncated: false
         data_mode: SYNTHETIC
     EnterpriseTripOpenListRequest:
       type: object
@@ -48929,7 +49465,7 @@ components:
         scoped_permissions:
           type: array
           uniqueItems: true
-          maxItems: 11
+          maxItems: 12
           description: Current UI hints for permissions held only over a unit, cost centre, team or asset. The lists of
             these permissions return only the records inside that reach; no value is also in permissions.
           items:
@@ -48941,6 +49477,7 @@ components:
             - fleet.reservation.manage
             - meter.reading.correct
             - trip.mission.manage
+            - trip.trip.read
             - trip.trip.review
             - trip.trip.close_for_other
             - fuel.fueling.review
@@ -57837,6 +58374,36 @@ components:
         history:
           type: boolean
           default: false
+    EnterpriseExpenseReviewQueueRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        cursor:
+          type: string
+          maxLength: 2048
+        history:
+          type: boolean
+          default: false
+        state:
+          description: Lists only the expenses whose latest entry has this state, decided ones included.
+          type: string
+          enum:
+          - SUBMITTED
+          - IN_REVIEW
+          - RETURNED
+          - APPROVED
+          - REJECTED
+        trip_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      example:
+        limit: 20
+        history: true
+        state: APPROVED
     EnterpriseExpenseReviewPage:
       type: object
       additionalProperties: false
@@ -58056,6 +58623,8 @@ components:
         history:
           type: boolean
           default: false
+        trip_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
     EnterpriseFuelingReviewPage:
       type: object
       additionalProperties: false

@@ -143,3 +143,28 @@ test('BUC-EMP-344: only a confirmed link is advertised, without exposing the tri
   assert.doesNotMatch(JSON.stringify(scoped),new RegExp(uuid(37)));
   assert.throws(()=>parseExpense({...data,linked_to_trip:'true'},id));
 });
+
+test('B-BR-EMP-708: the history is read by one state, pages keep it and the own list never sends it', async () => {
+  const approved = [...review, step(3, 'APPROVE')];
+  let row = view(approved);
+  const { c, calls } = client([...permission, ...own], approved, tail => tail.endsWith('/list') ? { data_mode: 'SYNTHETIC', items: [row], next_cursor: 'more' } : undefined);
+  await c.switchTo(false, true, 'APPROVED');
+  assert.deepEqual(calls.at(-1).body, { limit: 20, history: true, state: 'APPROVED' });
+  assert.equal(c.wanted, 'APPROVED'); assert.equal(c.state.items[0].company, '6010');
+  await c.list(true);
+  assert.deepEqual(calls.at(-1).body, { limit: 20, cursor: 'more', history: true, state: 'APPROVED' });
+  const sent = calls.length;
+  await c.switchTo(false, true, 'CANCELLED'); await c.switchTo(true, true, 'APPROVED'); await c.switchTo(false, false, 'APPROVED');
+  assert.equal(calls.length, sent);
+  // An answer of another state is not shown as the filtered one.
+  row = view(submitted); await c.switchTo(false, true, 'APPROVED');
+  assert.equal(c.state.phase, 'failed');
+  row = view(approved); await c.switchTo(false, true);
+  assert.deepEqual(calls.at(-1).body, { limit: 20, history: true }); assert.equal(c.wanted, '');
+  await c.switchTo(true, true);
+  assert.deepEqual([calls.at(-1).tail, calls.at(-1).body], ['mine/list', { limit: 20, history: true }]);
+  // Another section opens a company expense even while the own list is shown.
+  await c.review(id);
+  assert.equal(calls.at(-1).tail, id + '/review/read'); assert.equal(c.mine, false); assert.equal(c.state.detail.review, 'APPROVED');
+  const { c: author, calls: mine } = client(own, submitted); await author.review(id); assert.equal(mine.length, 0);
+});

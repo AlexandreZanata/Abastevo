@@ -33,6 +33,7 @@ var (
 	_ trippg.ReviewAuthority = (*TripReviewAuthority)(nil)
 	_ trippg.AmendAuthority  = (*TripReviewAuthority)(nil)
 	_ trippg.CloseAuthority  = (*TripReviewAuthority)(nil)
+	_ trippg.ReadAuthority   = (*TripReviewAuthority)(nil)
 )
 
 func (g *TripReviewAuthority) CheckTripReviewTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.ReviewActor, member, target string, write bool) (tripapp.Reviewer, error) {
@@ -53,6 +54,16 @@ func (g *TripReviewAuthority) TripReviewReachTx(ctx context.Context, tx pgx.Tx, 
 // trip.trip.close_for_other.
 func (g *TripReviewAuthority) TripCloseReachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.ReviewActor, member string) (permissions.Reach, error) {
 	return g.reach(ctx, tx, scope, actor, member, tripapp.ClosePolicy(tripapp.ClosureReadAction), TripStructure)
+}
+
+// CheckTripReadTx proves trip.trip.read over one stored trip, and
+// TripReadReachTx which trips its holder may list (EMP-TRIP-006, EDR-419).
+func (g *TripReviewAuthority) CheckTripReadTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.ReviewActor, member, target string) (tripapp.Reviewer, error) {
+	return g.check(ctx, tx, scope, actor, member, target, tripapp.ReadPolicy(), false, TripStructure, nil)
+}
+
+func (g *TripReviewAuthority) TripReadReachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.ReviewActor, member string) (permissions.Reach, error) {
+	return g.reach(ctx, tx, scope, actor, member, tripapp.ReadPolicy(), TripStructure)
 }
 
 func (g *TripReviewAuthority) reach(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.ReviewActor, member string, policy access.Policy, kind StructureKind) (permissions.Reach, error) {

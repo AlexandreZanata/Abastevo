@@ -11,6 +11,8 @@ import { MissionBoardApi } from './missions.js';
 import { mountMissionBoard } from './missionpanel.js';
 import { mountTripReviews } from './tripreviewpanel.js';
 import { mountOpenTrips } from './opentrippanel.js';
+import { mountTripList } from './triplistpanel.js';
+import { mountApprovals } from './approvalpanel.js';
 import { mountHeldTrips } from './heldtrippanel.js';
 import { mountHeldCosts } from './heldcostpanel.js';
 import { mountExpenseReviewPanel } from './expensereviewpanel.js';
@@ -73,6 +75,12 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   };
   const key = el<HTMLInputElement>('account-key');
   const form = el<HTMLFormElement>('login-form');
+  function visit(title:HTMLElement) {
+    if (title.closest('[hidden]')) return;
+    title.tabIndex = -1;
+    title.focus({preventScroll:true});
+    title.scrollIntoView({block:'start'});
+  }
   function sections(ready:boolean) {
     const jumps = el('workspace-jumps');
     const picker = el<HTMLSelectElement>('workspace-destination');
@@ -89,7 +97,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     const targets = new Map<string,HTMLElement>();
     const groups: Record<string,string[]> = {
       'Pessoas e frota': ['employees','people','roles','structure','fleet','vehicles','suppliers','imports','templates'],
-      'Operação': ['missions','running','trips','heldtrips','fuels','expenses','heldcosts','checks','ops','gps','maintenance'],
+      'Operação': ['approvals','missions','running','triplist','trips','heldtrips','fuels','expenses','heldcosts','checks','ops','gps','maintenance'],
       'Gestão e finanças': ['intel','findinglimits','reimbursements','budgets','periods','exports','audit'],
       'Empresa': ['legal','ownership','notices','connections','support','subscription','data','agreements'],
     };
@@ -121,9 +129,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
       const title = targets.get(id);
       if (!title || title.closest('[hidden]')) return;
       picker.value = id; go.disabled = false;
-      title.tabIndex = -1;
-      title.focus({preventScroll:true});
-      title.scrollIntoView({block:'start'});
+      visit(title);
     }
     go.onclick = () => jump(picker.value);
     const normalize = (value:string) => value.trim().normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
@@ -197,7 +203,22 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const agreements = api ? mountAgreementsPanel(doc, browser, new AgreementsApi(api), message => controller.reset(message)) : null;
   const billing = api ? mountPlanPanel(doc, new PlanOverviewApi(api), message => controller.reset(message)) : null;
   const data = api ? mountDataPanel(doc, browser, new DataApi(api), message => controller.reset(message)) : null;
-  const panels = [panel, people, roles, structure, legal, ownership, gps, fleet, vehicles, suppliers, imports, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, limits, inbox, maintenance, periods, budgets, reimbursed, support, reports, connectors, agreements, billing, data];
+  const triplist = api ? mountTripList(doc, api, message => controller.reset(message), {
+    trip: id => { void trips?.open(id); }, fuel: id => { void fuels?.open(id); }, expense: id => { void expenses?.review(id); },
+    held: () => { visit(el('heldtrips-title')); void heldTrips?.list(); },
+  }) : null;
+  // The inbox opens the queue in its own section, where the decision is made.
+  const approvals = api ? mountApprovals(doc, api, message => controller.reset(message), (key, state) => {
+    const open = {
+      trips: () => trips?.list(false, false), fuels: () => fuels?.list(false, false), expenses: () => expenses?.switchTo(false, false), quotes: () => maintenance?.list('review'),
+      heldtrips: () => heldTrips?.list(state || undefined), heldfuels: () => heldCosts?.list('FUELING', state || undefined), heldexpenses: () => heldCosts?.list('EXPENSE', state || undefined),
+      heldreadings: () => fleet?.held.list(state || undefined),
+    };
+    const section = { trips: 'trips', fuels: 'fuels', expenses: 'expenses', quotes: 'maintenance', heldtrips: 'heldtrips', heldfuels: 'heldcosts', heldexpenses: 'heldcosts', heldreadings: 'held' }[key];
+    visit(el(section + '-title'));
+    void open[key]();
+  }) : null;
+  const panels = [approvals, triplist, panel, people, roles, structure, legal, ownership, gps, fleet, vehicles, suppliers, imports, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, limits, inbox, maintenance, periods, budgets, reimbursed, support, reports, connectors, agreements, billing, data];
   const setup = api ? mountOrganizationSetup(doc, browser, new OrganizationSetupApi(api), message => controller.reset(message), id => {
     if (target.kind !== 'create' && target.kind !== 'setup') return;
     const path = setupPath(id);

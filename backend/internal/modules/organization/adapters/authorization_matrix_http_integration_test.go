@@ -54,6 +54,7 @@ var matrixRepresentatives = []matrixRoute{
 	{"fleet.asset.read", "/fleet/assets/list", false, false},
 	{"meter.reading.correct", "/sync/reviews/meter-readings/list", false, false},
 	{"check.template.manage", "/checklists/templates/list", false, false},
+	{"trip.trip.read", "/trips/list", false, false},
 	{"trip.trip.review", "/trips/review/list", false, false},
 	{"trip.trip.close_for_other", "/trips/open/list", false, false},
 	{"trip.mission.manage", "/missions/list", false, false},
@@ -529,11 +530,12 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 					want = 201
 				}
 				// Fleet's S cells cover only assets assigned to the member, never
-				// the organization list representative. No creator or other record
+				// the organization list representative, and neither does a trip S cell
+				// (own trips have their own routes, B-BR-EMP-704). No creator or other record
 				// fact substitutes for SELF. A SELF content cell is refused on
 				// another member's document. A DRIVER's own-trips track cell is
 				// refused on another member's trip (EMP-GPS-012).
-				if cell == "-" || entry.permission == "fleet.asset.read" && strings.HasPrefix(cell, "S") || entry.permission == "doc.document.view_content" && strings.HasPrefix(cell, "S") || (entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live") && strings.HasPrefix(cell, "S") {
+				if cell == "-" || (entry.permission == "fleet.asset.read" || entry.permission == "trip.trip.read") && strings.HasPrefix(cell, "S") || entry.permission == "doc.document.view_content" && strings.HasPrefix(cell, "S") || (entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live") && strings.HasPrefix(cell, "S") {
 					want, code, key = 403, "FORBIDDEN", entry.permission
 					denied++
 				} else if strings.HasPrefix(cell, "O") || (entry.permission == "doc.document.attach" || entry.permission == "trip.trip.start" || entry.permission == "check.incident.report" || entry.permission == "maint.request.create" || entry.permission == "exp.expense.read" || entry.permission == "exp.expense.record" || entry.permission == "fuel.fueling.read") && strings.HasPrefix(cell, "S") {
@@ -620,7 +622,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 						if entry.permission == "doc.document.attach" {
 							want = 201
 						}
-						if oracle[entry.permission][role] == "-" || (entry.permission == "fleet.asset.read" || entry.permission == "doc.document.view_content" || entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live") && strings.HasPrefix(oracle[entry.permission][role], "S") {
+						if oracle[entry.permission][role] == "-" || (entry.permission == "fleet.asset.read" || entry.permission == "trip.trip.read" || entry.permission == "doc.document.view_content" || entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live") && strings.HasPrefix(oracle[entry.permission][role], "S") {
 							want, code, key = 403, "FORBIDDEN", entry.permission
 						}
 						organization := org
@@ -672,7 +674,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 							// recorded track is of a trip whose stored unit is the
 							// scoped one, so an O cell covers it (EMP-GPS-012), and a
 							// list of B-BR-EMP-700 opens with the member's reach.
-							reach := slices.Contains([]string{"fleet.asset.read", "meter.reading.correct", "trip.trip.review", "trip.trip.close_for_other", "trip.mission.manage", "check.incident.manage", "exp.expense.review"}, entry.permission)
+							reach := slices.Contains([]string{"fleet.asset.read", "meter.reading.correct", "trip.trip.read", "trip.trip.review", "trip.trip.close_for_other", "trip.mission.manage", "check.incident.manage", "exp.expense.review"}, entry.permission)
 							if !((reach || entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live" || entry.permission == "fuel.fueling.review" || entry.permission == "fuel.fueling.amend") && want == 200) {
 								want, code, key = 403, "FORBIDDEN", entry.permission
 							}
@@ -759,10 +761,10 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 			}
 		})
 	}
-	if exercised != 630 || allowed != 248 || denied != 382 {
+	if exercised != 640 || allowed != 255 || denied != 385 {
 		t.Fatal("runtime matrix coverage drift", exercised, allowed, denied)
 	}
-	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 21 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant opens only the lists filtered by its reach, no other organization-level representative nor another unit's asset", exercised, allowed, denied)
+	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 20 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant opens only the lists filtered by its reach, no other organization-level representative nor another unit's asset", exercised, allowed, denied)
 }
 
 func matrixCardPreviewSource(t *testing.T, fx deviceFixtureState, router chi.Router, owner matrixPerson, base string) (string, string) {

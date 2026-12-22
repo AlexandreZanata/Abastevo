@@ -161,6 +161,7 @@ python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playw
 (cd business-web && npm run build && python3 tests/expensereviews.py)
 (cd business-web && npm run build && python3 tests/tripreviews.py)
 (cd business-web && npm run build && python3 tests/opentrips.py)
+(cd business-web && npm run build && python3 tests/triplist.py)
 (cd business-web && npm run build && python3 tests/heldcosts.py)
 (cd business-web && npm run build && python3 tests/invitation.py)
 (cd business-web && npm run build && python3 tests/missionboard.py)   # synthetic routes

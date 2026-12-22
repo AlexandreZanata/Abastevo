@@ -99,9 +99,10 @@ suites, mobile guard) passes; owed and blocking: the native stages on
 `emulator-5588` (locked behind its synthetic credential), the real-device
 tracking interruption matrix on at least three manufacturers (EMP-GOV-006,
 owner or pilot users), held fuelings for VAL-04/VAL-22 (EMP-FUEL-003), VAL-23
-(f) clock skew, VAL-27 display and review (EMP-TRIP-006, UC-GPS-08), a single
-cross-surface VAL-02 sweep, and the M3 gate (EMP-REL-004). Tracking collects
-from no real employee until the matrix passes (EDR-362).
+(f) clock skew, VAL-27 display and review (UC-GPS-08: the trip read shows no
+divergence yet), a single cross-surface VAL-02 sweep, and the M3 gate
+(EMP-REL-004). Tracking collects from no real employee until the matrix passes
+(EDR-362).
 
 ### EMP-REL-008 — M7 gate: station representation and commerce acceptance
 - **Meta:** module REL · phase F7 · cut - · priority P1 · type TEST · size M · state TODO

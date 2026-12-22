@@ -16,7 +16,7 @@ function row(raw: unknown) {
   check(instant(v.submitted_at));
   return { ...summary(v), submitted: v.submitted_at };
 }
-function usage(raw: unknown, rev: number) {
+export function usage(raw: unknown, rev: number) {
   const v = record(raw);
   check(v.revision === rev);
   if (v.status === 'MEASURED') {
@@ -32,28 +32,34 @@ function correction(raw: unknown) {
   check(isUuid(v.meter_id) && isUuid(v.reading_id) && isUuid(v.new_reading_id) && exact(v.from) && exact(v.to) && v.from !== v.to);
   return { from: v.from, to: v.to };
 }
-function closure(raw: unknown) {
+export function closure(raw: unknown) {
   if (raw === null) return null;
   const v = record(raw);
   check(isUuid(v.closer_membership_id) && validReason(v.reason) && validReason(v.missing_reading_reason) && instant(v.closed_at));
   return { reason: v.reason, missing: v.missing_reading_reason, at: v.closed_at };
 }
-export function parseTrip(raw: unknown, id: string) {
-  const v = record(raw), base = summary(v);
-  check(isDataMode(v.data_mode) && base.id === id && known(OPERATION, v.operational_state) && instant(v.started_at) &&
-    (v.finished_at === null || instant(v.finished_at)) && Array.isArray(v.history) && Array.isArray(v.amendments));
-  const closed = closure(v.closure);
-  check(!(closed && v.finished_at) && (v.operational_state === 'COMPLETED') === Boolean(closed || v.finished_at) &&
-    (base.review === 'DRAFT' || v.operational_state === 'COMPLETED'));
+// The review entries of a trip and its approved revision, zero without one.
+export function entries(raw: unknown, last: number) {
+  check(Array.isArray(raw));
   let effective = 0;
-  const history = v.history.map((item, index) => {
+  const history = raw.map((item, index) => {
     const e = record(item);
-    check(e.sequence === index + 1 && known(STEP, e.kind) && revision(e.revision) && e.revision <= base.revision &&
+    check(e.sequence === index + 1 && known(STEP, e.kind) && revision(e.revision) && e.revision <= last &&
       known(REVIEW, e.state) && instant(e.recorded_at) && isUuid(e.actor_membership_id) &&
       validReason(e.reason, ['REJECT', 'RETURN', 'AMEND'].includes(e.kind)) && e.state === (known(RESULT, e.kind) ? RESULT[e.kind] : 'SUBMITTED'));
     if (e.state === 'APPROVED') effective = e.revision;
     return { kind: e.kind, revision: e.revision, state: e.state, at: e.recorded_at, actor: e.actor_membership_id, reason: e.reason };
   });
+  return { history, effective };
+}
+export function parseTrip(raw: unknown, id: string) {
+  const v = record(raw), base = summary(v);
+  check(isDataMode(v.data_mode) && base.id === id && known(OPERATION, v.operational_state) && instant(v.started_at) &&
+    (v.finished_at === null || instant(v.finished_at)) && Array.isArray(v.amendments));
+  const closed = closure(v.closure);
+  check(!(closed && v.finished_at) && (v.operational_state === 'COMPLETED') === Boolean(closed || v.finished_at) &&
+    (base.review === 'DRAFT' || v.operational_state === 'COMPLETED'));
+  const { history, effective } = entries(v.history, base.revision);
   const last = history.at(-1);
   check((last?.state ?? 'DRAFT') === base.review && (last?.revision ?? 1) === base.revision && v.effective_revision === effective &&
     (effective === 0) === (v.effective_usage === null));

@@ -941,6 +941,7 @@ sql:
       - db/migrations/000203_finance_periods.sql
       - db/migrations/000310_organization_expense_reviews.sql
       - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000312_organization_trip_costs.sql
       - db/migrations/000315_organization_fueling_author.sql
       - db/migrations/000333_organization_fueling_duplicate_decisions.sql
       - db/migrations/000334_organization_fueling_void.sql
@@ -978,6 +979,7 @@ sql:
       - db/migrations/000257_organization_expense_document_links.sql
       - db/migrations/000310_organization_expense_reviews.sql
       - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000312_organization_trip_costs.sql
       - db/migrations/000315_organization_fueling_author.sql
       - db/migrations/000338_organization_reimbursements.sql
     gen:

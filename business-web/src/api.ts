@@ -209,7 +209,7 @@ export class CompanyApi implements SessionPort {
         // EMP-TRIP-022 board: mission reads/commands and the reads it composes.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:missions\/(?:list|create|[0-9a-f-]{36}\/(?:read|plan|assign|cancel|vehicle\/change|assignees\/list))|fleet\/assets\/(?:list|[0-9a-f-]{36}\/(?:availability\/read|reservations\/list|blocks\/list))|cost-centres\/list)$/.test(path) &&
         // Scoped trip review and exact meter corrections. Content stays on its audited route.
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/trips\/(?:review\/list|open\/list|[0-9a-f-]{36}\/(?:review\/(?:read|decide)|amendments\/propose|close|handover(?:\/receivers\/list)?))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/trips\/(?:list|review\/list|open\/list|[0-9a-f-]{36}\/(?:read|review\/(?:read|decide)|amendments\/propose|close|handover(?:\/receivers\/list)?))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/checklists\/(?:templates\/(?:create|list|[0-9a-f-]{36}\/(?:read|publish|policy|archive))|assets\/[0-9a-f-]{36}\/applicable)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reports\/exports\/(?:request|list|[0-9a-f-]{36}\/read)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/memberships\/[0-9a-f-]{36}\/(?:notifications\/self\/(?:list|[0-9a-f-]{36}\/read)|notification-preferences\/self\/(?:read|update))$/.test(path) &&

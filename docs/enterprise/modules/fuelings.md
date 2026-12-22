@@ -162,9 +162,10 @@ The context hint controls visibility only.
   else's work. A sync receipt alone does not mean approval.
 - `POST /v1/orgs/{org_id}/fuelings/review/list` lists the fuelings within the
   reviewer's reach (B-BR-EMP-700). Its default queue includes `SUBMITTED` and `IN_REVIEW` based on
-  the latest review entry. Set `history` to true to include decided records.
+  the latest review entry. Set `history` to true to include decided records and
+  `trip_id` to list only the fuelings of one trip (B-BR-EMP-707).
   Pages contain up to 100 records ordered by fueling UUID. The cursor binds
-  the caller, organization, membership, route, history flag and page size.
+  the caller, organization, membership, route, both filters and page size.
 - `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/read` checks coverage
   of the stored fueling. It returns the asset, reporting day, product,
   quantity in thousandths, paid centavos, recorded warnings, suspected

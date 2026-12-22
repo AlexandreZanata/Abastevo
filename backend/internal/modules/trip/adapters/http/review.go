@@ -72,7 +72,7 @@ func (tripResource) Resolve(ctx context.Context, scope kernel.OrgScope, _ access
 	}
 	id, err := tripPathID(ctx)
 	if err != nil {
-		return permissions.ResourceFacts{}, err
+		return permissions.ResourceFacts{}, access.ErrNotFound
 	}
 	return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: id}, nil
 }
