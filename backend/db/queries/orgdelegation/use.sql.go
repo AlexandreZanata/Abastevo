@@ -99,3 +99,13 @@ func (q *Queries) NotedDelegations(ctx context.Context) (string, error) {
 	err := row.Scan(&noted)
 	return noted, err
 }
+
+const restoreDelegations = `-- name: RestoreDelegations :exec
+SELECT set_config('anpfuel.delegation',$1::text,true)
+`
+
+// Puts back what this transaction had noted before a second right was settled.
+func (q *Queries) RestoreDelegations(ctx context.Context, noted string) error {
+	_, err := q.db.Exec(ctx, restoreDelegations, noted)
+	return err
+}

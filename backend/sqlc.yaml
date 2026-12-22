@@ -1057,6 +1057,7 @@ sql:
       - db/migrations/000279_organization_fueling_review_decisions.sql
       - db/migrations/000310_organization_expense_reviews.sql
       - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000353_organization_budget_overruns.sql
     gen:
       go:
         package: budget

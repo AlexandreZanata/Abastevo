@@ -16,7 +16,8 @@ SELECT l.id::text AS line_id,l.period_start::text AS period_start,l.period_end::
  COALESCE(s.approved,0)::text AS consumed_centavos,
  COALESCE(s.pending,0)::text AS pending_centavos,
  (l.limit_centavos-COALESCE(s.approved,0))::text AS available_centavos,
- (l.limit_centavos<COALESCE(s.approved,0))::boolean AS over_committed
+ (l.limit_centavos<COALESCE(s.approved,0))::boolean AS over_committed,
+ (SELECT count(*) FROM org_budget_exception_lines x WHERE (x.org_id,x.line_id)=(l.org_id,l.id))::bigint AS exceptions
 FROM org_budget_lines l LEFT JOIN LATERAL (
  SELECT sum(f.company_centavos) FILTER (WHERE f.review_state='APPROVED') AS approved,
         sum(f.company_centavos) FILTER (WHERE f.review_state IN ('SUBMITTED','IN_REVIEW')) AS pending

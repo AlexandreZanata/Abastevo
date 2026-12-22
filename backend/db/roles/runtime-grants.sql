@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000351.
+-- Schema version: 000353.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -214,8 +214,11 @@ GRANT SELECT, INSERT ON TABLE public.org_billing_subscription_events TO :"runtim
 GRANT SELECT ON TABLE public.org_billing_trial_grants TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_billing_vehicle_plan_archives TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_billing_vehicle_plan_selections TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_budget_exception_lines TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_budget_exceptions TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_budget_facts TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_budget_lines TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_budget_overrun_policies TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_capabilities TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_card_statement_lines TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_checklist_policy_revisions TO :"runtime_role";
@@ -513,6 +516,7 @@ GRANT EXECUTE ON FUNCTION public.org_approval_people(uuid,text,uuid,bigint) TO :
 GRANT EXECUTE ON FUNCTION public.org_approval_standing(uuid,text,uuid,bigint,bigint,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_station_plan_reviews_at(uuid,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_budget_exception_people(uuid,text,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_fueling_amendment_people(uuid,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_fueling_amendment_warnings(uuid,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_fueling_amount_locked(uuid,uuid) TO :"runtime_role";
