@@ -164,8 +164,7 @@ federal government.
 ## In the app
 
 The abastevo Android app is in development. The captures that illustrate this
-section are on the Portuguese page: they are real, were taken on November 17,
-2026, and show the reference of ANP, Brazil's oil and fuels regulator, for the
+section are on the Portuguese page: they are real, were taken on December 22, 2026, and show the reference of ANP, Brazil's oil and fuels regulator, for the
 week indicated, not the pump price. The app does not separate ICMS from the
 other parts, but it lets you follow the final price week by week:
 

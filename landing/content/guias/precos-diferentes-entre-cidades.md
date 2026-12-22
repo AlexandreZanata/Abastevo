@@ -85,7 +85,7 @@ A conta muda se você já vai passar pela outra cidade por outro motivo. Para si
 
 ## Como fazer no aplicativo
 
-O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro de 2026 (a lista de estados, em 16 de dezembro), e mostram a referência ANP da semana indicada, não o preço da bomba. Para comparar a referência de duas cidades na mesma semana:
+O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 16 de dezembro e 22 de dezembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. Para comparar a referência de duas cidades na mesma semana:
 
 1. Na tela inicial, toque no nome da cidade no topo para abrir "Selecionar localização".
 2. Digite o nome da cidade vizinha em "Buscar cidade ou estado" e toque nela. Se preferir, abra o estado e use "Buscar município".

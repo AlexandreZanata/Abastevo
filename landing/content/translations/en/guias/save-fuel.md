@@ -77,7 +77,7 @@ Combine errands, avoid heavy traffic where possible and choose routes with fewer
 
 ## In the app
 
-The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/como-economizar-combustivel/#como-fazer-no-aplicativo) were taken on November 17, 2026, and show ANP reference prices for the survey week. Check the station for its current pump price.
+The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/como-economizar-combustivel/#como-fazer-no-aplicativo) were taken on November 17, December 21 and December 22, 2026, and show ANP reference prices for the survey week. Check the station for its current pump price.
 
 1. In **Explore**, open **Filters** and choose **Lowest price** to see the lowest observed value for each fuel in that weekly ANP sample.
 2. Open the fuel's **Stations** list for sampled stations, sorted by price, with brand, public address and collection date.

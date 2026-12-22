@@ -62,4 +62,4 @@ O aplicativo Android do abastevo, em desenvolvimento, ajuda com o preço e com o
 ![Tela inicial em Sorriso, MT, com o cartão “Custo para encher o tanque” para um veículo com tanque de 50 L.](/assets/app/vehicles-05-tank-fill-cost-720w.webp "Passo 1: estimativa de exemplo para um tanque de 50 L, com a referência ANP de 8 a 14 de nov. de 2026.")
 ![Mapa de Sorriso, MT, com a rota em azul até um posto, o resumo 8 min · 5,1 km e o botão “Iniciar navegação”.](/assets/app/map-05-route-preview-720w.webp "Passo 2: rota até o posto, com tempo e distância.")
 
-As capturas são de 17 de novembro de 2026. Veja os tutoriais [Veículos e estimativa do tanque](/como-usar/veiculos/) e [Offline e recuperação](/como-usar/offline-e-recuperacao/).
+As capturas são de 21 de dezembro e 22 de dezembro de 2026. Veja os tutoriais [Veículos e estimativa do tanque](/como-usar/veiculos/) e [Offline e recuperação](/como-usar/offline-e-recuperacao/).

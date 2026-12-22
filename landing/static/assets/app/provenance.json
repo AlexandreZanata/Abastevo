@@ -17,7 +17,6 @@
   "license": "Same app-capture provenance as the masters (docs/assets/app-tutorial/manifest.json); no third-party device templates.",
   "skipped1080w": [
     "map-01-stations-on-map",
-    "map-05-route-preview",
     "map-06-route-maneuvers",
     "map-07-turn-by-turn-navigation",
     "map-offline-04-offline-map-ready"
@@ -709,32 +708,32 @@
       "master": "docs/assets/app-tutorial/map-offline/02-download-progress.png",
       "width": 360,
       "height": 640,
-      "bytes": 18094,
-      "sha256": "934e23a4cf4614e6d46ee6e6f96d30efb82caba98d4ce57af135cf6cfbdcb949"
+      "bytes": 16574,
+      "sha256": "1d7074000f49c7604604cb54612f14ef51ac0a03378ca36cd835d2add5517002"
     },
     {
       "file": "map-offline-02-download-progress-720w.webp",
       "master": "docs/assets/app-tutorial/map-offline/02-download-progress.png",
       "width": 720,
       "height": 1280,
-      "bytes": 41652,
-      "sha256": "bf5d43e841b3a8a3a262e2289793ce321adcabd6eb37546a866d5463c2de8943"
+      "bytes": 37434,
+      "sha256": "eef5a04cc2f6ab7dff328724f07f1bf6a0b4bf354c0a0f3dd11551a89522cb73"
     },
     {
       "file": "map-offline-02-download-progress-1080w.webp",
       "master": "docs/assets/app-tutorial/map-offline/02-download-progress.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 66638,
-      "sha256": "57fa579f3e5e5fa0c6807035eaeb64fb3019e715752448fb0fd19afa1d8af90c"
+      "bytes": 59634,
+      "sha256": "79456b6b541091d33aa579fadd3d7170f71b9b905d5d7fdc341967b84f44adaf"
     },
     {
       "file": "map-offline-03-offline-pack-active-360w.webp",
       "master": "docs/assets/app-tutorial/map-offline/03-offline-pack-active.png",
       "width": 360,
       "height": 640,
-      "bytes": 11254,
-      "sha256": "807c4bf8ec53d4f8c100c2505ccec0497849b893f0d6938633c3a91eff40567f"
+      "bytes": 11256,
+      "sha256": "7824ed557909897157468b035589680ebc28dc107d0bfd54b4cac8539d981373"
     },
     {
       "file": "map-offline-03-offline-pack-active-720w.webp",
@@ -749,40 +748,40 @@
       "master": "docs/assets/app-tutorial/map-offline/03-offline-pack-active.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 41138,
-      "sha256": "bdfd05a4636e80d2c17f94486f25fc714cad52197fd8079cf75a5582fdd5f287"
+      "bytes": 41116,
+      "sha256": "e4e23fb1199c9532c47ab74b47360898ee6fda18b305ed3c3a6a9d34de6d442c"
     },
     {
       "file": "map-offline-04-offline-map-ready-360w.webp",
       "master": "docs/assets/app-tutorial/map-offline/04-offline-map-ready.png",
       "width": 360,
       "height": 640,
-      "bytes": 31854,
-      "sha256": "623eb9861ee04511477ede633faa8ba417ea462be86b1548571657ee4fc519b9"
+      "bytes": 31790,
+      "sha256": "b31c056a149fbaa04da6a8116d763ff10f0c5841ebc300b71b90b3186adc61b8"
     },
     {
       "file": "map-offline-04-offline-map-ready-720w.webp",
       "master": "docs/assets/app-tutorial/map-offline/04-offline-map-ready.png",
       "width": 720,
       "height": 1280,
-      "bytes": 81162,
-      "sha256": "d3e9adf23da920a5bbf949da80035240b5ce669de22cb00113228ba40bd205ce"
+      "bytes": 81004,
+      "sha256": "4f5417f6a921f7b8814eafdec25f54f97928a3f6f9f77f0fb6b3e765f3d7ebd1"
     },
     {
       "file": "map-01-stations-on-map-360w.webp",
       "master": "docs/assets/app-tutorial/map/01-stations-on-map.png",
       "width": 360,
       "height": 640,
-      "bytes": 32778,
-      "sha256": "8766fa3ea5bf3e797d2bdfd5e0c4eb02c3d06ce5be584d10bdaf7a90ae38d49b"
+      "bytes": 32552,
+      "sha256": "48986c9157cd02b4377c660e7b20503e0e320a3eceb86de5e94123bb57d3e39c"
     },
     {
       "file": "map-01-stations-on-map-720w.webp",
       "master": "docs/assets/app-tutorial/map/01-stations-on-map.png",
       "width": 720,
       "height": 1280,
-      "bytes": 85734,
-      "sha256": "8e0853649e5b449a54517d190376dcf614b6cc93690a7417f045916d83291dff"
+      "bytes": 85592,
+      "sha256": "fb933778061d14f58730518ded2d5e87153be97c0bbde5492b53a64a3fd979c5"
     },
     {
       "file": "map-02-map-filters-360w.webp",
@@ -813,72 +812,80 @@
       "master": "docs/assets/app-tutorial/map/03-station-sheet.png",
       "width": 360,
       "height": 640,
-      "bytes": 17826,
-      "sha256": "4ed81bd6ffb08ff953ba9d3292a8c718b1aed54cadef561a35aed9e7adec483e"
+      "bytes": 23794,
+      "sha256": "e208cea5c5d7c4c5a5080a1178284585066be408de1ab5fe3e461562d635c8d8"
     },
     {
       "file": "map-03-station-sheet-720w.webp",
       "master": "docs/assets/app-tutorial/map/03-station-sheet.png",
       "width": 720,
       "height": 1280,
-      "bytes": 40782,
-      "sha256": "ddaa924ae9af6067f91c4498f4b355102287f82ec0a2e795a2f8b9c18a2990a2"
+      "bytes": 57968,
+      "sha256": "f3c3aed1aa68eaccfc8b3784321c4d58f10ee335c671c2da4d2ed0c366bd4416"
     },
     {
       "file": "map-03-station-sheet-1080w.webp",
       "master": "docs/assets/app-tutorial/map/03-station-sheet.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 63462,
-      "sha256": "529db33080bec95134a4d8911c38c869bf2e7b77b90d66f7d0b989c7ae00a9a9"
+      "bytes": 95808,
+      "sha256": "08ae4a687e84ca35a1c15f35026ba769d6c1f360953b9ebeec471fec8926d0ad"
     },
     {
       "file": "map-05-route-preview-360w.webp",
       "master": "docs/assets/app-tutorial/map/05-route-preview.png",
       "width": 360,
       "height": 640,
-      "bytes": 28760,
-      "sha256": "c3ee66020927c93ae8c62814eb36f24662da90c157618f8e05a9094fa225fc82"
+      "bytes": 25124,
+      "sha256": "7e1c2498ea5341adbc43661265f04d782b42233b5710d5f6c8a4c2a6f8969c3f"
     },
     {
       "file": "map-05-route-preview-720w.webp",
       "master": "docs/assets/app-tutorial/map/05-route-preview.png",
       "width": 720,
       "height": 1280,
-      "bytes": 72770,
-      "sha256": "45720215b64d406f4dd66040cd4a3d05877ce2f53bbb2618d99f3296aaed9eea"
+      "bytes": 62134,
+      "sha256": "45b1ca1523e11fae58d761a027874b7a74a9092171cbad42df584dafe314597f"
+    },
+    {
+      "file": "map-05-route-preview-1080w.webp",
+      "master": "docs/assets/app-tutorial/map/05-route-preview.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 109704,
+      "sha256": "425201aa1a7ba7c9731f5d97658a1bb70cb4f7cb1943fd2c3de0e280fb0c23de"
     },
     {
       "file": "map-06-route-maneuvers-360w.webp",
       "master": "docs/assets/app-tutorial/map/06-route-maneuvers.png",
       "width": 360,
       "height": 640,
-      "bytes": 34032,
-      "sha256": "2764d3b61697d103d443e743240cf913cf266e0099d752c7963ace520841a976"
+      "bytes": 33588,
+      "sha256": "8dd8c0e67aed3eed83d2ef8b2e60b3c0adf333586055e47a00d2a3ffec6c12b0"
     },
     {
       "file": "map-06-route-maneuvers-720w.webp",
       "master": "docs/assets/app-tutorial/map/06-route-maneuvers.png",
       "width": 720,
       "height": 1280,
-      "bytes": 88278,
-      "sha256": "8b0b0d733a9e3a9502c5857e623fc4e1c6135ccc9b1d7a4246bbf6420d6a207c"
+      "bytes": 89858,
+      "sha256": "a8fcd560c160514aa1ecd171d8d6bbfe7a7cf16b055ee23251e34b2d3705b482"
     },
     {
       "file": "map-07-turn-by-turn-navigation-360w.webp",
       "master": "docs/assets/app-tutorial/map/07-turn-by-turn-navigation.png",
       "width": 360,
       "height": 640,
-      "bytes": 30836,
-      "sha256": "924fda3809d713821ac157bbce84e472e74a965df9699627671f0c813d13e0ba"
+      "bytes": 40166,
+      "sha256": "3a799b35e60a20ff45e3aaba4601dc54e5bc79e72c46699acafa80d2d7233e81"
     },
     {
       "file": "map-07-turn-by-turn-navigation-720w.webp",
       "master": "docs/assets/app-tutorial/map/07-turn-by-turn-navigation.png",
       "width": 720,
       "height": 1280,
-      "bytes": 90116,
-      "sha256": "2407da5bcf55a8b784a3687364d8e6f7f7fb0cde0a6d23d002d1267e2dd30c9c"
+      "bytes": 117840,
+      "sha256": "2cee8fffc2e39dc10b2de02b7c9194c0648a38d3593587296fae87f76ad32fcb"
     },
     {
       "file": "survey-weeks-01-open-week-picker-360w.webp",
@@ -2022,24 +2029,24 @@
       "master": "docs/assets/app-tutorial/map/08-ev-charger-sheet.png",
       "width": 360,
       "height": 640,
-      "bytes": 17354,
-      "sha256": "38cc00cf3e5a93bb38c4b2519a62b46231bf3d22298434610622066bf7faa04b"
+      "bytes": 26162,
+      "sha256": "211e45577ce2e559d099c2200ccfdb269a0ec797f3bf8965c53f70df7e01c388"
     },
     {
       "file": "map-08-ev-charger-sheet-720w.webp",
       "master": "docs/assets/app-tutorial/map/08-ev-charger-sheet.png",
       "width": 720,
       "height": 1280,
-      "bytes": 38888,
-      "sha256": "083529d717c689583cf6a5cb7e2fd199ca5baea56149c8a39546fc87f9eab1de"
+      "bytes": 64498,
+      "sha256": "7a8dccd8c77ac4fdcee84681b8a59cc9ebc1457773c019587bda733f6180ae62"
     },
     {
       "file": "map-08-ev-charger-sheet-1080w.webp",
       "master": "docs/assets/app-tutorial/map/08-ev-charger-sheet.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 61398,
-      "sha256": "44586aef10e5429dbb8fc3a05931839740db38e21b852cefb3c589f4cf66cb78"
+      "bytes": 108678,
+      "sha256": "09f15844b92768fd505fb5e540c723cbcafe06a74f655b681c23a2995d72bc02"
     },
     {
       "file": "photo-review-01-photo-360w.webp",

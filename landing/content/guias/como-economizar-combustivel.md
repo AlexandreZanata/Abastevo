@@ -80,7 +80,7 @@ O Programa Brasileiro de Etiquetagem Veicular, do [Inmetro](https://www.gov.br/i
 
 ## Como fazer no aplicativo
 
-O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. Para aplicar as dicas de escolha de posto e de planejamento com dados datados:
+O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro, 21 de dezembro e 22 de dezembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. Para aplicar as dicas de escolha de posto e de planejamento com dados datados:
 
 1. Na aba "Explorar", toque em "Filtros" e escolha "Menor preço": cada cartão passa a mostrar o menor valor pesquisado pela ANP para o combustível naquela semana.
 2. Toque no cartão do combustível para abrir a tela "Postos", que lista os postos pesquisados do menor preço para o maior, com bandeira, endereço público e data da coleta.

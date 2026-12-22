@@ -1404,7 +1404,7 @@
           "instruction": "“Downloads” shows the total progress and separate packages, including the region map and world base map.",
           "expected": "“Wi-Fi only” means the download does not use mobile data.",
           "recovery": "By default, downloads require Wi-Fi.",
-          "visual": "Mato Grosso package at 46%, 54 MB of 116 MB, with Wi-Fi only, Region map and world base map."
+          "visual": "Mato Grosso package at 66%, 77 MB of 116 MB, with Wi-Fi only, Region map and world base map."
         },
         "tu29-s3": {
           "title": "Check for updates",
@@ -1437,13 +1437,13 @@
         "tu29-s7": {
           "title": "Start navigation",
           "instruction": "On a station card on the map, “Directions” plots a route from your current location and shows time and distance.",
-          "expected": "The example shows 8 min · 5.1 km. Edit the route to adjust it or start navigation for guidance.",
+          "expected": "The example shows 8 min · 5.1 km and no tolls on the route. Edit the route to adjust it or start navigation for guidance.",
           "recovery": "Grant location permission in Android settings so the app can find your starting point.",
-          "visual": "Blue route preview in Sorriso, MT, with 8 min · 5.1 km and actions to start navigation, edit the route or see maneuvers."
+          "visual": "Blue route preview in Sorriso, MT, with 8 min · 5.1 km, the no-toll line and actions to start navigation, edit the route or see maneuvers."
         },
         "tu29-s8": {
           "title": "Maneuvers",
-          "instruction": "Open the maneuvers to read the turns before leaving.",
+          "instruction": "Open the maneuvers and scroll the card to read the turns before leaving.",
           "expected": "The list shows instructions in route order.",
           "recovery": "The X at the top closes the route preview.",
           "visual": "Sorriso, MT, route preview with the list of upcoming maneuvers open."
@@ -1528,13 +1528,13 @@
         "tu31-s4": {
           "title": "Plan the route",
           "instruction": "Tap a station on the map and then the directions button.",
-          "expected": "Distance, time and the route line appear.",
+          "expected": "Distance, time, tolls on the way and the route line appear.",
           "recovery": "If offline maps are missing, download the region first. The destination is approximate: check the entrance.",
           "visual": "Route preview with time, distance and the start navigation button."
         },
         "tu31-s5": {
           "title": "Review the turns",
-          "instruction": "Tap “Directions” to read every turn before you leave.",
+          "instruction": "Tap “Directions” and scroll the card to read every turn before you leave.",
           "expected": "The list follows the route order.",
           "recovery": "Edit the route to change origin, destination and stops.",
           "visual": "List of route turns."
