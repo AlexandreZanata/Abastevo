@@ -335,7 +335,7 @@ func (q *Queries) DeleteAssetTanks(ctx context.Context, arg DeleteAssetTanksPara
 }
 
 const getAsset = `-- name: GetAsset :one
-SELECT CAST(a.id AS text) AS id, a.kind, a.category_id::text AS category_id, c.label AS category_label, a.name, a.fleet_number, a.plate, a.serial_number, a.fleet_key, a.plate_key, a.usage_basis, a.state, a.revision, COALESCE(a.unit_id::text, '')::text AS unit_id,
+SELECT CAST(a.id AS text) AS id, a.kind, a.category_id::text AS category_id, c.label AS category_label, a.name, a.fleet_number, a.plate, a.serial_number, a.fleet_key, a.plate_key, a.usage_basis, a.state, a.revision, COALESCE(org_asset_unit_at(a.org_id, a.id, clock_timestamp())::text, '')::text AS unit_id,
 a.acquired_at, a.acquired_submicro, COALESCE(a.disposal_kind, '')::text AS disposal_kind, a.disposed_at, a.disposed_submicro, COALESCE(a.disposal_reason, '')::text AS disposal_reason
 FROM org_assets a JOIN org_asset_categories c ON(c.org_id, c.id)=(a.org_id, a.category_id)
 WHERE a.org_id= CAST($1::text AS UUID) AND a.id= CAST($2::text AS UUID)
@@ -637,7 +637,7 @@ func (q *Queries) ListAssetIDs(ctx context.Context, arg ListAssetIDsParams) ([]s
 }
 
 const updateAsset = `-- name: UpdateAsset :execrows
-UPDATE org_assets SET kind= $1::text, category_id= CAST($2::text AS UUID), name= $3::text, fleet_number= $4::text, plate= $5::text, serial_number= $6::text, fleet_key= $7::text, plate_key= $8::text, usage_basis= $9::text, state= $10::text, revision=revision+1, unit_id= CAST(NULLIF($11::text, '') AS UUID)
+UPDATE org_assets SET kind= $1::text, category_id= CAST($2::text AS UUID), name= $3::text, fleet_number= $4::text, plate= $5::text, serial_number= $6::text, fleet_key= $7::text, plate_key= $8::text, usage_basis= $9::text, state= $10::text, revision=revision+1, unit_id= CASE WHEN org_assets.state='DRAFT' THEN CAST(NULLIF($11::text, '') AS UUID) ELSE org_assets.unit_id END
 WHERE org_id= CAST($12::text AS UUID) AND id= CAST($13::text AS UUID) AND revision= $14::bigint
 `
 

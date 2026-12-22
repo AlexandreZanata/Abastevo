@@ -29,7 +29,7 @@ func (q *Queries) CanonicalReviewEmployee(ctx context.Context, arg CanonicalRevi
 
 const insertMeterHeldReading = `-- name: InsertMeterHeldReading :exec
 INSERT INTO org_meter_held_readings(org_id,review_item_id,operation_id,reading_id,asset_id,meter_id,segment_id,value,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,origin,method,request_hash,unit_id)
-SELECT a.org_id,CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),a.id,CAST($4::text AS uuid),CAST($5::text AS uuid),$6::bigint,$7::timestamptz,$8::smallint,$9::text,$10::bigint,$11::text,$12::text,$13::text,a.unit_id
+SELECT a.org_id,CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),a.id,CAST($4::text AS uuid),CAST($5::text AS uuid),$6::bigint,$7::timestamptz,$8::smallint,$9::text,$10::bigint,$11::text,$12::text,$13::text,org_asset_unit_at(a.org_id,a.id,$7::timestamptz)
 FROM org_assets a WHERE a.org_id=CAST($14::text AS uuid) AND a.id=CAST($15::text AS uuid)
 `
 

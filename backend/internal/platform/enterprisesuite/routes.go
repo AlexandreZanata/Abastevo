@@ -382,6 +382,10 @@ func Register(router chi.Router, o Options) error {
 	if err := fleetweb.RegisterAssetAttachments(router, fleetapp.AttachmentService{Enabled: true, Repository: assets, NewID: jobs.NewUUIDv4}, cookies, gateway, assetAuthorization); err != nil {
 		return err
 	}
+	// EMP-FLEET-008 transfers between units and cost centres.
+	if err := fleetweb.RegisterAssetTransfers(router, fleetapp.TransferService{Enabled: true, Repository: assets}, cookies, gateway, assetAuthorization); err != nil {
+		return err
+	}
 	// EMP-FLEET-007 reservations, blocks and the availability read.
 	if err := fleetweb.RegisterAssetReservations(router, fleetapp.ReservationService{Enabled: true, Repository: assets, NewID: jobs.NewUUIDv4}, cookies, gateway, assetAuthorization); err != nil {
 		return err

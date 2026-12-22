@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000338.
+-- Schema version: 000339.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -186,7 +186,7 @@ GRANT SELECT, INSERT ON TABLE public.org_asset_attachment_commands TO :"runtime_
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_blocks TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_categories TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_commands TO :"runtime_role";
-GRANT SELECT ON TABLE public.org_asset_cost_centre_periods TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.org_asset_cost_centre_periods TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_document_links TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.org_asset_expected TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_implement_attachments TO :"runtime_role";
@@ -196,8 +196,9 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_reservations TO :"runtime
 GRANT SELECT, INSERT ON TABLE public.org_asset_revisions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_tank_products TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.org_asset_tanks TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_transfers TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_unit_allocations TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.org_asset_unit_periods TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.org_asset_unit_periods TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.org_assets TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_audit_events TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_billing_adjustment_approvals TO :"runtime_role";

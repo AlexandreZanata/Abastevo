@@ -253,6 +253,7 @@ var auditorPositiveRoutes = []string{
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/{meter_id}/readings/list",
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/read",
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/list",
+	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/list",
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list",
 	"/v1/orgs/{org_id}/fleet/assignments/mine/list",
 	"/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read",
@@ -366,7 +367,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if read := call("/v1/orgs/{org_id}/fleet/assets/{asset_id}/read", map[string]any{}, 200, "", ""); read["id"] != asset {
 		t.Fatal("auditor asset read", read["id"])
 	}
-	for _, template := range []string{"/v1/orgs/{org_id}/fleet/assets/{asset_id}/assignments/list", "/v1/orgs/{org_id}/fleet/assignments/mine/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/lifecycle/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/cost-centre-allocations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/blocks/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/attachments/list"} {
+	for _, template := range []string{"/v1/orgs/{org_id}/fleet/assets/{asset_id}/assignments/list", "/v1/orgs/{org_id}/fleet/assignments/mine/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/lifecycle/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/cost-centre-allocations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/blocks/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/attachments/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/list"} {
 		call(template, map[string]any{"limit": 20}, 200, "", "")
 	}
 	// EMP-CHECK-001: the applicable template read is a fleet.asset.read; no
@@ -519,7 +520,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 253 || positive != 41 || denied != 212 {
+	if len(routes) != 256 || positive != 42 || denied != 214 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 

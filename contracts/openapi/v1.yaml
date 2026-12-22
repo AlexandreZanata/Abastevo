@@ -22862,6 +22862,229 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/create:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetTransferCreate
+      summary: Transfer an asset to another unit or cost centre
+      description: EMP-FLEET-008. Closes the current unit and cost-centre periods of an ACTIVE or INACTIVE asset at one instant
+        and opens the next ones. The body states the whole destination; a side that does not change keeps its open
+        period. effective_at omitted is the server instant; a past instant changes no stored record and a future one
+        is a scheduled transfer. The instant must be after the first allocation and after the last standing transfer.
+        An archived, unknown or foreign destination, or one equal to the current place, is VALIDATION_FAILED; a stale
+        expected_transfer_id or an asset in another state is CONFLICT. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current
+        fleet.asset.manage with fresh company proof over the unit the asset is in at the server instant; authority over
+        the destination is not asked. Commands take the organization root lock; exactly one audit event commits with
+        the effect, an identical retry returns the first result and any other reuse is OPERATION_ID_REUSED. Responses
+        are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.asset.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 201
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Canonical private asset selector. Foreign or missing records remain hidden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetTransferRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000009601
+              unit_id: 7b0e2a54-0000-4000-8000-000000000302
+              cost_centre_id: ''
+              reason: Synthetic move to the southern branch
+              expected_transfer_id: ''
+      responses:
+        '201':
+          description: Private committed acknowledgement.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetTransferAcknowledgement'
+              example:
+                asset_id: 7b0e2a54-0000-4000-8000-000000008202
+                transfer_id: 7b0e2a54-0000-4000-8000-000000009601
+                effective_at: '2026-12-22T11:00:00Z'
+                replayed: false
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/{transfer_id}/cancel:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetTransferCancel
+      summary: Withdraw a transfer that has not taken effect
+      description: EMP-FLEET-008. Withdraws the last standing transfer of the asset before its instant and restores the periods it
+        closed. A transfer in effect, already withdrawn or followed by another standing one is CONFLICT; a transfer of
+        another asset is NOT_FOUND. The withdrawn transfer stays in the list. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current
+        fleet.asset.manage with fresh company proof over the unit the asset is in at the server instant; authority over
+        the destination is not asked. Commands take the organization root lock; exactly one audit event commits with
+        the effect, an identical retry returns the first result and any other reuse is OPERATION_ID_REUSED. Responses
+        are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.asset.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Canonical private asset selector. Foreign or missing records remain hidden.
+      - name: transfer_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Transfer selector, valid only together with its asset.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetTransferCancelRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000009602
+              reason: Synthetic change of plans
+      responses:
+        '200':
+          description: Private committed acknowledgement.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetTransferAcknowledgement'
+              example:
+                asset_id: 7b0e2a54-0000-4000-8000-000000008202
+                transfer_id: 7b0e2a54-0000-4000-8000-000000009601
+                effective_at: '2026-12-22T11:00:00Z'
+                replayed: false
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/list:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetTransferList
+      summary: Read the transfers of an organization asset
+      description: EMP-FLEET-008. Newest-first page of every transfer of the asset, with its state (SCHEDULED, APPLIED or CANCELLED)
+        derived at evaluated_at. Opaque 15-minute cursor bound to the account, organization, membership, route, asset
+        and limit. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks
+        current fleet.asset.read and same-organization membership. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.asset.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Canonical private asset selector. Foreign or missing records remain hidden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetAssetAllocationListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Private current authorized read.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetTransferPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/install:
     post:
       tags:
@@ -42675,6 +42898,176 @@ components:
         next_cursor: ''
         evaluated_at: '2026-11-15T12:30:00.5Z'
       description: Keyset page of attachments; next_cursor is empty on the last page.
+    EnterpriseFleetTransferRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        schema_version:
+          type: integer
+          enum:
+          - 1
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        unit_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        cost_centre_id:
+          type: string
+          maxLength: 36
+          description: The cost centre from the instant on; an empty text means none. Always stated, so that a cost
+            centre is never removed by a missing field.
+        effective_at:
+          type: string
+          format: date-time
+          description: A whole microsecond; omitted means the server instant.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+        expected_transfer_id:
+          type: string
+          maxLength: 36
+          description: The last standing transfer the person saw; an empty text when there was none.
+      required:
+      - schema_version
+      - operation_id
+      - unit_id
+      - cost_centre_id
+      - reason
+      - expected_transfer_id
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000009601
+        unit_id: 7b0e2a54-0000-4000-8000-000000000302
+        cost_centre_id: ''
+        reason: Synthetic move to the southern branch
+        expected_transfer_id: ''
+      description: The whole destination of the path asset (EMP-FLEET-008). No author, state or current place is
+        caller-chosen.
+    EnterpriseFleetTransferCancelRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        schema_version:
+          type: integer
+          enum:
+          - 1
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+      required:
+      - schema_version
+      - operation_id
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000009602
+        reason: Synthetic change of plans
+      description: Withdraws one scheduled transfer of the path asset.
+    EnterpriseFleetTransferAcknowledgement:
+      type: object
+      additionalProperties: false
+      properties:
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        transfer_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        effective_at:
+          type: string
+          format: date-time
+        replayed:
+          type: boolean
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+          - PILOT
+      required:
+      - asset_id
+      - transfer_id
+      - effective_at
+      - replayed
+      - data_mode
+      example:
+        asset_id: 7b0e2a54-0000-4000-8000-000000008202
+        transfer_id: 7b0e2a54-0000-4000-8000-000000009601
+        effective_at: '2026-12-22T11:00:00Z'
+        replayed: false
+        data_mode: SYNTHETIC
+      description: Original immutable committed result.
+    EnterpriseFleetTransfer:
+      type: object
+      additionalProperties: false
+      properties:
+        transfer_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        unit_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        cost_centre_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        effective_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+        state:
+          type: string
+          enum:
+          - SCHEDULED
+          - APPLIED
+          - CANCELLED
+          description: Derived at the page's evaluated_at; never stored.
+        recorded_at:
+          type: string
+          format: date-time
+        cancelled_at:
+          type: string
+          format: date-time
+        cancel_reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+      required:
+      - transfer_id
+      - unit_id
+      - effective_at
+      - reason
+      - state
+      - recorded_at
+      example:
+        transfer_id: 7b0e2a54-0000-4000-8000-000000009601
+        unit_id: 7b0e2a54-0000-4000-8000-000000000302
+        effective_at: '2026-12-22T11:00:00Z'
+        reason: Synthetic move to the southern branch
+        state: APPLIED
+        recorded_at: '2026-12-22T11:00:00.000123Z'
+      description: One transfer; cost_centre_id is absent when the asset has none from that instant.
+    EnterpriseFleetTransferPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseFleetTransfer'
+        next_cursor:
+          type: string
+        evaluated_at:
+          type: string
+          format: date-time
+      required:
+      - items
+      - next_cursor
+      - evaluated_at
+      example:
+        items: []
+        next_cursor: ''
+        evaluated_at: '2026-12-22T12:30:00.5Z'
+      description: Page of transfers, newest first; next_cursor is empty on the last page.
     EnterpriseFleetAssetPage:
       type: object
       additionalProperties: false

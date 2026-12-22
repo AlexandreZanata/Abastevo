@@ -367,7 +367,7 @@ func validView(v AssetView, scope kernel.OrgScope, target string) bool {
 	}
 	if a := v.Allocation; a != nil {
 		year := a.StartedAt.UTC().Year()
-		if !canonicalID(a.UnitID) || a.UnitID != v.UnitID || a.StartedAt.IsZero() || year < 1 || year > 9999 {
+		if !canonicalID(a.UnitID) || v.UnitID == "" || a.StartedAt.IsZero() || year < 1 || year > 9999 {
 			return false
 		}
 	}

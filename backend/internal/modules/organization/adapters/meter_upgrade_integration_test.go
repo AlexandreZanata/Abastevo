@@ -121,6 +121,9 @@ func TestMeterPopulatedOrdinaryUpgradeFailureRecoveryAndPreviousImage(t *testing
 		t.Fatal("remaining embedded chain after the 198 rehearsal", err)
 	}
 	f.GrantMeterUsage(t)
+	if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT ON org_asset_unit_periods TO "+pgx.Identifier{f.RuntimeRole}.Sanitize()); err != nil {
+		t.Fatal(err)
+	}
 	store := meterStore(t, fx)
 	installed, _, err := meterInstall(t, fx, store, meterInstallCommand(t, meterInstallInput(t, asset.AssetID, time.Now().UTC().Add(-time.Hour))))
 	if err != nil || installed.AssetRevision != 2 {
