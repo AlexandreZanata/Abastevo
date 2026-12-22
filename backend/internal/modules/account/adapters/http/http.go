@@ -70,8 +70,11 @@ type Handler struct {
 	// CreationBudget is spent by every account-creating request (legacy
 	// username and email sign-up) and CodeBudget by every email code
 	// request, before the shared aggregate budgets are consulted.
+	// RecoveryBudget is spent by every key recovery, before its code is
+	// checked.
 	CreationBudget ClientBudget
 	CodeBudget     ClientBudget
+	RecoveryBudget ClientBudget
 }
 
 // RegisterRoutes mounts the additive account paths.
@@ -199,7 +202,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, msg = http.StatusBadRequest, "account.username-invalid", "invalid username"
 	case "key-invalid":
 		status, code, msg = http.StatusUnauthorized, "account.key-invalid", "valid account key required"
-	case "key-collision":
+	case "key-collision", "address-busy":
 		status, code, msg = http.StatusServiceUnavailable, "account.unavailable", "account service unavailable"
 	case "erasure-wiring-missing", "billing-exit-wiring-missing":
 		status, code, msg = http.StatusServiceUnavailable, "account.unavailable", "account service unavailable"

@@ -19,12 +19,14 @@ const TYPES: Record<string, string> = {
   FORUM_COMMENT: 'Comentário do fórum',
   COMMUNITY_ACCOUNT: 'Conta da comunidade',
   DRIVER_PHOTO: 'Foto de perfil',
+  CHARGING_OBSERVATION: 'Relato de recarga',
 };
 const STATUS: Record<string, string> = { OPEN: 'Aberto', IN_REVIEW: 'Em análise', RESOLVED: 'Resolvido', REJECTED: 'Denúncia recusada' };
 const PRIORITY: Record<string, string> = { P1: 'Urgente', P2: 'Média', P3: 'Baixa' };
 const REASONS: Record<string, string> = {
   SPAM: 'Spam', HARASSMENT: 'Ofensa ou assédio', VOTE_GAMING: 'Manipulação de votos', OFF_TOPIC: 'Fora do assunto',
   IMPERSONATION: 'Se passa por outra pessoa', OTHER: 'Outro motivo',
+  NOTE_REVIEW: 'Texto novo para ler', INACCURATE: 'Informação errada', PRIVATE_DATA: 'Dados pessoais',
 };
 const ACTIONS: Record<string, [button: string, history: string]> = {
   REVIEW: ['Colocar em análise', 'Colocado em análise'],
@@ -33,13 +35,20 @@ const ACTIONS: Record<string, [button: string, history: string]> = {
   DISMISS: ['Recusar denúncia', 'Denúncia recusada'],
   BLOCK: ['Bloquear contribuidor', 'Contribuidor bloqueado'],
 };
+// The text of a charging report is public only after somebody reads it, so the
+// same three decisions say what happens to that text.
+const CHARGING_ACTIONS: typeof ACTIONS = {
+  DISMISS: ['Publicar o texto', 'Texto publicado'],
+  RESOLVE: ['Manter o relato sem o texto', 'Relato mantido sem o texto'],
+  INVALIDATE: ['Retirar o relato', 'Relato retirado'],
+};
 const CONFIRM: Record<string, string> = {
   INVALIDATE: 'Retirar este conteúdo do ar?',
   BLOCK: 'Bloquear este contribuidor? Ele deixa de contribuir.',
 };
 const FACTS: Record<string, string> = {
   fuel: 'Combustível', unit: 'Unidade', condition: 'Condição', contributions: 'Contribuições', hidden: 'Ocultas',
-  role: 'Função pedida', occurred_on: 'Data do fato', symptom: 'Sintoma', kind: 'Tipo', category: 'Categoria', reports: 'Denúncias recebidas',
+  role: 'Função pedida', occurred_on: 'Data do fato', symptom: 'Sintoma', kind: 'Tipo', category: 'Categoria', reports: 'Denúncias recebidas', connector: 'Conector',
 };
 
 const VISIBILITY: Record<string, string> = {
@@ -81,6 +90,8 @@ interface Queue extends Page<Case> {
 }
 
 const label = (labels: Record<string, string>, code: string): string => labels[code] ?? code;
+const actionLabels = (item: Case, action: string): [button: string, history: string] =>
+  (item.target_type === 'CHARGING_OBSERVATION' ? CHARGING_ACTIONS[action] : undefined) ?? ACTIONS[action] ?? [action, action];
 
 export class ModerationView {
   private generation = 0;
@@ -159,7 +170,7 @@ export class ModerationView {
       const list = add(box, 'ul', '', { class: 'admin-list' });
       for (const past of detail.history) {
         const row = add(list, 'li');
-        add(row, 'strong', ACTIONS[past.action]?.[1] ?? past.action);
+        add(row, 'strong', actionLabels(item, past.action)[1]);
         add(row, 'span', ` · ${past.actor} · ${when(past.occurred_at)} · ${past.reason}`);
       }
     }
@@ -189,7 +200,7 @@ export class ModerationView {
     const reason = field(form, 'moderation-reason', 'Motivo da decisão (10 a 200 caracteres)', 'textarea', { rows: '3', maxlength: '200' });
     const actions = add(form, 'div', '', { class: 'admin-actions' });
     for (const action of detail.allowed) {
-      button(actions, ACTIONS[action]?.[0] ?? action, () => this.decide(detail.case, action, reason.value.trim()));
+      button(actions, actionLabels(detail.case, action)[0], () => this.decide(detail.case, action, reason.value.trim()));
     }
   }
 
@@ -207,7 +218,7 @@ export class ModerationView {
       await this.api.send(path, body, operation);
       if (ticket !== this.generation) return;
       this.close();
-      await this.queue.load(`${ACTIONS[action]?.[1] ?? action}.`);
+      await this.queue.load(`${actionLabels(item, action)[1]}.`);
     });
   }
 }

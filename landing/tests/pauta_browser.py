@@ -285,10 +285,15 @@ def run(browser):
     page.goto(ORIGIN + "/")
     expect(loc('.ab-page-loading')).to_be_hidden()
     assert VISITS == [dict(event='visit', page='pauta')] * 3 + [dict(event='visit', page='home')]
-    page.goto(ORIGIN + '/contribuidores/?demo=private')
+    # Each count is waited for by its own name: the visit may end after the page.
+    def counted(event):
+        return page.expect_response(lambda answer: answer.url.endswith('/usage/web')
+                                    and answer.request.post_data_json['event'] == event)
+    with counted('visit'):
+        page.goto(ORIGIN + '/contribuidores/?demo=private')
     # Suppress the external navigation after the real click fires.
     page.evaluate("window.addEventListener('click', e => e.preventDefault(), {once:true})")
-    with page.expect_response('**/usage/web'):
+    with counted('play_click'):
         page.locator('a[href^="https://play.google.com/"]').first.click()
     assert VISITS[-2:] == [dict(event=event, page='other') for event in ('visit', 'play_click')]
     for width in [320, 1024, 1216]:

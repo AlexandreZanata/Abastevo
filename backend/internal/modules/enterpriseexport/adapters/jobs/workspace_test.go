@@ -7,6 +7,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -135,6 +136,114 @@ func TestCleanStaleOnlyRemovesOldTempCandidates(t *testing.T) {
 	}
 	if _, err := os.Stat(newTemp); err != nil {
 		t.Error("recent temp candidate removed")
+	}
+}
+
+// Finished exports were never deleted: 48 folders and 4 GB in two months.
+func TestCleanStaleRemovesOldFinishedExports(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	const day = 24 * time.Hour
+	name := func(age time.Duration) string {
+		return "export-" + now.Add(-age).Format("20060102T150405Z") + "-0a1b2c3d"
+	}
+	for title, tc := range map[string]struct {
+		dirs    map[string]time.Duration
+		current string
+		want    []string
+	}{
+		"the newest three stay at any age": {
+			dirs:    map[string]time.Duration{name(9 * day): 9 * day, name(8 * day): 8 * day, name(7 * day): 7 * day, name(6 * day): 6 * day, name(5 * day): 5 * day},
+			current: name(5 * day),
+			want:    []string{name(7 * day), name(6 * day), name(5 * day)},
+		},
+		"the current export stays when it is older than that": {
+			dirs:    map[string]time.Duration{name(9 * day): 9 * day, name(8 * day): 8 * day, name(7 * day): 7 * day, name(6 * day): 6 * day, name(5 * day): 5 * day},
+			current: name(9 * day),
+			want:    []string{name(9 * day), name(7 * day), name(6 * day), name(5 * day)},
+		},
+		"a day of builds stays": {
+			dirs:    map[string]time.Duration{name(5 * time.Hour): 5 * time.Hour, name(4 * time.Hour): 4 * time.Hour, name(3 * time.Hour): 3 * time.Hour, name(2 * time.Hour): 2 * time.Hour, name(time.Hour): time.Hour},
+			current: name(time.Hour),
+			want:    []string{name(5 * time.Hour), name(4 * time.Hour), name(3 * time.Hour), name(2 * time.Hour), name(time.Hour)},
+		},
+		"no state": {
+			dirs: map[string]time.Duration{name(9 * day): 9 * day, name(8 * day): 8 * day, name(7 * day): 7 * day, name(6 * day): 6 * day},
+			want: []string{name(8 * day), name(7 * day), name(6 * day)},
+		},
+		"names of other tools stay": {
+			dirs: map[string]time.Duration{
+				name(9 * day): 9 * day, name(8 * day): 8 * day, name(7 * day): 7 * day, name(6 * day): 6 * day,
+				"export-keep-for-audit": 30 * day, name(30*day) + "-copy": 30 * day, "notes": 30 * day,
+			},
+			current: name(6 * day),
+			want:    []string{name(8 * day), name(7 * day), name(6 * day), "export-keep-for-audit", name(30*day) + "-copy", "notes"},
+		},
+	} {
+		t.Run(title, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "candidates")
+			for name, age := range tc.dirs {
+				path := filepath.Join(dir, name)
+				if err := os.MkdirAll(path, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(path, "manifest.json"), []byte("{}"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Chtimes(path, now.Add(-age), now.Add(-age)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			current := ""
+			if tc.current != "" {
+				current = filepath.Join(dir, tc.current)
+			}
+			if err := CleanStale(root, current, day, now); err != nil {
+				t.Fatal(err)
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, entry := range entries {
+				got = append(got, entry.Name())
+			}
+			slices.Sort(got)
+			slices.Sort(tc.want)
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("left %v\nwant %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// One folder that cannot be removed must not protect all the others.
+func TestCleanStaleGoesOnAfterAFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores folder permissions")
+	}
+	root := t.TempDir()
+	dir := filepath.Join(root, "candidates")
+	old := time.Now().Add(-48 * time.Hour)
+	for _, name := range []string{".export-a.tmp-1", ".export-b.tmp-2"} {
+		if err := os.MkdirAll(filepath.Join(dir, name, "files"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(filepath.Join(dir, name), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	locked := filepath.Join(dir, ".export-a.tmp-1")
+	if err := os.Chmod(locked, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+	if err := CleanStale(root, "", 24*time.Hour, time.Now()); err == nil {
+		t.Fatal("the failure was not reported")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".export-b.tmp-2")); !os.IsNotExist(err) {
+		t.Fatal("the second folder stayed")
 	}
 }
 

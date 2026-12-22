@@ -41,3 +41,58 @@ func TestMinuteSchedulesConvergeAndResumeEachMinute(t *testing.T) {
 		t.Fatal("invalid schedule payload/state", malformed, err)
 	}
 }
+
+// A schedule that repeats the same idempotent work adds nothing while one row
+// of its kind still waits or runs. A second row only makes the queue look
+// stuck.
+func TestCoalescedScheduleWaitsForTheLiveJob(t *testing.T) {
+	q, pool := freshQueue(t)
+	ctx := context.Background()
+	at := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	schedule := Schedule{Name: "refresh", Kind: "refresh", Version: 1, Interval: 15 * time.Minute, Enabled: true, Coalesce: true,
+		Build: func(string) map[string]any { return map[string]any{} }}
+	other := schedule
+	other.Name, other.Kind, other.Coalesce = "plain", "plain", false
+	s := NewScheduler(pool, []Schedule{schedule, other})
+	tick := func(minutes int) {
+		t.Helper()
+		s.now = func() time.Time { return at.Add(time.Duration(minutes) * time.Minute) }
+		if _, err := s.Tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := func(kind string) (n int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM job_queue WHERE kind=$1`, kind).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	tick(0)
+	tick(15) // Still queued.
+	job, err := q.Claim(ctx, "refresh", "worker", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tick(30) // Running.
+	if got := rows("refresh"); got != 1 {
+		t.Fatalf("rows while one is live = %d, want 1", got)
+	}
+	if got := rows("plain"); got != 3 {
+		t.Fatalf("a schedule without coalescing has %d rows, want 3", got)
+	}
+	// Work that a producer enqueues itself is never dropped.
+	if result, err := Enqueue(ctx, pool, "refresh", []byte(`{"version":1}`), "after-build", 3, time.Time{}); err != nil || !result.Created {
+		t.Fatalf("enqueue while one is live = %+v %v", result, err)
+	}
+	if err := q.Complete(ctx, job.ID, job.LeaseToken); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE job_queue SET status='done' WHERE dedupe_key='after-build'`); err != nil {
+		t.Fatal(err)
+	}
+	tick(31) // The skipped period is caught up as soon as nothing is live.
+	if got := rows("refresh"); got != 3 {
+		t.Fatalf("rows after the work ended = %d, want 3", got)
+	}
+}

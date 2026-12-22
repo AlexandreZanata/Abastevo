@@ -216,6 +216,14 @@ SELECT upper(p.state), COALESCE(d.alias, ''), '', '', NULL, NULL,
     jsonb_build_object('photo_alias', CASE WHEN p.state = 'active' THEN d.alias END)
 FROM community_driver_photos p LEFT JOIN community_driver_aliases d ON d.account_id = p.account_id
 WHERE $1 = 'DRIVER_PHOTO' AND p.id = $2::uuid
+UNION ALL
+SELECT CASE WHEN o.deleted THEN 'DELETED' WHEN o.hidden_at IS NOT NULL THEN 'HIDDEN'
+        WHEN btrim(o.note) <> '' AND o.note_approved_revision IS DISTINCT FROM o.revision THEN 'PENDING' ELSE 'PUBLIC' END,
+    '', COALESCE(p.name, ''), CASE WHEN o.deleted THEN '' ELSE o.note END, NULL, NULL,
+    jsonb_build_object('connector', o.connector_code, 'price_milli_brl', o.price_milli_brl_per_kwh, 'unit', 'kWh', 'condition', o.condition,
+        'occurred_on', o.observed_day, 'reports', (SELECT count(*) FROM charging_observation_reports r WHERE r.observation_id = o.id))
+FROM charging_observations o LEFT JOIN charging_places p ON p.id = o.place_id
+WHERE $1 = 'CHARGING_OBSERVATION' AND o.id = $2::uuid
 LIMIT 1
 `
 

@@ -35,6 +35,23 @@ func (q *Queries) AcknowledgeDeadJob(ctx context.Context, arg AcknowledgeDeadJob
 }
 
 const claimJob = `-- name: ClaimJob :one
+WITH exhausted AS (
+    UPDATE job_queue AS e SET
+        status = 'dead',
+        lease_expires_at = NULL,
+        worker_id = '',
+        last_error = left('lease expired on the last attempt'
+            || CASE WHEN e.last_error = '' THEN '' ELSE '; before that: ' || e.last_error END, 2000)
+    WHERE e.id IN (
+        SELECT x.id FROM job_queue AS x
+        WHERE x.status = 'leased' AND x.lease_expires_at < now()
+            AND x.attempts > x.max_attempts
+            AND ($3 = '' OR x.kind = $3)
+            AND NOT (x.kind = ANY($4::text[]))
+        FOR UPDATE SKIP LOCKED
+        LIMIT 100
+    )
+)
 UPDATE job_queue AS j SET
     status = 'leased',
     lease_token = j.lease_token + 1,
@@ -43,7 +60,7 @@ UPDATE job_queue AS j SET
     attempts = j.attempts + 1
 WHERE j.id = (
     SELECT id FROM job_queue
-    WHERE (status = 'queued' OR (status = 'leased' AND lease_expires_at < now()))
+    WHERE (status = 'queued' OR (status = 'leased' AND lease_expires_at < now() AND attempts <= max_attempts))
         AND not_before <= now()
         AND ($3 = '' OR kind = $3)
         AND NOT (kind = ANY($4::text[]))
@@ -62,6 +79,10 @@ type ClaimJobParams struct {
 	ExcludedKinds []string    `json:"excluded_kinds"`
 }
 
+// A running handler renews its lease, so an expired one belongs to a worker
+// that died. If that was the last attempt, the job runs once more: a handler
+// may settle its own records on that run. If the worker dies again the job
+// parks here, because it never reaches FailJob and would crash forever.
 func (q *Queries) ClaimJob(ctx context.Context, arg ClaimJobParams) (JobQueue, error) {
 	row := q.db.QueryRow(ctx, claimJob,
 		arg.LeaseTtl,
@@ -234,6 +255,19 @@ func (q *Queries) GetJobByDedupe(ctx context.Context, dedupeKey pgtype.Text) (Ge
 	return i, err
 }
 
+const hasLiveJob = `-- name: HasLiveJob :one
+SELECT EXISTS (
+    SELECT 1 FROM job_queue WHERE kind = $1 AND status IN ('queued','leased')
+) AS live
+`
+
+func (q *Queries) HasLiveJob(ctx context.Context, kind string) (bool, error) {
+	row := q.db.QueryRow(ctx, hasLiveJob, kind)
+	var live bool
+	err := row.Scan(&live)
+	return live, err
+}
+
 const jobBacklog = `-- name: JobBacklog :one
 
 SELECT (SELECT COUNT(*) FROM job_queue WHERE status = 'queued')::bigint AS queued,
@@ -337,6 +371,36 @@ func (q *Queries) ListUnacknowledgedDeadJobs(ctx context.Context, rowLimit int32
 	return items, nil
 }
 
+const postponeJob = `-- name: PostponeJob :execrows
+UPDATE job_queue
+SET status = 'queued', attempts = GREATEST(attempts - 1, 0),
+    lease_expires_at = NULL, worker_id = '',
+    not_before = now() + ($1::text)::interval, last_error = $2
+WHERE id = $3 AND lease_token = $4 AND status = 'leased'
+`
+
+type PostponeJobParams struct {
+	Delay      string      `json:"delay"`
+	Reason     string      `json:"reason"`
+	ID         pgtype.UUID `json:"id"`
+	LeaseToken int64       `json:"lease_token"`
+}
+
+// Returns the job with its attempt: the handler stopped for a reason that
+// says nothing about the job, like a shutdown or a busy resource.
+func (q *Queries) PostponeJob(ctx context.Context, arg PostponeJobParams) (int64, error) {
+	result, err := q.db.Exec(ctx, postponeJob,
+		arg.Delay,
+		arg.Reason,
+		arg.ID,
+		arg.LeaseToken,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const purgeFinishedSchedules = `-- name: PurgeFinishedSchedules :execrows
 DELETE FROM job_queue
 WHERE id IN (
@@ -357,6 +421,26 @@ type PurgeFinishedSchedulesParams struct {
 // the scheduler can never enqueue the same key again.
 func (q *Queries) PurgeFinishedSchedules(ctx context.Context, arg PurgeFinishedSchedulesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, purgeFinishedSchedules, arg.FinishedBefore, arg.Batch)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const renewJobLease = `-- name: RenewJobLease :execrows
+UPDATE job_queue
+SET lease_expires_at = now() + ($1::text)::interval
+WHERE id = $2 AND lease_token = $3 AND status = 'leased'
+`
+
+type RenewJobLeaseParams struct {
+	LeaseTtl   string      `json:"lease_ttl"`
+	ID         pgtype.UUID `json:"id"`
+	LeaseToken int64       `json:"lease_token"`
+}
+
+func (q *Queries) RenewJobLease(ctx context.Context, arg RenewJobLeaseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renewJobLease, arg.LeaseTtl, arg.ID, arg.LeaseToken)
 	if err != nil {
 		return 0, err
 	}

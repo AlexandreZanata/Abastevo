@@ -47,6 +47,7 @@ echo "== sqlc vet + drift =="
 
 echo "== openapi lint =="
 vacuum lint -r contracts/openapi/vacuum-rules.yaml contracts/openapi/v1.yaml --no-update-check
+vacuum lint -r contracts/openapi/vacuum-rules.yaml contracts/openapi/commercial-v1.yaml --no-update-check
 
 echo "== secret scan (tracked) =="
 bash scripts/scan-secrets.sh

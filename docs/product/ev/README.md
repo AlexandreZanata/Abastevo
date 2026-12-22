@@ -103,6 +103,10 @@ ceiling, legacy data and PRM professional/financial/cloud capability matrix.
   stable public charging entity and exact tariff/condition/component scope. Store
   reported/observed times, provenance and bounded content; support correction,
   withdrawal, replay, owner reads, quotas and existing moderation/privacy.
+  The free-text note is public only after an operator approves exactly that
+  text; until then the public field is an empty string and only its author reads
+  it. A changed note waits again; the price and the other fields never wait
+  ([runbook](../../operations/moderation-feedback.md#charging-observations-b-br-ev-13)).
   No compulsory GPS, payment, document upload or public home-location admission.
   Ordinary optional media follows existing accepted retention/proof policy only.
 - **B-BR-EV-14 — Independent signals:** price report, successful/failed charging

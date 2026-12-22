@@ -32,6 +32,10 @@ active value. Existing tested placeholder/equality/CNPJ rules define usable.
 Pins in `name_inputs` are provenance, not extra registry row denominators.
 The registry's accepted/duplicate/quarantine accounting remains independently
 checked. Checksums and succession links are recomputed deterministically for
-v3; old output remains unchanged when the option is absent. Legal-name-only
+v3. The checksum covers what the row says about the station, with the source,
+profile and observation date of the name; it leaves out the reference, edition
+and SHA-256 of the consumed file, which change with every other station. A
+stored row therefore keeps the provenance of the first file that said it.
+Old output remains unchanged when the option is absent. Legal-name-only
 v3 is permitted with an empty descriptor. Rights admission and acquisition
 permission remain separate from successful parsing or checksum verification.

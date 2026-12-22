@@ -18,6 +18,7 @@ not the Android code, the web builds or the Rust preparers
 | `cmd/ops` | Restricted operator CLI (shipped as `/ops` in the api image); every command is audited. |
 | `cmd/station-*` | Offline official-data tools: `station-sync` (daily registry refresh), `station-load`, `station-prices`, `station-locate`, `station-review`, `station-discover`. |
 | `cmd/map*`, `cmd/portal*`, `cmd/charging-catalog` | Map overlay/distribution signing and verification, static portal generation/verification/promotion, EV catalog review. |
+| `cmd/e2e`, `internal/e2e` | Product journeys with simulated providers, run by `cmd/api` tests or against a stack that you start ([testing](../docs/backend/testing.md#product-journeys)). |
 | `internal/modules/<module>/` | One bounded context each: `domain/` (pure rules), `application/` (use cases and ports), `adapters/` (sqlc/pgx stores, `http/` handlers, jobs). |
 | `internal/platform/` | Shared infrastructure: `config`, `database`, `migrate`, `httpserver`/`httpapi`, `jobs`, `telemetry`, `health`, `apicontract` (OpenAPI and golden-vector tests), `runtimegrants`, and the enterprise plane (`orgapi`, `orgquota`, `orgtest`, `enterprisesuite`). |
 | `db/migrations/` | Embedded, append-only SQL chain plus `schema_min_supported` (release compatibility floor). |
@@ -127,11 +128,16 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
   (`scripts/panel-browser-tests.py`), and against the real API the walk of the
   panel, the backoffice and the approved support access. The test tools are pinned by hash in
   `business-web/tests/requirements.txt`.
+- `.github/workflows/sites.yml` does the same for the public site and the
+  developer portal: `scripts/panel-browser-tests.py sites` after their builds,
+  with the tools of `landing/tests/requirements.txt`.
 - Unit tests, static checks and the vulnerability scan run once per commit, in
   `quick.yml`; `make quick-verify PART=go` is that runner.
 - A push to main does not repeat a gate whose pull request passed on exactly
   the same files (`scripts/ci-verified-tree.py`). `ci-cache.yml` fills the
   build caches from main; it compiles and never stores a test result.
+- `TestProductJourneys` in `cmd/api` uses every product from start to end; see
+  [testing](../docs/backend/testing.md#product-journeys).
 - Two suites in `cmd/api` start the real process and guard the API as a whole:
   `TestEveryContractOperationAnswersAsDocumented` calls every operation of the
   contract without credentials, and `TestPublicReadsReturnTheExpectedValues`
@@ -170,9 +176,14 @@ unsafe combinations; staging and production require an explicit DSN.
   Keep delay + timeout + 5s below the pod's `terminationGracePeriodSeconds`.
 - Private storage: `ANPFUEL_R2_{ENDPOINT,BUCKET,REGION,ACCESS_KEY_ID,SECRET_ACCESS_KEY}`
   (all or nothing; unset disables upload issuance; HTTPS when enterprise is on),
+  `ANPFUEL_R2_INTERNAL_ENDPOINT` (optional: `http://<service>[:port]` in the same
+  namespace, or https; API and worker connect there while URLs stay signed for
+  the public endpoint; `cmd/ops` keeps using the public one),
   `ANPFUEL_DEV_STORAGE_SERVICE`, `ANPFUEL_DEV_PHOTO_PREVIEW_UNTIL`,
-  `ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS` (default 0 = intake closed; same value
-  on every replica), `ANPFUEL_TRAINING_TERMS_DIGEST`.
+  `ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS` (stored photos waiting for deletion;
+  default 0 = intake closed, 1–2000 = 2000, at most 3840; same value on every
+  replica; [intake limits](../docs/security/retention.md#photo-intake-limits)),
+  `ANPFUEL_TRAINING_TERMS_DIGEST`.
 - Admin API (`/v1/admin/*` mounts only with key hash and origin):
   `ANPFUEL_ADMIN_KEY_SHA256`, `ANPFUEL_ADMIN_KEY_SHA256_NEXT` (rotation),
   `ANPFUEL_ADMIN_ORIGIN`, `ANPFUEL_ADMIN_ALLOWED_CIDRS`.
@@ -180,6 +191,8 @@ unsafe combinations; staging and production require an explicit DSN.
   station, needs R2), `ANPFUEL_FORUM_ENABLED`, `ANPFUEL_DRIVER_ENABLED`,
   `ANPFUEL_ANP_DISCOVERY_ENABLED`,
   `ANPFUEL_PRICE_RANKING_{ENABLED,CACHE_ENTRIES,CACHE_TTL_SECONDS}`,
+  `ANPFUEL_NEARBY_INDEX_ENABLED` (default true; false sends nearby searches to
+  the database),
   `ANPFUEL_CHARGING_{READS,IMPORTS}_ENABLED`,
   `ANPFUEL_QUALITY_{READS,COMPANY_READS,REPORTS,IMPORTS,DISCOVERY,REVALIDATION,SANCTIONS_DISCOVERY,ENFORCEMENT_IMPORTS,ENFORCEMENT_DISCOVERY}_ENABLED`.
   Source imports and schedules are independent and default off; a schedule

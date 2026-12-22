@@ -41,7 +41,7 @@ func opDraft(id string) chargingdomain.Observation {
 }
 func TestOperationalEventsPersistAndValidateActualTarget(t *testing.T) {
 	p := operationalPool(t)
-	s := ObservationStore{Pool: p}
+	s := ObservationStore{Pool: p, Cases: queue{}}
 	ctx := context.Background()
 	sample := opDraft("eeeeeeee-1111-4111-8111-000000000001")
 	if _, err := s.Submit(ctx, opOwner, sample); err != nil {
@@ -88,7 +88,7 @@ func TestOperationalEventsPersistAndValidateActualTarget(t *testing.T) {
 }
 func TestChargingSubmitReplayBindsBodyAndOwner(t *testing.T) {
 	p := operationalPool(t)
-	s := ObservationStore{Pool: p}
+	s := ObservationStore{Pool: p, Cases: queue{}}
 	ctx := context.Background()
 	sample := opDraft("eeeeeeee-1111-4111-8111-000000000010")
 	if _, err := s.Submit(ctx, opOwner, sample); err != nil {
@@ -112,7 +112,7 @@ func TestChargingSubmitReplayBindsBodyAndOwner(t *testing.T) {
 
 func TestChargingCommandReceiptsSurviveLostReplyAndModeration(t *testing.T) {
 	p := operationalPool(t)
-	s := ObservationStore{Pool: p}
+	s := ObservationStore{Pool: p, Cases: queue{}}
 	ctx := context.Background()
 	draft := opDraft("eeeeeeee-1111-4111-8111-000000000020")
 	if _, err := s.Submit(ctx, opOwner, draft); err != nil {
@@ -153,7 +153,7 @@ func TestChargingCommandReceiptsSurviveLostReplyAndModeration(t *testing.T) {
 
 func TestChargingCommandConcurrencyAndCancellation(t *testing.T) {
 	p := operationalPool(t)
-	s := ObservationStore{Pool: p}
+	s := ObservationStore{Pool: p, Cases: queue{}}
 	ctx := context.Background()
 	draft := opDraft("eeeeeeee-1111-4111-8111-000000000030")
 	barrier := make(chan struct{})
@@ -182,7 +182,7 @@ func TestChargingCommandConcurrencyAndCancellation(t *testing.T) {
 func TestOperationalQuotaConcurrentDistinctCommands(t *testing.T) {
 	p := operationalPool(t)
 	ctx := context.Background()
-	s := ObservationStore{Pool: p}
+	s := ObservationStore{Pool: p, Cases: queue{}}
 	_, err := p.Exec(ctx, `INSERT INTO charging_observations(id,account_id,connector_code,condition,observed_day,note)
  SELECT md5('synthetic-quota-'||n::text)::uuid,$1,'TYPE2','UNKNOWN',CURRENT_DATE,'Synthetic quota fixture'
  FROM generate_series(1,$2::int) n`, opOwner, chargingdomain.MaxObservationsPerAccount-1)

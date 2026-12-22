@@ -80,7 +80,9 @@ func TestClientAllowancesStayFarBelowGlobalBudgets(t *testing.T) {
 	if MaxCodesPerClientPerHour != 10 {
 		t.Errorf("MaxCodesPerClientPerHour = %d, want 10", MaxCodesPerClientPerHour)
 	}
-	// At least 20 distinct clients are needed to drain either default budget.
+	// Inside one clock hour at least 20 clients are needed to drain either
+	// default budget. Around a full hour ten are enough, because a client
+	// window is a clock hour and the shared budgets roll.
 	if MaxKeyAccountsPerHour/MaxKeyAccountsPerClientPerHour < 20 {
 		t.Error("one client can take more than 5% of the creation budget")
 	}
@@ -90,5 +92,22 @@ func TestClientAllowancesStayFarBelowGlobalBudgets(t *testing.T) {
 	// A legitimate user can still spend the whole per-address resend budget.
 	if MaxCodesPerClientPerHour < MaxCodesPerAddressPerHour {
 		t.Error("per-client code allowance is below the per-address allowance")
+	}
+}
+
+// The guess budget covers honest typing mistakes and ends by itself.
+func TestCodeGuessBudget(t *testing.T) {
+	if MaxFailedCodeChecks != 30 || CodeGuessWindowSeconds != 6*3600 {
+		t.Errorf("guess budget = %d in %d s, want 30 in 6 h", MaxFailedCodeChecks, CodeGuessWindowSeconds)
+	}
+	if CodeGuessBudgetSpent(MaxFailedCodeChecks-1) || !CodeGuessBudgetSpent(MaxFailedCodeChecks) {
+		t.Error("the budget must close at its limit and not before")
+	}
+	if MaxFailedCodeChecks < 2*CodeMaxAttempts {
+		t.Error("one mistyped code must not end email recovery")
+	}
+	// Verifiers must outlive the window, or the count would forget guesses.
+	if CodePurgeGraceSeconds < CodeGuessWindowSeconds {
+		t.Error("codes are purged inside the guess window")
 	}
 }

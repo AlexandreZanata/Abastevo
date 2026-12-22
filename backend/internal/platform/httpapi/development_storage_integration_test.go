@@ -50,11 +50,11 @@ func TestDevelopmentStorageSignedProxyRoundTrip(t *testing.T) {
 	}))
 	defer peer.Close()
 	target, _ := url.Parse(peer.URL)
-	server := httptest.NewServer(developmentStorageProxy("abastevo-dev-photos", target))
+	cred := storage.Credentials{AccessKeyID: "synthetic-upload", SecretAccessKey: "synthetic-local-only"}
+	server := httptest.NewServer(developmentStorageProxy("abastevo-dev-photos", target, verifyWith(cred)))
 	defer server.Close()
 	endpoint, _ := url.Parse(server.URL)
 	originalHost = endpoint.Host
-	cred := storage.Credentials{AccessKeyID: "synthetic-upload", SecretAccessKey: "synthetic-local-only"}
 	in := storage.PresignInput{Endpoint: server.URL, Bucket: "abastevo-dev-photos", Key: "q/proxy.jpg", Namespace: "q/", ContentType: "image/jpeg", MaxBytes: 10, Region: "us-east-1", Now: time.Now()}
 	put, err := storage.PresignPUT(in, cred)
 	if err != nil {

@@ -44,6 +44,17 @@ var (
 	ErrAuthExpired   = errors.New("auth: proof expired")
 )
 
+// Refused reports whether err judges the proof. Any other error of Verify
+// means that the proof was not checked, for example during a database outage.
+func Refused(err error) bool {
+	for _, refusal := range []error{ErrAuthMissing, ErrAuthMalformed, ErrAuthDenied, ErrAuthReplayed, ErrAuthExpired} {
+		if errors.Is(err, refusal) {
+			return true
+		}
+	}
+	return false
+}
+
 // Identity is the server-derived caller: contributor and key resolved from
 // the verified key, never from body-supplied IDs (B-BR-004).
 type Identity struct {

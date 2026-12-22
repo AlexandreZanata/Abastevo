@@ -86,6 +86,7 @@ type Gauge struct {
 type GaugeFunc struct {
 	name string
 	help string
+	kind string
 	fn   func() float64
 }
 
@@ -156,6 +157,16 @@ func (r *Registry) Gauge(name, help string, labels ...string) (*Gauge, error) {
 
 // GaugeFunc registers a scrape-time gauge.
 func (r *Registry) GaugeFunc(name, help string, fn func() float64) (*GaugeFunc, error) {
+	return r.scrapeFunc(name, help, "gauge", fn)
+}
+
+// CounterFunc registers a total that something else counts, such as the
+// connection pool; fn must never go back while the process lives.
+func (r *Registry) CounterFunc(name, help string, fn func() float64) (*GaugeFunc, error) {
+	return r.scrapeFunc(name, help, "counter", fn)
+}
+
+func (r *Registry) scrapeFunc(name, help, kind string, fn func() float64) (*GaugeFunc, error) {
 	if err := checkName(name, nil); err != nil {
 		return nil, err
 	}
@@ -164,7 +175,7 @@ func (r *Registry) GaugeFunc(name, help string, fn func() float64) (*GaugeFunc, 
 	if g, ok := r.funcs[name]; ok {
 		return g, nil
 	}
-	g := &GaugeFunc{name: name, help: help, fn: fn}
+	g := &GaugeFunc{name: name, help: help, kind: kind, fn: fn}
 	r.funcs[name] = g
 	return g, nil
 }

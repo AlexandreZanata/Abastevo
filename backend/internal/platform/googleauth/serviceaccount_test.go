@@ -9,10 +9,12 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -112,4 +114,82 @@ func TestAccessTokenRefusesRedirectsAndBadReplies(t *testing.T) {
 		}
 		server.Close()
 	}
+}
+
+// tokenServer is the token endpoint without a network.
+type tokenServer func(*http.Request) (*http.Response, error)
+
+func (s tokenServer) RoundTrip(r *http.Request) (*http.Response, error) { return s(r) }
+
+func testAccount(t *testing.T, server tokenServer) *ServiceAccount {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, err := New(keyJSON(t, key, "abastevo-push"), "s", &http.Client{Transport: server}, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return account
+}
+
+// While Google hangs, a caller whose request ended does not stay in line.
+func TestAccessTokenCallerWhoLeftDoesNotWait(t *testing.T) {
+	asked, release := make(chan struct{}), make(chan struct{})
+	ask := sync.OnceFunc(func() { close(asked) })
+	account := testAccount(t, func(*http.Request) (*http.Response, error) {
+		ask()
+		<-release
+		return nil, errors.New("connection reset")
+	})
+	first := make(chan error, 1)
+	go func() { _, err := account.AccessToken(context.Background()); first <- err }()
+	<-asked
+	gone, leave := context.WithCancel(context.Background())
+	leave()
+	second := make(chan error, 1)
+	go func() { _, err := account.AccessToken(gone); second <- err }()
+	select {
+	case err := <-second:
+		if !errors.Is(err, ErrUnavailable) {
+			t.Error(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("a cancelled caller waits for the request of another one")
+	}
+	close(release)
+	if err := <-first; !errors.Is(err, ErrUnavailable) {
+		t.Error(err)
+	}
+}
+
+// A failed exchange is not repeated for ten seconds, and a token in its last
+// minute still serves meanwhile. A token past its life never does.
+func TestAccessTokenRemembersAFailureAndUsesATokenUntilItEnds(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	calls, status := 0, http.StatusOK
+	account := testAccount(t, func(*http.Request) (*http.Response, error) {
+		calls++
+		body := `{"access_token":"synthetic-token","token_type":"Bearer","expires_in":3600}`
+		return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	account.Now = func() time.Time { return now }
+	expect := func(when string, want error, requests int) {
+		t.Helper()
+		if token, err := account.AccessToken(context.Background()); !errors.Is(err, want) || (err == nil) != (token != "") || calls != requests {
+			t.Errorf("%s: %q, %v after %d requests, want %v after %d", when, token, err, calls, want, requests)
+		}
+	}
+	expect("first", nil, 1)
+	status = http.StatusServiceUnavailable
+	now = now.Add(time.Hour - 30*time.Second)
+	expect("last minute, Google down", nil, 2)
+	expect("remembered failure", nil, 2)
+	now = now.Add(30 * time.Second)
+	expect("ended", ErrUnavailable, 3)
+	expect("remembered failure without a token", ErrUnavailable, 3)
+	status = http.StatusOK
+	now = now.Add(10 * time.Second)
+	expect("back", nil, 4)
 }

@@ -2,19 +2,22 @@ package prepared
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	charging "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/charging"
 	chargingdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/charging/domain"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // ProjectionItem is one community observation with helpfulness tallies
 // for read-side aggregation. Hidden, deleted and expired records never
-// appear here (expiry filters by date without writing).
+// appear here (expiry filters by date without writing), and Note is empty
+// until an operator approves the text.
 type ProjectionItem struct {
 	ID            string
 	ConnectorCode string
@@ -60,10 +63,10 @@ func Vote(ctx context.Context, pool *pgxpool.Pool, accountID, observationID, cho
 	return err
 }
 
-// Report flags one observation for operator review (no self-reports:
-// callers verify; duplicate reports converge). Reports never hide
-// directly; resolution sets visibility explicitly.
-func Report(ctx context.Context, pool *pgxpool.Pool, accountID, observationID, reason, detail string) error {
+// Report files one observation for operator review and opens or joins its
+// moderation case in the same transaction (no self-reports: callers verify;
+// duplicate reports converge). A report never hides anything by itself.
+func (s ObservationStore) Report(ctx context.Context, accountID, observationID, reason, detail string) error {
 	if accountID == "" || observationID == "" {
 		return chargingdomain.ErrNotOwner
 	}
@@ -75,7 +78,9 @@ func Report(ctx context.Context, pool *pgxpool.Pool, accountID, observationID, r
 	if len(detail) > 1024 {
 		return chargingdomain.ErrInvalidObservation
 	}
-	q := charging.New(pool)
+	if s.Cases == nil {
+		return errors.New("charging case queue unconfigured")
+	}
 	accountUUID, err := pgUUID(accountID)
 	if err != nil {
 		return chargingdomain.ErrNotOwner
@@ -88,14 +93,52 @@ func Report(ctx context.Context, pool *pgxpool.Pool, accountID, observationID, r
 	if err != nil {
 		return err
 	}
-	_, err = q.ReportObservation(ctx, charging.ReportObservationParams{
-		ID: reportID, AccountID: accountUUID, ObservationID: observationUUID,
-		Reason: reason, Detail: detail,
+	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		q := charging.New(tx)
+		// The author, a decision and a report take the row in the same order.
+		row, err := q.ChargingObservationByID(ctx, observationUUID)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (row.Deleted || row.HiddenAt.Valid)) {
+			return chargingdomain.ErrInvalidObservation
+		}
+		if err != nil {
+			return err
+		}
+		_, err = q.ReportObservation(ctx, charging.ReportObservationParams{
+			ID: reportID, AccountID: accountUUID, ObservationID: observationUUID,
+			Reason: reason, Detail: detail,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return s.Cases.Open(ctx, tx, hexUUID(observationUUID), reason)
 	})
-	if err != nil && strings.Contains(err.Error(), "no rows") {
-		return nil
+}
+
+// HideTx takes a reviewed observation out of public reads. Its author keeps
+// it. It joins the audited moderation action.
+func (s ObservationStore) HideTx(ctx context.Context, tx pgx.Tx, observationID string) error {
+	id, err := pgUUID(observationID)
+	if err != nil {
+		return chargingdomain.ErrGone
+	}
+	hidden, err := charging.New(tx).HideObservation(ctx, id)
+	if err == nil && hidden == 0 {
+		return chargingdomain.ErrGone
 	}
 	return err
+}
+
+// ReviewNoteTx publishes or withholds the current note. An observation that
+// left meanwhile has nothing to publish, and its case can still close.
+func (s ObservationStore) ReviewNoteTx(ctx context.Context, tx pgx.Tx, observationID string, publish bool) error {
+	id, err := pgUUID(observationID)
+	if err != nil {
+		return nil
+	}
+	return charging.New(tx).ReviewObservationNote(ctx, charging.ReviewObservationNoteParams{ID: id, Publish: publish})
 }
 
 // Project returns visible observations for a place with tallies,

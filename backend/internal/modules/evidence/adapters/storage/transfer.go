@@ -114,6 +114,9 @@ func privateClient(client *http.Client) *http.Client {
 	}
 	clone := *client
 	clone.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	if route := internalRoute.Load(); route != nil {
+		clone.Transport = &internalTransport{route: route, base: clone.Transport}
+	}
 	return &clone
 }
 

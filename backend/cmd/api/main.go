@@ -129,10 +129,11 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/health"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/loadshed"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/moderationsuite"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/metrics"
 	"github.com/go-chi/chi/v5"
@@ -258,12 +259,30 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	router.Use(organizationTelemetry)
+	cacheReads, err := metricsReg.Counter("public_cache_reads_total", "Cacheable reads by outcome.", "outcome")
+	if err != nil {
+		return err
+	}
+	refusals, err := metricsReg.Counter("http_refused_total", "Requests refused before any work, by cause and kind.", "cause", "kind")
+	if err != nil {
+		return err
+	}
+	refused := func(cause string) func(string) {
+		return func(kind string) { _ = refusals.Inc(metricsReg, map[string]string{"cause": cause, "kind": kind}) }
+	}
+	sharedReads := publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil)
+	sharedReads.Unseen = unseenWrite
+	sharedReads.Observe = func(outcome string) { _ = cacheReads.Inc(metricsReg, map[string]string{"outcome": outcome}) }
 	// The cache answers first: only reads that reach storage spend the
-	// client's allowance.
-	router.Use(
-		publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil).Middleware,
-		readlimit.New(cfg.PublicReadsPerSecond, clientIP, costlyPublicRead, nil).Middleware,
-	)
+	// client's allowance and take a place in their room.
+	router.Use(httpserver.AnswerExpired, sharedReads.Middleware)
+	router.Use(clientAllowances(cfg.PublicReadsPerSecond, clientIP, refused("client"), nil)...)
+	router.Use(loadshed.New(readRooms, readRoomWait, readRoom, refused("busy")).Middleware)
+	// Innermost, so that it names the slow routes and not those that queued
+	// behind them.
+	router.Use(httpserver.WarnSlow(logger, time.Second, func(r *http.Request) bool {
+		return isConversationStream(r) || transferDeadline(cfg)(r) > 0
+	}))
 	// Lazy pool: the process boots (live, not ready) while PostgreSQL is
 	// down. Closed after the server drains, at shutdown.
 	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.RequestOptions())
@@ -271,13 +290,31 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	defer pool.Close()
+	// A full request pool is a slow page, not a lost database: health keeps
+	// its own connections, so readiness never waits behind readers.
+	probes, err := database.Open(context.Background(), cfg.DatabaseURL, database.ProbeOptions())
+	if err != nil {
+		return err
+	}
+	defer probes.Close()
 	// The embedded chain is hashed once here; readiness then only reads the
 	// ledger, and the handler shares one verdict per health.DefaultCacheTTL.
 	schemaChecker, err := migrate.NewChecker(dbmigrations.Files)
 	if err != nil {
 		return err
 	}
-	healthHandler, err := health.New(logger, 0, health.Check{Name: "db", Fn: pool.Ping}, health.Check{Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, pool.Underlying()) }})
+	checks := []health.Check{{Name: "db", Fn: probes.Ping}, {Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, probes.Underlying()) }}}
+	var nearby *directoryread.NearbyIndex
+	if cfg.NearbyIndexEnabled {
+		nearby = directoryread.NewNearbyIndex(pool.Underlying())
+		indexCtx, stopIndex := context.WithCancel(context.Background())
+		defer stopIndex()
+		go nearby.Run(indexCtx, func(err error) {
+			logger.Warn(context.Background(), "directory.nearby-index", "nearby index not refreshed", slog.String("error", err.Error()))
+		})
+		checks = append(checks, health.Check{Name: "nearby-index", Fn: func(context.Context) error { return nearby.Ready() }})
+	}
+	healthHandler, err := health.New(logger, 0, checks...)
 	if err != nil {
 		return err
 	}
@@ -296,7 +333,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if _, err := metricsReg.GaugeFunc("db_up", "Database reachability: 1 up, 0 down.", func() float64 {
 		ctx, cancel := scrapeCtx()
 		defer cancel()
-		if err := pool.Ping(ctx); err != nil {
+		if err := probes.Ping(ctx); err != nil {
 			return 0
 		}
 		return 1
@@ -312,6 +349,23 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return float64(rawPool.Stat().IdleConns())
 	}); err != nil {
 		return err
+	}
+	if _, err := metricsReg.GaugeFunc("db_pool_max", "Most connections the request pool opens.", func() float64 {
+		return float64(rawPool.Stat().MaxConns())
+	}); err != nil {
+		return err
+	}
+	for name, total := range map[string]struct {
+		help string
+		read func(*pgxpool.Stat) float64
+	}{
+		"db_pool_waits_total":          {"Requests that found no idle connection.", func(s *pgxpool.Stat) float64 { return float64(s.EmptyAcquireCount()) }},
+		"db_pool_wait_seconds_total":   {"Seconds those requests waited for one.", func(s *pgxpool.Stat) float64 { return s.EmptyAcquireWaitTime().Seconds() }},
+		"db_pool_canceled_waits_total": {"Requests that gave up waiting for a connection.", func(s *pgxpool.Stat) float64 { return float64(s.CanceledAcquireCount()) }},
+	} {
+		if _, err := metricsReg.CounterFunc(name, total.help, func() float64 { return total.read(rawPool.Stat()) }); err != nil {
+			return err
+		}
 	}
 	if _, err := metricsReg.GaugeFunc("jobs_queued", "Queued jobs awaiting claim.", func() float64 {
 		ctx, cancel := scrapeCtx()
@@ -350,10 +404,15 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// modules together: the official handler gets station existence as a
 	// closure so modules never cross-read.
 	stations := directoryread.NewReader(pool.Underlying())
-	prices := officialread.NewReader(pool.Underlying())
+	prices := officialread.NewReader(pool.Underlying()).CacheRankingCoverage(
+		cfg.PriceRankingCacheEntries, time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second)
 	communityPrices := communityread.NewReader(pool.Underlying())
 	communityhttp.FeedHandler{Read: communityPrices.Feed, Summary: communityPrices.CitySummary, Secrets: cfg.CursorSecret}.RegisterRoutes(router)
-	directoryhttp.Handler{Stations: stations, Secrets: cfg.CursorSecret}.RegisterRoutes(router)
+	directory := directoryhttp.Handler{Stations: stations, Secrets: cfg.CursorSecret}
+	if nearby != nil {
+		directory.Pages = nearby
+	}
+	directory.RegisterRoutes(router)
 	mapdata.Handler{Store: mapdata.NewStore(rawPool), Secrets: cfg.CursorSecret}.RegisterRoutes(router)
 	if cfg.MapDistributionDir != "" {
 		keys, err := mapdist.ParsePublicKeys(cfg.MapDistributionKeys)
@@ -370,6 +429,10 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// profile handler gets the canonical reader as a closure so
 	// modules never cross-read. Anonymous; no badge without a grant.
 	accountStore := accountadapters.NewPGStoreWithCodeLimit(pool.Underlying(), cfg.MailMaxCodesPerHour)
+	accountStore.MaxAccountsPerHour = cfg.MaxAccountsPerHour
+	if accountStore.OnBudgetRefused, err = accountBudgetSignal(metricsReg, logger); err != nil {
+		return err
+	}
 	// PAY-20: verified payment runtime. Provider clients exist only for
 	// maintenance-ready channels; sales stay off and operator proofs stay
 	// unimplemented, so dependent commands fail closed. Owner proofs are
@@ -521,7 +584,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// SEC02-C: deliberate global ceilings, separate from per-client/key
 	// fairness; zero disables an operation (no global cap).
 	globalBreaker := identityhttp.NewGlobalBreaker(cfg.GlobalQuotaChallenge, cfg.GlobalQuotaRegister, cfg.GlobalQuotaWrite)
-	identityhttp.Handler{Registrar: identityRegistrar, Authority: cfg.CanonicalHost, QuotaSecret: cfg.CursorSecret, CheckQuota: identityLimiter.Check, TrustedProxies: trustedProxies, GlobalBreaker: globalBreaker}.RegisterRoutes(router)
+	addressLimiter := identityadapters.NewAddressLimiter(pool.Underlying(), identitydomain.AddressQuotaPolicy(), identitydomain.WideAddressQuotaPolicy())
+	identityhttp.Handler{Registrar: identityRegistrar, Authority: cfg.CanonicalHost, QuotaSecret: cfg.CursorSecret, CheckQuota: identityLimiter.Check, CheckAddress: addressLimiter.Check, KnownKey: identityRegistrar.KnownKey, TrustedProxies: trustedProxies, GlobalBreaker: globalBreaker}.RegisterRoutes(router)
 	// Production issues codes only with explicitly configured TLS delivery.
 	var accountMail accountdomain.MailSender
 	switch cfg.MailMode {
@@ -561,7 +625,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Keys: func(ctx context.Context, fingerprint string) (string, string, string, bool, error) {
 			key, err := identityRegistrar.FindDeviceKey(ctx, fingerprint)
 			if err != nil {
-				return "", "", "", false, err
+				return "", "", "", false, deviceKeyError(err)
 			}
 			return key.ContributorID, key.JWKX, key.JWKY, key.Revoked, nil
 		},
@@ -626,14 +690,22 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
+	accountRecoveryBudget, err := clientbudget.Recovery(pool.Underlying(), cfg.CursorSecret, trustedProxies)
+	if err != nil {
+		return err
+	}
 	accounthttp.Handler{
 		Created: traffic.AccountCreated, Service: accountService, Audience: "anpfuel-backend",
 		CreationBudget: accountCreationBudget.Spend, CodeBudget: accountCodeBudget.Spend,
+		RecoveryBudget: accountRecoveryBudget.Spend,
 	}.RegisterRoutes(router)
 	// Export files use the existing private bucket when configured; without it
 	// every export transfer is unavailable. No export format is admitted yet.
 	var exportStorage *orgexportpg.StorageConfig
 	if cfg.R2 != nil {
+		if err := evidencestorage.UseInternalEndpoint(cfg.R2.Endpoint, cfg.R2.InternalEndpoint); err != nil {
+			return err
+		}
 		exportStorage = &orgexportpg.StorageConfig{Endpoint: cfg.R2.Endpoint, Bucket: cfg.R2.Bucket, Region: cfg.R2.Region,
 			Credentials: evidencestorage.Credentials{AccessKeyID: cfg.R2.AccessKeyID, SecretAccessKey: cfg.R2.SecretAccessKey}}
 	}
@@ -722,7 +794,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// answered 404. Free account sessions authorize writes; public history
 	// and tariff ranking follow the existing charging-read gate.
 	registerChargingSurfaces(router,
-		chargingprepared.ObservationStore{Pool: rawPool},
+		chargingprepared.ObservationStore{Pool: rawPool, Cases: moderationsuite.ChargingCases(rawPool)},
 		func(ctx context.Context, familyID, accessToken string) (string, error) {
 			return accountService.ValidateAccess(ctx, familyID, accessToken)
 		},
@@ -1009,7 +1081,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		SignedOwner: func(r *http.Request, accountID string) (string, string, error) {
 			id, err := authVerifier.Verify(r.Context(), r)
 			if err != nil {
-				return "", "", subscriptiondomain.ErrUnauthorized
+				return "", "", signedOwnerError(err)
 			}
 			owner, found, err := accountStore.FindBindingOwner(r.Context(), id.ContributorID)
 			if err != nil {
@@ -1620,11 +1692,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Authenticate: func(r *http.Request) (communityapp.Caller, error) {
 			id, err := authVerifier.Verify(r.Context(), r)
 			if err != nil {
-				return communityapp.Caller{}, err
+				return communityapp.Caller{}, proofError(err)
 			}
 			token, err := identityRegistrar.AttributionToken(r.Context(), id.ContributorID)
 			if err != nil {
-				return communityapp.Caller{}, err
+				return communityapp.Caller{}, proofError(err)
 			}
 			return communityapp.Caller{
 				ContributorID: id.ContributorID, Fingerprint: id.Fingerprint,
@@ -1705,7 +1777,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Authenticate: func(r *http.Request) (privacyapp.Caller, error) {
 			id, err := authVerifier.Verify(r.Context(), r)
 			if err != nil {
-				return privacyapp.Caller{}, err
+				return privacyapp.Caller{}, proofError(err)
 			}
 			return privacyapp.Caller{ContributorID: id.ContributorID}, nil
 		},
@@ -1802,11 +1874,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Authenticate: func(r *http.Request) (evidenceapp.Caller, error) {
 			id, err := authVerifier.Verify(r.Context(), r)
 			if err != nil {
-				return evidenceapp.Caller{}, err
+				return evidenceapp.Caller{}, proofError(err)
 			}
 			token, err := identityRegistrar.AttributionToken(r.Context(), id.ContributorID)
 			if err != nil {
-				return evidenceapp.Caller{}, err
+				return evidenceapp.Caller{}, proofError(err)
 			}
 			return evidenceapp.Caller{ContributorID: id.ContributorID, Fingerprint: id.Fingerprint, KeyID: id.KeyID, Token: token}, nil
 		},
@@ -1838,6 +1910,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		BodyLimit:          requestBodyLimit(cfg),
 		RequestTimeout:     httpserver.DefaultRequestTimeout,
 		LongLived:          isConversationStream,
+		Deadline:           transferDeadline(cfg),
 		Logger:             logger,
 	}, router)
 	if err != nil {

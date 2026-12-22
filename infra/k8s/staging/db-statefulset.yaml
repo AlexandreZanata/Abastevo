@@ -63,7 +63,7 @@ spec:
             - -c
             - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
           failureThreshold: 3
-          initialDelaySeconds: 20
+          initialDelaySeconds: 2
           periodSeconds: 5
           successThreshold: 1
           timeoutSeconds: 3

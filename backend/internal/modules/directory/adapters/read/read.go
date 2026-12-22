@@ -113,16 +113,7 @@ func (r *Reader) station(ctx context.Context, q *directory.Queries, id pgtype.UU
 	var official *application.OfficialAnchor
 	if cnpj != nil {
 		if anchor, err := q.FindOfficialAssertion(ctx, *cnpj); err == nil {
-			official = &application.OfficialAnchor{
-				Source:           anchor.Source,
-				DisplayName:      kernel.PublicStationName(anchor.DisplayName, *cnpj),
-				MunicipalityCode: textPtr(anchor.MunicipalityCode),
-				State:            textPtr(anchor.State),
-			}
-			if anchor.RunFinishedAt.Valid {
-				finished := anchor.RunFinishedAt.Time
-				official.FinishedAt = &finished
-			}
+			official = officialAnchor(anchor.Source, anchor.DisplayName, *cnpj, anchor.MunicipalityCode, anchor.State, anchor.RunFinishedAt)
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return application.Station{}, err
 		}
@@ -242,22 +233,7 @@ func (r *Reader) Search(ctx context.Context, f application.SearchFilter) ([]appl
 		if !ok {
 			return nil, "", errors.New("read: incomplete page references")
 		}
-		var cnpj *string
-		if ref.Cnpj != "" {
-			value := ref.Cnpj
-			cnpj = &value
-		}
-		var official *application.OfficialAnchor
-		if ref.OfficialSource != "" {
-			official = &application.OfficialAnchor{
-				Source: ref.OfficialSource, DisplayName: kernel.PublicStationName(ref.OfficialDisplayName, ref.Cnpj),
-				MunicipalityCode: textPtr(ref.OfficialMunicipality), State: textPtr(ref.OfficialState),
-			}
-			if ref.OfficialFinishedAt.Valid {
-				finished := ref.OfficialFinishedAt.Time
-				official.FinishedAt = &finished
-			}
-		}
+		cnpj, official := pageReference(ref)
 		st, err := stationView(row.ID, row.DisplayName, row.LegalName, row.AddressSource, row.MunicipalityCode, row.State,
 			row.CurrentPointWkt, row.CurrentQuality, row.CurrentRevisionID, row.Address, cnpj, official)
 		if err != nil {
@@ -268,27 +244,56 @@ func (r *Reader) Search(ctx context.Context, f application.SearchFilter) ([]appl
 	return page(out, f.Limit, func(s application.Station) string { return s.ID })
 }
 
+// pageReference maps the identifier and official source of one page row.
+func pageReference(ref directory.SearchPageReferencesRow) (*string, *application.OfficialAnchor) {
+	if ref.Cnpj == "" {
+		return nil, nil
+	}
+	if ref.OfficialSource == "" {
+		return &ref.Cnpj, nil
+	}
+	return &ref.Cnpj, officialAnchor(ref.OfficialSource, ref.OfficialDisplayName, ref.Cnpj, ref.OfficialMunicipality, ref.OfficialState, ref.OfficialFinishedAt)
+}
+
+func officialAnchor(source, displayName, cnpj string, municipality, state pgtype.Text, finishedAt pgtype.Timestamptz) *application.OfficialAnchor {
+	anchor := &application.OfficialAnchor{
+		Source: source, DisplayName: kernel.PublicStationName(displayName, cnpj),
+		MunicipalityCode: textPtr(municipality), State: textPtr(state),
+	}
+	if finishedAt.Valid {
+		anchor.FinishedAt = &finishedAt.Time
+	}
+	return anchor
+}
+
 // Nearby walks reviewed positions by distance with keyset pagination.
 // References resolve in one bounded batch, like Search: a page costs at
 // most two round trips, never one identifier plus one official lookup per
 // row. Single-station reads keep the per-row helper.
 func (r *Reader) Nearby(ctx context.Context, f application.NearbyFilter) ([]application.NearbyStation, string, error) {
+	page, err := newNearbyPage(f)
+	if err != nil {
+		return nil, "", err
+	}
 	q := directory.New(r.pool)
 	rows, err := q.NearbyStations(ctx, directory.NearbyStationsParams{
 		Lon:          f.Lon,
 		Lat:          f.Lat,
-		RadiusM:      int32(f.RadiusM),
+		RadiusM:      int32(f.RadiusM) + 1, // the page decides about the edge
 		HasCursor:    f.HasCursor,
 		AfterDist:    f.AfterDist,
-		AfterID:      f.AfterID,
 		LimitPlusOne: int32(f.Limit + 1),
 	})
 	if err != nil {
 		return nil, "", err
 	}
-	ids := make([]pgtype.UUID, 0, len(rows))
-	for _, row := range rows {
-		ids = append(ids, row.ID)
+	for i, row := range rows {
+		page.offer(surfaceAt(row.Lat, row.Lon), row.ID.Bytes, i)
+	}
+	stations, nextKey := page.stations()
+	ids := make([]pgtype.UUID, 0, len(stations))
+	for _, station := range stations {
+		ids = append(ids, rows[station.at].ID)
 	}
 	references := map[pgtype.UUID]directory.SearchPageReferencesRow{}
 	if len(ids) > 0 {
@@ -300,42 +305,22 @@ func (r *Reader) Nearby(ctx context.Context, f application.NearbyFilter) ([]appl
 			references[ref.StationID] = ref
 		}
 	}
-	var out []application.NearbyStation
-	for _, row := range rows {
+	out := make([]application.NearbyStation, 0, len(stations))
+	for _, station := range stations {
+		row := rows[station.at]
 		ref, ok := references[row.ID]
 		if !ok {
 			return nil, "", errors.New("read: incomplete page references")
 		}
-		var cnpj *string
-		if ref.Cnpj != "" {
-			value := ref.Cnpj
-			cnpj = &value
-		}
-		var official *application.OfficialAnchor
-		if ref.OfficialSource != "" {
-			official = &application.OfficialAnchor{
-				Source: ref.OfficialSource, DisplayName: kernel.PublicStationName(ref.OfficialDisplayName, ref.Cnpj),
-				MunicipalityCode: textPtr(ref.OfficialMunicipality), State: textPtr(ref.OfficialState),
-			}
-			if ref.OfficialFinishedAt.Valid {
-				finished := ref.OfficialFinishedAt.Time
-				official.FinishedAt = &finished
-			}
-		}
+		cnpj, official := pageReference(ref)
 		st, err := stationView(row.ID, row.DisplayName, row.LegalName, row.AddressSource, row.MunicipalityCode, row.State,
 			row.CurrentPointWkt, row.CurrentQuality, row.CurrentRevisionID, row.Address, cnpj, official)
 		if err != nil {
 			return nil, "", err
 		}
-		dist, ok := row.DistanceM.(float64)
-		if !ok {
-			return nil, "", fmt.Errorf("read: bad distance %v", row.DistanceM)
-		}
-		out = append(out, application.NearbyStation{Station: st, DistanceM: dist})
+		out = append(out, application.NearbyStation{Station: st, DistanceM: station.distanceM})
 	}
-	return page(out, f.Limit, func(s application.NearbyStation) string {
-		return strconv.FormatFloat(s.DistanceM, 'g', -1, 64) + ":" + s.ID
-	})
+	return out, nextKey, nil
 }
 
 // Detail loads one station with its active CNPJ.

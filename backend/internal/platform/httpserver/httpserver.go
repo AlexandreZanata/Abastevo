@@ -14,11 +14,15 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"path/filepath"
+	"runtime"
+	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 )
@@ -29,7 +33,9 @@ const (
 	DefaultReadHeaderTimeout = 5 * time.Second
 	DefaultWriteTimeout      = 15 * time.Second
 	DefaultIdleTimeout       = 60 * time.Second
-	DefaultRequestTimeout    = 30 * time.Second
+	// DefaultRequestTimeout ends below DefaultWriteTimeout, so a request that
+	// ran out of time still gets its answer instead of a cut connection.
+	DefaultRequestTimeout = 12 * time.Second
 )
 
 // Router is the chi router composition roots register routes on.
@@ -53,7 +59,10 @@ type Options struct {
 	// longer be written releases its resources. LongLived exempts streams.
 	RequestTimeout time.Duration
 	LongLived      func(*http.Request) bool
-	Logger         *telemetry.Logger
+	// Deadline optionally supplies a route-specific RequestTimeout.
+	// Nonpositive values preserve the default.
+	Deadline func(*http.Request) time.Duration
+	Logger   *telemetry.Logger
 }
 
 // Server is a gracefully draining HTTP server bound at construction.
@@ -72,6 +81,9 @@ func New(opts Options, handler http.Handler) (*Server, error) {
 	}
 	if opts.ReadTimeout < 0 || opts.WriteTimeout < 0 || opts.IdleTimeout < 0 || opts.RequestTimeout < 0 {
 		return nil, fmt.Errorf("httpserver: timeouts must not be negative")
+	}
+	if opts.WriteTimeout > 0 && opts.RequestTimeout >= opts.WriteTimeout {
+		return nil, fmt.Errorf("httpserver: request timeout must end before the write timeout")
 	}
 	if opts.ReadHeaderTimeout <= 0 {
 		return nil, fmt.Errorf("httpserver: header timeout must be positive")
@@ -121,7 +133,13 @@ func New(opts Options, handler http.Handler) (*Server, error) {
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		if opts.RequestTimeout > 0 && (opts.LongLived == nil || !opts.LongLived(r)) {
-			ctx, cancel := context.WithTimeout(r.Context(), opts.RequestTimeout)
+			timeout := opts.RequestTimeout
+			if opts.Deadline != nil {
+				if selected := opts.Deadline(r); selected > 0 {
+					timeout = selected
+				}
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), timeout)
 			defer cancel()
 			r = r.WithContext(ctx)
 		}
@@ -288,18 +306,52 @@ func accessLog(logger *telemetry.Logger) func(http.Handler) http.Handler {
 			}
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 			start := time.Now()
+			// Deferred: a cut answer is a request too.
+			defer func() {
+				logger.Request(r.Context(), r.Method, routeTemplate(r), rec.status, time.Since(start))
+			}()
 			next.ServeHTTP(rec, r)
-			logger.Request(r.Context(), r.Method, routeTemplate(r), rec.status, time.Since(start))
 		})
 	}
+}
+
+// ownCode is the module path of this repository in a function name.
+const ownCode = "github.com/AlexandreZanata/brazil-fuel-prices/backend/"
+
+// panicFrames returns the first functions of this repository below the panic
+// of the calling deferred function.
+func panicFrames() []string {
+	pcs := make([]uintptr, 64)
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(2, pcs)])
+	var own []string
+	for crashed := false; len(own) < 4; {
+		frame, more := frames.Next()
+		if frame.Function == "runtime.gopanic" {
+			crashed, own = true, nil
+		} else if name, ok := strings.CutPrefix(frame.Function, ownCode); ok && crashed {
+			own = append(own, fmt.Sprintf("%s %s:%d", name, filepath.Base(frame.File), frame.Line))
+		}
+		if !more {
+			break
+		}
+	}
+	return own
 }
 
 func recoverer(logger *telemetry.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rec := &statusRecorder{ResponseWriter: w}
 			defer func() {
 				if recovered := recover(); recovered != nil {
-					logger.Error(r.Context(), "http.panic", "handler panicked")
+					if recovered == http.ErrAbortHandler {
+						panic(recovered)
+					}
+					logger.Panic(r.Context(), r.Method, routeTemplate(r), fmt.Sprintf("%T", recovered), panicFrames())
+					if rec.written {
+						// Half an answer left already: cut it, so nobody takes it for a whole one.
+						panic(http.ErrAbortHandler)
+					}
 					if orgapi.IsOrganizationPath(r.URL.Path) {
 						orgapi.WriteError(w, r, orgapi.Unavailable)
 						return
@@ -308,9 +360,47 @@ func recoverer(logger *telemetry.Logger) func(http.Handler) http.Handler {
 						http.StatusInternalServerError)
 				}
 			}()
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(rec, r)
 		})
 	}
+}
+
+// WarnSlow records a warning for each request that takes longer than limit.
+// expected selects requests that are long by nature, such as a live stream or
+// a file on its way. Mount it on the router, where the template is known.
+func WarnSlow(logger *telemetry.Logger, limit time.Duration, expected func(*http.Request) bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+			start := time.Now()
+			next.ServeHTTP(rec, r)
+			if elapsed := time.Since(start); elapsed > limit && !expected(r) {
+				logger.Slow(r.Context(), r.Method, routeTemplate(r), rec.status, elapsed)
+			}
+		})
+	}
+}
+
+// AnswerExpired answers for a handler that stopped without a word when the
+// request ran out of time; net/http would send an empty 200. Mount it inside
+// the middleware that records the status.
+func AnswerExpired(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		// The clock decides and not only the context: a handler may have ended
+		// on a derived context, whose timer fires a moment before this one.
+		deadline, bounded := r.Context().Deadline()
+		if rec.written || !bounded || time.Now().Before(deadline) || errors.Is(r.Context().Err(), context.Canceled) {
+			return
+		}
+		if orgapi.IsOrganizationPath(r.URL.Path) {
+			orgapi.WriteError(w, r, orgapi.Unavailable)
+			return
+		}
+		w.Header().Set("Retry-After", "5")
+		httpapi.WriteError(w, r, http.StatusServiceUnavailable, "request.timeout", "the server took too long, try again shortly", nil)
+	})
 }
 
 func safeRequestID(id string) bool {

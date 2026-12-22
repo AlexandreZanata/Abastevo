@@ -95,3 +95,34 @@ func TestObserveHandsTheTemplateAndStatusToEachHook(t *testing.T) {
 		}
 	}
 }
+
+// A crashed handler is the most important 5xx to count.
+func TestObserveCountsACrash(t *testing.T) {
+	reg := NewRegistry()
+	reqs, _ := reg.Counter("http_requests_total", "h", "method", "route", "class")
+	secs, _ := reg.Counter("http_request_seconds_total", "h", "method", "route", "class")
+	r := chi.NewRouter()
+	r.Use(Observe(reg, reqs, secs))
+	r.Get("/v1/crash", func(http.ResponseWriter, *http.Request) { panic("boom") })
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the crash was swallowed")
+			}
+		}()
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/crash", nil))
+	}()
+	if out := reg.Expose(); !strings.Contains(out, `http_requests_total{class="5xx",method="GET",route="/v1/crash"} 1`) {
+		t.Errorf("the crash is not counted:\n%s", out)
+	}
+}
+
+func TestAScrapedTotalIsACounter(t *testing.T) {
+	reg := NewRegistry()
+	if _, err := reg.CounterFunc("waits_total", "h", func() float64 { return 7 }); err != nil {
+		t.Fatal(err)
+	}
+	if out := reg.Expose(); !strings.Contains(out, "# TYPE waits_total counter\nwaits_total 7\n") {
+		t.Errorf("%s", out)
+	}
+}

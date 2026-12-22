@@ -48,7 +48,7 @@ func (h Handler) catalogOffer(w http.ResponseWriter, r *http.Request) {
 	tag := "\"" + offer.SHA256 + "\""
 	w.Header().Set("ETag", tag)
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	if r.Header.Get("If-None-Match") == tag {
+	if httpapi.IfNoneMatch(r, tag) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}

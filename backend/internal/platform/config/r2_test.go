@@ -106,3 +106,39 @@ func TestR2LogValueHidesSecret(t *testing.T) {
 		t.Errorf("LogValue leaks secret: %s", rendered)
 	}
 }
+
+func TestR2InternalEndpointIsOptionalAndStaysInternal(t *testing.T) {
+	loadInternal := func(value string) (*R2Config, error) {
+		cfg, err := load(envFunc(r2Vars(map[string]string{
+			keyR2Endpoint: "https://photos.example.invalid", keyR2Bucket: "private-photos",
+			keyR2Access: "access-id", keyR2Secret: "secret-value-32-bytes-long-placeholder", keyR2Internal: value,
+		})))
+		return cfg.R2, err
+	}
+	for raw, want := range map[string]string{
+		"":                             "",
+		"http://photo-storage:9000":    "http://photo-storage:9000",
+		"http://photo-storage:9000/":   "http://photo-storage:9000",
+		"https://photos.internal:9443": "https://photos.internal:9443",
+	} {
+		r2, err := loadInternal(raw)
+		if err != nil || r2.InternalEndpoint != want || r2.Endpoint != "https://photos.example.invalid" {
+			t.Errorf("%q = %+v, %v", raw, r2, err)
+		}
+	}
+	for _, raw := range []string{
+		"http://photos.example.invalid", "http://203.0.113.7:9000", "http://2130706433:9000", "http://[::1]:9000",
+		"http://user:secret@photo-storage:9000", "http://photo-storage:9000/bucket", "http://photo-storage?x=1",
+		"http://photo-storage:9000#x", "http://-photo:9000", "http://:9000", "photo-storage:9000", "ftp://photo-storage", "https://",
+	} {
+		if _, err := loadInternal(raw); err == nil {
+			t.Errorf("%q accepted", raw)
+		} else if strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), "photo-storage") {
+			t.Errorf("error repeats the value: %v", err)
+		}
+	}
+	// Alone it is a half-configured storage, like every other key.
+	if _, err := load(envFunc(r2Vars(map[string]string{keyR2Internal: "http://photo-storage:9000"}))); err == nil {
+		t.Error("internal endpoint accepted without storage")
+	}
+}

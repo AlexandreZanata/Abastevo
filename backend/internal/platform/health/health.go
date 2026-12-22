@@ -2,8 +2,8 @@
 //
 //   - Live answers whether the process event loop runs; it never touches
 //     dependencies, so a DB outage cannot cause restart loops.
-//   - Ready runs injected checks (DB/schema compatibility, admission) with a
-//     per-check timeout and fails closed. One verdict answers every caller
+//   - Ready runs injected checks (DB/schema compatibility, admission) within
+//     one shared timeout and fails closed. One verdict answers every caller
 //     for DefaultCacheTTL and concurrent callers join the probe in flight,
 //     so an unauthenticated probe storm costs at most one dependency check
 //     per window instead of one per request.
@@ -26,12 +26,13 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 )
 
-// DefaultTimeout bounds each readiness check when the caller passes none.
-const DefaultTimeout = 2 * time.Second
+// DefaultTimeout bounds one whole round of readiness checks when the caller
+// passes none. It stays below the 2 s the orchestrator waits for the answer.
+const DefaultTimeout = 1500 * time.Millisecond
 
 // DefaultCacheTTL is how long one readiness verdict answers every caller.
 // A dependency outage reaches the readiness response at most this long
-// after the last good verdict, plus the check's own timeout. One second
+// after the last good verdict, plus the timeout of the round. One second
 // stays inside the orchestrator probe period (3s) while bounding a probe
 // storm to one round of dependency checks per second.
 const DefaultCacheTTL = time.Second
@@ -130,12 +131,11 @@ func (h *Handler) run(ctx context.Context, p *probe) {
 		h.mu.Unlock()
 		close(p.done)
 	}()
+	round, cancel := context.WithTimeout(ctx, h.timeout)
+	defer cancel()
 	for _, check := range h.checks {
 		p.failed = check.Name
-		checkCtx, cancel := context.WithTimeout(ctx, h.timeout)
-		err := check.Fn(checkCtx)
-		cancel()
-		if err != nil {
+		if err := check.Fn(round); err != nil {
 			h.logger.Warn(ctx, "health.not_ready", "readiness check failed",
 				// Name only: error text may carry connection internals.
 				slog.String("check", check.Name),

@@ -306,10 +306,7 @@ pub fn enrich_registry_names(batch: &mut RegistryBatch, inputs: &NameInputs) -> 
         );
         row.trade_name_provenance = selected.map(|(_, provenance)| provenance);
         let old = row.checksum.clone();
-        let mut canonical = row.clone();
-        canonical.checksum.clear();
-        canonical.supersedes = None;
-        row.checksum = sha256_hex(canonical.to_jsonl().as_bytes());
+        row.checksum = row.content_checksum();
         remap.insert(old, row.checksum.clone());
     }
     for row in batch.accepted.iter_mut().chain(&mut batch.duplicates) {

@@ -44,3 +44,14 @@ func TestDefaultOptionsSane(t *testing.T) {
 		t.Errorf("ConnectTimeout must be positive: %+v", opts)
 	}
 }
+
+func TestConnectionsOpenedTogetherDoNotEndTogether(t *testing.T) {
+	pool, err := Open(context.Background(), "postgres://u:p@127.0.0.1:1/db", RequestOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if jitter := pool.Underlying().Config().MaxConnLifetimeJitter; jitter < time.Minute {
+		t.Fatalf("lifetimes differ by at most %v", jitter)
+	}
+}

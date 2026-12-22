@@ -21,21 +21,28 @@ func Observe(reg *Registry, requests, seconds *Counter, hooks ...func(method, ro
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 			start := time.Now()
-			next.ServeHTTP(rec, r)
-			method := telemetry.HTTPMethod(r.Method)
-			route := "unmatched"
-			if ctx := chi.RouteContext(r.Context()); ctx != nil {
-				if pattern := ctx.RoutePattern(); pattern != "" {
-					route = pattern
+			crashed := true
+			// Deferred: a handler that panics is a 5xx too.
+			defer func() {
+				if crashed && !rec.written {
+					rec.status = http.StatusInternalServerError
 				}
-			}
-			class := statusClass(rec.status)
-			labels := map[string]string{"method": method, "route": route, "class": class}
-			_ = requests.Inc(reg, labels)
-			_ = seconds.Add(reg, time.Since(start).Seconds(), labels)
-			for _, hook := range hooks {
-				hook(method, route, rec.status)
-			}
+				method := telemetry.HTTPMethod(r.Method)
+				route := "unmatched"
+				if ctx := chi.RouteContext(r.Context()); ctx != nil {
+					if pattern := ctx.RoutePattern(); pattern != "" {
+						route = pattern
+					}
+				}
+				labels := map[string]string{"method": method, "route": route, "class": statusClass(rec.status)}
+				_ = requests.Inc(reg, labels)
+				_ = seconds.Add(reg, time.Since(start).Seconds(), labels)
+				for _, hook := range hooks {
+					hook(method, route, rec.status)
+				}
+			}()
+			next.ServeHTTP(rec, r)
+			crashed = false
 		})
 	}
 }

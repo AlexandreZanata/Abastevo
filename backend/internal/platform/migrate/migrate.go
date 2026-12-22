@@ -4,6 +4,11 @@
 // advisory lock, each file applies once inside a transaction, and any
 // checksum drift of an applied file aborts loudly.
 //
+// No migration waits long for a table: every reader that arrives meanwhile
+// queues behind it. It gives up after three seconds, lets the readers pass and tries
+// again; the release fails, and the running version goes on, when the table
+// never comes free.
+//
 // Constraints: one file holds plain sequential statements executed as a
 // single batch in one transaction; prefer one change per numbered file.
 // Never edit an applied file; recovery is a new migration, except on a
@@ -14,14 +19,24 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// lockPatience bounds the waiting for locks: one wait, the pause after it that
+// lets readers through, and all of it in one run. The deploy job allows five
+// minutes for the whole run.
+type lockPatience struct{ wait, pause, total time.Duration }
+
+var releasePatience = lockPatience{wait: 3 * time.Second, pause: 5 * time.Second, total: 2 * time.Minute}
 
 var migrationName = regexp.MustCompile(`^([0-9]{6})_([a-z0-9_]+)\.sql$`)
 
@@ -88,6 +103,10 @@ func loadMigrations(files fs.FS) ([]migration, error) {
 // the chain in files. It returns the versions applied by this call; a second
 // call is a no-op. Errors never carry the DSN.
 func Apply(ctx context.Context, dsn string, files fs.FS) ([]string, error) {
+	return apply(ctx, dsn, files, releasePatience)
+}
+
+func apply(ctx context.Context, dsn string, files fs.FS, patience lockPatience) ([]string, error) {
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("migrate: connect: %w", err)
@@ -139,6 +158,7 @@ func Apply(ctx context.Context, dsn string, files fs.FS) ([]string, error) {
 	}
 
 	var applied []string
+	var blocked time.Duration
 	for _, m := range chain {
 		if sum, ok := recorded[m.version]; ok {
 			if sum != m.checksum {
@@ -146,24 +166,53 @@ func Apply(ctx context.Context, dsn string, files fs.FS) ([]string, error) {
 			}
 			continue
 		}
-		tx, err := pool.Begin(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("migrate: begin %s: %w", m.version, err)
-		}
-		if _, err := tx.Exec(ctx, m.sql); err != nil {
-			_ = tx.Rollback(ctx)
-			return nil, fmt.Errorf("migrate: apply %s: %w", m.version, err)
-		}
-		if _, err := tx.Exec(ctx,
-			"INSERT INTO schema_migrations(version, checksum) VALUES ($1, $2)",
-			m.version, m.checksum); err != nil {
-			_ = tx.Rollback(ctx)
-			return nil, fmt.Errorf("migrate: record %s: %w", m.version, err)
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return nil, fmt.Errorf("migrate: commit %s: %w", m.version, err)
+		for {
+			started := time.Now()
+			err := applyOne(ctx, pool, m, patience.wait)
+			if err == nil {
+				break
+			}
+			var refused *pgconn.PgError
+			if !errors.As(err, &refused) || refused.Code != "55P03" { // lock_not_available
+				return nil, err
+			}
+			blocked += time.Since(started) + patience.pause
+			if blocked+patience.wait > patience.total {
+				return nil, fmt.Errorf("migrate: %s not applied: other sessions kept its tables locked for %s, end them and run again: %w",
+					m.filename, patience.total, err)
+			}
+			select {
+			case <-ctx.Done():
+				return nil, fmt.Errorf("migrate: %s not applied while its tables were locked: %w", m.filename, ctx.Err())
+			case <-time.After(patience.pause):
+			}
 		}
 		applied = append(applied, m.version)
 	}
 	return applied, nil
+}
+
+// applyOne runs one file and records it in the same transaction, so a migration
+// that gives up on a lock leaves nothing behind.
+func applyOne(ctx context.Context, pool *pgxpool.Pool, m migration, lockWait time.Duration) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("migrate: begin %s: %w", m.version, err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, fmt.Sprintf("SET LOCAL lock_timeout = %d", lockWait.Milliseconds())); err != nil {
+		return fmt.Errorf("migrate: limit locks of %s: %w", m.version, err)
+	}
+	if _, err := tx.Exec(ctx, m.sql); err != nil {
+		return fmt.Errorf("migrate: apply %s: %w", m.version, err)
+	}
+	if _, err := tx.Exec(ctx,
+		"INSERT INTO schema_migrations(version, checksum) VALUES ($1, $2)",
+		m.version, m.checksum); err != nil {
+		return fmt.Errorf("migrate: record %s: %w", m.version, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("migrate: commit %s: %w", m.version, err)
+	}
+	return nil
 }

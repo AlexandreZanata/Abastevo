@@ -43,6 +43,9 @@ const (
 	// TargetDriverPhoto names one published profile photo by its private
 	// UUID (B-BR-DRIVER-PHOTO-02), never the account or the public alias.
 	TargetDriverPhoto = "DRIVER_PHOTO"
+	// TargetChargingObservation names one charging observation by UUID
+	// (B-BR-EV-13): its note waits for a review, or somebody reported it.
+	TargetChargingObservation = "CHARGING_OBSERVATION"
 )
 
 // Case statuses. T01 opens OPEN only; IN_REVIEW/RESOLVED/REJECTED arrive
@@ -112,6 +115,17 @@ func ValidDriverPhotoReason(reason string) bool {
 	}
 }
 
+// ValidChargingReason reports whether the reason names a frozen charging
+// observation code: the review of a new note, or a report (B-BR-EV-13).
+func ValidChargingReason(reason string) bool {
+	switch reason {
+	case "NOTE_REVIEW", "INACCURATE", "SPAM", "PRIVATE_DATA", "OTHER":
+		return true
+	default:
+		return false
+	}
+}
+
 // CaseParams carries one case-open intent. EvidenceID is an optional
 // safe reference (object/session UUID) for privileged review; it never
 // carries bytes, GPS or URLs.
@@ -161,7 +175,7 @@ func NewCase(p CaseParams) (Case, ModerationCaseOpened, error) {
 		return Case{}, ModerationCaseOpened{}, ErrInvalidCase
 	}
 	switch p.TargetType {
-	case TargetObservation, TargetDispute, TargetContributor, TargetEvidence, TargetComment, TargetStationClaim, TargetContribution, TargetQualityReport, TargetForumPost, TargetForumComment, TargetCommunityAccount, TargetDriverPhoto:
+	case TargetObservation, TargetDispute, TargetContributor, TargetEvidence, TargetComment, TargetStationClaim, TargetContribution, TargetQualityReport, TargetForumPost, TargetForumComment, TargetCommunityAccount, TargetDriverPhoto, TargetChargingObservation:
 	default:
 		return Case{}, ModerationCaseOpened{}, ErrUnknownTarget
 	}
@@ -183,6 +197,9 @@ func NewCase(p CaseParams) (Case, ModerationCaseOpened, error) {
 		return Case{}, ModerationCaseOpened{}, ErrBadReason
 	}
 	if p.TargetType == TargetDriverPhoto && !ValidDriverPhotoReason(reason) {
+		return Case{}, ModerationCaseOpened{}, ErrBadReason
+	}
+	if p.TargetType == TargetChargingObservation && !ValidChargingReason(reason) {
 		return Case{}, ModerationCaseOpened{}, ErrBadReason
 	}
 	if len([]rune(p.Detail)) > MaxDetailChars {

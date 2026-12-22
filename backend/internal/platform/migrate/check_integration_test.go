@@ -4,6 +4,7 @@ package migrate
 
 import (
 	"context"
+	"errors"
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"testing"
@@ -17,8 +18,8 @@ func TestReadinessRejectsUnmigratedAndModifiedSchemaAcceptsAdditiveNewerSchema(t
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	if err := Check(ctx, pool, dbmigrations.Files); err == nil {
-		t.Fatal("unmigrated database marked ready")
+	if err := Check(ctx, pool, dbmigrations.Files); err == nil || errors.Is(err, ErrUnreachable) {
+		t.Fatalf("unmigrated database = %v, want a schema verdict", err)
 	}
 	if _, err := Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
@@ -33,8 +34,8 @@ func TestReadinessRejectsUnmigratedAndModifiedSchemaAcceptsAdditiveNewerSchema(t
 	if _, err := pool.Exec(ctx, "UPDATE schema_migrations SET checksum='modified' WHERE version='000001'"); err != nil {
 		t.Fatal(err)
 	}
-	if err := Check(ctx, pool, dbmigrations.Files); err == nil {
-		t.Fatal("modified schema marked ready")
+	if err := Check(ctx, pool, dbmigrations.Files); err == nil || errors.Is(err, ErrUnreachable) {
+		t.Fatalf("modified schema = %v, want a schema verdict", err)
 	}
 	if _, err := pool.Exec(ctx, "UPDATE schema_migrations SET checksum=$1 WHERE version='000001'", original); err != nil {
 		t.Fatal(err)

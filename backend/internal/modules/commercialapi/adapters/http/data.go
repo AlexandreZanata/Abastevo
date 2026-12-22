@@ -286,13 +286,13 @@ func (h DataHandler) revisions(w http.ResponseWriter, r *http.Request, _ adapter
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
-	filter := httpapi.FilterHash(fmt.Sprintf("revisions:%d", limit))
+	filter := httpapi.FilterHash(fmt.Sprintf("revisions-by-week:%d", limit))
 	after, err := httpapi.ParseCursor(h.CursorSecret, r.URL.Query().Get("cursor"), filter, h.now())
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
-	revKey, _ := h.Reader.LatestRevisionID(r.Context())
-	ck := cacheHash("rev", revKey, strconv.Itoa(limit), after)
+	version, _ := h.Reader.CacheVersion(r.Context())
+	ck := cacheHash("rev", version, strconv.Itoa(limit), after)
 	return h.writeCached(w, r, ck, func() (any, error) {
 		items, nextRaw, err := h.Reader.Revisions(r.Context(), limit, after)
 		if err != nil {
@@ -323,8 +323,8 @@ func (h DataHandler) searchStations(w http.ResponseWriter, r *http.Request, _ ad
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
-	revKey, _ := h.Reader.LatestRevisionID(r.Context())
-	ck := cacheHash("st", revKey, state, muni, term, strconv.Itoa(limit), after)
+	version, _ := h.Reader.CacheVersion(r.Context())
+	ck := cacheHash("st", version, state, muni, term, strconv.Itoa(limit), after)
 	return h.writeCached(w, r, ck, func() (any, error) {
 		items, nextRaw, err := h.Reader.SearchStations(r.Context(), state, muni, term, limit, after)
 		if err != nil {
@@ -357,8 +357,10 @@ func (h DataHandler) nearbyStations(w http.ResponseWriter, r *http.Request, _ ad
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
-	// Never cache or echo request coordinates (BR-API-010).
-	filter := httpapi.FilterHash(fmt.Sprintf("nearby:%d:%d", radiusM, limit))
+	// Never cache or echo request coordinates (BR-API-010). The cursor holds
+	// their digest: its distance means nothing from another centre.
+	filter := httpapi.FilterHash("nearby-exact", strconv.FormatFloat(lat, 'g', -1, 64), strconv.FormatFloat(lon, 'g', -1, 64),
+		strconv.Itoa(radiusM), strconv.Itoa(limit))
 	cursorVal, err := httpapi.ParseCursor(h.CursorSecret, q.Get("cursor"), filter, h.now())
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
@@ -389,9 +391,11 @@ func (h DataHandler) nearbyStations(w http.ResponseWriter, r *http.Request, _ ad
 
 func (h DataHandler) stationChanges(w http.ResponseWriter, r *http.Request, _ adapters.AuthEntry) (int, bool) {
 	q := r.URL.Query()
-	since := h.now().AddDate(0, 0, -30)
-	if raw := strings.TrimSpace(q.Get("since")); raw != "" {
-		t, err := time.Parse(time.RFC3339, raw)
+	// Whole seconds, so the bound is exactly the since that the answer states.
+	since := h.now().AddDate(0, 0, -30).Truncate(time.Second)
+	asked := strings.TrimSpace(q.Get("since"))
+	if asked != "" {
+		t, err := time.Parse(time.RFC3339, asked)
 		if err != nil {
 			return writeDataErr(w, r, adapters.ErrBadInput), false
 		}
@@ -402,7 +406,9 @@ func (h DataHandler) stationChanges(w http.ResponseWriter, r *http.Request, _ ad
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
-	filter := httpapi.FilterHash(fmt.Sprintf("changes:%s:%s:%d", since.Format(time.RFC3339), state, limit))
+	// The cursor carries since instead of being bound to it: the default moves
+	// with the clock, so the next request could never repeat it.
+	filter := httpapi.FilterHash(fmt.Sprintf("changes-since:%s:%d", state, limit))
 	cursorVal, err := httpapi.ParseCursor(h.CursorSecret, q.Get("cursor"), filter, h.now())
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
@@ -411,15 +417,19 @@ func (h DataHandler) stationChanges(w http.ResponseWriter, r *http.Request, _ ad
 	var afterAt time.Time
 	var afterID string
 	if cursorVal != "" {
-		tRaw, idRaw, ok := strings.Cut(cursorVal, "|")
-		t, err := time.Parse(time.RFC3339, tRaw)
-		if !ok || err != nil || idRaw == "" {
+		position := strings.Split(cursorVal, "|")
+		if len(position) != 3 || position[2] == "" {
 			return writeDataErr(w, r, adapters.ErrBadInput), false
 		}
-		hasCursor, afterAt, afterID = true, t.UTC(), idRaw
+		from, fromErr := time.Parse(time.RFC3339, position[0])
+		at, atErr := time.Parse(time.RFC3339, position[1])
+		if fromErr != nil || atErr != nil || (asked != "" && from.Unix() != since.Unix()) {
+			return writeDataErr(w, r, adapters.ErrBadInput), false
+		}
+		since, hasCursor, afterAt, afterID = from.UTC(), true, at.UTC(), position[2]
 	}
-	revKey, _ := h.Reader.LatestRevisionID(r.Context())
-	ck := cacheHash("chg", revKey, since.Format(time.RFC3339), state, strconv.Itoa(limit), cursorVal)
+	version, _ := h.Reader.CacheVersion(r.Context())
+	ck := cacheHash("chg", version, since.Format(time.RFC3339Nano), state, strconv.Itoa(limit), cursorVal)
 	return h.writeCached(w, r, ck, func() (any, error) {
 		items, nextRaw, err := h.Reader.StationChanges(r.Context(), since, state, limit, hasCursor, afterAt, afterID)
 		if err != nil {
@@ -427,7 +437,7 @@ func (h DataHandler) stationChanges(w http.ResponseWriter, r *http.Request, _ ad
 		}
 		next := ""
 		if nextRaw != "" {
-			next = httpapi.Seal(h.CursorSecret, filter, nextRaw, h.now())
+			next = httpapi.Seal(h.CursorSecret, filter, since.Format(time.RFC3339Nano)+"|"+nextRaw, h.now())
 		}
 		return map[string]any{"items": items, "next_cursor": next, "since": since.Format(time.RFC3339), "attribution": domain.ANPAttribution, "generated_at": h.now().Format(time.RFC3339)}, nil
 	})
@@ -435,8 +445,8 @@ func (h DataHandler) stationChanges(w http.ResponseWriter, r *http.Request, _ ad
 
 func (h DataHandler) stationByCNPJ(w http.ResponseWriter, r *http.Request, _ adapters.AuthEntry) (int, bool) {
 	cnpj := strings.TrimSpace(chi.URLParam(r, "cnpj"))
-	revKey, _ := h.Reader.LatestRevisionID(r.Context())
-	ck := cacheHash("cnpj", revKey, cnpj)
+	version, _ := h.Reader.CacheVersion(r.Context())
+	ck := cacheHash("cnpj", version, cnpj)
 	return h.writeCached(w, r, ck, func() (any, error) {
 		st, err := h.Reader.StationByCNPJ(r.Context(), cnpj)
 		if err != nil {
@@ -448,8 +458,8 @@ func (h DataHandler) stationByCNPJ(w http.ResponseWriter, r *http.Request, _ ada
 
 func (h DataHandler) stationByID(w http.ResponseWriter, r *http.Request, _ adapters.AuthEntry) (int, bool) {
 	id := strings.TrimSpace(chi.URLParam(r, "station_id"))
-	revKey, _ := h.Reader.LatestRevisionID(r.Context())
-	ck := cacheHash("sid", revKey, id)
+	version, _ := h.Reader.CacheVersion(r.Context())
+	ck := cacheHash("sid", version, id)
 	return h.writeCached(w, r, ck, func() (any, error) {
 		st, err := h.Reader.StationByID(r.Context(), id)
 		if err != nil {
@@ -462,8 +472,8 @@ func (h DataHandler) stationByID(w http.ResponseWriter, r *http.Request, _ adapt
 func (h DataHandler) stationPrices(w http.ResponseWriter, r *http.Request, _ adapters.AuthEntry) (int, bool) {
 	id := strings.TrimSpace(chi.URLParam(r, "station_id"))
 	fuel := strings.TrimSpace(r.URL.Query().Get("fuel_product"))
-	revKey, _ := h.Reader.LatestRevisionID(r.Context())
-	ck := cacheHash("pr", revKey, id, fuel)
+	version, _ := h.Reader.CacheVersion(r.Context())
+	ck := cacheHash("pr", version, id, fuel)
 	return h.writeCached(w, r, ck, func() (any, error) {
 		items, err := h.Reader.StationPrices(r.Context(), id, fuel)
 		if err != nil {
@@ -494,7 +504,8 @@ func (h DataHandler) stationHistory(w http.ResponseWriter, r *http.Request, entr
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
 	planFloor := entry.Plan.HistoryFloor(h.now())
-	filter := httpapi.FilterHash(fmt.Sprintf("hist:%s:%s:%s:%s:%s:%d", id, fuel, fromDate, toDate, planFloor, limit))
+	// The plan, not its floor: the floor moves at midnight between two pages.
+	filter := httpapi.FilterHash(fmt.Sprintf("hist:%s:%s:%s:%s:%s:%d", id, fuel, fromDate, toDate, entry.Plan.Code, limit))
 	cursorVal, err := httpapi.ParseCursor(h.CursorSecret, q.Get("cursor"), filter, h.now())
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
@@ -508,8 +519,8 @@ func (h DataHandler) stationHistory(w http.ResponseWriter, r *http.Request, entr
 		}
 		hasCursor, afterDate, afterID = true, d, pid
 	}
-	revKey, _ := h.Reader.LatestRevisionID(r.Context())
-	ck := cacheHash("hist", revKey, id, fuel, fromDate, toDate, planFloor, strconv.Itoa(limit), cursorVal)
+	version, _ := h.Reader.CacheVersion(r.Context())
+	ck := cacheHash("hist", version, id, fuel, fromDate, toDate, planFloor, strconv.Itoa(limit), cursorVal)
 	return h.writeCached(w, r, ck, func() (any, error) {
 		items, nextRaw, floorOut, err := h.Reader.StationHistory(r.Context(), id, fuel, fromDate, toDate, planFloor, limit, hasCursor, afterDate, afterID)
 		if err != nil {
@@ -527,8 +538,8 @@ func (h DataHandler) stateBenchmark(w http.ResponseWriter, r *http.Request, _ ad
 	uf := strings.ToUpper(strings.TrimSpace(chi.URLParam(r, "uf")))
 	fuel := strings.TrimSpace(r.URL.Query().Get("fuel_product"))
 	rev := strings.TrimSpace(r.URL.Query().Get("revision_id"))
-	revKey, _ := h.Reader.LatestRevisionID(r.Context())
-	ck := cacheHash("bm-uf", revKey, uf, fuel, rev)
+	version, _ := h.Reader.CacheVersion(r.Context())
+	ck := cacheHash("bm-uf", version, uf, fuel, rev)
 	return h.writeCached(w, r, ck, func() (any, error) {
 		return h.Reader.Benchmark(r.Context(), "state", uf, fuel, rev)
 	})
@@ -538,8 +549,8 @@ func (h DataHandler) municipalityBenchmark(w http.ResponseWriter, r *http.Reques
 	code := strings.TrimSpace(chi.URLParam(r, "ibge_code"))
 	fuel := strings.TrimSpace(r.URL.Query().Get("fuel_product"))
 	rev := strings.TrimSpace(r.URL.Query().Get("revision_id"))
-	revKey, _ := h.Reader.LatestRevisionID(r.Context())
-	ck := cacheHash("bm-muni", revKey, code, fuel, rev)
+	version, _ := h.Reader.CacheVersion(r.Context())
+	ck := cacheHash("bm-muni", version, code, fuel, rev)
 	return h.writeCached(w, r, ck, func() (any, error) {
 		return h.Reader.Benchmark(r.Context(), "municipality", code, fuel, rev)
 	})
@@ -554,8 +565,8 @@ func (h DataHandler) ranking(w http.ResponseWriter, r *http.Request, _ adapters.
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
-	revKey, _ := h.Reader.LatestRevisionID(r.Context())
-	ck := cacheHash("rank", revKey, fuel, state, muni, strconv.Itoa(limit))
+	version, _ := h.Reader.CacheVersion(r.Context())
+	ck := cacheHash("rank", version, fuel, state, muni, strconv.Itoa(limit))
 	return h.writeCached(w, r, ck, func() (any, error) {
 		return h.Reader.Ranking(r.Context(), fuel, state, muni, limit)
 	})

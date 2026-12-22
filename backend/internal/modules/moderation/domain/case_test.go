@@ -237,6 +237,27 @@ func TestNewCaseCommunityAccountTarget(t *testing.T) {
 	}
 }
 
+// B-BR-EV-13: a charging case names the observation by UUID and binds the
+// frozen reason set.
+func TestNewCaseChargingObservationTarget(t *testing.T) {
+	for _, reason := range []string{"NOTE_REVIEW", "INACCURATE", "SPAM", "PRIVATE_DATA", "OTHER"} {
+		p := validParams()
+		p.TargetType, p.Reason = TargetChargingObservation, reason
+		if _, _, err := NewCase(p); err != nil {
+			t.Errorf("reason %s refused: %v", reason, err)
+		}
+	}
+	p := validParams()
+	p.TargetType, p.Reason = TargetChargingObservation, "the note itself"
+	if _, _, err := NewCase(p); !errors.Is(err, ErrBadReason) {
+		t.Errorf("free-text reason = %v, want ErrBadReason", err)
+	}
+	p.Reason, p.TargetID = "SPAM", "a place name"
+	if _, _, err := NewCase(p); !errors.Is(err, ErrInvalidCase) {
+		t.Errorf("free-text target = %v, want ErrInvalidCase", err)
+	}
+}
+
 // B-BR-DRIVER-PHOTO-02: a photo report names the exact photo by UUID and
 // binds the frozen reason set.
 func TestNewCaseDriverPhotoTarget(t *testing.T) {

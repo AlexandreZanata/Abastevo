@@ -30,8 +30,17 @@ type Handler struct {
 	Registrar   Registrar
 	Authority   string
 	QuotaSecret []byte
-	CheckQuota  func(context.Context, string, string) (time.Duration, error)
-	Now         func() time.Time
+	// CheckQuota spends the allowance of one key fingerprint.
+	CheckQuota func(context.Context, string, string) (time.Duration, error)
+	// CheckAddress spends the allowance of the client address, which many
+	// people can share (keyID, key, ip, operation). Nil uses CheckQuota
+	// with the address digest.
+	CheckAddress func(ctx context.Context, keyID string, key []byte, ip, operation string) (time.Duration, error)
+	// KnownKey reports whether a fingerprint is registered. Installed apps
+	// register again whenever they start; that creates nothing, so it does
+	// not spend the address allowance. Nil treats every key as new.
+	KnownKey func(ctx context.Context, fingerprint string) (bool, error)
+	Now      func() time.Time
 	// TrustedProxies is the explicit CIDR allowlist whose forwarding
 	// headers the resolver may bill (SEC02-B). Empty trusts nothing
 	// and preserves peer-only billing. Raw addresses never persist:
@@ -135,10 +144,7 @@ func (h Handler) quota(w http.ResponseWriter, r *http.Request, fp, op string) bo
 	// per-subject accounting is consumed, with a distinct 503 shape
 	// (not a fairness 429).
 	if wait, err := h.GlobalBreaker.Check(op, h.now()); err != nil {
-		if wait > 0 {
-			w.Header().Set("Retry-After", strconv.FormatInt(int64(wait.Seconds())+1, 10))
-		}
-		fail(w, r, err)
+		refuse(w, r, wait, err)
 		return false
 	}
 	// SEC02-B: the billable address comes from the trusted resolver,
@@ -150,25 +156,46 @@ func (h Handler) quota(w http.ResponseWriter, r *http.Request, fp, op string) bo
 		bad(w, r)
 		return false
 	}
-	day := h.now().UTC().Format("2006-01-02")
-	subject, err := domain.HashIPSubject(day, h.QuotaSecret, client)
-	if err != nil {
-		fail(w, r, err)
-		return false
-	}
-	// Raw IP and untrusted proxy headers never enter the quota table.
-	for _, s := range []string{subject, fp} {
-		wait, err := h.CheckQuota(r.Context(), s, op)
-		if err != nil {
-			if wait > 0 {
-				w.Header().Set("Retry-After", strconv.FormatInt(int64(wait.Seconds())+1, 10))
-			}
+	known := false
+	if op == domain.OperationRegister && h.KnownKey != nil {
+		if known, err = h.KnownKey(r.Context(), fp); err != nil {
 			fail(w, r, err)
 			return false
 		}
 	}
+	// Raw IP and untrusted proxy headers never enter the quota table.
+	if !known {
+		if wait, err := h.checkAddress(r.Context(), client, op); err != nil {
+			refuse(w, r, wait, err)
+			return false
+		}
+	}
+	if wait, err := h.CheckQuota(r.Context(), fp, op); err != nil {
+		refuse(w, r, wait, err)
+		return false
+	}
 	return true
 }
+
+func (h Handler) checkAddress(ctx context.Context, client, op string) (time.Duration, error) {
+	day := h.now().UTC().Format("2006-01-02")
+	if h.CheckAddress != nil {
+		return h.CheckAddress(ctx, day, h.QuotaSecret, client, op)
+	}
+	subject, err := domain.HashIPSubject(day, h.QuotaSecret, client)
+	if err != nil {
+		return 0, err
+	}
+	return h.CheckQuota(ctx, subject, op)
+}
+
+func refuse(w http.ResponseWriter, r *http.Request, wait time.Duration, err error) {
+	if wait > 0 {
+		w.Header().Set("Retry-After", strconv.FormatInt(int64(wait.Seconds())+1, 10))
+	}
+	fail(w, r, err)
+}
+
 func (h Handler) challenge(w http.ResponseWriter, r *http.Request) {
 	var dto struct {
 		Fingerprint string `json:"fingerprint"`
