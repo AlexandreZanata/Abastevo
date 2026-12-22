@@ -87,7 +87,10 @@ func (d *Dispatcher) RunOnce(ctx context.Context) (bool, error) {
 	if err := json.Unmarshal(job.Payload, &envelope); err != nil || envelope.Version != handler.Version() {
 		return true, d.fail(ctx, job, 0, fmt.Sprintf("unsupported payload version for %s", job.Kind))
 	}
-	if handlerErr := handler.Handle(ctx, job); handlerErr != nil {
+	handling, release := d.keepLease(ctx, job)
+	handlerErr := handler.Handle(handling, job)
+	release()
+	if handlerErr != nil {
 		delay := d.retryDelay()
 		if backoff, ok := handler.(Backoff); ok {
 			if own := backoff.RetryDelay(job.Attempts); own > 0 {
@@ -99,6 +102,44 @@ func (d *Dispatcher) RunOnce(ctx context.Context) (bool, error) {
 	return true, d.settle(ctx, job, func(ctx context.Context) error {
 		return d.Queue.Complete(ctx, job.ID, job.LeaseToken)
 	})
+}
+
+// keepLease renews the lease while a handler runs, so a long job is never
+// claimed twice and an expired lease means a dead worker. The returned
+// context ends when another worker took the job over; release stops the
+// renewal and must be called before the outcome is stored.
+func (d *Dispatcher) keepLease(ctx context.Context, job Job) (handling context.Context, release func()) {
+	handling, abandon := context.WithCancelCause(ctx)
+	// Shutdown does not stop the renewal: the handler may still be finishing.
+	renewing, stopRenewing := context.WithCancel(context.WithoutCancel(ctx))
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		every := d.leaseTTL() / 3
+		var backoff OutageBackoff
+		for wait := every; pause(renewing, wait); {
+			attempt, cancel := context.WithTimeout(renewing, settleTimeout)
+			err := d.Queue.Renew(attempt, job.ID, job.LeaseToken, d.leaseTTL())
+			cancel()
+			switch {
+			case err == nil:
+				backoff.Reset()
+				wait = every
+			case renewing.Err() != nil:
+				return
+			case errors.Is(err, ErrStaleLease):
+				abandon(ErrStaleLease)
+				return
+			default:
+				wait = min(backoff.Next(), every)
+			}
+		}
+	}()
+	return handling, func() {
+		stopRenewing()
+		<-finished
+		abandon(nil)
+	}
 }
 
 func (d *Dispatcher) fail(ctx context.Context, job Job, delay time.Duration, reason string) error {

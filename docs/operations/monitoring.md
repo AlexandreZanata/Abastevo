@@ -185,9 +185,15 @@ the schema is not the one it was built for.
   answers again.
 - **Schema too old or modified.** The worker refuses to start with
   `database schema is not compatible`. Run the migrations; do not restart it.
+- **Leases.** A lease lasts 5 minutes and the running handler renews it every
+  100 seconds, so an expired lease means a dead worker and the job is claimed
+  again. A job whose worker died on its last attempt parks as dead with
+  `lease expired on the last attempt`: look for an out-of-memory kill or a
+  crash of the worker container at that time.
 - **Lease superseded** (`jobs.lease-superseded`). Another worker claimed the
-  job while this one still ran it. The late outcome is dropped and the new
-  owner decides.
+  job while this one still ran it, for example after a database outage longer
+  than a lease. The handler is cancelled, its late outcome is dropped and the
+  new owner decides.
 - Error texts in the log are one bounded line; links, addresses, identifiers
   and long numbers are replaced (`jobs.SafeError`). The full text stays in
   `job_queue.last_error`.

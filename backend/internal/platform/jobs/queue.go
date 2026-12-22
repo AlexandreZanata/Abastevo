@@ -172,7 +172,8 @@ func Enqueue(ctx context.Context, db platform.DBTX, kind string, payload []byte,
 }
 
 // Claim takes the oldest claimable job of a kind ("" for any), fencing it
-// with a fresh lease token. Expired leases re-enter the pool automatically.
+// with a fresh lease token. Expired leases re-enter the pool automatically
+// until the job has used its attempts; then they park in DEAD.
 func (q *Queue) Claim(ctx context.Context, kind, workerID string, leaseTTL time.Duration) (Job, error) {
 	return q.claim(ctx, kind, workerID, leaseTTL, nil)
 }
@@ -190,7 +191,7 @@ func (q *Queue) claim(ctx context.Context, kind, workerID string, leaseTTL time.
 	row, err := platform.New(q.pool).ClaimJob(ctx, platform.ClaimJobParams{
 		Kind:          kind,
 		WorkerID:      workerID,
-		LeaseTtl:      fmt.Sprintf("%d microseconds", leaseTTL.Microseconds()),
+		LeaseTtl:      interval(leaseTTL),
 		ExcludedKinds: excludedKinds,
 	})
 	if err != nil {
@@ -200,6 +201,29 @@ func (q *Queue) claim(ctx context.Context, kind, workerID string, leaseTTL time.
 		return Job{}, err
 	}
 	return mapJob(row.ID, row.Kind, row.Payload, row.DedupeKey, row.Status, row.Attempts, row.MaxAttempts, row.LeaseToken, row.WorkerID, row.LastError, row.CreatedAt), nil
+}
+
+// Renew extends a held lease from now. ErrStaleLease means the job has a new
+// owner or already ended.
+func (q *Queue) Renew(ctx context.Context, id string, token int64, leaseTTL time.Duration) error {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return err
+	}
+	n, err := platform.New(q.pool).RenewJobLease(ctx, platform.RenewJobLeaseParams{
+		ID: uid, LeaseToken: token, LeaseTtl: interval(leaseTTL),
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrStaleLease
+	}
+	return nil
+}
+
+func interval(d time.Duration) string {
+	return fmt.Sprintf("%d microseconds", d.Microseconds())
 }
 
 // Complete acknowledges a held lease. A superseded token fails instead of
@@ -232,7 +256,7 @@ func (q *Queue) Fail(ctx context.Context, id string, token int64, retryDelay tim
 	status, err := platform.New(q.pool).FailJob(ctx, platform.FailJobParams{
 		ID:         uid,
 		LeaseToken: token,
-		RetryDelay: fmt.Sprintf("%d microseconds", retryDelay.Microseconds()),
+		RetryDelay: interval(retryDelay),
 		LastError:  storableText(reason),
 	})
 	if err != nil {

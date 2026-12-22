@@ -8,6 +8,26 @@ ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
 RETURNING id;
 
 -- name: ClaimJob :one
+-- A running handler renews its lease, so an expired one belongs to a worker
+-- that died. A job that did so on its last attempt parks here: it never
+-- reached FailJob, and claiming it again would repeat the crash forever.
+WITH exhausted AS (
+    UPDATE job_queue AS e SET
+        status = 'dead',
+        lease_expires_at = NULL,
+        worker_id = '',
+        last_error = left('lease expired on the last attempt'
+            || CASE WHEN e.last_error = '' THEN '' ELSE '; before that: ' || e.last_error END, 2000)
+    WHERE e.id IN (
+        SELECT x.id FROM job_queue AS x
+        WHERE x.status = 'leased' AND x.lease_expires_at < now()
+            AND x.attempts >= x.max_attempts
+            AND (@kind = '' OR x.kind = @kind)
+            AND NOT (x.kind = ANY(@excluded_kinds::text[]))
+        FOR UPDATE SKIP LOCKED
+        LIMIT 100
+    )
+)
 UPDATE job_queue AS j SET
     status = 'leased',
     lease_token = j.lease_token + 1,
@@ -16,7 +36,7 @@ UPDATE job_queue AS j SET
     attempts = j.attempts + 1
 WHERE j.id = (
     SELECT id FROM job_queue
-    WHERE (status = 'queued' OR (status = 'leased' AND lease_expires_at < now()))
+    WHERE (status = 'queued' OR (status = 'leased' AND lease_expires_at < now() AND attempts < max_attempts))
         AND not_before <= now()
         AND (@kind = '' OR kind = @kind)
         AND NOT (kind = ANY(@excluded_kinds::text[]))
@@ -26,6 +46,11 @@ WHERE j.id = (
 )
 RETURNING id, kind, payload, dedupe_key, status, attempts, max_attempts,
     lease_token, lease_expires_at, worker_id, not_before, last_error, created_at;
+
+-- name: RenewJobLease :execrows
+UPDATE job_queue
+SET lease_expires_at = now() + (@lease_ttl::text)::interval
+WHERE id = @id AND lease_token = @lease_token AND status = 'leased';
 
 -- name: CompleteJob :execrows
 UPDATE job_queue
