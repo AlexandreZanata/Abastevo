@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { ROAD_ENDPOINTS } from '../scripts/road-costs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist', 'developers');
@@ -51,7 +52,32 @@ test('developer-web builds cleanly with strict CSP hygiene and OpenAPI parity', 
     assert.ok(landingHtml.includes(marker), `landing missing ${marker}`);
   }
 
-  // Verify openapi.json contains all 16 paths from commercial-v1.yaml.
+  // Verify openapi.json contains every path of commercial-v1.yaml, and the
+  // documented road endpoints once that contract declares them.
   const spec = JSON.parse(fs.readFileSync(path.join(DIST, 'openapi.json'), 'utf8'));
-  assert.equal(Object.keys(spec.paths).length, 16);
+  const contract = fs.readFileSync(path.join(ROOT, '..', 'contracts', 'openapi', 'commercial-v1.yaml'), 'utf8');
+  const paths = [...contract.matchAll(/^  (\/v1\/[^:\s]+):$/gm)].map(([, route]) => route);
+  assert.ok(paths.length >= 16);
+  assert.deepEqual(Object.keys(spec.paths), paths);
+  if (paths.includes('/v1/data/tolls')) {
+    for (const { path: route } of ROAD_ENDPOINTS) assert.ok(spec.paths[route]?.get, `${route} is in the contract`);
+  }
+});
+
+// Reads the build of the test above; both stay in this file so they never race.
+test('the built portal documents the road data and links stay inside it', () => {
+  const read = (rel) => fs.readFileSync(path.join(DIST, rel), 'utf8');
+  const pages = { '/developers/': read('index.html'), '/developers/docs/': read('docs/index.html'), '/developers/console/': read('console/index.html') };
+  for (const [route, html] of Object.entries(pages)) {
+    for (const [, target, anchor] of html.matchAll(/href="(\/developers\/(?:docs\/|console\/)?)?#([\w-]+)"/g)) {
+      assert.ok(pages[target || route].includes(`id="${anchor}"`), `${route} links ${target || ''}#${anchor}`);
+    }
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+    assert.equal(new Set(ids).size, ids.length, `${route} has unique ids`);
+  }
+  assert.match(pages['/developers/docs/'], /OpenStreetMap \(ODbL 1\.0\)/);
+  assert.match(pages['/developers/docs/'], /<code>roads\.read<\/code><\/td>/);
+  assert.match(pages['/developers/console/'], /name="scope" value="roads\.read" checked/);
+  assert.match(read('llms.txt'), /GET \/v1\/data\/freight\/quote — 5 monthly calls/);
+  assert.match(read('changelog/index.html'), /\[1\.1\.0\] — 2026-12-21/);
 });

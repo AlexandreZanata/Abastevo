@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { CALL_COST, CARGO_TYPES, freightPanel, parsePlans, priceTable, productSection, referenceSections, ROAD_ENDPOINTS, unitPrice } from '../scripts/road-costs.mjs';
@@ -50,24 +49,6 @@ test('product, reference and panel name every endpoint, cargo and scope', () => 
   assert.equal(new Set(CARGO_TYPES.map(([code]) => code)).size, 12);
   for (const [code] of CARGO_TYPES) assert.ok(freightPanel().includes(`<option value="${code}"`), code);
   assert.match(productSection(), /roads\.read/);
-});
-
-test('the built portal documents the road data and links stay inside it', () => {
-  execFileSync('node', ['scripts/build.mjs'], { cwd: ROOT, stdio: 'pipe' });
-  const read = (rel) => fs.readFileSync(path.join(ROOT, 'dist', 'developers', rel), 'utf8');
-  const pages = { '/developers/': read('index.html'), '/developers/docs/': read('docs/index.html'), '/developers/console/': read('console/index.html') };
-  for (const [route, html] of Object.entries(pages)) {
-    for (const [, target, anchor] of html.matchAll(/href="(\/developers\/(?:docs\/|console\/)?)?#([\w-]+)"/g)) {
-      assert.ok(pages[target || route].includes(`id="${anchor}"`), `${route} links ${target || ''}#${anchor}`);
-    }
-    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
-    assert.equal(new Set(ids).size, ids.length, `${route} has unique ids`);
-  }
-  assert.match(pages['/developers/docs/'], /OpenStreetMap \(ODbL 1\.0\)/);
-  assert.match(pages['/developers/docs/'], /<code>roads\.read<\/code><\/td>/);
-  assert.match(pages['/developers/console/'], /name="scope" value="roads\.read" checked/);
-  assert.match(read('llms.txt'), /GET \/v1\/data\/freight\/quote — 5 monthly calls/);
-  assert.match(read('changelog/index.html'), /\[1\.1\.0\] — 2026-12-21/);
 });
 
 test('every control of the freight panel has a label', () => {
