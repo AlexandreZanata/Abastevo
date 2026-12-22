@@ -88,7 +88,10 @@ WHERE f.org_id=$1::text::uuid AND ($2::text='' OR f.asset_id=NULLIF($2::text,'')
  AND h.state<>'CANCELLED' AND f.product<>'ARLA_32' AND f.occurred_at<=statement_timestamp()
 UNION ALL
 SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_centavos,x.fill,x.review_state,
- x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,false,true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
+ x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,
+ COALESCE((SELECT count(*)=1 AND bool_and(t.unit='L') FROM org_asset_tanks t
+  WHERE (t.org_id,t.asset_id)=(x.org_id,x.asset_id) AND t.role<>'ADDITIVE'),false),
+ true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
 FROM org_internal_fuelings x WHERE x.org_id=$1::text::uuid AND ($2::text='' OR x.asset_id=NULLIF($2::text,'')::uuid)
  AND (COALESCE(cardinality($3::text[]),0)=0 OR x.asset_id=ANY($3::text[]::uuid[]))
  AND x.product<>'ARLA_32' AND x.occurred_at<=statement_timestamp()
