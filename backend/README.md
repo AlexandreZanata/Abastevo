@@ -18,6 +18,7 @@ not the Android code, the web builds or the Rust preparers
 | `cmd/ops` | Restricted operator CLI (shipped as `/ops` in the api image); every command is audited. |
 | `cmd/station-*` | Offline official-data tools: `station-sync` (daily registry refresh), `station-load`, `station-prices`, `station-locate`, `station-review`, `station-discover`. |
 | `cmd/map*`, `cmd/portal*`, `cmd/charging-catalog` | Map overlay/distribution signing and verification, static portal generation/verification/promotion, EV catalog review. |
+| `cmd/e2e`, `internal/e2e` | Product journeys with simulated providers, run by `cmd/api` tests or against a stack that you start ([testing](../docs/backend/testing.md#product-journeys)). |
 | `internal/modules/<module>/` | One bounded context each: `domain/` (pure rules), `application/` (use cases and ports), `adapters/` (sqlc/pgx stores, `http/` handlers, jobs). |
 | `internal/platform/` | Shared infrastructure: `config`, `database`, `migrate`, `httpserver`/`httpapi`, `jobs`, `telemetry`, `health`, `apicontract` (OpenAPI and golden-vector tests), `runtimegrants`, and the enterprise plane (`orgapi`, `orgquota`, `orgtest`, `enterprisesuite`). |
 | `db/migrations/` | Embedded, append-only SQL chain plus `schema_min_supported` (release compatibility floor). |
@@ -127,11 +128,16 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
   (`scripts/panel-browser-tests.py`), and against the real API the walk of the
   panel, the backoffice and the approved support access. The test tools are pinned by hash in
   `business-web/tests/requirements.txt`.
+- `.github/workflows/sites.yml` does the same for the public site and the
+  developer portal: `scripts/panel-browser-tests.py sites` after their builds,
+  with the tools of `landing/tests/requirements.txt`.
 - Unit tests, static checks and the vulnerability scan run once per commit, in
   `quick.yml`; `make quick-verify PART=go` is that runner.
 - A push to main does not repeat a gate whose pull request passed on exactly
   the same files (`scripts/ci-verified-tree.py`). `ci-cache.yml` fills the
   build caches from main; it compiles and never stores a test result.
+- `TestProductJourneys` in `cmd/api` uses every product from start to end; see
+  [testing](../docs/backend/testing.md#product-journeys).
 - Two suites in `cmd/api` start the real process and guard the API as a whole:
   `TestEveryContractOperationAnswersAsDocumented` calls every operation of the
   contract without credentials, and `TestPublicReadsReturnTheExpectedValues`
