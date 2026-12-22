@@ -108,7 +108,7 @@ export class TeamView {
     for (const role of this.team.roles) {
       const row = add(roles, 'li');
       add(row, 'strong', role.name);
-      add(row, 'span', ` ${role.people} pessoa(s) · ${role.permissions.map((code) => PERMISSIONS[code] ?? code).join(' · ')}`);
+      add(row, 'span', ` ${role.people === 1 ? '1 pessoa' : `${role.people} pessoas`} · ${role.permissions.map((code) => PERMISSIONS[code] ?? code).join(' · ')}`);
       const actions = add(row, 'div', '', { class: 'admin-actions' });
       button(actions, 'Editar', () => this.editRole(role));
       button(actions, 'Arquivar', () => this.confirmReason(`Arquivar ${role.name}`, 'Quem tem este cargo perde estas permissões.', (reason) => this.command(`${TEAM}/roles/${role.id}/archive`, { reason }, 'Cargo arquivado.')));

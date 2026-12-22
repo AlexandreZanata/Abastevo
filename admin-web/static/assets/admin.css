@@ -10,6 +10,7 @@
 .admin-topbar .admin-nav {
   display: flex;
   flex-wrap: wrap;
+  padding-block: 0.5rem;
 }
 
 .admin-topbar .admin-nav a {
@@ -411,6 +412,11 @@
   display: inline-block;
   min-height: 44px;
   align-content: center;
+}
+
+.admin-list li > button + span {
+  display: block;
+  margin-top: 0.375rem;
 }
 
 .admin-list li > .admin-actions {

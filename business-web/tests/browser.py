@@ -144,7 +144,7 @@ def export_worker(temp, env):
                 raise AssertionError("Local export worker failed to run cleanly")
 
 
-def run(dsn, checks=None, admin_hash=""):
+def run(dsn, checks=None, admin_hash="", settings=None):
     """With an admin key digest, the same proxy also answers as the admin host."""
     if not urlparse(dsn).path.removeprefix("/").startswith("emp_web_browser_"):
         raise AssertionError("Browser acceptance requires its newly created owned database")
@@ -250,6 +250,7 @@ def run(dsn, checks=None, admin_hash=""):
                    ANPFUEL_TRUSTED_PROXIES="127.0.0.1/32")
         if admin_hash:
             env.update(ANPFUEL_ADMIN_KEY_SHA256=admin_hash, ANPFUEL_ADMIN_ORIGIN=origin.replace("//localhost", "//admin.localhost"))
+        env.update(settings or {})
         subprocess.run(["go", "run", "./cmd/migrate"], cwd=ROOT / "backend", env=env,
                        check=True, stdout=subprocess.DEVNULL)
         subprocess.run(["go", "build", "-o", str(temp / "api"), "./cmd/api"], cwd=ROOT / "backend", env=env, check=True)

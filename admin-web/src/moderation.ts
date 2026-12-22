@@ -42,6 +42,14 @@ const FACTS: Record<string, string> = {
   role: 'Função pedida', occurred_on: 'Data do fato', symptom: 'Sintoma', kind: 'Tipo', category: 'Categoria', reports: 'Denúncias recebidas',
 };
 
+const VISIBILITY: Record<string, string> = {
+  VISIBLE: 'No ar', PUBLIC: 'No ar', PUBLISHED: 'No ar', ACTIVE: 'Ativo', HIDDEN: 'Oculto', REMOVED: 'Removido', DELETED: 'Apagado', STORED: 'Guardado', PENDING: 'Pendente',
+};
+const FUELS: Record<string, string> = {
+  GASOLINE: 'Gasolina', GASOLINE_REGULAR: 'Gasolina comum', GASOLINE_ADDITIVED: 'Gasolina aditivada', GASOLINE_PREMIUM_GRADE: 'Podium', ETHANOL: 'Etanol',
+  DIESEL: 'Diesel', DIESEL_S10: 'Diesel S10', DIESEL_S500: 'Diesel S500', CNG: 'GNV', GNV: 'GNV', LPG: 'GLP',
+};
+
 interface Case {
   id: string;
   target_type: string;
@@ -163,9 +171,9 @@ export class ModerationView {
     const { price_milli_brl: price, photo_alias: photo, ...rest } = content.facts;
     const station = content.station === null ? '' : [content.station.name, content.station.uf].filter(Boolean).join(' · ');
     facts(box, [
-      ['Estado', content.state], ['Autor', content.author], ['Posto', station], ['Criado em', content.created_at === null ? '' : when(content.created_at)],
+      ['Estado', label(VISIBILITY, content.state)], ['Autor', content.author], ['Posto', station], ['Criado em', content.created_at === null ? '' : when(content.created_at)],
       ['Preço', typeof price === 'number' ? (price / 1000).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 3 }) : ''],
-      ...Object.entries(rest).filter(([name, value]) => name in FACTS && value !== null && value !== '').map(([name, value]): [string, string] => [FACTS[name] ?? name, String(value)]),
+      ...Object.entries(rest).filter(([name, value]) => name in FACTS && value !== null && value !== '').map(([name, value]): [string, string] => [FACTS[name] ?? name, name === 'fuel' ? label(FUELS, String(value)) : String(value)]),
     ]);
     if (content.title !== '') add(box, 'p', content.title, { class: 'admin-quote-title' });
     if (content.body !== '') add(box, 'p', content.body, { class: 'admin-quote' });

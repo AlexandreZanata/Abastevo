@@ -47,6 +47,12 @@ interface Detail {
 
 const label = (labels: Record<string, string>, code: string): string => labels[code] ?? code;
 const place = (station: Station): string => [station.name, station.uf].filter(Boolean).join(' · ');
+const address = (parts: Record<string, unknown>): string => {
+  const known = ['street', 'number', 'complement', 'district', 'municipio', 'city', 'uf', 'state'];
+  return known.map((name) => parts[name]).filter((part) => typeof part === 'string' && part !== '').join(', ');
+};
+const size = (bytes: number): string => (bytes < 1_048_576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1_048_576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`);
+const documentCount = (total: number): string => (total === 1 ? '1 documento' : `${total} documentos`);
 const cnpj = (raw: string): string => raw.replace(/^(..)(...)(...)(....)(..)$/, '$1.$2.$3/$4-$5');
 
 export class ClaimsView {
@@ -63,7 +69,7 @@ export class ClaimsView {
       const row = add(list, 'li');
       button(row, `${place(item.station)} · ${label(ROLES, item.role)}`, () => void this.open(item.id));
       add(row, 'span', [label(STATES, item.state), `pedido em ${when(item.created_at)}`,
-        item.documents > 0 ? `${item.documents} documento(s) até ${when(item.documents_until)}` : 'sem documento',
+        item.documents > 0 ? `${documentCount(item.documents)} até ${when(item.documents_until)}` : 'sem documento',
         item.competing ? 'há outro pedido para este posto' : ''].filter(Boolean).join(' · '));
     }, 'Nenhum pedido nesta lista.');
     view.addEventListener('change', () => { this.close(); void this.queue.load(); });
@@ -113,7 +119,7 @@ export class ClaimsView {
     add(box, 'h3', place(claim.station));
     facts(box, [
       ['Situação', label(STATES, claim.state)],
-      ['Endereço', Object.values(claim.address).filter((part) => typeof part === 'string' && part !== '').join(', ')],
+      ['Endereço', address(claim.address)],
       ['CNPJ no registro oficial', claim.registered_cnpj === '' ? 'Sem registro' : cnpj(claim.registered_cnpj)],
       ['CNPJ no pedido', claim.requested_cnpj === '' ? 'Não informado' : cnpj(claim.requested_cnpj)],
       ['Função pedida', label(ROLES, claim.role)],
@@ -149,9 +155,8 @@ export class ClaimsView {
     const list = add(box, 'ul', '', { class: 'admin-list' });
     for (const item of detail.documents) {
       const row = add(list, 'li');
-      const size = (item.bytes / 1_048_576).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
       if (item.state === 'AVAILABLE' && this.allows('claims.documents')) {
-        button(row, `Abrir ${label(DOCUMENTS, item.kind).toLowerCase()} (PDF, ${size} MB)`, () => void this.read(detail.claim.id, item.id, row));
+        button(row, `Abrir ${label(DOCUMENTS, item.kind).toLowerCase()} (PDF, ${size(item.bytes)})`, () => void this.read(detail.claim.id, item.id, row));
       } else {
         add(row, 'strong', label(DOCUMENTS, item.kind));
       }
