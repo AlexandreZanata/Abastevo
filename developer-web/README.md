@@ -18,4 +18,5 @@ npm test        # Verifies routes, CSP hygiene, OpenAPI parity, plan pricing and
 - **Freight panel:** `static/assets/freight-panel.js` calls `GET /v1/data/freight/quote` with the API key typed in the console. The key stays in the form field, is cleared at sign-out and never appears in the URL or in the cURL example. City names come from the public `GET /v1/road-costs/cities`.
 - **Changelog:** Keep a Changelog 1.1.0.
 - **Agent discovery:** `/developers/llms.txt`, `/developers/openapi.yaml`, `/developers/openapi.json`.
+- **Console forms ([B-BR-FORM-01/02](../docs/product/forms.md)):** `static/assets/console-forms.js` holds the pure checks, the message of each server refusal and the terms layout; `console.js` only wires them. Each field has its own error line. `/developers/terms/` shows the same terms.
 - **Console privacy:** `/developers/console/` ships with `noindex, nofollow`, `Cache-Control: no-store`, and `Referrer-Policy: no-referrer`.
