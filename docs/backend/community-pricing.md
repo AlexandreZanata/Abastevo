@@ -45,7 +45,7 @@ BLOCKED is an audited abuse decision, not a numeric punishment for one discrepan
 
 ## Abuse signals and admission controls
 
-Initial configurable test defaults: register ≤5/hour/IP; authenticated writes ≤10/min and 50/day/contributor; photos ≤10/day/contributor, 3 MiB each; one contributor vote per price key. Edge IP limits and DB-backed identity/operation quotas are complementary. NAT/shared connections require graceful 429s and review, not automatic mass banning.
+Registration and challenge limits are in the [identity profile](../security/identity-profile.md). Initial configurable test defaults: authenticated writes ≤10/min and 50/day/contributor; photos ≤10/day/contributor, 3 MiB each; one contributor vote per price key. Edge IP limits and DB-backed identity/operation quotas are complementary. NAT/shared connections require graceful 429s and review, not automatic mass banning.
 
 Signals: suspicious velocity/impossible travel using short-lived derived distance/time, poor GPS accuracy (initial acceptable ≤100 m), station distance (initial acceptable ≤300 m plus accuracy), duplicate media, repeated identical values, implausible regional deviation, identity clusters and dispute history. These thresholds are tunable experiments. Large deviations alone do not reject real price changes. Play Integrity is optional future corroboration, never required proof or a substitute for anonymous access.
 
