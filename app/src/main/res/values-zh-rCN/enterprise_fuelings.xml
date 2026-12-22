@@ -81,7 +81,7 @@
     <string name="enterprise_fuelings_product_ethanol">乙醇</string>
     <string name="enterprise_fuelings_product_gasoline_regular">普通汽油</string>
     <string name="enterprise_fuelings_product_gasoline_additived">添加剂汽油</string>
-    <string name="enterprise_fuelings_product_gasoline_premium">高级汽油</string>
+    <string name="enterprise_fuelings_product_gasoline_premium">Podium 汽油</string>
     <string name="enterprise_fuelings_product_diesel_s10">柴油 S10</string>
     <string name="enterprise_fuelings_product_diesel_s500">柴油 S500</string>
     <string name="enterprise_fuelings_product_cng">天然气（CNG）</string>

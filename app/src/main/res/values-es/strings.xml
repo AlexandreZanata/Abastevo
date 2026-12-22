@@ -547,7 +547,7 @@
 
     <!-- Captura de la comunidad (P10-T08 i18n) -->
     <string name="capture_disabled">La captura de la comunidad está desactivada.</string>
-    <string name="capture_permission_required">Se requiere permiso de cámara para capturar. Puedes seguir contribuyendo sin foto.</string>
+    <string name="capture_permission_required">Permite el uso de la cámara para fotografiar los precios.</string>
     <string name="capture_cancelled">Captura cancelada. No se guardó nada.</string>
     <string name="source_badge_community">Comunidad</string>
     <string name="source_badge_anp_dated">ANP • %1$s</string>
@@ -740,7 +740,6 @@
     <string name="suggest_cancel">Cancelar sugerencia</string>
     <string name="suggest_open_action">Sugerir estación que falta</string>
     <string name="master_explore_open">Preguntar por precios</string>
-    <string name="capture_target_label">Publicando para estación %1$s · %2$s</string>
     <string name="capture_target_invalid">Referencia inválida; vuelve atrás y selecciona la estación de nuevo.</string>
     <string name="capture_submit_failed">No se pudo poner en cola (%1$s). No se envió nada.</string>
     <string name="station_profile_title">Perfil de la estación</string>
@@ -888,7 +887,7 @@
     <string name="profile_backup_copy">Copiar</string>
     <string name="profile_backup_share">Guardar en otro lugar</string>
     <string name="profile_backup_share_text">Mi cuenta de Abastevo\nUsuario: %1$s\nClave: %2$s\nGuárdala en un lugar seguro: es la única forma de volver a entrar.</string>
-    <string name="capture_screen_title">Fotografiar precios</string>
+    <string name="capture_screen_title">Informar precio</string>
     <string name="capture_area_title">Comprobar zona de la estación</string>
     <string name="capture_area_nolocation">Sitúate a menos de %1$d m de una estación: permite la ubicación y elige la estación donde estás. La cámara permanece cerrada fuera de la zona.</string>
     <string name="capture_area_ok">Estás en la estación (~%1$d m). Fotografía el cartel de precios.</string>
@@ -905,13 +904,19 @@
     <string name="capture_live_failed">No se pudo tomar la foto. Inténtalo de nuevo.</string>
     <string name="capture_live_zoom_manual">%1$s · manual</string>
     <string name="capture_fuel_invalid">Revisa este valor (p. ej., 5,89)</string>
+    <string name="capture_fix_marked_price">Corrige el precio marcado para enviar.</string>
     <string name="capture_remove_fuel">Quitar combustible del informe</string>
     <string name="capture_show_all">Mostrar todos los combustibles</string>
     <string name="capture_send_prices">Enviar %1$d precios</string>
     <string name="capture_sent_count">%1$d precios en cola para subir.</string>
     <string name="capture_sent">¡%1$d precios enviados. Gracias!</string>
     <string name="capture_back_community">Volver a la comunidad</string>
-    <string name="capture_partial">%1$d precios recibidos por el servidor; los demás fueron rechazados (%2$s).</string>
+    <string name="capture_partial">%1$d precios recibidos por el servidor; los demás fueron rechazados.</string>
+    <string name="capture_refused_title">Precios rechazados</string>
+    <string name="capture_refused_none">No se aceptó ningún precio.</string>
+    <string name="capture_refused_photo_expired">La foto tardó demasiado en enviarse. Toma otra en la gasolinera.</string>
+    <string name="capture_refused_photo_rejected">No se pudo usar la foto. Toma otra de frente al panel de precios.</string>
+    <string name="capture_refused_check">Revisa el panel de precios y, si hace falta, envía de nuevo con otra foto.</string>
     <string name="capture_take_photo">Fotografiar precios</string>
     <string name="capture_photo_attached">Foto adjunta: se guarda con el precio en la bandeja de salida.</string>
     <string name="capture_photo_refused">La foto supera el límite de tamaño (%1$s). Aún puedes escribir el precio.</string>
@@ -986,7 +991,6 @@
     <string name="capture_conditional_warning">Esta foto puede mostrar un precio restringido. Informa solo del precio normal disponible sin exigir una forma de pago, aplicación o registro.</string>
     <string name="capture_default_confirmation">He comprobado que estos son los precios normales.</string>
     <string name="capture_recognition_unavailable">No se pudo terminar de leer o preparar esta foto. Intenta recortarla o tomar otra. Puedes introducir los precios manualmente.</string>
-    <string name="capture_retake">Tomar otra foto</string>
     <string name="account_screen_title">Gestionar cuenta</string>
     <string name="account_guest_title">No hay ninguna cuenta en este dispositivo</string>
     <string name="account_guest_subtitle">Inicia sesión con tu clave o crea una cuenta gratuita para gestionarla aquí.</string>
@@ -998,7 +1002,7 @@
     <string name="capture_queue_background">El envío continúa automáticamente. Puedes volver a la comunidad.</string>
     <string name="capture_queue_retrying">El envío sigue pendiente. Lo intentaremos de nuevo automáticamente; puedes volver a la comunidad.</string>
     <string name="capture_sent_pending_validation">Recibidos por el servidor. La validación sigue en curso.</string>
-    <string name="fuel_product_gasoline_premium_grade">Gasolina prémium</string>
+    <string name="fuel_product_gasoline_premium_grade">Gasolina Podium</string>
 
     <!-- Community helpfulness and optional training consent -->
     <string name="community_helpful_counts">%1$d útil · %2$d no útil</string>
@@ -1052,8 +1056,6 @@
     <string name="stations_summary_order">Orden: %1$s</string>
     <string name="capture_choose_city">Elegir ciudad</string>
     <string name="capture_change_station">Cambiar estación</string>
-    <string name="capture_near_you_distance">Cerca de ti · %1$d m</string>
-    <string name="capture_not_this_station">¿No es esta estación? Elegir manualmente</string>
     <string name="capture_locating_station">Buscando la estación donde estás…</string>
     <string name="capture_location_rationale">Activa la ubicación para encontrar tu estación.</string>
     <string name="capture_use_my_location">Usar mi ubicación</string>

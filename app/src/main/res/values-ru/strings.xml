@@ -547,7 +547,7 @@
 
     <!-- Захват сообщества (P10-T08 i18n) -->
     <string name="capture_disabled">Захват сообщества отключён.</string>
-    <string name="capture_permission_required">Для захвата требуется разрешение камеры. Вы можете продолжать участвовать без фото.</string>
+    <string name="capture_permission_required">Разрешите доступ к камере, чтобы сфотографировать цены.</string>
     <string name="capture_cancelled">Захват отменён. Ничего не сохранено.</string>
     <string name="source_badge_community">Сообщество</string>
     <string name="source_badge_anp_dated">ANP • %1$s</string>
@@ -740,7 +740,6 @@
     <string name="suggest_cancel">Отменить предложение</string>
     <string name="suggest_open_action">Предложить отсутствующую АЗС</string>
     <string name="master_explore_open">Спросить о ценах</string>
-    <string name="capture_target_label">Публикация для АЗС %1$s · %2$s</string>
     <string name="capture_target_invalid">Неверная ссылка на АЗС · вернитесь и выберите станцию снова.</string>
     <string name="capture_submit_failed">Не удалось добавить в очередь (%1$s). Ничего не отправлено.</string>
     <string name="station_profile_title">Профиль АЗС</string>
@@ -888,7 +887,7 @@
     <string name="profile_backup_copy">Копировать</string>
     <string name="profile_backup_share">Сохранить в другом месте</string>
     <string name="profile_backup_share_text">Мой аккаунт Abastevo\nПользователь: %1$s\nКлюч: %2$s\nХраните в безопасном месте: это единственный способ снова войти.</string>
-    <string name="capture_screen_title">Сфотографировать цены</string>
+    <string name="capture_screen_title">Сообщить цену</string>
     <string name="capture_area_title">Проверка зоны АЗС</string>
     <string name="capture_area_nolocation">Находитесь не дальше %1$d м от АЗС: разрешите геолокацию и выберите текущую АЗС. Вне этой зоны камера не открывается.</string>
     <string name="capture_area_ok">Вы на АЗС (~%1$d м). Сфотографируйте табло цен.</string>
@@ -905,13 +904,19 @@
     <string name="capture_live_failed">Не удалось сделать фото. Попробуйте ещё раз.</string>
     <string name="capture_live_zoom_manual">%1$s · вручную</string>
     <string name="capture_fuel_invalid">Проверьте значение (например, 5,89)</string>
+    <string name="capture_fix_marked_price">Исправьте отмеченную цену, чтобы отправить.</string>
     <string name="capture_remove_fuel">Удалить топливо из сообщения</string>
     <string name="capture_show_all">Показать все виды топлива</string>
     <string name="capture_send_prices">Отправить %1$d цен</string>
     <string name="capture_sent_count">Цены (%1$d) поставлены в очередь загрузки.</string>
     <string name="capture_sent">Отправлено цен: %1$d. Спасибо!</string>
     <string name="capture_back_community">Назад к сообществу</string>
-    <string name="capture_partial">Сервер получил %1$d цен; остальные отклонены (%2$s).</string>
+    <string name="capture_partial">Сервер получил %1$d цен; остальные отклонены.</string>
+    <string name="capture_refused_title">Цены отклонены</string>
+    <string name="capture_refused_none">Ни одна цена не принята.</string>
+    <string name="capture_refused_photo_expired">Фото отправлялось слишком долго. Сделайте новое на заправке.</string>
+    <string name="capture_refused_photo_rejected">Не удалось использовать фото. Сделайте новое прямо перед табло.</string>
+    <string name="capture_refused_check">Проверьте табло и при необходимости отправьте снова с другим фото.</string>
     <string name="capture_take_photo">Сфотографировать цены</string>
     <string name="capture_photo_attached">Фото прикреплено и сохранено вместе с ценой в очереди отправки.</string>
     <string name="capture_photo_refused">Фото превышает допустимый размер (%1$s). Цену можно ввести вручную.</string>
@@ -986,7 +991,6 @@
     <string name="capture_conditional_warning">На фото может быть цена с особыми условиями. Указывайте только обычную цену, доступную без обязательного способа оплаты, приложения или регистрации.</string>
     <string name="capture_default_confirmation">Я проверил, что это обычные цены.</string>
     <string name="capture_recognition_unavailable">Не удалось закончить распознавание или подготовку фото. Попробуйте обрезать его или сделать другое. Цены можно ввести вручную.</string>
-    <string name="capture_retake">Сделать другое фото</string>
     <string name="account_screen_title">Управление аккаунтом</string>
     <string name="account_guest_title">На этом устройстве нет аккаунта</string>
     <string name="account_guest_subtitle">Войдите с помощью своего ключа или создайте бесплатный аккаунт для управления здесь.</string>
@@ -998,7 +1002,7 @@
     <string name="capture_queue_background">Отправка продолжится автоматически. Можно вернуться в сообщество.</string>
     <string name="capture_queue_retrying">Отправка ещё ожидается. Мы автоматически повторим попытку; можно вернуться в сообщество.</string>
     <string name="capture_sent_pending_validation">Получено сервером. Проверка ещё продолжается.</string>
-    <string name="fuel_product_gasoline_premium_grade">Премиальный бензин</string>
+    <string name="fuel_product_gasoline_premium_grade">Бензин Podium</string>
 
     <!-- Community helpfulness and optional training consent -->
     <string name="community_helpful_counts">%1$d полезно · %2$d не полезно</string>
@@ -1052,8 +1056,6 @@
     <string name="stations_summary_order">Сортировка: %1$s</string>
     <string name="capture_choose_city">Выбрать город</string>
     <string name="capture_change_station">Сменить АЗС</string>
-    <string name="capture_near_you_distance">Рядом с вами · %1$d м</string>
-    <string name="capture_not_this_station">Не эта АЗС? Выбрать вручную</string>
     <string name="capture_locating_station">Ищем АЗС, на которой вы находитесь…</string>
     <string name="capture_location_rationale">Включите геолокацию, чтобы найти свою АЗС.</string>
     <string name="capture_use_my_location">Использовать мое местоположение</string>

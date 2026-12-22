@@ -81,7 +81,7 @@
     <string name="enterprise_fuelings_product_ethanol">Этанол</string>
     <string name="enterprise_fuelings_product_gasoline_regular">Обычный бензин</string>
     <string name="enterprise_fuelings_product_gasoline_additived">Бензин с присадками</string>
-    <string name="enterprise_fuelings_product_gasoline_premium">Премиальный бензин</string>
+    <string name="enterprise_fuelings_product_gasoline_premium">Бензин Podium</string>
     <string name="enterprise_fuelings_product_diesel_s10">Дизель S10</string>
     <string name="enterprise_fuelings_product_diesel_s500">Дизель S500</string>
     <string name="enterprise_fuelings_product_cng">Природный газ (CNG)</string>

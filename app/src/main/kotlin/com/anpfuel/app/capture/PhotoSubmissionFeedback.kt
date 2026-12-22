@@ -21,7 +21,8 @@ internal fun PhotoSubmissionFeedback(
         onDismissRequest = onReturnCommunity,
         title = { Text(stringResource(when (submit) {
             is CaptureOcrViewModel.SubmitState.Sent -> R.string.capture_sent_title
-            is CaptureOcrViewModel.SubmitState.Partial -> R.string.capture_partial_title
+            is CaptureOcrViewModel.SubmitState.Partial ->
+                if (submit.sent == 0) R.string.capture_refused_title else R.string.capture_partial_title
             else -> R.string.capture_saved_title
         })) },
         text = {
@@ -36,8 +37,11 @@ internal fun PhotoSubmissionFeedback(
                         Text(stringResource(R.string.capture_sent, submit.count))
                         if (submit.pendingValidation) Text(stringResource(R.string.capture_sent_pending_validation))
                     }
-                    is CaptureOcrViewModel.SubmitState.Partial ->
-                        Text(stringResource(R.string.capture_partial, submit.sent, submit.reason))
+                    is CaptureOcrViewModel.SubmitState.Partial -> {
+                        Text(if (submit.sent == 0) stringResource(R.string.capture_refused_none)
+                            else stringResource(R.string.capture_partial, submit.sent))
+                        Text(stringResource(refusalAdvice(submit.reason)))
+                    }
                     else -> Unit
                 }
             }
@@ -46,4 +50,11 @@ internal fun PhotoSubmissionFeedback(
             TextButton(onClick = onReturnCommunity) { Text(stringResource(R.string.capture_back_community)) }
         },
     )
+}
+
+/** What the driver can do about a refusal; the stored reason is an internal code and is never shown. */
+internal fun refusalAdvice(reason: String): Int = when (reason) {
+    "contribution.photo-expired" -> R.string.capture_refused_photo_expired
+    "contribution.photo-rejected" -> R.string.capture_refused_photo_rejected
+    else -> R.string.capture_refused_check
 }

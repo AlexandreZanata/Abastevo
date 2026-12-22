@@ -774,11 +774,10 @@
 
     <!-- Captura da comunidade (P10-T08 i18n: extraído do CaptureScreen) -->
     <string name="capture_disabled">Captura da comunidade desativada.</string>
-    <string name="capture_permission_required">Permissão de câmera é necessária para capturar. Você pode continuar contribuindo sem foto.</string>
+    <string name="capture_permission_required">Permita o uso da câmera para fotografar os preços.</string>
     <string name="capture_cancelled">Captura cancelada. Nada foi salvo.</string>
-    <string name="capture_target_label">Publicando no posto %1$s · %2$s</string>
     <string name="capture_target_invalid">Referência de posto inválida — volte e escolha o posto de novo.</string>
-    <string name="capture_screen_title">Fotografar preço</string>
+    <string name="capture_screen_title">Informar preço</string>
     <string name="capture_area_title">Verificação da área do posto</string>
     <string name="capture_area_nolocation">Fique a até %1$d m de um posto: permita a localização e escolha o posto onde você está. A câmera não abre fora da área do posto.</string>
     <string name="capture_area_ok">Você está no posto (~%1$d m) — fotografe a tabela de preços.</string>
@@ -795,6 +794,7 @@
     <string name="capture_live_failed">Não foi possível tirar a foto. Tente de novo.</string>
     <string name="capture_live_zoom_manual">%1$s · manual</string>
     <string name="capture_fuel_invalid">Confira este valor (ex.: 5,89)</string>
+    <string name="capture_fix_marked_price">Corrija o preço marcado para enviar.</string>
     <string name="capture_remove_fuel">Remover combustível do reporte</string>
     <string name="capture_show_all">Mostrar todos os combustíveis</string>
     <string name="capture_send_prices">Enviar %1$d preços</string>
@@ -807,8 +807,13 @@
     <string name="capture_queue_retrying">O envio ainda está pendente. Vamos tentar novamente automaticamente; você pode voltar para a comunidade.</string>
     <string name="capture_sent_pending_validation">Recebidos pelo servidor. A validação ainda está em andamento.</string>
     <string name="capture_back_community">Voltar para a comunidade</string>
-    <string name="capture_partial">%1$d preços recebidos pelo servidor; os demais foram recusados (%2$s).</string>
-    <string name="capture_take_photo">Fotografar preço</string>
+    <string name="capture_partial">%1$d preços recebidos pelo servidor; os demais foram recusados.</string>
+    <string name="capture_refused_title">Preços recusados</string>
+    <string name="capture_refused_none">Nenhum preço foi aceito.</string>
+    <string name="capture_refused_photo_expired">A foto demorou demais para ser enviada. Tire outra no posto.</string>
+    <string name="capture_refused_photo_rejected">A foto não pôde ser usada. Tire outra de frente para o painel.</string>
+    <string name="capture_refused_check">Confira o painel do posto e, se for preciso, envie de novo com outra foto.</string>
+    <string name="capture_take_photo">Fotografar preços</string>
     <string name="capture_photo_attached">Foto anexada — ela vai com seu preço para a caixa.</string>
     <string name="capture_photo_refused">Foto excedeu o limite de tamanho (%1$s) — você ainda pode digitar o preço.</string>
     <string name="capture_pick_station">Escolha o posto deste preço</string>
@@ -1008,10 +1013,9 @@
     <string name="capture_conditional_warning">Esta foto pode mostrar um preço com restrições. Informe apenas o preço padrão disponível sem exigir forma de pagamento, aplicativo ou cadastro.</string>
     <string name="capture_default_confirmation">Conferi que estes são os preços padrão.</string>
     <string name="capture_recognition_unavailable">Não foi possível concluir a leitura ou preparar esta foto. Tente recortar ou tirar outra foto. Você pode digitar os preços manualmente.</string>
-    <string name="capture_retake">Tirar outra foto</string>
     <string name="capture_saving">Salvando os preços revisados…</string>
     <string name="capture_retry_guidance">Confira a foto, o posto e sua conta; se necessário, tire outra foto.</string>
-    <string name="fuel_product_gasoline_premium_grade">Gasolina premium</string>
+    <string name="fuel_product_gasoline_premium_grade">Gasolina Podium</string>
 
     <!-- Community helpfulness and optional training consent -->
     <string name="community_helpful_counts">%1$d útil · %2$d não útil</string>
@@ -1065,8 +1069,6 @@
     <string name="stations_summary_order">Ordenação: %1$s</string>
     <string name="capture_choose_city">Escolher cidade</string>
     <string name="capture_change_station">Trocar posto</string>
-    <string name="capture_near_you_distance">Perto de você · %1$d m</string>
-    <string name="capture_not_this_station">Não é este posto? Escolher manualmente</string>
     <string name="capture_locating_station">Procurando o posto onde você está…</string>
     <string name="capture_location_rationale">Ative a localização para achar seu posto.</string>
     <string name="capture_use_my_location">Usar minha localização</string>

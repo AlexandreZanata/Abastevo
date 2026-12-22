@@ -125,8 +125,11 @@ class StationLocationAssistTest {
 
     private fun idle() = dispatcher.scheduler.advanceUntilIdle()
 
-    private suspend fun awaitListed(vm: CaptureOcrViewModel) = withContext(Dispatchers.Default) {
-        withTimeout(5_000) { vm.stationResults.first { it.isNotEmpty() } }
+    private suspend fun awaitListed(
+        vm: CaptureOcrViewModel,
+        ready: (List<ServerStation>) -> Boolean = { it.isNotEmpty() },
+    ) = withContext(Dispatchers.Default) {
+        withTimeout(5_000) { vm.stationResults.first(ready) }
     }
 
     private suspend fun awaitAssist(vm: CaptureOcrViewModel, predicate: (StationLocationAssist) -> Boolean) =
@@ -179,8 +182,7 @@ class StationLocationAssistTest {
             coVerify(exactly = 1) { follow.surroundings(any()) }
             advanceTimeBy(5_001)
             assertEquals(station(2).stationId, vm.pickedStationId.value)
-            vm.compareStations(nearby = false)
-            vm.filterComparison("x")
+            vm.browseStations("x")
             advanceTimeBy(15_000)
             coVerify(exactly = 2) { follow.surroundings(any()) }
             assertNull(vm.pickedStationId.value)
@@ -191,26 +193,100 @@ class StationLocationAssistTest {
 
     @Test
     fun `browsing nearby branches keeps a manual pick until an explicit replacement`() = runTest(dispatcher) {
+        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(
+            listOf(NearbyServerStation(station(2), 28.0), NearbyServerStation(station(3), 41.0)), home,
+        )
         val vm = viewModel()
         vm.loadStationSearch()
         idle()
-        awaitListed(vm)
+        vm.beginLocationAssist()
+        awaitAssist(vm) { it is StationLocationAssist.Choices }
+        awaitListed(vm) { list -> list.any { it.stationId == station(9).stationId } }
         vm.selectStation(station(9).stationId)
-        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(
-            listOf(NearbyServerStation(station(2), 28.0)), home,
-        )
-        vm.compareStations(nearby = false)
-        vm.filterComparison("x")
+        vm.browseStations("x")
         assertEquals(station(9).stationId, vm.pickedStationId.value)
-        vm.compareStations(nearby = true)
-        idle()
+        vm.browseStations("")
         assertEquals(station(9).stationId, vm.pickedStationId.value)
-        assertEquals(station(2).stationId, vm.stationResults.value.single().stationId)
+        assertEquals(station(2).stationId, vm.stationResults.value.first().stationId)
         vm.selectStation(station(2).stationId)
         vm.locateNearestStation()
         idle()
         assertEquals(station(2).stationId, vm.pickedStationId.value)
         assertEquals(StationLocationAssist.Dismissed, vm.locationAssist.value)
+    }
+
+    @Test
+    fun `a suggestion comes with the other stations around it, nearest first`() = runTest(dispatcher) {
+        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(
+            listOf(
+                NearbyServerStation(station(3), 3_200.0), NearbyServerStation(station(1), 42.0),
+                NearbyServerStation(station(2), 850.0), NearbyServerStation(station(4, code = there.code), 900.0),
+            ),
+            home,
+        )
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        vm.beginLocationAssist()
+        awaitAssist(vm) { it is StationLocationAssist.Suggested }
+
+        assertEquals(listOf(42.0, 850.0, 900.0, 3_200.0), vm.stationsAround.value.map { it.distanceMeters })
+        // The list stays inside the chosen city; the picker shows the suggestion above it.
+        assertEquals(listOf(1, 2, 3).map { station(it).stationId }, vm.stationResults.value.take(3).map { it.stationId })
+        assertEquals(false, vm.stationResults.value.any { it.stationId == station(4).stationId })
+
+        vm.selectStation(station(2).stationId)
+        assertEquals(station(2).stationId, vm.pickedStationId.value)
+        assertEquals(StationLocationAssist.Dismissed, vm.locationAssist.value)
+    }
+
+    @Test
+    fun `an explicit return to the location brings the suggestion back`() = runTest(dispatcher) {
+        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(listOf(NearbyServerStation(station(1), 42.0)), home)
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        vm.beginLocationAssist()
+        awaitAssist(vm) { it is StationLocationAssist.Suggested }
+        vm.browseStations("posto")
+        assertNull(vm.pickedStationId.value)
+        assertNull(vm.selectedNominalStation.value)
+
+        vm.browseStations("")
+        vm.resumeLocationAssist()
+        awaitAssist(vm) { it is StationLocationAssist.Suggested }
+        assertEquals(station(1).stationId, vm.pickedStationId.value)
+    }
+
+    @Test
+    fun `distances are forgotten when the picker is left`() = runTest(dispatcher) {
+        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(listOf(NearbyServerStation(station(1), 900.0)), home)
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        vm.beginLocationAssist()
+        awaitAssist(vm) { it == StationLocationAssist.NoneNearby }
+        val tracking = launch { vm.watchStationPicker() }
+        runCurrent()
+        assertEquals(1, vm.stationsAround.value.size)
+        tracking.cancel()
+        runCurrent()
+        assertEquals(emptyList<NearbyServerStation>(), vm.stationsAround.value)
+    }
+
+    @Test
+    fun `a plausible station across the city border can be picked`() = runTest(dispatcher) {
+        gate.suppressForSession()
+        val across = station(2, code = there.code)
+        coEvery { follow.surroundings(fix) } returns DeviceSurroundings(listOf(NearbyServerStation(across, 10.0)), there)
+        val vm = viewModel()
+        vm.loadStationSearch()
+        idle()
+        vm.beginLocationAssist()
+        awaitAssist(vm) { it is StationLocationAssist.Choices }
+        assertEquals(false, vm.stationResults.value.any { it.stationId == across.stationId })
+        vm.selectStation(across.stationId)
+        assertEquals(across, vm.selectedNominalStation.value)
     }
 
     @Test

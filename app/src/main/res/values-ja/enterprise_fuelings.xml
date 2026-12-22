@@ -81,7 +81,7 @@
     <string name="enterprise_fuelings_product_ethanol">エタノール</string>
     <string name="enterprise_fuelings_product_gasoline_regular">レギュラーガソリン</string>
     <string name="enterprise_fuelings_product_gasoline_additived">添加剤入りガソリン</string>
-    <string name="enterprise_fuelings_product_gasoline_premium">プレミアムガソリン</string>
+    <string name="enterprise_fuelings_product_gasoline_premium">Podium ガソリン</string>
     <string name="enterprise_fuelings_product_diesel_s10">ディーゼル S10</string>
     <string name="enterprise_fuelings_product_diesel_s500">ディーゼル S500</string>
     <string name="enterprise_fuelings_product_cng">天然ガス (CNG)</string>

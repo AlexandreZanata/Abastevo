@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three-step price contribution: station, photo and review. -->
+<resources>
+    <string name="capture_step_station">АЗС</string>
+    <string name="capture_step_photo">Фото</string>
+    <string name="capture_step_review">Проверка</string>
+    <string name="capture_step_progress">Шаг %1$d из 3: %2$s</string>
+    <string name="capture_which_station">На какой вы АЗС?</string>
+    <string name="capture_confirm_station">Это та АЗС?</string>
+    <string name="capture_nearest_distance">Ближайшая · %1$s</string>
+    <string name="capture_other_stations">Другие АЗС: %1$s</string>
+    <string name="capture_city_stations">АЗС: %1$s</string>
+    <string name="capture_more_stations">Показать ещё АЗС</string>
+    <string name="capture_unit_liter">за литр</string>
+    <string name="capture_unit_cubic">за м³</string>
+    <string name="capture_unit_cylinder">за баллон 13 кг</string>
+    <string name="capture_which_fuel">Какое это топливо?</string>
+    <string name="capture_missing_name">Цена прочитана, названия нет</string>
+    <string name="capture_other_fuel">Другое</string>
+    <string name="capture_ignore_price">Пропустить %1$s</string>
+    <string name="capture_enlarge">Увеличить</string>
+    <string name="capture_new_photo">Новое фото</string>
+    <string name="capture_torch_on">Включить фонарик</string>
+    <string name="capture_torch_off">Выключить фонарик</string>
+    <plurals name="capture_prices_in_photo">
+        <item quantity="one">%d цена на фото</item>
+        <item quantity="few">%d цены на фото</item>
+        <item quantity="many">%d цен на фото</item>
+        <item quantity="other">%d цены на фото</item>
+    </plurals>
+    <plurals name="capture_unnamed_left">
+        <item quantity="one">%d цена без названия не будет отправлена.</item>
+        <item quantity="few">%d цены без названия не будут отправлены.</item>
+        <item quantity="many">%d цен без названия не будут отправлены.</item>
+        <item quantity="other">%d цены без названия не будут отправлены.</item>
+    </plurals>
+</resources>

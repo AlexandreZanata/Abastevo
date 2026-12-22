@@ -253,8 +253,8 @@ class FuelBoardOcrTest {
     }
     @Test fun `rejects totals dates zero and unknown specs while preserving bare diesel`() {
         val result = FuelBoardOcr.associate(listOf(box("Diesel S50",0,0),box("7.400",200,0),box("DIESEL",0,50),box("6,15",200,50),box("PODIUM",0,100),box("9,19",200,100),box("DIESEL S500",0,150),box("0,00",200,150),box("TOTAL R$ 549,60",0,200),box("07/10/2026",0,250)))
-        assertEquals(listOf(FuelBoardOcr.Row(FuelProduct.DIESEL_S500,6150L)),result.rows)
-        assertEquals(listOf(7400L,9190L),result.orphans)
+        assertEquals(listOf(FuelBoardOcr.Row(FuelProduct.DIESEL_S500,6150L),FuelBoardOcr.Row(FuelProduct.GASOLINE_PREMIUM_GRADE,9190L)),result.rows)
+        assertEquals(listOf(7400L),result.orphans)
         assertTrue(result.unresolved)
     }
     @Test fun `conditional and conflicting prices require review`() {
@@ -294,7 +294,7 @@ class FuelBoardOcrTest {
     @Test fun `unqualified premium brands stay manual instead of vanishing`() {
         val result=FuelBoardOcr.associate(listOf(
             box("PREMIUM",0,0,150),box("7,99",200,0),
-            box("PODIUM",0,50),box("9,19",200,50),
+            box("RACING",0,50),box("9,19",200,50),
             box("OCTAPRO",0,100),box("8,19",200,100)))
         assertTrue(result.rows.isEmpty())
         assertEquals(listOf(7990L,9190L,8190L),result.orphans)
@@ -347,11 +347,11 @@ class FuelBoardOcrTest {
     }
     @Test fun `explicit premium gasoline has its own grade and ambiguous brands stay manual`() {
         val grade = FuelProduct.valueOf("GASOLINE_PREMIUM_GRADE")
-        for (label in listOf("GASOLINA PREMIUM", "Gasolina Podium", "GASOLINA PREMIUM ADITIVADA", "GASOLINA OCTAPRO", "GASOLINA V-POWER RACING")) {
+        for (label in listOf("GASOLINA PREMIUM", "Gasolina Podium", "PODIUM", "G podium", "PETROBRAS PODIUM", "GASOLINA PREMIUM ADITIVADA", "GASOLINA OCTAPRO", "GASOLINA V-POWER RACING")) {
             val result = FuelBoardOcr.associate(listOf(box(label,0,0,180),box("9,19",220,0)))
             assertEquals(listOf(FuelBoardOcr.Row(grade,9190L)), result.rows, label)
         }
-        for (label in listOf("PODIUM", "PREMIUM", "RACING", "OCTAPRO", "GASOLINA DIESEL PODIUM")) {
+        for (label in listOf("PREMIUM", "RACING", "OCTAPRO", "GASOLINA DIESEL PODIUM", "DIESEL PODIUM", "D PODIUM")) {
             val result = FuelBoardOcr.associate(listOf(box(label,0,0,180),box("9,19",220,0)))
             assertTrue(result.rows.isEmpty(), label)
             assertEquals(listOf(9190L),result.orphans,label)
@@ -368,8 +368,7 @@ class FuelBoardOcrTest {
         val result=FuelBoardOcr.associate(listOf(box("GASOLINA",0,0,160),box("PODIUM",0,24,160),box("9,19",220,0)))
         assertEquals(listOf(FuelBoardOcr.Row(grade,9190L)),result.rows)
         val distant=FuelBoardOcr.associate(listOf(box("GASOLINA COMUM",0,0,180),box("5,99",220,0),box("PODIUM",0,70,160),box("9,19",220,70)))
-        assertEquals(listOf(FuelBoardOcr.Row(FuelProduct.GASOLINE_REGULAR,5990L)),distant.rows)
-        assertEquals(listOf(9190L),distant.orphans)
+        assertEquals(listOf(FuelBoardOcr.Row(FuelProduct.GASOLINE_REGULAR,5990L),FuelBoardOcr.Row(grade,9190L)),distant.rows)
     }
     @Test fun `mixed gasoline board preserves three separate products and conflicting premium prices`() {
         val result=FuelBoardOcr.associate(listOf(box("GASOLINA COMUM",0,0,180),box("5,99",220,0),box("GASOLINA ADITIVADA",0,70,180),box("6,19",220,70),box("GASOLINA PODIUM",0,140,180),box("9,19",220,140)))
@@ -382,6 +381,69 @@ class FuelBoardOcrTest {
     @Test fun `premium horizontal elements override their enclosing common gasoline element`() {
         val input=listOf(box("GASOLINA PODIUM 9,19",0,0,300),box("GASOLINA",0,0,100),box("PODIUM",110,0,85),box("9,19",220,0))
         assertEquals(listOf(FuelBoardOcr.Row(FuelProduct.GASOLINE_PREMIUM_GRADE,9190L)),FuelBoardOcr.associate(input).rows)
+    }
+
+    @Test fun `podium logo is one gasoline and never a diesel row`() {
+        val grade=FuelProduct.GASOLINE_PREMIUM_GRADE
+        for (logo in listOf("podium","podi\u00fcm","podiumi","podiu\u0159i")) {
+            val icon=FuelBoardOcr.associate(listOf(box("G",0,0,25),box(logo,50,0,80),box("9,40",180,0)))
+            assertEquals(listOf(FuelBoardOcr.Row(grade,9400L)),icon.rows,logo)
+        }
+        for (heading in listOf(listOf(box("D",0,0,25),box("podium",50,0,80)),listOf(box("DIESEL",0,0,60),box("podium",70,0,80)),
+            listOf(box("DIESEL podium",0,0,150),box("DIESEL",0,0,60),box("podium",70,0,80)))) {
+            val diesel=FuelBoardOcr.associate(heading+box("7,19",180,0))
+            assertTrue(diesel.rows.none { it.product==grade },heading.toString())
+        }
+    }
+
+    @Test fun `misspelled fuel words are restored and ordinary words are not`() {
+        mapOf("Gcsoling" to "GASOLINA","Etandl" to "ETANOL","GOMUM" to "COMUM","Adltivado" to "ADITIVADO","GrRiD" to "GRID","podiutiñ" to "PODIUM")
+            .forEach { (read,word) -> assertEquals(word,FuelBoardOcr.repairLabelWords(read),read) }
+        for (word in listOf("DOURADO","GANHA","CLARO","LOCAL","GRANDE","TOTAL","S10","S500","6,59","Shell","Sorriso"))
+            assertEquals(word,FuelBoardOcr.repairLabelWords(word))
+        val board=FuelBoardOcr.associate(listOf(box("Gcsoling",0,0),box("6,54",200,0),box("Etandl",0,60),box("4,29",200,60)))
+        assertEquals(mapOf(FuelProduct.GASOLINE_REGULAR to 6540L,FuelProduct.ETHANOL to 4290L),board.rows.associate { it.product to it.amountMilli })
+    }
+
+    @Test fun `masculine additive caption never becomes gasoline`() {
+        val alone=FuelBoardOcr.associate(listOf(box("ADITIVADO",0,0,130),box("4,11",200,0)))
+        assertTrue(alone.rows.isEmpty())
+        assertEquals(listOf(4110L),alone.orphans)
+        val diesel=FuelBoardOcr.associate(listOf(box("DIESEL S10",0,0,130),box("ADITIVADO",0,32,130),box("7,57",200,10)))
+        assertEquals(listOf(FuelBoardOcr.Row(FuelProduct.DIESEL_S10,7570L)),diesel.rows)
+    }
+
+    @Test fun `names above large digits own the price below them`() {
+        fun t(text:String,l:Int,top:Int,r:Int,b:Int)=FuelBoardOcr.Token(text,l,top,r,b)
+        val result=FuelBoardOcr.associate(listOf(t("ETANOL",116,0,206,19),t("COMUM",245,4,302,18),t("4,45",148,24,300,96),
+            t("GASOLINA",115,120,222,140),t("COMUM",243,122,302,138),t("6,49",150,144,304,216),
+            t("DIESEL",126,240,190,259),t("S500",212,242,243,258),t("COMUM",254,242,303,258),t("7,59",148,262,306,334),
+            t("DIESEL",108,360,186,378),t("S10",257,364,284,374),t("7,99",150,382,300,454)))
+        assertEquals(mapOf(FuelProduct.ETHANOL to 4450L,FuelProduct.GASOLINE_REGULAR to 6490L,FuelProduct.DIESEL_S500 to 7590L,
+            FuelProduct.DIESEL_S10 to 7990L),result.rows.associate { it.product to it.amountMilli })
+    }
+
+    @Test fun `brand row takes ethanol from the caption under its icon`() {
+        fun t(text:String,l:Int,top:Int,r:Int,b:Int)=FuelBoardOcr.Token(text,l,top,r,b)
+        val result=FuelBoardOcr.associate(listOf(t("ETANOL ADITIVADO",232,935,348,950),t("GRID",409,867,598,941),t("3,99",597,867,799,941)))
+        assertEquals(listOf(FuelBoardOcr.Row(FuelProduct.ETHANOL,3990L)),result.rows)
+    }
+
+    @Test fun `diesel specification glued to its price and stray marks are separated`() {
+        assertEquals(listOf(FuelBoardOcr.Row(FuelProduct.DIESEL_S10,7590L)),FuelBoardOcr.associate(listOf(box("DIESELS107,59",0,0,300))).rows)
+        assertEquals(listOf(FuelBoardOcr.Row(FuelProduct.GASOLINE_REGULAR,7040L)),
+            FuelBoardOcr.associate(listOf(box("GASOLINA",0,0),box("|7,0 4",200,0))).rows)
+    }
+
+    @Test fun `amounts below any current fuel price are left for the contributor`() {
+        val result=FuelBoardOcr.reconcile(listOf(FuelBoardOcr.associate(listOf(box("DIESEL",0,0),box("1,59",200,0)))))
+        assertTrue(result.rows.isEmpty())
+        assertEquals(listOf(1590L),result.orphans)
+        // Such a misread is no second offer either.
+        val clear=FuelBoardOcr.Result(listOf(FuelBoardOcr.Row(FuelProduct.DIESEL_S10,7690L)),false,false)
+        val rival=FuelBoardOcr.Result(emptyList(),false,true,listOf(7690L,1630L),setOf(FuelProduct.DIESEL_S10),
+            mapOf(FuelProduct.DIESEL_S10 to setOf(7690L,1630L)))
+        assertEquals(clear.rows,FuelBoardOcr.reconcile(listOf(clear,clear,rival)).rows)
     }
 
 }

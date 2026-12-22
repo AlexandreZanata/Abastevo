@@ -114,7 +114,7 @@ class PhotoEvaluationActivity : ComponentActivity() {
                             PhotoReviewContent(
                                 photoUri = uri, fuelAmounts = rows, removedFuels = removed,
                                 fuelErrors = emptySet(), unassigned = orphans,
-                                photoAttached = true, photoRefused = null, submit = null,
+                                photoRefused = null, editable = !processing,
                                 onAmount = { product, value -> edited += product; rows = rows + (product to value) },
                                 onRemoveFuel = { product -> edited += product; removed = removed + product; rows = rows - product },
                                 onAddFuel = { product -> edited += product; removed = removed - product; rows = rows + (product to "") },
@@ -125,8 +125,7 @@ class PhotoEvaluationActivity : ComponentActivity() {
                                     }
                                 },
                                 onDismissUnassigned = { index -> orphans = orphans.filterIndexed { i, _ -> i != index } },
-                                processing = processing, conditional = conditional, defaultPriceConfirmed = approved,
-                                onConfirmDefault = { approved = it },
+                                processing = processing, conditional = conditional,
                                 onReanalyze = { lifecycleScope.launch { withContext(Dispatchers.IO) { media.read(uri, capturedAt) }?.let { recognize(it) } } },
                                 onCrop = { bytes -> lifecycleScope.launch {
                                     val next = withContext(Dispatchers.IO) { media.write(bytes, capturedAt) }
@@ -135,14 +134,19 @@ class PhotoEvaluationActivity : ComponentActivity() {
                                     recognize(bytes)
                                 } },
                                 onRetake = openCamera,
-                                onNavigateBack = { finish() },
+                                // Here the shown photo is always the analysed one (a crop replaces it).
+                                boardFrame = boardFrame,
+                            )
+                            val reviewed = rows.count { (product, value) -> product !in removed && value.isNotBlank() }
+                            ReviewSubmitBar(
+                                filled = reviewed, unnamed = orphans.size, photoAttached = true, editable = !processing,
+                                conditional = conditional, defaultPriceConfirmed = approved,
+                                onConfirmDefault = { approved = it }, submit = null,
                                 onSubmit = {
-                                    reviewedCount = rows.count { (product, value) -> product !in removed && value.isNotBlank() }
+                                    reviewedCount = reviewed
                                     queuedLocally = true
                                     message = "${reviewedCount} preços revisados no teste. Nenhum preço ou foto foi enviado."
                                 },
-                                // Here the shown photo is always the analysed one (a crop replaces it).
-                                boardFrame = boardFrame,
                             )
                         }
                     }
