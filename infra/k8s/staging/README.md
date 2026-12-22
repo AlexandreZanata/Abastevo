@@ -14,7 +14,7 @@ only patches images and switches the landing release
 | `storage-deployment.yaml`, `storage-service.yaml`, `storage-configmap.yaml`, `storage-networkpolicy.yaml` | Singleton private S3 storage `abastevo-temp-storage` (`Recreate`, ClusterIP only, start script). Only the API pod may connect. |
 | `web-deployment.yaml`, `web-caddy-configmap.yaml` | Web Caddy serving the landing, portal, `/admin/` and `/empresas/`; the ConfigMap mirrors `infra/caddy/staging-web.Caddyfile`. |
 | `db-statefulset.yaml` | StatefulSet `abastevo-temp-db` on the pre-existing PVC `abastevo-temp-postgres-data` (not templated). |
-| `db-networkpolicy.yaml` | NetworkPolicy `abastevo-temp-db`: port 5432 answers only the API pod, the three CronJobs and the Jobs of the deploy agent, found by the labels they already have. A manual Job needs one of these labels, for example `app.kubernetes.io/managed-by: abastevo-deploy-agent`. |
+| `db-networkpolicy.yaml` | NetworkPolicy `abastevo-temp-db`: port 5432 answers only the API pod, the three CronJobs, guarded manual registry runs (`app=abastevo-rst-hardening`) and the Jobs of the deploy agent, found by the labels they already have. Any other manual pod that reads the database, such as the map overlay builder, needs one of these labels. |
 | `services.yaml`, `resourcequota.yaml`, `limitrange.yaml` | Services, ResourceQuota `abastevo-temp-quota` and LimitRange `abastevo-temp-limits`. |
 | not templated | ConfigMap `abastevo-regions` (map regions, 1 MB), built by the command in [owner overview](../../../docs/operations/owner-overview.md). |
 | `registry-sync-cronjob.yaml` | CronJob `abastevo-registry-sync` (daily official registry refresh). |

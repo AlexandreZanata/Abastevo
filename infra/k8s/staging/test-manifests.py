@@ -219,6 +219,9 @@ class StagingManifests(unittest.TestCase):
                 else:
                     doc=obj(path.name)["spec"]
                     clients.add((doc["jobTemplate"]["spec"] if "jobTemplate" in doc else doc)["template"]["metadata"]["labels"]["app"])
+        # A manual registry run has no manifest; its guard demands this label.
+        guard=(ROOT.parent.parent/"scripts"/"load"/"guard_job.py").read_text()
+        clients.add(re.search(r'get\("app"\) != "([a-z-]+)"',guard).group(1))
         self.assertEqual(set(allowed["values"]),clients)
         self.assertEqual(agent["podSelector"]["matchLabels"],{"app.kubernetes.io/managed-by":"abastevo-deploy-agent"})
         jobs=(ROOT.parent.parent/"deploy"/"agent"/"runtime"/"k8s.sh").read_text().split("kind: Job")[1:]

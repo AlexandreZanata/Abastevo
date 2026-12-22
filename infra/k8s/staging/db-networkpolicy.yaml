@@ -27,7 +27,8 @@
                     "abastevo-temp-api",
                     "abastevo-daily-backup",
                     "abastevo-registry-sync",
-                    "abastevo-monitoring"
+                    "abastevo-monitoring",
+                    "abastevo-rst-hardening"
                   ]
                 }
               ]
