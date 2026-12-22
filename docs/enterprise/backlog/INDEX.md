@@ -8,7 +8,7 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 | Phase | Open tasks |
 |---|---|
 | F0 | 7 |
-| F1 | 10 |
+| F1 | 9 |
 | F2 | 12 |
 | F3 | 34 |
 | F4 | 1 |
@@ -38,5 +38,5 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 | EP16 — Subscriptions, entitlements and public products | [ep16-subscriptions.md](ep16-subscriptions.md) | 12 |
 | EP17 — Abastevo Data | [ep17-data.md](ep17-data.md) | 5 |
 | EP18 — Imports, notifications and integrations | [ep18-imports-notifications-integrations.md](ep18-imports-notifications-integrations.md) | 15 |
-| EP19 — Internal administration and support | [ep19-back-office.md](ep19-back-office.md) | 4 |
+| EP19 — Internal administration and support | [ep19-back-office.md](ep19-back-office.md) | 3 |
 | EP20 — Release gates and validation | [ep20-release.md](ep20-release.md) | 7 |
