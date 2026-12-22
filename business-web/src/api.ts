@@ -219,6 +219,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/suppliers\/(?:create|list|names\/list|[0-9a-f-]{36}\/(?:update|archive))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reimbursements\/(?:list|mine\/list|[0-9a-f-]{36}\/(?:read|pay|reverse))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/advances\/(?:list|mine\/list|give|[0-9a-f-]{36}\/(?:read|settle|return|reverse))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/payables\/(?:list|expenses\/list|create|[0-9a-f-]{36}\/(?:read|pay|reverse|cancel))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/support\/(?:list|decide)$/.test(path) &&
         // EMP-CHECK-004 panel: run queue, run read and release, incident queue, read and decide.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:checklists\/(?:runs\/(?:list|[0-9a-f-]{36}\/release)|assets\/[0-9a-f-]{36}\/runs\/[0-9a-f-]{36}\/read)|incidents\/reports\/(?:list|[0-9a-f-]{36}\/(?:read|decide)))$/.test(path) &&
