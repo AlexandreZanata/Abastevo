@@ -1,0 +1,11 @@
+# The browser tests of the public site and the developer portal (sites.yml).
+# Test tools only: nothing here reaches a published page. OpenCV reads the QR
+# codes that Pauta and Revendas draw on their pictures, as a phone camera does.
+# Licences: opencv-python-headless Apache-2.0, numpy BSD-3-Clause.
+-r ../../business-web/tests/requirements.txt
+opencv-python-headless==5.0.0.93 \
+    --hash=sha256:ed709fdf9aa0bd1f2ed8549e71d19449b03a675bb581eb292285f6861953be37
+numpy==2.4.6 \
+    --hash=sha256:90f9849678c75fe7afa2d348ac842c168b0a4d3d61919687216dfc547976d853 \
+    --hash=sha256:a7830bab239b79cda9c08c2da014761cafb48da6150e1da17ac06283f43b6089 \
+    --hash=sha256:a2c306dea656c12c68f51f4cea133cbe78ca7435eb28c735eac1d3ebe73be6e8
