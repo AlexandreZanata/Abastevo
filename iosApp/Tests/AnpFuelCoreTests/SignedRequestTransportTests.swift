@@ -502,6 +502,110 @@ final class SignedRequestTransportTests: XCTestCase {
         XCTAssertEqual(after, 2, "a 401 forgets the registration so the next request proves it again")
     }
 
+    /// Answers like the identity module: a signed call or a binding needs a key the server knows.
+    private final class KeyRegistry: @unchecked Sendable {
+        private let lock = NSLock()
+        private var known = false
+        var isKnown: Bool {
+            get { lock.withLock { known } }
+            set { lock.withLock { known = newValue } }
+        }
+
+        func exchange() -> ScriptedExchange {
+            ScriptedExchange { request in
+                switch request.url?.path {
+                case "/v1/contributors":
+                    self.isKnown = true
+                case "/v1/accounts/bindings/bind" where !self.isKnown:
+                    return ScriptedExchange.Reply(401, "{\"error\":{\"code\":\"account.key-proof-denied\"}}")
+                default:
+                    break
+                }
+                return FakeIdentityBackend.reply(request) { _ in
+                    self.isKnown
+                        ? ScriptedExchange.Reply(200, "{}")
+                        : ScriptedExchange.Reply(401, "{\"error\":{\"code\":\"community.auth-required\"}}")
+                }
+            }
+        }
+    }
+
+    private func registrations(_ exchange: ScriptedExchange) -> Int {
+        exchange.requests.filter { $0.url?.path == "/v1/contributors" }.count
+    }
+
+    func testANewProcessReusesTheStoredRegistration() async throws {
+        let exchange = KeyRegistry().exchange()
+        let store = IosDeviceIdentityKeychainStore(useMemoryOnly: true)
+        for _ in 0..<3 {
+            let process = try makeTransport(sessions: StaticSessions(session: session), store: store, exchange: exchange)
+            _ = try await process.signedRequest(method: "GET", path: "/v1/privacy/training-consent", body: nil)
+        }
+        XCTAssertEqual(registrations(exchange), 1)
+        XCTAssertEqual(exchange.requests.filter { $0.url?.path == "/v1/accounts/bindings/bind" }.count, 3)
+    }
+
+    func testAKeyTheServerForgotIsRegisteredAgainAndTheSameCallSucceeds() async throws {
+        for owner in [nil, session] {
+            let server = KeyRegistry()
+            let exchange = server.exchange()
+            let store = IosDeviceIdentityKeychainStore(useMemoryOnly: true)
+            let first = try makeTransport(sessions: StaticSessions(session: owner), store: store, exchange: exchange)
+            _ = try await first.signedRequest(method: "GET", path: "/v1/privacy/training-consent", body: nil)
+            server.isKnown = false
+
+            let next = try makeTransport(sessions: StaticSessions(session: owner), store: store, exchange: exchange)
+            let reply = try await next.signedRequest(method: "POST", path: "/v1/uploads", body: Data("{}".utf8), idempotencyKey: "k")
+
+            XCTAssertEqual(reply.status, 200)
+            XCTAssertEqual(registrations(exchange), 2)
+            XCTAssertEqual(store.load()?.contributorId, FakeIdentityBackend.contributorId)
+        }
+    }
+
+    func testARefusalThatRegistrationDoesNotCureEndsAfterOneMoreAttempt() async throws {
+        let store = IosDeviceIdentityKeychainStore(useMemoryOnly: true)
+        try store.save(DeviceIdentityRecord(
+            origin: "https://abastevo.com.br", fingerprint: IdentityVectors.fingerprint,
+            contributorId: FakeIdentityBackend.contributorId, keyId: FakeIdentityBackend.keyId
+        ))
+        let exchange = ScriptedExchange { request in
+            FakeIdentityBackend.reply(request) { _ in
+                ScriptedExchange.Reply(401, "{\"error\":{\"code\":\"community.auth-required\"}}")
+            }
+        }
+        let transport = try makeTransport(sessions: StaticSessions(session: nil), store: store, exchange: exchange)
+
+        do {
+            _ = try await transport.signedRequest(method: "POST", path: "/v1/uploads", body: Data("{}".utf8), idempotencyKey: "k")
+            XCTFail("Expected a refusal")
+        } catch let error as SignedTransportError {
+            XCTAssertEqual(error, .refused(status: 401, code: "community.auth-required", retryAfterSeconds: nil))
+        }
+        XCTAssertEqual(registrations(exchange), 1)
+        XCTAssertEqual(exchange.requests.filter { $0.url?.path == "/v1/uploads" }.count, 2)
+        XCTAssertNil(store.load())
+    }
+
+    func testAnOutageAndALogoutKeepTheRegistration() async throws {
+        let server = KeyRegistry()
+        let healthy = server.exchange()
+        let store = IosDeviceIdentityKeychainStore(useMemoryOnly: true)
+        let first = try makeTransport(sessions: StaticSessions(session: nil), store: store, exchange: healthy)
+        _ = try await first.signedRequest(method: "GET", path: "/v1/privacy/training-consent", body: nil)
+        await first.forgetProofs()
+        _ = try await first.signedRequest(method: "GET", path: "/v1/privacy/training-consent", body: nil)
+        XCTAssertEqual(registrations(healthy), 1)
+
+        let outage = ScriptedExchange { request in
+            FakeIdentityBackend.reply(request) { _ in ScriptedExchange.Reply(503, "{}") }
+        }
+        let next = try makeTransport(sessions: StaticSessions(session: nil), store: store, exchange: outage)
+        _ = try? await next.signedRequest(method: "GET", path: "/v1/privacy/training-consent", body: nil)
+        XCTAssertEqual(registrations(outage), 0)
+        XCTAssertNotNil(store.load())
+    }
+
     func testInvalidRequestsNeverReachTheNetwork() async throws {
         let exchange = ScriptedExchange { _ in ScriptedExchange.Reply(200, "{}") }
         let transport = try makeTransport(sessions: StaticSessions(session: nil), store: IosDeviceIdentityKeychainStore(useMemoryOnly: true), exchange: exchange)

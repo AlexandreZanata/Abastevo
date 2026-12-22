@@ -3,6 +3,7 @@ package com.anpfuel.data.remote
 import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.data.local.auth.AndroidAnonymousDeviceKeys
 import com.anpfuel.data.local.auth.AnonymousProofCrypto
+import com.anpfuel.data.local.auth.DeviceRegistrationStore
 import com.anpfuel.domain.portable.PortableAccountBinding
 import com.anpfuel.domain.portable.PortableAnonymousProof
 import com.anpfuel.domain.repository.ContributionRateLimited
@@ -20,7 +21,12 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
-/** Signed photo operations; fresh server nonce, exact body digest and no mutation retries/redirects. */
+/**
+ * Signed photo operations; fresh server nonce, exact body digest and no
+ * redirects. A request goes out again only when the server refused its key:
+ * the stored registration was stale, so the key is registered and the refused
+ * request, which changed nothing, is signed once more.
+ */
 @Singleton
 class PhotoProofTransport internal constructor(
     private val keys: AndroidAnonymousDeviceKeys,
@@ -28,18 +34,21 @@ class PhotoProofTransport internal constructor(
     private val auth: AuthFlow,
     val origin: String,
     httpClient: okhttp3.OkHttpClient,
+    private val registrations: DeviceRegistrationStore = DeviceRegistrationStore.inMemory(),
 ) {
     @Inject constructor(
         keys: AndroidAnonymousDeviceKeys,
         identity: AnonymousProofHttpClient,
         auth: AuthFlow,
         @Named("apiOrigin") environment: ApiEnvironment,
-    ): this(keys, identity, auth, environment.origin, OkHttpClientFactory.create(maxRetries=0))
+        registrations: DeviceRegistrationStore,
+    ): this(keys, identity, auth, environment.origin, OkHttpClientFactory.create(maxRetries=0), registrations)
 
     private val client=httpClient.newBuilder()
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(20,TimeUnit.SECONDS).build()
-    private var registeredFingerprint: String?=null
-    private var registeredContributor: String?=null
+    /** [proven]: this process saw the server accept the key, so a later 401 has another cause. */
+    private class Registration(val fingerprint: String, val contributorId: String, var proven: Boolean)
+    private var registration: Registration?=null
     private var boundScope: String?=null
 
     fun ownerScope(): String? = keys.fingerprint()?.let { fingerprint ->
@@ -68,7 +77,7 @@ class PhotoProofTransport internal constructor(
     suspend fun get(path: String, expectedScope: String? = null, query: String? = null): JSONObject = withContext(Dispatchers.IO) {
         require(path.startsWith("/v1/") && !path.contains('?') && !path.contains('#'))
         require(query == null || Regex("decision_sequence=[1-9][0-9]{0,18}").matches(query))
-        synchronized(this@PhotoProofTransport) {
+        signedWithKnownKey {
             if (expectedScope != null && ownerScope() != expectedScope) throw IOException("photo.identity-changed")
             ensureRegistered()
             val scope = ownerScope() ?: throw IOException("photo.identity-unavailable")
@@ -91,7 +100,7 @@ class PhotoProofTransport internal constructor(
 
     suspend fun post(path: String, key: String, doc: JSONObject, expectedScope: String? = null): JSONObject = withContext(Dispatchers.IO) {
         require(path.startsWith("/v1/") && !path.contains('?') && key.length in 1..128)
-        synchronized(this@PhotoProofTransport) {
+        signedWithKnownKey {
             if (expectedScope != null && ownerScope() != expectedScope) throw IOException("photo.identity-changed")
             ensureRegistered()
             val scope=ownerScope() ?: throw IOException("photo.identity-unavailable")
@@ -138,19 +147,46 @@ class PhotoProofTransport internal constructor(
         if(!keys.ensureKey()) throw IOException("photo.identity-unavailable")
         val fingerprint=keys.fingerprint() ?: throw IOException("photo.identity-unavailable")
         val owner=ownerScope()
-        if(registeredFingerprint==fingerprint) {
-            ensureBound(fingerprint,registeredContributor ?: throw IOException("photo.identity-unavailable"),owner)
-            return
+        val known=registration?.takeIf {it.fingerprint==fingerprint}
+            ?: registrations.contributorOf(origin,fingerprint)?.let {Registration(fingerprint,it,proven=false)}
+        if(known==null) { ensureBound(register(fingerprint),owner); return }
+        registration=known
+        try { ensureBound(known,owner) }
+        catch(refused:AnonymousProofRefused) {
+            if(known.proven || refused.code!="account.key-proof-denied") throw refused
+            forget(known)
+            ensureBound(register(fingerprint),owner)
         }
+    }
+
+    @Synchronized
+    private fun signedWithKnownKey(request: () -> JSONObject): JSONObject {
+        try { return request().also { registration?.proven=true } }
+        catch(refused:PhotoOperationRefused) {
+            val key=registration
+            if(refused.status!=401 || key==null || key.proven) throw refused
+            forget(key)
+            return request()
+        }
+    }
+
+    private fun forget(stale: Registration) {
+        registrations.forget(origin,stale.fingerprint)
+        registration=null
+        boundScope=null
+    }
+
+    private fun register(fingerprint: String): Registration {
         val jwk=keys.publicJwk() ?: throw IOException("photo.identity-unavailable")
         val challenge=identity.requestChallenge(fingerprint,"REGISTER")
         val now=System.currentTimeMillis()/1000
         val lines=PortableAnonymousProof.buildBaseLines("POST",authority(),"/v1/contributors","",null,null,now,now+120,fingerprint,challenge.nonce)
         val result=JSONObject(identity.register(jwk.first,jwk.second,challenge.challengeId,AnonymousProofHttpClient.Proof(lines,sign(lines))))
         if(result.optString("contributor_id").isBlank() || result.optString("key_id").isBlank()) throw IOException("photo.identity-unavailable")
-        registeredFingerprint=fingerprint
-        registeredContributor=result.optString("contributor_id")
-        ensureBound(fingerprint,result.optString("contributor_id"),owner)
+        val registered=Registration(fingerprint,result.optString("contributor_id"),proven=true)
+        registrations.save(origin,fingerprint,registered.contributorId)
+        registration=registered
+        return registered
     }
 
     /**
@@ -159,7 +195,9 @@ class PhotoProofTransport internal constructor(
      * before signing. Anonymous and refresh-pending states never bind, and
      * an owner change since [owner] was read refuses instead of binding.
      */
-    private fun ensureBound(fingerprint: String, contributorId: String, owner: String?) {
+    private fun ensureBound(key: Registration, owner: String?) {
+        val fingerprint=key.fingerprint
+        val contributorId=key.contributorId
         val session=(auth.rehydrate() as? AuthFlow.AuthState.Active)?.session ?: return
         if(owner!="account:${session.accountId}:$fingerprint" || ownerScope()!=owner) throw IOException("photo.identity-changed")
         val scope=session.accountId+"|"+fingerprint+"|"+contributorId
@@ -172,6 +210,7 @@ class PhotoProofTransport internal constructor(
             ?: throw IOException("photo.identity-unavailable")
         identity.bind(session.familyId,session.accessToken,contributorId,proof)
         boundScope=scope
+        key.proven=true
     }
 
     private fun sign(lines: List<String>): String {
