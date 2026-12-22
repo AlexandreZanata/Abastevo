@@ -14,6 +14,8 @@ import (
 const (
 	FuelingApproval = "FUELING"
 	ExpenseApproval = "EXPENSE"
+	// A proposed correction of an approved fueling, by its own amount.
+	FuelingAmendmentApproval = "FUELING_AMENDMENT"
 )
 
 // ApprovalSource is one version of a cost, as the reviewer read it.

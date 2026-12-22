@@ -71,9 +71,9 @@ func (c AuthorChange) Next(history []review.Entry, facts review.Facts) (review.E
 	if len(history) == 0 || c.Kind != review.Cancel && c.Kind != review.Resubmit {
 		return review.Entry{}, review.ErrInvalid
 	}
-	if _, state, err := Standing(history); err != nil {
+	if done, err := settled(history); err != nil {
 		return review.Entry{}, err
-	} else if state == Voided {
+	} else if done {
 		return review.Entry{}, review.ErrConflict
 	}
 	current, err := review.Replay(history)
