@@ -231,6 +231,11 @@ dashboard: Caching → Configuration → Purge Cache → Custom Purge, by URL or
 prefix (`abastevo.com.br/v1/stations/<station_id>/`). No API token for this
 exists on the host. Avoid "Purge Everything": every visit then reaches the VPS.
 
+The web tier also answers the search files and downloads of the release before
+the current one. A withdrawal deletes them on the host. A corrected release does
+not: for a removal request, first delete the folder `dados/` of the previous
+release under the portal root (`previous` in `state.json`), then purge.
+
 ## Signature through proxy
 
 Signed owner writes verify through the proxy unchanged: the proxy

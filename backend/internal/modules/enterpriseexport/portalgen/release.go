@@ -548,7 +548,9 @@ func withdrawLocked(opts WithdrawOptions) (ReleaseState, error) {
 // purgeWithdrawnAssets follows a withdrawal. The pointer no longer selects
 // withdrawn content. Purge it from the retained generation and drop older
 // generations; a failure here is surfaced for a repair `retain`, never a
-// served broken fallback.
+// served broken fallback. The web tier also answers the search files and
+// downloads of an earlier release from its own folder, so a withdrawn one loses
+// them; a promotion of the same content places them again.
 func purgeWithdrawnAssets(root string, state ReleaseState) error {
 	var required []string
 	if state.Current != "" {
@@ -556,6 +558,14 @@ func purgeWithdrawnAssets(root string, state ReleaseState) error {
 	}
 	if _, err := rebuildRetained(root, state, required, defaultRetainKeep, defaultRetainMaxBytes, false); err != nil {
 		return fmt.Errorf("portal release: withdrawal committed but retained purge failed; run portalrelease retain: %w", err)
+	}
+	for _, release := range state.Releases {
+		if !release.Withdrawn || release.ContentSHA256 == state.Current || !validReleaseName(releaseName(release.ContentSHA256)) {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(releasePath(root, release.ContentSHA256), "dados")); err != nil {
+			return fmt.Errorf("portal release: withdrawal committed but its data files stay: %w", err)
+		}
 	}
 	return nil
 }

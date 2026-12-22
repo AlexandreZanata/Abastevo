@@ -331,6 +331,49 @@ func TestRecoverPurgesTheAssetsOfAKilledWithdrawal(t *testing.T) {
 	}
 }
 
+// The web tier answers the search files and downloads of an earlier release from
+// its own folder, so a withdrawal has to take them away there too.
+func TestWithdrawnReleaseLosesItsDataFiles(t *testing.T) {
+	t.Parallel()
+	for name, interrupted := range map[string]bool{"at once": false, "after a kill": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			root := releaseRoot(t)
+			fallback := promoteFixture(t, releaseCandidate(t, "Posto A"), root).Current
+			candidate := releaseCandidate(t, "Posto B")
+			withdrawn := promoteFixture(t, candidate, root).Current
+			files := func(content string) int {
+				found, err := filepath.Glob(filepath.Join(releasePath(root, content), "dados", "*", "*.csv"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return len(found)
+			}
+			if files(withdrawn) != 3 || files(fallback) != 3 {
+				t.Fatalf("downloads before = %d and %d", files(withdrawn), files(fallback))
+			}
+			options := WithdrawOptions{RootDir: root, Fallback: fallback, SiteURL: killSite}
+			if interrupted {
+				killed(t, 2, func(now func() time.Time) {
+					options.Now = now
+					_, _ = Withdraw(options)
+				})
+				recoverRoot(t, root)
+			} else if _, err := Withdraw(options); err != nil {
+				t.Fatal(err)
+			}
+			if files(withdrawn) != 0 || files(fallback) != 3 {
+				t.Fatalf("downloads after = %d and %d, want only those of the fallback", files(withdrawn), files(fallback))
+			}
+			// A pause can end: the same content comes back whole.
+			promoteFixture(t, candidate, root)
+			if release := currentFixture(t, root); release.ContentSHA256 != withdrawn || files(withdrawn) != 3 {
+				t.Fatalf("current = %s with %d downloads", release.ContentSHA256, files(withdrawn))
+			}
+		})
+	}
+}
+
 // An official-only site must not show a wider release after a withdrawal.
 func TestRecoverOfficialOnlyHasNoFallback(t *testing.T) {
 	t.Parallel()
