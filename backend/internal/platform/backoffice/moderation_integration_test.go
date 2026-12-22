@@ -23,7 +23,7 @@ func caseID(n int) string { return fmt.Sprintf(reviews, n) }
 // seed stores one reported item of every type with its open case.
 func (p *panel) seed() []string {
 	p.t.Helper()
-	types := []string{"OBSERVATION", "DISPUTE", "CONTRIBUTOR", "EVIDENCE", "COMMENT", "STATION_CLAIM", "QUALITY_REPORT", "FORUM_POST", "FORUM_COMMENT", "COMMUNITY_ACCOUNT", "DRIVER_PHOTO"}
+	types := []string{"OBSERVATION", "DISPUTE", "CONTRIBUTOR", "EVIDENCE", "COMMENT", "STATION_CLAIM", "QUALITY_REPORT", "FORUM_POST", "FORUM_COMMENT", "COMMUNITY_ACCOUNT", "DRIVER_PHOTO", "CHARGING_OBSERVATION"}
 	p.exec(`INSERT INTO accounts(id,alias,status) VALUES ($1,'reported','active')`, author)
 	p.exec(`INSERT INTO community_driver_aliases(alias,account_id) VALUES ('rrrr-2222-rrrr',$1)`, author)
 	p.exec(`INSERT INTO directory_stations(id,display_name,address,municipality_code,state,status) VALUES ($1,'Posto Sintético','{}','5103403','MT','ACTIVE')`, station)
@@ -40,6 +40,8 @@ func (p *panel) seed() []string {
 	p.exec(`INSERT INTO quality_reports(id,account_id,kind,station_id,fuel,occurred_on,symptom,body,sample_ref,revision,status,created_at,updated_at)
 		VALUES ($1,$2,'EXPERIENCE',$3,'ETHANOL',current_date,'STARTING','o carro falhou','',1,'PENDING_REVIEW',now(),now())`, target(6), author, station)
 	p.exec(`INSERT INTO community_driver_photos(id,account_id,state,digest) VALUES ($1,$2,'active',decode(repeat('ab',32),'hex'))`, target(10), author)
+	p.exec(`INSERT INTO charging_observations(id,account_id,connector_code,condition,observed_day,note,price_milli_brl_per_kwh)
+		VALUES ($1,$2,'CCS2','STANDARD',current_date,'ligue para mim',1890)`, target(11), author)
 	for n, kind := range types {
 		ref := target(n)
 		switch kind {
@@ -82,7 +84,7 @@ func TestModeration_BO20_QueueAndReportedContent(t *testing.T) {
 	p.refused(who, "GET", query("/v1/admin/moderation/cases", "cursor", "forged"), nil, 400, "admin.invalid")
 
 	for n, expect := range map[int]string{
-		0: "3990", 1: "subiu", 2: "contributions", 4: "texto ofensivo", 6: "o carro falhou", 9: "rrrr-2222-rrrr", 10: "photo_alias",
+		0: "3990", 1: "subiu", 2: "contributions", 4: "texto ofensivo", 6: "o carro falhou", 9: "rrrr-2222-rrrr", 10: "photo_alias", 11: `"state":"PENDING"`,
 	} {
 		got := p.send(who, "GET", "/v1/admin/moderation/cases/"+caseID(n), nil)
 		if got.Code != 200 || !strings.Contains(got.Body.String(), expect) {
@@ -147,6 +149,41 @@ func TestModeration_BO21_BO22_DecisionsApplyTheirEffects(t *testing.T) {
 	}
 }
 
+// B-BR-EV-13: the panel shows the withheld note and the three decisions of the
+// runbook change what the public gets.
+func TestModeration_EV13_ChargingNoteDecisions(t *testing.T) {
+	p := newPanel(t, nil)
+	p.seed()
+	path := "/v1/admin/moderation/cases/" + caseID(11)
+	got := p.call(p.owner, "GET", path, nil, 200)
+	content := got["content"].(map[string]any)
+	facts := content["facts"].(map[string]any)
+	if content["body"] != "ligue para mim" || facts["price_milli_brl"] != 1890.0 || facts["reports"] != 0.0 ||
+		!slices.Equal(got["allowed"].([]any), []any{"REVIEW", "INVALIDATE", "RESOLVE", "DISMISS"}) {
+		t.Fatalf("%v", got)
+	}
+	state := func() string {
+		return p.scan(`SELECT concat_ws(' ',note_approved_revision IS NOT DISTINCT FROM revision,hidden_at IS NOT NULL) FROM charging_observations WHERE id=$1`, target(11))
+	}
+	for _, step := range []struct{ action, state, shown string }{{"DISMISS", "t f", "PUBLIC"}, {"RESOLVE", "f f", "PENDING"}, {"INVALIDATE", "f t", "HIDDEN"}} {
+		p.exec(`DELETE FROM moderation_actions WHERE case_id=$1`, caseID(11))
+		p.exec(`UPDATE moderation_cases SET status='OPEN' WHERE id=$1`, caseID(11))
+		p.call(p.owner, "POST", path+"/decide", map[string]any{"action": step.action, "reason": "texto lido e decidido"}, 200)
+		if got := state(); got != step.state {
+			t.Errorf("%s: %q, want %q", step.action, got, step.state)
+		}
+		if shown := p.call(p.owner, "GET", path, nil, 200)["content"].(map[string]any)["state"]; shown != step.shown {
+			t.Errorf("%s shows %v, want %s", step.action, shown, step.shown)
+		}
+	}
+	// The account left with its rows: hiding refuses, closing works.
+	p.exec(`DELETE FROM moderation_actions WHERE case_id=$1`, caseID(11))
+	p.exec(`UPDATE moderation_cases SET status='OPEN' WHERE id=$1`, caseID(11))
+	p.exec(`DELETE FROM charging_observations WHERE id=$1`, target(11))
+	p.refused(p.owner, "POST", path+"/decide", map[string]any{"action": "INVALIDATE", "reason": "texto lido e decidido"}, 409, "moderation.target-state")
+	p.call(p.owner, "POST", path+"/decide", map[string]any{"action": "RESOLVE", "reason": "conteúdo não existe mais"}, 200)
+}
+
 func TestModeration_BO22_DismissLiftsOnlyTheFlag(t *testing.T) {
 	p := newPanel(t, nil)
 	p.seed()
@@ -195,7 +232,7 @@ func TestModeration_BO04_BO21_EachPowerOpensOnlyItsPart(t *testing.T) {
 		t.Fatalf("stranger sees %v", got)
 	}
 	items := p.call(reader, "GET", "/v1/admin/overview", nil, 200)["items"].([]any)
-	if len(items) != 1 || items[0].(map[string]any)["count"] != 10.0 {
+	if len(items) != 1 || items[0].(map[string]any)["count"] != 11.0 {
 		t.Fatalf("reader sees %v", items)
 	}
 }

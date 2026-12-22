@@ -10,7 +10,8 @@ import (
 
 // ClientBudget spends one unit of a per-client allowance for r before any
 // account work starts (domain.MaxKeyAccountsPerClientPerHour,
-// domain.MaxCodesPerClientPerHour). It returns a positive delay when the
+// domain.MaxCodesPerClientPerHour, domain.MaxRecoveriesPerClientPerHour). It
+// returns a positive delay when the
 // client's allowance is spent, an error when the allowance cannot be
 // checked, and zero with no error when the request may proceed. The
 // composition root derives the client from the trusted-proxy resolver and

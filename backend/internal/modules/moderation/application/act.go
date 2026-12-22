@@ -36,7 +36,11 @@ type ActPorts struct {
 	// SettleComment hides an invalidated station comment, or returns a
 	// flagged one to visible when the report was refused (B-BR-BO-22).
 	SettleComment func(ctx context.Context, tx pgx.Tx, commentID string, hide bool) error
-	EnqueueJob    func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error
+	// SettleChargingObservation applies a closing decision to a charging
+	// observation (B-BR-EV-13): INVALIDATE hides it, DISMISS publishes its
+	// note and RESOLVE keeps it without the note.
+	SettleChargingObservation func(ctx context.Context, tx pgx.Tx, observationID, action string) error
+	EnqueueJob                func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error
 }
 
 // Caller carries the accountable operator identity. It arrives from
@@ -127,6 +131,10 @@ func Act(ctx context.Context, p ActPorts, caller Caller, dto ActDTO) (ActResult,
 	if settlesComment && p.SettleComment == nil {
 		return ActResult{}, domain.ErrActionForbidden
 	}
+	settlesCharging := c.TargetType == domain.TargetChargingObservation && probe.Action != domain.ActionReview
+	if settlesCharging && p.SettleChargingObservation == nil {
+		return ActResult{}, domain.ErrActionForbidden
+	}
 	kind, payload := actionJob(c, probe)
 	storedID, err := p.Store.RecordAction(ctx, probe, toStatus, kind, payload, "moderation:"+c.ID+":"+probe.ID,
 		func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
@@ -157,6 +165,11 @@ func Act(ctx context.Context, p ActPorts, caller Caller, dto ActDTO) (ActResult,
 			}
 			if settlesComment {
 				if err := p.SettleComment(ctx, tx, c.TargetID, probe.Action == domain.ActionInvalidate); err != nil {
+					return err
+				}
+			}
+			if settlesCharging {
+				if err := p.SettleChargingObservation(ctx, tx, c.TargetID, probe.Action); err != nil {
 					return err
 				}
 			}

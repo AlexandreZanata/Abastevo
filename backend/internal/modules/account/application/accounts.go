@@ -27,11 +27,13 @@ type Store interface {
 	CountLiveFamiliesByAccount(ctx context.Context, accountID string, nowUnix int64) (int, error)
 	PurgeExpiredCodes(ctx context.Context, beforeUnix int64) (int, error)
 	PurgeExpiredFamilies(ctx context.Context, beforeUnix int64) (int, error)
-	TryIssueCode(ctx context.Context, rec domain.EmailCode, nowUnix int64) (bool, error)
+	// TryIssueCode also tells whether the address already opens an account.
+	TryIssueCode(ctx context.Context, rec domain.EmailCode, nowUnix int64) (admitted, hasAccount bool, err error)
 	TryCreateKeyAccount(ctx context.Context, acc domain.Account, cred domain.KeyCredential, nowUnix int64) error
 	TryCreateFamily(ctx context.Context, fam domain.SessionFamily, nowUnix int64) error
 	// DeleteCode compensates one issued code when downstream delivery
-	// fails (SEC01-D quota rollback), so failed sends retain nothing.
+	// fails (SEC01-D quota rollback), so failed sends retain nothing. A code
+	// that took a guess stays, dead, and keeps its count.
 	DeleteCode(ctx context.Context, id string) error
 	LatestCode(ctx context.Context, addressHash string) (domain.EmailCode, bool, error)
 	TryConsume(ctx context.Context, addressHash, code string, hasher domain.CodeHasher, nowUnix int64) (domain.EmailCode, error)
@@ -210,7 +212,7 @@ func (s *Service) RequestCodeWithPurpose(ctx context.Context, address string, pu
 		Hash:        s.Hasher.Hash(salt, code),
 		IssuedAt:    now,
 	}
-	admitted, err := s.Store.TryIssueCode(ctx, rec, now)
+	admitted, hasAccount, err := s.Store.TryIssueCode(ctx, rec, now)
 	if err != nil {
 		return err
 	}
@@ -218,9 +220,10 @@ func (s *Service) RequestCodeWithPurpose(ctx context.Context, address string, pu
 		return nil
 	}
 	// SEC01-D quota rollback: a failed send compensates the admitted
-	// row, so failed deliveries retain nothing and consume no budget.
+	// row, so failed deliveries consume no budget. The client can cause
+	// the failure by hanging up, so guesses made meanwhile stay counted.
 	if sender, ok := s.Mail.(domain.LocalizedMailSender); ok {
-		err = sender.SendCodeWithPurpose(ctx, address, code, purpose, locale)
+		err = sender.SendCodeWithPurpose(ctx, address, code, purpose.CopyFor(hasAccount), locale)
 	} else {
 		err = s.Mail.SendCode(ctx, address, code)
 	}

@@ -75,8 +75,11 @@ INSERT INTO charging_observations(id,account_id,place_id,connector_code,price_mi
 VALUES(@id::uuid,@account_id::uuid,sqlc.narg(place_id)::uuid,@connector_code,sqlc.narg(price)::int,@condition,@observed_day::date,@note,sqlc.narg(operational_event)::text,sqlc.narg(operational_scope)::text,sqlc.narg(operational_group_id)::uuid,sqlc.narg(operational_observed_at)::timestamptz)
 ON CONFLICT DO NOTHING RETURNING id, revision;
 
+-- An approval follows its text: it moves with a correction that keeps the
+-- note and ends with one that changes it (B-BR-EV-13).
 -- name: CorrectChargingObservation :one
 UPDATE charging_observations SET connector_code = @connector_code,price_milli_brl_per_kwh = sqlc.narg(price)::int,
+ note_approved_revision = CASE WHEN note = @note AND note_approved_revision = revision THEN revision + 1 END,
  condition = @condition,observed_day = @observed_day::date,note = @note,operational_event=sqlc.narg(operational_event)::text, operational_scope=sqlc.narg(operational_scope)::text, operational_group_id=sqlc.narg(operational_group_id)::uuid, operational_observed_at=sqlc.narg(operational_observed_at)::timestamptz,revision=revision+1,updated_at=clock_timestamp()
 WHERE account_id = @account_id::uuid AND id = @id::uuid AND NOT deleted AND revision = @expected::bigint
 RETURNING revision;
@@ -104,11 +107,21 @@ INSERT INTO charging_observation_reports(id,account_id,observation_id,reason,det
 VALUES(@id::uuid,@account_id::uuid,@observation_id::uuid,@reason,@detail)
 ON CONFLICT (account_id, observation_id) DO NOTHING RETURNING id;
 
--- name: HideObservation :exec
-UPDATE charging_observations SET hidden_at = clock_timestamp() WHERE id = @id::uuid AND hidden_at IS NULL;
+-- name: ChargingObservationReported :one
+SELECT EXISTS (SELECT 1 FROM charging_observation_reports WHERE observation_id = @observation_id::uuid);
+
+-- name: HideObservation :execrows
+UPDATE charging_observations SET hidden_at = COALESCE(hidden_at, clock_timestamp()) WHERE id = @id::uuid AND NOT deleted;
+
+-- name: ReviewObservationNote :exec
+UPDATE charging_observations SET note_approved_revision = CASE WHEN @publish::bool THEN revision END
+WHERE id = @id::uuid AND NOT deleted;
+
+-- The text leaves the database only after its approval (B-BR-EV-13).
 
 -- name: ObservationProjection :many
-SELECT o.id,o.connector_code,o.price_milli_brl_per_kwh,o.condition,o.observed_day,o.note,o.operational_event,o.operational_scope,o.operational_group_id,o.operational_observed_at,
+SELECT o.id,o.connector_code,o.price_milli_brl_per_kwh,o.condition,o.observed_day,
+ (CASE WHEN o.note_approved_revision = o.revision THEN o.note ELSE '' END)::text AS note,o.operational_event,o.operational_scope,o.operational_group_id,o.operational_observed_at,
  (SELECT count(*) FROM charging_helpfulness_votes WHERE observation_id = o.id AND choice = 'HELPFUL' AND deleted_at IS NULL) AS helpful,
  (SELECT count(*) FROM charging_helpfulness_votes WHERE observation_id = o.id AND choice = 'NOT_HELPFUL' AND deleted_at IS NULL) AS not_helpful
 FROM charging_observations o

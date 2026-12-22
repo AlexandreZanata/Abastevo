@@ -53,8 +53,13 @@ WHERE address_hash = @address_hash
 ORDER BY issued_at DESC, id DESC
 FOR UPDATE;
 
--- name: BumpCodeAttempts :exec
-UPDATE account_email_codes SET attempts = attempts + 1 WHERE id = @id;
+-- A wrong guess was compared with every live code of the address, so each
+-- one loses an attempt (domain.EmailCode.Live). The rows are already locked.
+
+-- name: SpendLiveCodeAttempts :exec
+UPDATE account_email_codes SET attempts = attempts + 1
+WHERE address_hash = @address_hash AND consumed_at IS NULL
+  AND issued_at >= @live_since AND attempts < @max_attempts::int;
 
 -- name: ConsumeCode :exec
 UPDATE account_email_codes SET consumed_at = @now WHERE id = @id;
@@ -340,11 +345,17 @@ DELETE FROM account_session_families
 WHERE issued_at < @before;
 
 -- SEC01-D quota rollback: compensate one issued code when downstream
--- delivery fails, so failed sends consume no budget rows.
+-- delivery fails, so failed sends consume no budget rows. A code that took a
+-- guess meanwhile stays as a dead row: the client can cause the failure by
+-- hanging up, and the guess budget of the address must not forget it.
 
 -- name: DeleteCodeByID :execrows
 DELETE FROM account_email_codes
-WHERE id = @id;
+WHERE id = @id AND attempts = 0;
+
+-- name: KillGuessedCode :exec
+UPDATE account_email_codes SET consumed_at = COALESCE(consumed_at, issued_at)
+WHERE id = @id AND attempts > 0;
 
 -- SEC04-B durable erasure intents: recorded in the DeleteAccount
 -- transaction before bindings drop, so revocation and intent are

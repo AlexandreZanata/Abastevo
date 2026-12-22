@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	evidencejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/jobs"
 	evidenceapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
@@ -39,11 +40,12 @@ func total(waits []time.Duration) (sum time.Duration) {
 }
 
 func TestRetryPlansFitTheirDeadlines(t *testing.T) {
-	// The API queues verify-evidence with five attempts.
-	if len(verifyEvidenceWaits) != 4 {
-		t.Fatalf("%d waits for five attempts", len(verifyEvidenceWaits))
+	// The API queues verify-evidence with five attempts, so four waits.
+	var photoWaits []time.Duration
+	for attempt := int32(1); attempt < 5; attempt++ {
+		photoWaits = append(photoWaits, evidencejobs.Verify{}.RetryDelay(attempt))
 	}
-	if span := total(verifyEvidenceWaits); span < 45*time.Minute || span > (evidenceapp.SessionHardCap-evidenceapp.CleanupMargin)/4 {
+	if span := total(photoWaits); span < 45*time.Minute || span > (evidenceapp.SessionHardCap-evidenceapp.CleanupMargin)/4 {
 		t.Errorf("photo retries take %s: too short for an outage or too close to the expiry", span)
 	}
 	if len(officialImportWaits) != officialImportAttempts-1 {

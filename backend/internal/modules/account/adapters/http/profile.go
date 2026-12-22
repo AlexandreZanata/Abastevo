@@ -109,6 +109,10 @@ func (h Handler) recoverKey(w http.ResponseWriter, r *http.Request) {
 		bad(w, r)
 		return
 	}
+	// Spent before the code is checked, so a refusal costs no attempt.
+	if !spend(w, r, h.RecoveryBudget) {
+		return
+	}
 	got, err := h.Service.RecoverKey(r.Context(), dto.Email, dto.Code)
 	if err != nil {
 		failProfile(w, r, err)

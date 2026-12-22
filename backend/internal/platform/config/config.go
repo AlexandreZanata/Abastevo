@@ -232,6 +232,8 @@ type Config struct {
 	MailMode            string
 	MailMaxCodesPerHour int
 	SMTP                SMTPConfig
+	// MaxAccountsPerHour bounds account creation for the whole country.
+	MaxAccountsPerHour int
 	// TrustedProxies is the raw comma-separated CIDR allowlist for
 	// the identity quota resolver (see keyTrustedProxies). Empty
 	// trusts nothing. The value carries network ranges, never

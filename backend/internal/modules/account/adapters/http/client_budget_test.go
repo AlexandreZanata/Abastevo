@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 )
 
 // fakeBudget records spends and answers with a scripted verdict.
@@ -135,6 +137,38 @@ func TestSignUpClientRefusalKeepsTheCode(t *testing.T) {
 	}
 	if codes.spent.Load() != 1 || creation.spent.Load() != 2 {
 		t.Fatalf("budgets spent: codes %d creation %d", codes.spent.Load(), creation.spent.Load())
+	}
+}
+
+// Recovery accepts a six-digit code, so one client may try only so often. The
+// refusal comes before the code check: it costs the owner neither the code
+// nor one of its attempts, and it never depends on the address.
+func TestRecoveryClientRefusalKeepsTheCode(t *testing.T) {
+	h, _ := testHandler()
+	const address = "case-03@example.invalid"
+	if rec := call(t, h, "POST", "/v1/accounts/email/codes", `{"email":"`+address+`"}`); rec.Code != http.StatusAccepted {
+		t.Fatalf("code request = %d", rec.Code)
+	}
+	recovery, creation := &fakeBudget{retry: time.Minute}, &fakeBudget{}
+	h.RecoveryBudget, h.CreationBudget = recovery.spend, creation.spend
+	if rec := call(t, h, "POST", "/v1/accounts/recovery", `{"email":"`+address+`","code":"12"}`); rec.Code != http.StatusBadRequest || recovery.spent.Load() != 0 {
+		t.Fatalf("malformed recovery = %d, spent %d", rec.Code, recovery.spent.Load())
+	}
+	for _, email := range []string{address, "nobody@example.invalid"} {
+		for range 2 * domain.CodeMaxAttempts {
+			rec := call(t, h, "POST", "/v1/accounts/recovery", `{"email":"`+email+`","code":"000000"}`)
+			if rec.Code != http.StatusTooManyRequests || errorCode(t, rec.Body.Bytes()) != "account.client-rate-limited" || rec.Header().Get("Retry-After") != "60" {
+				t.Fatalf("refused recovery = %d %s", rec.Code, rec.Body.String())
+			}
+		}
+	}
+	recovery.retry = 0
+	rec := call(t, h, "POST", "/v1/accounts/recovery", `{"email":"`+address+`","code":"482916"}`)
+	if errorCode(t, rec.Body.Bytes()) != "account.recovery-no-account" {
+		t.Fatalf("right code after the refusals = %d %s", rec.Code, rec.Body.String())
+	}
+	if creation.spent.Load() != 0 {
+		t.Fatal("recovery spent the creation budget")
 	}
 }
 

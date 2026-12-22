@@ -4,7 +4,7 @@
 
 A01: Android users can sign in with Google or with an account key. To create a FREE key account, enter a public name and verify a recovery email with a six-digit code. Existing username-only accounts and native Apple sign-in remain supported. No purchase, card, entitlement or paid plan prerequisite. Existing free local/offline browsing and the anonymous price-contribution baseline remain available. The new station/fuel social writes require an authenticated active account.
 
-A02: Email codes are short-lived, single-use, hashed at rest with bounded attempts/resend and atomic consume. Responses avoid account enumeration; mail adapter has deterministic local tests, rate limits and redacted failures. Codes verify control of an address for sign-up, key recovery or adding/changing a recovery email. The optional purpose and locale select only the message text. The code alone never issues a session. Issuance returns the same accepted response regardless of address ownership, per-address or national throttling, or delivery failure. Only the per-client allowance, which never looks at the address, answers 429 (see Per-client admission).
+A02: Email codes are short-lived, single-use, hashed at rest with bounded attempts/resend and atomic consume. Responses avoid account enumeration; mail adapter has deterministic local tests, rate limits and redacted failures. Codes verify control of an address for sign-up, key recovery or adding/changing a recovery email. The optional purpose and locale select only the message text, and a code opens whatever its address can open. When the address already has an account, every purpose except recovery gets a text that says so: the code also replaces the key of that account and must not be shown to anybody. Only the mailbox owner reads this; the answer to the request stays the same. The code alone never issues a session. Issuance returns the same accepted response regardless of address ownership, per-address or national throttling, or delivery failure. Only the per-client allowance, which never looks at the address, answers 429 (see Per-client admission).
 
 A03: Google/Apple use established OIDC flows, system browser/native supported integration and PKCE where applicable. Backend verifies issuer, audience, signature/JWKS, expiry, nonce and replay; client identity flags are untrusted. Apple relay emails are supported. Do not merge accounts solely by equal email without authenticated linking proof. Provider key rotation, revoked grants, wrong-client tokens and unavailable providers get tests.
 
@@ -122,15 +122,21 @@ BUC-A01 signup/login, A02 link/unlink and recovery, A03 logout/revoke, A04 right
 
 ## Per-client admission
 
-The national budgets (100 account creations and the configured mail budget
-per rolling hour) are shared by everyone, and the creation routes need no
-proof. Without a per-client bound one client could exhaust sign-up or mail
-for the whole country every hour, and send that mail to third parties.
+The national budgets (1,000 account creations by default and the configured
+mail budget per rolling hour) are shared by everyone, and the creation routes
+need no proof. Without a per-client bound one client could exhaust sign-up or
+mail for the whole country every hour, and send that mail to third parties.
 
-- Each client address may make 5 account-creating requests per clock hour,
-  shared by `POST /v1/accounts/keys` and `/v1/accounts/keys/signup`, and 10
-  email code requests per clock hour. Every well-formed request counts,
-  whatever its outcome. Malformed bodies are refused first and cost nothing.
+- Each client may make 5 account-creating requests per clock hour, shared
+  by `POST /v1/accounts/keys` and `/v1/accounts/keys/signup`, 10 email code
+  requests and 20 key recoveries per clock hour. Every well-formed request
+  counts, whatever its outcome. Malformed bodies are refused first and cost
+  nothing.
+- A client is one IPv4 address or one IPv6 /64, because an IPv6 line owns
+  its whole /64. Many lines and free tunnels own a /48, so all /64 networks
+  of one /48 also share a second allowance four times as large. Every other
+  limit per client address groups IPv6 by /64 with the same function
+  (`ClientNetwork` in the identity domain).
 - The allowance is spent before any account work: before key generation,
   code consumption, the per-address checks and the national budgets. A
   refused request therefore consumes nothing from the national budgets,
@@ -140,13 +146,30 @@ for the whole country every hour, and send that mail to third parties.
   only, so code requests keep the identical 202 for every address and no
   registration oracle appears. If the allowance cannot be checked the
   request fails closed with 503 `account.unavailable`.
-- Why these numbers: draining either default national budget now needs at
-  least 20 client addresses. Ten codes cover one person's full
-  per-address resend budget (5) plus a recovery. Five creations cover a
-  household or a carrier NAT address at launch volume, when the whole
-  country shares 100 creations per hour. Values change only with a new
-  threat analysis (`MaxKeyAccountsPerClientPerHour`,
-  `MaxCodesPerClientPerHour` in the account policy).
+- Why these numbers: ten codes cover one person's full per-address resend
+  budget (5) plus a recovery. Five creations cover a household or a carrier
+  NAT address at launch volume. The client window is a clock hour while the
+  national budgets roll, so around a full hour one client counts twice.
+  Draining the default mail budget therefore takes at least 10 IPv4
+  addresses or 3 IPv6 /48 networks, and the creation budget 100 addresses or
+  25 networks. This makes the attack visible and expensive, not impossible.
+  Values change only with a new threat analysis
+  (`MaxKeyAccountsPerClientPerHour`, `MaxCodesPerClientPerHour`,
+  `MaxRecoveriesPerClientPerHour` in the account policy).
+- The creation budget is a ceiling on harm, not a target: at 1,000 an hour a
+  coordinated flood stores about 24,000 small rows a day, while real people
+  of a campaign still sign up. The former 100 closed sign-up for everybody at
+  the hundredth person. `ANPFUEL_ACCOUNT_MAX_CREATIONS_PER_HOUR` accepts 100
+  to 10,000 and any other value stops the start. First sign-in with a
+  provider does not use this budget.
+- Every refusal by a national budget is a warning `account.budget_refused`
+  and adds to `account_budget_refusals_total{budget="accounts"|"email_codes"}`
+  on the private metrics listener. The person reads only "try later", or the
+  usual 202 for a code, so alert on any increase.
+- Sign-up, recovery and adding a recovery email go one after the other for one
+  address. A request waits up to 3 s without holding a database connection,
+  because the API has few and other people need them. Then it answers 503
+  `account.unavailable`; no attempt is counted and the code stays valid.
 - The client address comes from the trusted-proxy resolver used by the
   identity quotas: forwarding headers count only from peers listed in
   `ANPFUEL_TRUSTED_PROXIES`, and only the address the trusted proxy
@@ -221,9 +244,21 @@ never to make a failing test pass. Executable mirror:
   5/10⁶ per code; enumeration-safe identical responses for unknown
   addresses; codes stored as salted SHA-256 verifiers with constant-time
   compare, never plaintext or logs.
-- Per-client admission (A01/A02): 5 account-creating and 10 code requests
-  per client address per clock hour, spent before the national budgets of
-  100 creations and 200 codes (default) per rolling hour.
+- Guess budget (A02): a wrong guess costs an attempt on every live code of
+  the address, so five open codes give five guesses, not twenty-five. All
+  codes issued in the last 6 hours share at most 30 failed checks (one
+  guess against three live codes is three). A code whose mail failed keeps
+  its count too, so hanging up during delivery buys no guesses. An account has
+  one recovery address, so the bound is the same per account. When it is spent, right
+  and wrong codes get the same `account.code-unknown` and nothing more is
+  counted: a stranger can hold up email recovery for at most 6 hours after
+  the last counted guess, while the account key, provider sign-in and open
+  sessions keep working. Guessing without pause succeeds about 0.014 % of
+  the time per day for one address.
+- Per-client admission (A01/A02): 5 account-creating, 10 code and 20
+  recovery requests per client (IPv4 address or IPv6 /64, four times that
+  per IPv6 /48) per clock hour, spent before the national budgets of 1,000
+  creations and 200 codes (defaults) per rolling hour.
 - Sessions (A04): access TTL 900s, rotating refresh families, absolute
   30-day ceiling; refresh reuse revokes the whole family.
 - Session budget (A04): at most 10 live families per account; a new login

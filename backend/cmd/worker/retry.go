@@ -11,11 +11,6 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
-// verifyEvidenceWaits spreads the five attempts of a photo over an hour. The
-// storage is one pod, and the session is gone 22 hours after the upload. After
-// a failed upload the evidence sweep first has to prove that no copy exists.
-var verifyEvidenceWaits = []time.Duration{time.Minute, 4 * time.Minute, 15 * time.Minute, 40 * time.Minute}
-
 // officialImportWaits cover almost seven hours without the ANP source.
 var officialImportWaits = []time.Duration{
 	time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour, 2 * time.Hour, 3 * time.Hour,

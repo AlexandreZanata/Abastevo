@@ -49,8 +49,9 @@ go run ./cmd/ops moderation block --case <case-id> --reason "reviewed Sybil ring
 go run ./cmd/ops evidence-url --case <case-id> --evidence-id <id> --operator op-7
 ```
 
-Action/target rules: `INVALIDATE` on OBSERVATION/DISPUTE/EVIDENCE/DRIVER_PHOTO,
-`BLOCK` on CONTRIBUTOR, `REVIEW`/`RESOLVE`/`DISMISS` on any target.
+Action/target rules: `INVALIDATE` on OBSERVATION/DISPUTE/EVIDENCE/
+DRIVER_PHOTO/CHARGING_OBSERVATION, `BLOCK` on CONTRIBUTOR,
+`REVIEW`/`RESOLVE`/`DISMISS` on any target.
 Closed cases never reopen; a two-step command that fails downstream
 reports `audit <id> recorded` so the follow-up is an audited retry,
 never a silent drop.

@@ -195,13 +195,14 @@ func (m *MemStore) PurgeExpiredFamilies(_ context.Context, beforeUnix int64) (in
 // ceiling and resend cooldown all refuse with admitted=false (no
 // oracle, no rows), otherwise the verifier persists and admitted=true.
 // One mutex guards check+insert so parallel floods cannot overshoot.
-func (m *MemStore) TryIssueCode(_ context.Context, rec domain.EmailCode, nowUnix int64) (bool, error) {
+func (m *MemStore) TryIssueCode(_ context.Context, rec domain.EmailCode, nowUnix int64) (admitted, hasAccount bool, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if acc, ok := m.accounts[rec.AddressHash]; ok {
 		if acc.Status != domain.StatusActive {
-			return false, nil
+			return false, false, nil
 		}
+		hasAccount = true
 	}
 	perAddr := 0
 	for _, i := range m.byAddr[rec.AddressHash] {
@@ -210,7 +211,7 @@ func (m *MemStore) TryIssueCode(_ context.Context, rec domain.EmailCode, nowUnix
 		}
 	}
 	if perAddr >= domain.MaxCodesPerAddressPerHour {
-		return false, nil
+		return false, false, nil
 	}
 	agg := 0
 	for _, c := range m.codes {
@@ -219,18 +220,18 @@ func (m *MemStore) TryIssueCode(_ context.Context, rec domain.EmailCode, nowUnix
 		}
 	}
 	if agg >= domain.MaxAggregateCodesPerHour {
-		return false, nil
+		return false, false, nil
 	}
 	if idx := m.byAddr[rec.AddressHash]; len(idx) > 0 {
 		latest := m.codes[idx[len(idx)-1]]
 		if latest.ConsumedAt == 0 && !domain.CodeExpired(latest.IssuedAt, nowUnix) &&
 			!domain.ResendAllowed(latest.IssuedAt, nowUnix) {
-			return false, nil
+			return false, false, nil
 		}
 	}
 	m.codes = append(m.codes, rec)
 	m.byAddr[rec.AddressHash] = append(m.byAddr[rec.AddressHash], len(m.codes)-1)
-	return true, nil
+	return true, hasAccount, nil
 }
 
 // TryCreateKeyAccount atomically admits one key-account creation
@@ -298,7 +299,12 @@ func (m *MemStore) DeleteCode(_ context.Context, id string) error {
 	kept := m.codes[:0]
 	for _, rec := range m.codes {
 		if rec.ID == id {
-			continue
+			if rec.Attempts == 0 {
+				continue
+			}
+			if rec.ConsumedAt == 0 {
+				rec.ConsumedAt = rec.IssuedAt
+			}
 		}
 		kept = append(kept, rec)
 	}
@@ -339,35 +345,49 @@ func (m *MemStore) verifyCodeLocked(addressHash, code string, hasher domain.Code
 	idx := m.byAddr[addressHash]
 	// Match-first: a presented code decides its own row, so same-second
 	// issuance never burns attempts on a sibling row.
+	var match *domain.EmailCode
+	failed := 0
 	for i := len(idx) - 1; i >= 0; i-- {
 		rec := &m.codes[idx[i]]
-		if !hasher.Equal(rec.Hash, rec.Salt, code) {
-			continue
+		if hasher.Equal(rec.Hash, rec.Salt, code) && match == nil {
+			match = rec
 		}
-		if rec.ConsumedAt != 0 {
+		if rec.IssuedAt >= nowUnix-domain.CodeGuessWindowSeconds {
+			failed += rec.Attempts
+		}
+	}
+	if domain.CodeGuessBudgetSpent(failed) {
+		return nil, domain.ErrCodeUnknown
+	}
+	if match != nil {
+		if match.ConsumedAt != 0 {
 			return nil, domain.ErrCodeConsumed
 		}
-		if domain.CodeExpired(rec.IssuedAt, nowUnix) {
+		if domain.CodeExpired(match.IssuedAt, nowUnix) {
 			return nil, domain.ErrCodeExpired
 		}
-		if !domain.AttemptAllowed(rec.Attempts) {
+		if !domain.AttemptAllowed(match.Attempts) {
 			return nil, domain.ErrCodeAttemptsExhausted
 		}
-		return rec, nil
+		return match, nil
 	}
 	// No match: wrong codes stay indistinguishable from unknown addresses.
-	// States surface only on hash match (proof of possession).
+	// States surface only on hash match (proof of possession). Every live
+	// code loses an attempt; the newest one gives the legacy lock verdict.
+	verdict := domain.ErrCodeUnknown
+	newest := true
 	for i := len(idx) - 1; i >= 0; i-- {
 		rec := &m.codes[idx[i]]
-		if rec.Live(nowUnix) {
-			rec.Attempts++
-			if legacyLockVerdict && !domain.AttemptAllowed(rec.Attempts) {
-				return nil, domain.ErrCodeAttemptsExhausted
-			}
-			break
+		if !rec.Live(nowUnix) {
+			continue
 		}
+		rec.Attempts++
+		if newest && legacyLockVerdict && !domain.AttemptAllowed(rec.Attempts) {
+			verdict = domain.ErrCodeAttemptsExhausted
+		}
+		newest = false
 	}
-	return nil, domain.ErrCodeUnknown
+	return nil, verdict
 }
 
 func (m *MemStore) FindAccount(_ context.Context, addressHash string) (domain.Account, bool, error) {

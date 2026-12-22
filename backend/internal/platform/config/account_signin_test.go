@@ -60,6 +60,24 @@ func TestAccountSMTPConfigRequiresEveryValueAndReadableSecret(t *testing.T) {
 	}
 }
 
+// Every place of the country budget is a real person during a campaign, so the
+// default leaves room and a wrong value stops the start.
+func TestAccountCreationBudgetBounds(t *testing.T) {
+	const key = "ANPFUEL_ACCOUNT_MAX_CREATIONS_PER_HOUR"
+	for raw, want := range map[string]int{"": 1000, "100": 100, "10000": 10000, "99": 0, "10001": 0, "-5": 0, "many": 0} {
+		cfg, err := load(envFunc(map[string]string{key: raw}))
+		if want == 0 {
+			if err == nil || !strings.Contains(err.Error(), key+" must be 100..10000") {
+				t.Errorf("%q accepted: %v", raw, err)
+			}
+			continue
+		}
+		if err != nil || cfg.MaxAccountsPerHour != want {
+			t.Errorf("%q = %d, %v; want %d", raw, cfg.MaxAccountsPerHour, err, want)
+		}
+	}
+}
+
 func TestMailAggregateLimitBounds(t *testing.T) {
 	for _, raw := range []string{"", "20", "2000", "19", "2001", "garbage"} {
 		cfg, err := load(envFunc(map[string]string{"ANPFUEL_MAIL_MAX_CODES_PER_HOUR": raw}))

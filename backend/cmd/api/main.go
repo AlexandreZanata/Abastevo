@@ -131,6 +131,7 @@ import (
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/loadshed"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/moderationsuite"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
@@ -420,6 +421,10 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// profile handler gets the canonical reader as a closure so
 	// modules never cross-read. Anonymous; no badge without a grant.
 	accountStore := accountadapters.NewPGStoreWithCodeLimit(pool.Underlying(), cfg.MailMaxCodesPerHour)
+	accountStore.MaxAccountsPerHour = cfg.MaxAccountsPerHour
+	if accountStore.OnBudgetRefused, err = accountBudgetSignal(metricsReg, logger); err != nil {
+		return err
+	}
 	// PAY-20: verified payment runtime. Provider clients exist only for
 	// maintenance-ready channels; sales stay off and operator proofs stay
 	// unimplemented, so dependent commands fail closed. Owner proofs are
@@ -571,7 +576,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// SEC02-C: deliberate global ceilings, separate from per-client/key
 	// fairness; zero disables an operation (no global cap).
 	globalBreaker := identityhttp.NewGlobalBreaker(cfg.GlobalQuotaChallenge, cfg.GlobalQuotaRegister, cfg.GlobalQuotaWrite)
-	identityhttp.Handler{Registrar: identityRegistrar, Authority: cfg.CanonicalHost, QuotaSecret: cfg.CursorSecret, CheckQuota: identityLimiter.Check, TrustedProxies: trustedProxies, GlobalBreaker: globalBreaker}.RegisterRoutes(router)
+	addressLimiter := identityadapters.NewAddressLimiter(pool.Underlying(), identitydomain.AddressQuotaPolicy(), identitydomain.WideAddressQuotaPolicy())
+	identityhttp.Handler{Registrar: identityRegistrar, Authority: cfg.CanonicalHost, QuotaSecret: cfg.CursorSecret, CheckQuota: identityLimiter.Check, CheckAddress: addressLimiter.Check, KnownKey: identityRegistrar.KnownKey, TrustedProxies: trustedProxies, GlobalBreaker: globalBreaker}.RegisterRoutes(router)
 	// Production issues codes only with explicitly configured TLS delivery.
 	var accountMail accountdomain.MailSender
 	switch cfg.MailMode {
@@ -676,9 +682,14 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
+	accountRecoveryBudget, err := clientbudget.Recovery(pool.Underlying(), cfg.CursorSecret, trustedProxies)
+	if err != nil {
+		return err
+	}
 	accounthttp.Handler{
 		Created: traffic.AccountCreated, Service: accountService, Audience: "anpfuel-backend",
 		CreationBudget: accountCreationBudget.Spend, CodeBudget: accountCodeBudget.Spend,
+		RecoveryBudget: accountRecoveryBudget.Spend,
 	}.RegisterRoutes(router)
 	// Export files use the existing private bucket when configured; without it
 	// every export transfer is unavailable. No export format is admitted yet.
@@ -775,7 +786,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// answered 404. Free account sessions authorize writes; public history
 	// and tariff ranking follow the existing charging-read gate.
 	registerChargingSurfaces(router,
-		chargingprepared.ObservationStore{Pool: rawPool},
+		chargingprepared.ObservationStore{Pool: rawPool, Cases: moderationsuite.ChargingCases(rawPool)},
 		func(ctx context.Context, familyID, accessToken string) (string, error) {
 			return accountService.ValidateAccess(ctx, familyID, accessToken)
 		},

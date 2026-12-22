@@ -5353,6 +5353,8 @@ paths:
                 expires_at: '2026-09-28T00:05:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /v1/contributors:
     post:
       summary: Register key ownership with proof (anonymous).
@@ -5397,6 +5399,8 @@ paths:
                 existed: false
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     get:
       tags:
       - community
@@ -7947,7 +7951,9 @@ paths:
           schema: {type: integer, minimum: 1, maximum: 100, default: 20}
       responses:
         '200':
-          description: Visible observations with helpfulness; no reporter identities.
+          description: >
+            Visible observations with helpfulness; no reporter identities. `note` is always
+            present and stays an empty string until an operator approves its text (B-BR-EV-13).
           headers:
             Cache-Control:
               schema: {type: string, example: 'public, max-age=60'}
@@ -7965,6 +7971,9 @@ paths:
   /v1/charging/observations:
     post:
       summary: Submit one signed community EV observation (free account).
+      description: >
+        The price and the other fields are public at once. A note waits for a review; its
+        author reads it back in `mine` meanwhile (B-BR-EV-13).
       operationId: chargingObservationSubmit
       tags: [charging]
       security: []
@@ -8039,6 +8048,8 @@ paths:
   /v1/charging/observations/{id}:
     put:
       summary: Correct an owned EV observation under an exact revision.
+      description: >
+        A changed note waits for a review again; an unchanged one keeps its approval.
       operationId: chargingObservationCorrect
       tags: [charging]
       security: []
@@ -8164,6 +8175,9 @@ paths:
   /v1/charging/observations/{id}/report:
     post:
       summary: Report an EV observation for moderation (never your own).
+      description: >
+        Opens or joins the one open moderation case of the observation. A report hides
+        nothing by itself.
       operationId: chargingObservationReport
       tags: [charging]
       security: []
@@ -9258,9 +9272,11 @@ paths:
         Issues a six-digit code when quota and cooldown allow. Unknown
         addresses, cooldown hits and quota exhaustion all answer 202 with
         the same body, so no oracle leaks registration (P13-T01). Before
-        any address work, each client address may request at most 10 codes
-        per clock hour; the eleventh answers 429 account.client-rate-limited
-        with Retry-After, independent of the address.
+        any address work, each client (an IPv4 address or an IPv6 /64
+        network) may request at most 10 codes per clock hour, and an IPv6
+        /48 four times as many. A further request answers 429
+        account.client-rate-limited with Retry-After, independent of the
+        address.
       requestBody:
         required: true
         description: Email address for code issuance.
@@ -9314,9 +9330,10 @@ paths:
         Username plus a one-display 32-glyph account key; the key is the
         only login secret (no email, provider or device key). Taken
         usernames answer 409; nothing about the key persists beyond its
-        salted verifier. Each client address may make at most 5
-        account-creating requests (this route and /v1/accounts/keys/signup)
-        per clock hour, answered 429 account.client-rate-limited with
+        salted verifier. Each client (an IPv4 address or an IPv6 /64
+        network) may make at most 5 account-creating requests (this route
+        and /v1/accounts/keys/signup) per clock hour, and an IPv6 /48 four
+        times as many, answered 429 account.client-rate-limited with
         Retry-After before the national creation budget is consulted; an
         exhausted national budget answers 429 account.admission-exhausted.
       requestBody:
@@ -9393,7 +9410,7 @@ paths:
       tags: [accounts]
       security: []
       description: >
-        An unbound address with valid proof returns account.recovery-no-account. Suspended accounts refuse before consuming the code.
+        An unbound address with valid proof returns account.recovery-no-account. Suspended accounts refuse before consuming the code. Each client (an IPv4 address or an IPv6 /64 network) may make at most 20 recovery requests per clock hour, and an IPv6 /48 four times as many. A further request answers 429 account.client-rate-limited with Retry-After before the code is checked. After too many wrong codes for one address in six hours, every code for it returns account.code-unknown until the window ends.
       requestBody:
         required: true
         content:
@@ -14765,7 +14782,7 @@ paths:
       parameters:
       - name: target_type
         in: query
-        schema: {type: string, enum: [OBSERVATION, CONTRIBUTION, DISPUTE, CONTRIBUTOR, EVIDENCE, COMMENT, STATION_CLAIM, QUALITY_REPORT, FORUM_POST, FORUM_COMMENT, COMMUNITY_ACCOUNT, DRIVER_PHOTO]}
+        schema: {type: string, enum: [OBSERVATION, CONTRIBUTION, DISPUTE, CONTRIBUTOR, EVIDENCE, COMMENT, STATION_CLAIM, QUALITY_REPORT, FORUM_POST, FORUM_COMMENT, COMMUNITY_ACCOUNT, DRIVER_PHOTO, CHARGING_OBSERVATION]}
       - name: cursor
         in: query
         schema: {type: string, maxLength: 4096}
@@ -56139,7 +56156,7 @@ components:
       required: [id, target_type, target_id, status, priority, reason, detail, opened_at]
       properties:
         id: {type: string, format: uuid}
-        target_type: {type: string, enum: [OBSERVATION, CONTRIBUTION, DISPUTE, CONTRIBUTOR, EVIDENCE, COMMENT, STATION_CLAIM, QUALITY_REPORT, FORUM_POST, FORUM_COMMENT, COMMUNITY_ACCOUNT, DRIVER_PHOTO]}
+        target_type: {type: string, enum: [OBSERVATION, CONTRIBUTION, DISPUTE, CONTRIBUTOR, EVIDENCE, COMMENT, STATION_CLAIM, QUALITY_REPORT, FORUM_POST, FORUM_COMMENT, COMMUNITY_ACCOUNT, DRIVER_PHOTO, CHARGING_OBSERVATION]}
         target_id: {type: string}
         status: {type: string, enum: [OPEN, IN_REVIEW, RESOLVED, REJECTED]}
         priority: {type: string, enum: [P1, P2, P3]}

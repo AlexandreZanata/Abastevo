@@ -73,7 +73,7 @@ func TestPhotoSurvivesAStorageOutage(t *testing.T) {
 				}
 				return nil
 			}
-			handler := spaced(evidencejobs.Verify{
+			handler := evidencejobs.Verify{
 				Store: store, NewID: jobs.NewUUIDv4,
 				Verify: func(ctx context.Context, session evidencedomain.Session) (evidenceapp.Outcome, error) {
 					return evidenceapp.Verify(ctx, evidenceapp.VerifyPorts{
@@ -89,7 +89,7 @@ func TestPhotoSurvivesAStorageOutage(t *testing.T) {
 						Upload:   func(context.Context, string, string, []byte) error { return reach("upload") },
 					}, session)
 				},
-			}, verifyEvidenceWaits)
+			}
 			dispatcher := &jobs.Dispatcher{
 				Queue: jobs.NewQueue(pool), Handlers: map[string]jobs.Handler{handler.Kind(): handler},
 				WorkerID: "retry-test", RetryDelay: time.Minute,

@@ -15,6 +15,7 @@ import (
 const (
 	keyMailMode            = "ANPFUEL_MAIL_MODE"
 	keyMailMaxCodesPerHour = "ANPFUEL_MAIL_MAX_CODES_PER_HOUR"
+	keyMaxAccountsPerHour  = "ANPFUEL_ACCOUNT_MAX_CREATIONS_PER_HOUR"
 	keySMTPHost            = "ANPFUEL_SMTP_HOST"
 	keySMTPPort            = "ANPFUEL_SMTP_PORT"
 	keySMTPTLS             = "ANPFUEL_SMTP_TLS"
@@ -46,13 +47,14 @@ func loadMail(cfg *Config, getenv func(string) (string, bool)) error {
 		return fmt.Errorf("%s must be off, memory or smtp", keyMailMode)
 	}
 	cfg.MailMode = mode
-	cfg.MailMaxCodesPerHour = account.MaxAggregateCodesPerHour
-	if raw, _ := getenv(keyMailMaxCodesPerHour); raw != "" {
-		value, err := strconv.Atoi(raw)
-		if err != nil || value < account.MinAggregateCodesPerHour || value > account.MaxConfiguredAggregateCodesPerHour {
-			return fmt.Errorf("%s must be %d..%d", keyMailMaxCodesPerHour, account.MinAggregateCodesPerHour, account.MaxConfiguredAggregateCodesPerHour)
-		}
-		cfg.MailMaxCodesPerHour = value
+	var err error
+	if cfg.MailMaxCodesPerHour, err = hourlyBudget(getenv, keyMailMaxCodesPerHour, account.MaxAggregateCodesPerHour,
+		account.MinAggregateCodesPerHour, account.MaxConfiguredAggregateCodesPerHour); err != nil {
+		return err
+	}
+	if cfg.MaxAccountsPerHour, err = hourlyBudget(getenv, keyMaxAccountsPerHour, account.MaxKeyAccountsPerHour,
+		account.MinKeyAccountsPerHour, account.MaxConfiguredKeyAccountsPerHour); err != nil {
+		return err
 	}
 	if mode != "smtp" {
 		return nil
@@ -93,6 +95,20 @@ func loadMail(cfg *Config, getenv func(string) (string, bool)) error {
 		Password: password, From: strings.TrimSpace(values[keySMTPFrom]), FromName: strings.TrimSpace(fromName),
 	}
 	return nil
+}
+
+// hourlyBudget reads a budget that the whole country shares. A value outside
+// its range stops the start instead of closing or opening sign-up silently.
+func hourlyBudget(getenv func(string) (string, bool), key string, standard, lowest, highest int) (int, error) {
+	raw, _ := getenv(key)
+	if raw == "" {
+		return standard, nil
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < lowest || value > highest {
+		return 0, fmt.Errorf("%s must be %d..%d", key, lowest, highest)
+	}
+	return value, nil
 }
 
 func readSMTPPassword(path string) (string, error) {

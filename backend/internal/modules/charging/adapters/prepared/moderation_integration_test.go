@@ -4,6 +4,7 @@ package prepared
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -15,6 +16,37 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// queue accepts every case. The real queue is covered with the routes.
+type queue struct{ err error }
+
+func (q queue) Open(context.Context, pgx.Tx, string, string) error { return q.err }
+func (q queue) Supersede(context.Context, pgx.Tx, string) error    { return q.err }
+
+// A note without its case would wait forever: nothing is stored then.
+func TestNoteAndReportNeedTheirCase(t *testing.T) {
+	p := operationalPool(t)
+	ctx := context.Background()
+	down := errors.New("queue down")
+	for name, s := range map[string]ObservationStore{"unwired": {Pool: p}, "down": {Pool: p, Cases: queue{down}}} {
+		draft := opDraft("eeeeeeee-1111-4111-8111-000000000040")
+		if _, err := s.Submit(ctx, opOwner, draft); err == nil {
+			t.Errorf("%s: note stored without a case", name)
+		}
+		draft.Note = " "
+		draft.ID = map[string]string{"unwired": "eeeeeeee-1111-4111-8111-000000000041", "down": "eeeeeeee-1111-4111-8111-000000000042"}[name]
+		if _, err := s.Submit(ctx, opOwner, draft); err != nil {
+			t.Errorf("%s: a price without a note needs no operator: %v", name, err)
+		}
+		if err := s.Report(ctx, opOther, draft.ID, "SPAM", ""); err == nil {
+			t.Errorf("%s: report stored without a case", name)
+		}
+	}
+	var notes, reports int
+	if err := p.QueryRow(ctx, "SELECT (SELECT count(*) FROM charging_observations WHERE btrim(note)<>''),(SELECT count(*) FROM charging_observation_reports)").Scan(&notes, &reports); err != nil || notes+reports != 0 {
+		t.Fatal("half a command stayed", notes, reports, err)
+	}
+}
 
 func moderationPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -67,6 +99,7 @@ func TestModerationVotesReportsProjectionExpiry(t *testing.T) {
 	ctx := context.Background()
 	account := "aaaaaaaa-1111-4111-8111-000000000001"
 	observation := "bbbbbbbb-1111-4111-8111-000000000001"
+	store := ObservationStore{Pool: pool, Cases: queue{}}
 	// Helpfulness vote converges by client submission ID (replay safe).
 	if err := Vote(ctx, pool, account, observation, "HELPFUL", "client-1"); err != nil {
 		t.Fatal(err)
@@ -82,10 +115,10 @@ func TestModerationVotesReportsProjectionExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Report for review (no self-report check here; caller verifies).
-	if err := Report(ctx, pool, "aaaaaaaa-1111-4111-8111-000000000002", observation, "INACCURATE", "price looks off"); err != nil {
+	if err := store.Report(ctx, "aaaaaaaa-1111-4111-8111-000000000002", observation, "INACCURATE", "price looks off"); err != nil {
 		t.Fatal(err)
 	}
-	if err := Report(ctx, pool, "aaaaaaaa-1111-4111-8111-000000000002", observation, "INACCURATE", "duplicate"); err != nil {
+	if err := store.Report(ctx, "aaaaaaaa-1111-4111-8111-000000000002", observation, "INACCURATE", "duplicate"); err != nil {
 		t.Fatal("duplicate report diverged", err)
 	}
 	// Projection refuses empty place without touching storage.
@@ -96,7 +129,7 @@ func TestModerationVotesReportsProjectionExpiry(t *testing.T) {
 	if err := Vote(ctx, pool, "", observation, "HELPFUL", "x"); err == nil {
 		t.Fatal("empty account accepted")
 	}
-	if err := Report(ctx, pool, account, observation, "BOGUS", "x"); err == nil {
+	if err := store.Report(ctx, account, observation, "BOGUS", "x"); err == nil {
 		t.Fatal("bogus reason accepted")
 	}
 }

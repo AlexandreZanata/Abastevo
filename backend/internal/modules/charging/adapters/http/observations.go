@@ -249,7 +249,7 @@ func (h CommandsHandler) report(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := prepared.Report(r.Context(), h.Store.Pool, owner, target, body.Reason, body.Detail); err != nil {
+	if err := h.Store.Report(r.Context(), owner, target, body.Reason, body.Detail); err != nil {
 		writeStoreError(w, r, err)
 		return
 	}

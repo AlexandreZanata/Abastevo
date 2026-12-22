@@ -43,6 +43,7 @@ var (
 	ErrKeyInvalid                  = errors.New("account: unknown key or account")
 	ErrKeyCollision                = errors.New("account: key collision, retry")
 	ErrAddressLinked               = errors.New("account: address already linked")
+	ErrAddressBusy                 = errors.New("account: address busy with other requests")
 	ErrSessionReuse                = errors.New("account: refresh token reused")
 	ErrSessionInvalid              = errors.New("account: invalid refresh credential")
 	ErrSessionRevoked              = errors.New("account: session family revoked")
@@ -178,6 +179,8 @@ func VerdictCode(err error) string {
 		return "key-invalid"
 	case errors.Is(err, ErrKeyCollision):
 		return "key-collision"
+	case errors.Is(err, ErrAddressBusy):
+		return "address-busy"
 	case errors.Is(err, ErrAddressLinked):
 		return "address-linked"
 	case errors.Is(err, ErrNameInvalid):

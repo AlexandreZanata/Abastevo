@@ -849,7 +849,7 @@ func run() error {
 				}, observationID, commandRef)
 			},
 		},
-		"verify-evidence": spaced(evidencejobs.Verify{
+		"verify-evidence": evidencejobs.Verify{
 			Store: evidenceStore,
 			NewID: jobs.NewUUIDv4,
 			Verify: func(ctx context.Context, sess evidencedomain.Session) (evidenceapp.Outcome, error) {
@@ -866,7 +866,7 @@ func run() error {
 					Upload:   uploadFinal,
 				}, sess)
 			},
-		}, verifyEvidenceWaits),
+		},
 		// Price recomputation (P06-T05): trigger observations resolve
 		// their key, eligible votes assemble through ports, Compute
 		// decides, and the versioned projection persists under the
