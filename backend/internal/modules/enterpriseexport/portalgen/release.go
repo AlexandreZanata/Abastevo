@@ -79,6 +79,7 @@ type Release struct {
 	// the current inputs. Releases from older workers do not have them.
 	GenerationKey       string `json:"generation_key,omitempty"`
 	ExportContentSHA256 string `json:"export_content_sha256,omitempty"`
+	ServingKey          string `json:"serving_key,omitempty"` // See func ServingKey.
 	Withdrawn           bool   `json:"withdrawn,omitempty"`
 	WithdrawalReason    string `json:"withdrawal_reason,omitempty"`
 }
@@ -111,6 +112,7 @@ type OfficialRevocation struct {
 type ReleaseInputs struct {
 	GenerationKey       string
 	ExportContentSHA256 string
+	ServingKey          string
 }
 
 type PromoteOptions struct {
@@ -631,6 +633,9 @@ func recordInputs(release *Release, inputs ReleaseInputs) bool {
 	if inputs.GenerationKey != "" && inputs.ExportContentSHA256 != "" {
 		release.GenerationKey = inputs.GenerationKey
 		release.ExportContentSHA256 = inputs.ExportContentSHA256
+	}
+	if inputs.ServingKey != "" {
+		release.ServingKey = inputs.ServingKey
 	}
 	return *release != before
 }

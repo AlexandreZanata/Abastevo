@@ -1076,6 +1076,7 @@ func run() error {
 				LandingURL:       cfg.EnterprisePortalLandingURL,
 				Status:           qualitySourceStatus(raw),
 				LockWait:         enterprisejobs.RefreshLockWait,
+				QuietHours:       enterprisejobs.PortalQuietHours,
 			}
 		}
 	}

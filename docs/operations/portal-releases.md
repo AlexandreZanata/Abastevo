@@ -18,6 +18,7 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
   .promote.lock                      flock shared by promote, rollback, withdraw, retain, prune
   candidates/                        builds of the refresh job, not served
   portal-refresh-state.json          receipt of the last refresh run
+  refresh-requested                  operator request, removed by the run that honours it
   map/                               owned by the map tools
 ```
 
@@ -28,6 +29,20 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
   to the queue. The wait uses up no attempt.
 - The 15-minute schedule adds no job while one is queued or running. The
   refresh that follows an export build is always queued.
+- A run that would change only the design of the pages (new templates, styles or
+  generator, same export and same official pin) waits for the quiet hours,
+  02:00-05:00 UTC, and writes `last_outcome: deferred` until then. Never
+  delayed: a new export, a correction, a withdrawal, a changed site option, and
+  a build that uses other hashed landing files (`serving_key` in `state.json`),
+  because a new landing no longer has the files that the live pages load.
+- To publish a new design at once, leave a request. The next run, at most 15
+  minutes later, honours it and removes it when it succeeds. "One-off cleanup"
+  below says how to read `ROOT`:
+
+  ```sh
+  kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c worker -- /portalrelease refresh --root "$ROOT"
+  ```
+
 - A shutdown ends a run between two files. The live release and the refresh
   receipt stay as they were, the job returns to the queue with its attempt, and
   partial folders stay on disk for the next run.

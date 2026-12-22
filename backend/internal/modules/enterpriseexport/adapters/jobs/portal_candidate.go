@@ -57,10 +57,6 @@ func (c candidateRecord) sameInputs(other candidateRecord) bool {
 	return c == other
 }
 
-func (c candidateRecord) release() portalgen.ReleaseInputs {
-	return portalgen.ReleaseInputs{GenerationKey: c.GenerationKey, ExportContentSHA256: c.ExportContentSHA256}
-}
-
 func candidateRecordPath(candidate string) string { return candidate + ".json" }
 
 func writeCandidateRecord(candidate string, record candidateRecord) error {
@@ -152,4 +148,11 @@ func cleanRefreshCandidates(ctx context.Context, root, keep string) error {
 		}
 	}
 	return nil
+}
+
+// release names the inputs on the release entry.
+func (c candidateRecord) release(servingKey string) portalgen.ReleaseInputs {
+	return portalgen.ReleaseInputs{
+		GenerationKey: c.GenerationKey, ExportContentSHA256: c.ExportContentSHA256, ServingKey: servingKey,
+	}
 }
