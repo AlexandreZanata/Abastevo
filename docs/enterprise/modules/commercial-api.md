@@ -28,7 +28,7 @@ Sell managed, versioned, reliable programmatic access to organized Brazilian fue
 | Response field / endpoint | Underlying source | Rights status | MVP policy |
 |---|---|---|---|
 | `station_id` | Internal canonical UUID | Owned | **Include** |
-| `cnpj_normalized`, `display_name`, `legal_name`, `municipality_code`, `state` | `S-ESP-01` (ANP registry) | `EDR-394` (accepted risk) | **Include** with `Fonte: ANP` |
+| `cnpj_normalized`, `display_name`, `legal_name`, `municipality_code`, `state` | `S-ESP-01` (ANP registry) | `EDR-394` (accepted risk) | **Include** with `Fonte: ANP`; names lose any CPF ([B-BR-017](../../backend/domain-model.md)) |
 | `address` (where `address_source` is ANP) | `S-ESP-01` | `EDR-394` | **Include** |
 | `address` (where `address_source` is RFB/OpenCNPJ or CNEFE) | RFB / CNEFE | Pending field audit | **Label `address_source`; verify terms before GA** |
 | `coordinates` (`location_quality = reviewed`) | ANP API / CNEFE / OSM | Mixed | **Expose `source_class` provenance; omit OSM-only points until ODbL offer verified** |

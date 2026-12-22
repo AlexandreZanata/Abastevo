@@ -279,3 +279,28 @@ func TestDataQueriesAnswerTheSeededValues(t *testing.T) {
 		a.ok("/v1/data/stations/" + sol + "/prices")
 	})
 }
+
+// Official names of one-person companies often end with the owner's CPF,
+// which no public surface shows (B-BR-017).
+func TestDataAnswersNeverCarryAPersonalCPF(t *testing.T) {
+	a := newDataAPI(t, domain.PlanScale)
+	id := a.station(1, "MARIA EXEMPLO 00000000191", "3550308", "SP", a.now)
+	a.exec(`UPDATE directory_stations SET legal_name = 'MARIA EXEMPLO 000.000.001-91' WHERE id = $1`, id)
+	a.exec(`INSERT INTO directory_identifiers (id, station_id, kind, normalized_value) VALUES ($1, $2, 'CNPJ', '11222333000181')`, uid("cnpj", 1), id)
+	a.locate(id, -23.55, -46.63, "reviewed")
+	only := a.station(2, "00000000191", "3550308", "SP", a.now)
+	a.price(a.week(1, firstWeek, "published", true, nil), id, "ETHANOL", "L", 4000, firstWeek)
+
+	want := map[string]any{"display_name": "MARIA EXEMPLO", "legal_name": "MARIA EXEMPLO"}
+	has(t, "by id", a.ok("/v1/data/stations/" + id)["station"].(map[string]any), want)
+	has(t, "by CNPJ", a.ok("/v1/data/stations/by-cnpj/11222333000181")["station"].(map[string]any), want)
+	has(t, "search", rows(a.ok("/v1/data/stations?q=maria"))[0], want)
+	has(t, "nearby", rows(a.ok("/v1/data/stations/nearby?lat=-23.55&lon=-46.63"))[0], want)
+	for _, row := range rows(a.ok("/v1/data/stations/changes")) {
+		if row["station_id"] == id {
+			has(t, "changes", row, want)
+		}
+	}
+	has(t, "ranking", rows(a.ok("/v1/data/benchmarks/ranking?fuel_product=ETHANOL"))[0], map[string]any{"display_name": "MARIA EXEMPLO"})
+	has(t, "nothing left", a.ok("/v1/data/stations/" + only)["station"].(map[string]any), map[string]any{"display_name": "Posto", "legal_name": nil})
+}

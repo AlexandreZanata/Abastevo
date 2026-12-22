@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -341,8 +342,7 @@ func scanStation(row pgx.Row, includeCreated bool, extra ...any) (Station, error
 	}
 	st.ID = id.String()
 	st.Attribution = domain.ANPAttribution
-	if legal.Valid {
-		v := legal.String
+	if v := strings.TrimSpace(kernel.PublicStationLegalName(legal.String)); v != "" {
 		st.LegalName = &v
 	}
 	if addrSrc.Valid {
@@ -361,6 +361,8 @@ func scanStation(row pgx.Row, includeCreated bool, extra ...any) (Station, error
 		v := cnpj.String
 		st.CNPJ = &v
 	}
+	// Official names of one-person companies often carry a CPF (B-BR-017).
+	st.DisplayName = kernel.PublicStationName(st.DisplayName, cnpj.String)
 	if revID.Valid {
 		v := revID.String
 		st.CurrentRevision = &v
@@ -948,6 +950,7 @@ func (r *DataReader) Ranking(ctx context.Context, fuel, state, municipality stri
 			return nil, ErrUnavailable
 		}
 		it.StationID = sid.String()
+		it.DisplayName = kernel.PublicStationName(it.DisplayName, "")
 		it.Currency = "BRL"
 		it.CollectedOn = col.Time.Format("2006-01-02")
 		if muni.Valid {
