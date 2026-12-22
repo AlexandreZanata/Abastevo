@@ -279,10 +279,26 @@ export function parseReceipts(raw: unknown) {
   check(new Set(attachments.map(a => a.id)).size === attachments.length);
   return attachments;
 }
+// The other costs with the same receipt (B-BR-EMP-843). An older server says nothing.
+export type ReceiptMatch = { kind: 'FUELING' | 'EXPENSE'; id: string; day: string; review: keyof typeof REVIEW; paid: string; same: boolean };
+const COST = { FUELING: 'Abastecimento', EXPENSE: 'Despesa' };
+export function parseMatches(raw: unknown, self: string): ReceiptMatch[] {
+  if (raw === undefined) return [];
+  check(Array.isArray(raw) && raw.length > 0 && raw.length <= 20);
+  const matches = raw.map(value => {
+    const m = record(value);
+    check(known(COST, m.kind) && isUuid(m.cost_id) && m.cost_id !== self && (m.reporting_day === '' || day(m.reporting_day)) &&
+      known(REVIEW, m.state) && typeof m.paid_centavos === 'string' && /^(0|[1-9]\d{0,18})$/.test(m.paid_centavos) && typeof m.same_document === 'boolean');
+    return { kind: m.kind, id: m.cost_id, day: m.reporting_day as string, review: m.state, paid: m.paid_centavos, same: m.same_document };
+  });
+  check(new Set(matches.map(m => m.id)).size === matches.length);
+  return matches;
+}
+export type OpenCost = (kind: ReceiptMatch['kind'], id: string) => void;
 // Enough to read a receipt, and bounded for the memory of a phone.
 const LARGEST_SIDE = 3000;
 const recordOf = (detail: WithReceipts | null): string => detail ? [detail.id, ...detail.attachments.map(a => a.id)].join(':') : '';
-type WithReceipts = RecordRef & { attachments: ReturnType<typeof parseReceipts> };
+type WithReceipts = RecordRef & { attachments: ReturnType<typeof parseReceipts>; matches?: ReceiptMatch[] };
 
 export abstract class ReceiptQueue<Item extends RecordRef, Detail extends WithReceipts> extends ReviewQueue<Item, Detail> {
   private readonly documents: CheckPanelApi;
@@ -382,6 +398,8 @@ export function reviewElements(doc: Document, prefix: string) {
   frame.append(picture); viewer.append(viewerTitle, viewerNote, frame, viewerActions);
   // Trips have no receipts.
   doc.getElementById(prefix + '-content-help')?.after(viewer);
+  const same = node('section', ''), sameTitle = node('h4', 'Mesmo comprovante em outro lançamento'), sameHelp = node('p', 'Confira se a compra não foi registrada duas vezes. O aviso não impede a decisão.'), sameList = node('ul', '');
+  same.id = prefix + '-receipt-matches'; same.hidden = true; same.setAttribute('aria-labelledby', sameTitle.id = same.id + '-title'); sameHelp.className = 'field-help'; sameList.className = 'record-list'; sameList.setAttribute('aria-labelledby', sameTitle.id); same.append(sameTitle, sameHelp, sameList); viewer.after(same);
   let viewed: { id: string; record: string } | null = null;
   function clearReceipt(): void {
     viewed = null; viewer.hidden = true; picture.width = picture.height = 0; viewerNote.textContent = '';
@@ -393,7 +411,23 @@ export function reviewElements(doc: Document, prefix: string) {
     const full = viewer.classList.toggle('is-full');
     enlarge.textContent = full ? 'Ajustar à largura' : 'Ampliar'; enlarge.setAttribute('aria-pressed', String(full));
   });
-  function attachments<I extends RecordRef, D extends WithReceipts>(controller: ReceiptQueue<I, D>, browser: Window) {
+  function matched<I extends RecordRef, D extends WithReceipts>(controller: ReceiptQueue<I, D>, open?: OpenCost): void {
+    const matches = controller.state.detail?.matches ?? [], permissions = controller.state.authority?.permissions;
+    same.hidden = matches.length === 0;
+    sameList.replaceChildren(...matches.map(m => {
+      const li = node('li', [COST[m.kind], m.day.split('-').reverse().join('/') || 'Data contábil pendente', money(m.paid), m.kind === 'FUELING' ? REVIEW[m.review].replace(/^(Aprovad|Devolvid)a/, '$1o') : REVIEW[m.review],
+        m.same ? 'Mesmo arquivo ligado aos dois' : 'Arquivo idêntico enviado de novo'].join(' · '));
+      if (open && permissions?.includes(m.kind === 'FUELING' ? 'fuel.fueling.review' : 'exp.expense.review')) {
+        const button = node('button', m.kind === 'FUELING' ? 'Abrir abastecimento' : 'Abrir despesa'), action = node('p', '');
+        button.type = 'button'; button.className = 'button-quiet'; button.disabled = controller.locked;
+        button.addEventListener('click', () => { open(m.kind, m.id); });
+        action.append(button); li.append(action);
+      }
+      return li;
+    }));
+  }
+  function attachments<I extends RecordRef, D extends WithReceipts>(controller: ReceiptQueue<I, D>, browser: Window, open?: OpenCost) {
+    matched(controller, open);
     el('attachments').replaceChildren(); el('content-help').textContent = '';
     const receipts = controller.state.detail?.attachments, record = recordOf(controller.state.detail);
     if (viewed && (viewed.record !== record || !controller.canDownload(viewed.id))) clearReceipt();

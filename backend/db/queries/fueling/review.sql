@@ -105,3 +105,10 @@ INSERT INTO org_fueling_review_entries(
     sqlc.arg('state')::text,sqlc.arg('reason')::text,sqlc.arg('member')::text::uuid,sqlc.arg('operation_id')::text::uuid,
     sqlc.arg('warning_notes')::jsonb,sqlc.narg('fuel_entered_tank')::boolean
 );
+
+-- name: FuelingReceiptMatches :many
+-- The caller bounds the page and learns whether more costs exist.
+SELECT m.kind::text AS kind,m.cost_id::text AS cost_id,COALESCE(m.reporting_day::text,'')::text AS reporting_day,m.state::text AS state,
+ m.paid_centavos::bigint AS paid_centavos,m.same_document::boolean AS same_document
+FROM org_receipt_matches(sqlc.arg(org_id)::text::uuid,'FUELING',sqlc.arg(fueling_id)::text::uuid) m
+ORDER BY m.reporting_day DESC NULLS FIRST,m.kind,m.cost_id LIMIT sqlc.arg(row_limit)::int;

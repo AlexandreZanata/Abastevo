@@ -114,6 +114,9 @@ type ReviewView struct {
 	ReviewItem
 	History     []ReviewEntry      `json:"history"`
 	Attachments []ReviewAttachment `json:"attachments"`
+	// ReceiptMatches is present for a reviewer while another cost carries the
+	// same receipt.
+	ReceiptMatches []reviewapp.ReceiptMatch `json:"receipt_matches,omitempty"`
 }
 
 type ReviewInput struct {

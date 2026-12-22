@@ -11,6 +11,56 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const fuelingReceiptMatches = `-- name: FuelingReceiptMatches :many
+SELECT m.kind::text AS kind,m.cost_id::text AS cost_id,COALESCE(m.reporting_day::text,'')::text AS reporting_day,m.state::text AS state,
+ m.paid_centavos::bigint AS paid_centavos,m.same_document::boolean AS same_document
+FROM org_receipt_matches($1::text::uuid,'FUELING',$2::text::uuid) m
+ORDER BY m.reporting_day DESC NULLS FIRST,m.kind,m.cost_id LIMIT $3::int
+`
+
+type FuelingReceiptMatchesParams struct {
+	OrgID     string `json:"org_id"`
+	FuelingID string `json:"fueling_id"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+type FuelingReceiptMatchesRow struct {
+	Kind         string `json:"kind"`
+	CostID       string `json:"cost_id"`
+	ReportingDay string `json:"reporting_day"`
+	State        string `json:"state"`
+	PaidCentavos int64  `json:"paid_centavos"`
+	SameDocument bool   `json:"same_document"`
+}
+
+// The caller bounds the page and learns whether more costs exist.
+func (q *Queries) FuelingReceiptMatches(ctx context.Context, arg FuelingReceiptMatchesParams) ([]FuelingReceiptMatchesRow, error) {
+	rows, err := q.db.Query(ctx, fuelingReceiptMatches, arg.OrgID, arg.FuelingID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FuelingReceiptMatchesRow
+	for rows.Next() {
+		var i FuelingReceiptMatchesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.CostID,
+			&i.ReportingDay,
+			&i.State,
+			&i.PaidCentavos,
+			&i.SameDocument,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const fuelingReviewAttachments = `-- name: FuelingReviewAttachments :many
 SELECT l.document_id::text AS document_id,d.storage_state
 FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)

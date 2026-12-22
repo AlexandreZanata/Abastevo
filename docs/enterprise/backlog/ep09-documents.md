@@ -42,15 +42,15 @@ The [document specification](../modules/documents.md) now records the recovered 
 - **Risks and assumptions:** Use the owning expense workflow for recognition and the canonical document rules for detailed fields.
 - **Done when:** Exact arithmetic, race and rollback vectors pass on real PostGIS.
 
-### EMP-DOC-008 — Duplicate detection by access key and content hash
+### EMP-DOC-008 — Duplicate detection by access key
 - **Meta:** module DOC · phase F3 · cut - · priority P1 · type DB · size S · state TODO
-- **Objective:** Identify same-organization document duplicates without merging records automatically.
+- **Objective:** Identify same-organization documents with the same access key without merging records automatically. Matching by file content is delivered (B-BR-EMP-843).
 - **Rules and use cases:** BR-TEN-006, BR-TRUTH-002, BR-PRIV-008, BR-OFFL-004, REQ-10.4
 - **Depends on:** EMP-DOC-002
 - **Read first:** document requirements §10, [domain model](../domain-model.md) §5, [privacy and security](../privacy-security.md) §4
-- **Scope:** in: scoped key and digest matching for review · out: fiscal verification, cross-organization lookup and automatic merges
-- **Areas:** existing: document metadata and digest verification · proposed: scoped duplicate checks
-- **Steps:** Exercise matching key, matching bytes and changed-content retry cases with synthetic data. Keep duplicate evidence scoped.
+- **Scope:** in: scoped key matching for review · out: fiscal verification, cross-organization lookup and automatic merges
+- **Areas:** existing: receipt matches in the review of a cost · proposed: a stored access key and its match
+- **Steps:** Exercise matching key and changed-content retry cases with synthetic data. Keep duplicate evidence scoped.
 - **Deliverable:** A scoped duplicate signal distinct from upload replay.
 - **Acceptance:** A matching document can be presented for authorized review. An operation retry retains its original result.
 - **Negative cases:** Cross-organization existence hint, hash treated as authenticity, a legitimate multi-link receipt automatically removed, or inconsistent concurrent matching.

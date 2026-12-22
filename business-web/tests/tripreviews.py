@@ -30,6 +30,7 @@ class Reviews(Synthetic):
     def __init__(self):
         super().__init__(["trip.trip.review", "fuel.fueling.review", "doc.document.view_content", "meter.reading.correct",
                           "fleet.asset.read", "idn.employee.read"])
+        self.matches = []
         self.companies = [{"id": ORG, "membership_id": MEMBER, "name": "Transportes Exemplo"},
                           {"id": SECOND, "membership_id": uid(94), "name": "Entregas Modelo"}]
         self.trip = dict(trip_id=TRIP, asset_id=VEHICLE, driver_employee_id=DRIVER, reporting_day="2026-11-16",
@@ -90,7 +91,8 @@ class Reviews(Synthetic):
         if tail == f"fuelings/{FUEL}/review/read":
             return 200, dict(**self.fuel, history=self.fuel_history, warnings=["ARITHMETIC_MISMATCH"],
                              voidable=self.fuel["state"] == "APPROVED",
-                             suspected_duplicate=any(not pair["decided"] for pair in self.similar), duplicates=self.similar, attachments=[dict(document_id=STORED, storage_state="STORED")])
+                             suspected_duplicate=any(not pair["decided"] for pair in self.similar), duplicates=self.similar, attachments=[dict(document_id=STORED, storage_state="STORED")],
+                             **(dict(receipt_matches=self.matches) if self.matches else {}))
         if not tail.endswith(("/review/decide", "/review/keep-both", "/void")):
             return super().answer(path, body, csrf)
         if body["operation_id"] in self.operations:
@@ -222,6 +224,18 @@ def exercise(browser, origin, screenshots):
         page.get_by_role("button", name="Baixar comprovante 1").click()
     assert download.value.suggested_filename == "comprovante-1.jpg"
     assert Path(download.value.path()).read_bytes() == b"\xff\xd8\xff\xd9"
+    # B-BR-EMP-843: the same receipt on another cost is a signal, and only a cost this member reviews can be opened.
+    same = page.locator("#fuels-receipt-matches")
+    expect(same).to_be_hidden()
+    api.matches = [dict(kind="EXPENSE", cost_id=uid(97), reporting_day="2026-11-17", state="IN_REVIEW", paid_centavos="97350", same_document=False),
+                   dict(kind="FUELING", cost_id=uid(96), reporting_day="", state="APPROVED", paid_centavos="97350", same_document=True)]
+    page.locator("#fuels-reload").click()
+    expect(same).to_contain_text("Despesa · 17/11/2026 · R$ 973,50 · Em análise · Arquivo idêntico enviado de novo")
+    expect(same).to_contain_text("Abastecimento · Data contábil pendente · R$ 973,50 · Aprovado · Mesmo arquivo ligado aos dois")
+    expect(same.get_by_role("button")).to_have_text(["Abrir abastecimento"])
+    api.matches = []
+    page.locator("#fuels-reload").click()
+    expect(same).to_be_hidden()
     # B-BR-EMP-842: a file that is no picture says so, a picture is drawn, and both openings are audited.
     receipt, see = page.locator("#fuels-receipt"), page.locator("#fuels-attachments").get_by_role("button", name="Ver comprovante 1")
     expect(receipt).to_be_hidden()

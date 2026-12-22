@@ -1,6 +1,6 @@
 import { money } from './format.js';
 import { type Authority, isUuid, record, may } from './model.js';
-import { check, day, decided, instant, known, lowered, parseApprovals, parseReceipts, partialAck, pending, positive, ReceiptQueue, RESULT, REVIEW, type Review, STEP, validReason } from './reviewqueue.js';
+import { check, day, decided, instant, known, lowered, parseApprovals, parseMatches, parseReceipts, partialAck, pending, positive, ReceiptQueue, RESULT, REVIEW, type Review, STEP, validReason } from './reviewqueue.js';
 
 export const CATEGORIES = { FINE: 'Multa', INSURANCE: 'Seguro', LEASE: 'Locação', MAINTENANCE: 'Manutenção', OTHER: 'Outra despesa', PARKING: 'Estacionamento', TOLL: 'Pedágio' };
 // The states an expense can be listed by (B-BR-EMP-708).
@@ -67,7 +67,7 @@ export function parseExpense(raw: unknown, id: string) {
   const approvals = parseApprovals(v.approvals, item.review);
   check(!approvals || approvals.given.every(step => Number(step.approved) < Number(item.company) || !step.approved));
   check(v.linked_to_trip === undefined || typeof v.linked_to_trip === 'boolean');
-  return { ...item, approvals, linked: v.linked_to_trip === true, history, attachments: parseReceipts(v.attachments) };
+  return { ...item, approvals, linked: v.linked_to_trip === true, history, attachments: parseReceipts(v.attachments), matches: parseMatches(v.receipt_matches, item.id) };
 }
 type Item = ReturnType<typeof expenseRow>;
 type Expense = ReturnType<typeof parseExpense>;
@@ -95,7 +95,7 @@ export class ExpenseReviews extends ReceiptQueue<Item, Expense> {
   protected get audience() { return this.mine ? 'mine' as const : 'review' as const; }
   protected relevant({ review }: { review: Review }) { return this.mine ? review === 'RETURNED' : pending(review); }
   protected refresh(_item: Item, detail: Expense): Item {
-    const { attachments: _files, history: _steps, approvals: _given, ...item } = detail;
+    const { attachments: _files, matches: _same, history: _steps, approvals: _given, ...item } = detail;
     return item;
   }
   select(authority?: Authority) {

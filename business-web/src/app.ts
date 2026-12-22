@@ -185,8 +185,12 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const trips = api ? mountTripReviews(doc, browser, api, message => controller.reset(message), trip => { void ops?.showTrack(trip); }) : null;
   const running = api ? mountOpenTrips(doc, browser, api, message => controller.reset(message)) : null;
   const heldTrips = api ? mountHeldTrips(doc, browser, api, message => controller.reset(message)) : null;
-  const fuels = api ? mountFuelReviews(doc, browser, api, message => controller.reset(message)) : null;
-  const expenses = api ? mountExpenseReviewPanel(doc, browser, api, message => controller.reset(message)) : null;
+  const openCost = (kind: 'FUELING' | 'EXPENSE', id: string): void => {
+    visit(el(kind === 'FUELING' ? 'fuels-title' : 'expenses-title'));
+    if (kind === 'FUELING') void fuels?.open(id); else void expenses?.review(id);
+  };
+  const fuels = api ? mountFuelReviews(doc, browser, api, message => controller.reset(message), openCost) : null;
+  const expenses = api ? mountExpenseReviewPanel(doc, browser, api, message => controller.reset(message), openCost) : null;
   const heldCosts = api ? mountHeldCosts(doc, browser, api, message => controller.reset(message)) : null;
   const maintenance = api ? mountMaintenance(doc, browser, api, message => controller.reset(message)) : null;
   const structure = api ? mountStructure(doc, browser, api, message => controller.reset(message)) : null;
