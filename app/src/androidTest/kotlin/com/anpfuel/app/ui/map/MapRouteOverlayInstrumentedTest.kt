@@ -1,6 +1,8 @@
 package com.anpfuel.app.ui.map
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -14,16 +16,19 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.routing.NativeRoutePreview
+import com.anpfuel.domain.routing.RouteManeuver
 import com.anpfuel.domain.routing.RoutePoint
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -56,6 +61,8 @@ class MapRouteOverlayInstrumentedTest {
                             onCurrentOrigin = {}, onEdit = {}, onDownloads = {}, onStart = {}, onClose = {},
                             onInsetChanged = {}, onGuidanceViewport = { _, _ -> }, onCameraAction = {},
                             onVoiceMuted = {}, loadManeuvers = { emptyList() },
+                            // The toll line is what pushed the turns out of sight.
+                            tolls = { Box(Modifier.fillMaxWidth().height(48.dp)) },
                         )
                     }
                 }
@@ -103,5 +110,41 @@ class MapRouteOverlayInstrumentedTest {
             route.value = route.value.copy(tripPreview = true, stationSelected = false)
         }
         compose.onNodeWithTag("map-route-external").assertDoesNotExist()
+    }
+
+    private fun showTurns(count: Int, fontScale: Float) {
+        val origin = RoutePoint(-15.61, -56.11, "Origin")
+        val turns = List(count) { RouteManeuver("Turn %02d".format(it + 1), 100.0, "Street") }
+        route.value = route.value.copy(
+            origin = origin, preview = NativeRoutePreview(1800.0, 230, listOf(origin, station), turns, false),
+        )
+        render(dark = false, fontScale = fontScale) {}
+        compose.onNodeWithTag("map-route-maneuvers").performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    @Test fun openingTheTurnsShowsThemWithoutScrollingAndClosingKeepsThePreview() {
+        showTurns(count = 3, fontScale = 1f)
+        compose.onNodeWithText("Turn 01", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Turn 03", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("map-route-maneuvers-close").performClick()
+        compose.onNodeWithText("Turn 01", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("map-route-estimate").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun aLongRouteStartsAtItsFirstTurnAndReachesTheLast() {
+        showTurns(count = 30, fontScale = 2f)
+        compose.onNodeWithText("Turn 01", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("map-route-maneuvers-list").performScrollToNode(hasText("Turn 30", substring = true))
+        compose.onNodeWithText("Turn 30", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun aNewRouteClosesTheTurnsOfTheOldOne() {
+        showTurns(count = 3, fontScale = 1f)
+        compose.onNodeWithText("Turn 01", substring = true).assertIsDisplayed()
+        compose.runOnIdle {
+            route.value = route.value.copy(preview = route.value.preview?.copy(maneuvers = emptyList()))
+        }
+        compose.onNodeWithText("Turn 01", substring = true).assertDoesNotExist()
     }
 }
