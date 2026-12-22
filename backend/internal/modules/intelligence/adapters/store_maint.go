@@ -507,7 +507,7 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 			SELECT id::text,number,asset_id::text,kind,origin_kind,COALESCE(origin_id::text,''),description,state,
 			       requester_membership_id::text,COALESCE(reviewer_membership_id::text,''),selected_quote_cents,quote_valid_until,
 			       approved_cents,tolerance_percent,parts_cents,service_cents,discount_cents,paid_cents,arithmetic_mismatch,
-			       COALESCE(expense_id::text,''),hold_open,after_the_fact,revision,lines_json,reason,invoice_required,COALESCE(invoice_document_id::text,'')
+			       COALESCE(expense_id::text,''),hold_open,after_the_fact,revision,lines_json,reason,invoice_required,COALESCE(invoice_document_id::text,''),COALESCE(supplier_id::text,'')
 			FROM org_work_orders
 			WHERE org_id=$1::uuid AND ($2::bool=false OR requester_membership_id=$3::uuid) AND (NOT $4::boolean OR state IN ('REQUESTED','QUOTED'))
 			ORDER BY created_at DESC, id LIMIT 200`, org, mineOnly, member, forReview)
@@ -524,7 +524,7 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 			if err := rows.Scan(&w.ID, &w.Number, &w.AssetID, &w.Kind, &w.OriginKind, &w.OriginID, &w.Description, &w.State,
 				&w.RequesterID, &w.ReviewerID, &w.SelectedQuoteCents, &validUntil, &w.ApprovedCents, &w.TolerancePercent,
 				&w.PartsCents, &w.ServiceCents, &w.DiscountCents, &w.PaidCents, &w.ArithmeticMismatch, &w.ExpenseID,
-				&w.HoldOpen, &w.AfterTheFact, &w.Revision, &linesRaw, &w.Reason, &w.InvoiceRequired, &w.InvoiceDocumentID); err != nil {
+				&w.HoldOpen, &w.AfterTheFact, &w.Revision, &linesRaw, &w.Reason, &w.InvoiceRequired, &w.InvoiceDocumentID, &w.SupplierID); err != nil {
 				return nil, err
 			}
 			if validUntil.Valid {
@@ -534,7 +534,7 @@ func (s *Store) ListWorkOrders(ctx context.Context, scope kernel.OrgScope, actor
 				return nil, app.ErrUnavailable
 			}
 			if mineOnly {
-				w.InvoiceDocumentID = ""
+				w.InvoiceDocumentID, w.SupplierID = "", ""
 			}
 			if w.State == "QUOTED" {
 				quoted = append(quoted, w.ID)

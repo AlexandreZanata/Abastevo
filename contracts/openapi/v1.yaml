@@ -60228,6 +60228,9 @@ components:
         requester_membership_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         reviewer_membership_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         selector_membership_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+          description: Absent from the requester's own list.
         quote_required:
           type: boolean
           description: A valid selection for this revision is required before approval.

@@ -50,6 +50,7 @@ type MovementView struct {
 	PoolValueAfterCentavos    int64  `json:"pool_value_after_centavos"`
 	AssetID                   string `json:"asset_id,omitempty"`
 	CounterpartTankID         string `json:"counterpart_tank_id,omitempty"`
+	SupplierID                string `json:"supplier_id,omitempty"`
 	FuelingID                 string `json:"fueling_id,omitempty"`
 	ExpenseID                 string `json:"expense_id,omitempty"`
 	Reason                    string `json:"reason,omitempty"`
@@ -205,6 +206,7 @@ type WorkOrderView struct {
 	RequesterID        string               `json:"requester_membership_id"`
 	ReviewerID         string               `json:"reviewer_membership_id,omitempty"`
 	SelectorID         string               `json:"selector_membership_id,omitempty"`
+	SupplierID         string               `json:"supplier_id,omitempty"`
 	QuoteRequired      bool                 `json:"quote_required"`
 	Reason             string               `json:"reason,omitempty"`
 	InvoiceRequired    bool                 `json:"invoice_required"`

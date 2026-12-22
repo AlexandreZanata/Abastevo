@@ -157,6 +157,10 @@ func TestSuppliersThroughComposedCompanyHTTP(t *testing.T) {
 	call(owner, root+"/"+id+"/update", command(map[string]any{"revision": 2, "kinds": []string{"OTHER"}, "name": "X"}), 409, "CONFLICT")
 	call(owner, base+"/maintenance/work-orders/save", command(order), 422, "VALIDATION_FAILED")
 	call(owner, base+"/maintenance/work-orders/save", command(map[string]any{"action": "QUOTE", "work_order_id": work, "revision": 1, "selected_quote_cents": 1000}), 200, "")
+	orders := call(finance, base+"/maintenance/work-orders/review/list", map[string]any{}, 200, "")["work_orders"].([]any)
+	if len(orders) != 1 || orders[0].(map[string]any)["supplier_id"] != id {
+		t.Fatal("the order does not name its supplier", orders)
+	}
 	var kept string
 	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT supplier_id::text FROM org_work_orders WHERE id=$1`, work).Scan(&kept); err != nil || kept != id {
 		t.Fatal("the order lost its archived supplier", kept, err)
