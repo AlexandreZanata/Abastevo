@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -88,7 +87,9 @@ type ReimbursementEntry struct {
 	Method     string    `json:"method"`
 	Note       string    `json:"note"`
 	ReversedID string    `json:"reversed_entry_id,omitempty"`
-	RecordedAt string    `json:"recorded_at"`
+	// AdvanceID names the advance that this payment settled (B-BR-EMP-772).
+	AdvanceID  string `json:"advance_id,omitempty"`
+	RecordedAt string `json:"recorded_at"`
 }
 
 type ReimbursementView struct {
@@ -134,7 +135,7 @@ func (f ReimbursementFacts) Admit(in PaymentInput) (EntryKind, int64, error) {
 	}
 	if in.ReversedID == "" {
 		amounts, err := expense.NewAmounts(&in.Amount, &in.Amount)
-		if err != nil || amounts.CompanyCentavos() < 1 || amounts.CompanyCentavos() > f.Due-f.Paid || !methodKnown(in.Method) || !f.payable(in.PaidOn) {
+		if err != nil || amounts.CompanyCentavos() < 1 || amounts.CompanyCentavos() > f.Due-f.Paid || !methodKnown(in.Method) || !dayBetween(f.ReportingDay, in.PaidOn, f.Today) {
 			return "", 0, review.ErrInvalid
 		}
 		return Payment, amounts.CompanyCentavos(), nil
@@ -159,13 +160,6 @@ func (f ReimbursementFacts) Admit(in PaymentInput) (EntryKind, int64, error) {
 		return "", 0, ErrUnavailable
 	}
 	return Reversal, amounts.CompanyCentavos(), nil
-}
-
-// payable reports a real calendar day between the cost and today. Canonical
-// days of the supported years compare in text order.
-func (f ReimbursementFacts) payable(day string) bool {
-	t, err := time.Parse(time.DateOnly, day)
-	return err == nil && t.Format(time.DateOnly) == day && day >= f.ReportingDay && day <= f.Today
 }
 
 func methodKnown(m string) bool {

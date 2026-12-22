@@ -38,8 +38,8 @@ func reimbursementAction(kind app.EntryKind) string {
 
 func ReimbursementAuditDefinitions() []audit.Definition {
 	return []audit.Definition{
-		{Action: reimbursementAction(app.Payment), TargetType: reimbursementTarget},
-		{Action: reimbursementAction(app.Reversal), TargetType: reimbursementTarget},
+		{Action: reimbursementAction(app.Payment), TargetType: reimbursementTarget, Reasons: []string{advanceReason}},
+		{Action: reimbursementAction(app.Reversal), TargetType: reimbursementTarget, Reasons: []string{advanceReason}},
 	}
 }
 
@@ -60,7 +60,8 @@ type reimbursementNotices interface {
 }
 
 // ReimbursementStore reads what approved employee-paid expenses still owe and
-// appends the payments a person recorded. It never moves money.
+// appends the payments a person recorded, and keeps the advances that paid some
+// of them and what the company owes its suppliers. It never moves money.
 type ReimbursementStore struct {
 	Pool      *pgxpool.Pool
 	Authority ReimbursementAuthority
@@ -148,7 +149,7 @@ func readReimbursement(ctx context.Context, queries *q.Queries, org, account, id
 			return row, nil, app.ErrUnavailable
 		}
 		entries = append(entries, app.ReimbursementEntry{ID: e.ID, Kind: app.EntryKind(e.Kind), Amount: strconv.FormatInt(e.AmountCentavos, 10), PaidOn: e.PaidOn,
-			Method: e.Method, Note: e.Note, ReversedID: e.ReversedID, RecordedAt: orgtime.FormatInstant(e.RecordedAt.Time)})
+			Method: e.Method, Note: e.Note, ReversedID: e.ReversedID, AdvanceID: e.AdvanceID, RecordedAt: orgtime.FormatInstant(e.RecordedAt.Time)})
 	}
 	return row, entries, nil
 }
@@ -204,20 +205,11 @@ func (s ReimbursementStore) RecordReimbursement(ctx context.Context, scope kerne
 			if err != nil {
 				return err
 			}
-			kind, amount, err := app.ReimbursementFacts{Due: row.DueCentavos, Paid: row.PaidCentavos, Revision: row.Revision, ReportingDay: row.ReportingDay, Today: row.Today, Own: row.Own, Entries: entries}.Admit(input)
-			if err != nil {
+			if err := appendReimbursement(ctx, queries, org, member, operation, row, entries, input); err != nil {
 				return err
 			}
-			entry := q.InsertReimbursementEntryParams{OrgID: org, ExpenseID: id, EntrySequence: row.Revision, ID: operation, Kind: string(kind), AmountCentavos: amount,
-				PaidOn: input.PaidOn, Method: input.Method, Note: input.Note, ReversedID: input.ReversedID, Member: member}
-			if kind == app.Reversal {
-				// The store copies both from the reversed payment.
-				entry.PaidOn, entry.Method = row.Today, "OTHER"
-			}
-			if err := queries.InsertReimbursementEntry(ctx, entry); err != nil {
-				return err
-			}
-			return s.tell(ctx, tx, scope, operation, id, row.EmployeeMember, kind, row.Revision+1)
+			return s.tell(ctx, tx, scope, event.Event{ID: operation, Name: reimbursementNotice, TargetType: reimbursementTarget, TargetID: id, Revision: row.Revision + 1},
+				"reimbursement:"+operation, row.EmployeeMember, string(kind))
 		})
 		if err != nil {
 			return err
@@ -231,6 +223,22 @@ func (s ReimbursementStore) RecordReimbursement(ctx context.Context, scope kerne
 	return revision, replayed, nil
 }
 
+// appendReimbursement judges one payment or reversal by the locked state of its
+// cost and stores it.
+func appendReimbursement(ctx context.Context, queries *q.Queries, org, member, operation string, row q.ReadReimbursementRow, entries []app.ReimbursementEntry, input app.PaymentInput) error {
+	kind, amount, err := app.ReimbursementFacts{Due: row.DueCentavos, Paid: row.PaidCentavos, Revision: row.Revision, ReportingDay: row.ReportingDay, Today: row.Today, Own: row.Own, Entries: entries}.Admit(input)
+	if err != nil {
+		return err
+	}
+	entry := q.InsertReimbursementEntryParams{OrgID: org, ExpenseID: row.ExpenseID, EntrySequence: row.Revision, ID: operation, Kind: string(kind), AmountCentavos: amount,
+		PaidOn: input.PaidOn, Method: input.Method, Note: input.Note, ReversedID: input.ReversedID, Member: member}
+	if kind == app.Reversal {
+		// The store copies both from the reversed payment.
+		entry.PaidOn, entry.Method = row.Today, "OTHER"
+	}
+	return queries.InsertReimbursementEntry(ctx, entry)
+}
+
 // reimbursedByDelegate refuses to pay the person behind a delegation
 // (B-BR-EMP-725). It runs before the audit event, which names the delegation.
 func reimbursedByDelegate(ctx context.Context, tx pgx.Tx, queries *q.Queries, scope kernel.OrgScope, account, id string) error {
@@ -242,7 +250,13 @@ func reimbursedByDelegate(ctx context.Context, tx pgx.Tx, queries *q.Queries, sc
 	if err != nil {
 		return err
 	}
-	free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, id, row.EmployeeID)
+	return delegatedByOthers(ctx, tx, scope, id, row.EmployeeID)
+}
+
+// delegatedByOthers drops the delegations of whoever has a part in the record
+// and refuses the command when none is left.
+func delegatedByOthers(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, record string, people ...string) error {
+	free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, record, people...)
 	if err != nil {
 		return err
 	}
@@ -253,14 +267,13 @@ func reimbursedByDelegate(ctx context.Context, tx pgx.Tx, queries *q.Queries, sc
 }
 
 // tell asks for one notice to the employee. Without an active membership
-// nobody can read it and the payment stands.
-func (s ReimbursementStore) tell(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, operation, id, member string, kind app.EntryKind, revision int64) error {
+// nobody can read it and the entry stands. The kind is the name of the event.
+func (s ReimbursementStore) tell(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source event.Event, key, member, change string) error {
 	if member == "" {
 		return nil
 	}
-	source := event.Event{ID: operation, Name: reimbursementNotice, TargetType: reimbursementTarget, TargetID: id, Revision: revision}
-	if _, err := s.Notices.RequestTx(ctx, tx, scope, source, []notice.Request{{Key: "reimbursement:" + operation, Kind: reimbursementNotice, Template: reimbursementNotice,
-		Params: map[string]string{"change": string(kind)}, Recipients: []string{member}}}); err != nil {
+	if _, err := s.Notices.RequestTx(ctx, tx, scope, source, []notice.Request{{Key: key, Kind: source.Name, Template: source.Name,
+		Params: map[string]string{"change": change}, Recipients: []string{member}}}); err != nil {
 		return err
 	}
 	return s.Notices.Dispatch(ctx, scope, tx, source)

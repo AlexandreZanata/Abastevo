@@ -203,7 +203,8 @@ func (a Amounts) CompanyCentavos() int64 { return a.company }
 // categoryPattern reuses the repository's closed ASCII key profile.
 var categoryPattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
 
-// Category is a structurally valid code; the configured catalogue is EMP-EXP-003's.
+// Category is a structurally valid code of the fixed catalogue. The categories of
+// a company are apart from it (EDR-445).
 type Category struct {
 	redacted
 	code string

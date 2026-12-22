@@ -231,6 +231,26 @@ func TestTripRecordsThroughComposedCompanyHTTP(t *testing.T) {
 	if got := costs(colleague, fuels, "fueling_id", map[string]any{"history": true, "trip_id": trip}); !slices.Equal(got, []string{fueling}) {
 		t.Error("fuelings of the trip", got)
 	}
+	// B-BR-EMP-761: an amended fueling stays one cost of the trip, with the
+	// version in effect.
+	{
+		approver, path := person("OWNER", "ORG"), "/fuelings/"+fueling
+		for i, decision := range []string{"OPEN", "APPROVE"} {
+			call(approver, path+"/review/decide", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": i + 1, "decision": decision}, 200, "", "")
+		}
+		paid := func(want string) {
+			t.Helper()
+			items := call(colleague, fuels, map[string]any{"history": true, "trip_id": trip}, 200, "", "")["items"].([]any)
+			if len(items) != 1 || items[0].(map[string]any)["paid_centavos"] != want {
+				t.Error("fueling cost of the trip", items, want)
+			}
+		}
+		paid("29520")
+		change := call(colleague, path+"/amendments/propose", proposal(t, 3, "40000", "24600"), 200, "", "")["amendment_id"]
+		paid("29520")
+		call(approver, path+"/amendments/decide", verdict(t, "APPROVE", 3, change), 200, "", "")
+		paid("24600")
+	}
 	for _, other := range []string{open, onboardingID(t)} {
 		if a, b := costs(colleague, spends, "expense_id", map[string]any{"history": true, "trip_id": other}), costs(colleague, fuels, "fueling_id", map[string]any{"history": true, "trip_id": other}); len(a)+len(b) != 0 {
 			t.Error("costs of another trip", a, b)

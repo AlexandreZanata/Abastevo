@@ -7,8 +7,13 @@ const closure = 'org.lifecycle.closure_requested';
 const market = 'data.watch.changed';
 const findings = 'find.finding.raised';
 const reimbursed = 'exp.reimbursement.changed';
+const advanced = 'exp.advance.changed';
 const delegated = 'auth.delegation.changed';
-const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [delegated]: 'Substituições temporárias' };
+const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias' };
+const ADVANCE = {
+  GIVEN: 'A empresa registrou um adiantamento entregue a você.', SETTLEMENT: 'A empresa acertou uma despesa sua com um adiantamento.',
+  RETURN: 'A empresa registrou a devolução de um adiantamento seu.', REVERSAL: 'A empresa estornou um registro de um adiantamento seu.',
+};
 const localDay = (day: string) => day.split('-').reverse().join('/');
 
 // Render only registered local templates. Neither current producer issues
@@ -29,6 +34,9 @@ function notice(raw: unknown) {
     check(Object.keys(params).length === 1 && (params.change === 'PAYMENT' || params.change === 'REVERSAL'));
     text = params.change === 'PAYMENT' ? 'A empresa registrou um reembolso para você. Confira em Reembolsos.' :
       'A empresa estornou o registro de um reembolso seu. Confira em Reembolsos.';
+  } else if (v.kind === advanced) {
+    check(Object.keys(params).length === 1 && known(ADVANCE, params.change));
+    text = ADVANCE[params.change] + ' Confira em Adiantamentos.';
   } else if (v.kind === delegated) {
     check(Object.keys(params).length === 2 && (params.change === 'GIVEN' || params.change === 'ENDED') && known(PASSED, params.role));
     const role = PASSED[params.role].split(' — ')[0];

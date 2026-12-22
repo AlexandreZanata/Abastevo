@@ -51,6 +51,7 @@ import com.anpfuel.app.ui.auth.AuthUiState
 import com.anpfuel.app.ui.auth.AuthViewModel
 import com.anpfuel.app.ui.auth.ConfirmAccountDeletion
 import com.anpfuel.app.ui.auth.SecureAccountWindow
+import com.anpfuel.app.ui.auth.SignOutDialog
 import com.anpfuel.app.ui.auth.editingProfile
 import com.anpfuel.app.ui.auth.formStep
 import com.anpfuel.app.ui.components.AnpScaffold
@@ -245,6 +246,8 @@ internal fun SignedInAccountContent(
     googleEnabled: Boolean = BuildConfig.GOOGLE_SERVER_CLIENT_ID.isNotBlank(),
     onOpenDriverPhoto: (() -> Unit)? = null,
 ) {
+    val signOut by viewModel.signOutQuestion.collectAsStateWithLifecycle()
+    signOut?.let { SignOutDialog(it, viewModel::onSignOutSend, viewModel::onSignOutLeave, viewModel::onSignOutCancel) }
     Text(
         text = stringResource(R.string.profile_account_section),
         style = MaterialTheme.typography.titleSmall,

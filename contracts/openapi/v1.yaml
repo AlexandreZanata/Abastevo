@@ -17537,6 +17537,1045 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/budgets/lines/{line_id}/exceptions/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseBudgetLineExceptionList
+      summary: List the approvals that passed a budget line
+      description: >-
+        EMP-BUDG-004. Requires organization-wide budg.budget.manage. The last approval comes first, with the amount above the
+        limit at that moment. A later void or correction changes the consumption of the line, not this list.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: budg.budget.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: line_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseBudgetLineListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: The approvals that passed the line. The signed cursor is bound to this session, line and page size.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseBudgetExceptionListResponse'
+              example:
+                items:
+                - operation_id: 7b0e2a54-0000-4000-8000-000000002102
+                  record_kind: EXPENSE
+                  record_id: 7b0e2a54-0000-4000-8000-000000002103
+                  sequence: 3
+                  over_centavos: '15000'
+                  reason: Tyre burst on the road
+                  recorded_at: '2026-12-22T09:00:00Z'
+                next_cursor: ''
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/budgets/overrun/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseBudgetOverrunPolicyRead
+      summary: Read whether an approval may pass a budget line
+      description: >-
+        EMP-BUDG-004. Requires organization-wide budg.budget.manage. policy_revision 0 means that the company never set the rule, and
+        an approval above a line is refused. maximum_centavos is how far above its limit a line may stay, and 0 is no maximum.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: budg.budget.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseBudgetOverrunPolicyRead'
+            example: {}
+      responses:
+        '200':
+          description: The rule in force.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseBudgetOverrunPolicy'
+              example:
+                policy_revision: 1
+                allowed: true
+                maximum_centavos: '50000'
+                changed_at: '2026-12-22T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/budgets/overrun/save:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseBudgetOverrunPolicySave
+      summary: Change whether an approval may pass a budget line
+      description: >-
+        EMP-BUDG-004. Requires fresh company proof and organization-wide budg.budget.manage. The whole rule is sent. policy_revision is
+        the one the read showed. The next approval follows the new rule, and each version is kept. A maximum needs allowed.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: budg.budget.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseBudgetOverrunPolicySave'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002104
+              policy_revision: 0
+              allowed: true
+              maximum_centavos: '50000'
+      responses:
+        '200':
+          description: The revision of the rule.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseBudgetOverrunPolicySaved'
+              example:
+                policy_revision: 1
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceList
+      summary: List the money given to employees in advance
+      description: Requires organization-wide fin.payment.record. By default only the advances with an open amount. Set history to true to include the accounted and the cancelled ones.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseReviewListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Advances from the newest day to the oldest, with the open total and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvancePage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/mine/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnAdvanceList
+      summary: List my advances and their entries
+      description: Only the advances of the current member. Set history to true to include the accounted and the cancelled ones.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseReviewListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Own advances with their entries, the open total and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvancePage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/give:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceGive
+      summary: Record money given to an employee before the expenses
+      description: Requires fresh proof. Records money that was already given and moves none. An advance is never a cost. The day is today or before. The beneficiary receives 409 SELF_APPROVAL.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAdvanceGiving'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002201
+              employee_id: 7b0e2a54-0000-4000-8000-000000002200
+              amount_centavos: '50000'
+              given_on: '2026-12-10'
+              method: PIX
+              reason: Trip to Santos
+      responses:
+        '200':
+          description: The new advance, whose identifier is the operation, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvanceEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/{advance_id}/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceRead
+      summary: Read one advance, its entries and the costs it can settle
+      description: Requires organization-wide fin.payment.record. The costs are the approved ones that the company still owes to the same employee, oldest first.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: advance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Exact balance, every entry in order and at most 100 costs.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvanceView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/{advance_id}/settle:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceSettle
+      summary: Settle a cost of the employee with the advance
+      description: Requires fresh proof. Records one payment of the reimbursement and the use of the advance together. The amount is at most the open one and at most what the cost still owes. A cost of another employee returns 422. A stale revision of the advance or of the reimbursement returns 409 CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: advance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAdvanceSettlement'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002202
+              revision: 1
+              expense_id: 7b0e2a54-0000-4000-8000-000000002210
+              expense_revision: 1
+              amount_centavos: '3250'
+      responses:
+        '200':
+          description: Recorded entry with the new revision of the advance, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvanceEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/{advance_id}/return:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceReturn
+      summary: Record money that the employee gave back
+      description: Requires fresh proof. The amount is at most the open one and the day is between the day of the advance and today.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: advance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAdvanceReturn'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002203
+              revision: 2
+              amount_centavos: '28750'
+              returned_on: '2026-12-14'
+              method: CASH
+      responses:
+        '200':
+          description: Recorded entry with the new revision of the advance, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvanceEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/{advance_id}/reverse:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceReverse
+      summary: Reverse an entry recorded by mistake
+      description: Requires fresh proof and a reason. Each entry is reversed at most once and stays in the history. Reversing a settlement also reverses its payment of the reimbursement. The giving is reversed only while nothing is settled or returned, otherwise 409 CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: advance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAdvanceReversal'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002204
+              revision: 3
+              entry_id: 7b0e2a54-0000-4000-8000-000000002203
+              reason: Returned by another person
+      responses:
+        '200':
+          description: Recorded entry with the new revision of the advance, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvanceEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableList
+      summary: List what the company owes to suppliers
+      description: Requires organization-wide fin.payment.record. By default only the payables where something remains or too much was paid, by due day. Set history to true for every payable, newest first. The totals follow the supplier filter and never the page.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayableListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Payables with the open and the overdue totals and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayablePage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/expenses/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableExpenseList
+      summary: List the approved company-paid expenses without a payable
+      description: Requires organization-wide fin.payment.record. Newest day first. The supplier is the one that the fueling is linked to and is only a proposal. The payment method is what the driver declared.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayableExpenseListRequest'
+            example:
+              on_account: true
+              limit: 50
+      responses:
+        '200':
+          description: Expenses that can enter a payable and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableExpensePage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/create:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableCreate
+      summary: Record that approved expenses are owed to a supplier
+      description: Requires fresh proof. Moves no money and adds no cost. The amount is the sum of the expenses that the member saw. Another current sum or an expense of another payable returns 409 CONFLICT. An expense that is not approved, was paid by an employee or costs nothing returns 422.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayableRecord'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002301
+              supplier_id: 7b0e2a54-0000-4000-8000-000000002302
+              document_number: NF 4512
+              due_on: '2027-01-10'
+              expense_ids:
+              - 7b0e2a54-0000-4000-8000-000000002303
+              - 7b0e2a54-0000-4000-8000-000000002304
+              amount_centavos: '145240'
+      responses:
+        '200':
+          description: The new payable, whose identifier is the operation, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/{payable_id}/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableRead
+      summary: Read one payable with its expenses and its history
+      description: Requires organization-wide fin.payment.record. Each expense has the amount that it costs now.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: payable_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Exact balance, every expense and every entry in order.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/{payable_id}/pay:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayablePay
+      summary: Record a payment that was made to the supplier
+      description: Requires fresh proof. Records money that was already paid and moves none. The amount is at most what remains. The day goes from the oldest expense to today. A stale revision or a cancelled payable returns 409 CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: payable_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayablePayment'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002305
+              revision: 1
+              amount_centavos: '100000'
+              paid_on: '2027-01-09'
+              method: BANK_SLIP
+      responses:
+        '200':
+          description: The recorded payment or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/{payable_id}/reverse:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableReverse
+      summary: Reverse one recorded payment to the supplier
+      description: Requires fresh proof and a reason. A payment is reversed once and both entries stay in the history.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: payable_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayableReversal'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002306
+              revision: 2
+              entry_id: 7b0e2a54-0000-4000-8000-000000002305
+              reason: Typed twice
+      responses:
+        '200':
+          description: The reversal or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/{payable_id}/cancel:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableCancel
+      summary: Cancel a payable without a payment
+      description: Requires fresh proof and a reason. While a payment stands it returns 409 CONFLICT. The expenses can then enter another payable.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: payable_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayableCancellation'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002307
+              revision: 1
+              reason: Another workshop did the repair
+      responses:
+        '200':
+          description: The cancellation or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/reimbursements/list:
     post:
       tags:
@@ -17952,7 +18991,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseExpenseReviewDecide
       summary: Review a submitted direct expense
-      description: Requires fresh independent proof. Open the current submission before deciding it. Return and rejection require a reason. A closed period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. Where the company amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company.
+      description: Requires fresh independent proof. Open the current submission before deciding it. Return and rejection require a reason. A closed period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. While the company allows an exception, the details of BUDGET_EXCEEDED say who may send the approval again with budget_exception (B-BR-EMP-795). Where the company amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company. approved_company_centavos accepts part of the submitted share. An approval in full, or above the lowest amount already given, returns 409 CONFLICT.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -17993,6 +19032,404 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnterpriseExpenseReviewResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/split/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseExpenseSplitRead
+      summary: Read how an expense is divided
+      description: >-
+        EMP-EXP-006. For whoever reviews the expenses of the whole company. amount_centavos is the approved company amount and is absent while the
+        expense is not approved. sequence and split_version go back in the change. A version without in_effect changes no figure: it was replaced,
+        or the approval that it divided is no longer the last review entry. The names are the current ones, also of an archived place.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      responses:
+        '200':
+          description: The recorded place, the amount and every version, the oldest first.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseSplitView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/split/save:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseExpenseSplitSave
+      summary: Divide the approved amount of an expense
+      description: >-
+        EMP-EXP-006. Divides the approved company amount among 2 to 50 cost centres or 2 to 50 assets of the company. The parts add up to it exactly;
+        any other sum, an archived place or a repeated one returns 422. NONE without parts ends the split in effect. revision is the review sequence and
+        split_version the last version on screen, 0 for an expense never divided; if one moved on the answer is 409 CONFLICT. A locked month returns
+        409 PERIOD_LOCKED, a budget line of a place that would pass its limit 409 BUDGET_EXCEEDED, and who recorded the expense gets 409
+        SELF_APPROVAL. The expense still counts once in every total.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseSplitSave'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002201
+              revision: 3
+              split_version: 0
+              dimension: ASSET
+              parts:
+              - target_id: 7b0e2a54-0000-4000-8000-000000002211
+                amount_centavos: '50000'
+              - target_id: 7b0e2a54-0000-4000-8000-000000002212
+                amount_centavos: '50000'
+              reason: One policy for two trucks
+      responses:
+        '200':
+          description: The version that this operation stored.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseSplitSaved'
+              example:
+                split_version: 1
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expense-categories/list:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseExpenseCategoryList
+      summary: List the expense categories of the company
+      description: >-
+        EMP-EXP-003. The active categories by name, then the ones retired last, at most 200 in all. category is the fixed one that each belongs to; every
+        figure, budget line and file keeps using it. limit is how many may be active.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: org.settings.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      responses:
+        '200':
+          description: The last version of each category.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseCategories'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expense-categories/save:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseExpenseCategorySave
+      summary: Add, rename or retire an expense category of the company
+      description: >-
+        EMP-EXP-003. CREATE carries category and name, RENAME carries category_id, category_version and name, RETIRE carries category_id and
+        category_version. The identifier of a new category is the operation_id. An active category with the same name, compared without case and repeated
+        spaces, returns 422 with the field name. A version that moved on returns 409 CONFLICT, and a retired category is never changed again (422). A
+        company with 100 active ones gets 403 LIMIT_REACHED. No expense changes.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: org.settings.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseCategorySave'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002301
+              action: CREATE
+              category: OTHER
+              name: Lavagem
+      responses:
+        '200':
+          description: The version that this operation stored.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseCategorySaved'
+              example:
+                category_id: 7b0e2a54-0000-4000-8000-000000002301
+                category_version: 1
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/category/read:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseExpenseCategoryRead
+      summary: Read the company category of an expense
+      description: >-
+        EMP-EXP-003. For whoever reviews the expense. category is the fixed one that the expense has now and options the active company categories under it.
+        A choice keeps the name that the category had on that day. A choice without in_effect was replaced or removed, or the author sent the expense
+        again under another fixed category. sequence and choice_revision go back in the change.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      responses:
+        '200':
+          description: The choices, the oldest first, and what may be chosen.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseCategoryView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/category/set:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseExpenseCategorySet
+      summary: Set or remove the company category of an expense
+      description: >-
+        EMP-EXP-003. category_id is an active category of the company under the fixed one of the expense, with the category_version on screen, or NONE
+        without a version to remove the one in effect. revision is the review sequence and choice_revision the last choice on screen, 0 when nobody chose
+        yet; if one of the three moved on the answer is 409 CONFLICT. A locked month returns 409 PERIOD_LOCKED and who recorded the expense gets 409
+        SELF_APPROVAL. The fixed category, the amount and every figure stay as they are.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseCategorySet'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002302
+              revision: 2
+              choice_revision: 0
+              category_id: 7b0e2a54-0000-4000-8000-000000002301
+              category_version: 1
+      responses:
+        '200':
+          description: The choice that this operation stored.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseCategoryChosen'
+              example:
+                choice_revision: 1
+                replayed: false
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -18096,6 +19533,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
+              properties:
+                include_approved_amount:
+                  type: boolean
+                  default: false
+                  description: Include approved_company_centavos where the approval accepted less than the submitted share. Without it the answer keeps the fields that the installed apps know.
       responses:
         '200':
           description: Server-confirmed direct expense revision, review sequence and state.
@@ -18376,7 +19818,7 @@ paths:
       operationId: enterpriseFuelingReviewDecide
       summary: Record an authorized fueling review decision
       description: A new decision requires a writable financial period for the linked expense reporting day.
-        A locked period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. Authorized retries replay the original decision. Where the amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company.
+        A locked period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. While the company allows an exception, the details of BUDGET_EXCEEDED say who may send the approval again with budget_exception (B-BR-EMP-795). Authorized retries replay the original decision. Where the amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -18568,6 +20010,211 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/propose:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingAmendmentPropose
+      summary: Propose a correction of an approved fueling
+      description: >-
+        BR-AMD-001. The proposal keeps the quantity, the amount paid and the fill level that the fueling should have,
+        with a reason. The approved version stays in every total until another person approves the proposal. One
+        proposal is open at a time. The amount cannot change while a card statement line names the fueling. The
+        operation identifies the proposal. Revision is the review sequence of this fueling.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fuel.fueling.amend
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: fueling_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingAmendmentProposal'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002001
+              revision: 3
+              quantity: '108000'
+              paid_centavos: '90000'
+              fill: FULL
+              reason: The receipt shows 108 litres
+      responses:
+        '200':
+          description: The open proposal and the unchanged state of the fueling.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingAmendmentResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/decide:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingAmendmentDecide
+      summary: Approve or refuse a proposed correction
+      description: >-
+        BR-AMD-002. The approval appends the proposed values as the next approved version and needs a note for each
+        warning. A refusal needs a reason and changes nothing. Who proposed, the author and the responsible employee do
+        not decide. Where the amount needs more people, an approval that is not the last one answers PENDING with
+        approval_step. A larger amount above a configured budget line returns 409 BUDGET_EXCEEDED. While the company allows an
+        exception, its details say who may send the approval again with budget_exception (B-BR-EMP-795). Revision is the review
+        sequence of this fueling.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fuel.fueling.review
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: fueling_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingAmendmentDecision'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002001
+              revision: 3
+              amendment_id: 7b0e2a54-0000-4000-8000-000000002000
+              decision: APPROVE
+      responses:
+        '200':
+          description: The result of the proposal and the review sequence of the fueling.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingAmendmentResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/withdraw:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingAmendmentWithdraw
+      summary: Withdraw an own proposed correction
+      description: >-
+        Only who proposed withdraws an open proposal. The approved version stays. Revision is the review sequence of
+        this fueling.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fuel.fueling.amend
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: fueling_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingAmendmentWithdrawal'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002001
+              revision: 3
+              amendment_id: 7b0e2a54-0000-4000-8000-000000002000
+      responses:
+        '200':
+          description: The withdrawn proposal and the unchanged state of the fueling.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingAmendmentResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fuelings/{fueling_id}/place/link:
     post:
       tags:
@@ -18619,6 +20266,328 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnterpriseFuelingPlaceLinked'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fueling-imports/preview:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingHistoryPreview
+      summary: Preview past fuelings from a sheet
+      description: >-
+        EMP-IMPORT-004. Judges up to 500 lines that the company declares about fuelings from before it used
+        Abastevo, over the whole company, and stores nothing. Every problem is named by the line of the sheet. A line
+        with READING_IN_DOUBT enters without using its reading; every other code refuses the line. The body holds up
+        to 512 KiB. The file and its name are never sent, only the SHA-256 of what was read.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: import.batch.run
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingHistorySheet'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000004101
+              source: FILE
+              content_sha256: a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+              lines:
+              - line: 2
+                vehicle: AB-7
+                day: '2026-09-14'
+                time: '07:15'
+                product: DIESEL_S10
+                quantity_milli: '90000'
+                paid_centavos: '58410'
+                fill: FULL
+                reading: '18600.5'
+      responses:
+        '200':
+          description: What a confirmation would store and the proof to send with it.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingHistoryPreview'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fueling-imports/confirm:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingHistoryConfirm
+      summary: Import the previewed fuelings
+      description: >-
+        Stores the accepted lines together as declared history, under the operation_id as batch. The lines are judged
+        again: any outcome different from the preview, or an expired preview, is CONFLICT and stores nothing. The same
+        operation returns the stored batch. History is not a fueling record: it creates no expense, reading, review,
+        finding or notice. The body holds up to 512 KiB.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: import.batch.run
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingHistoryConfirm'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000004102
+              source: FILE
+              content_sha256: a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+              lines:
+              - line: 2
+                vehicle: AB-7
+                day: '2026-09-14'
+                time: '07:15'
+                product: DIESEL_S10
+                quantity_milli: '90000'
+                paid_centavos: '58410'
+                fill: FULL
+                reading: '18600.5'
+              preview_token: synthetic-preview-token
+      responses:
+        '200':
+          description: The stored batch.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingHistoryStored'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fueling-imports/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingHistoryList
+      summary: List the imported batches
+      description: >-
+        Newest first, undone ones included.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: import.batch.run
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingHistoryPageRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: One page of batches.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingHistoryList'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fueling-imports/{import_id}/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingHistoryRead
+      summary: Read one imported batch
+      description: >-
+        The batch and one page of its lines, in the order of the sheet.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: import.batch.run
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: import_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingHistoryPageRequest'
+            example:
+              limit: 25
+      responses:
+        '200':
+          description: The batch and its lines.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingHistoryView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fueling-imports/{import_id}/reverse:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingHistoryReverse
+      summary: Undo one imported batch
+      description: >-
+        Takes the whole batch out of every read, once, with a reason. The batch and its lines stay stored and the same
+        lines can be imported again. Nothing that came from elsewhere changes. A batch with a line in a closed month is
+        PERIOD_LOCKED and one already undone is CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: import.batch.run
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: import_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingHistoryReverse'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000004103
+              reason: Planilha de outra empresa
+      responses:
+        '200':
+          description: The batch, now undone.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingHistoryStored'
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -32281,7 +34250,9 @@ paths:
         asset_id it returns that vehicle and its 100 newest spans. The period selects spans
         by the reporting day of the closing fueling. A span without enough evidence has a
         reason and zero figures, and is never part of a total. Every call reads the current
-        reviews, corrections and readings.
+        reviews, corrections and readings. Imported history follows the same rules, is marked
+        as imported and has totals of its own. A span with imported and recorded fuelings has
+        no figure.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -50607,7 +52578,7 @@ components:
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
         revision: {type: integer, minimum: 1}
     EnterpriseError:
-      description: Registered organization failure with safe text and bounded field codes. A permission denial can identify only the registered missing key in details (field permission, code equal to the key); it contains no record metadata. Incomplete setup refuses operational commands with ORG_SETUP_INCOMPLETE (409); checklist details carry only source keys name, time_zone, active_unit, active_owner or terms with code REQUIRED.
+      description: Registered organization failure with safe text and bounded field codes. A permission denial can identify only the registered missing key in details (field permission, code equal to the key); it contains no record metadata. Incomplete setup refuses operational commands with ORG_SETUP_INCOMPLETE (409); checklist details carry only source keys name, time_zone, active_unit, active_owner or terms with code REQUIRED. BUDGET_EXCEEDED says in the field budget_exception who may approve above the budget (B-BR-EMP-795).
       example:
         error: {code: NOT_FOUND, message: Organization request unavailable or refused, trace_id: req-org-synthetic, details: []}
       allOf:
@@ -54786,6 +56757,33 @@ components:
                     format: date-time
                     description: Optional exact UTC instant; only a RESERVATION_CONFLICT window bound (field conflict_window,
                       code STARTS_AT or ENDS_AT), never a record, person or reason.
+                  budget:
+                    type: object
+                    additionalProperties: false
+                    required: [policy_revision, maximum_centavos, lines]
+                    description: >-
+                      Only a BUDGET_EXCEEDED of a person who may approve above the budget (field budget_exception, code AVAILABLE
+                      or ABOVE_MAXIMUM). OTHER_PERSON has no line and no amount.
+                    properties:
+                      policy_revision: {type: integer, format: int64, minimum: 1}
+                      maximum_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$', description: How far above its limit a line may stay. 0 is no maximum.}
+                      lines:
+                        type: array
+                        minItems: 1
+                        maxItems: 100
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [line_id, period_start, period_end, dimension, target_id, category, limit_centavos, over_centavos]
+                          properties:
+                            line_id: {type: string, format: uuid}
+                            period_start: {type: string, format: date}
+                            period_end: {type: string, format: date, description: Exclusive reporting day.}
+                            dimension: {type: string, enum: [ORGANIZATION, UNIT, COST_CENTRE, ASSET, EMPLOYEE]}
+                            target_id: {type: string, maxLength: 36, description: Empty for ORGANIZATION.}
+                            category: {type: string, enum: ['', FUEL, TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER], description: Empty for every category.}
+                            limit_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+                            over_centavos: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
     HealthStatus:
       description: Minimal liveness/readiness envelope.
       type: object
@@ -58940,6 +60938,12 @@ components:
         reason:
           type: string
           maxLength: 280
+        approved_company_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+          description: Only with APPROVE. The part of the submitted company share that the company accepts, up to all of it. Less than the share needs a reason. Without it the approval is in full (B-BR-EMP-750).
+        budget_exception:
+          $ref: '#/components/schemas/EnterpriseBudgetException'
     EnterpriseExpenseCorrection:
       type: object
       additionalProperties: false
@@ -59146,7 +61150,7 @@ components:
     EnterpriseBudgetLine:
       type: object
       additionalProperties: false
-      required: [line_id, period_start, period_end, dimension, limit_centavos, consumed_centavos, pending_centavos, held_centavos, available_centavos, over_committed]
+      required: [line_id, period_start, period_end, dimension, limit_centavos, consumed_centavos, pending_centavos, held_centavos, available_centavos, over_committed, exception_count]
       properties:
         line_id:
           $ref: '#/components/schemas/EnterpriseUUID'
@@ -59181,6 +61185,787 @@ components:
           type: string
           pattern: '^(0|-?[1-9][0-9]*)$'
         over_committed:
+          type: boolean
+        exception_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Approvals that passed this line as an exception.
+    EnterpriseBudgetException:
+      type: object
+      additionalProperties: false
+      required: [policy_revision, reason, lines]
+      description: >-
+        Only with an approval. It passes exactly these lines by exactly these amounts, under this revision of the rule. When
+        anything differs the approval answers BUDGET_EXCEEDED again, and when no line needs it, CONFLICT (B-BR-EMP-791, 794). The
+        person also holds budg.budget.manage over the whole company and has no other part in the record (B-BR-EMP-792).
+      properties:
+        policy_revision: {type: integer, format: int64, minimum: 1}
+        reason: {type: string, minLength: 1, maxLength: 280}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [line_id, over_centavos]
+            properties:
+              line_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              over_centavos: {type: string, pattern: '^[1-9][0-9]{0,18}$', description: The amount above the limit of the line with this approval.}
+    EnterpriseBudgetExceptionListResponse:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [operation_id, record_kind, record_id, sequence, over_centavos, reason, recorded_at]
+            properties:
+              operation_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              record_kind: {type: string, enum: [EXPENSE, FUELING]}
+              record_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              sequence: {type: integer, format: int64, minimum: 3, description: The review entry of the approval.}
+              over_centavos: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+              reason: {type: string, minLength: 1, maxLength: 280}
+              recorded_at: {type: string, format: date-time}
+        next_cursor: {type: string, maxLength: 2048}
+        data_mode: {type: string, enum: [SYNTHETIC, PILOT]}
+    EnterpriseBudgetOverrunPolicyRead:
+      type: object
+      additionalProperties: false
+      properties: {}
+    EnterpriseBudgetOverrunPolicy:
+      type: object
+      additionalProperties: false
+      required: [policy_revision, allowed, maximum_centavos]
+      properties:
+        policy_revision: {type: integer, format: int64, minimum: 0}
+        allowed: {type: boolean}
+        maximum_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+        changed_at: {type: string, format: date-time}
+    EnterpriseBudgetOverrunPolicySave:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, policy_revision, allowed, maximum_centavos]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        policy_revision: {type: integer, format: int64, minimum: 0}
+        allowed: {type: boolean}
+        maximum_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+    EnterpriseBudgetOverrunPolicySaved:
+      type: object
+      additionalProperties: false
+      required: [policy_revision, replayed]
+      properties:
+        policy_revision: {type: integer, format: int64, minimum: 1}
+        replayed: {type: boolean}
+    EnterpriseAdvanceItem:
+      type: object
+      additionalProperties: false
+      required: [advance_id, employee_id, employee_name, given_on, state, revision, given_centavos, settled_centavos, returned_centavos, open_centavos, employee_open_centavos]
+      properties:
+        advance_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_name:
+          type: string
+          maxLength: 200
+        given_on:
+          type: string
+          format: date
+        state:
+          type: string
+          enum: [PAID, PARTIALLY_ACCOUNTED, ACCOUNTED, CANCELLED]
+          description: Derived from the amounts. PAID has nothing settled or returned, ACCOUNTED has nothing open and CANCELLED had its giving reversed.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Number of recorded entries.
+        given_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        settled_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        returned_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+          description: Always given minus settled minus returned.
+        employee_open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Open amount of every advance of this employee.
+        entries:
+          type: array
+          description: Only in the own list of the employee.
+          items:
+            $ref: '#/components/schemas/EnterpriseAdvanceEntry'
+    EnterpriseAdvancePage:
+      type: object
+      additionalProperties: false
+      required: [items, open_records, open_centavos, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseAdvanceItem'
+        open_records:
+          type: integer
+          format: int64
+          minimum: 0
+        open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Exact open total over the whole list, not only this page.
+        next_cursor:
+          type: string
+          maxLength: 2048
+        data_mode:
+          type: string
+          enum: [SYNTHETIC, PILOT]
+    EnterpriseAdvanceEntry:
+      type: object
+      additionalProperties: false
+      required: [entry_id, kind, part, amount_centavos, happened_on, note, recorded_at]
+      properties:
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        kind:
+          type: string
+          enum: [GIVEN, SETTLEMENT, RETURN, REVERSAL]
+        part:
+          type: string
+          enum: [GIVEN, SETTLEMENT, RETURN]
+          description: The amount that the entry changes. A reversal changes the one of the entry it undoes.
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        happened_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, CASH, PAYROLL, OTHER]
+          description: Absent for a settlement and its reversal, because no money changed hands.
+        note:
+          type: string
+          maxLength: 280
+        reversed_entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+        reporting_day:
+          type: string
+          format: date
+        recorded_at:
+          type: string
+          format: date-time
+    EnterpriseAdvanceView:
+      type: object
+      additionalProperties: false
+      required: [advance_id, employee_id, employee_name, given_on, state, revision, given_centavos, settled_centavos, returned_centavos, open_centavos, employee_open_centavos, entries, costs, more_costs]
+      properties:
+        advance_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_name:
+          type: string
+          maxLength: 200
+        given_on:
+          type: string
+          format: date
+        state:
+          type: string
+          enum: [PAID, PARTIALLY_ACCOUNTED, ACCOUNTED, CANCELLED]
+          description: Derived from the amounts. PAID has nothing settled or returned, ACCOUNTED has nothing open and CANCELLED had its giving reversed.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Number of recorded entries.
+        given_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        settled_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        returned_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+          description: Always given minus settled minus returned.
+        employee_open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Open amount of every advance of this employee.
+        entries:
+          type: array
+          description: Every entry in the order it was recorded.
+          items:
+            $ref: '#/components/schemas/EnterpriseAdvanceEntry'
+        costs:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [expense_id, category, reporting_day, remaining_centavos, revision]
+            properties:
+              expense_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              category:
+                type: string
+                enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+              reporting_day:
+                type: string
+                format: date
+              remaining_centavos:
+                type: string
+                pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+              revision:
+                type: integer
+                format: int64
+                minimum: 1
+                description: Revision of the reimbursement, sent as expense_revision.
+        more_costs:
+          type: boolean
+          description: Whether other costs wait beyond the listed ones.
+    EnterpriseAdvanceGiving:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, employee_id, amount_centavos, given_on, method, reason]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        given_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, CASH, PAYROLL, OTHER]
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+    EnterpriseAdvanceSettlement:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, expense_id, expense_revision, amount_centavos]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the advance that the member saw.
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        expense_revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the reimbursement that the member saw.
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        note:
+          type: string
+          maxLength: 280
+    EnterpriseAdvanceReturn:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, amount_centavos, returned_on, method]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the advance that the member saw.
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        returned_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, CASH, PAYROLL, OTHER]
+        note:
+          type: string
+          maxLength: 280
+    EnterpriseAdvanceReversal:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, entry_id, reason]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the advance that the member saw.
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+    EnterpriseAdvanceEntryResult:
+      type: object
+      additionalProperties: false
+      required: [advance_id, entry_id, revision, replayed]
+      properties:
+        advance_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+        replayed:
+          type: boolean
+    EnterprisePayableItem:
+      type: object
+      additionalProperties: false
+      required: [payable_id, supplier_id, supplier_name, document_number, due_on, overdue, state, revision, expenses, owed_centavos, paid_centavos, remaining_centavos, supplier_open_centavos]
+      properties:
+        payable_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        supplier_name:
+          type: string
+          maxLength: 200
+        document_number:
+          type: string
+          maxLength: 60
+          description: Number of the invoice. Empty when none was given.
+        due_on:
+          type: string
+          pattern: '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$'
+          description: Due day. Empty when none was given.
+        overdue:
+          type: boolean
+          description: Something remains and the due day is before today in the zone of the company.
+        state:
+          type: string
+          enum: [OPEN, PARTIALLY_SETTLED, SETTLED, OVERPAID, CANCELLED]
+          description: Derived from the amounts. SETTLED has nothing left to pay, also when nothing is owed any more. OVERPAID has more paid than owed because an expense changed afterwards.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Number of recorded entries.
+        expenses:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100
+        owed_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Exact sum of what the expenses cost now. Zero when cancelled.
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Recorded payments minus their reversals.
+        remaining_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Owed minus paid, never below zero.
+        supplier_open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: What remains in every payable of this supplier.
+    EnterprisePayablePage:
+      type: object
+      additionalProperties: false
+      required: [items, open_records, open_centavos, overdue_records, overdue_centavos, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterprisePayableItem'
+        open_records:
+          type: integer
+          format: int64
+          minimum: 0
+        open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Exact total still to pay, not only this page.
+        overdue_records:
+          type: integer
+          format: int64
+          minimum: 0
+        overdue_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: The part of the open total whose due day passed.
+        next_cursor:
+          type: string
+          maxLength: 2048
+        data_mode:
+          type: string
+          enum: [SYNTHETIC, PILOT]
+    EnterprisePayableListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        cursor:
+          type: string
+          maxLength: 2048
+        history:
+          type: boolean
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+    EnterprisePayableExpenseListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        cursor:
+          type: string
+          maxLength: 2048
+        supplier_id:
+          allOf:
+          - $ref: '#/components/schemas/EnterpriseUUID'
+          description: Only the fuelings linked to this supplier.
+        on_account:
+          type: boolean
+          description: Only the fuelings declared as bought on the account of the supplier.
+    EnterprisePayableExpense:
+      type: object
+      additionalProperties: false
+      required: [expense_id, source, category, asset_id, reporting_day, amount_centavos]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        source:
+          type: string
+          enum: [DIRECT, FUELING]
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reporting_day:
+          type: string
+          format: date
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        payment_method:
+          type: string
+          enum: [CASH, PIX, DEBIT_CARD, CREDIT_CARD, FUEL_CARD, SUPPLIER_ACCOUNT, AGREEMENT_VOUCHER, INTERNAL_STOCK, OTHER]
+          description: Declared with the fueling. Absent in a direct expense.
+        supplier_id:
+          allOf:
+          - $ref: '#/components/schemas/EnterpriseUUID'
+          description: Supplier in use that the fueling is linked to. Only a proposal.
+        supplier_name:
+          type: string
+          maxLength: 200
+    EnterprisePayableExpensePage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterprisePayableExpense'
+        next_cursor:
+          type: string
+          maxLength: 2048
+        data_mode:
+          type: string
+          enum: [SYNTHETIC, PILOT]
+    EnterprisePayableLine:
+      type: object
+      additionalProperties: false
+      required: [expense_id, source, category, asset_id, reporting_day, amount_centavos]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        source:
+          type: string
+          enum: [DIRECT, FUELING]
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reporting_day:
+          type: string
+          format: date
+        amount_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+          description: What the expense costs now. Zero when it is no longer approved.
+        payment_method:
+          type: string
+          enum: [CASH, PIX, DEBIT_CARD, CREDIT_CARD, FUEL_CARD, SUPPLIER_ACCOUNT, AGREEMENT_VOUCHER, INTERNAL_STOCK, OTHER]
+          description: Declared with the fueling. Absent in a direct expense.
+        linked_supplier_name:
+          type: string
+          maxLength: 200
+          description: Supplier that the fueling is linked to, only while it is not the one of the payable.
+    EnterprisePayableEntry:
+      type: object
+      additionalProperties: false
+      required: [entry_id, kind, note, recorded_at]
+      properties:
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        kind:
+          type: string
+          enum: [RECORDED, PAYMENT, REVERSAL, CANCELLATION]
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+          description: Only in a payment and its reversal.
+        paid_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, BANK_SLIP, CARD, CASH, OTHER]
+        note:
+          type: string
+          maxLength: 280
+        reversed_entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        recorded_at:
+          type: string
+          format: date-time
+    EnterprisePayableView:
+      type: object
+      additionalProperties: false
+      required: [payable_id, supplier_id, supplier_name, document_number, due_on, overdue, state, revision, expenses, owed_centavos, paid_centavos, remaining_centavos, supplier_open_centavos, lines, entries]
+      properties:
+        payable_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        supplier_name:
+          type: string
+          maxLength: 200
+        document_number:
+          type: string
+          maxLength: 60
+          description: Number of the invoice. Empty when none was given.
+        due_on:
+          type: string
+          pattern: '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$'
+          description: Due day. Empty when none was given.
+        overdue:
+          type: boolean
+          description: Something remains and the due day is before today in the zone of the company.
+        state:
+          type: string
+          enum: [OPEN, PARTIALLY_SETTLED, SETTLED, OVERPAID, CANCELLED]
+          description: Derived from the amounts. SETTLED has nothing left to pay, also when nothing is owed any more. OVERPAID has more paid than owed because an expense changed afterwards.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Number of recorded entries.
+        expenses:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100
+        owed_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Exact sum of what the expenses cost now. Zero when cancelled.
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Recorded payments minus their reversals.
+        remaining_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Owed minus paid, never below zero.
+        supplier_open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: What remains in every payable of this supplier.
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterprisePayableLine'
+        entries:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/EnterprisePayableEntry'
+    EnterprisePayableRecord:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, supplier_id, expense_ids, amount_centavos]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        document_number:
+          type: string
+          maxLength: 60
+        due_on:
+          type: string
+          format: date
+        expense_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/EnterpriseUUID'
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+          description: Sum of the expenses that the member saw.
+    EnterprisePayablePayment:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, amount_centavos, paid_on, method]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the payable that the member saw.
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        paid_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, BANK_SLIP, CARD, CASH, OTHER]
+        note:
+          type: string
+          maxLength: 280
+    EnterprisePayableReversal:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, entry_id, reason]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the payable that the member saw.
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+    EnterprisePayableCancellation:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, reason]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the payable that the member saw.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+    EnterprisePayableEntryResult:
+      type: object
+      additionalProperties: false
+      required: [payable_id, entry_id, revision, replayed]
+      properties:
+        payable_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+        replayed:
           type: boolean
     EnterpriseReimbursementItem:
       type: object
@@ -59311,6 +62096,8 @@ components:
                 type: string
                 maxLength: 280
               reversed_entry_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              advance_id:
                 $ref: '#/components/schemas/EnterpriseUUID'
               recorded_at:
                 type: string
@@ -59461,6 +62248,10 @@ components:
         company_centavos:
           type: string
           pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        approved_company_centavos:
+          type: string
+          pattern: '^[1-9][0-9]{0,11}$'
+          description: Present only when the approval accepted less than company_centavos, which stays the submitted share. This amount alone is the cost (B-BR-EMP-751).
         sequence:
           type: integer
           format: int64
@@ -59502,6 +62293,10 @@ components:
         company_centavos:
           type: string
           pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        approved_company_centavos:
+          type: string
+          pattern: '^[1-9][0-9]{0,11}$'
+          description: Present only when the approval accepted less than company_centavos, which stays the submitted share. This amount alone is the cost. The author receives it only by asking with include_approved_amount (B-BR-EMP-754).
         sequence:
           type: integer
           format: int64
@@ -59543,6 +62338,10 @@ components:
               company_centavos:
                 type: string
                 pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+              approved_company_centavos:
+                type: string
+                pattern: '^[1-9][0-9]{0,11}$'
+                description: Only in an APPROVE entry that accepted less than the submitted share.
               sequence:
                 type: integer
                 format: int64
@@ -59622,6 +62421,186 @@ components:
       properties:
         policy_revision: {type: integer, format: int64, minimum: 1}
         replayed: {type: boolean}
+    EnterpriseExpensePlace:
+      type: object
+      additionalProperties: false
+      required: [id, name, code]
+      properties:
+        id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        name: {type: string}
+        code: {type: string, description: The code of a cost centre or the plate or fleet number of an asset. May be empty.}
+    EnterpriseExpenseSplitView:
+      type: object
+      additionalProperties: false
+      required: [expense_id, state, sequence, split_version, asset, versions]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        state: {type: string, enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]}
+        sequence: {type: integer, format: int64, minimum: 1}
+        split_version: {type: integer, format: int64, minimum: 0}
+        amount_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+        asset:
+          $ref: '#/components/schemas/EnterpriseExpensePlace'
+        cost_centre:
+          $ref: '#/components/schemas/EnterpriseExpensePlace'
+        versions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [split_version, dimension, amount_centavos, reason, recorded_at, in_effect, parts]
+            properties:
+              split_version: {type: integer, format: int64, minimum: 1}
+              dimension: {type: string, enum: [COST_CENTRE, ASSET, NONE]}
+              amount_centavos: {type: string, pattern: '^([1-9][0-9]{0,11}|1000000000000)$'}
+              reason: {type: string, minLength: 1, maxLength: 280}
+              recorded_at: {type: string, format: date-time}
+              in_effect: {type: boolean}
+              parts:
+                type: array
+                maxItems: 50
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [target_id, name, code, amount_centavos]
+                  properties:
+                    target_id:
+                      $ref: '#/components/schemas/EnterpriseUUID'
+                    name: {type: string}
+                    code: {type: string}
+                    amount_centavos: {type: string, pattern: '^([1-9][0-9]{0,11}|1000000000000)$'}
+    EnterpriseExpenseSplitSave:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, split_version, dimension, parts, reason]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1, description: Expected sequence of the current review record.}
+        split_version: {type: integer, format: int64, minimum: 0}
+        dimension: {type: string, enum: [COST_CENTRE, ASSET, NONE]}
+        parts:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [target_id, amount_centavos]
+            properties:
+              target_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              amount_centavos: {type: string, pattern: '^([1-9][0-9]{0,11}|1000000000000)$'}
+        reason: {type: string, minLength: 1, maxLength: 280}
+    EnterpriseExpenseSplitSaved:
+      type: object
+      additionalProperties: false
+      required: [split_version, replayed]
+      properties:
+        split_version: {type: integer, format: int64, minimum: 1}
+        replayed: {type: boolean}
+    EnterpriseExpenseCategories:
+      type: object
+      additionalProperties: false
+      required: [items, limit]
+      properties:
+        limit: {type: integer, minimum: 1}
+        items:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [category_id, category_version, category, name, state, changed_at]
+            properties:
+              category_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              category_version: {type: integer, format: int64, minimum: 1}
+              category: {type: string, enum: [FINE, INSURANCE, LEASE, MAINTENANCE, OTHER, PARKING, TOLL]}
+              name: {type: string, minLength: 1, maxLength: 60}
+              state: {type: string, enum: [ACTIVE, RETIRED]}
+              changed_at: {type: string, format: date-time}
+    EnterpriseExpenseCategorySave:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, action]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        action: {type: string, enum: [CREATE, RENAME, RETIRE]}
+        category_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        category_version: {type: integer, format: int64, minimum: 1}
+        category: {type: string, enum: [FINE, INSURANCE, LEASE, MAINTENANCE, OTHER, PARKING, TOLL]}
+        name: {type: string, minLength: 1, maxLength: 200, description: At most 60 characters after the spaces at the ends and the repeated ones are taken off.}
+    EnterpriseExpenseCategorySaved:
+      type: object
+      additionalProperties: false
+      required: [category_id, category_version, replayed]
+      properties:
+        category_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        category_version: {type: integer, format: int64, minimum: 1}
+        replayed: {type: boolean}
+    EnterpriseExpenseCategoryView:
+      type: object
+      additionalProperties: false
+      required: [expense_id, sequence, category, choice_revision, choices, options]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        sequence: {type: integer, format: int64, minimum: 1}
+        category: {type: string, enum: [FINE, INSURANCE, LEASE, MAINTENANCE, OTHER, PARKING, TOLL]}
+        choice_revision: {type: integer, format: int64, minimum: 0}
+        choices:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [choice_revision, category, recorded_at, in_effect]
+            properties:
+              choice_revision: {type: integer, format: int64, minimum: 1}
+              category: {type: string, enum: [FINE, INSURANCE, LEASE, MAINTENANCE, OTHER, PARKING, TOLL]}
+              category_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              category_version: {type: integer, format: int64, minimum: 1}
+              name: {type: string, minLength: 1, maxLength: 60}
+              recorded_at: {type: string, format: date-time}
+              in_effect: {type: boolean}
+        options:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [category_id, category_version, name]
+            properties:
+              category_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              category_version: {type: integer, format: int64, minimum: 1}
+              name: {type: string, minLength: 1, maxLength: 60}
+    EnterpriseExpenseCategorySet:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, choice_revision, category_id]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1, description: Expected sequence of the current review record.}
+        choice_revision: {type: integer, format: int64, minimum: 0}
+        category_id: {type: string, pattern: '^(NONE|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'}
+        category_version: {type: integer, format: int64, minimum: 1}
+    EnterpriseExpenseCategoryChosen:
+      type: object
+      additionalProperties: false
+      required: [choice_revision, replayed]
+      properties:
+        choice_revision: {type: integer, format: int64, minimum: 1}
+        replayed: {type: boolean}
     EnterpriseReviewApprovals:
       type: object
       additionalProperties: false
@@ -59640,6 +62619,7 @@ components:
             properties:
               recorded_at: {type: string, format: date-time}
               reason: {type: string, maxLength: 280}
+              approved_company_centavos: {type: string, pattern: '^[1-9][0-9]{0,11}$', description: The company amount that this person accepted of an expense. Absent for all of the submitted share and for a fueling.}
               warning_notes:
                 type: object
                 additionalProperties: {type: string, maxLength: 280}
@@ -59688,6 +62668,8 @@ components:
               maxLength: 280
         fuel_entered_tank:
           type: boolean
+        budget_exception:
+          $ref: '#/components/schemas/EnterpriseBudgetException'
           description: Required when rejecting the fueling.
     EnterpriseFuelingReviewListRequest:
       type: object
@@ -59754,7 +62736,10 @@ components:
           minimum: 1
         state:
           type: string
-          enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED, CANCELLED]
+          enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED, CANCELLED, VOIDED]
+        amendment_pending:
+          type: boolean
+          description: Present and true for an approved fueling whose proposed correction waits for a decision. It is part of the default queue.
     EnterpriseOwnFuelingReview:
       type: object
       additionalProperties: false
@@ -59801,6 +62786,113 @@ components:
         revision: {type: integer, format: int64, minimum: 1}
         reason: {type: string, minLength: 1, maxLength: 280}
         fuel_entered_tank: {type: boolean, description: Whether the volume still counts between two full tanks.}
+    EnterpriseFuelingAmendmentProposal:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, quantity, paid_centavos, fill, reason]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1}
+        quantity: {type: string, pattern: '^([1-9][0-9]{0,8}|1000000000)$', description: Exact thousandths of the unit of the product.}
+        paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+        fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+        reason: {type: string, minLength: 1, maxLength: 280}
+    EnterpriseFuelingAmendmentDecision:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, amendment_id, decision]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1}
+        amendment_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        decision: {type: string, enum: [APPROVE, REFUSE]}
+        reason: {type: string, maxLength: 280, description: Required for a refusal.}
+        warning_notes:
+          $ref: '#/components/schemas/EnterpriseFuelingAmendmentNotes'
+        budget_exception:
+          $ref: '#/components/schemas/EnterpriseBudgetException'
+    EnterpriseFuelingAmendmentWithdrawal:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, amendment_id]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1}
+        amendment_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+    EnterpriseFuelingAmendmentNotes:
+      type: object
+      additionalProperties: false
+      description: One note for each warning of the proposed values.
+      properties:
+        ARITHMETIC_MISMATCH: {type: string, maxLength: 280}
+        PRODUCT_NOT_ACCEPTED: {type: string, maxLength: 280}
+        OVER_CAPACITY: {type: string, maxLength: 280}
+        LATE_ENTRY: {type: string, maxLength: 280}
+        SIMILAR_FUELING: {type: string, maxLength: 280}
+    EnterpriseFuelingAmendmentResult:
+      type: object
+      additionalProperties: false
+      required: [amendment_id, amendment_state, sequence, state, replayed]
+      properties:
+        amendment_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        amendment_state: {type: string, enum: [PENDING, APPROVED, REFUSED, WITHDRAWN]}
+        sequence: {type: integer, format: int64, minimum: 1, description: The review sequence of the fueling after the command. Only an approval advances it.}
+        state: {type: string, enum: [APPROVED]}
+        approval_step: {type: integer, enum: [1, 2], description: Present when this approval was recorded and another person still has to approve.}
+        replayed: {type: boolean}
+    EnterpriseFuelingAmendment:
+      type: object
+      additionalProperties: false
+      required: [amendment_id, state, sequence, quantity, paid_centavos, fill, reason, recorded_at, mine, decision_reason, warnings, similar]
+      description: One proposed correction. Only an approved one changed the fueling. It names nobody.
+      properties:
+        amendment_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        state: {type: string, enum: [PENDING, APPROVED, REFUSED, WITHDRAWN]}
+        sequence: {type: integer, format: int64, minimum: 3, description: The review entry of the approved version that it corrects.}
+        quantity: {type: string, pattern: '^([1-9][0-9]{0,8}|1000000000)$'}
+        paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+        fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+        reason: {type: string, minLength: 1, maxLength: 280}
+        recorded_at: {type: string, format: date-time}
+        mine: {type: boolean, description: This member proposed it and may withdraw it while it is open.}
+        decision_reason: {type: string, maxLength: 280}
+        decided_at: {type: string, format: date-time}
+        warnings:
+          type: array
+          description: What the approver of an open proposal answers. Empty after the decision.
+          items: {type: string, enum: [ARITHMETIC_MISMATCH, PRODUCT_NOT_ACCEPTED, OVER_CAPACITY, LATE_ENTRY, SIMILAR_FUELING]}
+        similar:
+          type: array
+          maxItems: 20
+          description: Fuelings that look like the proposed values, while the proposal is open.
+          items:
+            $ref: '#/components/schemas/EnterpriseSimilarFueling'
+        approvals:
+          $ref: '#/components/schemas/EnterpriseReviewApprovals'
+    EnterpriseSimilarFueling:
+      type: object
+      additionalProperties: false
+      required: [fueling_id, revision, state, occurred_at, quantity, paid_centavos, decided, reason]
+      properties:
+        fueling_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1}
+        state: {type: string, enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED]}
+        occurred_at: {type: string, format: date-time}
+        quantity: {type: string, pattern: '^[1-9][0-9]{0,9}$'}
+        paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,12})$'}
+        decided: {type: boolean}
+        reason: {type: string, description: Empty until a reviewer keeps both.}
     EnterpriseFuelingPlaceLink:
       type: object
       additionalProperties: false
@@ -59814,6 +62906,176 @@ components:
           type: string
           pattern: '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$'
           description: A supplier in use of this organization, or empty to remove the link.
+    EnterpriseFuelingHistoryLine:
+      type: object
+      additionalProperties: false
+      required: [line, vehicle, day, product, quantity_milli, paid_centavos, fill]
+      properties:
+        line: {type: integer, minimum: 1, maximum: 1000000}
+        vehicle: {type: string, minLength: 1, maxLength: 64, description: 'Plate or fleet number. In a PILOT company, the fleet number.'}
+        day: {type: string, format: date, description: In the time zone of the company.}
+        time: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+        product: {type: string, minLength: 1, maxLength: 64, description: 'A fuel code sold in litres. Any other text is a problem of the line.'}
+        quantity_milli: {type: string, pattern: '^(0|[1-9][0-9]{0,18})$', description: Whole millilitres.}
+        paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,18})$', description: The total of the sheet. It is never calculated from a price.}
+        fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+        reading: {type: string, maxLength: 32, description: 'Kilometres or hours of the vehicle, with a decimal point.'}
+        supplier_name: {type: string, maxLength: 120}
+        note: {type: string, maxLength: 280}
+    EnterpriseFuelingHistorySheet:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, source, content_sha256, lines]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        source: {type: string, enum: [FILE, PASTED]}
+        content_sha256: {type: string, pattern: '^[a-f0-9]{64}$', description: SHA-256 of the file or of the pasted text.}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          description: In the order of the sheet, each line number once.
+          items: {$ref: '#/components/schemas/EnterpriseFuelingHistoryLine'}
+    EnterpriseFuelingHistoryConfirm:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, source, content_sha256, lines, preview_token]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        source: {type: string, enum: [FILE, PASTED]}
+        content_sha256: {type: string, pattern: '^[a-f0-9]{64}$', description: SHA-256 of the file or of the pasted text.}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          description: In the order of the sheet, each line number once.
+          items: {$ref: '#/components/schemas/EnterpriseFuelingHistoryLine'}
+        preview_token: {type: string, minLength: 1, maxLength: 1024, description: The proof of the preview of these same lines.}
+    EnterpriseFuelingHistoryPageRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        cursor:
+          type: string
+          maxLength: 2048
+    EnterpriseFuelingHistoryReverse:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, reason]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        reason: {type: string, minLength: 1, maxLength: 280}
+    EnterpriseFuelingHistoryCode:
+      type: string
+      enum: [VEHICLE_UNKNOWN, VEHICLE_AMBIGUOUS, VEHICLE_DRAFT, VEHICLE_IMPLEMENT, VEHICLE_NOT_IN_COMPANY, IN_THE_FUTURE, TOO_OLD, PERIOD_LOCKED, PRODUCT_UNKNOWN, PRODUCT_NOT_ACCEPTED, QUANTITY_INVALID, OVER_CAPACITY, PAID_INVALID, READING_INVALID, PERSONAL_NUMBER, REPEATED_LINE, ALREADY_IMPORTED, ALREADY_RECORDED, ALREADY_DISPENSED, READING_IN_DOUBT]
+    EnterpriseFuelingHistoryPreview:
+      type: object
+      additionalProperties: false
+      required: [preview, preview_token, data_mode]
+      properties:
+        preview:
+          type: object
+          additionalProperties: false
+          required: [accepted, refused, doubts, quantity_milli, paid_centavos, problems]
+          properties:
+            accepted: {type: integer, minimum: 0, maximum: 500}
+            refused: {type: integer, minimum: 0, maximum: 500}
+            doubts: {type: integer, minimum: 0, maximum: 500, description: Accepted lines whose reading is not used.}
+            quantity_milli: {type: string, pattern: '^[0-9]+$'}
+            paid_centavos: {type: string, pattern: '^[0-9]+$'}
+            problems:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [line, code]
+                properties:
+                  line: {type: integer, minimum: 1}
+                  code: {$ref: '#/components/schemas/EnterpriseFuelingHistoryCode'}
+                  other_line: {type: integer, minimum: 1, description: The earlier line that a repeated one is similar to.}
+        preview_token: {type: string, minLength: 1}
+        data_mode: {type: string, enum: [SYNTHETIC]}
+    EnterpriseFuelingHistoryBatch:
+      type: object
+      additionalProperties: false
+      required: [import_id, source, content_sha256, imported_at, imported_by, lines, vehicles, doubts, first_day, last_day, quantity_milli, paid_centavos]
+      properties:
+        import_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        source: {type: string, enum: [FILE, PASTED]}
+        content_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        imported_at: {type: string, format: date-time}
+        imported_by: {type: string, description: Who answers for the batch. Empty when the person has no profile.}
+        lines: {type: integer, minimum: 1, maximum: 500}
+        vehicles: {type: integer, minimum: 1}
+        doubts: {type: integer, minimum: 0}
+        first_day: {type: string, format: date}
+        last_day: {type: string, format: date}
+        quantity_milli: {type: string, pattern: '^[0-9]+$'}
+        paid_centavos: {type: string, pattern: '^[0-9]+$'}
+        undone:
+          type: object
+          additionalProperties: false
+          required: [reason, undone_at, undone_by]
+          properties:
+            reason: {type: string}
+            undone_at: {type: string, format: date-time}
+            undone_by: {type: string}
+    EnterpriseFuelingHistoryStored:
+      type: object
+      additionalProperties: false
+      required: [import, replayed, data_mode]
+      properties:
+        import: {$ref: '#/components/schemas/EnterpriseFuelingHistoryBatch'}
+        replayed: {type: boolean}
+        data_mode: {type: string, enum: [SYNTHETIC]}
+    EnterpriseFuelingHistoryList:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/EnterpriseFuelingHistoryBatch'}
+        next_cursor: {type: string}
+        data_mode: {type: string, enum: [SYNTHETIC]}
+    EnterpriseFuelingHistoryView:
+      type: object
+      additionalProperties: false
+      required: [import, lines, next_cursor, data_mode]
+      properties:
+        import: {$ref: '#/components/schemas/EnterpriseFuelingHistoryBatch'}
+        lines:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [line, asset_id, vehicle, identifier, day, product, quantity_milli, paid_centavos, fill, reading_in_doubt]
+            properties:
+              line: {type: integer, minimum: 1}
+              asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+              vehicle: {type: string}
+              identifier: {type: string}
+              day: {type: string, format: date}
+              time: {type: string}
+              product: {type: string}
+              quantity_milli: {type: integer, format: int64, minimum: 1}
+              paid_centavos: {type: integer, format: int64, minimum: 1}
+              fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+              meter_kind: {type: string, enum: [ODOMETER, HOUR_METER]}
+              reading: {type: integer, format: int64, minimum: 0, description: Metres or seconds.}
+              reading_in_doubt: {type: boolean}
+              supplier_name: {type: string}
+              note: {type: string}
+        next_cursor: {type: string}
+        data_mode: {type: string, enum: [SYNTHETIC]}
     EnterpriseFuelingPlaceLinked:
       type: object
       additionalProperties: false
@@ -59826,7 +63088,7 @@ components:
     EnterpriseFuelingReviewView:
       type: object
       additionalProperties: false
-      required: [fueling_id, asset_id, reporting_day, product, unit, quantity, paid_centavos, sequence, state, warnings, suspected_duplicate, voidable, duplicates, history, attachments, revision, fill, reading_needs_check, place, place_linkable]
+      required: [fueling_id, asset_id, reporting_day, product, unit, quantity, paid_centavos, sequence, state, warnings, suspected_duplicate, voidable, duplicates, history, attachments, revision, fill, reading_needs_check, place, place_linkable, amendments, amount_locked]
       properties:
         approvals:
           $ref: '#/components/schemas/EnterpriseReviewApprovals'
@@ -59835,19 +63097,7 @@ components:
           maxItems: 20
           description: Similar fuelings of the same asset and product, undecided ones first. suspected_duplicate stays true while any is undecided.
           items:
-            type: object
-            additionalProperties: false
-            required: [fueling_id, revision, state, occurred_at, quantity, paid_centavos, decided, reason]
-            properties:
-              fueling_id:
-                $ref: '#/components/schemas/EnterpriseUUID'
-              revision: {type: integer, format: int64, minimum: 1}
-              state: {type: string, enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED]}
-              occurred_at: {type: string, format: date-time}
-              quantity: {type: string, pattern: '^[1-9][0-9]{0,9}$'}
-              paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,12})$'}
-              decided: {type: boolean}
-              reason: {type: string, description: Empty until a reviewer keeps both.}
+            $ref: '#/components/schemas/EnterpriseSimilarFueling'
         revision: {type: integer, format: int64, minimum: 1}
         fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
         receipt_document_id: {type: string, format: uuid}
@@ -59899,7 +63149,18 @@ components:
           type: boolean
         voidable:
           type: boolean
-          description: This member may void this approved fueling.
+          description: This member may void this approved fueling or propose a correction. False while a proposal is open.
+        amendments:
+          type: array
+          description: The proposed corrections of this fueling, the last one first. At most one is open.
+          items:
+            $ref: '#/components/schemas/EnterpriseFuelingAmendment'
+        amount_locked:
+          type: boolean
+          description: A card statement line names this fueling, so a correction cannot change the amount paid.
+        amendment_pending:
+          type: boolean
+          description: Present and true while a proposal is open.
         place:
           type: object
           additionalProperties: false
@@ -59937,7 +63198,7 @@ components:
                 enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED, CANCELLED, VOIDED]
               kind:
                 type: string
-                enum: [SUBMIT, OPEN, APPROVE, RETURN, REJECT, RESUBMIT, CANCEL, VOID]
+                enum: [SUBMIT, OPEN, APPROVE, RETURN, REJECT, RESUBMIT, CANCEL, VOID, AMEND]
               recorded_at:
                 type: string
                 format: date-time
@@ -59958,6 +63219,9 @@ components:
                     type: string
                     maxLength: 280
                   LATE_ENTRY:
+                    type: string
+                    maxLength: 280
+                  SIMILAR_FUELING:
                     type: string
                     maxLength: 280
               fuel_entered_tank:
@@ -63249,7 +66513,7 @@ components:
     EnterpriseConsumptionReason:
       description: The first missing evidence.
       type: string
-      enum: [PENDING_REVIEW, DECLARED_GAP, READING_MISSING, READING_SUSPECT, READING_ORDER, METER_CHANGED, MIXED_PRODUCTS, PRODUCT_NOT_ACCEPTED, SHARED_USAGE, CNG_METHOD_UNSUPPORTED, METHOD_UNSUPPORTED, NO_FULL_TANK]
+      enum: [PENDING_REVIEW, DECLARED_GAP, READING_MISSING, READING_SUSPECT, READING_ORDER, METER_CHANGED, MIXED_PRODUCTS, PRODUCT_NOT_ACCEPTED, SHARED_USAGE, CNG_METHOD_UNSUPPORTED, METHOD_UNSUPPORTED, NO_FULL_TANK, IMPORTED_MIX, IMPORTED_ORDER]
     EnterpriseConsumptionBasis:
       description: Usage is in metres for DISTANCE and in seconds for HOURS.
       type: string
@@ -63266,6 +66530,7 @@ components:
         cost_centavos: {type: integer, format: int64, minimum: 0}
         spans: {type: integer, minimum: 0}
         insufficient: {type: integer, minimum: 0}
+        imported: {type: boolean, description: True for history the company declared in a sheet.}
     EnterpriseConsumptionVehicle:
       type: object
       additionalProperties: false
@@ -63286,18 +66551,24 @@ components:
           required: [fuelings]
           properties:
             since: {type: string, format: date-time}
+            since_day: {type: string, format: date, description: Present when the hour is unknown.}
             fuelings: {type: integer, minimum: 0}
             reason: {$ref: '#/components/schemas/EnterpriseConsumptionReason'}
     EnterpriseConsumptionSpan:
       type: object
       additionalProperties: false
-      required: [basis, product, opened_at, closed_at, closed_by_fueling_id, opening_reading, closing_reading, usage, quantity_milli, cost_centavos, fuelings]
+      required: [basis, product, opened_at, closed_at, opening_reading, closing_reading, usage, quantity_milli, cost_centavos, fuelings]
       properties:
         basis: {$ref: '#/components/schemas/EnterpriseConsumptionBasis'}
         product: {type: string}
         opened_at: {type: string, format: date-time}
         closed_at: {type: string, format: date-time}
         closed_by_fueling_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        closed_by_import_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        closed_by_line: {type: integer, minimum: 1}
+        opened_day: {type: string, format: date, description: Present when the hour of the opening is unknown.}
+        closed_day: {type: string, format: date, description: Present when the hour of the closing is unknown.}
+        imported: {type: boolean, description: True when any fueling of the span is imported.}
         opening_reading: {type: integer, format: int64, minimum: 0}
         closing_reading: {type: integer, format: int64, minimum: 0}
         usage: {type: integer, format: int64, minimum: 0}
@@ -63305,6 +66576,16 @@ components:
         cost_centavos: {type: integer, format: int64, minimum: 0}
         fuelings: {type: integer, minimum: 1}
         reason: {$ref: '#/components/schemas/EnterpriseConsumptionReason'}
+    EnterpriseConsumptionMonth:
+      type: object
+      additionalProperties: false
+      required: [month, approved_centavos, approved_fuelings, imported_centavos, imported_fuelings]
+      properties:
+        month: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'}
+        approved_centavos: {type: integer, format: int64, minimum: 0}
+        approved_fuelings: {type: integer, minimum: 0}
+        imported_centavos: {type: integer, format: int64, minimum: 0}
+        imported_fuelings: {type: integer, minimum: 0}
     EnterpriseConsumptionResponse:
       type: object
       additionalProperties: false
@@ -63313,7 +66594,7 @@ components:
         consumption:
           type: object
           additionalProperties: false
-          required: [method_version, vehicles, spans, next_cursor]
+          required: [method_version, vehicles, spans, months, older_months, next_cursor]
           properties:
             method_version: {type: string, enum: [fuel-consumption-v1]}
             vehicles:
@@ -63324,6 +66605,14 @@ components:
               type: array
               maxItems: 100
               items: {$ref: '#/components/schemas/EnterpriseConsumptionSpan'}
+            months:
+              description: >-
+                Fuel cost of the 36 newest months of the period, newest first, on the first page
+                only. Approved records and imported history are two amounts, never one sum.
+              type: array
+              maxItems: 36
+              items: {$ref: '#/components/schemas/EnterpriseConsumptionMonth'}
+            older_months: {type: boolean}
             next_cursor:
               anyOf:
               - $ref: '#/components/schemas/EnterpriseUUID'

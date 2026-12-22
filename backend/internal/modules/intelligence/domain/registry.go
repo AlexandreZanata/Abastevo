@@ -60,6 +60,8 @@ const (
 	ReasonSharedUsage           InsufficiencyReason = "SHARED_USAGE"
 	ReasonCNGUnsupported        InsufficiencyReason = "CNG_METHOD_UNSUPPORTED"
 	ReasonNoFullTank            InsufficiencyReason = "NO_FULL_TANK"
+	ReasonImportedMix           InsufficiencyReason = "IMPORTED_MIX"
+	ReasonImportedOrder         InsufficiencyReason = "IMPORTED_ORDER"
 )
 
 type IndicatorSpec struct {

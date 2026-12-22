@@ -13,7 +13,8 @@ const vehicle=(id=car,totals=[total],waiting={since:'2026-12-20T10:00:00Z',fueli
 const span={basis:'DISTANCE',product:'DIESEL_S10',opened_at:'2026-12-10T10:00:00Z',closed_at:'2026-12-20T10:00:00Z',closed_by_fueling_id:fueling,
  opening_reading:184190000,closing_reading:184790000,usage:600000,quantity_milli:60000,cost_centavos:38940,fuelings:2};
 const empty={usage:0,quantity_milli:0,cost_centavos:0};
-const answer=(vehicles=[vehicle()],spans=[],next_cursor=null)=>({consumption:{method_version:'fuel-consumption-v1',vehicles,spans,next_cursor},data_mode:'SYNTHETIC'});
+const month={month:'2026-12',approved_centavos:38940,approved_fuelings:1,imported_centavos:0,imported_fuelings:0};
+const answer=(vehicles=[vehicle()],spans=[],next_cursor=null,months=[month],older_months=false)=>({consumption:{method_version:'fuel-consumption-v1',vehicles,spans,months,older_months,next_cursor},data_mode:'SYNTHETIC'});
 function fixture(handler=(b)=>b.asset_id?answer([vehicle()],[span]):answer(),who=auth){
  const calls=[];
  const c=new Consumption({async privatePost(p,b){calls.push([p,b]);return handler(b);}},()=>{},()=>{});
@@ -54,4 +55,22 @@ test('a partial or impossible figure is refused, never shown',async()=>{
 });
 test('rates use the sums and the unit of the meter',()=>{
  assert.equal(consumptionRate(600000,60000,false),'10,00 km/L');assert.equal(consumptionRate(7200,20000,true),'10,00 L/h');
+});
+test('B-BR-EMP-839: history keeps its own totals, spans and months',async()=>{
+ const batch=uuid(7),{closed_by_fueling_id:_,...open}=span,imported={...open,imported:true,closed_by_import_id:batch,closed_by_line:3,opened_day:'2026-09-01',closed_day:'2026-09-10'};
+ const mixed={...span,...empty,imported:true,opened_day:'2026-09-10',reason:'IMPORTED_MIX'},past={month:'2026-09',approved_centavos:0,approved_fuelings:0,imported_centavos:64900,imported_fuelings:1};
+ const who=vehicle(car,[total,{...total,imported:true}],{since:'2026-09-10T04:00:00Z',since_day:'2026-09-10',fuelings:0});
+ const {c}=fixture(b=>b.asset_id?answer([who],[mixed,imported],null,[month,past],true):answer([who],[],car,[month,past]));
+ await c.list();assert.deepEqual(c.state.vehicles[0].totals.map(t=>t.imported),[false,true]);assert.equal(c.state.vehicles[0].waiting.sinceDay,'2026-09-10');
+ assert.deepEqual(c.state.months.map(m=>[m.approved,m.imported]),[[38940,0],[0,64900]]);
+ await c.open(car);assert.deepEqual(c.state.spans.map(s=>[s.imported,s.openedDay,s.closedDay,s.reason]),[[true,'2026-09-10','','IMPORTED_MIX'],[true,'2026-09-01','2026-09-10','']]);assert.equal(c.state.older,true);
+ for(const bad of [{...imported,closed_by_fueling_id:fueling},{...imported,imported:undefined},{...span,closed_day:'2026-09-10'},{...imported,closed_day:'10/09/2026'},{...span,imported:false}]){
+  const {c}=fixture(b=>b.asset_id?answer([who],[bad]):answer([who]));await c.list();await c.open(car);assert.equal(c.state.spans.length,0,JSON.stringify(bad));
+ }
+ for(const bad of [[past,month],[{...month,approved_fuelings:0}],[{...past,imported_centavos:-1}],[{...past,month:'2026-13'}],undefined]){
+  const {c}=fixture(()=>answer([who],[],null,bad===undefined?null:bad));await c.list();assert.equal(c.state.vehicles.length,0,JSON.stringify(bad));
+ }
+ // The months belong to the first page, so the next one keeps them.
+ const pages=fixture(b=>b.cursor?answer([vehicle(truck)],[],null,[]):answer([vehicle()],[],car,[month]));await pages.c.list();await pages.c.list(pages.c.state.period,true);
+ assert.equal(pages.c.state.vehicles.length,2);assert.equal(pages.c.state.months.length,1);
 });

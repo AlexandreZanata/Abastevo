@@ -37,9 +37,11 @@ WHERE (r.org_id,r.expense_id)=(sqlc.arg(org_id)::text::uuid,sqlc.arg(expense_id)
  AND (r.due_centavos>0 OR r.entries>0);
 
 -- name: ReimbursementEntries :many
-SELECT sequence,id::text AS id,kind,amount_centavos,paid_on::text AS paid_on,method,note,COALESCE(reversed_id::text,'')::text AS reversed_id,recorded_at
-FROM org_reimbursement_entries
-WHERE (org_id,expense_id)=(sqlc.arg(org_id)::text::uuid,sqlc.arg(expense_id)::text::uuid) ORDER BY sequence;
+-- advance_id names the advance that a payment, or the payment it reverses, settled.
+SELECT r.sequence,r.id::text AS id,r.kind,r.amount_centavos,r.paid_on::text AS paid_on,r.method,r.note,COALESCE(r.reversed_id::text,'')::text AS reversed_id,
+ COALESCE(a.advance_id::text,'')::text AS advance_id,r.recorded_at
+FROM org_reimbursement_entries r LEFT JOIN org_advance_entries a ON (a.org_id,a.id)=(r.org_id,COALESCE(r.reversed_id,r.id)) AND a.payment_id IS NOT NULL
+WHERE (r.org_id,r.expense_id)=(sqlc.arg(org_id)::text::uuid,sqlc.arg(expense_id)::text::uuid) ORDER BY r.sequence;
 
 -- name: InsertReimbursementEntry :exec
 INSERT INTO org_reimbursement_entries(org_id,expense_id,sequence,id,kind,amount_centavos,paid_on,method,note,reversed_id,actor_membership_id)

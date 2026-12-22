@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-781, 782: who acts after a company decision, and the note of a returned trip -->
+<resources>
+    <string name="enterprise_review_next_company">Nächster Schritt: Die Firma prüft und entscheidet.</string>
+    <string name="enterprise_review_next_author">Nächster Schritt: Du korrigierst und sendest erneut.</string>
+    <string name="enterprise_review_next_author_trip">Nächster Schritt: Du antwortest auf den Grund und sendest die Fahrt erneut.</string>
+    <string name="enterprise_review_next_blocked">Hier ist jetzt keine Korrektur möglich. Sprich mit der Firma.</string>
+    <string name="enterprise_review_next_closed">Dieser Eintrag ist abgeschlossen. Wenn du nicht einverstanden bist, sprich mit der Firma.</string>
+    <string name="enterprise_review_next_approved">Du musst nichts tun. Nur die Firma ändert einen genehmigten Eintrag.</string>
+    <string name="enterprise_review_trip_company_fixes">Zählerstand, Uhrzeit oder Fahrzeug falsch? Nur die Firma korrigiert das.</string>
+    <string name="enterprise_review_trip_note">Notiz hinzufügen</string>
+    <string name="enterprise_review_trip_note_title">Notiz an die Firma</string>
+    <string name="enterprise_review_trip_note_time">Die Notiz wird mit der Uhrzeit des Fahrtendes gespeichert.</string>
+    <string name="enterprise_review_trip_note_save">Notiz speichern</string>
+    <string name="enterprise_review_trip_entry_waiting">Ein Eintrag dieser Fahrt ist noch nicht bei der Firma angekommen. Sende ihn, bevor du die Fahrt erneut sendest.</string>
+    <string name="enterprise_review_reason_title">Von der Firma genannter Grund</string>
+</resources>

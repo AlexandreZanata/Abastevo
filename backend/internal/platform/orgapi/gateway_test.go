@@ -170,6 +170,41 @@ func TestGatewayValidatesBeforeCallingModuleAndResolvesEveryRequest(t *testing.T
 	}
 }
 
+// Only a route registered for the lines of a sheet reads more than 64 KiB, and
+// it has a limit of its own (EDR-448).
+func TestGatewaySheetLimitIsOptIn(t *testing.T) {
+	frame := `{"family_id":"` + familyID + `","access_token":"synthetic-access","value":"%"}`
+	of := func(size int) string {
+		return strings.Replace(frame, "%", strings.Repeat("x", size-len(frame)+1), 1)
+	}
+	for _, c := range []struct {
+		sheets bool
+		size   int
+		served bool
+	}{{false, orgapi.MaxBodyBytes, true}, {false, orgapi.MaxBodyBytes + 1, false}, {true, orgapi.MaxBodyBytes + 1, true}, {true, orgapi.MaxSheetBytes, true}, {true, orgapi.MaxSheetBytes + 1, false}} {
+		gateway, state := gatewayFixture(t)
+		gateway.Sheets = c.sheets
+		router := chi.NewRouter()
+		if err := orgapi.Register(router, route, gateway, orgapi.Rule{Permission: "org.settings.read"}, func(context.Context, orgapi.Principal, readDTO) (any, error) {
+			state.work++
+			return map[string]string{}, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		response := call(router, "/v1/orgs/"+orgA+"/example/read", of(c.size), nil)
+		if c.served {
+			if response.Code != 200 || state.work != 1 {
+				t.Fatalf("sheets=%v refused %d bytes: %d", c.sheets, c.size, response.Code)
+			}
+			continue
+		}
+		checkError(t, response, orgapi.Malformed, 400)
+		if state.work != 0 {
+			t.Fatalf("sheets=%v served %d bytes", c.sheets, c.size)
+		}
+	}
+}
+
 func TestAuthenticationChannelsCannotDowngrade(t *testing.T) {
 	gateway, state := gatewayFixture(t)
 	router := chi.NewRouter()

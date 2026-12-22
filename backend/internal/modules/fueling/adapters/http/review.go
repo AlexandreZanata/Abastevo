@@ -7,8 +7,7 @@ import (
 	"fmt"
 	"net/http"
 
-	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
-
+	budgetweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters/http"
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
@@ -67,6 +66,8 @@ type decisionRequest struct {
 	Reason          string            `json:"reason,omitempty"`
 	WarningNotes    map[string]string `json:"warning_notes,omitempty"`
 	FuelEnteredTank *bool             `json:"fuel_entered_tank,omitempty"`
+	// Exception passes budget lines (B-BR-EMP-791).
+	Exception budgetweb.ExceptionRequest `json:"budget_exception"`
 }
 
 type keepBothRequest struct {
@@ -205,18 +206,18 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 			}
 			status, replayed, err := service.VoidApproved(ctx, p.Scope, actor, p.MembershipID, id, request.OperationID,
 				app.VoidInput{ExpectedSequence: *request.Revision, Reason: request.Reason, FuelEnteredTank: *request.FuelEnteredTank})
-			if errors.Is(err, permissions.ErrPermissionDenied) || errors.Is(err, review.ErrForbidden) {
-				return nil, orgapi.MissingPermission("fuel.fueling.amend")
-			}
-			return response{ReviewStatus: status, Replayed: replayed}, mapReviewError(err)
+			return response{ReviewStatus: status, Replayed: replayed}, mapAmendError(err)
 		}); err != nil {
+		return err
+	}
+	if err := registerAmendments(owned, service, gateway, authorization); err != nil {
 		return err
 	}
 	return registerReview(owned, WriteReviewPath, gateway, authorization, true,
 		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, request decisionRequest) (any, error) {
 			status, replayed, err := service.WriteReview(ctx, p.Scope, actor, p.MembershipID, id, request.OperationID,
 				app.ReviewInput{Kind: request.Decision, ExpectedSequence: *request.Revision, Reason: request.Reason,
-					WarningNotes: request.WarningNotes, FuelEnteredTank: request.FuelEnteredTank})
+					WarningNotes: request.WarningNotes, FuelEnteredTank: request.FuelEnteredTank, Exception: request.Exception.Value()})
 			return response{ReviewStatus: status, Replayed: replayed}, mapReviewError(err)
 		})
 }
@@ -228,7 +229,7 @@ func registerReview[T orgapi.Request](router chi.Router, path string, gateway or
 	switch path {
 	case OwnReadPath:
 		policy = app.Policy(app.ReadAction)
-	case VoidPath:
+	case VoidPath, ProposeAmendmentPath, WithdrawAmendmentPath:
 		policy = app.VoidPolicy(write)
 	}
 	records := reviewRecords{policy: policy, queue: path == ListReviewPath}
@@ -245,11 +246,12 @@ func registerReview[T orgapi.Request](router chi.Router, path string, gateway or
 }
 
 func mapReviewError(err error) error {
+	if refused := budgetweb.Refusal(err); refused != nil {
+		return refused
+	}
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, budget.ErrExceeded):
-		return orgapi.BudgetExceeded
 	case errors.Is(err, app.ErrPeriodLocked):
 		return orgapi.PeriodLocked
 	case errors.Is(err, review.ErrSelfApproval):

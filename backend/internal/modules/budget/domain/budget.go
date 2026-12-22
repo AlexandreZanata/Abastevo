@@ -2,8 +2,8 @@
 // a half-open reporting-day period, one closed dimension and an exact limit;
 // capacity derived from approved consumption and active holds; and the
 // reservation, posting and hold-lifecycle decisions that the owning
-// transaction runs under the line's row lock. It never authorizes, persists,
-// applies an overrun policy or reads a clock.
+// transaction runs under the line's row lock; and the rule and shape of an
+// exception above a limit. It never authorizes, persists or reads a clock.
 package domain
 
 import (

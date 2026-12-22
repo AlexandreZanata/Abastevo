@@ -66,6 +66,13 @@ test('a reimbursement notice names the change without an amount or another shape
  }
  for(const bad of [{},{change:'OTHER'},{change:'PAYMENT',amount:'1'}]){const {box}=fixture(()=>page([changed(bad)]));await box.list();assert.equal(box.state.items.length,0);}
 });
+test('an advance notice names the change without an amount or another shape',async()=>{
+ const kind='exp.advance.changed',changed=params=>({...first,kind,template:kind,params});
+ for(const [change,text] of [['GIVEN',/entregue a você/],['SETTLEMENT',/acertou uma despesa/],['RETURN',/devolução/],['REVERSAL',/estornou/]]){
+  const {box}=fixture(()=>page([changed({change})]));await box.list();assert.match(box.state.items[0].text,text);assert.doesNotMatch(box.state.items[0].text,/R\$|[0-9]/);
+ }
+ for(const bad of [{},{change:'PAYMENT'},{change:'GIVEN',amount:'1'}]){const {box}=fixture(()=>page([changed(bad)]));await box.list();assert.equal(box.state.items.length,0);}
+});
 test('a delegation notice names the role and the change, never a person',async()=>{
  const kind='auth.delegation.changed',changed=params=>({...first,kind,template:kind,params});
  for(const [change,text] of [['GIVEN',/recebeu por tempo limitado a função Supervisor\. /],['ENDED',/função Supervisor foi encerrada/]]){

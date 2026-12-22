@@ -68,6 +68,8 @@ type Line struct {
 	Held          string `json:"held_centavos"`
 	Available     string `json:"available_centavos"`
 	OverCommitted bool   `json:"over_committed"`
+	// Exceptions counts the approvals that passed this line (B-BR-EMP-793).
+	Exceptions int64 `json:"exception_count"`
 }
 
 type Service interface {

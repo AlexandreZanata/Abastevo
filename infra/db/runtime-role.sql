@@ -10,8 +10,8 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000349. Relations: 497 granted, 6 without access.
--- Sequences: 7. Explicit functions: 7.
+-- Schema version: 000357. Relations: 517 granted, 6 without access.
+-- Sequences: 7. Explicit functions: 13.
 
 BEGIN;
 SELECT pg_catalog.set_config('abastevo.runtime_role', :'runtime_role', true);
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000349' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000349 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000357' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000357 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -246,6 +246,9 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.official_import_runs TO :"runtime_r
 GRANT SELECT, INSERT, UPDATE ON TABLE public.official_revisions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.official_station_prices TO :"runtime_role";
 -- no access: public.official_summary_prices
+GRANT SELECT, INSERT ON TABLE public.org_advance_entries TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_advance_movements TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_advances TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_agreement_price_terms TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_approval_policies TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_approval_steps TO :"runtime_role";
@@ -283,8 +286,11 @@ GRANT SELECT, INSERT ON TABLE public.org_billing_subscription_events TO :"runtim
 GRANT SELECT ON TABLE public.org_billing_trial_grants TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_billing_vehicle_plan_archives TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_billing_vehicle_plan_selections TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_budget_exception_lines TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_budget_exceptions TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_budget_facts TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_budget_lines TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_budget_overrun_policies TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_capabilities TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_card_statement_lines TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_checklist_policy_revisions TO :"runtime_role";
@@ -297,6 +303,7 @@ GRANT SELECT, INSERT ON TABLE public.org_checklist_template_targets TO :"runtime
 GRANT SELECT, INSERT ON TABLE public.org_checklist_template_versions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_checklist_templates TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_closure_requests TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_company_costs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_compliance_items TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_connections TO :"runtime_role";
 GRANT SELECT, UPDATE ON TABLE public.org_connector_approvals TO :"runtime_role";
@@ -326,7 +333,11 @@ GRANT SELECT, INSERT ON TABLE public.org_employee_unit_clearings TO :"runtime_ro
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_establishments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_event_intents TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_event_receipts TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_expense_categories TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_expense_category_choices TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_expense_review_entries TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_expense_split_parts TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_expense_splits TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_expenses TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_export_jobs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_f6_commands TO :"runtime_role";
@@ -344,14 +355,20 @@ GRANT SELECT, INSERT ON TABLE public.org_fuel_redemptions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fuel_tank_movements TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fuel_tank_reconciliations TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_fuel_tanks TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_amendment_ends TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_amendments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_change_holds TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_duplicate_decisions TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_import_lines TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_import_reversals TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_imports TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_place_links TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_review_entries TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_warnings TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fuelings TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_held_costs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_held_fuelings TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_imported_fuelings TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_incident_report_transitions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_incident_reports TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_insurance_policies TO :"runtime_role";
@@ -394,7 +411,10 @@ GRANT SELECT, INSERT ON TABLE public.org_ownership_commands TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_ownership_notices TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_ownership_transfers TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_parts_stock_items TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_payable_entries TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_payable_lines TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_payable_statements TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_payables TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_platform_index TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_price_comparisons TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_recurring_and_fine_costs TO :"runtime_role";
@@ -585,6 +605,12 @@ GRANT EXECUTE ON FUNCTION public.org_approval_people(uuid,text,uuid,bigint) TO :
 GRANT EXECUTE ON FUNCTION public.org_approval_standing(uuid,text,uuid,bigint,bigint,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_station_plan_reviews_at(uuid,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_budget_exception_people(uuid,text,uuid) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_amendment_people(uuid,uuid) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_amendment_warnings(uuid,uuid) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_amount_locked(uuid,uuid) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_import_actor(uuid,uuid,uuid,uuid,text) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_import_service(uuid,uuid,text,timestamp with time zone,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone) TO :"runtime_role";
 -- Safety net until this script is re-run after a migration: objects the
 -- owner creates later get ordinary DML (never TRUNCATE, REFERENCES, TRIGGER
@@ -625,7 +651,7 @@ BEGIN
     FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.prosecdef
      AND pg_catalog.has_function_privilege(role_name, p.oid, 'EXECUTE')
-     AND p.oid::regprocedure::text <> ALL (ARRAY['org_approval_giver(uuid,uuid)', 'org_approval_levels(uuid,bigint)', 'org_approval_people(uuid,text,uuid,bigint)', 'org_approval_standing(uuid,text,uuid,bigint,bigint,uuid)', 'org_billing_station_plan_reviews_at(uuid,timestamp with time zone)', 'org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone)', 'org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone)']::text[]);
+     AND p.oid::regprocedure::text <> ALL (ARRAY['org_approval_giver(uuid,uuid)', 'org_approval_levels(uuid,bigint)', 'org_approval_people(uuid,text,uuid,bigint)', 'org_approval_standing(uuid,text,uuid,bigint,bigint,uuid)', 'org_billing_station_plan_reviews_at(uuid,timestamp with time zone)', 'org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone)', 'org_budget_exception_people(uuid,text,uuid)', 'org_fueling_amendment_people(uuid,uuid)', 'org_fueling_amendment_warnings(uuid,uuid)', 'org_fueling_amount_locked(uuid,uuid)', 'org_fueling_import_actor(uuid,uuid,uuid,uuid,text)', 'org_fueling_import_service(uuid,uuid,text,timestamp with time zone,timestamp with time zone)', 'org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone)']::text[]);
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'runtime role can execute SECURITY DEFINER functions: %', bad;
   END IF;

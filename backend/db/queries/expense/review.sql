@@ -3,16 +3,20 @@
 -- FUELING projections here, even in the author's history. The author reaches
 -- every own cost; a reviewer only the reach (B-BR-EMP-700). A state lists that
 -- latest state alone and a trip its linked costs alone (B-BR-EMP-707..708).
+-- An approval stores the amount it accepted, which may be lower than the share
+-- that the entry before it submitted (B-BR-EMP-751).
 SELECT e.id::text AS expense_id,e.asset_id::text AS asset_id,e.reporting_day::text AS reporting_day,
  COALESCE(h.sequence,1)::bigint AS sequence,COALESCE(h.revision,e.revision)::bigint AS revision,
  COALESCE(h.state,e.review_state)::text AS state,COALESCE(h.category,e.category)::text AS category,
  COALESCE(h.payer,e.payer)::text AS payer,COALESCE(h.paid_centavos,e.paid_centavos)::text AS paid_centavos,
- COALESCE(h.company_centavos,e.company_centavos)::text AS company_centavos
+ COALESCE(s.company_centavos,h.company_centavos,e.company_centavos)::text AS company_centavos,
+ (CASE WHEN h.company_centavos<s.company_centavos THEN h.company_centavos::text ELSE '' END)::text AS approved_centavos
 FROM org_expenses e LEFT JOIN LATERAL (
- SELECT r.sequence,r.revision,r.state,r.category,r.payer,r.paid_centavos,r.company_centavos
+ SELECT r.sequence,r.revision,r.kind,r.state,r.category,r.payer,r.paid_centavos,r.company_centavos
  FROM org_expense_review_entries r WHERE (r.org_id,r.expense_id)=(e.org_id,e.id)
  ORDER BY r.sequence DESC LIMIT 1
-) h ON true
+) h ON true LEFT JOIN org_expense_review_entries s
+ ON h.kind='APPROVE' AND (s.org_id,s.expense_id,s.sequence)=(e.org_id,e.id,h.sequence-1)
 WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.origin_kind='DIRECT'
  AND (sqlc.arg(after_id)::text='' OR e.id>NULLIF(sqlc.arg(after_id)::text,'')::uuid)
  AND (NOT sqlc.arg(mine)::boolean OR e.author_membership_id=sqlc.arg(member)::text::uuid)

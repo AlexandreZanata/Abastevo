@@ -76,9 +76,24 @@ export abstract class CompanyPanel<T extends object> {
   }
 }
 
+// One part of a record that another panel shows. Another record, another version
+// of it or another company drops what was typed.
+export abstract class RecordPanel<T extends object> extends CompanyPanel<T> {
+  protected id = '';
+  #key = '';
+  protected abstract follows(authority: Authority): boolean;
+  follow(shown: { id: string; revision: number } | null, authority: Authority | null): void {
+    const wanted = shown && authority && this.follows(authority) ? shown : null, key = wanted ? wanted.id + ':' + wanted.revision : '';
+    if (key === this.#key && (!key || authority === this.state.authority)) { if (key) this.message(this.state.message); return; }
+    this.#key = key; this.id = wanted?.id ?? '';
+    this.select(wanted ? authority! : undefined);
+  }
+}
+
 // Create only labelled, local controls. No named fields or native query
 // strings are needed in the private workspace.
-export function controls(doc: Document, prefix: string) {
+// A host holds the controls of one part of a record, under its title.
+export function controls(doc: Document, prefix: string, host?: HTMLElement) {
   const make = <K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, id = '', text = '', style = '') => {
     const node = doc.createElement(tag);
     if (id) node.id = prefix + '-' + id;
@@ -107,11 +122,12 @@ export function controls(doc: Document, prefix: string) {
     make(field, 'label', '', title).htmlFor = prefix + '-' + id;
     const el = make(field, 'select', id); el.required = required; options(el, choices); return el;
   };
-  const panel = make(doc.getElementById('workspace')!, 'section', 'panel', '', 'mission-board');
+  const panel = make(host ?? doc.getElementById('workspace')!, 'section', 'panel', '', host ? '' : 'mission-board');
   panel.hidden = true; panel.setAttribute('aria-labelledby', prefix + '-title');
   const heading = area(panel, 'section-heading'), banner = area(heading);
   const company = make(banner, 'p', 'company', '', 'eyebrow');
-  const title = make(banner, 'h2', 'title'); title.tabIndex = -1;
+  const title: HTMLElement = make(banner, host ? 'h4' : 'h2', 'title'); title.tabIndex = -1;
+  company.hidden = !!host;
   const status = make(panel, 'p', 'status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const retry = button(panel, 'retry', 'Repetir o mesmo pedido', () => {});
   const update = (state: Context, retryable: boolean) => {

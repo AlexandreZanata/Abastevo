@@ -6,12 +6,15 @@ after_value
 agreement_id
 allow_negative
 allow_possible_duplicate
+allowed
 allowed_datasets
+amendment_id
 amount_centavos
 apply_adjustment
 approval_id
 approval_revision
 approved_cents
+approved_company_centavos
 archived
 asset_id
 asset_ids
@@ -32,13 +35,17 @@ batch_id
 before_value
 benchmark_synthetic_count
 blocking
+budget_exception
 bytes
 cadence
 capacity_milli
 category
+category_id
+category_version
 center_lat_e7
 center_lon_e7
 change
+choice_revision
 claim_state
 closure_days
 cnpj
@@ -52,6 +59,7 @@ computed_at
 conditions
 confirm
 confirmation
+content_sha256
 context
 contract_reference
 cost_centre_id
@@ -64,6 +72,7 @@ current_hour_s
 current_odometer_m
 dataset
 date
+day
 decision
 declared_role
 delta_milli
@@ -80,6 +89,8 @@ distance_lead_m
 distance_m
 doc_date_tolerance_days
 doc_quantity_tolerance_percent
+document_number
+due_on
 duplicate_of
 duplicate_window_minutes
 duration_seconds
@@ -104,6 +115,9 @@ expected_end
 expected_revision
 expected_tenure_id
 expected_transfer_id
+expense_id
+expense_ids
+expense_revision
 expires_at
 expiry_day
 family_id
@@ -118,6 +132,7 @@ fuel
 fuel_entered_tank
 fuel_product
 fueling_id
+given_on
 grant_id
 grants
 handover_digest
@@ -150,6 +165,7 @@ map_data_version
 max_centavos
 max_quantity_milli
 max_speed_kmh
+maximum_centavos
 measured_milli
 media_type
 membership_id
@@ -192,6 +208,7 @@ part_code
 part_delta_milli
 part_name
 part_unit
+parts
 payable_ids
 payer
 period_end
@@ -217,9 +234,11 @@ products
 profile
 proposal_code
 purpose
+quantity
 quantity_milli
 quote_valid_until
 radius_m
+reading
 reading_revision
 reason
 reason_kind
@@ -236,6 +255,7 @@ report_kind
 request_id
 responsible_context
 retention_days
+returned_on
 review_digest
 reviewed
 revision
@@ -254,6 +274,7 @@ severity
 sha256
 source
 source_account_id
+split_version
 start_reading
 starts_at
 state
@@ -265,6 +286,7 @@ subject_key
 subject_kind
 subscription_id
 supplier_id
+supplier_name
 survivor_id
 survivor_revision
 synthetic_signal_kind
@@ -280,6 +302,7 @@ terminate_employee
 terms
 text
 third_from_centavos
+time
 time_interval_days
 time_interval_months
 time_lead_days
@@ -298,6 +321,7 @@ valid_until
 validity_seconds
 value
 values
+vehicle
 vertices
 warning_notes
 waypoints

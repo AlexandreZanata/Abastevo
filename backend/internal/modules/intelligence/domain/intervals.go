@@ -1,6 +1,10 @@
 package domain
 
-import "math"
+import (
+	"cmp"
+	"math"
+	"slices"
+)
 
 // FuelMeasurement contains only consumption facts, never payer, identity
 // or document data. InPeriod selects the closing day of a complete span.
@@ -10,16 +14,55 @@ type FuelMeasurement struct {
 	Approved, Valid, SingleTank, Compatible, Full, InPeriod bool
 	// Refused says that the review refused the record although the fuel entered
 	// the tank, so its quantity is known to be missing.
-	Refused                  bool
+	Refused bool
+	// Imported says that the company declared the fueling in a sheet: nobody
+	// signed or reviewed it (B-BR-EMP-839). Timed says that its time is known.
+	Imported, Timed bool
+	// Unordered says that nothing tells its place among those of the same Day.
+	Unordered                bool
+	Day                      string
 	Reading, Quantity, Cents int64
+}
+
+// OrderImportedDays decides the order inside each day that has an imported
+// fueling without a time. Such fuelings follow their readings. When that is not
+// possible the whole day has no order, and none of its fuelings gives a figure.
+// Events come ordered by asset and time.
+func OrderImportedDays(events []FuelMeasurement) {
+	for from := 0; from < len(events); {
+		to, untimed, comparable := from, false, true
+		for ; to < len(events) && events[to].AssetID == events[from].AssetID && events[to].Day == events[from].Day; to++ {
+			m := events[to]
+			untimed = untimed || m.Imported && !m.Timed
+			comparable = comparable && m.Imported && m.Valid && m.Segment != "" && m.Segment == events[from].Segment
+		}
+		day := events[from:to]
+		from = to
+		if len(day) < 2 || !untimed {
+			continue
+		}
+		if comparable {
+			slices.SortStableFunc(day, func(a, b FuelMeasurement) int { return cmp.Compare(a.Reading, b.Reading) })
+			for i := 1; i < len(day); i++ {
+				comparable = comparable && day[i-1].Reading < day[i].Reading
+			}
+		}
+		if !comparable {
+			for i := range day {
+				day[i].Unordered = true
+			}
+		}
+	}
 }
 
 // problem names the first missing evidence of one fueling, or "".
 func (m FuelMeasurement) problem(hours bool) InsufficiencyReason {
 	switch {
+	case m.Unordered:
+		return ReasonImportedOrder
 	case m.Refused:
 		return ReasonDeclaredGap
-	case !m.Approved:
+	case !m.Approved && !m.Imported:
 		return ReasonPendingReview
 	case m.Product == "CNG":
 		return ReasonCNGUnsupported
@@ -44,10 +87,12 @@ func (m FuelMeasurement) problem(hours bool) InsufficiencyReason {
 type ConsumptionSpan struct {
 	AssetID, Product, OpenedBy, ClosedBy string
 	HourMeter, InPeriod                  bool
-	Reason                               InsufficiencyReason
-	OpeningReading, ClosingReading       int64
-	Usage, QuantityMilli, CostCentavos   int64
-	Fuelings                             int
+	// Imported says that at least one of its fuelings was declared in a sheet.
+	Imported                           bool
+	Reason                             InsufficiencyReason
+	OpeningReading, ClosingReading     int64
+	Usage, QuantityMilli, CostCentavos int64
+	Fuelings                           int
 }
 
 // ConsumptionTail is what one vehicle still waits for: the fuelings after its
@@ -77,7 +122,11 @@ func ConsumptionSpans(events []FuelMeasurement, hours bool) ([]ConsumptionSpan, 
 		tail.Fuelings++
 		if active {
 			span.Fuelings++
-			if span.Reason == "" {
+			span.Imported = span.Imported || m.Imported
+			if m.Imported != opening.Imported {
+				// No review or reading can still give this span a figure.
+				span.Reason = ReasonImportedMix
+			} else if span.Reason == "" {
 				span.Reason = problem
 			}
 			if span.Reason == "" {
@@ -113,7 +162,7 @@ func ConsumptionSpans(events []FuelMeasurement, hours bool) ([]ConsumptionSpan, 
 		}
 		if anchor {
 			opening, last, active = m, m.Reading, true
-			span = ConsumptionSpan{AssetID: m.AssetID, Product: m.Product, OpenedBy: m.ID, HourMeter: hours, OpeningReading: m.Reading}
+			span = ConsumptionSpan{AssetID: m.AssetID, Product: m.Product, OpenedBy: m.ID, HourMeter: hours, Imported: m.Imported, OpeningReading: m.Reading}
 			tail = ConsumptionTail{OpenedBy: m.ID}
 		}
 		tails[m.AssetID] = tail

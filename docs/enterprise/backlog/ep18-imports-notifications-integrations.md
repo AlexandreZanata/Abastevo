@@ -10,20 +10,20 @@ sequencing decision.
 
 Organization import and notification paths remain scoped. External integrations require their own recorded approvals and preserve manual fallback.
 
-### EMP-IMPORT-004 — Import historical fuelings and meter readings
-- **Meta:** module IMPORT · phase F3 · cut - · priority P2 · type API · size M · state TODO
-- **Objective:** Import historical fuelings and readings under normal scope and period rules.
-- **Rules and use cases:** REQ-17.1, BR-FUEL-022, BR-FUEL-024, BR-MONEY-004, BR-AMD-004
-- **Depends on:** EMP-FUEL-002, EMP-METER-002
-- **Read first:** traceability, [architecture](../architecture.md), [privacy](../privacy-security.md) and [offline sync](../offline-sync.md)
-- **Scope:** in: source and historical time provenance · out: personal records and silent approval
-- **Areas:** existing: scoped storage, jobs, imports and private export conventions · proposed: dedicated organization capabilities and reviewed adapters
-- **Steps:** Pin the stated acceptance and denial cases before changing the owning entry point. Verify the affected consumers.
-- **Deliverable:** Imported facts retain their source and exact inputs, and conflicts are routed through review.
-- **Acceptance:** Imported facts retain their source and exact inputs, and conflicts are routed through review.
-- **Negative cases:** Wrong unit, locked period bypass, foreign asset, duplicate cost or altered paid total.
-- **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-MONEY · migration: rehearse additive upgrade and recovery if persistent state changes · rollback: close the new entry and preserve accepted evidence
-- **Risks and assumptions:** The [integration design](../modules/imports-notifications-integrations.md) records the module boundary. Existing manual paths and separate provider, legal and activation approvals apply.
+### EMP-IMPORT-004 — Show imported history in the other readers
+- **Meta:** module IMPORT · phase F3 · cut - · priority P3 · type API · size M · state TODO
+- **Objective:** Show the imported fuelings, marked and apart, where consumption by vehicle and fuel cost by month do not yet reach.
+- **Rules and use cases:** REQ-17.1, B-BR-EMP-830, B-BR-EMP-837, B-BR-EMP-839, EDR-448, EDR-449
+- **Depends on:** nothing open. The import, the reversal and the first two readers exist
+- **Read first:** [contract](../contract.md) B-BR-EMP-830..839, [intelligence](../modules/intelligence.md) and [the import module](../modules/imports-notifications-integrations.md)
+- **Scope:** in: the indicator panel and its cost by vehicle, the exports of fuelings, scheduled reports, a comparison of a late driver fueling with imported lines · out: findings, budgets, reimbursements, notices and readings, which history never feeds
+- **Areas:** existing: view `org_imported_fuelings`, `intelligence` and `orgexport` readers · proposed: one marked source per reader
+- **Steps:** For each reader, decide in the contract if history helps the person who reads it. Add it as its own amount. Never add it to an approved amount.
+- **Deliverable:** Each chosen reader shows history marked as imported. Each other reader says that it leaves history out.
+- **Acceptance:** Approved figures do not change by one centavo when a batch is imported or undone.
+- **Negative cases:** Imported line counted as approved, reversed batch still visible, foreign organization, history raising a finding or a notice.
+- **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-MONEY · migration: none expected · rollback: remove the marked source from the reader
+- **Risks and assumptions:** `org_budget_facts` and the finding detectors stay as they are.
 - **Done when:** The stated result and denials pass the listed validation profiles.
 
 ### EMP-NOTIF-002 — Delivery channels: Android local and push, and e-mail, with retries

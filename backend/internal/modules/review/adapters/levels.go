@@ -53,11 +53,14 @@ func (l Levels) ApproveTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
 	if !allowed {
 		return false, permission.ErrPermissionDenied
 	}
+	if !source.KeepsLowest(standing.Lowest) {
+		return false, review.ErrConflict
+	}
 	if standing.Given+1 >= standing.Required {
 		return true, nil
 	}
 	return false, q.New(tx).RecordApprovalStep(ctx, q.RecordApprovalStepParams{OrgID: scope.OrgID().String(), SourceKind: source.Kind, SourceID: source.ID, Revision: source.Revision,
-		ReviewSequence: source.Sequence, Step: standing.Given + 1, Reason: reason, WarningNotes: notes, Member: member, OperationID: operation})
+		ReviewSequence: source.Sequence, Step: standing.Given + 1, Reason: reason, WarningNotes: notes, ApprovedCentavos: source.Approved, Member: member, OperationID: operation})
 }
 
 func (Levels) StepTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, source app.ApprovalSource, operation string) (app.StepResult, error) {
@@ -78,7 +81,7 @@ func (l Levels) ReadTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, so
 	}
 	result := &app.Approvals{Given: make([]app.ApprovalStep, 0, len(rows))}
 	for _, row := range rows {
-		step := app.ApprovalStep{Reason: row.Reason, WarningNotes: map[string]string{}}
+		step := app.ApprovalStep{Reason: row.Reason, WarningNotes: map[string]string{}, Approved: row.ApprovedCentavos}
 		if !row.RecordedAt.Valid || json.Unmarshal(row.WarningNotes, &step.WarningNotes) != nil {
 			return nil, app.ErrUnavailable
 		}

@@ -114,6 +114,8 @@ func mapped(err error) error {
 		return orgapi.ValidationFailed
 	case errors.Is(err, org.ErrNotFound), errors.Is(err, access.ErrNoMembership):
 		return orgapi.NotFound
+	case errors.Is(err, app.ErrPolicyConflict):
+		return orgapi.Conflict
 	case errors.Is(err, audit.ErrReused):
 		return orgapi.OperationReused
 	case errors.Is(err, permissions.ErrPermissionDenied):

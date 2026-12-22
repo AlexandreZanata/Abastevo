@@ -24,6 +24,7 @@ import com.anpfuel.application.enterprise.fleet.EnterpriseReferenceService
 import com.anpfuel.application.enterprise.fleet.EnterpriseReferenceTransport
 import com.anpfuel.application.enterprise.fleet.MeterReadingFlow
 import com.anpfuel.application.enterprise.fleet.MyAssetsFlow
+import com.anpfuel.application.enterprise.queue.EnterpriseDeviceWorkGateway
 import com.anpfuel.application.enterprise.queue.EnterpriseOperationQueue
 import com.anpfuel.application.enterprise.queue.EnterpriseOperationTransport
 import com.anpfuel.application.enterprise.queue.EnterpriseQueueRegistry
@@ -489,6 +490,13 @@ object EnterpriseModule {
         // EMP-OFFL-011: on-contact cleanup of the exact revoked partition (EDR-348/349).
         cleanup = { account, partition, hinted -> store.revocationCleanup(account, partition, hinted) },
     )
+
+    /** B-BR-EMP-783..785: what waits on this device, read before a sign out and in the choice of company. */
+    @Provides
+    @Singleton
+    fun deviceWork(source: EnterpriseQueueSource, store: ProtectedEnterprisePersistence,
+        runner: EnterpriseOperationWorkRunner): EnterpriseDeviceWorkGateway =
+        ProtectedDeviceWork(source, store) { !runner.runOnce().coalesced }
 
     @Provides
     @Singleton

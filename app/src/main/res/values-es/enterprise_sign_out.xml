@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-783..785: unsent company work before a sign out and in the choice of company -->
+<resources>
+    <string name="sign_out_trip_title">Hay un viaje en curso</string>
+    <string name="sign_out_trip_copy">Pausa o finaliza el viaje en la empresa antes de salir. Si sales ahora, el viaje sigue abierto y el recorrido deja de grabarse.</string>
+    <string name="sign_out_leave_anyway">Salir de todos modos</string>
+    <string name="sign_out_work_title">Registros de la empresa sin enviar</string>
+    <string name="sign_out_unchecked_title">No fue posible revisar todo</string>
+    <string name="sign_out_records">Registros: %1$d</string>
+    <string name="sign_out_photos">Fotos: %1$d</string>
+    <string name="sign_out_size">Tamaño: %1$s</string>
+    <string name="sign_out_send">Enviar ahora</string>
+    <string name="sign_out_sending">Enviando…</string>
+    <string name="sign_out_keep">Mantener en el teléfono y salir</string>
+    <string name="sign_out_keep_copy">Si los mantienes, solo se envían después de que entres de nuevo con esta cuenta y abras la empresa.</string>
+    <string name="sign_out_loss_copy">Se pierden si desinstalas la app, borras el teléfono o pasas 30 días sin abrir la empresa con internet.</string>
+    <string name="sign_out_offline">Sin internet ahora. Conéctate para enviar.</string>
+    <string name="sign_out_incomplete">No se envió todo. Sigues en la cuenta.</string>
+    <string name="sign_out_unchecked_copy">Este teléfono todavía puede tener registros de empresa sin enviar. Para revisar, abre cada empresa con internet.</string>
+    <string name="enterprise_context_waiting">Aún sin enviar desde este teléfono: %1$d</string>
+    <string name="enterprise_context_waiting_unchecked">No fue posible revisar los envíos de todas las empresas. Abre una empresa para revisarla.</string>
+</resources>

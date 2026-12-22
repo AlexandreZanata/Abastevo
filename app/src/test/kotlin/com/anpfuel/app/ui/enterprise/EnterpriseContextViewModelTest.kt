@@ -1,5 +1,9 @@
 package com.anpfuel.app.ui.enterprise
 
+import com.anpfuel.application.enterprise.queue.EnterpriseDeviceWork
+import com.anpfuel.application.enterprise.queue.EnterpriseDeviceWorkGateway
+import com.anpfuel.application.enterprise.queue.EnterprisePartitionWork
+import kotlinx.coroutines.CompletableDeferred
 import androidx.lifecycle.ViewModelStore
 import com.anpfuel.application.enterprise.*
 import com.anpfuel.application.port.NetworkConnectivityGateway
@@ -27,9 +31,39 @@ class EnterpriseContextViewModelTest {
         every { flow.state } returns MutableStateFlow(EnterpriseContextState())
     }
     @AfterEach fun cleanup() { holder.clear(); Dispatchers.resetMain() }
-    private fun model() = EnterpriseContextViewModel(flow, object : NetworkConnectivityGateway {
+    private fun model(work: EnterpriseDeviceWorkGateway? = null) = EnterpriseContextViewModel(flow, object : NetworkConnectivityGateway {
         override fun observeIsConnected() = online
-    }, fence).also { holder.put("context", it) }
+    }, fence, deviceWork = work).also { it.ioDispatcher = dispatcher; holder.put("context", it) }
+
+    // B-BR-EMP-785.
+    @Test fun `each company shows its own unsent items and a late count never reaches another account`() = runTest(dispatcher) {
+        fun partition(owner: Int, org: Int) = EnterprisePartition.of("10000000-0000-4000-8000-00000000000$owner", "https://example.invalid",
+            "20000000-0000-4000-8000-00000000000$org")
+        var gate: CompletableDeferred<Unit>? = null
+        val vm = model(object : EnterpriseDeviceWorkGateway {
+            override suspend fun read(): EnterpriseDeviceWork {
+                gate?.await()
+                return EnterpriseDeviceWork(listOf(EnterprisePartitionWork(partition(1, 1), 2, 1, 30), EnterprisePartitionWork(partition(1, 2), 0, 0, 0)),
+                    unchecked = true)
+            }
+            override suspend fun send() = error("a count sends nothing")
+        })
+        advanceUntilIdle()
+        assertEquals(WaitingWork(), vm.waiting.value)
+        vm.readWaiting(); advanceUntilIdle()
+        assertEquals(WaitingWork(mapOf(partition(1, 1) to 3), unchecked = true), vm.waiting.value)
+        assertNull(vm.waiting.value.items[partition(2, 1)], "the same company of another account")
+        gate = CompletableDeferred()
+        val rendered = fence.epoch
+        vm.readWaiting(rendered); advanceUntilIdle()
+        fence.lock(); advanceUntilIdle()
+        assertEquals(WaitingWork(), vm.waiting.value, "the change clears what was shown")
+        gate.complete(Unit); advanceUntilIdle()
+        assertEquals(WaitingWork(), vm.waiting.value)
+        gate = null
+        vm.readWaiting(rendered); advanceUntilIdle()
+        assertEquals(WaitingWork(), vm.waiting.value, "a gesture from the old screen reads nothing")
+    }
 
     @Test fun `offline source actions are refused and connectivity loss withdraws authority`() = runTest(dispatcher) {
         val vm = model(); advanceUntilIdle()

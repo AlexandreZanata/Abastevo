@@ -105,6 +105,11 @@ func TestDelegationNeverDecidesTheGiversRecords(t *testing.T) {
 		x.ask(t, x.owner, "/expenses/"+owedID+"/review/decide", command(i+1, map[string]any{"decision": decision}), 200, "", "")
 	}
 	day := one(`SELECT reporting_day::text FROM org_expenses WHERE org_id=$1 AND payer='EMPLOYEE'`)
+	today := one(`SELECT timezone(time_zone,clock_timestamp())::date::text FROM organizations WHERE org_id=$1`)
+	giving := func(amount string) map[string]any {
+		return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "employee_id": d.person.employee, "amount_centavos": amount, "given_on": today, "method": "PIX", "reason": "Synthetic"}
+	}
+	advance := x.ask(t, x.owner, "/advances/give", giving("9000"), 200, "", "")["advance_id"].(string)
 
 	// The driver answers for the whole company too, and passes that on.
 	orphan := accepted(x.op(t, d, x.declaredNow(t), tank(onboardingID(t), "184195000")), protocol.AcceptedForReview)
@@ -133,6 +138,8 @@ func TestDelegationNeverDecidesTheGiversRecords(t *testing.T) {
 		{"held reading", "/sync/reviews/meter-readings/" + one(`SELECT i.id::text FROM org_sync_review_items i JOIN org_meter_held_readings h ON (h.org_id,h.review_item_id)=(i.org_id,i.id) WHERE i.org_id=$1`) + "/resolve", command(1, map[string]any{"decision": "REFUSE", "reason": "Synthetic"}), 403, forbidden, "meter.reading.correct"},
 		{"held fueling", "/sync/reviews/fuelings/" + orphan.Snapshot().ReviewItemID + "/resolve", heldDecision(t, "REFUSE", "Synthetic"), 403, forbidden, "fuel.fueling.review"},
 		{"reimbursement", "/reimbursements/" + owedID + "/pay", command(1, map[string]any{"amount_centavos": "3250", "paid_on": day, "method": "TRANSFER", "note": ""}), 409, "SELF_APPROVAL", ""},
+		{"advance", "/advances/give", giving("1000"), 409, "SELF_APPROVAL", ""},
+		{"return of an advance", "/advances/" + advance + "/return", command(1, map[string]any{"amount_centavos": "100", "returned_on": today, "method": "CASH"}), 409, "SELF_APPROVAL", ""},
 	}
 	x.refuse(t, x.joao, drivers)
 	// Reading them stays open: the substitute sees the whole queue.

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-780: what the company still owes the member -->
+<resources>
+    <string name="enterprise_reimbursements_title">Возмещения</string>
+    <string name="enterprise_reimbursements_open">Открыть возмещения</string>
+    <string name="enterprise_reimbursements_copy">Одобренные расходы, которые вы оплатили сами.</string>
+    <string name="enterprise_reimbursements_total">Компания ещё должна вам</string>
+    <string name="enterprise_reimbursements_money">R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_checked">Проверено: %1$s</string>
+    <string name="enterprise_reimbursements_refresh">Проверить сейчас</string>
+    <string name="enterprise_reimbursements_history">Показать и уже оплаченные</string>
+    <string name="enterprise_reimbursements_more">Показать ещё</string>
+    <string name="enterprise_reimbursements_empty">Сейчас получать нечего. Расход появится здесь после одобрения компанией.</string>
+    <string name="enterprise_reimbursements_empty_history">Возмещений пока нет.</string>
+    <string name="enterprise_reimbursements_fuel">Заправка</string>
+    <string name="enterprise_reimbursements_due">Сумма: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_paid">Выплачено компанией: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_remaining">Осталось получить: R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_to_return">Компания выплатила на R$\u00A0%1$s больше. Обсудите возврат с компанией.</string>
+    <string name="enterprise_reimbursements_state_open">Ожидает выплаты</string>
+    <string name="enterprise_reimbursements_state_part">Выплачено частично</string>
+    <string name="enterprise_reimbursements_state_settled">Выплачено</string>
+    <string name="enterprise_reimbursements_state_overpaid">Выплачено больше</string>
+    <string name="enterprise_reimbursements_offline">Нет соединения. Подключитесь, чтобы узнать, сколько должна компания.</string>
+    <string name="enterprise_reimbursements_offline_kept">Нет соединения. Это суммы последней проверки.</string>
+    <string name="enterprise_reimbursements_failed">Сейчас проверить не удалось. Попробуйте ещё раз.</string>
+    <string name="enterprise_reimbursements_failed_kept">Сейчас проверить не удалось. Это суммы последней проверки.</string>
+    <string name="enterprise_reimbursements_denied">В этой компании у вас нет доступа к возмещениям.</string>
+</resources>
