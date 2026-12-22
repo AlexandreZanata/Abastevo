@@ -115,15 +115,17 @@ func (d *Dispatcher) RunOnce(ctx context.Context) (bool, error) {
 
 // run handles one claimed job and stores how it ended.
 func (d *Dispatcher) run(ctx context.Context, job Job) (outcome, error) {
+	// A kind or version that this worker does not know may belong to the next
+	// release, whose worker is arriving: wait as after any other failure.
 	handler, ok := d.Handlers[job.Kind]
 	if !ok {
-		return d.fail(ctx, job, 0, "unknown kind: "+job.Kind)
+		return d.fail(ctx, job, d.retryDelay(), "unknown kind: "+job.Kind)
 	}
 	var envelope struct {
 		Version int `json:"version"`
 	}
 	if err := json.Unmarshal(job.Payload, &envelope); err != nil || envelope.Version != handler.Version() {
-		return d.fail(ctx, job, 0, fmt.Sprintf("unsupported payload version for %s", job.Kind))
+		return d.fail(ctx, job, d.retryDelay(), fmt.Sprintf("unsupported payload version for %s", job.Kind))
 	}
 	handling, release := d.keepLease(ctx, job)
 	handlerErr := d.handle(handling, handler, job)
