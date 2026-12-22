@@ -59,8 +59,19 @@ def upgrade(db):
             raise
 
 
+def bound(name, params):
+    sql, params = QUERIES[name], dict(params)
+    # Room turns a list argument into one placeholder per value.
+    for key, values in [(k, v) for k, v in params.items() if isinstance(v, list)]:
+        del params[key]
+        named = {f'{key}{i}': value for i, value in enumerate(values)}
+        sql = re.sub(rf':{key}\b', ','.join(f':{n}' for n in named), sql)
+        params.update(named)
+    return sql, params
+
+
 def q(db, name, **params):
-    return db.execute(QUERIES[name], params)
+    return db.execute(*bound(name, params))
 
 
 def directory_row(db, station, scope='page', position=0, name='Synthetic station'):
@@ -181,9 +192,11 @@ class MobilePaginationSQL(unittest.TestCase):
             reopened.close()
 
     def test_anp_search_unicode_literal_wildcards_and_global_stable_price_pages(self):
-        params = dict(surveyWeekId='w1', state='SP', municipality='SAO PAULO', fuelProduct='GASOLINE_REGULAR', search='são', limit=20, offset=0)
+        params = dict(surveyWeekId='w1', state='SP', municipalities=['SAO PAULO'], fuelProduct='GASOLINE_REGULAR', search='são', limit=20, offset=0)
         self.assertEqual('anp1', q(self.db, 'findPageByPrice', **params).fetchone()[0])
         self.assertEqual(1, q(self.db, 'countPage', **params).fetchone()[0])
+        both = {**params, 'municipalities': ['OUTRA CIDADE', 'SAO PAULO']}
+        self.assertEqual('anp1', q(self.db, 'findPageByPrice', **both).fetchone()[0])
         params['search'] = r'\%'
         self.assertEqual([], q(self.db, 'findPageByPrice', **params).fetchall())
         params['search'] = ''
@@ -196,7 +209,8 @@ class MobilePaginationSQL(unittest.TestCase):
         second = q(self.db, 'findPageByPrice', **params).fetchall()
         self.assertEqual(20, len(first)); self.assertEqual(20, len(second))
         self.assertFalse({x[0] for x in first} & {x[0] for x in second})
-        plans = [row[3] for row in self.db.execute('EXPLAIN QUERY PLAN '+QUERIES['findPageByPrice'], params)]
+        sql, values = bound('findPageByPrice', params)
+        plans = [row[3] for row in self.db.execute('EXPLAIN QUERY PLAN ' + sql, values)]
         self.assertTrue(any('idx_station_discovery_price' in plan for plan in plans), plans)
         self.assertFalse(any('TEMP B-TREE' in plan for plan in plans), plans)
         samples = []
