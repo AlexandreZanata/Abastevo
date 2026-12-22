@@ -55,7 +55,8 @@ The flow has three steps, shown by the bar at the top: **Posto**, **Foto** and
 4. Check whether the board shows a club, app or payment restriction. Only report
    the ordinary price available to everyone in this flow. Confirm it above the
    send button when warned.
-5. Send. Empty fields and prices without a name are omitted. Check **Minhas
+5. Send. Empty fields and prices without a name are omitted. A value that is not
+   a price is marked in its row and has to be corrected first. Check **Minhas
    contribuições** for the pending submissions on this device.
 
 After taking a photo, changing the station requires discarding that draft.
@@ -78,9 +79,8 @@ image before publishing it. Anyone can view the whole photo, including areas
 outside a circular thumbnail. Avoid personal details. Cancel to keep your current
 photo. You can replace or remove a published image.
 
-The three steps are drawn from the app code with fictional stations, prices and
-distances. The board in the middle picture is a drawing placed where the camera
-image goes. The other screenshots use fictional contributors and photos. No
-sample was published. The [frozen website captures](../../assets/app-tutorial/README.md)
-show an earlier survey. See the [location rule](../../product/device-location.md),
+The three steps come from the running app on an emulator with a local API,
+fictional stations and a drawn price board in front of the camera. The other
+screenshots use fictional contributors and photos. No sample was published. The
+[website captures](../../assets/app-tutorial/README.md) show every step. See the [location rule](../../product/device-location.md),
 [OCR framing](../ocr-live-framing.md) and [profile rules](../../product/community/public-drivers.md).
