@@ -1,0 +1,23 @@
+{
+  "source_type": "original hand-written SVG geometry, no traced or generated image",
+  "subject": "free-flow gantry over the road, no booth",
+  "category_ink": "#3F51B5",
+  "category_semantics": "where a toll is charged, not its price or operator",
+  "svg_size": [
+    128,
+    128
+  ],
+  "svg_paths": 11,
+  "svg_sha256": "5c6086316eef4c2fbc339ad8eec340e91ba17ba835e0c85d9d0b5e94fd28430f",
+  "android_export_size": [
+    128,
+    128
+  ],
+  "android_sha256": "3baf0f50cf8a83a8c24483c7a1f377763bead91c5f79e811a88d64631deb9ec7",
+  "android_vector": "maps/engine/src/main/res/drawable/ic_map_toll_free_flow.xml",
+  "map_symbols": [
+    "abastevo-toll-free-flow",
+    "abastevo-toll-free-flow-selected"
+  ],
+  "attribution": "Original generic Abastevo artwork; no CoMaps, operator, road-sign or icon-set artwork was used. The repository MIT notice applies."
+}
