@@ -69,11 +69,26 @@ func (g FuelingReviewAuthority) CheckFuelingVoidTx(ctx context.Context, tx pgx.T
 func (g FuelingReviewAuthority) CheckFuelingPlaceTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
 	actor organization.CompanyActor, member string, write bool,
 ) error {
+	return g.checkCompany(ctx, tx, scope, actor, member, fuel.PlacePolicy(write))
+}
+
+// CheckFuelingHistoryTx proves the right to import over the whole organization
+// (B-BR-EMP-831).
+func (g FuelingReviewAuthority) CheckFuelingHistoryTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
+	actor organization.CompanyActor, member string, write bool,
+) error {
+	return g.checkCompany(ctx, tx, scope, actor, member, fuel.HistoryPolicy(write))
+}
+
+// checkCompany proves a right that no unit, asset or team can narrow.
+func (g FuelingReviewAuthority) checkCompany(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
+	actor organization.CompanyActor, member string, policy access.Policy,
+) error {
 	if tx == nil || g.Memberships == nil || g.Roles == nil || g.Capabilities == nil || actor.Validate() != nil || legalIdentity(scope, member) != nil {
 		return fuel.ErrUnavailable
 	}
 	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities}
-	if err := guard.check(ctx, tx, scope, actor, member, scope.OrgID().String(), fuel.PlacePolicy(write)); err != nil || !write {
+	if err := guard.check(ctx, tx, scope, actor, member, scope.OrgID().String(), policy); err != nil || !policy.Effect.Write() {
 		return err
 	}
 	return activeCompany(ctx, tx, scope)
