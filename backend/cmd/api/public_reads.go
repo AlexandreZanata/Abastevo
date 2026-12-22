@@ -65,18 +65,25 @@ func costlyPublicRead(r *http.Request) bool {
 // screens. perSecond is the configured allowance of the costly station reads;
 // zero turns every allowance off, which is the recovery when the client
 // address cannot be trusted. now may be nil.
-func clientAllowances(perSecond int, client func(*http.Request) (string, error), now func() time.Time) []func(http.Handler) http.Handler {
+func clientAllowances(perSecond int, client func(*http.Request) (string, error), refused func(kind string), now func() time.Time) []func(http.Handler) http.Handler {
 	if perSecond <= 0 {
 		return nil
 	}
-	return []func(http.Handler) http.Handler{
-		readlimit.New(perSecond, client, costlyPublicRead, now).Middleware,
+	var chain []func(http.Handler) http.Handler
+	for kind, limiter := range map[string]*readlimit.Limiter{
+		"screens": readlimit.New(perSecond, client, costlyPublicRead, now),
 		// A new pair of cities costs up to 60 ms of the only processor.
-		readlimit.NewBurst(2, 20, client, routeCalculation, now).Middleware,
+		"routes": readlimit.NewBurst(2, 20, client, routeCalculation, now),
 		// Carriers put many people behind one address: generous on purpose.
-		readlimit.NewBurst(20, 200, client, sharedBoardRead, now).Middleware,
-		readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now).Middleware,
+		"boards":   readlimit.NewBurst(20, 200, client, sharedBoardRead, now),
+		"accounts": readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now),
+	} {
+		if refused != nil {
+			limiter.Refused = func() { refused(kind) }
+		}
+		chain = append(chain, limiter.Middleware) // each request is of one kind, so the order is free
 	}
+	return chain
 }
 
 func routeCalculation(r *http.Request) bool { return readRoom(r) == roomRoutes }

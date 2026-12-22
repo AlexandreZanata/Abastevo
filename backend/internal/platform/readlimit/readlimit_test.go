@@ -28,7 +28,9 @@ func setup(perSecond int) (func(client, path string) *httptest.ResponseRecorder,
 }
 
 func TestOneClientRunsOutAndRecovers(t *testing.T) {
-	get, _, now := setup(2)
+	get, limiter, now := setup(2)
+	refused := 0
+	limiter.Refused = func() { refused++ }
 	for i := range 2 * burstSeconds {
 		if w := get("192.0.2.1", "/costly"); w.Code != http.StatusOK {
 			t.Fatalf("read %d refused", i)
@@ -37,6 +39,9 @@ func TestOneClientRunsOutAndRecovers(t *testing.T) {
 	w := get("192.0.2.1", "/costly")
 	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "1" || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("status=%d headers=%v", w.Code, w.Header())
+	}
+	if refused != 1 {
+		t.Fatalf("%d refusals observed", refused)
 	}
 	if get("192.0.2.2", "/costly").Code != http.StatusOK || get("192.0.2.1", "/cheap").Code != http.StatusOK {
 		t.Fatal("another client or a cheap read was refused")

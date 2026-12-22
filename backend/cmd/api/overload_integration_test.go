@@ -10,6 +10,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -65,6 +67,31 @@ func (s *databaseSwitch) stop() {
 	defer s.mu.Unlock()
 	for _, conn := range s.open {
 		conn.Close()
+	}
+}
+
+// metricsAddress reserves a loopback address for the private listener and
+// returns its environment entry and a reader for one scrape.
+func metricsAddress(t *testing.T) (env string, scrape func() string) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := ln.Addr().String()
+	ln.Close()
+	return "ANPFUEL_METRICS_ADDR=" + address, func() string {
+		t.Helper()
+		resp, err := http.Get("http://" + address + "/metrics")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
 	}
 }
 
@@ -130,11 +157,12 @@ func TestReadinessMeasuresTheDatabaseNotTheRequestQueue(t *testing.T) {
 	}
 	database := newDatabaseSwitch(t, dsn.Host)
 	dsn.Host = database.listener.Addr().String()
-	h, _ := startAPIProcess(t, dsn.String())
+	private, scrape := metricsAddress(t)
+	h, _ := startAPIProcess(t, dsn.String(), private)
 	h.call(h.req("GET", "/health/ready", nil), 200)
 
 	// Signed requests have no room, so only they can still hold all ten.
-	release := stuck(t, f, "identity_challenges", 10, 10, func(int) *http.Request {
+	release := stuck(t, f, "identity_challenges", 13, 10, func(int) *http.Request {
 		body, _ := json.Marshal(map[string]string{"fingerprint": newAPIKey(t).fp, "purpose": "REGISTER"})
 		return h.req("POST", "/v1/identity/challenges", body)
 	})
@@ -146,6 +174,15 @@ func TestReadinessMeasuresTheDatabaseNotTheRequestQueue(t *testing.T) {
 		t.Fatalf("readiness took %v, longer than the probe waits", took)
 	}
 	release()
+	exposed := scrape()
+	if !strings.Contains(exposed, "\ndb_pool_max 10\n") || !strings.Contains(exposed, "# TYPE db_pool_waits_total counter") {
+		t.Fatalf("no pool totals:\n%s", exposed)
+	}
+	for name, least := range map[string]float64{"db_pool_waits_total": 3, "db_pool_wait_seconds_total": 3} {
+		if got := metricValue(t, exposed, name); got < least {
+			t.Errorf("%s is %v after three requests waited more than a second, want at least %v", name, got, least)
+		}
+	}
 
 	database.stop()
 	time.Sleep(1100 * time.Millisecond)
@@ -161,7 +198,8 @@ func TestReadinessMeasuresTheDatabaseNotTheRequestQueue(t *testing.T) {
 // must be told to come back instead of waiting until the connection is cut.
 func TestStuckReadsAreRefusedAndLeaveRoomForTheRest(t *testing.T) {
 	f := orgtest.New(t)
-	h, _ := startAPIProcess(t, f.AdminDSN, "ANPFUEL_FORUM_ENABLED=true")
+	private, scrape := metricsAddress(t)
+	h, _ := startAPIProcess(t, f.AdminDSN, "ANPFUEL_FORUM_ENABLED=true", "ANPFUEL_PUBLIC_CACHE_MB=1", private)
 	release := stuck(t, f, "forum_posts", 30, 2, func(i int) *http.Request {
 		return h.req("GET", fmt.Sprintf("/v1/forum/posts?limit=%d", i+1), nil)
 	})
@@ -193,4 +231,31 @@ func TestStuckReadsAreRefusedAndLeaveRoomForTheRest(t *testing.T) {
 	if served != 2 || refused != 28 {
 		t.Fatalf("served %d, refused %d of 30 stuck reads", served, refused)
 	}
+
+	h.call(h.req("GET", "/v1/stations?municipality_code=3550308", nil), 200) // held since the read above
+	exposed := scrape()
+	for name, want := range map[string]float64{
+		`http_refused_total{cause="busy",kind="community"}`: 28,
+		`public_cache_reads_total{outcome="hit"}`:           1,
+		`public_cache_reads_total{outcome="miss"}`:          1,
+	} {
+		if got := metricValue(t, exposed, name); got != want {
+			t.Errorf("%s is %v, want %v", name, got, want)
+		}
+	}
+}
+
+func metricValue(t *testing.T, exposed, series string) float64 {
+	t.Helper()
+	for line := range strings.Lines(exposed) {
+		if raw, ok := strings.CutPrefix(line, series+" "); ok {
+			value, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return value
+		}
+	}
+	t.Errorf("%s is not exposed", series)
+	return 0
 }

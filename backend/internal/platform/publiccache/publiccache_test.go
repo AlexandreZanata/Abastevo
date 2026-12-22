@@ -506,3 +506,44 @@ type statusSpy struct {
 
 func (s statusSpy) WriteHeader(code int)        { *s.written = true; s.ResponseWriter.WriteHeader(code) }
 func (s statusSpy) Write(b []byte) (int, error) { *s.written = true; return s.ResponseWriter.Write(b) }
+
+func TestEachReadReportsItsOutcomeOnce(t *testing.T) {
+	seen := map[string]int{}
+	var mu sync.Mutex
+	c := New(1<<20, time.Minute, func(path string) Rule { return Rule{Shared: path != "/v1/other"} }, nil)
+	c.Observe = func(outcome string) {
+		mu.Lock()
+		seen[outcome]++
+		mu.Unlock()
+	}
+	entered, answer := make(chan struct{}, 1), make(chan struct{})
+	handler := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/a" && r.Header.Get("Cache-Control") == "" {
+			entered <- struct{}{}
+			<-answer
+		}
+		httpapi.WriteJSON(w, r, http.StatusOK, "public, max-age=60", []byte(`{}`))
+	}))
+	read := func(path, control string) {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		if control != "" {
+			r.Header.Set("Cache-Control", control)
+		}
+		handler.ServeHTTP(httptest.NewRecorder(), r)
+	}
+	var readers sync.WaitGroup
+	readers.Go(func() { read("/v1/a", "") })
+	<-entered
+	for range 3 {
+		readers.Go(func() { read("/v1/a", "") })
+	}
+	time.Sleep(20 * time.Millisecond)
+	close(answer)
+	readers.Wait()
+	read("/v1/a", "")
+	read("/v1/a", "no-cache")
+	read("/v1/other", "")
+	if len(seen) != 3 || seen["miss"] != 2 || seen["joined"] != 3 || seen["hit"] != 1 {
+		t.Fatalf("outcomes: %v", seen)
+	}
+}

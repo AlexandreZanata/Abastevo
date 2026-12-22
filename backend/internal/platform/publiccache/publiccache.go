@@ -64,6 +64,10 @@ type Cache struct {
 	now      func() time.Time
 	// writes counts the changes this process has accepted.
 	writes uint64
+	// Observe, when set before the first request, learns how each cacheable
+	// read ended: "hit" from memory, "joined" with a running read, or "miss"
+	// when it ran the handler.
+	Observe func(outcome string)
 }
 
 type entry struct {
@@ -134,6 +138,7 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 		young := rule.Lifetime
 		if young <= 0 && refresh(r.Header) {
 			if young = rule.Young; young <= 0 {
+				c.observe("miss")
 				c.fill(w, r, next, key, rule, nil)
 				return
 			}
@@ -141,10 +146,12 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 		for {
 			hit, shared, lead := c.lookup(r, key, young)
 			if hit != nil {
+				c.observe("hit")
 				c.replay(w, r, hit)
 				return
 			}
 			if lead {
+				c.observe("miss")
 				c.lead(w, r, next, key, rule, shared)
 				return
 			}
@@ -156,21 +163,30 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 			}
 			switch {
 			case shared.entry != nil:
+				c.observe("joined")
 				c.replay(w, r, shared.entry)
 				return
 			case shared.failure != nil:
+				c.observe("joined")
 				if shared.failure.retryAfter != "" {
 					w.Header().Set("Retry-After", shared.failure.retryAfter)
 				}
 				httpapi.WriteError(w, r, shared.failure.status, shared.failure.code, shared.failure.message, nil)
 				return
 			case shared.private:
+				c.observe("miss")
 				next.ServeHTTP(w, r)
 				return
 			}
 			// The reader who ran it crashed: one of those left takes over.
 		}
 	})
+}
+
+func (c *Cache) observe(outcome string) {
+	if c.Observe != nil {
+		c.Observe(outcome)
+	}
 }
 
 // lookup finds a kept or running answer, or makes the caller lead a new read.

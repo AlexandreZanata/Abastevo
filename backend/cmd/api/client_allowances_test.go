@@ -12,8 +12,9 @@ import (
 // for the others from the same address, which many people may share.
 func TestEachKindOfWorkHasItsOwnAllowance(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
+	refusals := map[string]int{}
 	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	for _, limit := range slices.Backward(clientAllowances(20, func(r *http.Request) (string, error) { return r.RemoteAddr, nil }, func() time.Time { return now })) {
+	for _, limit := range slices.Backward(clientAllowances(20, func(r *http.Request) (string, error) { return r.RemoteAddr, nil }, func(kind string) { refusals[kind]++ }, func() time.Time { return now })) {
 		handler = limit(handler)
 	}
 	send := func(address, method, path string) int {
@@ -27,13 +28,14 @@ func TestEachKindOfWorkHasItsOwnAllowance(t *testing.T) {
 		return w.Code
 	}
 	for i, kind := range []struct {
+		name     string
 		burst    int
 		requests [][2]string
 	}{
-		{20, [][2]string{{"GET", "/v1/road-costs/trip"}, {"GET", "/v1/road-costs/freight"}}},
-		{200, [][2]string{{"GET", "/v1/community/summary"}, {"GET", "/v1/map/assertions"}, {"GET", "/v1/community/drivers/x"}, {"GET", "/v1/forum/posts"}, {"GET", "/v1/forum/posts/x/comments"}, {"GET", "/v1/feedback/comments"}, {"GET", "/v1/contributors"}}},
-		{100, [][2]string{{"POST", "/v1/accounts/recovery"}, {"POST", "/v1/accounts/keys/login"}, {"POST", "/v1/accounts/sessions/refresh"}, {"POST", "/v1/accounts/providers/login"}, {"POST", "/v1/accounts/email/codes"}}},
-		{120, [][2]string{{"GET", "/v1/stations"}, {"GET", "/v1/stations/nearby"}, {"GET", "/v1/prices/ranking"}, {"GET", "/v1/community/feed"}}},
+		{"routes", 20, [][2]string{{"GET", "/v1/road-costs/trip"}, {"GET", "/v1/road-costs/freight"}}},
+		{"boards", 200, [][2]string{{"GET", "/v1/community/summary"}, {"GET", "/v1/map/assertions"}, {"GET", "/v1/community/drivers/x"}, {"GET", "/v1/forum/posts"}, {"GET", "/v1/forum/posts/x/comments"}, {"GET", "/v1/feedback/comments"}, {"GET", "/v1/contributors"}}},
+		{"accounts", 100, [][2]string{{"POST", "/v1/accounts/recovery"}, {"POST", "/v1/accounts/keys/login"}, {"POST", "/v1/accounts/sessions/refresh"}, {"POST", "/v1/accounts/providers/login"}, {"POST", "/v1/accounts/email/codes"}}},
+		{"screens", 120, [][2]string{{"GET", "/v1/stations"}, {"GET", "/v1/stations/nearby"}, {"GET", "/v1/prices/ranking"}, {"GET", "/v1/community/feed"}}},
 	} {
 		address := "192.0.2." + string(rune('1'+i))
 		for n := range kind.burst {
@@ -46,12 +48,17 @@ func TestEachKindOfWorkHasItsOwnAllowance(t *testing.T) {
 				t.Errorf("%v has no allowance", q)
 			}
 		}
+		if refusals[kind.name] != len(kind.requests) || len(refusals) != 1 {
+			t.Errorf("refusals %v, want %d of %s", refusals, len(kind.requests), kind.name)
+		}
+		clear(refusals)
 		for _, q := range [][2]string{{"GET", "/v1/road-costs/trip"}, {"GET", "/v1/forum/posts"}, {"POST", "/v1/accounts/sessions/refresh"}, {"GET", "/v1/stations/nearby"}} {
 			own := slices.Contains(kind.requests, q)
 			if got := send(address, q[0], q[1]); !own && got != http.StatusOK {
 				t.Errorf("%v was refused because of %v", q, kind.requests[0])
 			}
 		}
+		clear(refusals)
 		if send("198.51.100.1", kind.requests[0][0], kind.requests[0][1]) != http.StatusOK {
 			t.Errorf("another address was refused with %v", kind.requests[0])
 		}
@@ -63,7 +70,7 @@ func TestEachKindOfWorkHasItsOwnAllowance(t *testing.T) {
 			}
 		}
 	}
-	if clientAllowances(0, nil, nil) != nil {
+	if clientAllowances(0, nil, nil, nil) != nil {
 		t.Fatal("zero did not turn the allowances off")
 	}
 }

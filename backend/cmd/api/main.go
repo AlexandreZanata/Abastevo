@@ -251,6 +251,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		return regions.Lookup(ip)
 	}}
+	router.Use(httpserver.WarnSlow(logger, time.Second, func(r *http.Request) bool {
+		return isConversationStream(r) || transferDeadline(cfg)(r) > 0
+	}))
 	router.Use(traffic.Measure)
 	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds, usageRecorder.Observe))
 	organizationTelemetry, err := orgapi.Observe(metricsReg)
@@ -258,11 +261,24 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	router.Use(organizationTelemetry)
+	cacheReads, err := metricsReg.Counter("public_cache_reads_total", "Cacheable reads by outcome.", "outcome")
+	if err != nil {
+		return err
+	}
+	refusals, err := metricsReg.Counter("http_refused_total", "Requests refused before any work, by cause and kind.", "cause", "kind")
+	if err != nil {
+		return err
+	}
+	refused := func(cause string) func(string) {
+		return func(kind string) { _ = refusals.Inc(metricsReg, map[string]string{"cause": cause, "kind": kind}) }
+	}
+	sharedReads := publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil)
+	sharedReads.Observe = func(outcome string) { _ = cacheReads.Inc(metricsReg, map[string]string{"outcome": outcome}) }
 	// The cache answers first: only reads that reach storage spend the
 	// client's allowance and take a place in their room.
-	router.Use(httpserver.AnswerExpired, publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil).Middleware)
-	router.Use(clientAllowances(cfg.PublicReadsPerSecond, clientIP, nil)...)
-	router.Use(loadshed.New(readRooms, readRoomWait, readRoom, nil).Middleware)
+	router.Use(httpserver.AnswerExpired, sharedReads.Middleware)
+	router.Use(clientAllowances(cfg.PublicReadsPerSecond, clientIP, refused("client"), nil)...)
+	router.Use(loadshed.New(readRooms, readRoomWait, readRoom, refused("busy")).Middleware)
 	// Lazy pool: the process boots (live, not ready) while PostgreSQL is
 	// down. Closed after the server drains, at shutdown.
 	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.RequestOptions())
@@ -318,6 +334,23 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return float64(rawPool.Stat().IdleConns())
 	}); err != nil {
 		return err
+	}
+	if _, err := metricsReg.GaugeFunc("db_pool_max", "Most connections the request pool opens.", func() float64 {
+		return float64(rawPool.Stat().MaxConns())
+	}); err != nil {
+		return err
+	}
+	for name, total := range map[string]struct {
+		help string
+		read func(*pgxpool.Stat) float64
+	}{
+		"db_pool_waits_total":          {"Requests that found no idle connection.", func(s *pgxpool.Stat) float64 { return float64(s.EmptyAcquireCount()) }},
+		"db_pool_wait_seconds_total":   {"Seconds those requests waited for one.", func(s *pgxpool.Stat) float64 { return s.EmptyAcquireWaitTime().Seconds() }},
+		"db_pool_canceled_waits_total": {"Requests that gave up waiting for a connection.", func(s *pgxpool.Stat) float64 { return float64(s.CanceledAcquireCount()) }},
+	} {
+		if _, err := metricsReg.CounterFunc(name, total.help, func() float64 { return total.read(rawPool.Stat()) }); err != nil {
+			return err
+		}
 	}
 	if _, err := metricsReg.GaugeFunc("jobs_queued", "Queued jobs awaiting claim.", func() float64 {
 		ctx, cancel := scrapeCtx()

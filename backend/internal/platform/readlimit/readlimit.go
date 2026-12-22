@@ -88,6 +88,8 @@ type Limiter struct {
 	*Allowance[netip.Prefix]
 	client func(*http.Request) (string, error)
 	costly func(*http.Request) bool
+	// Refused, when set before the first request, observes every refusal.
+	Refused func()
 }
 
 // New allows perSecond sustained reads per client. perSecond <= 0 disables the
@@ -105,7 +107,7 @@ func NewBurst(perSecond, burst int, client func(*http.Request) (string, error), 
 	if perSecond <= 0 || burst <= 0 {
 		return nil
 	}
-	return &Limiter{NewAllowance[netip.Prefix](burst, time.Second/time.Duration(perSecond), now), client, costly}
+	return &Limiter{NewAllowance[netip.Prefix](burst, time.Second/time.Duration(perSecond), now), client, costly, nil}
 }
 
 // Middleware refuses a client that ran out of allowance with 429.
@@ -116,6 +118,9 @@ func (l *Limiter) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if l.costly(r) {
 			if wait := l.spend(r); wait > 0 {
+				if l.Refused != nil {
+					l.Refused()
+				}
 				w.Header().Set("Retry-After", RetryAfter(wait))
 				httpapi.WriteError(w, r, http.StatusTooManyRequests, "request.rate-limited", "too many requests, try again shortly", nil)
 				return

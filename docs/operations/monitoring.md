@@ -15,7 +15,10 @@ Alerts fire on codes and counts, never on identifiers.
 ```text
 http_requests_total{method,route,class}
 http_request_seconds_total{method,route,class}
-db_up db_pool_acquired db_pool_idle
+http_refused_total{cause,kind}
+public_cache_reads_total{outcome}
+db_up db_pool_acquired db_pool_idle db_pool_max
+db_pool_waits_total db_pool_wait_seconds_total db_pool_canceled_waits_total
 jobs_queued jobs_dead jobs_oldest_queued_seconds
 metrics_dropped_total
 ```
@@ -25,6 +28,13 @@ metrics_dropped_total
   templates plus `unmatched`. Contributor, station and observation
   IDs cannot become label values (pinned by unit test); per-metric
   series cap 512 drops runaways loudly via `metrics_dropped_total`.
+- `http_refused_total` counts answers given before any work: `cause="busy"` is
+  a full [room](edge-cache.md#rooms-for-anonymous-reads) (`503`) and
+  `cause="client"` an address without allowance (`429`). `outcome` of a
+  cacheable read is `hit`, `joined` (waited for a running read) or `miss`.
+- `db_pool_waits_total` also counts a request that opened a new connection
+  itself, so a few after a quiet time are normal; a growing
+  `db_pool_wait_seconds_total` means that requests queue for the database.
 - Gauges report `NaN` (unknown) when a scrape-time read fails, never
   a stale value.
 - `jobs_dead` counts dead jobs whose current death has no operator
@@ -38,6 +48,7 @@ identifier or a position:
 | `code` | Level | Fields | Meaning |
 |---|---|---|---|
 | `http.request` | info | `method route status duration_ms` | Every request, also one whose connection was cut |
+| `http.slow` | warning | `method route status duration_ms` | A request took longer than 1 s. Live streams and requests that carry a file are left out |
 | `http.panic` | error | `method route cause frames` | A handler crashed: the Go type of the cause and the first functions of this repository, with file and line. The value is never logged |
 
 A crash after the first byte of the answer cuts the connection, so half an
@@ -55,8 +66,14 @@ sum(rate(http_requests_total{class="5xx"}[5m]))
 sum(rate(http_request_seconds_total[5m])) by (class)
   / sum(rate(http_requests_total[5m])) by (class)
 
-# Pool saturation
-db_pool_acquired / (db_pool_acquired + db_pool_idle)
+# Pool saturation, and the average wait of a request that found it full
+db_pool_acquired / db_pool_max
+rate(db_pool_wait_seconds_total[5m]) / rate(db_pool_waits_total[5m])
+
+# Refused readers and the share of cacheable reads that cost no query
+sum(rate(http_refused_total[5m])) by (cause, kind)
+sum(rate(public_cache_reads_total{outcome!="miss"}[5m]))
+  / sum(rate(public_cache_reads_total[5m]))
 
 # Queue backlog and dead letters
 jobs_queued

@@ -365,6 +365,22 @@ func recoverer(logger *telemetry.Logger) func(http.Handler) http.Handler {
 	}
 }
 
+// WarnSlow records a warning for each request that takes longer than limit.
+// expected selects requests that are long by nature, such as a live stream or
+// a file on its way. Mount it on the router, where the template is known.
+func WarnSlow(logger *telemetry.Logger, limit time.Duration, expected func(*http.Request) bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+			start := time.Now()
+			next.ServeHTTP(rec, r)
+			if elapsed := time.Since(start); elapsed > limit && !expected(r) {
+				logger.Slow(r.Context(), r.Method, routeTemplate(r), rec.status, elapsed)
+			}
+		})
+	}
+}
+
 // AnswerExpired answers for a handler that stopped without a word when the
 // request ran out of time; net/http would send an empty 200. Mount it inside
 // the middleware that records the status.
