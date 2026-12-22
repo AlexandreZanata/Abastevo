@@ -6,6 +6,7 @@
 ALTER TABLE official_station_prices SET (
     autovacuum_analyze_scale_factor = 0, autovacuum_analyze_threshold = 5000,
     autovacuum_vacuum_insert_scale_factor = 0, autovacuum_vacuum_insert_threshold = 5000);
--- A registry sync rewrites some dozens of stations.
+-- A registry sync leaves a few thousand dead rows, less than the fifth of the
+-- stations that autovacuum waits for, spread over almost every page.
 ALTER TABLE directory_stations SET (
     autovacuum_vacuum_scale_factor = 0, autovacuum_vacuum_threshold = 500);

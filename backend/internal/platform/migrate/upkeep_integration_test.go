@@ -30,7 +30,7 @@ func TestUsualWritesReachAutovacuum(t *testing.T) {
 	}{
 		{"official_station_prices", "autovacuum_analyze", 5_000_000, 19_000},       // one weekly import
 		{"official_station_prices", "autovacuum_vacuum_insert", 5_000_000, 19_000}, // one weekly import
-		{"directory_stations", "autovacuum_vacuum", 50_000, 1_000},                 // a few weeks of registry changes
+		{"directory_stations", "autovacuum_vacuum", 50_000, 1_000},                 // less than one registry sync leaves dead
 	} {
 		var needed float64
 		if err := conn.QueryRow(t.Context(), `

@@ -70,7 +70,7 @@ FK relationships enforce existence without handing ownership to callers. Optimis
 
 See SECURITY_PRIVACY for the authoritative proposed retention periods. Initial sizing assumptions: 20k station-price rows/week means ~1.04M/year before corrections; 1,000 observations/day means 365k/year plus votes/events; 10,000/day means 3.65M/year. These are workload scenarios, not actual current usage. Measure relation/index size and WAL amplification from seeded data.
 
-`official_station_prices` and `directory_stations` call autovacuum after a fixed number of rows, not a share of the table, so each weekly import and each month of registry changes refreshes their statistics and visibility map. Give a table that grows by regular batches the same settings.
+`official_station_prices` and `directory_stations` call autovacuum after a fixed number of rows, not a share of the table, so a weekly import refreshes the statistics and visibility map of the prices, and a registry sync leaves the stations vacuumed. Give a table that grows by regular batches the same settings.
 
 Do not partition v1. Reassess time partitions when retention deletion/vacuum, index size or p95 queries miss budgets after indexing/tuning. A future partition design must preserve natural uniqueness, FKs and idempotency across partitions; document it in an ADR before migration. Object storage growth depends on photo rate×average bytes×retention, not MAU alone.
 
