@@ -899,7 +899,7 @@
       "title": "Fonte e data",
       "open": "Abrir a fonte",
       "independent": "A abastevo é independente e não representa a ANTT, a ANP, a ANEEL, o Inmetro ou qualquer concessionária.",
-      "tolls": "Dados reunidos em {date}, de tabelas da ANTT e da ARTESP e do OpenStreetMap. Tarifas mudam: confira a placa da praça.",
+      "tolls": "Dados reunidos em {date}, das tabelas da ANTT e do OpenStreetMap. Tarifas mudam: confira a placa da praça.",
       "operators": "Dados reunidos em {date}, dos sites das concessionárias, da ANTT e do OpenStreetMap.",
       "economy": "Programa Brasileiro de Etiquetagem Veicular (Inmetro), tabela de {edition}.",
       "energy": "Tarifas homologadas pela ANEEL (TE + TUSD, residencial B1), com a vigência de cada distribuidora na tabela.",

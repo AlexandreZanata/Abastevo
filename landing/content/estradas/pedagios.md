@@ -19,7 +19,7 @@ related:
 
 Cada pedágio mostra a origem do valor. A ordem é sempre esta:
 
-1. **Tabela oficial**: o valor está na tabela da ANTT ou da ARTESP.
+1. **Tabela oficial**: o valor está na tabela da ANTT.
 2. **Igual à tabela oficial**: o valor veio do OpenStreetMap e é o mesmo da
    tabela da concessão.
 3. **Informado no OpenStreetMap**: alguém conferiu o valor no mapa aberto nos
@@ -54,5 +54,4 @@ concessionária. Achou um erro? Corrija no
 ## Fontes
 
 - [ANTT: dados abertos das praças de pedágio](https://dados.antt.gov.br/dataset/praca-de-pedagio)
-- [ARTESP: rodovias concedidas de São Paulo](https://www.artesp.sp.gov.br/)
 - [OpenStreetMap: licença e atribuição](https://www.openstreetmap.org/copyright)

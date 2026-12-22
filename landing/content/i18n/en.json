@@ -899,7 +899,7 @@
       "title": "Source and date",
       "open": "Open the source",
       "independent": "abastevo is independent and does not represent ANTT, ANP, ANEEL, Inmetro or any operator.",
-      "tolls": "Data gathered on {date} from ANTT and ARTESP tables and OpenStreetMap. Rates change: check the sign at the plaza.",
+      "tolls": "Data gathered on {date} from ANTT tables and OpenStreetMap. Rates change: check the sign at the plaza.",
       "operators": "Data gathered on {date} from operator websites, ANTT and OpenStreetMap.",
       "economy": "Brazilian Vehicle Labeling Program (Inmetro), {edition} table.",
       "energy": "Rates approved by ANEEL (TE + TUSD, residential B1), with each distributor's validity in the table.",

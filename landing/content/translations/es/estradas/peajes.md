@@ -24,7 +24,7 @@ related:
 Cada peaje muestra el origen del valor, siempre en este orden:
 
 1. **Tabla oficial**: el valor está en la tabla de la ANTT, la agencia federal
-   de transporte terrestre, o de la ARTESP, la agencia del estado de São Paulo.
+   de transporte terrestre.
 2. **Igual a la tabla oficial**: el valor vino de OpenStreetMap y es el mismo de
    la tabla de la concesión.
 3. **Informado en OpenStreetMap**: alguien verificó el valor en el mapa abierto
@@ -58,5 +58,4 @@ concesionaria. ¿Encontraste un error? Corrígelo en
 ## Fuentes
 
 - [ANTT: datos abiertos de las plazas de peaje](https://dados.antt.gov.br/dataset/praca-de-pedagio) (en portugués)
-- [ARTESP: rutas concesionadas de São Paulo](https://www.artesp.sp.gov.br/) (en portugués)
 - [OpenStreetMap: licencia y atribución](https://www.openstreetmap.org/copyright)

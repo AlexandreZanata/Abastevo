@@ -899,7 +899,7 @@
       "title": "Fuente y fecha",
       "open": "Abrir la fuente",
       "independent": "abastevo es independiente y no representa a la ANTT, la ANP, la ANEEL, el Inmetro ni a ninguna concesionaria.",
-      "tolls": "Datos reunidos el {date}, de tablas de la ANTT y de la ARTESP y de OpenStreetMap. Las tarifas cambian: revisa el cartel de la plaza.",
+      "tolls": "Datos reunidos el {date}, de tablas de la ANTT y de OpenStreetMap. Las tarifas cambian: revisa el cartel de la plaza.",
       "operators": "Datos reunidos el {date}, de los sitios de las concesionarias, de la ANTT y de OpenStreetMap.",
       "economy": "Programa Brasileño de Etiquetado Vehicular (Inmetro), tabla de {edition}.",
       "energy": "Tarifas homologadas por la ANEEL (TE + TUSD, residencial B1), con la vigencia de cada distribuidora en la tabla.",

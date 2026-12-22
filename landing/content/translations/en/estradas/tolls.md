@@ -24,7 +24,7 @@ related:
 Every toll shows the origin of its value, always in this order:
 
 1. **Official table**: the value is in the table of ANTT, the federal land
-   transport agency, or ARTESP, the São Paulo state agency.
+   transport agency.
 2. **Matches the official table**: the value came from OpenStreetMap and equals
    the one in the concession's table.
 3. **Reported on OpenStreetMap**: someone checked the value on the open map in
@@ -58,5 +58,4 @@ website. Found a mistake? Fix it on
 ## Sources
 
 - [ANTT: open data on toll plazas](https://dados.antt.gov.br/dataset/praca-de-pedagio) (in Portuguese)
-- [ARTESP: concession highways in São Paulo](https://www.artesp.sp.gov.br/) (in Portuguese)
 - [OpenStreetMap: license and attribution](https://www.openstreetmap.org/copyright)
