@@ -72,6 +72,11 @@
       "change": "Same geometry and viewBox; original blue mapped to white and very light gray, and green mapped to gray. Transparent background.",
       "sha256": "6c3cc01793a0831a85fcb90db4ccf6e8f5b1511ac27142b1ce1a451dabe9a3c4"
     },
+    "favicon-mono.svg": {
+      "use": "light scheme on the developer portal and the company panel",
+      "change": "Negative of favicon-dark.svg: same geometry and viewBox, black and dark gray folds, transparent background.",
+      "sha256": "f63e75b53ab26b7e5c3b6558ce289f2486b6e877e04ac4d77ac1f71b22e5bf2d"
+    },
     "note": "The PNG icons keep the white square for launchers that need an opaque icon.",
     "favicon.ico": {
       "use": "legacy browser fallback",
