@@ -33232,7 +33232,9 @@ paths:
         asset_id it returns that vehicle and its 100 newest spans. The period selects spans
         by the reporting day of the closing fueling. A span without enough evidence has a
         reason and zero figures, and is never part of a total. Every call reads the current
-        reviews, corrections and readings.
+        reviews, corrections and readings. Imported history follows the same rules, is marked
+        as imported and has totals of its own. A span with imported and recorded fuelings has
+        no figure.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -61191,8 +61193,6 @@ components:
           type: string
           pattern: '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$'
           description: A supplier in use of this organization, or empty to remove the link.
-    EnterpriseFuelingPlaceLinked:
-      type: object
     EnterpriseFuelingHistoryLine:
       type: object
       additionalProperties: false
@@ -61363,6 +61363,8 @@ components:
               note: {type: string}
         next_cursor: {type: string}
         data_mode: {type: string, enum: [SYNTHETIC]}
+    EnterpriseFuelingPlaceLinked:
+      type: object
       additionalProperties: false
       required: [fueling_id, link_revision, replayed]
       properties:
@@ -64798,7 +64800,7 @@ components:
     EnterpriseConsumptionReason:
       description: The first missing evidence.
       type: string
-      enum: [PENDING_REVIEW, DECLARED_GAP, READING_MISSING, READING_SUSPECT, READING_ORDER, METER_CHANGED, MIXED_PRODUCTS, PRODUCT_NOT_ACCEPTED, SHARED_USAGE, CNG_METHOD_UNSUPPORTED, METHOD_UNSUPPORTED, NO_FULL_TANK]
+      enum: [PENDING_REVIEW, DECLARED_GAP, READING_MISSING, READING_SUSPECT, READING_ORDER, METER_CHANGED, MIXED_PRODUCTS, PRODUCT_NOT_ACCEPTED, SHARED_USAGE, CNG_METHOD_UNSUPPORTED, METHOD_UNSUPPORTED, NO_FULL_TANK, IMPORTED_MIX, IMPORTED_ORDER]
     EnterpriseConsumptionBasis:
       description: Usage is in metres for DISTANCE and in seconds for HOURS.
       type: string
@@ -64815,6 +64817,7 @@ components:
         cost_centavos: {type: integer, format: int64, minimum: 0}
         spans: {type: integer, minimum: 0}
         insufficient: {type: integer, minimum: 0}
+        imported: {type: boolean, description: True for history the company declared in a sheet.}
     EnterpriseConsumptionVehicle:
       type: object
       additionalProperties: false
@@ -64835,18 +64838,24 @@ components:
           required: [fuelings]
           properties:
             since: {type: string, format: date-time}
+            since_day: {type: string, format: date, description: Present when the hour is unknown.}
             fuelings: {type: integer, minimum: 0}
             reason: {$ref: '#/components/schemas/EnterpriseConsumptionReason'}
     EnterpriseConsumptionSpan:
       type: object
       additionalProperties: false
-      required: [basis, product, opened_at, closed_at, closed_by_fueling_id, opening_reading, closing_reading, usage, quantity_milli, cost_centavos, fuelings]
+      required: [basis, product, opened_at, closed_at, opening_reading, closing_reading, usage, quantity_milli, cost_centavos, fuelings]
       properties:
         basis: {$ref: '#/components/schemas/EnterpriseConsumptionBasis'}
         product: {type: string}
         opened_at: {type: string, format: date-time}
         closed_at: {type: string, format: date-time}
         closed_by_fueling_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        closed_by_import_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        closed_by_line: {type: integer, minimum: 1}
+        opened_day: {type: string, format: date, description: Present when the hour of the opening is unknown.}
+        closed_day: {type: string, format: date, description: Present when the hour of the closing is unknown.}
+        imported: {type: boolean, description: True when any fueling of the span is imported.}
         opening_reading: {type: integer, format: int64, minimum: 0}
         closing_reading: {type: integer, format: int64, minimum: 0}
         usage: {type: integer, format: int64, minimum: 0}
@@ -64854,6 +64863,16 @@ components:
         cost_centavos: {type: integer, format: int64, minimum: 0}
         fuelings: {type: integer, minimum: 1}
         reason: {$ref: '#/components/schemas/EnterpriseConsumptionReason'}
+    EnterpriseConsumptionMonth:
+      type: object
+      additionalProperties: false
+      required: [month, approved_centavos, approved_fuelings, imported_centavos, imported_fuelings]
+      properties:
+        month: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'}
+        approved_centavos: {type: integer, format: int64, minimum: 0}
+        approved_fuelings: {type: integer, minimum: 0}
+        imported_centavos: {type: integer, format: int64, minimum: 0}
+        imported_fuelings: {type: integer, minimum: 0}
     EnterpriseConsumptionResponse:
       type: object
       additionalProperties: false
@@ -64862,7 +64881,7 @@ components:
         consumption:
           type: object
           additionalProperties: false
-          required: [method_version, vehicles, spans, next_cursor]
+          required: [method_version, vehicles, spans, months, older_months, next_cursor]
           properties:
             method_version: {type: string, enum: [fuel-consumption-v1]}
             vehicles:
@@ -64873,6 +64892,14 @@ components:
               type: array
               maxItems: 100
               items: {$ref: '#/components/schemas/EnterpriseConsumptionSpan'}
+            months:
+              description: >-
+                Fuel cost of the 36 newest months of the period, newest first, on the first page
+                only. Approved records and imported history are two amounts, never one sum.
+              type: array
+              maxItems: 36
+              items: {$ref: '#/components/schemas/EnterpriseConsumptionMonth'}
+            older_months: {type: boolean}
             next_cursor:
               anyOf:
               - $ref: '#/components/schemas/EnterpriseUUID'

@@ -358,13 +358,18 @@ type ConsumptionTotal struct {
 	CostCentavos  int64  `json:"cost_centavos"`
 	Spans         int    `json:"spans"`
 	Insufficient  int    `json:"insufficient"`
+	// Imported is the total of history the company declared, apart from what it
+	// recorded (B-BR-EMP-839).
+	Imported bool `json:"imported,omitempty"`
 }
 
 // ConsumptionWaiting says what the next figure of a vehicle still needs.
 type ConsumptionWaiting struct {
-	Since    *time.Time `json:"since,omitempty"`
-	Fuelings int        `json:"fuelings"`
-	Reason   string     `json:"reason,omitempty"`
+	Since *time.Time `json:"since,omitempty"`
+	// SinceDay replaces the hour of an imported fueling that has none.
+	SinceDay string `json:"since_day,omitempty"`
+	Fuelings int    `json:"fuelings"`
+	Reason   string `json:"reason,omitempty"`
 }
 
 type ConsumptionVehicle struct {
@@ -380,7 +385,7 @@ type ConsumptionSpanView struct {
 	Product        string    `json:"product"`
 	OpenedAt       time.Time `json:"opened_at"`
 	ClosedAt       time.Time `json:"closed_at"`
-	ClosedBy       string    `json:"closed_by_fueling_id"`
+	ClosedBy       string    `json:"closed_by_fueling_id,omitempty"`
 	OpeningReading int64     `json:"opening_reading"`
 	ClosingReading int64     `json:"closing_reading"`
 	Usage          int64     `json:"usage"`
@@ -388,13 +393,34 @@ type ConsumptionSpanView struct {
 	CostCentavos   int64     `json:"cost_centavos"`
 	Fuelings       int       `json:"fuelings"`
 	Reason         string    `json:"reason,omitempty"`
+	// Imported says that some fueling of the span was declared in a sheet. A
+	// day replaces the hour of an end that has none, and an imported closing
+	// fueling is named by its batch and line instead of a fueling record.
+	Imported       bool   `json:"imported,omitempty"`
+	OpenedDay      string `json:"opened_day,omitempty"`
+	ClosedDay      string `json:"closed_day,omitempty"`
+	ClosedByImport string `json:"closed_by_import_id,omitempty"`
+	ClosedByLine   int32  `json:"closed_by_line,omitempty"`
+}
+
+// ConsumptionMonth is the fuel cost of one month: approved records and imported
+// history, as two amounts that are never added (B-BR-EMP-839).
+type ConsumptionMonth struct {
+	Month            string `json:"month"`
+	ApprovedCentavos int64  `json:"approved_centavos"`
+	ApprovedCount    int64  `json:"approved_fuelings"`
+	ImportedCentavos int64  `json:"imported_centavos"`
+	ImportedCount    int64  `json:"imported_fuelings"`
 }
 
 type ConsumptionView struct {
 	MethodVersion string                `json:"method_version"`
 	Vehicles      []ConsumptionVehicle  `json:"vehicles"`
 	Spans         []ConsumptionSpanView `json:"spans"`
-	NextCursor    *string               `json:"next_cursor"`
+	// Months are the newest ones; OlderMonths says that the period has more.
+	Months      []ConsumptionMonth `json:"months"`
+	OlderMonths bool               `json:"older_months"`
+	NextCursor  *string            `json:"next_cursor"`
 }
 
 type FindingView struct {

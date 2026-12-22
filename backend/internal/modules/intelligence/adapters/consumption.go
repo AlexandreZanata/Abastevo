@@ -1,9 +1,12 @@
 package adapters
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,14 +21,29 @@ const (
 	consumptionVersion  = "fuel-consumption-v1"
 	consumptionVehicles = 50
 	consumptionSpans    = 100
+	consumptionMonths   = 36
 )
+
+// approvedFuelMonths sums the reviewed costs that the indicators also use.
+const approvedFuelMonths = `SELECT to_char(reporting_day::date,'YYYY-MM'),SUM(company_centavos)::bigint,COUNT(*)
+ FROM (` + intelligence.ReviewedCosts + `) costs
+ WHERE category='FUEL' AND review_state='APPROVED' AND ($5::text='' OR asset_id=$5) GROUP BY 1`
+
+// fuelEvent is where and when a measured fueling came from. Day is set only
+// when an imported one has no hour.
+type fuelEvent struct {
+	at          time.Time
+	day, batch  string
+	line        int32
+	submicrosec int16
+}
 
 // Consumption reads the spans from the current fuelings, reviews and readings
 // each time, so a correction can never leave an old figure behind.
 func (s *Store) Consumption(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, q app.ConsumptionQuery) (app.ConsumptionView, error) {
 	org := scope.OrgID().String()
 	return withOrgReadTx(ctx, s, scope, actor, member, org, app.KpiPolicy(), false, func(tx pgx.Tx) (app.ConsumptionView, error) {
-		out := app.ConsumptionView{MethodVersion: consumptionVersion, Vehicles: []app.ConsumptionVehicle{}, Spans: []app.ConsumptionSpanView{}}
+		out := app.ConsumptionView{MethodVersion: consumptionVersion, Vehicles: []app.ConsumptionVehicle{}, Spans: []app.ConsumptionSpanView{}, Months: []app.ConsumptionMonth{}}
 		w := costWindow{start: q.PeriodStart, end: q.PeriodEnd}
 		if err := w.validateDates(); err != nil {
 			return out, err
@@ -45,6 +63,11 @@ func (s *Store) Consumption(ctx context.Context, scope kernel.OrgScope, actor ap
 			vehicles = vehicles[:consumptionVehicles]
 			out.NextCursor = &vehicles[consumptionVehicles-1].ID
 		}
+		if q.Cursor == "" {
+			if out.Months, out.OlderMonths, err = fuelMonths(ctx, tx, queries, org, q.AssetID, w); err != nil {
+				return out, err
+			}
+		}
 		if len(vehicles) == 0 {
 			return out, nil
 		}
@@ -57,19 +80,44 @@ func (s *Store) Consumption(ctx context.Context, scope kernel.OrgScope, actor ap
 			return out, err
 		}
 		events := make([]intel.FuelMeasurement, 0, len(rows))
-		when, hourMeter := make(map[string]time.Time, len(rows)), map[string]bool{}
+		when, hourMeter := make(map[string]fuelEvent, len(rows)), map[string]bool{}
 		for _, r := range rows {
 			if !r.EnteredTank {
 				continue
 			}
-			when[r.ID] = r.OccurredAt.Time
+			when[r.ID] = fuelEvent{at: r.OccurredAt.Time, submicrosec: r.OccurredSubmicro}
 			if r.SegmentID != "" {
 				hourMeter[r.AssetID] = r.HourMeter
 			}
 			events = append(events, intel.FuelMeasurement{ID: r.ID, AssetID: r.AssetID, Product: r.Product, Unit: r.Unit, Segment: r.SegmentID, HourMeter: r.HourMeter,
 				Approved: r.State == "APPROVED", Refused: r.State == "REJECTED" || r.State == "VOIDED", Valid: r.ValidReading, SingleTank: r.SingleTank, Compatible: r.Compatible,
-				Full: r.Fill == "FULL", InPeriod: (w.start == "" || r.ReportingDay >= w.start) && (w.end == "" || r.ReportingDay <= w.end),
+				Full: r.Fill == "FULL", Timed: true, Day: r.ReportingDay, InPeriod: w.contains(r.ReportingDay),
 				Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos})
+		}
+		imported, err := queries.ImportedFuelMeasurements(ctx, intelligence.ImportedFuelMeasurementsParams{OrgID: org, AssetIds: ids})
+		if err != nil {
+			return out, err
+		}
+		for _, r := range imported {
+			event := fuelEvent{at: r.OccurredAt.Time, batch: r.ImportID, line: r.LineNumber}
+			if !r.Timed {
+				event.day = r.Day
+			}
+			id := r.ImportID + ":" + strconv.Itoa(int(r.LineNumber))
+			when[id] = event
+			if _, known := hourMeter[r.AssetID]; !known && r.SegmentID != "" {
+				hourMeter[r.AssetID] = r.HourMeter
+			}
+			events = append(events, intel.FuelMeasurement{ID: id, AssetID: r.AssetID, Product: r.Product, Unit: r.Unit, Segment: r.SegmentID, HourMeter: r.HourMeter,
+				Imported: true, Timed: r.Timed, Day: r.Day, Valid: r.ValidReading, SingleTank: r.SingleTank, Compatible: true, Full: r.Fill == "FULL", InPeriod: w.contains(r.Day),
+				Reading: r.Reading, Quantity: r.Quantity, Cents: r.PaidCentavos})
+		}
+		if len(imported) > 0 {
+			slices.SortStableFunc(events, func(a, b intel.FuelMeasurement) int {
+				x, y := when[a.ID], when[b.ID]
+				return cmp.Or(strings.Compare(a.AssetID, b.AssetID), x.at.Compare(y.at), cmp.Compare(x.submicrosec, y.submicrosec), strings.Compare(a.ID, b.ID))
+			})
+			intel.OrderImportedDays(events)
 		}
 		distance, byDistance := intel.ConsumptionSpans(events, false)
 		hours, byHours := intel.ConsumptionSpans(events, true)
@@ -85,8 +133,8 @@ func (s *Store) Consumption(ctx context.Context, scope kernel.OrgScope, actor ap
 			if vehicle.Totals == nil {
 				vehicle.Totals = []app.ConsumptionTotal{}
 			}
-			if at, ok := when[tail.OpenedBy]; ok {
-				vehicle.Waiting.Since = &at
+			if opened, ok := when[tail.OpenedBy]; ok {
+				vehicle.Waiting.Since, vehicle.Waiting.SinceDay = &opened.at, opened.day
 			}
 			out.Vehicles = append(out.Vehicles, vehicle)
 		}
@@ -104,14 +152,17 @@ func consumptionBasis(hours bool) string {
 	return "DISTANCE"
 }
 
-// consumptionTotals sums usage and quantity per vehicle, product and basis.
+// consumptionTotals sums usage and quantity per vehicle, product and basis, with
+// imported history always apart.
 func consumptionTotals(spans []intel.ConsumptionSpan) map[string][]app.ConsumptionTotal {
 	out := map[string][]app.ConsumptionTotal{}
 	for _, v := range spans {
 		list, basis := out[v.AssetID], consumptionBasis(v.HourMeter)
-		i := slices.IndexFunc(list, func(t app.ConsumptionTotal) bool { return t.Product == v.Product && t.Basis == basis })
+		i := slices.IndexFunc(list, func(t app.ConsumptionTotal) bool {
+			return t.Product == v.Product && t.Basis == basis && t.Imported == v.Imported
+		})
 		if i < 0 {
-			i, list = len(list), append(list, app.ConsumptionTotal{Product: v.Product, Basis: basis})
+			i, list = len(list), append(list, app.ConsumptionTotal{Product: v.Product, Basis: basis, Imported: v.Imported})
 		}
 		t := &list[i]
 		if v.Reason != "" || t.Usage > math.MaxInt64-v.Usage || t.QuantityMilli > math.MaxInt64-v.QuantityMilli || t.CostCentavos > math.MaxInt64-v.CostCentavos {
@@ -125,10 +176,15 @@ func consumptionTotals(spans []intel.ConsumptionSpan) map[string][]app.Consumpti
 }
 
 // consumptionSpanViews returns the newest spans first.
-func consumptionSpanViews(spans []intel.ConsumptionSpan, when map[string]time.Time) []app.ConsumptionSpanView {
+func consumptionSpanViews(spans []intel.ConsumptionSpan, when map[string]fuelEvent) []app.ConsumptionSpanView {
 	out := make([]app.ConsumptionSpanView, 0, len(spans))
 	for _, v := range spans {
-		out = append(out, app.ConsumptionSpanView{Basis: consumptionBasis(v.HourMeter), Product: v.Product, OpenedAt: when[v.OpenedBy], ClosedAt: when[v.ClosedBy], ClosedBy: v.ClosedBy,
+		opened, closed, record := when[v.OpenedBy], when[v.ClosedBy], v.ClosedBy
+		if closed.batch != "" {
+			record = ""
+		}
+		out = append(out, app.ConsumptionSpanView{Basis: consumptionBasis(v.HourMeter), Product: v.Product, OpenedAt: opened.at, ClosedAt: closed.at, ClosedBy: record,
+			Imported: v.Imported, OpenedDay: opened.day, ClosedDay: closed.day, ClosedByImport: closed.batch, ClosedByLine: closed.line,
 			OpeningReading: v.OpeningReading, ClosingReading: v.ClosingReading, Usage: v.Usage, QuantityMilli: v.QuantityMilli, CostCentavos: v.CostCentavos,
 			Fuelings: v.Fuelings, Reason: string(v.Reason)})
 	}
@@ -136,7 +192,41 @@ func consumptionSpanViews(spans []intel.ConsumptionSpan, when map[string]time.Ti
 		if order := b.ClosedAt.Compare(a.ClosedAt); order != 0 {
 			return order
 		}
-		return strings.Compare(b.ClosedBy, a.ClosedBy)
+		return cmp.Or(strings.Compare(b.ClosedBy, a.ClosedBy), cmp.Compare(b.ClosingReading, a.ClosingReading))
 	})
 	return out[:min(len(out), consumptionSpans)]
+}
+
+// fuelMonths puts the approved fuel cost of each month beside the imported one.
+func fuelMonths(ctx context.Context, tx pgx.Tx, queries *intelligence.Queries, org, asset string, w costWindow) ([]app.ConsumptionMonth, bool, error) {
+	months := map[string]app.ConsumptionMonth{}
+	rows, err := tx.Query(ctx, approvedFuelMonths, org, nil, w.start, w.end, asset)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var m app.ConsumptionMonth
+		if err := rows.Scan(&m.Month, &m.ApprovedCentavos, &m.ApprovedCount); err != nil {
+			return nil, false, err
+		}
+		months[m.Month] = m
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false, err
+	}
+	imported, err := queries.ImportedFuelMonths(ctx, intelligence.ImportedFuelMonthsParams{OrgID: org, AssetID: asset, FirstDay: w.start, LastDay: w.end})
+	if err != nil {
+		return nil, false, err
+	}
+	for _, r := range imported {
+		m := months[r.Month]
+		m.Month, m.ImportedCentavos, m.ImportedCount = r.Month, r.PaidCentavos, r.Fuelings
+		months[r.Month] = m
+	}
+	newest := slices.SortedFunc(maps.Values(months), func(a, b app.ConsumptionMonth) int { return strings.Compare(b.Month, a.Month) })
+	if newest == nil {
+		newest = []app.ConsumptionMonth{}
+	}
+	return newest[:min(len(newest), consumptionMonths)], len(newest) > consumptionMonths, nil
 }

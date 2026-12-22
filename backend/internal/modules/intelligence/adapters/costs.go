@@ -51,6 +51,10 @@ type costWindow struct {
 	start, end, asset, unit string
 }
 
+func (w costWindow) contains(day string) bool {
+	return (w.start == "" || day >= w.start) && (w.end == "" || day <= w.end)
+}
+
 func (w costWindow) validateDates() error {
 	start, end := w.start, w.end
 	for _, day := range []string{start, end} {
