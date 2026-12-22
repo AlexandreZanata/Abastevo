@@ -145,9 +145,9 @@ func TestRepositoryCannotPublishWrongScopeOrMalformedMetadata(t *testing.T) {
 	ctx, finish, s, actor, d := decision(t, id(20), false)
 	defer finish()
 	base := view(t, s, 20)
-	for name, alter := range map[string]func(*app.AssetView){"foreign-target": func(v *app.AssetView) { v.Ref = view(t, s, 21).Ref }, "wrong-revision": func(v *app.AssetView) { v.Revision = 0 }, "invalid-category": func(v *app.AssetView) { v.Profile.Category = "CAT_A" }, "blank-label": func(v *app.AssetView) { v.CategoryLabel = " " }, "invalid-state": func(v *app.AssetView) { v.State = "DISCARDED" }, "active-without-allocation": func(v *app.AssetView) { v.State = fleet.Active }, "invalid-unit": func(v *app.AssetView) { v.UnitID = "bad" }, "allocation-unset-time": func(v *app.AssetView) { v.UnitID = id(31); v.Allocation = &app.UnitAllocation{UnitID: id(31)} }, "allocation-wrong-unit": func(v *app.AssetView) {
+	for name, alter := range map[string]func(*app.AssetView){"foreign-target": func(v *app.AssetView) { v.Ref = view(t, s, 21).Ref }, "wrong-revision": func(v *app.AssetView) { v.Revision = 0 }, "invalid-category": func(v *app.AssetView) { v.Profile.Category = "CAT_A" }, "blank-label": func(v *app.AssetView) { v.CategoryLabel = " " }, "invalid-state": func(v *app.AssetView) { v.State = "DISCARDED" }, "active-without-allocation": func(v *app.AssetView) { v.State = fleet.Active }, "invalid-unit": func(v *app.AssetView) { v.UnitID = "bad" }, "allocation-unset-time": func(v *app.AssetView) { v.UnitID = id(31); v.Allocation = &app.UnitAllocation{UnitID: id(31)} }, "allocation-bad-unit": func(v *app.AssetView) {
 		v.UnitID = id(31)
-		v.Allocation = &app.UnitAllocation{UnitID: id(32), StartedAt: time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)}
+		v.Allocation = &app.UnitAllocation{UnitID: "bad", StartedAt: time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)}
 	}} {
 		t.Run(name, func(t *testing.T) {
 			v := base.Clone()
@@ -158,6 +158,14 @@ func TestRepositoryCannotPublishWrongScopeOrMalformedMetadata(t *testing.T) {
 				t.Fatal("malformed private source published", e)
 			}
 		})
+	}
+	// B-BR-EMP-678: the first allocation of an asset that moved names another unit.
+	moved := base.Clone()
+	moved.UnitID = id(31)
+	moved.Allocation = &app.UnitAllocation{UnitID: id(32), StartedAt: time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)}
+	out, e := (app.AssetService{Enabled: true, Repository: &repository{view: moved}}).Read(ctx, s, actor, d, id(20))
+	if e != nil || out.UnitID != id(31) || out.Allocation == nil || out.Allocation.UnitID != id(32) {
+		t.Fatal("moved asset refused", e)
 	}
 }
 
