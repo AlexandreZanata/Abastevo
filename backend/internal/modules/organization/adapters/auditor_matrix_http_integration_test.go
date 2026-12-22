@@ -274,6 +274,8 @@ var auditorPositiveRoutes = []string{
 	"/v1/orgs/{org_id}/settings/read",
 	"/v1/orgs/{org_id}/settings/revision/read",
 	"/v1/orgs/{org_id}/tracking/policy/read",
+	"/v1/orgs/{org_id}/trips/list",
+	"/v1/orgs/{org_id}/trips/{trip_id}/read",
 	"/v1/orgs/{org_id}/trips/{trip_id}/track/read",
 	"/v1/orgs/{org_id}/trips/{trip_id}/track/replay",
 }
@@ -407,6 +409,13 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	trackReadGrants(t, tracked)
 	values["{trip_id}"] = tracked.trip
 	values["{geofence_id}"] = onboardingID(t)
+	// EMP-TRIP-006: the AUDITOR lists every trip and reads one, with no place.
+	if items := call("/v1/orgs/{org_id}/trips/list", map[string]any{"limit": 20}, 200, "", "")["items"].([]any); len(items) != 1 || items[0].(map[string]any)["trip_id"] != tracked.trip {
+		t.Fatal("auditor trip list", items)
+	}
+	if read := call("/v1/orgs/{org_id}/trips/{trip_id}/read", map[string]any{}, 200, "", ""); read["trip_id"] != tracked.trip || len(read["timeline"].([]any)) == 0 {
+		t.Fatal("auditor trip read", read)
+	}
 	if page := call("/v1/orgs/{org_id}/trips/{trip_id}/track/read", map[string]any{}, 200, "", ""); page["trip_id"] != tracked.trip || len(page["segments"].([]any)) != 2 {
 		t.Fatal("auditor recorded-track read", page["trip_id"])
 	}
@@ -522,7 +531,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 263 || positive != 44 || denied != 219 {
+	if len(routes) != 265 || positive != 46 || denied != 219 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 

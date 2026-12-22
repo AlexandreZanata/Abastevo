@@ -117,6 +117,8 @@ type ReviewFilter struct {
 	AfterID string
 	Limit   int
 	History bool
+	// TripID lists only the fuelings of that trip (B-BR-EMP-707).
+	TripID string
 }
 
 type ReviewItem struct {

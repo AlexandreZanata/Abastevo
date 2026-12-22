@@ -82,7 +82,7 @@ func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, act
 	if err := s.validate(scope, actor, member, org); err != nil {
 		return app.ReviewPage{}, err
 	}
-	if filter.Limit < 1 || filter.Limit > 100 || filter.AfterID != "" && !audit.ValidID(filter.AfterID) {
+	if filter.Limit < 1 || filter.Limit > 100 || filter.AfterID != "" && !audit.ValidID(filter.AfterID) || filter.TripID != "" && !audit.ValidID(filter.TripID) {
 		return app.ReviewPage{}, review.ErrInvalid
 	}
 	var page app.ReviewPage
@@ -91,7 +91,7 @@ func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, act
 			return s.Authority.FuelingReviewReachTx(ctx, tx, scope, actor, member)
 		}, func(reach permissions.Reach) error {
 			rows, err := q.New(tx).FuelingReviewQueue(ctx, q.FuelingReviewQueueParams{
-				OrgID: org, AfterID: filter.AfterID, History: filter.History,
+				OrgID: org, AfterID: filter.AfterID, History: filter.History, TripID: filter.TripID,
 				ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, ReachTeams: reach.Teams, RowLimit: int32(filter.Limit + 1),
 			})
 			if err != nil {

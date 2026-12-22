@@ -90,13 +90,19 @@ func (s ReviewStore) transaction(ctx context.Context, scope kernel.OrgScope, act
 }
 
 func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member string, action app.ReviewAction, filter app.ReviewFilter) (app.ReviewPage, error) {
-	if action.Write() || filter.Limit < 1 || filter.Limit > 100 || filter.AfterID != "" && !audit.ValidID(filter.AfterID) {
+	if action.Write() || filter.Limit < 1 || filter.Limit > 100 || filter.AfterID != "" && !audit.ValidID(filter.AfterID) ||
+		action.Own() && (filter.State != "" || filter.TripID != "") || filter.TripID != "" && !audit.ValidID(filter.TripID) {
 		return app.ReviewPage{}, review.ErrInvalid
+	}
+	if filter.State != "" {
+		if _, err := review.ParseState(string(filter.State)); err != nil {
+			return app.ReviewPage{}, review.ErrInvalid
+		}
 	}
 	org := scope.OrgID().String()
 	var page app.ReviewPage
 	list := func(queries *q.Queries, reach permissions.Reach) error {
-		rows, err := queries.ExpenseReviewQueue(ctx, q.ExpenseReviewQueueParams{OrgID: org, AfterID: filter.AfterID, Mine: action.Own(), Member: member, History: filter.History,
+		rows, err := queries.ExpenseReviewQueue(ctx, q.ExpenseReviewQueueParams{OrgID: org, AfterID: filter.AfterID, Mine: action.Own(), Member: member, History: filter.History, State: string(filter.State), TripID: filter.TripID,
 			ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, ReachTeams: reach.Teams, RowLimit: int32(filter.Limit + 1)})
 		if err != nil {
 			return err

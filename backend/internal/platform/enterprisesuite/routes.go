@@ -556,6 +556,13 @@ func Register(router chi.Router, o Options) error {
 	if err := tripweb.RegisterReview(router, tripapp.ReviewService{Enabled: true, Repository: tripReviews, NewID: jobs.NewUUIDv4}, cookies, gateway, tripReviewAuthorization); err != nil {
 		return err
 	}
+	// EMP-TRIP-006 (EDR-419): the list of every trip and one trip's timeline
+	// under trip.trip.read through the same trip structure.
+	tripRecords := &trippg.RecordsStore{Pool: o.Pool, Authority: tripReviewAuthority, Reports: incidents}
+	tripRecordsAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: tripweb.TripRecords{}, Structure: tripStructure, Now: time.Now}
+	if err := tripweb.RegisterRecords(router, tripapp.RecordsService{Enabled: true, Repository: tripRecords}, cookies, gateway, tripRecordsAuthorization); err != nil {
+		return err
+	}
 	// EMP-TRIP-014 (EDR-259): the supervisor closure and the open-trip list
 	// under trip.trip.close_for_other through the same trip structure.
 	tripClosures := &trippg.ClosureStore{Pool: o.Pool, Authority: tripReviewAuthority, Audit: auditStore}

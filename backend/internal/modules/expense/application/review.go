@@ -100,6 +100,10 @@ type ReviewFilter struct {
 	AfterID string
 	Limit   int
 	History bool
+	// State lists one latest state, decided ones included, and TripID only
+	// the costs of that trip (B-BR-EMP-707..708); both are the reviewer's.
+	State  review.State
+	TripID string
 }
 
 type ReviewPage struct {

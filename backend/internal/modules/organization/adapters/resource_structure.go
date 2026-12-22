@@ -255,10 +255,10 @@ func (r *ResourceStructure) resolveTx(ctx context.Context, tx pgx.Tx, scope kern
 	// EMP-TRIP-014 (EDR-259): a closure covers the trip through the same
 	// stored structure; EMP-GPS-012 (EDR-281): a recorded-track read uses the
 	// same snapshot; EMP-TRIP-012 (EDR-255): a handover covers the trip
-	// through it too.
+	// through it too; EMP-TRIP-006 (EDR-419): so does the read of one trip.
 	case r.Kind == ExpenseReviewStructure && policy.Permission == "exp.expense.review",
 		r.Kind == FuelingReviewStructure && (policy.Permission == "fuel.fueling.review" || policy.Permission == "fuel.fueling.amend"),
-		r.Kind == TripStructure && (policy.Permission == "trip.trip.review" || policy.Permission == "meter.reading.correct" || policy.Permission == "trip.trip.close_for_other" || policy.Permission == "gps.track.read" || policy.Permission == "gps.location.read_live"):
+		r.Kind == TripStructure && (policy.Permission == "trip.trip.review" || policy.Permission == "trip.trip.read" || policy.Permission == "meter.reading.correct" || policy.Permission == "trip.trip.close_for_other" || policy.Permission == "gps.track.read" || policy.Permission == "gps.location.read_live"):
 		query := tripStructure
 		switch r.Kind {
 		case ExpenseReviewStructure:
