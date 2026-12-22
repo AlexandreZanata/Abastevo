@@ -128,8 +128,8 @@ var readRooms = map[string]int{roomStations: 4, roomCommunity: 2, roomReference:
 const readRoomWait = time.Second
 
 // readRoom places an anonymous read. Answers held in memory, the
-// conversation streams (they have their own limits) and every request that
-// proves an identity stay outside.
+// conversation streams (they have their own limits) and every read that needs
+// a proven identity stay outside.
 func readRoom(r *http.Request) string {
 	path := r.URL.Path
 	if r.Method != http.MethodGet || isConversationStream(r) {
@@ -150,9 +150,12 @@ func readRoom(r *http.Request) string {
 		return roomStations
 	case strings.HasPrefix(path, "/v1/community/drivers/") && strings.HasSuffix(path, "/photo"):
 		return roomPhotos
-	case strings.HasPrefix(path, "/v1/community/"), strings.HasPrefix(path, "/v1/forum/"), strings.HasPrefix(path, "/v1/feedback/"):
+	case strings.HasPrefix(path, "/v1/community/"), strings.HasPrefix(path, "/v1/forum/"), strings.HasPrefix(path, "/v1/feedback/"),
+		// Anybody may read this tally. A signature only adds the reader's own
+		// vote, and it is checked too late to decide about the room.
+		strings.HasPrefix(path, "/v1/observations/") && strings.HasSuffix(path, "/helpfulness"):
 		return roomCommunity
-	case strings.HasPrefix(path, "/v1/quality/"), strings.HasPrefix(path, "/v1/charging/"):
+	case strings.HasPrefix(path, "/v1/quality/"), strings.HasPrefix(path, "/v1/charging/"), strings.HasPrefix(path, "/v1/revendas/proposals/"):
 		return roomReference
 	}
 	return ""

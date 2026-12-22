@@ -23,13 +23,11 @@ var roomless = map[string]string{
 
 	"/v1/forum/posts/{post_id}/stream": "own limits per client, post and process",
 
-	"/v1/contributors/me/observations":              "signed owner read",
-	"/v1/observations/{observation_id}":             "signed owner read",
-	"/v1/observations/{observation_id}/helpfulness": "signed owner read",
-	"/v1/privacy/training-consent":                  "signed owner read",
-	"/v1/uploads/{upload_id}":                       "signed owner read",
-	"/v1/revendas/proposals/{id}":                   "private link of one proposal",
-	"/v1/premium/ad-rewards/verify":                 "signed provider callback",
+	"/v1/contributors/me/observations":  "signed owner read",
+	"/v1/observations/{observation_id}": "signed owner read",
+	"/v1/privacy/training-consent":      "signed owner read",
+	"/v1/uploads/{upload_id}":           "signed owner read",
+	"/v1/premium/ad-rewards/verify":     "signed provider callback",
 
 	"/v1/premium/catalog":           "held in memory",
 	"/v1/privacy/training-terms":    "held in memory",
@@ -102,7 +100,8 @@ func TestStationScreensAndSignedRequestsKeepTheirConnections(t *testing.T) {
 			t.Errorf("%s is in room %q", path, got)
 		}
 	}
-	for path, room := range map[string]string{"/v1/prices/ranking": roomReference, "/v1/charging/observations/history": roomReference, "/v1/road-costs/trip": roomRoutes, "/v1/road-costs/freight": roomRoutes, "/v1/community/drivers/x/photo": roomPhotos} {
+	for path, room := range map[string]string{"/v1/prices/ranking": roomReference, "/v1/charging/observations/history": roomReference, "/v1/road-costs/trip": roomRoutes, "/v1/road-costs/freight": roomRoutes, "/v1/community/drivers/x/photo": roomPhotos,
+		"/v1/observations/x/helpfulness": roomCommunity, "/v1/observations/x": "", "/v1/revendas/proposals/x": roomReference} {
 		if got := readRoom(httptest.NewRequest(http.MethodGet, path, nil)); got != room {
 			t.Errorf("%s is in room %q, want %q", path, got, room)
 		}

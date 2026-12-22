@@ -243,6 +243,14 @@ func TestStuckReadsAreRefusedAndLeaveRoomForTheRest(t *testing.T) {
 			t.Errorf("%s is %v, want %v", name, got, want)
 		}
 	}
+
+	// The vote tally of a price report answers anybody, signed or not.
+	release = stuck(t, f, "community_observations", 12, 2, func(int) *http.Request {
+		return h.req("GET", "/v1/observations/c0000000-0000-4000-8000-000000000001/helpfulness?decision_sequence=1", nil)
+	})
+	h.call(h.req("GET", "/v1/stations?municipality_code=3550308&limit=7", nil), 200)
+	h.challenge(newAPIKey(t).fp, "REGISTER")
+	release()
 }
 
 func metricValue(t *testing.T, exposed, series string) float64 {

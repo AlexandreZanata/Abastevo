@@ -86,7 +86,7 @@ allowance, so none of them refuses the station screens:
 |---|---:|---:|
 | Station lists, nearby, price ranking, enforcement list, feed, drivers' ranking | the setting | six seconds of it |
 | Trip and freight calculation | 2 | 20 |
-| City summary, map assertions, driver profile, forum, feedback, contributors | 20 | 200 |
+| City summary, map assertions, driver profile, forum, feedback, contributors, vote tally | 20 | 200 |
 | Account requests before any proof: recovery, key login, provider login, session refresh, email code | 10 | 100 |
 
 Station detail, prices and profile have none: carriers put many people behind
@@ -97,13 +97,14 @@ one allowance.
 ## Rooms for anonymous reads
 
 Anonymous reads share the request pool (10 connections) in rooms, so one kind
-never takes the place of another or of a signed request, which has no room.
+never takes the place of another or of a signed request, which has no room. The
+vote tally of a price report is one anonymous read with or without a signature.
 
 | Room | At once | Reads |
 |---|---:|---|
 | stations | 4 | `/v1/stations*` |
-| community | 2 | community, forum, feedback, contributors |
-| reference | 2 | ranking, map assertions, quality, charging, public catalogs |
+| community | 2 | community, forum, feedback, contributors, vote tally of a price report |
+| reference | 2 | ranking, map assertions, quality, charging, public catalogs, shared vehicle proposals |
 | routes | 2 | trip and freight; processor only, no connection |
 | photos | 16 | driver photos; they wait for the storage without a connection |
 

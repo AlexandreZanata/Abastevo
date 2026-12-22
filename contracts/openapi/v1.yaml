@@ -5807,6 +5807,10 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/observations/{observation_id}/helpfulness/remove:
     post:
       summary: Remove the caller helpfulness vote (signed, idempotent).
