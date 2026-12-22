@@ -80,7 +80,12 @@ organization, membership and scope on every request, including retries.
 - `/{expense_id}/review/decide` requires fresh proof and an independent
   reviewer. Open the submission before approving, returning or rejecting
   it. Return and rejection require a reason. Only approval recognizes the
-  current company amount in this review. No payment is initiated.
+  current company amount in this review. No payment is initiated. Where the
+  company share needs more people, an approval that is not the last one
+  answers `IN_REVIEW` with `approval_step` (B-BR-EMP-747).
+- `/approvals/policy/read` and `/approvals/policy/save` require
+  `org.settings.manage` and hold the amounts from which a fueling or an
+  expense needs a second and a third person (B-BR-EMP-746).
 - `/mine/list` and `/{expense_id}/mine/read` require `exp.expense.read`
   and show only the current member's direct expenses. The default list
   shows returned items. Both lists accept `history: true` for all states

@@ -8,7 +8,7 @@ const date = (value: string) => value.split('-').reverse().join('/');
 // Before the approval the company's share is a value under review, never a cost.
 export const share = (review: Review) => review === 'APPROVED' ? 'Parte da empresa' : review === 'REJECTED' ? 'Parte da empresa não aprovada' : 'Parte da empresa em análise';
 export function mountExpenseReviewPanel(doc: Document, browser: Window, api: CompanyTransport & ContentTransport, sessionLost: (message: string) => void) {
-  const { el, node, input, select, render, bind, fields, attachments } = reviewElements(doc, 'expenses');
+  const { el, node, input, select, render, bind, fields, attachments, approvals } = reviewElements(doc, 'expenses');
   const controller = new ExpenseReviews(api, draw, sessionLost);
   const decision = select('action');
   function choices(id: string, entries: Record<string, string>) {
@@ -58,6 +58,7 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
       }
       el('history').append(li);
     }
+    approvals(detail.approvals, detail.history);
     if (controller.canCorrect) {
       el('request').textContent = 'Motivo da devolução — ' + detail.history.at(-1)!.reason;
       if (changed) {

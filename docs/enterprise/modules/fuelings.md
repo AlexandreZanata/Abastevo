@@ -181,7 +181,9 @@ The context hint controls visibility only.
 - `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide` requires
   fresh proof. An independent reviewer opens a submitted record and uses
   the current review sequence as the command revision. Approval requires
-  one note per warning and no unresolved duplicate suspicion. Return and
+  one note per warning and no unresolved duplicate suspicion. Where the amount
+  needs more people, an approval that is not the last one answers `IN_REVIEW`
+  with `approval_step` (B-BR-EMP-747). Return and
   rejection require a reason. Rejection also records whether fuel entered
   the tank. The immutable approval supplies the basis for a fuel card match.
 - `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/void` requires

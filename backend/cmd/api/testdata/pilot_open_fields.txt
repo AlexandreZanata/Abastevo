@@ -203,6 +203,7 @@ planned_distance_m
 planned_distance_source
 policy
 policy_id
+policy_revision
 position
 powered_asset_id
 preview_token
@@ -245,6 +246,7 @@ scheduled_at
 schema_version
 scope
 scopes
+second_from_centavos
 selected_quote_cents
 sequence
 severity
@@ -276,6 +278,7 @@ target_membership_id
 terminate_employee
 terms
 text
+third_from_centavos
 time_interval_days
 time_interval_months
 time_lead_days

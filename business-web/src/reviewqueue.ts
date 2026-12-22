@@ -154,16 +154,17 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
       if (!signal.aborted) this.show({ phase: 'ready', items, detail, vehicle, driver, message });
     });
   }
-  protected async send(tail: 'review/decide' | 'review/keep-both' | 'void' | 'amendments/propose' | 'mine/resubmit' | 'place/link', fields: Json, validAck: (raw: Json) => boolean, success: string): Promise<void> {
+  protected async send(tail: 'review/decide' | 'review/keep-both' | 'void' | 'amendments/propose' | 'mine/resubmit' | 'place/link', fields: Json, validAck: (raw: Json) => boolean, success: string | ((raw: Json) => string)): Promise<void> {
     const { detail } = this.state;
     if (this.locked || !detail) return;
     // The link of a place has its own revision, apart from the review sequence.
     const body = Object.freeze({ schema_version: 1, operation_id: crypto.randomUUID(), ...(tail !== 'place/link' && { revision: detail.revision }), ...fields });
     await this.run(async (org, signal) => {
-      let message = success;
+      let message: string;
       try {
         const reply = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + detail.id + '/' + tail, body, signal);
         check(typeof reply.replayed === 'boolean' && validAck(reply));
+        message = typeof success === 'string' ? success : success(reply);
       } catch (error) {
         if (!(error instanceof ApiError) || error.kind !== 'conflict' || error.code === 'SELF_APPROVAL' || error.code === 'PERIOD_LOCKED' || error.code === 'BUDGET_EXCEEDED') throw error;
         message = 'O registro mudou ou a ação está indisponível. Confira a situação atual antes de continuar.';
@@ -178,6 +179,25 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
     }, true);
   }
 }
+
+// The approvals of a cost that needs more than one person (B-BR-EMP-747..748).
+// Servers before this field, and costs that one person decides, send nothing.
+export function parseApprovals(raw: unknown, review: Review, warnings: object = {}) {
+  if (raw === undefined) return null;
+  const v = record(raw), open = v.open_to_you, required = v.required ?? 0;
+  check(Array.isArray(v.given) && v.given.length <= 2 && typeof open === 'boolean' && (pending(review)
+    ? (required === 2 || required === 3) && v.given.length < required : required === 0 && !open && v.given.length > 0));
+  const given = v.given.map(value => {
+    const step = record(value), notes = Object.entries(record(step.warning_notes));
+    check(instant(step.recorded_at) && validReason(step.reason, false) && notes.every(([code, text]) => known(warnings, code) && validReason(text)));
+    return { at: step.recorded_at, reason: step.reason, notes: notes as [string, string][] };
+  });
+  return { required: required as number, given, open };
+}
+export type Approvals = ReturnType<typeof parseApprovals>;
+// An approval that still needs another person keeps the review open.
+export const partialAck = (ack: Json, sequence: number): boolean => ack.sequence === sequence && ack.state === 'IN_REVIEW' && (ack.approval_step === 1 || ack.approval_step === 2);
+export const decided = (ack: Json): string => ack.approval_step ? 'Sua aprovação foi registrada. O valor só conta depois da aprovação de outra pessoa.' : 'Decisão registrada no servidor.';
 
 export const STORAGE = { UPLOADING: 'Envio em andamento', RECEIVED: 'Em verificação', STORED: 'Armazenado', QUARANTINED: 'Retido para verificação',
   FAILED: 'Falha no envio', REPLACED: 'Substituído', DELETED: 'Excluído' };
@@ -316,5 +336,25 @@ export function reviewElements(doc: Document, prefix: string) {
   function fields(rows: [string, string][]): void {
     for (const [label, value] of rows) el('fields').append(node('dt', label), node('dd', value));
   }
-  return { el, node, input, select, render, bind, fields, attachments };
+  // Who still has to approve, above the decision, and the approvals already
+  // given, in the history before the decision that closed the review.
+  const help = node('p', '');
+  help.id = prefix + '-approvals-help'; help.className = 'field-help'; help.hidden = true;
+  el('decision').querySelector('legend')!.after(help);
+  function approvals(at: Approvals, entries: { at: string }[], labels: Record<string, string> = {}): void {
+    const { required = 0, given = [], open = true } = at ?? {}, missing = required - given.length;
+    help.hidden = !required;
+    help.textContent = !required ? '' : 'Este valor precisa da aprovação de ' + required + ' pessoas; ' + (given.length ? given.length + (given.length > 1 ? ' já aprovaram' : ' já aprovou') : 'ninguém aprovou ainda') + '. ' + (!open
+      ? 'A próxima aprovação é de outra pessoa que analise todos os registros da empresa.'
+      : missing > 1 ? 'Depois da sua, ainda faltará outra pessoa.' : 'A sua aprovação é a última.');
+    el<HTMLOptionElement>('approve').disabled = !open;
+    if (required) fields([['Aprovações', given.length + ' de ' + required]]);
+    const list = el('history'), lines = [...list.children];
+    for (const [i, step] of given.entries()) {
+      const li = node('li', [dateTime(step.at), (i + 1) + 'ª aprovação', step.reason].filter(Boolean).join(' · '));
+      for (const [code, text] of step.notes) li.append(node('p', labels[code] + ' — ' + text));
+      list.insertBefore(li, lines[entries.findIndex(e => Date.parse(e.at) > Date.parse(step.at))] ?? null);
+    }
+  }
+  return { el, node, input, select, render, bind, fields, attachments, approvals };
 }

@@ -17653,7 +17653,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseExpenseReviewDecide
       summary: Review a submitted direct expense
-      description: Requires fresh independent proof. Open the current submission before deciding it. Return and rejection require a reason. A closed period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED.
+      description: Requires fresh independent proof. Open the current submission before deciding it. Return and rejection require a reason. A closed period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. Where the company amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -18077,7 +18077,7 @@ paths:
       operationId: enterpriseFuelingReviewDecide
       summary: Record an authorized fueling review decision
       description: A new decision requires a writable financial period for the linked expense reporting day.
-        A locked period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. Authorized retries replay the original decision.
+        A locked period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. Authorized retries replay the original decision. Where the amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -29185,6 +29185,128 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnterpriseTripAmendment'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/approvals/policy/read:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseApprovalPolicyRead
+      summary: Read the amounts that need another approval
+      description: >-
+        EMP-APPR-002. The amounts, in centavos, from which a fueling or an expense needs a second and a third approval,
+        each from another person. 0 means no limit, and policy_revision 0 means that the company never set one. default_levels is
+        approval_levels_default of the company settings and holds for every amount.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: org.settings.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseApprovalPolicyRead'
+            example: {}
+      responses:
+        '200':
+          description: The limits in force.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseApprovalPolicy'
+              example:
+                policy_revision: 2
+                default_levels: 1
+                second_from_centavos: 50000
+                third_from_centavos: 500000
+                changed_at: '2026-12-22T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/approvals/policy/save:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseApprovalPolicySave
+      summary: Change the amounts that need another approval
+      description: >-
+        EMP-APPR-002. Both limits are sent; 0 removes one. The third is above the second and needs it. policy_revision is the one the
+        read showed, 0 for a company that never set a limit. The limits in force when the last person approves count, so a
+        change also reaches the records under review. Each version is kept.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: org.settings.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseApprovalPolicySave'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002101
+              policy_revision: 1
+              second_from_centavos: 50000
+              third_from_centavos: 500000
+      responses:
+        '200':
+          description: The revision of the limits.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseApprovalPolicySaved'
+              example:
+                policy_revision: 2
+                replayed: false
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -58587,6 +58709,8 @@ components:
       additionalProperties: false
       required: [expense_id, asset_id, reporting_day, category, payer, paid_centavos, company_centavos, sequence, revision, state, history, attachments]
       properties:
+        approvals:
+          $ref: '#/components/schemas/EnterpriseReviewApprovals'
         linked_to_trip:
           type: boolean
           description: Present only for a verified trip association in the manager view. No trip identity or route is returned.
@@ -58679,6 +58803,10 @@ components:
       additionalProperties: false
       required: [sequence, revision, state, replayed]
       properties:
+        approval_step:
+          type: integer
+          enum: [1, 2]
+          description: Present when this approval was recorded and another person still has to approve. The review stays open.
         replayed:
           type: boolean
         sequence:
@@ -58693,6 +58821,60 @@ components:
         state:
           type: string
           enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]
+    EnterpriseApprovalPolicyRead:
+      type: object
+      additionalProperties: false
+      properties: {}
+    EnterpriseApprovalPolicy:
+      type: object
+      additionalProperties: false
+      required: [policy_revision, default_levels, second_from_centavos, third_from_centavos]
+      properties:
+        policy_revision: {type: integer, format: int64, minimum: 0}
+        default_levels: {type: integer, minimum: 1, maximum: 3, description: Approvals that every amount needs.}
+        second_from_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        third_from_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        changed_at: {type: string, format: date-time}
+    EnterpriseApprovalPolicySave:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, policy_revision, second_from_centavos, third_from_centavos]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        policy_revision: {type: integer, format: int64, minimum: 0}
+        second_from_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+        third_from_centavos: {type: integer, format: int64, minimum: 0, maximum: 1000000000000}
+    EnterpriseApprovalPolicySaved:
+      type: object
+      additionalProperties: false
+      required: [policy_revision, replayed]
+      properties:
+        policy_revision: {type: integer, format: int64, minimum: 1}
+        replayed: {type: boolean}
+    EnterpriseReviewApprovals:
+      type: object
+      additionalProperties: false
+      required: [given, open_to_you]
+      description: Present while the amount needs more than one person, and afterwards when somebody approved before the last decision.
+      properties:
+        required: {type: integer, minimum: 2, maximum: 3, description: People who must approve. Absent when the review is over.}
+        given:
+          type: array
+          maxItems: 2
+          description: The approvals recorded for the current version, without the person who gave them.
+          items:
+            type: object
+            additionalProperties: false
+            required: [recorded_at, reason, warning_notes]
+            properties:
+              recorded_at: {type: string, format: date-time}
+              reason: {type: string, maxLength: 280}
+              warning_notes:
+                type: object
+                additionalProperties: {type: string, maxLength: 280}
+        open_to_you: {type: boolean, description: This member may give the next approval.}
     EnterpriseFuelingReviewDecision:
       type: object
       additionalProperties: false
@@ -58877,6 +59059,8 @@ components:
       additionalProperties: false
       required: [fueling_id, asset_id, reporting_day, product, unit, quantity, paid_centavos, sequence, state, warnings, suspected_duplicate, voidable, duplicates, history, attachments, revision, fill, reading_needs_check, place, place_linkable]
       properties:
+        approvals:
+          $ref: '#/components/schemas/EnterpriseReviewApprovals'
         duplicates:
           type: array
           maxItems: 20
@@ -59026,6 +59210,10 @@ components:
       additionalProperties: false
       required: [sequence, state, replayed]
       properties:
+        approval_step:
+          type: integer
+          enum: [1, 2]
+          description: Present when this approval was recorded and another person still has to approve. The review stays open.
         sequence:
           type: integer
           format: int64

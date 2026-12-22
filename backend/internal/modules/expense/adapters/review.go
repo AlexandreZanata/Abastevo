@@ -10,6 +10,7 @@ import (
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	"github.com/jackc/pgx/v5/pgconn"
+	"strconv"
 	"strings"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/expense"
@@ -53,6 +54,7 @@ type ReviewStore struct {
 	Authority ReviewAuthority
 	Audit     auditing.TransactionRunner
 	Periods   reviewapp.PeriodGate
+	Levels    reviewapp.ApprovalLevels
 }
 
 func (s ReviewStore) ready(scope kernel.OrgScope, actor organization.CompanyActor, member, target string, action app.ReviewAction) error {
@@ -213,6 +215,16 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 				return err
 			}
 		}
+		if s.Levels != nil && !action.Own() {
+			levels, err := approvalSource(id, head.ReviewStatus, head.Amounts)
+			if err != nil {
+				return err
+			}
+			pending := head.State == review.Submitted || head.State == review.InReview
+			if view.Approvals, err = s.Levels.ReadTx(ctx, tx, scope, levels, member, pending, s.wholeCompany(ctx, tx, scope, actor, member)); err != nil {
+				return err
+			}
+		}
 		links, err := queries.ExpenseReviewAttachments(ctx, q.ExpenseReviewAttachmentsParams{OrgID: org, ExpenseID: id})
 		if err != nil {
 			return err
@@ -227,6 +239,24 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 		return app.ReviewView{}, err
 	}
 	return view, nil
+}
+
+// approvalSource is the company amount of one version: what the company would
+// pay is what its limits judge.
+func approvalSource(id string, status app.ReviewStatus, amounts app.Amounts) (reviewapp.ApprovalSource, error) {
+	company, err := strconv.ParseInt(amounts.Company, 10, 64)
+	if err != nil {
+		return reviewapp.ApprovalSource{}, app.ErrUnavailable
+	}
+	return reviewapp.ApprovalSource{Kind: reviewapp.ExpenseApproval, ID: id, Revision: status.Revision, Sequence: status.Sequence, Amount: company}, nil
+}
+
+// wholeCompany proves that the reviewer covers every cost, not one part.
+func (s ReviewStore) wholeCompany(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member string) func() (bool, error) {
+	return func() (bool, error) {
+		reach, err := s.Authority.ExpenseReviewReachTx(ctx, tx, scope, actor, member)
+		return reach.All, err
+	}
 }
 
 func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member string, action app.ReviewAction, id, operation string, input app.ReviewInput) (app.ReviewStatus, bool, error) {
@@ -267,6 +297,16 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 			if !period.Writable() {
 				return app.ErrPeriodLocked
 			}
+			if entry.Kind == review.Approve && s.Levels != nil {
+				levels, err := approvalSource(id, entry.ReviewStatus, entry.Amounts)
+				if err != nil {
+					return err
+				}
+				levels.Sequence = input.ExpectedSequence
+				if last, err := s.Levels.ApproveTx(ctx, tx, scope, levels, member, operation, entry.Reason, []byte("{}"), s.wholeCompany(ctx, tx, scope, actor, member)); err != nil || !last {
+					return err
+				}
+			}
 			return queries.InsertExpenseReview(ctx, q.InsertExpenseReviewParams{
 				OrgID: org, ExpenseID: id, ReviewSequence: entry.Sequence, Revision: entry.Revision, Kind: string(entry.Kind), State: string(entry.State), Reason: entry.Reason, Member: member, OperationID: operation,
 				Category: entry.Category, Payer: entry.Payer, PaidCentavos: entry.Paid, CompanyCentavos: entry.Company,
@@ -276,6 +316,11 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 			return err
 		}
 		row, err := queries.ReadExpenseDecision(ctx, q.ReadExpenseDecisionParams{OrgID: org, ExpenseID: id, OperationID: operation})
+		if errors.Is(err, pgx.ErrNoRows) && s.Levels != nil && input.Decision == review.Approve {
+			step, err := s.Levels.StepTx(ctx, tx, scope, reviewapp.ApprovalSource{Kind: reviewapp.ExpenseApproval, ID: id}, operation)
+			result = app.ReviewStatus{Sequence: step.Sequence, Revision: step.Revision, State: review.InReview, ApprovalStep: step.Step}
+			return err
+		}
 		if err != nil {
 			return err
 		}

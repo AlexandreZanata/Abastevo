@@ -10,22 +10,6 @@ sequencing decision.
 
 The [expense and finance specification](../modules/expenses-finance.md) records the recovered design. This recovery preserves the approved and documented one-cost rule, scoped review, synthetic fixtures and the separation of accounting records from actual payment.
 
-### EMP-APPR-002 — Approval policies: thresholds, levels and routing by scope
-- **Meta:** module APPR · phase F3 · cut - · priority P1 · type API · size M · state TODO
-- **Objective:** Configure exact approval thresholds and scoped, ordered reviewers.
-- **Rules and use cases:** BR-REV-003, BR-REV-004, BR-REV-008, BR-REV-009, BR-AUTH-004, BR-MONEY-001, REQ-11.3, VAL-25
-- **Depends on:** EMP-APPR-001, EMP-AUTH-006
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: versioned routing policy and level thresholds · out: retroactively editing an active review decision
-- **Areas:** existing: shared review and resource scope · proposed: policy commands and storage
-- **Steps:** Test threshold boundaries, missing levels, scoped reviewers and policy revision conflict.
-- **Deliverable:** A versioned approval-policy API.
-- **Acceptance:** Required levels are explicit and all required approvals apply to the same revision.
-- **Negative cases:** Approver outside scope, missing policy routes to unconditional approval, threshold rounding or concurrent update loses history.
-- **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-MONEY · migration: prove additive upgrade and recovery if persistent state changes · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-APPR-003 — Substitutes and delegation in approval routing
 - **Meta:** module APPR · phase F3 · cut - · priority P1 · type DOM · size S · state TODO
 - **Objective:** Route approvals to substitutes only under current delegation.

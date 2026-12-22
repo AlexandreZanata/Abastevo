@@ -10383,6 +10383,35 @@ operator path; it does not enable anything by itself.
   changed or deleted. A supplier archived later stays named on the fueling. A
   reviewer who does not maintain suppliers sees the typed text and the linked
   name, and gets no way to change them.
+- **B-BR-EMP-746 — Set the approval limits (BR-REV-008).** Whoever holds
+  `org.settings.manage` over the whole organization may say from which amount a
+  fueling or an expense needs a second approval, and from which higher amount a
+  third. The amount itself is inside the limit. A company without limits keeps
+  `approval_levels_default`, which holds for every amount and is never lowered
+  by a limit. Each version of the limits is kept. The person sends the version
+  they saw, and a change made in between answers a conflict. A third limit
+  without a second one, or not above it, is refused.
+- **B-BR-EMP-747 — Each approval is another person.** An approval that is not
+  the last one is recorded as a step. The review stays `IN_REVIEW`, with the
+  same sequence, and the cost stays pending. The next approval comes from an
+  employee who is neither the author, nor the beneficiary, nor one of those who
+  already approved this version. The first one needs the review right over the
+  record. Every later one needs it over the whole organization. Each person
+  answers every warning of a fueling. The steps judge one version: a corrected
+  record starts again. Anyone who reviews the record may return or reject it at
+  any time.
+- **B-BR-EMP-748 — The limits in force decide.** The number of approvals is the
+  one the limits ask when a person approves, so a change also reaches the
+  records under review. A version that somebody already approved always needs
+  one more person to close, even without a limit. For an expense the company
+  share is compared, and for a fueling the amount paid. A trip has no amount
+  and keeps one approval. The rule holds in the database: an application image
+  that does not know the steps cannot close alone what needs two people.
+- **B-BR-EMP-749 — Show who is missing.** The detail of a pending cost says how
+  many people must approve, which approvals this version has, with date, reason
+  and notes, and whether this member may give the next one. It does not name
+  who approved. After the decision, the earlier approvals stay in the history.
+  A cost that one person decides shows nothing new.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10475,3 +10504,9 @@ operator path; it does not enable anything by itself.
   still shows "Posto da serra" as João wrote it, with the supplier beside it. A
   week later she sees that it was another branch and changes the link. Both links
   stay in the history.
+- **BUC-EMP-391 — Two people for a large purchase.** Ana sets R$ 800,00 as the
+  limit of a second approval. João fuels for R$ 960,52. Bruno, who approves the
+  purchases of that truck, answers the warning and approves. The cost is still
+  pending, and Bruno cannot approve again. Carla, from finance, reads Bruno's
+  approval, approves too, and only then the cost counts. A fueling of R$ 700,00
+  still needs one person.

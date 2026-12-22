@@ -41,7 +41,7 @@
    "status": "NOT_YET_ROUTED",
    "representative_route": "",
    "routes": [],
-   "reason": "Approval-policy routes have not been delivered."
+   "reason": "The approval limits are served under org.settings.manage (EDR-431): no role holds this key."
   },
   {
    "permission": "audit.event.read",
@@ -707,6 +707,8 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/settings/change",
    "routes": [
+    "POST /v1/orgs/{org_id}/approvals/policy/read",
+    "POST /v1/orgs/{org_id}/approvals/policy/save",
     "POST /v1/orgs/{org_id}/intelligence/settings/read",
     "POST /v1/orgs/{org_id}/intelligence/settings/save",
     "POST /v1/orgs/{org_id}/organization/activate",

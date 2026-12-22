@@ -369,3 +369,54 @@ test('B-BR-EMP-744: an older server has no place, and an inconsistent place is r
   assert.throws(() => at({ typed_name: '', link_revision: 0 }, 'yes'));
   assert.throws(() => parseFuel({ ...first, place_linkable: true }, id));
 });
+
+const waiting = (given, open, required = 2) => ({ ...current, approvals: { required, given, open_to_you: open } });
+const given = (reason = '', warning_notes = {}) => ({ recorded_at: at, reason, warning_notes });
+
+test('B-BR-EMP-747: an approval that is not the last one keeps the review open and says who is missing', async () => {
+  const sent = [];
+  let view = waiting([], true);
+  const c = new FuelReviews({
+    privateContent: () => assert.fail('no private read expected'),
+    async privatePost(path, body) {
+      if (path.endsWith('/review/read')) return view;
+      sent.push(body);
+      view = waiting([given(body.reason)], false);
+      return { sequence: 2, state: 'IN_REVIEW', approval_step: 1, replayed: false };
+    }
+  }, () => {}, () => {});
+  c.select(authority());
+  await c.open(id);
+  assert.deepEqual(c.state.detail.approvals, { required: 2, given: [], open: true });
+  await c.decide('APPROVE', 'Comprovante conferido');
+  assert.equal(sent[0].revision, 2);
+  assert.match(c.state.message, /aprovação de outra pessoa/);
+  assert.equal(c.state.detail.review, 'IN_REVIEW');
+  assert.deepEqual(c.state.detail.approvals, { required: 2, given: [{ at, reason: 'Comprovante conferido', notes: [] }], open: false });
+});
+
+test('B-BR-EMP-747: a step is accepted only as the answer to an approval of the same sequence', async () => {
+  for (const [decision, ack] of [['RETURN', { sequence: 2, state: 'IN_REVIEW', approval_step: 1 }], ['APPROVE', { sequence: 3, state: 'IN_REVIEW', approval_step: 1 }],
+    ['APPROVE', { sequence: 2, state: 'IN_REVIEW' }], ['APPROVE', { sequence: 2, state: 'IN_REVIEW', approval_step: 3 }], ['APPROVE', { sequence: 2, state: 'APPROVED', approval_step: 1 }]]) {
+    const c = new FuelReviews({ privateContent: () => assert.fail('no private read expected'),
+      async privatePost(path) { return path.endsWith('/review/read') ? waiting([], true) : { ...ack, replayed: false }; } }, () => {}, () => {});
+    c.select(authority());
+    await c.open(id);
+    await c.decide(decision, 'Motivo');
+    assert.equal(c.state.phase, 'failed', JSON.stringify(ack));
+    assert.equal(c.retryable, true);
+  }
+});
+
+test('B-BR-EMP-748: older servers send no approvals, and an inconsistent list is refused', () => {
+  assert.equal(parseFuel(current, id).approvals, null);
+  const approved = { ...current, sequence: 3, state: 'APPROVED', history: [...current.history, entry(3, 'APPROVE', 'APPROVED')] };
+  assert.deepEqual(parseFuel({ ...approved, approvals: { given: [given('', { OVER_CAPACITY: 'Conferido' })], open_to_you: false } }, id).approvals.given[0].notes, [['OVER_CAPACITY', 'Conferido']]);
+  for (const approvals of [{ given: [], open_to_you: true }, { required: 1, given: [], open_to_you: true }, { required: 4, given: [], open_to_you: true }, { required: 2, given: [given(), given()], open_to_you: false },
+    { required: 2, given: [], open_to_you: 'yes' }, { required: 2, open_to_you: true }, { required: 2, given: [given('', { OTHER: 'Conferido' })], open_to_you: true }, { required: 2, given: [{ ...given(), recorded_at: '' }], open_to_you: true }]) {
+    assert.throws(() => parseFuel({ ...current, approvals }, id), JSON.stringify(approvals));
+  }
+  for (const approvals of [{ required: 2, given: [given()], open_to_you: false }, { given: [], open_to_you: false }, { given: [given()], open_to_you: true }]) {
+    assert.throws(() => parseFuel({ ...approved, approvals }, id), JSON.stringify(approvals));
+  }
+});

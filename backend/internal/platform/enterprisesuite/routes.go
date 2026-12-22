@@ -187,6 +187,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, orgpg.OwnershipTransferAuditDefinitions()...)
 	definitions = append(definitions, syncpg.AuditDefinitions()...)
 	definitions = append(definitions, reviewpg.PeriodAuditDefinitions()...)
+	definitions = append(definitions, reviewpg.ApprovalPolicyAuditDefinitions()...)
 	definitions = append(definitions, maintpg.ChecklistAuditDefinitions()...)
 	definitions = append(definitions, maintpg.IncidentAuditDefinitions()...)
 	definitions = append(definitions, maintpg.RunAuditDefinitions()...)
@@ -541,7 +542,13 @@ func Register(router chi.Router, o Options) error {
 		return err
 	}
 
-	periods := &reviewpg.PeriodStore{Pool: o.Pool, Authority: &orgpg.PeriodAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags}, Audit: auditStore}
+	periodAuthority := &orgpg.PeriodAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags}
+	periods := &reviewpg.PeriodStore{Pool: o.Pool, Authority: periodAuthority, Audit: auditStore}
+	// EMP-APPR-002 the amounts from which a cost needs another approval.
+	approvalLimits := reviewpg.PolicyStore{Pool: o.Pool, Authority: periodAuthority, Audit: auditStore}
+	if err := reviewweb.RegisterApprovalPolicy(router, approvalLimits, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}); err != nil {
+		return err
+	}
 	periodAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: reviewweb.PeriodRecords{}, Now: time.Now}
 	if err := reviewweb.RegisterPeriods(router, reviewapp.PeriodService{Enabled: true, Repository: periods, NewID: jobs.NewUUIDv4}, cookies, gateway, periodAuthorization); err != nil {
 		return err
@@ -623,14 +630,14 @@ func Register(router chi.Router, o Options) error {
 	}
 	expenseStructure := &orgpg.ResourceStructure{Kind: orgpg.ExpenseReviewStructure, Pool: o.Pool}
 	costLinks := trippg.CostLinks{Store: &trippg.Store{}}
-	expenseReviews := expensepg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{},
+	expenseReviews := expensepg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{},
 		Authority: orgpg.ExpenseReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: expenseStructure}}
 	expenseAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: expenseStructure, Now: time.Now}
 	if err := expenseweb.RegisterReview(router, expenseReviews, cookies, gateway, expenseAuthorization); err != nil {
 		return err
 	}
 	fuelingStructure := &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: o.Pool}
-	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{},
+	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{},
 		Authority: orgpg.FuelingReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: fuelingStructure}}
 	fuelingAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: fuelingStructure, Now: time.Now}
 	if err := fuelweb.RegisterReview(router, fuelingReviews, cookies, gateway, fuelingAuthorization); err != nil {

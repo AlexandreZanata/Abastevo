@@ -10,8 +10,8 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000348. Relations: 494 granted, 6 without access.
--- Sequences: 7. Explicit functions: 3.
+-- Schema version: 000349. Relations: 496 granted, 6 without access.
+-- Sequences: 7. Explicit functions: 5.
 
 BEGIN;
 SELECT pg_catalog.set_config('abastevo.runtime_role', :'runtime_role', true);
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000348' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000348 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000349' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000349 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -247,6 +247,8 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.official_revisions TO :"runtime_rol
 GRANT SELECT, INSERT ON TABLE public.official_station_prices TO :"runtime_role";
 -- no access: public.official_summary_prices
 GRANT SELECT, INSERT ON TABLE public.org_agreement_price_terms TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_approval_policies TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_approval_steps TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_assignment_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_assignments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_attachment_commands TO :"runtime_role";
@@ -576,6 +578,8 @@ GRANT USAGE ON SEQUENCE public.org_notification_notices_position_seq TO :"runtim
 GRANT USAGE ON SEQUENCE public.org_tracking_live_revision_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_work_orders_number_seq TO :"runtime_role";
 -- Functions the runtime calls that PUBLIC cannot execute.
+GRANT EXECUTE ON FUNCTION public.org_approval_levels(uuid,bigint) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_approval_standing(uuid,text,uuid,bigint,bigint,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_station_plan_reviews_at(uuid,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone) TO :"runtime_role";
@@ -618,7 +622,7 @@ BEGIN
     FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.prosecdef
      AND pg_catalog.has_function_privilege(role_name, p.oid, 'EXECUTE')
-     AND p.oid::regprocedure::text <> ALL (ARRAY['org_billing_station_plan_reviews_at(uuid,timestamp with time zone)', 'org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone)', 'org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone)']::text[]);
+     AND p.oid::regprocedure::text <> ALL (ARRAY['org_approval_levels(uuid,bigint)', 'org_approval_standing(uuid,text,uuid,bigint,bigint,uuid)', 'org_billing_station_plan_reviews_at(uuid,timestamp with time zone)', 'org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone)', 'org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone)']::text[]);
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'runtime role can execute SECURITY DEFINER functions: %', bad;
   END IF;

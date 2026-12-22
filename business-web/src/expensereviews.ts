@@ -1,5 +1,5 @@
 import { type Authority, isUuid, record, may } from './model.js';
-import { check, day, instant, known, parseReceipts, pending, positive, ReceiptQueue, RESULT, REVIEW, type Review, STEP, validReason } from './reviewqueue.js';
+import { check, day, decided, instant, known, parseApprovals, parseReceipts, partialAck, pending, positive, ReceiptQueue, RESULT, REVIEW, type Review, STEP, validReason } from './reviewqueue.js';
 
 export const CATEGORIES = { FINE: 'Multa', INSURANCE: 'Seguro', LEASE: 'Locação', MAINTENANCE: 'Manutenção', OTHER: 'Outra despesa', PARKING: 'Estacionamento', TOLL: 'Pedágio' };
 // The states an expense can be listed by (B-BR-EMP-708).
@@ -54,7 +54,7 @@ export function parseExpense(raw: unknown, id: string) {
   const current = history.at(-1);
   check(current && current.version === item.version && current.state === item.review && equal(current, item));
   check(v.linked_to_trip === undefined || typeof v.linked_to_trip === 'boolean');
-  return { ...item, linked: v.linked_to_trip === true, history, attachments: parseReceipts(v.attachments) };
+  return { ...item, approvals: parseApprovals(v.approvals, item.review), linked: v.linked_to_trip === true, history, attachments: parseReceipts(v.attachments) };
 }
 type Item = ReturnType<typeof expenseRow>;
 type Expense = ReturnType<typeof parseExpense>;
@@ -76,7 +76,7 @@ export class ExpenseReviews extends ReceiptQueue<Item, Expense> {
   protected get audience() { return this.mine ? 'mine' as const : 'review' as const; }
   protected relevant(state: Review) { return this.mine ? state === 'RETURNED' : pending(state); }
   protected refresh(_item: Item, detail: Expense): Item {
-    const { attachments: _files, history: _steps, ...item } = detail;
+    const { attachments: _files, history: _steps, approvals: _given, ...item } = detail;
     return item;
   }
   select(authority?: Authority) {
@@ -107,9 +107,9 @@ export class ExpenseReviews extends ReceiptQueue<Item, Expense> {
     if (!validReason(reason, decision === 'RETURN' || decision === 'REJECT') || decision === 'OPEN' && reason !== '') {
       this.show({ message: 'Informe o motivo em uma linha de até 280 caracteres.' }); return;
     }
-    await this.send('review/decide', { decision, reason }, ack => ack.sequence === detail.revision + 1 &&
-      ack.revision === detail.version && ack.state === RESULT[decision],
-    decision === 'OPEN' ? 'Análise iniciada. Confira os valores antes de decidir.' : 'Decisão registrada no servidor.');
+    await this.send('review/decide', { decision, reason }, ack => ack.revision === detail.version &&
+      (ack.sequence === detail.revision + 1 && ack.state === RESULT[decision] || decision === 'APPROVE' && partialAck(ack, detail.revision)),
+    decision === 'OPEN' ? 'Análise iniciada. Confira os valores antes de decidir.' : decided);
   }
   async resubmit(input: Record<string, unknown>) {
     const { detail } = this.state;

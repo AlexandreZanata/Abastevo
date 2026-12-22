@@ -1,6 +1,6 @@
 import { isUuid, may, record } from './model.js';
 import { supplierNames, type SupplierName } from './suppliers.js';
-import { check, day, instant, known, positive, RESULT, REVIEW, ReceiptQueue, STEP, validReason, parseReceipts } from './reviewqueue.js';
+import { check, day, decided, instant, known, parseApprovals, partialAck, positive, RESULT, REVIEW, ReceiptQueue, STEP, validReason, parseReceipts } from './reviewqueue.js';
 
 export const WARNING = {
   ARITHMETIC_MISMATCH: 'O total informado diverge do cálculo pela quantidade e pelo preço unitário',
@@ -113,7 +113,7 @@ export function parseFuel(raw: unknown, id: string) {
   const payment = known(PAYER, v.payer) && known(PAYMENT, v.payment_method) ? { payer: v.payer, method: v.payment_method } : null;
   const duplicates = similar(v.duplicates, id, item.unit);
   check(v.suspected_duplicate || duplicates.every(p => p.decided));
-  return { ...item, ...latest, place: place(v.place, v.place_linkable), voidable: v.voidable === true, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
+  return { ...item, ...latest, approvals: parseApprovals(v.approvals, item.review, WARNING), place: place(v.place, v.place_linkable), voidable: v.voidable === true, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
 }
 // Servers before this field say nothing about the place.
 function place(raw: unknown, linkable: unknown) {
@@ -175,8 +175,8 @@ export class FuelReviews extends ReceiptQueue<Item, Fuel> {
       }
       fields.warning_notes = Object.fromEntries(detail.warnings.map(code => [code, notes[code]]));
     }
-    await this.send('review/decide', fields, ack => ack.sequence === detail.revision + 1 && ack.state === RESULT[decision],
-      decision === 'OPEN' ? 'Análise iniciada. Confira os dados antes de decidir.' : 'Decisão registrada no servidor.');
+    await this.send('review/decide', fields, ack => ack.sequence === detail.revision + 1 && ack.state === RESULT[decision] || decision === 'APPROVE' && partialAck(ack, detail.revision),
+      decision === 'OPEN' ? 'Análise iniciada. Confira os dados antes de decidir.' : decided);
   }
   // B-BR-EMP-651. Keeps both records; each one is still reviewed on its own.
   async keepBoth(other: string, reason: string): Promise<void> {

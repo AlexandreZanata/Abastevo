@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000348.
+-- Schema version: 000349.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -180,6 +180,8 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.official_import_runs TO :"runtime_r
 GRANT SELECT, INSERT, UPDATE ON TABLE public.official_revisions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.official_station_prices TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_agreement_price_terms TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_approval_policies TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_approval_steps TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_assignment_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_assignments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_attachment_commands TO :"runtime_role";
@@ -502,6 +504,8 @@ GRANT USAGE ON SEQUENCE public.charging_catalog_control_events_id_seq TO :"runti
 GRANT USAGE ON SEQUENCE public.org_notification_notices_position_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_tracking_live_revision_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_work_orders_number_seq TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_approval_levels(uuid,bigint) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_approval_standing(uuid,text,uuid,bigint,bigint,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_station_plan_reviews_at(uuid,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone) TO :"runtime_role";

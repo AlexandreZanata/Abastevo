@@ -6,7 +6,7 @@ import { FILL, FUEL_STEP, type Fuel, FuelReviews, PAYER, PAYMENT, WARNING } from
 const dayLabel = (day: string): string => day ? day.split('-').reverse().join('/') : 'Data contábil pendente';
 export const STATES = { SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovado', RETURNED: 'Devolvido para correção', REJECTED: 'Rejeitado', CANCELLED: 'Cancelado', VOIDED: 'Anulado' };
 export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTransport & ContentTransport, sessionLost: (message: string) => void) {
-  const { el, node, input, select, render, bind, fields, attachments } = reviewElements(doc, 'fuels');
+  const { el, node, input, select, render, bind, fields, attachments, approvals } = reviewElements(doc, 'fuels');
   const controller = new FuelReviews(api, draw, sessionLost);
   const decision = select('action');
   function actionFields(): void {
@@ -91,13 +91,14 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
       el('history').append(li);
     }
     drawPlace(fuel);
+    approvals(fuel.approvals, fuel.history, WARNING);
     el('similar-section').hidden = fuel.duplicates.length === 0;
     if (changed) drawSimilar(fuel);
     for (const control of el('similar').querySelectorAll('button')) control.disabled = controller.locked;
     el('begin').hidden = !fuel.day || fuel.review !== 'SUBMITTED';
     el('decision').hidden = !fuel.day || fuel.review !== 'IN_REVIEW';
     el('void').hidden = !fuel.day || !fuel.voidable;
-    el<HTMLOptionElement>('approve').disabled = fuel.duplicate;
+    if (fuel.duplicate) el<HTMLOptionElement>('approve').disabled = true;
     if (changed) {
       el('notes').replaceChildren();
       for (const code of fuel.warnings) {
