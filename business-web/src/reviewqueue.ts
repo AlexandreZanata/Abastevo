@@ -23,7 +23,7 @@ export function check(condition: unknown): asserts condition { if (!condition) t
 export function known<T extends object>(options: T, v: unknown): v is Extract<keyof T, string> {
   return typeof v === 'string' && Object.hasOwn(options, v);
 }
-interface RecordRef { id: string; asset: string; driver?: string; revision: number; review: Review }
+export interface RecordRef { id: string; asset: string; driver?: string; revision: number; review: Review }
 export interface QueueState<Item, Detail> {
   phase: 'closed' | 'idle' | 'loading' | 'ready' | 'failed' | 'denied';
   authority: Authority | null; items: Item[]; cursor: string; history: boolean; listedAt: string;
@@ -66,7 +66,7 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
   #writing = false;
   protected abstract readonly resource: 'trips' | 'fuelings' | 'expenses';
   protected get audience(): 'review' | 'mine' { return 'review'; }
-  protected relevant(state: Review): boolean { return pending(state); }
+  protected relevant(record: RecordRef): boolean { return pending(record.review); }
   // An optional filter of the history, sent with each page.
   protected get narrowed(): { state?: Review } { return {}; }
   protected refresh(item: Item, detail: Detail): Item { return { ...item, review: detail.review, revision: detail.revision }; }
@@ -134,7 +134,7 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
       check(isDataMode(raw.data_mode) && Array.isArray(raw.items) && raw.items.length <= 20 &&
         typeof raw.next_cursor === 'string' && raw.next_cursor.length <= 8192 && (!raw.next_cursor || raw.next_cursor !== cursor));
       const items = raw.items.map(item => this.parseRow(item));
-      check(new Set(items.map(i => i.id)).size === items.length && items.every(i => history ? !this.narrowed.state || i.review === this.narrowed.state : this.relevant(i.review)));
+      check(new Set(items.map(i => i.id)).size === items.length && items.every(i => history ? !this.narrowed.state || i.review === this.narrowed.state : this.relevant(i)));
       this.show({ phase: 'ready', items, history, cursor: raw.next_cursor, listedAt: new Date().toISOString(), detail: null });
     });
   }
@@ -148,13 +148,13 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
       const detail = this.parseDetail(raw, id);
       // Never present a decision as still pending from an older queue snapshot.
       const items = this.state.items
-        .filter(i => i.id !== id || this.state.history || this.relevant(detail.review))
+        .filter(i => i.id !== id || this.state.history || this.relevant(detail))
         .map(i => i.id !== id ? i : this.refresh(i, detail));
       const { vehicle, driver } = await labels(this.api, this.state.authority, detail, signal);
       if (!signal.aborted) this.show({ phase: 'ready', items, detail, vehicle, driver, message });
     });
   }
-  protected async send(tail: 'review/decide' | 'review/keep-both' | 'void' | 'amendments/propose' | 'mine/resubmit' | 'place/link', fields: Json, validAck: (raw: Json) => boolean, success: string | ((raw: Json) => string)): Promise<void> {
+  protected async send(tail: 'review/decide' | 'review/keep-both' | 'void' | 'amendments/propose' | 'amendments/decide' | 'amendments/withdraw' | 'mine/resubmit' | 'place/link', fields: Json, validAck: (raw: Json) => boolean, success: string | ((raw: Json) => string)): Promise<void> {
     const { detail } = this.state;
     if (this.locked || !detail) return;
     // The link of a place has its own revision, apart from the review sequence.
@@ -195,6 +195,13 @@ export function parseApprovals(raw: unknown, review: Review, warnings: object = 
   return { required: required as number, given, open };
 }
 export type Approvals = ReturnType<typeof parseApprovals>;
+export function approvalsHelp(at: Approvals): string {
+  if (!at?.required) return '';
+  const { required, given, open } = at;
+  return 'Este valor precisa da aprovação de ' + required + ' pessoas; ' + (given.length ? given.length + (given.length > 1 ? ' já aprovaram' : ' já aprovou') : 'ninguém aprovou ainda') + '. ' + (!open
+    ? 'A próxima aprovação é de outra pessoa que analise todos os registros da empresa.'
+    : required - given.length > 1 ? 'Depois da sua, ainda faltará outra pessoa.' : 'A sua aprovação é a última.');
+}
 // An approval that still needs another person keeps the review open.
 export const partialAck = (ack: Json, sequence: number): boolean => ack.sequence === sequence && ack.state === 'IN_REVIEW' && (ack.approval_step === 1 || ack.approval_step === 2);
 export const decided = (ack: Json): string => ack.approval_step ? 'Sua aprovação foi registrada. O valor só conta depois da aprovação de outra pessoa.' : 'Decisão registrada no servidor.';
@@ -342,11 +349,9 @@ export function reviewElements(doc: Document, prefix: string) {
   help.id = prefix + '-approvals-help'; help.className = 'field-help'; help.hidden = true;
   el('decision').querySelector('legend')!.after(help);
   function approvals(at: Approvals, entries: { at: string }[], labels: Record<string, string> = {}): void {
-    const { required = 0, given = [], open = true } = at ?? {}, missing = required - given.length;
+    const { required = 0, given = [], open = true } = at ?? {};
     help.hidden = !required;
-    help.textContent = !required ? '' : 'Este valor precisa da aprovação de ' + required + ' pessoas; ' + (given.length ? given.length + (given.length > 1 ? ' já aprovaram' : ' já aprovou') : 'ninguém aprovou ainda') + '. ' + (!open
-      ? 'A próxima aprovação é de outra pessoa que analise todos os registros da empresa.'
-      : missing > 1 ? 'Depois da sua, ainda faltará outra pessoa.' : 'A sua aprovação é a última.');
+    help.textContent = approvalsHelp(at);
     el<HTMLOptionElement>('approve').disabled = !open;
     if (required) fields([['Aprovações', given.length + ' de ' + required]]);
     const list = el('history'), lines = [...list.children];
