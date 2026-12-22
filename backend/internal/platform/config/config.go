@@ -778,6 +778,9 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	if cfg.Env != EnvDevelopment && cfg.Pauta.Mode == "test" {
+		return Config{}, fmt.Errorf("pauta test checkout requires an isolated development database")
+	}
 	cfg.CommercialAPI, err = loadCommercialAPI(getenv, cfg.Env)
 	if err != nil {
 		return Config{}, err
