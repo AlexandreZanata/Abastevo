@@ -128,9 +128,10 @@ proof. Without a per-client bound one client could exhaust sign-up or mail
 for the whole country every hour, and send that mail to third parties.
 
 - Each client may make 5 account-creating requests per clock hour, shared
-  by `POST /v1/accounts/keys` and `/v1/accounts/keys/signup`, and 10 email
-  code requests per clock hour. Every well-formed request counts, whatever
-  its outcome. Malformed bodies are refused first and cost nothing.
+  by `POST /v1/accounts/keys` and `/v1/accounts/keys/signup`, 10 email code
+  requests and 20 key recoveries per clock hour. Every well-formed request
+  counts, whatever its outcome. Malformed bodies are refused first and cost
+  nothing.
 - A client is one IPv4 address or one IPv6 /64, because an IPv6 line owns
   its whole /64. Many lines and free tunnels own a /48, so all /64 networks
   of one /48 also share a second allowance four times as large. Every other
@@ -153,8 +154,8 @@ for the whole country every hour, and send that mail to third parties.
   national budget therefore takes at least 10 IPv4 addresses, or 3 IPv6 /48
   networks. This makes the attack visible and expensive, not impossible.
   Values change only with a new threat analysis
-  (`MaxKeyAccountsPerClientPerHour`, `MaxCodesPerClientPerHour` in the
-  account policy).
+  (`MaxKeyAccountsPerClientPerHour`, `MaxCodesPerClientPerHour`,
+  `MaxRecoveriesPerClientPerHour` in the account policy).
 - The client address comes from the trusted-proxy resolver used by the
   identity quotas: forwarding headers count only from peers listed in
   `ANPFUEL_TRUSTED_PROXIES`, and only the address the trusted proxy
@@ -239,10 +240,10 @@ never to make a failing test pass. Executable mirror:
   the last counted guess, while the account key, provider sign-in and open
   sessions keep working. Guessing without pause succeeds about 0.014 % of
   the time per day for one address.
-- Per-client admission (A01/A02): 5 account-creating and 10 code requests
-  per client (IPv4 address or IPv6 /64, four times that per IPv6 /48) per
-  clock hour, spent before the national budgets of 100 creations and 200
-  codes (default) per rolling hour.
+- Per-client admission (A01/A02): 5 account-creating, 10 code and 20
+  recovery requests per client (IPv4 address or IPv6 /64, four times that
+  per IPv6 /48) per clock hour, spent before the national budgets of 100
+  creations and 200 codes (default) per rolling hour.
 - Sessions (A04): access TTL 900s, rotating refresh families, absolute
   30-day ceiling; refresh reuse revokes the whole family.
 - Session budget (A04): at most 10 live families per account; a new login

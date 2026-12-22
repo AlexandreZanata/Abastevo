@@ -92,8 +92,12 @@ func newAccountRig(t *testing.T, trusted []netip.Prefix) *accountRig {
 	if err != nil {
 		t.Fatal(err)
 	}
+	recovery, err := Recovery(pool, []byte(strings.Repeat("k", 32)), trusted)
+	if err != nil {
+		t.Fatal(err)
+	}
 	router := chi.NewRouter()
-	accounthttp.Handler{Service: svc, CreationBudget: creation.Spend, CodeBudget: codes.Spend}.RegisterRoutes(router)
+	accounthttp.Handler{Service: svc, CreationBudget: creation.Spend, CodeBudget: codes.Spend, RecoveryBudget: recovery.Spend}.RegisterRoutes(router)
 	return &accountRig{pool: pool, router: router, mail: mail}
 }
 
@@ -213,6 +217,27 @@ func TestIPv6NetworkSharesOneCreationAllowanceOnSQL(t *testing.T) {
 	}
 	if got := rig.count(t, "SELECT count(*) FROM identity_rate_windows WHERE subject_digest LIKE '%2001:db8%'"); got != 0 {
 		t.Fatalf("%d rate windows store a client network", got)
+	}
+}
+
+// Twenty wrong recoveries end one client's hour, whichever addresses it
+// tries. The owner recovers from another network with the same code.
+func TestRecoveryClientCapOnSQL(t *testing.T) {
+	rig := newAccountRig(t, nil)
+	const attacker = "198.51.100.60:43000"
+	recover := func(peer, email, code string) *httptest.ResponseRecorder {
+		return rig.post(t, peer, "", "/v1/accounts/recovery", `{"email":"`+email+`","code":"`+code+`"}`)
+	}
+	for i := range domain.MaxRecoveriesPerClientPerHour {
+		if rec := recover(attacker, fmt.Sprintf("target%d@example.invalid", i), "000000"); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("recovery %d = %d %s", i, rec.Code, rec.Body.String())
+		}
+	}
+	for i := range 10 {
+		requireRefusal(t, recover(attacker, fmt.Sprintf("more%d@example.invalid", i), "000000"))
+	}
+	if rec := recover("203.0.113.60:43000", "owner@example.invalid", "000000"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("another client was blocked: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

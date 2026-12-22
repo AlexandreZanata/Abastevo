@@ -9352,7 +9352,7 @@ paths:
       tags: [accounts]
       security: []
       description: >
-        An unbound address with valid proof returns account.recovery-no-account. Suspended accounts refuse before consuming the code.
+        An unbound address with valid proof returns account.recovery-no-account. Suspended accounts refuse before consuming the code. Each client (an IPv4 address or an IPv6 /64 network) may make at most 20 recovery requests per clock hour, and an IPv6 /48 four times as many. A further request answers 429 account.client-rate-limited with Retry-After before the code is checked. After too many wrong codes for one address in six hours, every code for it returns account.code-unknown until the window ends.
       requestBody:
         required: true
         content:

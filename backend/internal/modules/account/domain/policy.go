@@ -63,6 +63,11 @@ const (
 	// recovery. Draining the default 200 codes takes at least ten IPv4
 	// addresses or three IPv6 /48 networks.
 	MaxCodesPerClientPerHour = 10
+	// MaxRecoveriesPerClientPerHour caps key recovery requests from one
+	// client in the same way, spent before the code is checked. Twenty
+	// covers several people with typing mistakes behind one address, while
+	// guessing for many addresses at once needs many networks.
+	MaxRecoveriesPerClientPerHour = 20
 	// MaxLiveSessionsPerAccount caps live (non-revoked,
 	// non-absolutely-expired) session families per account.
 	MaxLiveSessionsPerAccount = 10

@@ -70,8 +70,11 @@ type Handler struct {
 	// CreationBudget is spent by every account-creating request (legacy
 	// username and email sign-up) and CodeBudget by every email code
 	// request, before the shared aggregate budgets are consulted.
+	// RecoveryBudget is spent by every key recovery, before its code is
+	// checked.
 	CreationBudget ClientBudget
 	CodeBudget     ClientBudget
+	RecoveryBudget ClientBudget
 }
 
 // RegisterRoutes mounts the additive account paths.

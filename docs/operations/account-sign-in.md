@@ -61,9 +61,9 @@ provider permissions limited to the verification purpose.
 | `ANPFUEL_SMTP_FROM_NAME` | Optional display name of up to 80 characters, with no controls. The envelope sender stays the authorized mailbox. |
 | `ANPFUEL_MAIL_MAX_CODES_PER_HOUR` | Default `200`, range `20`–`2000`. |
 
-Each client (one IPv4 address or one IPv6 /64) may request 10 codes and make
-5 account-creating requests per clock hour before the national budgets are
-consulted
+Each client (one IPv4 address or one IPv6 /64) may request 10 codes, make 5
+account-creating requests and try 20 key recoveries per clock hour before
+the national budgets are consulted
 ([per-client admission](../security/free-account-access.md#per-client-admission)).
 The client is the address the edge forwards only when the API's immediate
 peer is listed in `ANPFUEL_TRUSTED_PROXIES` (on staging exactly

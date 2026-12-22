@@ -26,6 +26,7 @@ import (
 const (
 	AccountCreationClass = "account-create.v1"
 	AccountCodeClass     = "account-code.v1"
+	AccountRecoveryClass = "account-recovery.v1"
 )
 
 var classPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,40}\.v[0-9]+$`)
@@ -71,6 +72,12 @@ func Account(pool *pgxpool.Pool, key []byte, trusted []netip.Prefix) (creation, 
 		return nil, nil, err
 	}
 	return creation, codes, nil
+}
+
+// Recovery builds the allowance of email key recovery requests per client per
+// hour. Recovery accepts a six-digit code, so guesses must not be cheap.
+func Recovery(pool *pgxpool.Pool, key []byte, trusted []netip.Prefix) (*Budget, error) {
+	return New(pool, key, trusted, AccountRecoveryClass, accountdomain.MaxRecoveriesPerClientPerHour, time.Hour)
 }
 
 // Spend consumes one unit for r's client. It returns the time until the
