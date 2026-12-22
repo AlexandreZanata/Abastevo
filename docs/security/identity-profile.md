@@ -68,6 +68,20 @@ Vectors use fixed-entropy generated keys for byte stability. They are
 synthetic, carry no identity, and must never leave `contracts/testdata/`.
 Production signs with `crypto/rand`; test-only determinism never ships.
 
+## Registration kept by the client
+
+A client registers a key once for each server origin and keeps the contributor
+id with the key's fingerprint, outside app backups. Every process start reuses
+that record, because a repeated registration spends the quota that people behind
+one address share. The record is a hint, never proof. When the server refuses it
+(401 on a signed request, or `account.key-proof-denied` on the binding), the
+client registers the key again and signs the refused request once more. The record
+stays until the server accepts the new registration: when that fails, the caller
+gets the first refusal. An outage or a 429 keeps the record, and so does a 401
+after the server accepted the key in the same process. A new key, another account
+or another origin has its own record. Android: `DeviceRegistrationStore` and
+`PhotoProofTransport`; iOS: `SignedRequestTransport`.
+
 ## HTTP registration and rotation binding
 
 The identity endpoints use JSON objects of at most 64 KiB. Unknown or duplicate
@@ -92,18 +106,6 @@ path, authority or query invalidates the proof. Challenge metadata and verificat
 time come from the server. Failure consumes neither challenge; successful rotation
 consumes both and revokes the old key atomically. This implements B-BR-004/005
 without password recovery or a tenant model.
-
-A client registers a key once for each server origin and keeps the contributor
-id with the key's fingerprint, outside app backups. Every process start reuses
-that record, because a repeated registration spends the quota that people behind
-one address share. The record is a hint, never proof. When the server refuses it
-(401 on a signed request, or `account.key-proof-denied` on the binding), the
-client registers the key again and signs the refused request once more. The record
-stays until the server accepts the new registration: when that fails, the caller
-gets the first refusal. An outage or a 429 keeps the record, and so does a 401
-after the server accepted the key in the same process. A new key, another account
-or another origin has its own record. Android: `DeviceRegistrationStore` and
-`PhotoProofTransport`; iOS: `SignedRequestTransport`.
 
 A 401 judges the proof. When the server cannot check it, for example because the
 database does not answer, the evidence, community, privacy and Premium routes and
