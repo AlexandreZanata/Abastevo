@@ -201,7 +201,7 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/(?:create|[0-9a-f-]{36}\/(?:read|change|activate|meters\/(?:list|install)|assignments\/(?:list|create|[0-9a-f-]{36}\/end)))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/[0-9a-f-]{36}\/meters\/[0-9a-f-]{36}\/(?:latest|change|readings\/(?:list|suspect\/list|[0-9a-f-]{36}\/decide))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/sync\/reviews\/(?:meter-readings|trips|fuelings|expenses)\/(?:list|[0-9a-f-]{36}\/(?:read|resolve))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fuelings\/(?:review\/list|[0-9a-f-]{36}\/review\/(?:read|decide|keep-both))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fuelings\/(?:review\/list|[0-9a-f-]{36}\/(?:void|review\/(?:read|decide|keep-both)))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/expenses\/(?:(?:review|mine)\/list|[0-9a-f-]{36}\/(?:review\/(?:read|decide)|mine\/(?:read|resubmit)))$/.test(path) &&
         // EMP-TRIP-022 board: mission reads/commands and the reads it composes.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:missions\/(?:list|create|[0-9a-f-]{36}\/(?:read|plan|assign|cancel|vehicle\/change|assignees\/list))|fleet\/assets\/(?:list|[0-9a-f-]{36}\/(?:availability\/read|reservations\/list|blocks\/list))|cost-centres\/list)$/.test(path) &&

@@ -9979,3 +9979,16 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-358 — Deliver the day's work past one refused record.** Bruno's phone
   sends two fuelings and one record with a photo. The company is a pilot: both
   fuelings are accepted, the photo record shows as refused, and the queue goes on.
+- **B-BR-EMP-653 — Void an approved fueling (BR-AMD-003).** A member with
+  `fuel.fueling.amend` who neither wrote nor drove the fueling voids it with a
+  reason and states whether the fuel entered the tank. The reporting day must be
+  in an open period. The void is one more entry of the same history: costs,
+  budgets, exports, indicators and similar-fueling checks stop counting the record
+  and nothing is deleted. A voided fueling takes no other decision, correction or
+  cancellation. Its author's app shows it as refused with the reason, a state that
+  published apps already know. The meter reading of the fueling is flagged for a
+  check. Changing an approved fueling in place stays outside this rule.
+- **BUC-EMP-359 — Correct an approval on the wrong vehicle.** Ana's fueling was
+  approved on truck 12 and belongs to truck 21. The manager voids it, says that the
+  fuel did not enter that tank, and Ana records it again on truck 21. The month
+  counts one fueling.

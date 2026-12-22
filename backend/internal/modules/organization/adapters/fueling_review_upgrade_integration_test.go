@@ -88,3 +88,64 @@ func TestFuelingReviewUpgradePreservesPopulatedHistoryAndRecovers(t *testing.T) 
 	}
 	x.accepted(t, op, replay, nil, 0, 1)
 }
+
+// Migration 000334 replaces the entry shape and its decision guard over
+// recorded history. A failed run leaves the former rules in place.
+func TestFuelingVoidUpgradeKeepsHistoryAndRecovers(t *testing.T) {
+	const migration = "000334_organization_fueling_void.sql"
+	previous := fstest.MapFS{}
+	entries, err := fs.ReadDir(migrations.Files, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.IsDir() || e.Name() != "schema_min_supported" && (e.Name() >= migration || !strings.HasSuffix(e.Name(), ".sql")) {
+			continue
+		}
+		data, err := fs.ReadFile(migrations.Files, e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		previous[e.Name()] = &fstest.MapFile{Data: data}
+	}
+	f := orgtest.NewWithMigrations(t, previous)
+	_, _, onboarding, actor, flags := onboardingOnFixture(t, f)
+	x := fuelingFixtureOn(t, selfIntakeFixtureOn(t, syncFixtureOn(t, devicesFixtureOn(t, legalFixtureFor(t, f, onboarding, actor, flags)))), nil)
+	op := x.op(t, x.syncFixtureState, x.declaredNow(t), nil)
+	accepted, err := x.process(t, x.syncFixtureState, op)
+	if err != nil || accepted.Result() != protocol.Accepted {
+		t.Fatal("previous schema refused a fueling", err)
+	}
+	rules := func() (admitsVoid, applied bool, history string) {
+		t.Helper()
+		if err := f.Admin.QueryRow(t.Context(), `SELECT pg_get_constraintdef(c.oid) LIKE '%VOIDED%' AND pg_get_functiondef('org_fueling_review_decision_source'::regproc) LIKE '%''VOID''%',
+ EXISTS (SELECT 1 FROM schema_migrations WHERE version='000334'), (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.fueling_id,r.sequence)::text FROM org_fueling_review_entries r)
+ FROM pg_constraint c WHERE c.conname='org_fueling_review_shape'`).Scan(&admitsVoid, &applied, &history); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	_, _, before := rules()
+	raw, err := fs.ReadFile(migrations.Files, migration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := fstest.MapFS{migration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
+	if _, err := migrate.Apply(t.Context(), f.AdminDSN, broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+		t.Fatal("broken migration", err)
+	}
+	if void, applied, after := rules(); void || applied || after != before {
+		t.Fatal("failed migration left changes", void, applied)
+	}
+	previous[migration] = &fstest.MapFile{Data: raw}
+	if applied, err := migrate.Apply(t.Context(), f.AdminDSN, previous); err != nil || len(applied) != 1 || applied[0] != "000334" {
+		t.Fatal("recovery", applied, err)
+	}
+	if void, applied, after := rules(); !void || !applied || after != before {
+		t.Fatal("recovered migration", void, applied)
+	}
+	replay, err := x.process(t, x.syncFixtureState, op)
+	if err != nil || string(replay.CanonicalBytes()) != string(accepted.CanonicalBytes()) {
+		t.Fatal("receipt changed after the upgrade", err)
+	}
+}

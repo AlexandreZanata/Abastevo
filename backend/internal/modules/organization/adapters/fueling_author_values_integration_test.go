@@ -6,9 +6,12 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -256,11 +259,89 @@ func TestCorrectedFuelingReachesEveryReaderOnceAndOnlyFromItsAuthor(t *testing.T
 			t.Fatal("statement compared the wrong revision", paid, status)
 		}
 	}
+	// B-BR-EMP-653: the approved fueling turns out to be of another vehicle.
+	void := func(operation, reason string, tank any, sequence, status int, code string) map[string]any {
+		t.Helper()
+		return post("/fuelings/"+id+"/void", map[string]any{"schema_version": 1, "operation_id": operation, "revision": sequence, "reason": reason, "fuel_entered_tank": tank}, status, code)
+	}
+	if view := post("/fuelings/"+id+"/review/read", map[string]any{}, 200, ""); view["voidable"] != true {
+		t.Fatal("owner cannot void", view)
+	}
+	voiding := onboardingID(t)
+	// The ledger itself refuses a void that no audited command recorded.
+	direct, err := fx.f.Runtime.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = direct.Exec(t.Context(), `SELECT set_config('anpfuel.org_id',$1,true)`, org); err == nil {
+		_, err = direct.Exec(t.Context(), `INSERT INTO org_fueling_review_entries(org_id,fueling_id,sequence,revision,kind,state,reason,operation_id,actor_membership_id,fuel_entered_tank)
+SELECT org_id,fueling_id,7,revision,'VOID','VOIDED','Synthetic unaudited',$3,actor_membership_id,false FROM org_fueling_review_entries WHERE org_id=$1 AND fueling_id=$2 AND sequence=6`, org, id, onboardingID(t))
+	}
+	_ = direct.Rollback(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "fueling reviewer unavailable") {
+		t.Fatal("unaudited void", err)
+	}
+	void(onboardingID(t), " ", false, 6, 422, "VALIDATION_FAILED")
+	void(onboardingID(t), "Wrong vehicle", nil, 6, 422, "VALIDATION_FAILED")
+	void(onboardingID(t), "Wrong vehicle", false, 5, 409, "CONFLICT")
+	period := "/finance/periods/" + view["reporting_day"].(string)[:7]
+	post(period+"/close", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1}, 200, "")
+	void(onboardingID(t), "Wrong vehicle", false, 6, 409, "PERIOD_LOCKED")
+	post(period+"/reopen", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 2, "reason": "Synthetic correction of an approved fueling"}, 200, "")
+	// Two people void it at once: one decision stands and the other conflicts.
+	voids, answers := []string{voiding, onboardingID(t)}, make([]*httptest.ResponseRecorder, 2)
+	var race sync.WaitGroup
+	for n, operation := range voids {
+		raw, err := json.Marshal(map[string]any{"schema_version": 1, "operation_id": operation, "revision": 6, "reason": "Wrong vehicle", "fuel_entered_tank": false})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(http.MethodPost, deviceTestOrigin+base+"/fuelings/"+id+"/void", bytes.NewReader(raw))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", deviceTestOrigin)
+		r.Header.Set("X-CSRF", owner.csrf)
+		r.AddCookie(owner.cookie)
+		answers[n] = httptest.NewRecorder()
+		race.Go(func() { router.ServeHTTP(answers[n], r) })
+	}
+	race.Wait()
+	if answers[0].Code != 200 {
+		voiding, answers[0], answers[1] = voids[1], answers[1], answers[0]
+	}
+	var voided map[string]any
+	if json.Unmarshal(answers[0].Body.Bytes(), &voided) != nil || answers[0].Code != 200 || answers[1].Code != 409 ||
+		voided["state"] != "VOIDED" || voided["sequence"] != float64(7) || voided["replayed"] != false {
+		t.Fatal("concurrent voids", answers[0].Code, answers[1].Code, voided)
+	}
+	if result := void(voiding, "Wrong vehicle", false, 6, 200, ""); result["replayed"] != true || result["state"] != "VOIDED" {
+		t.Fatal("void replay", result)
+	}
+	void(onboardingID(t), "Again", false, 7, 409, "CONFLICT")
+	decide(id, "OPEN", "", 7, 409, "CONFLICT")
+	view = post("/fuelings/"+id+"/review/read", map[string]any{}, 200, "")
+	last := view["history"].([]any)[6].(map[string]any)
+	if view["state"] != "VOIDED" || view["voidable"] != false || last["kind"] != "VOID" || last["reason"] != "Wrong vehicle" || last["fuel_entered_tank"] != false {
+		t.Fatal("voided record", view)
+	}
+	if ack := signed.dispatch(t, change(fx, d.source.EnrollmentID, "fueling.cancel", id, 2, map[string]any{"reason": "Synthetic late cancellation"}), 200); ack.Result() == protocol.Accepted || !ack.IsFinal() {
+		t.Fatal("author changed a voided fueling", ack.Result(), ack.Code())
+	}
+	for _, entry := range post("/intelligence/kpis/overview", map[string]any{"dimension": "ORG", "include_pending": true}, 200, "")["overview"].(map[string]any)["values"].([]any) {
+		if item := entry.(map[string]any); item["indicator_id"] == "IND-008" && item["approved_count"] != float64(0) {
+			t.Fatal("dashboard still counts the voided fueling", item)
+		}
+	}
+	if rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(string(download("fin.accounting_competence.csv")), "\ufeff"))).ReadAll(); err != nil || len(rows) != 1 {
+		t.Fatal("accounting file still holds the voided cost", err, len(rows))
+	}
+	if again := purchase(x.declaredNow(t), "48000", "31152", "184360000"); post("/fuelings/"+again+"/review/read", map[string]any{}, 200, "")["suspected_duplicate"] != false {
+		t.Fatal("a voided fueling blocks the one recorded in its place")
+	}
 	var once bool
-	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM org_expenses WHERE org_id=$1)=3
+	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM org_expenses WHERE org_id=$1)=4
  AND (SELECT count(*) FROM org_expenses WHERE org_id=$1 AND fueling_id=$2 AND paid_centavos=32450)=1
- AND (SELECT count(*) FROM org_fuelings WHERE org_id=$1)=3
- AND (SELECT count(*) FROM org_fueling_review_entries WHERE org_id=$1 AND fueling_id=$2)=6
+ AND (SELECT count(*) FROM org_fuelings WHERE org_id=$1)=4
+ AND (SELECT count(*) FROM org_fueling_review_entries WHERE org_id=$1 AND fueling_id=$2)=7
  AND NOT EXISTS (SELECT 1 FROM org_fuelings WHERE org_id=$3)
  AND NOT EXISTS (SELECT 1 FROM org_sync_operations WHERE org_id=$3)`, org, id, outside.scope.OrgID().String()).Scan(&once); err != nil || !once {
 		t.Fatal("a correction, cancellation or refused attempt added a record", err)

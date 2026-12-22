@@ -4,7 +4,7 @@ import { type Decision, reviewElements } from './reviewqueue.js';
 import { FILL, FUEL_STEP, type Fuel, FuelReviews, PAYER, PAYMENT, WARNING } from './fuelreviews.js';
 
 const dayLabel = (day: string): string => day ? day.split('-').reverse().join('/') : 'Data contábil pendente';
-const STATES = { SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovado', RETURNED: 'Devolvido para correção', REJECTED: 'Rejeitado', CANCELLED: 'Cancelado' };
+const STATES = { SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovado', RETURNED: 'Devolvido para correção', REJECTED: 'Rejeitado', CANCELLED: 'Cancelado', VOIDED: 'Anulado' };
 export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTransport & ContentTransport, sessionLost: (message: string) => void) {
   const { el, node, input, select, render, bind, fields, attachments } = reviewElements(doc, 'fuels');
   const controller = new FuelReviews(api, draw, sessionLost);
@@ -69,6 +69,7 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
     for (const control of el('similar').querySelectorAll('button')) control.disabled = controller.locked;
     el('begin').hidden = !fuel.day || fuel.review !== 'SUBMITTED';
     el('decision').hidden = !fuel.day || fuel.review !== 'IN_REVIEW';
+    el('void').hidden = !fuel.day || !fuel.voidable;
     el<HTMLOptionElement>('approve').disabled = fuel.duplicate;
     if (changed) {
       el('notes').replaceChildren();
@@ -96,6 +97,13 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
     const notes = Object.fromEntries(detail.warnings.map(code => [code, input('note-' + code).value]));
     const tank = select('tank').value;
     void controller.decide(decision.value as Decision, input('reason').value, notes, tank ? tank === 'yes' : undefined);
+  });
+  el('void').addEventListener('submit', e => {
+    e.preventDefault();
+    const { authority, detail } = controller.state, tank = select('void-tank').value;
+    if (controller.locked || !authority || !detail) return;
+    if (browser.confirm('Anular o abastecimento aprovado de ' + money(detail.paid) + ' na empresa ' + authority.organization.name +
+      '? Ele sai dos custos e não volta a ser aprovado.')) void controller.voidApproved(input('void-reason').value, tank ? tank === 'yes' : undefined);
   });
   return controller;
 }

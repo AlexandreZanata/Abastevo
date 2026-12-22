@@ -17,6 +17,7 @@ FUEL = uid(93)
 BASE = f"/v1/orgs/{ORG}/"
 DATA = {"data_mode": "SYNTHETIC"}
 KEPT = "Duas viagens no mesmo dia"
+VOIDED = "Registrado no veículo errado"
 
 
 def event(sequence, kind, state, reason="", **extra):
@@ -88,8 +89,9 @@ class Reviews(Synthetic):
             return 200, dict(**DATA, items=[self.fuel] if visible else [], next_cursor="")
         if tail == f"fuelings/{FUEL}/review/read":
             return 200, dict(**self.fuel, history=self.fuel_history, warnings=["ARITHMETIC_MISMATCH"],
+                             voidable=self.fuel["state"] == "APPROVED",
                              suspected_duplicate=any(not pair["decided"] for pair in self.similar), duplicates=self.similar, attachments=[dict(document_id=STORED, storage_state="STORED")])
-        if not tail.endswith(("/review/decide", "/review/keep-both")):
+        if not tail.endswith(("/review/decide", "/review/keep-both", "/void")):
             return super().answer(path, body, csrf)
         if body["operation_id"] in self.operations:
             return error(409, "OPERATION_ID_REUSED")
@@ -106,6 +108,15 @@ class Reviews(Synthetic):
                                 other_fueling_id=self.similar[0]["fueling_id"], other_revision=1, reason=KEPT)
             self.similar[0].update(decided=True, reason=KEPT)
             return 200, dict(state=self.fuel["state"], sequence=self.fuel["sequence"], replayed=False)
+        if tail == f"fuelings/{FUEL}/void":
+            assert self.fuel["state"] == "APPROVED"
+            assert body == dict(schema_version=1, operation_id=body["operation_id"], revision=self.fuel["sequence"],
+                                reason=VOIDED, fuel_entered_tank=False)
+            self.fuel.update(state="VOIDED", sequence=self.fuel["sequence"] + 1)
+            values = {key: self.fuel[key] for key in ("quantity", "paid_centavos", "revision", "fill", "receipt_document_id")}
+            self.fuel_history.append(event(self.fuel["sequence"], "VOID", "VOIDED", VOIDED, warning_notes={},
+                                           fuel_entered_tank=False, **values))
+            return 200, dict(state="VOIDED", sequence=self.fuel["sequence"], replayed=False)
         if tail == f"fuelings/{FUEL}/review/decide":
             assert body["revision"] == self.fuel["sequence"]
             kind = body["decision"]
@@ -248,6 +259,19 @@ def exercise(browser, origin, screenshots):
     expect(page.locator("#fuels-decision")).to_be_hidden()
     assert len(api.operations) == 4
     viewport_checks(page, "fuels", screenshots)
+    void = page.locator("#fuels-void")
+    expect(void).to_be_visible()
+    void.get_by_role("button").click()
+    expect(page.locator("#fuels-void-reason")).to_be_focused()
+    page.locator("#fuels-void-reason").fill(VOIDED)
+    page.locator("#fuels-void-tank").select_option("no")
+    void.get_by_role("button").click()
+    expect(page.locator("#fuels-fields")).to_contain_text("Anulado")
+    expect(page.locator("#fuels-history li").last).to_contain_text("Anulação")
+    expect(page.locator("#fuels-history li").last).to_contain_text(VOIDED)
+    expect(void).to_be_hidden()
+    expect(page.locator("#fuels-begin")).to_be_hidden()
+    assert len(api.operations) == 5
     api.corrected(cancel=True)
     page.locator("#fuels-all").click()
     expect(page.locator("#fuels-list li")).to_contain_text("Cancelado")

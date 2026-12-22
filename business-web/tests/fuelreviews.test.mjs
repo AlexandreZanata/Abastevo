@@ -120,6 +120,48 @@ test('A similar fueling with inconsistent data is refused, and an older answer w
   assert.throws(() => parseFuel({ ...first, suspected_duplicate: false, duplicates: [pair] }, id));
 });
 
+test('B-BR-EMP-653: void an approved fueling once, with a reason and an explicit tank answer', async () => {
+  const history = [...current.history, entry(3, 'APPROVE', 'APPROVED')];
+  let view = { ...current, sequence: 3, state: 'APPROVED', history, voidable: true };
+  const sent = [];
+  const c = new FuelReviews({
+    privateContent: () => assert.fail('no private read expected'),
+    async privatePost(path, body) {
+      if (path === base + id + '/review/read') return view;
+      sent.push({ path, body });
+      view = { ...view, sequence: 4, state: 'VOIDED', voidable: false, history: [...history, entry(4, 'VOID', 'VOIDED', body.reason, {}, body.fuel_entered_tank)] };
+      return { sequence: 4, state: 'VOIDED', replayed: false };
+    }
+  }, () => {}, () => {});
+  c.select(authority());
+  await c.open(id);
+  await c.voidApproved(' ', false);
+  await c.voidApproved('Veículo errado');
+  assert.equal(sent.length, 0);
+  await c.voidApproved('Veículo errado', false);
+  assert.equal(sent[0].path, base + id + '/void');
+  assert.deepEqual({ ...sent[0].body, operation_id: '' }, { schema_version: 1, operation_id: '', revision: 3, reason: 'Veículo errado', fuel_entered_tank: false });
+  assert.equal(c.state.detail.review, 'VOIDED');
+  assert.equal(c.state.detail.history.at(-1).reason, 'Veículo errado');
+  await c.voidApproved('Outra vez', false);
+  await c.decide('OPEN', '');
+  assert.equal(sent.length, 1);
+});
+
+test('B-BR-EMP-653: only an approved fueling is voidable, and a void closes the history', async () => {
+  const approved = { ...current, sequence: 3, state: 'APPROVED', history: [...current.history, entry(3, 'APPROVE', 'APPROVED')] };
+  assert.equal(parseFuel(approved, id).voidable, false);
+  const { c, calls } = client(approved);
+  await c.open(id);
+  await c.voidApproved('Veículo errado', false);
+  assert.equal(calls.length, 1);
+  assert.throws(() => parseFuel({ ...approved, voidable: 'yes' }, id));
+  assert.throws(() => parseFuel({ ...current, voidable: true }, id));
+  const voided = (reason, tank, before = approved) => ({ ...before, sequence: before.sequence + 1, state: 'VOIDED', history: [...before.history, entry(before.sequence + 1, 'VOID', 'VOIDED', reason, {}, tank)] });
+  assert.equal(parseFuel(voided('Veículo errado', true), id).review, 'VOIDED');
+  for (const bad of [voided('', true), voided('Veículo errado', null), voided('Veículo errado', true, current), voided('De novo', true, voided('Veículo errado', true))]) assert.throws(() => parseFuel(bad, id));
+});
+
 test('An independent return keeps the supplied reason, with no tank inference', async () => {
   const { c, calls } = client(current);
   await c.open(id);

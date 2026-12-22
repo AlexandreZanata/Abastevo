@@ -922,6 +922,7 @@ sql:
       - db/migrations/000311_organization_budget_lines.sql
       - db/migrations/000315_organization_fueling_author.sql
       - db/migrations/000333_organization_fueling_duplicate_decisions.sql
+      - db/migrations/000334_organization_fueling_void.sql
     gen:
       go:
         package: fueling

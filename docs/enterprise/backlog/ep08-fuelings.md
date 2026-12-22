@@ -140,14 +140,14 @@ The C1 fueling path uses the approved synthetic receipt scope. Consumption, refe
 
 ### EMP-FUEL-015 — Fueling amendment after approval and period lock
 - **Meta:** module FUEL · phase F3 · cut - · priority P1 · type API · size S · state TODO
-- **Objective:** Amend or void approved fuelings while preserving the original and period controls.
+- **Objective:** Amend an approved fueling in place, through review, while preserving the original and period controls. The void is delivered (B-BR-EMP-653).
 - **Rules and use cases:** BR-FUEL-023, BR-AMD-001, BR-AMD-002, BR-AMD-003, BR-AMD-004, BR-AMD-005, UC-FUEL-08
 - **Depends on:** EMP-FUEL-003, EMP-PLAT-016, EMP-APPR-006
 - **Read first:** [fueling specification](../modules/fuelings.md) §§4–12, [validation scenarios](../testing.md) and F0 decisions
 - **Scope:** in: scoped amendment, review and recalculation handoff · out: editing or deleting approved history in place
 - **Areas:** existing: review API, period locks and amendment kernel · proposed: fueling amendment commands
 - **Steps:** Pin prior revision visibility, period denial, competing decisions and downstream recalculation.
-- **Deliverable:** Audited amendment and void commands with prior revision intact.
+- **Deliverable:** Audited amendment commands with prior revision intact.
 - **Acceptance:** The approved revision stays effective until a reviewed amendment applies. Locked-period work follows the authorized reopening or adjustment rules.
 - **Negative cases:** Self-approval, stale revision, unreviewed lock bypass, lost original or duplicate effect in cost and consumption.
 - **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-MONEY · migration: prove additive upgrade and recovery if persistent state changes · rollback: close the new admission or projection path and preserve approved records, revisions and private data

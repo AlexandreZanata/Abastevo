@@ -257,7 +257,7 @@ func (r *ResourceStructure) resolveTx(ctx context.Context, tx pgx.Tx, scope kern
 	// same snapshot; EMP-TRIP-012 (EDR-255): a handover covers the trip
 	// through it too.
 	case r.Kind == ExpenseReviewStructure && policy.Permission == "exp.expense.review",
-		r.Kind == FuelingReviewStructure && policy.Permission == "fuel.fueling.review",
+		r.Kind == FuelingReviewStructure && (policy.Permission == "fuel.fueling.review" || policy.Permission == "fuel.fueling.amend"),
 		r.Kind == TripStructure && (policy.Permission == "trip.trip.review" || policy.Permission == "meter.reading.correct" || policy.Permission == "trip.trip.close_for_other" || policy.Permission == "gps.track.read" || policy.Permission == "gps.location.read_live"):
 		query := tripStructure
 		switch r.Kind {

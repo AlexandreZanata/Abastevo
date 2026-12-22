@@ -13,8 +13,8 @@ export const FILL = { FULL: 'Completo', PARTIAL: 'Parcial', UNKNOWN: 'Não infor
 export const PAYER = { COMPANY: 'Empresa', EMPLOYEE: 'Funcionário' };
 export const PAYMENT = { CASH: 'Dinheiro', PIX: 'Pix', DEBIT_CARD: 'Cartão de débito', CREDIT_CARD: 'Cartão de crédito', FUEL_CARD: 'Cartão combustível',
   SUPPLIER_ACCOUNT: 'Conta no fornecedor', AGREEMENT_VOUCHER: 'Autorização de convênio', INTERNAL_STOCK: 'Estoque interno', OTHER: 'Outra forma' };
-export const FUEL_STEP = { ...STEP, CANCEL: 'Cancelamento' };
-const STATES = { ...REVIEW, CANCELLED: 'Cancelado' };
+export const FUEL_STEP = { ...STEP, CANCEL: 'Cancelamento', VOID: 'Anulação' };
+const STATES = { ...REVIEW, CANCELLED: 'Cancelado', VOIDED: 'Anulado' };
 function values(v: Record<string, unknown>, attachments: ReturnType<typeof parseReceipts>) {
   check(positive(v.revision) && known(FILL, v.fill) && amount(v.quantity, 1_000_000_000) && v.quantity !== '0' &&
     amount(v.paid_centavos, 1_000_000_000_000) && (v.reading_needs_check === undefined || typeof v.reading_needs_check === 'boolean'));
@@ -68,8 +68,8 @@ export function parseFuel(raw: unknown, id: string) {
   const history = v.history.map((value, i) => {
     const e = record(value);
     check(e.sequence === i + 1 && known(FUEL_STEP, e.kind) && instant(e.recorded_at) &&
-      validReason(e.reason, e.kind === 'RETURN' || e.kind === 'REJECT') &&
-      (e.kind === 'REJECT' ? typeof e.fuel_entered_tank === 'boolean' : e.fuel_entered_tank === null) &&
+      validReason(e.reason, e.kind === 'RETURN' || e.kind === 'REJECT' || e.kind === 'VOID') &&
+      (e.kind === 'REJECT' || e.kind === 'VOID' ? typeof e.fuel_entered_tank === 'boolean' : e.fuel_entered_tank === null) &&
       typeof e.warning_notes === 'object' && e.warning_notes !== null && !Array.isArray(e.warning_notes));
     if (legacy) check(e.revision === undefined && e.fill === undefined && e.quantity === undefined && e.paid_centavos === undefined &&
       e.receipt_document_id === undefined && e.reading_needs_check === undefined && e.kind !== 'CANCEL' && e.kind !== 'RESUBMIT');
@@ -83,6 +83,9 @@ export function parseFuel(raw: unknown, id: string) {
       if (e.kind === 'CANCEL') {
         check(state === 'SUBMITTED' || state === 'RETURNED');
         state = 'CANCELLED';
+      } else if (e.kind === 'VOID') {
+        check(state === 'APPROVED');
+        state = 'VOIDED';
       } else {
         check(known(RESULT, e.kind) && (state === 'SUBMITTED' ? e.kind === 'OPEN' && e.reason === '' : state === 'IN_REVIEW' && e.kind !== 'OPEN'));
         state = RESULT[e.kind];
@@ -103,10 +106,12 @@ export function parseFuel(raw: unknown, id: string) {
   // Servers before this field return neither value.
   check((v.payer === undefined) === (v.payment_method === undefined) && (v.payer === undefined || known(PAYER, v.payer)) &&
     (v.payment_method === undefined || known(PAYMENT, v.payment_method)));
+  // Servers before this field offer no void.
+  check(v.voidable === undefined || typeof v.voidable === 'boolean' && (!v.voidable || item.review === 'APPROVED'));
   const payment = known(PAYER, v.payer) && known(PAYMENT, v.payment_method) ? { payer: v.payer, method: v.payment_method } : null;
   const duplicates = similar(v.duplicates, id, item.unit);
   check(v.suspected_duplicate || duplicates.every(p => p.decided));
-  return { ...item, ...latest, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
+  return { ...item, ...latest, voidable: v.voidable === true, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
 }
 export type Fuel = ReturnType<typeof parseFuel>;
 type Item = ReturnType<typeof row>;
@@ -147,5 +152,14 @@ export class FuelReviews extends ReceiptQueue<Item, Fuel> {
     if (!validReason(reason)) { this.show({ message: 'Informe o motivo em uma linha de até 280 caracteres.' }); return; }
     await this.send('review/keep-both', { other_fueling_id: other, other_revision: pair.version, reason },
       ack => ack.sequence === detail.revision && ack.state === detail.review, 'Os dois abastecimentos foram mantidos como válidos.');
+  }
+  // B-BR-EMP-653. The record stays in the history and leaves every total.
+  async voidApproved(reason: string, tank?: boolean): Promise<void> {
+    const { detail } = this.state;
+    if (this.locked || !detail?.voidable) return;
+    if (!validReason(reason)) { this.show({ message: 'Informe o motivo em uma linha de até 280 caracteres.' }); return; }
+    if (typeof tank !== 'boolean') { this.show({ message: 'Informe se o combustível entrou no tanque.' }); return; }
+    await this.send('void', { reason, fuel_entered_tank: tank }, ack => ack.sequence === detail.revision + 1 && ack.state === 'VOIDED',
+      'Abastecimento anulado. Ele saiu dos custos e continua no histórico.');
   }
 }

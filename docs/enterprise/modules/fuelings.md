@@ -182,6 +182,12 @@ The context hint controls visibility only.
   one note per warning and no unresolved duplicate suspicion. Return and
   rejection require a reason. Rejection also records whether fuel entered
   the tank. The immutable approval supplies the basis for a fuel card match.
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/void` requires
+  `fuel.fueling.amend` and fresh proof (B-BR-EMP-653). It names the current
+  review sequence, the reason and whether fuel entered the tank, and answers
+  `VOIDED`. The review view tells each member through `voidable` whether the
+  record accepts it from them. The author's own view reports `REJECTED` with the
+  reason.
 
 The decision transaction checks the financial period for the linked
 expense's stored reporting day. A closed month returns `409 PERIOD_LOCKED`.

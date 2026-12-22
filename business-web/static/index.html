@@ -585,6 +585,18 @@
                 <button class="button-primary" type="submit">Registrar decisão</button>
               </fieldset>
             </form>
+            <form id="fuels-void" autocomplete="off" hidden>
+              <fieldset><legend>Anular este abastecimento aprovado</legend>
+                <p class="field-help">Use quando o registro aprovado estava errado. Ele sai dos custos e indicadores e continua no histórico. Se o abastecimento aconteceu de outra forma, o motorista registra um novo.</p>
+                <div class="field-grid">
+                  <div><label for="fuels-void-reason">Motivo da anulação</label>
+                    <input id="fuels-void-reason" aria-describedby="fuels-status" maxlength="560" required></div>
+                  <div><label for="fuels-void-tank">O combustível entrou no tanque deste veículo?</label>
+                    <select id="fuels-void-tank" required><option value="">Informe o que ocorreu</option><option value="yes">Sim</option><option value="no">Não</option></select></div>
+                </div>
+                <button class="button-quiet" type="submit">Anular abastecimento</button>
+              </fieldset>
+            </form>
           </section>
         </section>
         <section id="expenses-panel" class="mission-board" aria-labelledby="expenses-title" hidden>

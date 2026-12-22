@@ -7,7 +7,7 @@ export const REVIEW = { DRAFT: 'Rascunho', SUBMITTED: 'Aguardando análise', IN_
 export const RESULT = { OPEN: 'IN_REVIEW', APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
 export const STEP = { SUBMIT: 'Enviado', OPEN: 'Análise iniciada', RESUBMIT: 'Reenviado', AMEND: 'Correção proposta', APPROVE: 'Aprovação', REJECT: 'Rejeição', RETURN: 'Devolução para correção' };
 export type Decision = Exclude<keyof typeof RESULT, 'OPEN'>;
-export type Review = keyof typeof REVIEW | 'CANCELLED';
+export type Review = keyof typeof REVIEW | 'CANCELLED' | 'VOIDED';
 export const pending = (state: Review): boolean => state === 'SUBMITTED' || state === 'IN_REVIEW';
 export function validReason(v: unknown, required = true): v is string {
   return typeof v === 'string' && (!required && v === '' || v.trim() !== '') && !/[\p{Cc}\p{Cs}]/u.test(v) && [...v].length <= 280;
@@ -152,7 +152,7 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
       if (!signal.aborted) this.show({ phase: 'ready', items, detail, vehicle, driver, message });
     });
   }
-  protected async send(tail: 'review/decide' | 'review/keep-both' | 'amendments/propose' | 'mine/resubmit', fields: Json, validAck: (raw: Json) => boolean, success: string): Promise<void> {
+  protected async send(tail: 'review/decide' | 'review/keep-both' | 'void' | 'amendments/propose' | 'mine/resubmit', fields: Json, validAck: (raw: Json) => boolean, success: string): Promise<void> {
     const { detail } = this.state;
     if (this.locked || !detail) return;
     const body = Object.freeze({ schema_version: 1, operation_id: crypto.randomUUID(), revision: detail.revision, ...fields });
