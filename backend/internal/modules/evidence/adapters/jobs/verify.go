@@ -39,6 +39,17 @@ func (Verify) Kind() string { return "verify-evidence" }
 // Version implements jobs.Handler.
 func (Verify) Version() int { return 1 }
 
+// retryDelays spaces the five attempts over 45 minutes: a short fault costs one
+// minute, and a storage outage of half an hour does not lose the photo. The
+// whole span stays below the hour in which intake counts a photo as in
+// progress, and far below the 22 h at which its original is deleted.
+var retryDelays = [...]time.Duration{time.Minute, 4 * time.Minute, 10 * time.Minute, 30 * time.Minute}
+
+// RetryDelay implements jobs.Backoff.
+func (Verify) RetryDelay(attempts int32) time.Duration {
+	return retryDelays[min(max(attempts, 1), int32(len(retryDelays)))-1]
+}
+
 // Handle parses the versioned envelope and drives one session to its
 // terminal state. Permanent media refusals complete the job after
 // recording; anything else retries with backoff until the cap.

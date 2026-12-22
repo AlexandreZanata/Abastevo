@@ -43,6 +43,11 @@ An upload waits up to two seconds for a reading place before
 `503 evidence.overloaded`. A transfer ends within 20 s and its answer leaves
 within 25 s, before the 30 s lease lets a retry claim the same session.
 
+A received photo is verified in the background with five attempts over 45
+minutes (after 1, 4, 10 and 30 minutes), so a storage outage of half an hour
+does not lose it. A photo that no attempt could verify expires and is deleted
+like any other copy.
+
 Cleanup starts 22 h after reception and runs every minute. New photos stop
 (`503 evidence.enforcement-unhealthy`) when a copy is still there at 22 h
 15 min, when the last pass failed, or when no pass succeeded for three minutes.
