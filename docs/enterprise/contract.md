@@ -3123,8 +3123,8 @@ Evidence.
   A payable is an amount the organization owes, recorded with exactly one kind
   from the closed list SUPPLIER, REIMBURSEMENT and CARD_STATEMENT; ADVANCE,
   PAYMENT, PAYABLE and every unknown, empty, padded or differently cased
-  token are INVALID (an advance has its own ledger, B-BR-EMP-770). Each kind names exactly
-  its own counterparty and no other: REIMBURSEMENT the beneficiary employee,
+  token are INVALID (an advance has its own ledger, B-BR-EMP-770). Each kind
+  names exactly its own counterparty and no other: REIMBURSEMENT the beneficiary employee,
   SUPPLIER the supplier plus an optional supplier document, CARD_STATEMENT the
   statement; a missing or extra counterparty is INVALID. A payable has 1..1000
   source lines (REIMBURSEMENT exactly one); each line attributes an amount to
@@ -10489,7 +10489,8 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-770 — An advance is money given before the expense.** Who holds
   `fin.payment.record` for the whole company records that it gave money to an
   active employee: exact amount from 1 centavo, day (today or before in the
-  company's zone), means of B-BR-EMP-667 and a reason. Abastevo moves no money.
+  company's zone, from the year 2000), means of B-BR-EMP-667 and a reason.
+  Abastevo moves no money.
   An advance is never a cost: it changes no expense, budget or indicator.
 - **B-BR-EMP-771 — The balance is exact.** In each advance, given is always
   settled plus returned plus open, in whole centavos. No part is negative or
