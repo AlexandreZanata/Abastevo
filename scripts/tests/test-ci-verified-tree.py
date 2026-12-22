@@ -44,9 +44,11 @@ class DigestTests(unittest.TestCase):
             self.assertEqual(verified.digest('ci', tree()), verified.digest('ci', tree(files={path: 'changed'})), path)
         for path in ('app/build.gradle.kts', 'contracts/openapi/v1.yaml', 'app/README.md', '.github/workflows/ci.yml', 'backend/internal/platform/legalterms/text/terms.txt'):
             self.assertNotEqual(verified.digest('ci', tree()), verified.digest('ci', tree(files={path: 'changed'})), path)
-        ignored = (ROOT / '.github/workflows/ci.yml').read_text().split('    paths-ignore:\n', 1)[1].split('\npermissions:', 1)[0]
+        paths = (ROOT / '.github/workflows/ci.yml').read_text().split('    paths:\n', 1)[1].split('\npermissions:', 1)[0]
         for prefix in verified.UNREAD['ci']:
-            self.assertIn(f'      - {prefix}**\n', ignored)
+            self.assertIn(f"      - '!{prefix}**'\n", paths)
+        for prefix in verified.READ:
+            self.assertIn(f"      - '{prefix.decode()}**'\n", paths)
 
     def test_android_tests_read_nothing_that_the_digest_leaves_out(self):
         unread = re.compile(r'"(?:\.\./)*(?:docs|infra|backend)/')
