@@ -30,7 +30,9 @@ class EstimateRouteFuelUseCaseTest {
         every { fuelProduct } returns FuelProduct.GASOLINE_REGULAR
     }
     private val listVehicles = mockk<ListVehiclesUseCase> { coEvery { this@mockk.invoke() } returns listOf(vehicle) }
-    private val efficiency = mockk<EstimatedEfficiencyStore> { every { get(any()) } returns "12.5" }
+    private val efficiency = mockk<EstimatedEfficiencyStore> {
+        every { this@mockk.get(any()) } returns "12.5"
+    }
     private val fillCosts = mockk<GetTankFillCostEstimatesUseCase>()
     private val estimate = EstimateRouteFuelUseCase(listVehicles, efficiency, fillCosts)
 
