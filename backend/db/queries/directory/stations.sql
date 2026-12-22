@@ -76,6 +76,19 @@ WHERE (@state::text = '' OR state = @state)
 ORDER BY id ASC
 LIMIT @limit_plus_one::int;
 
+-- name: ListCityStations :many
+-- One city in id order. The state is compared as bpchar, its own type: a text
+-- cast hides its statistics and made the planner sort the whole city.
+SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
+    ST_AsText(current_point) AS current_point_wkt, current_quality,
+    current_revision_id, created_at
+FROM directory_stations
+WHERE municipality_code = @municipality::text
+    AND id > COALESCE(NULLIF(@after_id::text, ''), '00000000-0000-0000-0000-000000000000')::uuid
+    AND (@state::text = '' OR state = CAST(@state AS bpchar))
+ORDER BY id ASC
+LIMIT @limit_plus_one::int;
+
 -- name: SearchStations :many
 -- Matches the CPF-minimized public names. The best plan depends on how common
 -- the text is, so callers run it with a plan for the actual value.

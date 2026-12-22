@@ -351,6 +351,80 @@ func (q *Queries) GetStation(ctx context.Context, id pgtype.UUID) (GetStationRow
 	return i, err
 }
 
+const listCityStations = `-- name: ListCityStations :many
+SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
+    ST_AsText(current_point) AS current_point_wkt, current_quality,
+    current_revision_id, created_at
+FROM directory_stations
+WHERE municipality_code = $1::text
+    AND id > COALESCE(NULLIF($2::text, ''), '00000000-0000-0000-0000-000000000000')::uuid
+    AND ($3::text = '' OR state = CAST($3 AS bpchar))
+ORDER BY id ASC
+LIMIT $4::int
+`
+
+type ListCityStationsParams struct {
+	Municipality string `json:"municipality"`
+	AfterID      string `json:"after_id"`
+	State        string `json:"state"`
+	LimitPlusOne int32  `json:"limit_plus_one"`
+}
+
+type ListCityStationsRow struct {
+	ID                pgtype.UUID        `json:"id"`
+	DisplayName       string             `json:"display_name"`
+	LegalName         pgtype.Text        `json:"legal_name"`
+	AddressSource     pgtype.Text        `json:"address_source"`
+	Address           []byte             `json:"address"`
+	MunicipalityCode  pgtype.Text        `json:"municipality_code"`
+	State             pgtype.Text        `json:"state"`
+	Status            string             `json:"status"`
+	CurrentPointWkt   interface{}        `json:"current_point_wkt"`
+	CurrentQuality    pgtype.Text        `json:"current_quality"`
+	CurrentRevisionID pgtype.UUID        `json:"current_revision_id"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+}
+
+// One city in id order. The state is compared as bpchar, its own type: a text
+// cast hides its statistics and made the planner sort the whole city.
+func (q *Queries) ListCityStations(ctx context.Context, arg ListCityStationsParams) ([]ListCityStationsRow, error) {
+	rows, err := q.db.Query(ctx, listCityStations,
+		arg.Municipality,
+		arg.AfterID,
+		arg.State,
+		arg.LimitPlusOne,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCityStationsRow
+	for rows.Next() {
+		var i ListCityStationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.LegalName,
+			&i.AddressSource,
+			&i.Address,
+			&i.MunicipalityCode,
+			&i.State,
+			&i.Status,
+			&i.CurrentPointWkt,
+			&i.CurrentQuality,
+			&i.CurrentRevisionID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLocationRevisions = `-- name: ListLocationRevisions :many
 SELECT id, station_id, ST_AsText(point) AS point_wkt, quality,
     provider, source_reference, obtained_at, supersedes_id

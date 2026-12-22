@@ -526,13 +526,14 @@ func TestCommunityFirstNominalSearchDisambiguatesAddressOnlyStations(t *testing.
 
 // searchTracer records the station list statement Reader.Search sends.
 type searchTracer struct {
+	name string
 	mu   sync.Mutex
 	sql  string
 	args []any
 }
 
 func (s *searchTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
-	if strings.Contains(data.SQL, "name: ListStations ") {
+	if strings.Contains(data.SQL, "name: "+s.name+" ") {
 		s.mu.Lock()
 		s.sql, s.args = data.SQL, data.Args
 		s.mu.Unlock()
@@ -555,7 +556,7 @@ func TestSearchPageUsesPrimaryKeyOrder(t *testing.T) {
 	if _, err := base.Exec(ctx, "ANALYZE directory_stations"); err != nil {
 		t.Fatal(err)
 	}
-	tracer := &searchTracer{}
+	tracer := &searchTracer{name: "ListStations"}
 	config := base.Config().Copy()
 	config.ConnConfig.Tracer = tracer
 	pool, err := pgxpool.NewWithConfig(ctx, config)

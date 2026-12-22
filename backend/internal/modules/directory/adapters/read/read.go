@@ -180,6 +180,21 @@ func (p plannedPerValue) Query(ctx context.Context, sql string, args ...any) (pg
 }
 
 func (r *Reader) searchRows(ctx context.Context, f application.SearchFilter) ([]directory.ListStationsRow, error) {
+	if f.Q == "" && f.Municipality != "" {
+		// A generic plan expects an average city of nine stations and sorts;
+		// the plan for the actual city walks the index and stops at the page.
+		city, err := directory.New(plannedPerValue{r.pool}).ListCityStations(ctx, directory.ListCityStationsParams{
+			Municipality: f.Municipality, AfterID: f.AfterID, State: f.State, LimitPlusOne: int32(f.Limit + 1),
+		})
+		if err != nil {
+			return nil, err
+		}
+		rows := make([]directory.ListStationsRow, len(city))
+		for i, row := range city {
+			rows[i] = directory.ListStationsRow(row)
+		}
+		return rows, nil
+	}
 	if f.Q == "" {
 		return directory.New(r.pool).ListStations(ctx, directory.ListStationsParams{
 			State: f.State, Municipality: f.Municipality, AfterID: f.AfterID, LimitPlusOne: int32(f.Limit + 1),
