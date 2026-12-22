@@ -324,12 +324,13 @@ else
         bash scripts/check-rust-fast.sh
     fi
     # Bounded developer portal selection (ADR-030): developer-web changes run
-    # its build and tests. It reads the standalone OpenAPI contract and the
-    # backend terms text, so changes there also validate the portal build.
+    # its build and tests. It reads the standalone OpenAPI contract, the
+    # backend terms text and the landing header, tokens and fonts
+    # (B-BR-SEO-67), so changes there also validate the portal build.
     DEVELOPER_WEB_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            developer-web/*|contracts/openapi/commercial-v1.yaml|backend/internal/modules/commercialapi/domain/terms.go|backend/internal/modules/commercialapi/domain/plan.go)
+            developer-web/*|landing/static/index.html|landing/static/assets/*|landing/scripts/*|landing/content/*|contracts/openapi/commercial-v1.yaml|backend/internal/modules/commercialapi/domain/terms.go|backend/internal/modules/commercialapi/domain/plan.go)
                 DEVELOPER_WEB_CHANGED=1
                 break
                 ;;
