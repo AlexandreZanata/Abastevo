@@ -33,6 +33,14 @@
     <string name="enterprise_notices_delegation_title">Fonction temporaire</string>
     <string name="enterprise_notices_delegation_given">Vous avez reçu la fonction %1$s pour une durée limitée.</string>
     <string name="enterprise_notices_delegation_ended">Un remplacement dans la fonction %1$s s’est terminé avant la date prévue.</string>
+    <string name="enterprise_notices_returned_title">Enregistrement renvoyé</string>
+    <string name="enterprise_notices_rejected_title">Enregistrement refusé</string>
+    <string name="enterprise_notices_returned_fueling">Un de vos pleins a été renvoyé. Ouvrez-le, lisez le motif, corrigez et envoyez à nouveau.</string>
+    <string name="enterprise_notices_returned_expense">Une de vos dépenses a été renvoyée. Ouvrez-la, lisez le motif, corrigez et envoyez à nouveau.</string>
+    <string name="enterprise_notices_returned_trip">Un de vos trajets a été renvoyé. Ouvrez-le, lisez le motif, corrigez et envoyez à nouveau.</string>
+    <string name="enterprise_notices_rejected_fueling">Un de vos pleins a été refusé. Le motif figure dans l’enregistrement.</string>
+    <string name="enterprise_notices_rejected_expense">Une de vos dépenses a été refusée. Le motif figure dans l’enregistrement.</string>
+    <string name="enterprise_notices_rejected_trip">Un de vos trajets a été refusé. Le motif figure dans l’enregistrement.</string>
     <string name="enterprise_notices_findings_title">Constats à vérifier</string>
     <string name="enterprise_notices_findings">Nouveaux constats à vérifier dans le panneau de l’entreprise : %1$s.</string>
     <string name="enterprise_notices_prices_title">Prix de l’ANP</string>

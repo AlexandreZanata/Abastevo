@@ -8,6 +8,7 @@ import com.anpfuel.data.enterprise.notice.EnterpriseNoticeHttpGateway
 import com.anpfuel.domain.enterprise.EnterprisePartition
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Advance
+import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Decision
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Delegation
 import com.anpfuel.domain.portable.PortableAuth
 import io.mockk.every
@@ -96,6 +97,8 @@ class EnterpriseNoticeHttpGatewayTest {
             Triple("exp.advance.changed", params("change" to "REVERSAL"), Advance(Advance.Change.REVERSAL)),
             Triple("auth.delegation.changed", params("change" to "GIVEN", "role" to "SUPERVISOR"), Delegation(Delegation.Role.SUPERVISOR, ended = false)),
             Triple("auth.delegation.changed", params("change" to "ENDED", "role" to "FINANCE"), Delegation(Delegation.Role.FINANCE, ended = true)),
+            Triple("appr.record.decided", params("record" to "FUELING", "outcome" to "RETURNED"), Decision(Decision.Record.FUELING, rejected = false)),
+            Triple("appr.record.decided", params("record" to "TRIP", "outcome" to "REJECTED"), Decision(Decision.Record.TRIP, rejected = true)),
             Triple("find.finding.raised", params("count" to "9999999999"), CompanyNoticeSubject.Findings(9_999_999_999)),
             Triple("data.watch.changed", params("change" to "DECREASE", "source" to "ANP", "survey_end" to "2026-12-12"),
                 CompanyNoticeSubject.PriceSeries(rose = false, surveyEnd = LocalDate.parse("2026-12-12"))),
@@ -113,6 +116,8 @@ class EnterpriseNoticeHttpGatewayTest {
             "unknown change" to page(notice(params = params("change" to "OTHER"))), "missing parameter" to page(notice(params = JSONObject())),
             "extra parameter" to page(notice(params = params("change" to "PAYMENT", "amount" to "10"))),
             "owner role" to page(notice(kind = "auth.delegation.changed", params = params("change" to "GIVEN", "role" to "OWNER"))),
+            "approved record" to page(notice(kind = "appr.record.decided", params = params("record" to "TRIP", "outcome" to "APPROVED"))),
+            "reason in the notice" to page(notice(kind = "appr.record.decided", params = params("record" to "TRIP", "outcome" to "RETURNED", "reason" to "text"))),
             "zero findings" to page(notice(kind = "find.finding.raised", params = params("count" to "0"))),
             "other source" to page(notice(kind = "data.watch.changed", params = params("change" to "INCREASE", "source" to "OTHER", "survey_end" to "2026-12-12"))),
             "impossible day" to page(notice(kind = "org.lifecycle.closure_requested", params = params("closes_on" to "2026-02-30"))),

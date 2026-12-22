@@ -33,6 +33,14 @@
     <string name="enterprise_notices_delegation_title">一時的な役割</string>
     <string name="enterprise_notices_delegation_given">期間限定で「%1$s」の役割を受け取りました。</string>
     <string name="enterprise_notices_delegation_ended">「%1$s」の役割の代理が予定日より前に終了しました。</string>
+    <string name="enterprise_notices_returned_title">差し戻された記録</string>
+    <string name="enterprise_notices_rejected_title">却下された記録</string>
+    <string name="enterprise_notices_returned_fueling">あなたの給油の記録が差し戻されました。記録を開いて理由を確認し、修正して再送信してください。</string>
+    <string name="enterprise_notices_returned_expense">あなたの経費の記録が差し戻されました。記録を開いて理由を確認し、修正して再送信してください。</string>
+    <string name="enterprise_notices_returned_trip">あなたの運行の記録が差し戻されました。記録を開いて理由を確認し、修正して再送信してください。</string>
+    <string name="enterprise_notices_rejected_fueling">あなたの給油の記録が却下されました。理由は記録に表示されます。</string>
+    <string name="enterprise_notices_rejected_expense">あなたの経費の記録が却下されました。理由は記録に表示されます。</string>
+    <string name="enterprise_notices_rejected_trip">あなたの運行の記録が却下されました。理由は記録に表示されます。</string>
     <string name="enterprise_notices_findings_title">確認が必要な項目</string>
     <string name="enterprise_notices_findings">会社のパネルで確認する新しい項目：%1$s件。</string>
     <string name="enterprise_notices_prices_title">ANPの価格</string>

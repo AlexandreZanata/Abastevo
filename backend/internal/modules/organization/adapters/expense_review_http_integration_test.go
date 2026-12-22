@@ -148,6 +148,13 @@ func TestDirectExpenseReviewAndCorrectionThroughCompanyHTTP(t *testing.T) {
 	returned := decision("RETURN", 2)
 	returned["reason"] = "Synthetic amount mismatch"
 	call(owner, decide, returned, 200, "", "")
+	// B-BR-EMP-845: only the author is told, once, also after a retry.
+	if call(owner, decide, returned, 200, "", "")["replayed"] != true {
+		t.Fatal("return not replayed")
+	}
+	if told := decisionNotices(t, fx, id, author.member); told != "EXPENSE RETURNED 1 1 1" {
+		t.Fatal("notice of the returned expense", told)
+	}
 	if mine := call(author, base+"mine/list", empty, 200, "", "")["items"].([]any); len(mine) != 1 || mine[0].(map[string]any)["expense_id"] != id {
 		t.Fatal("return missing on author queue")
 	}

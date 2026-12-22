@@ -225,6 +225,10 @@ func TestFuelingReviewQueueAndDecisionsThroughCompanyHTTP(t *testing.T) {
 	if replayed != 1 {
 		t.Fatal("concurrent retry did not replay exactly once")
 	}
+	// B-BR-EMP-845: two deliveries of one rejection tell the author once.
+	if told := decisionNotices(t, fx, id, author.member); told != "FUELING REJECTED 1 1 1" {
+		t.Fatal("notice of the rejected fueling", told)
+	}
 	call(owner, path+"decide", cmd("APPROVE", 2), 409, "CONFLICT", "")
 	view = call(owner, path+"read", empty, 200, "", "")
 	check("EnterpriseFuelingReviewView", view)
@@ -261,6 +265,9 @@ func TestFuelingReviewQueueAndDecisionsThroughCompanyHTTP(t *testing.T) {
 	own = call(author, base+otherID+"/mine/read", empty, 200, "", "")
 	if own["state"] != "RETURNED" || own["reason"] != returned["reason"] || own["revision"] != float64(1) || own["sequence"] != float64(3) {
 		t.Fatal("author could not distinguish a return from a rejection")
+	}
+	if told := decisionNotices(t, fx, otherID, author.member); told != "FUELING RETURNED 1 1 1" {
+		t.Fatal("notice of the returned fueling", told)
 	}
 	if _, err := x.f.Admin.Exec(t.Context(), `UPDATE company_web_sessions SET revoked_at=clock_timestamp() WHERE id=$1`, owner.session); err != nil {
 		t.Fatal(err)

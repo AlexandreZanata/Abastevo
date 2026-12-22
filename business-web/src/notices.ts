@@ -9,11 +9,13 @@ const findings = 'find.finding.raised';
 const reimbursed = 'exp.reimbursement.changed';
 const advanced = 'exp.advance.changed';
 const delegated = 'auth.delegation.changed';
-const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias' };
+const decided = 'appr.record.decided';
+const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [advanced]: 'Adiantamentos que você recebeu', [delegated]: 'Substituições temporárias', [decided]: 'Registros devolvidos ou recusados' };
 const ADVANCE = {
   GIVEN: 'A empresa registrou um adiantamento entregue a você.', SETTLEMENT: 'A empresa acertou uma despesa sua com um adiantamento.',
   RETURN: 'A empresa registrou a devolução de um adiantamento seu.', REVERSAL: 'A empresa estornou um registro de um adiantamento seu.',
 };
+const RECORDS = { FUELING: 'Um abastecimento seu foi ', EXPENSE: 'Uma despesa sua foi ', TRIP: 'Uma viagem sua foi ' };
 const localDay = (day: string) => day.split('-').reverse().join('/');
 
 // Render only registered local templates. Neither current producer issues
@@ -37,6 +39,10 @@ function notice(raw: unknown) {
   } else if (v.kind === advanced) {
     check(Object.keys(params).length === 1 && known(ADVANCE, params.change));
     text = ADVANCE[params.change] + ' Confira em Adiantamentos.';
+  } else if (v.kind === decided) {
+    check(Object.keys(params).length === 2 && known(RECORDS, params.record) && (params.outcome === 'RETURNED' || params.outcome === 'REJECTED'));
+    text = RECORDS[params.record] + (params.outcome === 'RETURNED' ? 'devolvid' : 'recusad') + (params.record === 'FUELING' ? 'o' : 'a') +
+      (params.outcome === 'RETURNED' ? '. Leia o motivo no registro, corrija e envie de novo.' : '. O motivo está no registro.');
   } else if (v.kind === delegated) {
     check(Object.keys(params).length === 2 && (params.change === 'GIVEN' || params.change === 'ENDED') && known(PASSED, params.role));
     const role = PASSED[params.role].split(' — ')[0];

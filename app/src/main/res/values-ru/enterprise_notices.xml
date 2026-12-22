@@ -33,6 +33,14 @@
     <string name="enterprise_notices_delegation_title">Временная роль</string>
     <string name="enterprise_notices_delegation_given">Вы получили роль «%1$s» на ограниченное время.</string>
     <string name="enterprise_notices_delegation_ended">Замещение в роли «%1$s» закончилось раньше срока.</string>
+    <string name="enterprise_notices_returned_title">Запись возвращена</string>
+    <string name="enterprise_notices_rejected_title">Запись отклонена</string>
+    <string name="enterprise_notices_returned_fueling">Ваша заправка возвращена. Откройте запись, прочитайте причину, исправьте и отправьте снова.</string>
+    <string name="enterprise_notices_returned_expense">Ваш расход возвращён. Откройте запись, прочитайте причину, исправьте и отправьте снова.</string>
+    <string name="enterprise_notices_returned_trip">Ваша поездка возвращена. Откройте запись, прочитайте причину, исправьте и отправьте снова.</string>
+    <string name="enterprise_notices_rejected_fueling">Ваша заправка отклонена. Причина указана в записи.</string>
+    <string name="enterprise_notices_rejected_expense">Ваш расход отклонён. Причина указана в записи.</string>
+    <string name="enterprise_notices_rejected_trip">Ваша поездка отклонена. Причина указана в записи.</string>
     <string name="enterprise_notices_findings_title">Замечания для проверки</string>
     <string name="enterprise_notices_findings">Новые замечания для проверки в панели компании: %1$s.</string>
     <string name="enterprise_notices_prices_title">Цены ANP</string>

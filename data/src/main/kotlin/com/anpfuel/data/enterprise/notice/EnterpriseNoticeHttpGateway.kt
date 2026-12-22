@@ -13,6 +13,7 @@ import com.anpfuel.domain.enterprise.notice.CompanyNotice
 import com.anpfuel.domain.enterprise.notice.CompanyNoticePage
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Advance
+import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Decision
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Delegation
 import java.time.Instant
 import java.time.LocalDate
@@ -80,6 +81,14 @@ class EnterpriseNoticeHttpGateway(private val client: CompanyAccessClient) : Com
             Delegation(Delegation.Role.valueOf(params.strictString("role")), ended = when (params.strictString("change")) {
                 "GIVEN" -> false
                 "ENDED" -> true
+                else -> throw IllegalArgumentException()
+            })
+        }
+        "appr.record.decided" -> {
+            params.keysExactly(setOf("record", "outcome"))
+            Decision(Decision.Record.valueOf(params.strictString("record")), rejected = when (params.strictString("outcome")) {
+                "RETURNED" -> false
+                "REJECTED" -> true
                 else -> throw IllegalArgumentException()
             })
         }

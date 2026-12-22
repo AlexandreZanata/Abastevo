@@ -43,6 +43,7 @@ func tripReviewLogin(t *testing.T, x tripReviewState, router chi.Router) matrixP
 // B-BR-EMP-345 (FORBIDDEN, SELF_APPROVAL, CONFLICT, VALIDATION_FAILED,
 // OPERATION_ID_REUSED, NOT_FOUND) and an unchanged private state on refusal.
 func TestTripReviewThroughComposedCompanyHTTP(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
 	x := tripReviewFixture(t)
 	router := chi.NewRouter()
 	runtimeAccounts := *x.accounts
@@ -121,6 +122,10 @@ func TestTripReviewThroughComposedCompanyHTTP(t *testing.T) {
 		t.Fatal("replayed decision", replay)
 	}
 	call(owner, decide, decision(1, "RETURN", "Synthetic other reason", op), 409, "OPERATION_ID_REUSED", "")
+	// B-BR-EMP-845: the retry and the refused decisions tell nothing.
+	if told := decisionNotices(t, fx, trip, driver.member); told != "TRIP RETURNED 1 1 1" {
+		t.Fatal("notice of the returned trip", told)
+	}
 	call(owner, decide, decision(1, "APPROVE", "", onboardingID(t)), 409, "CONFLICT", "")
 	if entries, audits := x.history(t, x.scope, trip); entries != "SUBMIT:SUBMITTED:1,OPEN:IN_REVIEW:1,RETURN:RETURNED:1" || audits != 1 {
 		t.Fatal("HTTP decision history", entries, audits)
@@ -136,6 +141,9 @@ func TestTripReviewThroughComposedCompanyHTTP(t *testing.T) {
 	checkOwn("SUBMITTED", "", 2, 4)
 	call(owner, decide, decision(2, "REJECT", "Registro incompleto", onboardingID(t)), 200, "", "")
 	checkOwn("REJECTED", "Registro incompleto", 2, 6)
+	if told := decisionNotices(t, fx, trip, driver.member); told != "TRIP RETURNED 1 1 1, TRIP REJECTED 1 1 1" {
+		t.Fatal("notices of the two decisions", told)
+	}
 	call(other, mine, map[string]any{}, 404, "NOT_FOUND", "")
 	if _, err := fx.f.Runtime.Exec(t.Context(), `UPDATE account_session_families SET revoked_at=clock_timestamp() WHERE id=$1`, d.person.auth.Session.FamilyID); err != nil {
 		t.Fatal(err)
@@ -152,6 +160,9 @@ func TestTripReviewThroughComposedCompanyHTTP(t *testing.T) {
 	}
 	if approved := call(owner, base+"/"+own+"/review/decide", decision(1, "APPROVE", "", onboardingID(t)), 200, "", ""); approved["review_state"] != "APPROVED" {
 		t.Fatal("independent approval", approved)
+	}
+	if told := decisionNotices(t, fx, own, admin.member); told != "" {
+		t.Fatal("an approval told its author", told)
 	}
 	if result := call(admin, base+"/mine/"+own+"/review/read", map[string]any{}, 200, "", ""); result["review_state"] != "APPROVED" || result["reason"] != "" {
 		t.Fatal("missing independent approval")

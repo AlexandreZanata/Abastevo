@@ -33,6 +33,14 @@
     <string name="enterprise_notices_delegation_title">临时角色</string>
     <string name="enterprise_notices_delegation_given">你在限定时间内获得了“%1$s”角色。</string>
     <string name="enterprise_notices_delegation_ended">“%1$s”角色的代理在到期前已结束。</string>
+    <string name="enterprise_notices_returned_title">记录被退回</string>
+    <string name="enterprise_notices_rejected_title">记录被拒绝</string>
+    <string name="enterprise_notices_returned_fueling">你的一条加油记录被退回。请打开记录查看原因，更正后重新提交。</string>
+    <string name="enterprise_notices_returned_expense">你的一条费用记录被退回。请打开记录查看原因，更正后重新提交。</string>
+    <string name="enterprise_notices_returned_trip">你的一条行程记录被退回。请打开记录查看原因，更正后重新提交。</string>
+    <string name="enterprise_notices_rejected_fueling">你的一条加油记录被拒绝。原因在记录中。</string>
+    <string name="enterprise_notices_rejected_expense">你的一条费用记录被拒绝。原因在记录中。</string>
+    <string name="enterprise_notices_rejected_trip">你的一条行程记录被拒绝。原因在记录中。</string>
     <string name="enterprise_notices_findings_title">待核对的发现</string>
     <string name="enterprise_notices_findings">公司面板中有待核对的新发现：%1$s。</string>
     <string name="enterprise_notices_prices_title">ANP 价格</string>

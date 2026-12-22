@@ -33,6 +33,14 @@
     <string name="enterprise_notices_delegation_title">Rolle auf Zeit</string>
     <string name="enterprise_notices_delegation_given">Du hast die Rolle %1$s für begrenzte Zeit erhalten.</string>
     <string name="enterprise_notices_delegation_ended">Eine Vertretung in der Rolle %1$s endete vor dem Datum.</string>
+    <string name="enterprise_notices_returned_title">Eintrag zurückgegeben</string>
+    <string name="enterprise_notices_rejected_title">Eintrag abgelehnt</string>
+    <string name="enterprise_notices_returned_fueling">Eine Tankung von dir wurde zurückgegeben. Öffne den Eintrag, lies den Grund, korrigiere ihn und sende ihn erneut.</string>
+    <string name="enterprise_notices_returned_expense">Eine Ausgabe von dir wurde zurückgegeben. Öffne den Eintrag, lies den Grund, korrigiere ihn und sende ihn erneut.</string>
+    <string name="enterprise_notices_returned_trip">Eine Fahrt von dir wurde zurückgegeben. Öffne den Eintrag, lies den Grund, korrigiere ihn und sende ihn erneut.</string>
+    <string name="enterprise_notices_rejected_fueling">Eine Tankung von dir wurde abgelehnt. Der Grund steht im Eintrag.</string>
+    <string name="enterprise_notices_rejected_expense">Eine Ausgabe von dir wurde abgelehnt. Der Grund steht im Eintrag.</string>
+    <string name="enterprise_notices_rejected_trip">Eine Fahrt von dir wurde abgelehnt. Der Grund steht im Eintrag.</string>
     <string name="enterprise_notices_findings_title">Auffälligkeiten zum Prüfen</string>
     <string name="enterprise_notices_findings">Neue Auffälligkeiten zum Prüfen im Firmenportal: %1$s.</string>
     <string name="enterprise_notices_prices_title">ANP-Preise</string>

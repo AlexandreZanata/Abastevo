@@ -20,6 +20,10 @@ sealed interface CompanyNoticeSubject {
     data class Delegation(val role: Role, val ended: Boolean) : CompanyNoticeSubject {
         enum class Role { FLEET_MANAGER, SUPERVISOR, FINANCE, APPROVER }
     }
+    /** B-BR-EMP-845: a record of the member that a reviewer sent back or refused. The reason stays in the record. */
+    data class Decision(val record: Record, val rejected: Boolean) : CompanyNoticeSubject {
+        enum class Record { FUELING, EXPENSE, TRIP }
+    }
     data class Findings(val count: Long) : CompanyNoticeSubject { init { require(count > 0) } }
     data class PriceSeries(val rose: Boolean, val surveyEnd: LocalDate) : CompanyNoticeSubject
     data object Other : CompanyNoticeSubject

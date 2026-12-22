@@ -33,6 +33,14 @@
     <string name="enterprise_notices_delegation_title">Temporary role</string>
     <string name="enterprise_notices_delegation_given">You received the role %1$s for a limited time.</string>
     <string name="enterprise_notices_delegation_ended">A temporary assignment of the role %1$s ended before its date.</string>
+    <string name="enterprise_notices_returned_title">Returned record</string>
+    <string name="enterprise_notices_rejected_title">Refused record</string>
+    <string name="enterprise_notices_returned_fueling">A fueling of yours was returned. Open it, read the reason, correct it and send it again.</string>
+    <string name="enterprise_notices_returned_expense">An expense of yours was returned. Open it, read the reason, correct it and send it again.</string>
+    <string name="enterprise_notices_returned_trip">A trip of yours was returned. Open it, read the reason, correct it and send it again.</string>
+    <string name="enterprise_notices_rejected_fueling">A fueling of yours was refused. The reason is in the record.</string>
+    <string name="enterprise_notices_rejected_expense">An expense of yours was refused. The reason is in the record.</string>
+    <string name="enterprise_notices_rejected_trip">A trip of yours was refused. The reason is in the record.</string>
     <string name="enterprise_notices_findings_title">Findings to check</string>
     <string name="enterprise_notices_findings">New findings to check in the company panel: %1$s.</string>
     <string name="enterprise_notices_prices_title">ANP prices</string>

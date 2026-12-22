@@ -9761,6 +9761,13 @@ operator path; it does not enable anything by itself.
   asks again, stays in memory with the time of the consultation, and leaves with the
   company, the account, the session, the background or a denial. Only the confirmation of
   the server marks a notice as read, and asking again repeats the same operation.
+- **B-BR-EMP-845 — The author learns that a record came back.** When a reviewer returns or
+  rejects a fueling, an expense or a trip, the same transaction leaves one notice for the
+  member who recorded it, and for nobody else. The notice carries two codes, the kind of
+  record and the outcome: no reason, amount, vehicle or reviewer. The reason stays in the
+  record. A repeated delivery of the decision tells nothing again, and a refused decision
+  tells nothing. An approval tells nothing, and neither does the decision about an
+  amendment, because the approved record keeps its state. The member may mute this kind.
 - **BUC-EMP-420 — One photo, two vehicles.** A driver sends the same pump photo with a
   fueling of the truck and, a day later, with an expense of the van. Carla opens the
   expense and reads that a fueling of 21/12 for R$ 324,50 has the same receipt. She opens
@@ -9770,6 +9777,9 @@ operator path; it does not enable anything by itself.
   registered and finds the amount in his reimbursements. He marks the notice as read and
   the connection fails: it stays new, he taps again and it is recorded once. When he
   changes to his other company, the list of the first one is gone.
+- **BUC-EMP-422 — The trip comes back at noon.** Carla returns a trip of João because the
+  stop has no explanation. João opens the notices of the company and reads that a trip of
+  his came back. He opens it in his trips, reads the reason, corrects it and sends it again.
 - **BUC-EMP-337 — Inspect an official price change in a company watch.** A permitted member creates a watch from a published baseline. A repeated evaluation or an unchanged comparison adds no notice. A later comparable observation settles its revision once. A missing sample or withdrawn source cannot publish a price change.
 
 - **B-BR-EMP-627 — Build market comparisons from an explicit admitted basis (EMP-DATA-006).** A private export names two exact prepared regional revisions and one fuel. The company proof and export and Data read permissions are independent of a Data API key. The current active Data plan admits both inputs and their current redistribution reviews must cover each revision. The service checks these facts at request, build and delivery. It reports source, coverage, method and limits. A temporal comparison uses the same geography and non-overlapping survey periods, while a geographic comparison uses the same dates. Both require the same measurement method, fuel and unit and adequate station counts. An exact difference of station means describes the sample. It has no projected savings or company-price input.

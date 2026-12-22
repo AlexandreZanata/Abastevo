@@ -144,6 +144,8 @@ type ReviewStore struct {
 	Periods   reviewapp.PeriodGate
 	Amenders  AmendAuthority
 	Readings  AmendmentReadings
+	// Notices tells the author about a returned or rejected trip.
+	Notices reviewapp.DecisionNotices
 	// PreHandoverImage is set only by rehearsals that populate a schema image
 	// before migration 000243, where no handover (EMP-TRIP-012) can exist;
 	// every production store excludes the handover parties it reads.
@@ -435,8 +437,15 @@ func (s *ReviewStore) DecideTripReview(ctx context.Context, scope kernel.OrgScop
 			if err != nil {
 				return err
 			}
-			result, err = decisionOf(rows, v)
-			return err
+			if result, err = decisionOf(rows, v); err != nil {
+				return err
+			}
+			// The decision about an amendment answers the manager who proposed
+			// it, and the record of the driver keeps its state.
+			if _, amendment := revisions.Amendment(); amendment {
+				return nil
+			}
+			return reviewapp.TellDecisionTx(ctx, tx, scope, s.Notices, reviewapp.Decision{Record: reviewapp.TripRecord, ID: v.TripID, Author: facts.AuthorMembershipID, Operation: v.OperationID, Sequence: int64(len(entries) + len(added)), Kind: v.Decision})
 		})
 		if err != nil {
 			return err

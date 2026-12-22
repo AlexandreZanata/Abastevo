@@ -33,6 +33,14 @@
     <string name="enterprise_notices_delegation_title">Função temporária</string>
     <string name="enterprise_notices_delegation_given">Você recebeu a função %1$s por tempo limitado.</string>
     <string name="enterprise_notices_delegation_ended">Uma substituição na função %1$s terminou antes da data.</string>
+    <string name="enterprise_notices_returned_title">Registro devolvido</string>
+    <string name="enterprise_notices_rejected_title">Registro recusado</string>
+    <string name="enterprise_notices_returned_fueling">Um abastecimento seu foi devolvido. Abra o registro, leia o motivo, corrija e envie de novo.</string>
+    <string name="enterprise_notices_returned_expense">Uma despesa sua foi devolvida. Abra o registro, leia o motivo, corrija e envie de novo.</string>
+    <string name="enterprise_notices_returned_trip">Uma viagem sua foi devolvida. Abra o registro, leia o motivo, corrija e envie de novo.</string>
+    <string name="enterprise_notices_rejected_fueling">Um abastecimento seu foi recusado. O motivo está no registro.</string>
+    <string name="enterprise_notices_rejected_expense">Uma despesa sua foi recusada. O motivo está no registro.</string>
+    <string name="enterprise_notices_rejected_trip">Uma viagem sua foi recusada. O motivo está no registro.</string>
     <string name="enterprise_notices_findings_title">Achados para conferir</string>
     <string name="enterprise_notices_findings">Achados novos para conferir no painel da empresa: %1$s.</string>
     <string name="enterprise_notices_prices_title">Preços da ANP</string>

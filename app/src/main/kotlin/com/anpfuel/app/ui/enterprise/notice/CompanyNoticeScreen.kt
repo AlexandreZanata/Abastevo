@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.designsystem.Button
@@ -42,6 +43,7 @@ import com.anpfuel.application.enterprise.notice.CompanyNoticeViewState
 import com.anpfuel.domain.enterprise.notice.CompanyNotice
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Advance
+import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Decision
 import com.anpfuel.domain.enterprise.notice.CompanyNoticeSubject.Delegation
 import java.time.Instant
 import java.time.LocalDate
@@ -130,7 +132,7 @@ private fun Notice(value: CompanyNotice, ready: Boolean, unconfirmed: Boolean, o
         }
         if (value.unread) OutlinedButton(onClick = { onRead(value.id) }, enabled = ready,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("enterprise-notice-read-${value.id}")) {
-            Text(stringResource(if (unconfirmed) R.string.enterprise_notices_read_again else R.string.enterprise_notices_read))
+            Text(stringResource(if (unconfirmed) R.string.enterprise_notices_read_again else R.string.enterprise_notices_read), textAlign = TextAlign.Center)
         }
     }
 }
@@ -140,6 +142,7 @@ private fun title(subject: CompanyNoticeSubject): Int = when (subject) {
     is CompanyNoticeSubject.Reimbursement -> R.string.enterprise_notices_reimbursement_title
     is Advance -> R.string.enterprise_notices_advance_title
     is Delegation -> R.string.enterprise_notices_delegation_title
+    is Decision -> if (subject.rejected) R.string.enterprise_notices_rejected_title else R.string.enterprise_notices_returned_title
     is CompanyNoticeSubject.Findings -> R.string.enterprise_notices_findings_title
     is CompanyNoticeSubject.PriceSeries -> R.string.enterprise_notices_prices_title
     CompanyNoticeSubject.Other -> R.string.enterprise_notices_other_title
@@ -163,6 +166,11 @@ private fun sentence(subject: CompanyNoticeSubject): String = when (subject) {
             Delegation.Role.FINANCE -> R.string.enterprise_role_finance
             Delegation.Role.APPROVER -> R.string.enterprise_role_approver
         }))
+    is Decision -> stringResource(when (subject.record) {
+        Decision.Record.FUELING -> if (subject.rejected) R.string.enterprise_notices_rejected_fueling else R.string.enterprise_notices_returned_fueling
+        Decision.Record.EXPENSE -> if (subject.rejected) R.string.enterprise_notices_rejected_expense else R.string.enterprise_notices_returned_expense
+        Decision.Record.TRIP -> if (subject.rejected) R.string.enterprise_notices_rejected_trip else R.string.enterprise_notices_returned_trip
+    })
     is CompanyNoticeSubject.Findings -> stringResource(R.string.enterprise_notices_findings, subject.count.toString())
     is CompanyNoticeSubject.PriceSeries ->
         stringResource(if (subject.rose) R.string.enterprise_notices_prices_up else R.string.enterprise_notices_prices_down, day(subject.surveyEnd))
