@@ -65,6 +65,29 @@ the cache, per client address (`/64` for IPv6) with a six-second burst; `0`
 disables it. Refusals are `429` with `Retry-After`. It needs a correct
 `ANPFUEL_TRUSTED_PROXIES`, otherwise every reader shares one allowance.
 
+## Rooms for anonymous reads
+
+Anonymous reads share the request pool (10 connections) in rooms, so one kind
+never takes the place of another or of a signed request, which has no room.
+
+| Room | At once | Reads |
+|---|---:|---|
+| stations | 4 | `/v1/stations*` |
+| community | 2 | community, forum, feedback, contributors |
+| reference | 2 | ranking, map assertions, quality, charging, public catalogs |
+| routes | 2 | trip and freight; processor only, no connection |
+| photos | 16 | driver photos; they wait for the storage without a connection |
+
+A read waits up to one second for its place. Then it gets `503`
+`request.overloaded` with `Retry-After`, `no-store` and no database work. The
+sizes live in `backend/cmd/api/public_reads.go`; a new anonymous route needs a
+room or a written reason there, and a test checks it.
+
+A request ends after 12 seconds, before the 15 seconds in which its answer can
+still be written: a handler that gives up in silence answers `503`
+`request.timeout`. Requests that carry a file keep 30 seconds and the forum
+stream has its own life.
+
 ## Purge procedure
 
 Moderation actions, dispute resolutions and projection rebuilds that

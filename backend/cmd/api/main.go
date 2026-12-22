@@ -129,6 +129,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/health"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/loadshed"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
@@ -259,10 +260,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	}
 	router.Use(organizationTelemetry)
 	// The cache answers first: only reads that reach storage spend the
-	// client's allowance.
+	// client's allowance and take a place in their room.
 	router.Use(
+		httpserver.AnswerExpired,
 		publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil).Middleware,
 		readlimit.New(cfg.PublicReadsPerSecond, clientIP, costlyPublicRead, nil).Middleware,
+		loadshed.New(readRooms, readRoomWait, readRoom, nil).Middleware,
 	)
 	// Lazy pool: the process boots (live, not ready) while PostgreSQL is
 	// down. Closed after the server drains, at shutdown.
@@ -1845,6 +1848,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		BodyLimit:          requestBodyLimit(cfg),
 		RequestTimeout:     httpserver.DefaultRequestTimeout,
 		LongLived:          isConversationStream,
+		Deadline:           transferDeadline(cfg),
 		Logger:             logger,
 	}, router)
 	if err != nil {

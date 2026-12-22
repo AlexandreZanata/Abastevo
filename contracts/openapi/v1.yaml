@@ -6209,6 +6209,8 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/CommunityDriverRanking'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503': {$ref: '#/components/responses/Unavailable'}
   /v1/community/drivers/{public_alias}:
     get:
@@ -6473,6 +6475,8 @@ paths:
                 $ref: '#/components/schemas/CommunityFeedPage'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           description: Feed dependency unavailable; retry without discarding already displayed data.
           content:
@@ -6525,6 +6529,10 @@ paths:
                 generated_at: '2026-09-28T00:00:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/map/assertions:
     get:
       summary: Bounded public map assertions with exact source-specific prices.
@@ -6648,6 +6656,8 @@ paths:
           description: The active map generation changed; refresh the viewport.
         '500':
           description: Map overlay projection unavailable.
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/map/regions/{region}/manifest:
     get:
       summary: Signed native-map distribution manifest.
@@ -6755,6 +6765,10 @@ paths:
                 generated_at: '2026-09-28T00:00:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/stations/by-cnpj/{cnpj}:
     get:
       summary: Resolve an existing station by its active CNPJ (anonymous, read only).
@@ -6785,6 +6799,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/stations/{station_id}:
     get:
       summary: Station metadata with coordinate provenance (anonymous).
@@ -6821,6 +6837,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/stations/{station_id}/prices:
     get:
       summary: Product groups with official and community sections (anonymous).
@@ -6858,6 +6876,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/stations/{station_id}/official-prices:
     get:
       summary: Revision-aware official price history (anonymous).
@@ -6910,6 +6930,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/prices/ranking:
     get:
       summary: Typed ANP weekly price ranking (anonymous).
@@ -6952,6 +6974,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           description: Ranking source unavailable; retry later. No stale page is served.
           headers:
@@ -7424,6 +7448,8 @@ paths:
                 $ref: '#/components/schemas/QualityEnforcementStationPage'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/quality/enforcement/stations/coverage:
@@ -8286,6 +8312,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Overloaded'
     post:
       summary: Edit permitted business fields (signed, scoped).
       operationId: editBusinessProfile
@@ -10303,6 +10331,8 @@ paths:
                     $ref: '#/components/schemas/FeedbackRatingStats'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/feedback/comments:
     post:
       summary: Submit a station/fuel comment.
@@ -10422,6 +10452,8 @@ paths:
                 next_cursor: null
         '400':
           $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/feedback/comments/{id}/replies:
     post:
       summary: Reply to a station/fuel comment.
@@ -10536,6 +10568,8 @@ paths:
                 next_cursor: null
         '400':
           $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/feedback/comments/{id}/votes:
     post:
       summary: Cast a validity vote on a comment.
@@ -10697,6 +10731,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/feedback/comments/{id}/report:
     post:
       summary: Report a comment for moderation.
@@ -35825,6 +35861,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/stations/{station_id}/promotions:
     get:
       summary: Read a station's labelled promotions (anonymous).
@@ -35856,6 +35894,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Overloaded'
   /v1/stations/{station_id}/announced-prices/save:
     post:
       summary: Announce a station price (signed, scoped).
@@ -67400,6 +67440,17 @@ components:
       headers:
         Retry-After:
           schema: {type: integer, example: 60}
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Overloaded:
+      description: >-
+        Too many readers at once (request.overloaded) or no answer within the
+        request's time (request.timeout); honor Retry-After.
+      headers:
+        Retry-After:
+          schema: {type: integer, example: 2}
       content:
         application/json:
           schema:

@@ -19,6 +19,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 )
@@ -29,7 +30,9 @@ const (
 	DefaultReadHeaderTimeout = 5 * time.Second
 	DefaultWriteTimeout      = 15 * time.Second
 	DefaultIdleTimeout       = 60 * time.Second
-	DefaultRequestTimeout    = 30 * time.Second
+	// DefaultRequestTimeout ends below DefaultWriteTimeout, so a request that
+	// ran out of time still gets its answer instead of a cut connection.
+	DefaultRequestTimeout = 12 * time.Second
 )
 
 // Router is the chi router composition roots register routes on.
@@ -53,7 +56,10 @@ type Options struct {
 	// longer be written releases its resources. LongLived exempts streams.
 	RequestTimeout time.Duration
 	LongLived      func(*http.Request) bool
-	Logger         *telemetry.Logger
+	// Deadline optionally supplies a route-specific RequestTimeout.
+	// Nonpositive values preserve the default.
+	Deadline func(*http.Request) time.Duration
+	Logger   *telemetry.Logger
 }
 
 // Server is a gracefully draining HTTP server bound at construction.
@@ -72,6 +78,9 @@ func New(opts Options, handler http.Handler) (*Server, error) {
 	}
 	if opts.ReadTimeout < 0 || opts.WriteTimeout < 0 || opts.IdleTimeout < 0 || opts.RequestTimeout < 0 {
 		return nil, fmt.Errorf("httpserver: timeouts must not be negative")
+	}
+	if opts.WriteTimeout > 0 && opts.RequestTimeout >= opts.WriteTimeout {
+		return nil, fmt.Errorf("httpserver: request timeout must end before the write timeout")
 	}
 	if opts.ReadHeaderTimeout <= 0 {
 		return nil, fmt.Errorf("httpserver: header timeout must be positive")
@@ -121,7 +130,13 @@ func New(opts Options, handler http.Handler) (*Server, error) {
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		if opts.RequestTimeout > 0 && (opts.LongLived == nil || !opts.LongLived(r)) {
-			ctx, cancel := context.WithTimeout(r.Context(), opts.RequestTimeout)
+			timeout := opts.RequestTimeout
+			if opts.Deadline != nil {
+				if selected := opts.Deadline(r); selected > 0 {
+					timeout = selected
+				}
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), timeout)
 			defer cancel()
 			r = r.WithContext(ctx)
 		}
@@ -311,6 +326,25 @@ func recoverer(logger *telemetry.Logger) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// AnswerExpired answers for a handler that stopped without a word when the
+// request ran out of time; net/http would send an empty 200. Mount it inside
+// the middleware that records the status.
+func AnswerExpired(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		if rec.written || !errors.Is(r.Context().Err(), context.DeadlineExceeded) {
+			return
+		}
+		if orgapi.IsOrganizationPath(r.URL.Path) {
+			orgapi.WriteError(w, r, orgapi.Unavailable)
+			return
+		}
+		w.Header().Set("Retry-After", "5")
+		httpapi.WriteError(w, r, http.StatusServiceUnavailable, "request.timeout", "the server took too long, try again shortly", nil)
+	})
 }
 
 func safeRequestID(id string) bool {

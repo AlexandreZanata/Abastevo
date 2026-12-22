@@ -3,6 +3,8 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -66,41 +68,56 @@ func (s *databaseSwitch) stop() {
 	}
 }
 
-// holdRequestPool fills the ten request connections with reads that wait for
-// a table lock and returns once PostgreSQL reports all of them waiting.
-func holdRequestPool(t *testing.T, h apiHarness, f *orgtest.Fixture) (release func()) {
+type answer struct {
+	status     int
+	retryAfter string
+	cache      string
+	took       time.Duration
+	err        error
+}
+
+// stuck locks a table and sends requests that need it. It returns once
+// PostgreSQL reports the wanted number of them waiting for the lock; release
+// ends the wait and yields every answer.
+func stuck(t *testing.T, f *orgtest.Fixture, table string, count, waiting int, request func(int) *http.Request) (release func() []answer) {
 	t.Helper()
 	tx, err := f.Admin.Begin(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.Exec(t.Context(), "LOCK TABLE directory_stations IN ACCESS EXCLUSIVE MODE"); err != nil {
+	if _, err := tx.Exec(t.Context(), "LOCK TABLE "+table+" IN ACCESS EXCLUSIVE MODE"); err != nil {
 		t.Fatal(err)
 	}
-	var readers sync.WaitGroup
-	for i := range 10 {
-		readers.Go(func() {
-			resp, err := http.Get(fmt.Sprintf("%s/v1/stations/c0000000-0000-4000-8000-0000000000%02d", h.base, i))
+	answers := make([]answer, count)
+	var senders sync.WaitGroup
+	for i := range answers {
+		req := request(i)
+		senders.Go(func() {
+			started := time.Now()
+			resp, err := http.DefaultClient.Do(req)
+			answers[i] = answer{took: time.Since(started), err: err}
 			if err == nil {
+				answers[i].status, answers[i].retryAfter, answers[i].cache = resp.StatusCode, resp.Header.Get("Retry-After"), resp.Header.Get("Cache-Control")
 				resp.Body.Close()
 			}
 		})
 	}
-	release = sync.OnceFunc(func() {
-		_ = tx.Rollback(t.Context())
-		readers.Wait()
+	release = sync.OnceValue(func() []answer {
+		_ = tx.Rollback(context.Background())
+		senders.Wait()
+		return answers
 	})
-	t.Cleanup(release)
+	t.Cleanup(func() { release() })
 	for deadline := time.Now().Add(8 * time.Second); ; time.Sleep(20 * time.Millisecond) {
-		var waiting int
-		if err := f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'`).Scan(&waiting); err != nil {
+		var held int
+		if err := f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'`).Scan(&held); err != nil {
 			t.Fatal(err)
 		}
-		if waiting == 10 {
+		if held == waiting {
 			return release
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("only %d of 10 connections are waiting", waiting)
+			t.Fatalf("%d connections wait for the lock, want %d", held, waiting)
 		}
 	}
 }
@@ -116,7 +133,11 @@ func TestReadinessMeasuresTheDatabaseNotTheRequestQueue(t *testing.T) {
 	h, _ := startAPIProcess(t, dsn.String())
 	h.call(h.req("GET", "/health/ready", nil), 200)
 
-	release := holdRequestPool(t, h, f)
+	// Signed requests have no room, so only they can still hold all ten.
+	release := stuck(t, f, "identity_challenges", 10, 10, func(int) *http.Request {
+		body, _ := json.Marshal(map[string]string{"fingerprint": newAPIKey(t).fp, "purpose": "REGISTER"})
+		return h.req("POST", "/v1/identity/challenges", body)
+	})
 	// Past the shared one-second verdict, so this probe asks the database.
 	time.Sleep(1100 * time.Millisecond)
 	started := time.Now()
@@ -132,5 +153,44 @@ func TestReadinessMeasuresTheDatabaseNotTheRequestQueue(t *testing.T) {
 	h.call(h.req("GET", "/health/ready", nil), 503)
 	if took := time.Since(started); took >= 2*time.Second {
 		t.Fatalf("a stopped database took %v to report", took)
+	}
+}
+
+// Ten connections serve every reader. Reads that got stuck in one part of the
+// product must leave room for the station screens and for signed requests, and
+// must be told to come back instead of waiting until the connection is cut.
+func TestStuckReadsAreRefusedAndLeaveRoomForTheRest(t *testing.T) {
+	f := orgtest.New(t)
+	h, _ := startAPIProcess(t, f.AdminDSN, "ANPFUEL_FORUM_ENABLED=true")
+	release := stuck(t, f, "forum_posts", 30, 2, func(i int) *http.Request {
+		return h.req("GET", fmt.Sprintf("/v1/forum/posts?limit=%d", i+1), nil)
+	})
+
+	for _, path := range []string{"/v1/stations/nearby?lat=-23.55&lon=-46.63&radius_m=3000", "/v1/stations?municipality_code=3550308", "/health/ready"} {
+		started := time.Now()
+		h.call(h.req("GET", path, nil), 200)
+		if took := time.Since(started); took > 2*time.Second {
+			t.Fatalf("%s took %v beside stuck forum reads", path, took)
+		}
+	}
+	h.challenge(newAPIKey(t).fp, "REGISTER")
+
+	time.Sleep(1500 * time.Millisecond)
+	var served, refused int
+	for _, got := range release() {
+		switch got.status {
+		case http.StatusOK:
+			served++
+		case http.StatusServiceUnavailable:
+			refused++
+			if got.retryAfter == "" || got.cache != "no-store" || got.took > 3*time.Second {
+				t.Fatalf("refusal: %+v", got)
+			}
+		default:
+			t.Fatalf("unexpected answer: %+v", got)
+		}
+	}
+	if served != 2 || refused != 28 {
+		t.Fatalf("served %d, refused %d of 30 stuck reads", served, refused)
 	}
 }
