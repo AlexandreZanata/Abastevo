@@ -144,6 +144,10 @@ class HttpRoadCostRepositoryTest {
             MockResponse().setResponseCode(404).setBody("""{"error":{"code":"road-costs.no-route"}}""")
         }
         assertThrows(NoRoadRoute::class.java) { runBlocking { repository().trip("4106902", "2605459") } }
+        answer = {
+            MockResponse().setResponseCode(404).setBody("""{"error":{"code":"road-costs.unknown-municipality"}}""")
+        }
+        assertThrows(NoRoadRoute::class.java) { runBlocking { repository().trip("4106902", "2605459") } }
         answer = { MockResponse().setResponseCode(404) }
         assertThrows(RoadCostUnavailable::class.java) { runBlocking { repository().trip("4106902", "2605459") } }
         answer = { MockResponse().setResponseCode(302).setHeader("Location", "https://example.invalid/") }

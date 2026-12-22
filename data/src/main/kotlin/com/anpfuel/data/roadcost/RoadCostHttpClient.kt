@@ -59,7 +59,7 @@ internal class RoadCostHttpClient(http: OkHttpClient, baseUrl: String) {
         val source = response.body?.source() ?: throw RoadCostUnavailable()
         if (source.request(MAX_BODY_BYTES + 1)) throw RoadCostUnavailable()
         val body = source.readUtf8()
-        if (response.code == NOT_FOUND && NO_ROUTE_CODE in body) throw NoRoadRoute()
+        if (response.code == NOT_FOUND && NO_ROUTE_CODES.any { it in body }) throw NoRoadRoute()
         if (!response.isSuccessful) throw RoadCostUnavailable()
         val etag = response.header("ETag")?.takeIf { it.length <= MAX_ETAG_CHARS }
         return Answer(body, etag)
@@ -71,6 +71,8 @@ internal class RoadCostHttpClient(http: OkHttpClient, baseUrl: String) {
         const val MAX_ETAG_CHARS = 256
         const val NOT_MODIFIED = 304
         const val NOT_FOUND = 404
-        const val NO_ROUTE_CODE = "road-costs.no-route"
+
+        /** The second one answers for a city without any road in the graph. */
+        val NO_ROUTE_CODES = listOf("road-costs.no-route", "road-costs.unknown-municipality")
     }
 }
