@@ -17,11 +17,12 @@ runs:
       run: |
         export GOBIN="$HOME/pinned-go-tools"
         # staticcheck and govulncheck cannot read export data of newer patches.
-        while read -r toolchain module package version; do
+        while read -r toolchain module path version; do
+          package="$module${path#.}"
           if [ "$HIT" != true ]; then
-            GOTOOLCHAIN="$toolchain" go install "$module$package@$version"
+            GOTOOLCHAIN="$toolchain" go install "$package@$version"
           fi
-          binary="$GOBIN/$(basename "$module$package")"
+          binary="$GOBIN/$(basename "$package")"
           go version -m "$binary" | awk -v module="$module" -v version="$version" \
             '$1 == "mod" && $2 == module && $3 == version { found = 1 } END { exit !found }' || {
             echo "ERROR: $binary is not $module@$version" >&2
@@ -30,7 +31,7 @@ runs:
         done <<'TOOLS'
         auto github.com/sqlc-dev/sqlc /cmd/sqlc v1.31.1
         go1.27.1 honnef.co/go/tools /cmd/staticcheck v0.8.1
-        auto github.com/daveshanley/vacuum / v0.30.6
+        auto github.com/daveshanley/vacuum . v0.30.6
         go1.27.1 golang.org/x/vuln /cmd/govulncheck v1.8.0
         TOOLS
         echo "$GOBIN" >> "$GITHUB_PATH"
