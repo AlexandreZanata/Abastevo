@@ -504,3 +504,30 @@ On co-hosted city and fuel-city pages with a sufficient current sample,
 pass the mean, minimum and week end in a local fragment. Show the source
 date until a price is edited. Leave distance and consumption empty.
 Only compare liquid prices with at most three decimal places.
+
+## LH12 Road costs amendment — 2026-12-21
+
+Owner scope: publish the road-cost data and calculators in the visual system
+of LH08–LH11. The rules and the data contract are in
+[road costs](../road-costs.md).
+
+- **B-BR-LH12-01:** seven data pages, in pt-BR, `en` and `es`: tolls (with one
+  page per state), free flow, highway phones, car consumption (with one page
+  per brand, pt-BR only), home energy tariff, motor oil and freight floor.
+  Each one shows its source, its date and the independence notice.
+- **B-BR-LH12-02:** no price is estimated. "Não paga" is a published zero,
+  "Não publicado" is an unknown value, and the status column says who
+  published it. Weekend prices and charges by distance stay apart.
+- **B-BR-LH12-03:** the trip calculator finds distance and tolls between two
+  cities; the freight calculator adds tolls to the ANTT floor and says that
+  profit and taxes are not in it; the ethanol calculator can start from the
+  official consumption of one exact version. Typed values always work alone.
+- **B-BR-LH12-04:** the toll base is a free download under the ODbL, with the
+  attribution to keep. No rate, ranking or percentage is shown for a motor oil
+  with fewer than five samples.
+- **B-BR-LH12-05:** the pages reuse the tokens and components of the learning
+  pages: white page, hairlines, one green accent, no fills in cards and no new
+  art. `roads.css` and the `road-*` scripts load only where they are used.
+- **Acceptance:** the full lists are in the HTML and work without JavaScript;
+  search, tables and forms work at 390 and 1440 CSS pixels and with the
+  keyboard; `tests/roads.test.mjs`.
