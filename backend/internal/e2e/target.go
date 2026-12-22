@@ -37,6 +37,9 @@ type Target struct {
 	Operator Operator
 	// Contract checks answers of the commercial API.
 	Contract *Contract
+	// AfterStop holds the checks of the journeys that need the API to stop. The
+	// runner that owns the API calls them once it has.
+	AfterStop []func(T)
 }
 
 // Journey is one product used from start to end.
@@ -45,8 +48,8 @@ type Journey struct {
 	Run  func(T, *Target)
 }
 
-// Journeys lists every product journey. They share one stack and may run side
-// by side: each one makes its own accounts.
+// Journeys lists every product journey. They share one stack and run in this
+// order; each one makes its own accounts.
 func Journeys() []Journey {
 	return []Journey{
 		{"commercial API", commercialAPI},
@@ -54,6 +57,7 @@ func Journeys() []Journey {
 		{"Pauta", pauta},
 		{"e-mail account", emailAccount},
 		{"key account", keyAccount},
+		{"forum", forum},
 	}
 }
 

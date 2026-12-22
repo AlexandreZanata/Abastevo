@@ -45,11 +45,18 @@ func TestProductJourneys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	api, env := startAPIProcess(t, login.dsn(t, ownerDSN), stack.Env()...)
-	startWorkerProcess(t, env)
-	target := &e2e.Target{API: api.base, Stack: stack, Operator: operator, Contract: contract}
-	for _, journey := range e2e.Journeys() {
-		t.Run(journey.Name, func(t *testing.T) { journey.Run(t, target) })
+	target := &e2e.Target{Stack: stack, Operator: operator, Contract: contract}
+	t.Run("stack", func(t *testing.T) {
+		api, env := startAPIProcess(t, login.dsn(t, ownerDSN), stack.Env()...)
+		startWorkerProcess(t, env)
+		target.API = api.base
+		for _, journey := range e2e.Journeys() {
+			t.Run(journey.Name, func(t *testing.T) { journey.Run(t, target) })
+		}
+	})
+	// The API and the worker have drained.
+	for _, check := range target.AfterStop {
+		check(t)
 	}
 	stack.Provider.CheckIsolation(t)
 }
