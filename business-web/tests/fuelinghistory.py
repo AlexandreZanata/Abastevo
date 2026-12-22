@@ -124,6 +124,8 @@ def exercise(browser, origin, screenshots):
     expect(at("save")).to_be_hidden()
     at("column-supplier").select_option(label="Posto")
     at("verify").click()
+    # The hidden button keeps the text of the previous preview, so its text alone proves nothing.
+    expect(at("save")).to_be_visible()
     expect(at("save")).to_have_text("Importar 3 abastecimentos")
 
     # The answer is lost after the server stored it. The same request finds it.
