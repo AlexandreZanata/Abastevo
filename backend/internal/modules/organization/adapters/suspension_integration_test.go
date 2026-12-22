@@ -40,7 +40,7 @@ func suspensionFixture(t *testing.T) suspensionFixtureState {
 func suspensionOnFixture(t *testing.T, fx legalFixtureState) suspensionFixtureState {
 	t.Helper()
 	r := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
-	if _, e := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON admin_sessions,admin_login_attempts,admin_idempotency,org_suspension_periods TO "+r+";GRANT DELETE ON admin_idempotency TO "+r+";GRANT SELECT,INSERT ON admin_audit_events,org_suspension_notices TO "+r+";GRANT USAGE,SELECT ON SEQUENCE admin_audit_events_id_seq TO "+r); e != nil {
+	if _, e := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON admin_sessions,admin_login_attempts,admin_idempotency,org_suspension_periods TO "+r+";GRANT DELETE ON admin_idempotency TO "+r+";GRANT SELECT,INSERT ON admin_audit_events,org_suspension_notices TO "+r+";GRANT SELECT ON backoffice_members,backoffice_member_roles,backoffice_roles TO "+r+";GRANT USAGE,SELECT ON SEQUENCE admin_audit_events_id_seq TO "+r); e != nil {
 		t.Fatal(e)
 	}
 	if e := unitSchemaExec(t, fx, `UPDATE organizations SET state='ACTIVE',revision=revision+1 WHERE org_id=$1`, fx.scope.OrgID().String()); e != nil {
