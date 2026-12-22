@@ -76,4 +76,4 @@ release that stops the API for about 8 seconds stops it for about 16.
 2. Raise the API and database CPU limits; both stop at 1 CPU today.
 3. Move the database, then the photo storage, to their own host.
 4. Run a second API process. It needs the shared cache and rate limits outside
-   the process first, and the photo storage outside the API pod.
+   the process first. The photo storage already runs outside the API pod.

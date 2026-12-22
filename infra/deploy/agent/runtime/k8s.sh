@@ -236,6 +236,23 @@ runtime_rollout_status() {
         --timeout="${timeout}s" >/dev/null
 }
 
+# A surge rollout ends while the replaced pod still drains and still answers
+# through kept connections; a check made then may test the old release.
+runtime_wait_drained() {
+    local namespace="$1" deployment="$2" timeout="$3" selector left waited=0
+    selector="$(runtime_kubectl -n "$namespace" get deployment "$deployment" -o json \
+        | jq -r '.spec.selector.matchLabels // {} | to_entries | map(.key + "=" + .value) | join(",")')" || return 1
+    [[ -n "$selector" ]] || return 1
+    while true; do
+        left="$(runtime_kubectl -n "$namespace" get pods -l "$selector" -o json \
+            | jq '[.items[] | select(.metadata.deletionTimestamp != null)] | length')" || return 1
+        [[ "$left" == "0" ]] && return 0
+        (( waited < timeout )) || return 1
+        sleep 2
+        waited=$((waited + 2))
+    done
+}
+
 runtime_rollout_undo() {
     local namespace="$1" deployment="$2"
     local revision="${3:-}"

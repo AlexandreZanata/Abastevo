@@ -4,10 +4,13 @@ import copy
 import json
 from pathlib import Path
 import runpy
+import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-check = runpy.run_path(str(ROOT / "surge-capacity.py"))["check"]
+MODULE = runpy.run_path(str(ROOT / "surge-capacity.py"))
+check, QuotaBusy = MODULE["check"], MODULE["QuotaBusy"]
 
 class Capacity(unittest.TestCase):
     def setUp(self):
@@ -26,6 +29,20 @@ class Capacity(unittest.TestCase):
                 quota["status"]["used"][key] = quota["status"]["hard"][key]
                 with self.assertRaises(ValueError):
                     check(self.deployment, quota)
+
+    def test_busy_quota_is_told_apart_from_a_quota_that_never_fits(self):
+        self.quota["status"]["used"]["limits.cpu"] = "5"
+        with self.assertRaises(QuotaBusy): check(self.deployment, self.quota)
+        self.assertEqual(self.run_script().returncode, 75)
+        self.quota["status"]["hard"]["limits.cpu"] = "2"
+        self.quota["status"]["used"]["limits.cpu"] = "1500m"
+        with self.assertRaises(ValueError) as refused: check(self.deployment, self.quota)
+        self.assertNotIsInstance(refused.exception, QuotaBusy)
+        self.assertEqual(self.run_script().returncode, 1)
+
+    def run_script(self):
+        return subprocess.run([sys.executable, str(ROOT / "surge-capacity.py")], text=True, capture_output=True,
+                              input=json.dumps({"deployment": self.deployment, "quota": self.quota}))
 
     def test_missing_unknown_and_shared_writer_fail_closed(self):
         pod = self.deployment["spec"]["template"]["spec"]

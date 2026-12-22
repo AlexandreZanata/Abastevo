@@ -11,6 +11,13 @@ FACTORS = {"": Decimal(1), "n": Decimal("1e-9"), "u": Decimal("1e-6"),
            "E": Decimal("1e18"),
            **{p + "i": Decimal(1024) ** i for i, p in enumerate("KMGTPE", 1)}}
 
+# sysexits EX_TEMPFAIL: the pod fits this namespace, but not right now (a cron
+# job holds quota). Every other refusal needs an operator and exits 1.
+BUSY = 75
+
+class QuotaBusy(ValueError):
+    pass
+
 def quantity(raw):
     match = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)([a-zA-Z]*)", str(raw))
     if not match or match[2] not in FACTORS:
@@ -34,15 +41,22 @@ def check(deployment, quota):
         for resource in ("cpu", "memory"):
             key = group + "." + resource
             extra = sum(quantity(c["resources"][group][resource]) for c in pod["containers"])
-            room = quantity(status["hard"][key]) - quantity(status["used"][key])
+            hard = quantity(status["hard"][key])
+            room = hard - quantity(status["used"][key])
             result[key] = {"extra": str(extra), "headroom": str(room)}
-            if room < extra:
+            # The serving pod stays up: both must fit or waiting never helps.
+            if hard < 2 * extra:
                 raise ValueError("insufficient " + key + " quota for surge")
+            if room < extra:
+                raise QuotaBusy("insufficient free " + key + " quota for surge")
     return result
 
 if __name__ == "__main__":
     try:
         data = json.load(sys.stdin)
         print(json.dumps(check(data["deployment"], data["quota"])))
+    except QuotaBusy as error:
+        print("surge busy: " + str(error), file=sys.stderr)
+        sys.exit(BUSY)
     except (ValueError, KeyError, TypeError, InvalidOperation):
         sys.exit("surge refused: storage or complete resource headroom requires operator review")

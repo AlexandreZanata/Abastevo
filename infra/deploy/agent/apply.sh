@@ -184,6 +184,21 @@ apply_trap() {
     apply_fail "$APPLY_STAGE" "command failed with status $status"
 }
 
+# A capacity refusal rejects the release until an operator rechecks it, so a
+# cron job that holds quota for a moment must not cause one. Only the "busy"
+# answer (exit 75) is retried; a structural refusal returns at once.
+apply_wait_surge_capacity() {
+    local waited=0 status
+    while true; do
+        status=0
+        runtime_check_surge_capacity || status=$?
+        (( status == 75 && waited < ABASTEVO_SURGE_WAIT )) || return "$status"
+        (( waited > 0 )) || apply_log "waiting for surge quota (up to ${ABASTEVO_SURGE_WAIT}s)"
+        sleep "$ABASTEVO_SURGE_INTERVAL"
+        waited=$((waited + ABASTEVO_SURGE_INTERVAL))
+    done
+}
+
 apply_preflight() {
     local name
     for name in ABASTEVO_API_CONTAINER ABASTEVO_WORKER_CONTAINER \
@@ -202,6 +217,12 @@ apply_preflight() {
         || fail "ABASTEVO_SURGE_CPU_MILLI must be an integer"
     [[ "$ABASTEVO_ALLOW_SURGE" =~ ^[01]$ ]] \
         || fail "ABASTEVO_ALLOW_SURGE must be 0 or 1"
+    [[ "$ABASTEVO_SURGE_WAIT" =~ ^[0-9]+$ ]] \
+        || fail "ABASTEVO_SURGE_WAIT must be an integer"
+    [[ "$ABASTEVO_SURGE_INTERVAL" =~ ^[1-9][0-9]*$ ]] \
+        || fail "ABASTEVO_SURGE_INTERVAL must be a positive integer"
+    [[ "$ABASTEVO_DRAIN_TIMEOUT" =~ ^[0-9]+$ ]] \
+        || fail "ABASTEVO_DRAIN_TIMEOUT must be an integer"
     [[ "$ABASTEVO_ROLLOUT_TIMEOUT" =~ ^[0-9]+$ ]] \
         || fail "ABASTEVO_ROLLOUT_TIMEOUT must be an integer"
     [[ "$ABASTEVO_JOB_TIMEOUT" =~ ^[0-9]+$ ]] \
@@ -212,7 +233,7 @@ apply_preflight() {
         || fail "ABASTEVO_LANDING_KEEP must be an integer"
     if [[ "$ABASTEVO_ALLOW_SURGE" == "1" ]]; then
         require_tool python3
-        runtime_check_surge_capacity || apply_fail capacity "surge storage/capacity gate refused; operator review required"
+        apply_wait_surge_capacity || apply_fail capacity "surge storage/capacity gate refused; operator review required"
     fi
     local landing_digest manifest_landing
     landing_digest="$(jq -r '[.layers[] | select(.mediaType == "application/vnd.abastevo.landing.tar+gzip")] | if length == 1 then .[0].digest else empty end' "$workdir/oci-manifest.json")"
@@ -307,6 +328,9 @@ apply_migrate() {
 
 apply_rollout() {
     local headroom max_surge max_unavailable prev_surge prev_unavailable
+    if [[ "$ABASTEVO_ALLOW_SURGE" == "1" ]]; then
+        apply_wait_surge_capacity || apply_fail capacity "surge capacity gone before the rollout; serving replica retained"
+    fi
     headroom="$(runtime_quota_cpu_headroom_milli "$ABASTEVO_NAMESPACE" \
         "$ABASTEVO_SURGE_RESOURCE_QUOTA")" || headroom=0
     [[ "$headroom" =~ ^[0-9]+$ ]] || headroom=0
@@ -367,6 +391,10 @@ apply_rollout() {
         runtime_rollout_status "$ABASTEVO_NAMESPACE" "$ABASTEVO_WORKER_DEPLOYMENT" \
             "$ABASTEVO_ROLLOUT_TIMEOUT" \
             || apply_fail "rollout" "worker rollout failed"
+    fi
+    if [[ "$APPLY_SURGE" == "true" ]]; then
+        runtime_wait_drained "$ABASTEVO_NAMESPACE" "$ABASTEVO_API_DEPLOYMENT" "$ABASTEVO_DRAIN_TIMEOUT" \
+            || apply_fail "rollout" "the replaced pod did not leave"
     fi
     apply_log "rollout completed (surge=$APPLY_SURGE, headroom=${headroom}m)"
 }

@@ -149,11 +149,26 @@ case "${cmd[0]:-}" in
                 jq -n --arg schema "${KUBECTL_SCHEMA_ANNOTATION:-000132}" \
                     --argjson maxSurge "${KUBECTL_MAX_SURGE:-0}" \
                     --argjson maxUnavailable "${KUBECTL_MAX_UNAVAILABLE:-1}" \
-                    '{metadata:{annotations:{"abastevo.com/schema-version":$schema,"deployment.kubernetes.io/revision":"7"}},spec:{strategy:{rollingUpdate:{maxSurge:$maxSurge,maxUnavailable:$maxUnavailable}},template:{spec:{containers:[{name:"api",image:"local-api",imagePullPolicy:"Never",resources:{requests:{cpu:"100m",memory:"256Mi"},limits:{cpu:"1",memory:"1Gi"}}},{name:"worker",image:"local-worker",imagePullPolicy:"Never",resources:{requests:{cpu:"100m",memory:"256Mi"},limits:{cpu:"500m",memory:"512Mi"}}}]}}}}'
+                    '{metadata:{annotations:{"abastevo.com/schema-version":$schema,"deployment.kubernetes.io/revision":"7"}},spec:{selector:{matchLabels:{app:"abastevo-temp-api"}},strategy:{rollingUpdate:{maxSurge:$maxSurge,maxUnavailable:$maxUnavailable}},template:{spec:{containers:[{name:"api",image:"local-api",imagePullPolicy:"Never",resources:{requests:{cpu:"100m",memory:"256Mi"},limits:{cpu:"1",memory:"1Gi"}}},{name:"worker",image:"local-worker",imagePullPolicy:"Never",resources:{requests:{cpu:"100m",memory:"256Mi"},limits:{cpu:"500m",memory:"512Mi"}}}]}}}}'
                 ;;
             resourcequota)
-                jq -n --arg hard "${KUBECTL_QUOTA_HARD:-6}" --arg used "${KUBECTL_QUOTA_USED:-3500m}" \
+                used="${KUBECTL_QUOTA_USED:-3500m}"
+                # A cron job holds the quota for the first reads only.
+                if [[ "${KUBECTL_QUOTA_BUSY_READS:-0}" != "0" ]]; then
+                    printf 'read\n' >> "$KUBECTL_JOBS_DIR/.quota-reads"
+                    (( $(wc -l < "$KUBECTL_JOBS_DIR/.quota-reads") > KUBECTL_QUOTA_BUSY_READS )) || used="5000m"
+                fi
+                jq -n --arg hard "${KUBECTL_QUOTA_HARD:-6}" --arg used "$used" \
                     '{status:{hard:{"limits.cpu":$hard,"limits.memory":"8Gi","requests.cpu":"2","requests.memory":"4Gi"},used:{"limits.cpu":$used,"limits.memory":"3840Mi","requests.cpu":"400m","requests.memory":"1088Mi"}}}'
+                ;;
+            pods)
+                # The replaced pod drains for the first reads only.
+                printf 'read\n' >> "$KUBECTL_JOBS_DIR/.pod-reads"
+                if (( $(wc -l < "$KUBECTL_JOBS_DIR/.pod-reads") > ${KUBECTL_DRAIN_READS:-0} )); then
+                    printf '{"items":[{"metadata":{"name":"new"}}]}\n'
+                else
+                    printf '{"items":[{"metadata":{"name":"new"}},{"metadata":{"name":"old","deletionTimestamp":"2026-12-22T17:12:00Z"}}]}\n'
+                fi
                 ;;
             *) exit 1 ;;
         esac
@@ -409,7 +424,9 @@ run_agent_apply() {
         export ABASTEVO_DB_IMAGE="postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677"
         export ABASTEVO_DB_SECRET="abastevo-temp-secrets"
         export ABASTEVO_ALLOW_SURGE="${ABASTEVO_ALLOW_SURGE:-0}"
-        export ABASTEVO_SURGE_CPU_MILLI=2000
+        export ABASTEVO_SURGE_CPU_MILLI="${ABASTEVO_SURGE_CPU_MILLI:-2000}"
+        export ABASTEVO_SURGE_WAIT="${ABASTEVO_SURGE_WAIT:-0}"
+        export ABASTEVO_SURGE_INTERVAL=1
         export ABASTEVO_SURGE_RESOURCE_QUOTA="abastevo-temp-quota"
         export ABASTEVO_ROLLOUT_TIMEOUT=30
         export ABASTEVO_JOB_TIMEOUT=30
@@ -942,6 +959,38 @@ ABASTEVO_ALLOW_SURGE=1 KUBECTL_QUOTA_USED=6000m expect_failure "surge no-headroo
 assert_eq "no-headroom current unchanged" "$(jq -r .sha "$CASE/state/current.json")" "$FIXTURE_OLD_SHA"
 assert_eq "no-headroom no image update" "$(grep -c 'set image' "$CASE/kubectl.log" || true)" "0"
 assert_no_job_role "no-headroom no migration" "$CASE" migrate
+
+echo "== apply: the smoke check waits for the replaced pod to leave =="
+CASE="$(new_case apply-drain)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+ABASTEVO_ALLOW_SURGE=1 KUBECTL_DRAIN_READS=2 expect_success "draining pod delays the smoke" run_agent_apply "$CASE"
+assert_eq "drain read until the old pod left" "$(grep -c ' get pods -l app=abastevo-temp-api' "$CASE/kubectl.log")" "3"
+CASE="$(new_case apply-drain-stuck)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+ABASTEVO_ALLOW_SURGE=1 ABASTEVO_DRAIN_TIMEOUT=2 KUBECTL_DRAIN_READS=99 expect_failure "a pod that never leaves is not smoked" run_agent_apply "$CASE"
+assert_eq "stuck drain undoes the images" "$(grep -c 'rollout undo deployment/abastevo-temp-api' "$CASE/kubectl.log")" "1"
+CASE="$(new_case apply-no-surge-drain)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+KUBECTL_DRAIN_READS=99 expect_success "the gap strategy has no pod to wait for" run_agent_apply "$CASE"
+
+echo "== apply: a cron job that holds quota delays the release, never rejects it =="
+CASE="$(new_case apply-busy-quota)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+ABASTEVO_ALLOW_SURGE=1 ABASTEVO_SURGE_WAIT=20 KUBECTL_QUOTA_BUSY_READS=2 \
+    expect_success "busy quota waits and deploys" run_agent_apply "$CASE"
+assert_eq "busy quota records candidate" "$(jq -r .sha "$CASE/state/current.json")" "$FIXTURE_SHA"
+assert_absent "busy quota leaves no rejection" "$CASE/state/checked.json"
+assert_eq "busy quota logs one wait" "$(cat "$CASE/stdout.log" "$CASE/stderr.log" | grep -c 'waiting for surge quota')" "1"
+CASE="$(new_case apply-small-quota)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+ABASTEVO_ALLOW_SURGE=1 ABASTEVO_SURGE_WAIT=60 KUBECTL_QUOTA_HARD=2 KUBECTL_QUOTA_USED=1500m \
+    expect_failure "a quota that never fits refuses at once" run_agent_apply "$CASE"
+assert_eq "small quota does not wait" "$(cat "$CASE/stdout.log" "$CASE/stderr.log" | grep -c 'waiting for surge quota' || true)" "0"
 
 . "$ROOT/infra/deploy/agent/tests/test-safety.sh"
 

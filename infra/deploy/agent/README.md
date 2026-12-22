@@ -98,12 +98,18 @@ kubeconfig it names. Keys:
   `ABASTEVO_DB_IMAGE`, `ABASTEVO_ROLLOUT_TIMEOUT`, `ABASTEVO_JOB_TIMEOUT`,
   `ABASTEVO_SMOKE_TIMEOUT`, `ABASTEVO_BACKUP_KEEP`, `ABASTEVO_LANDING_KEEP`,
   `ABASTEVO_ALLOW_SURGE`, `ABASTEVO_SURGE_RESOURCE_QUOTA`,
-  `ABASTEVO_SURGE_CPU_MILLI`, `ABASTEVO_KUBECTL`, `ABASTEVO_LIBDIR`,
+  `ABASTEVO_SURGE_CPU_MILLI`, `ABASTEVO_SURGE_WAIT`, `ABASTEVO_SURGE_INTERVAL`,
+  `ABASTEVO_DRAIN_TIMEOUT`, `ABASTEVO_KUBECTL`, `ABASTEVO_LIBDIR`,
   `ABASTEVO_LOCK_FILE`, `ABASTEVO_FAILURE_HOOK`.
 
 Defaults are at the top of `abastevo-deploy-agent`. Surge is off by default;
-`ABASTEVO_ALLOW_SURGE=1` also requires independent storage and quota headroom
-for one extra pod and refuses rather than falling back. `ABASTEVO_FAILURE_HOOK`
+`ABASTEVO_ALLOW_SURGE=1` starts the new API pod before the old one stops, so a
+release has no API gap. It needs independent photo storage and quota for one
+extra pod, and refuses rather than falling back. Quota held by a cron job is
+waited for (`ABASTEVO_SURGE_WAIT`, 240 s); a refusal rejects the release until
+`plan --recheck <sha>`. The smoke check runs only after the replaced pod left
+(`ABASTEVO_DRAIN_TIMEOUT`, 90 s), because a draining pod still answers and
+would be tested in place of the new one. `ABASTEVO_FAILURE_HOOK`
 names a root/service-owned executable that receives only result, SHA and stage
 on stdin (10 s bound). No GHCR credential or GitHub token is used.
 
