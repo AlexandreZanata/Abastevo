@@ -58,7 +58,7 @@ Queries need a narrow current-state/trust/evidence snapshot through declared por
 - Moderation: `moderation_cases(id,target_type,target_id,status,priority,opened_at)`, `moderation_actions(id,case_id,actor_id,action,reason,occurred_at,request_id)`; index open priority/date; no arbitrary payload dump or unbounded GPS copy.
 - Platform: `jobs(id,type,payload_version,payload,status,dedupe_key,attempts,scheduled_at,lease_until,lease_token,started_at,finished_at,last_error_code)`; unique dedupe key; partial ready index `(scheduled_at,id)` where queued, lease index for expired running jobs. Payload includes IDs, no sensitive media/location.
 - Privacy: `privacy_requests(id,contributor_ref,type,status,created_at,completed_at)`, minimal `privacy_deletion_ledger` needed to reapply removals after restore; restricted access. Ledger itself has a documented retention bounded by backup horizon and legal need.
-- Migrations: ordered version/checksum ledger; dedicated migration role, advisory lock and checksum mismatch failure.
+- Migrations: ordered version/checksum ledger; dedicated migration role, advisory lock and checksum mismatch failure. A migration waits at most 3 seconds for a lock, because every reader of that table queues behind it, then lets them pass for 5 seconds and tries again. After two minutes of that the run fails with nothing applied from that file and the running release goes on; end the session that holds the table and run it again.
 
 ## Transaction boundaries and constraints
 
