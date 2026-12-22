@@ -10486,6 +10486,54 @@ operator path; it does not enable anything by itself.
   and notes, and whether this member may give the next one. It does not name
   who approved. After the decision, the earlier approvals stay in the history.
   A cost that one person decides shows nothing new.
+- **B-BR-EMP-770 — An advance is money given before the expense.** Who holds
+  `fin.payment.record` for the whole company records that it gave money to an
+  active employee: exact amount from 1 centavo, day (today or before in the
+  company's zone), means of B-BR-EMP-667 and a reason. Abastevo moves no money.
+  An advance is never a cost: it changes no expense, budget or indicator.
+- **B-BR-EMP-771 — The balance is exact.** In each advance, given is always
+  settled plus returned plus open, in whole centavos. No part is negative or
+  above what was given. The parts come from the entries; nobody types them. The
+  state follows: `PAID` (everything open), `PARTIALLY_ACCOUNTED`, `ACCOUNTED`
+  (nothing open) or `CANCELLED` (the giving was reversed).
+- **B-BR-EMP-772 — A settlement is a payment of the reimbursement.** It uses part
+  or all of the open amount to pay what the company still owes (B-BR-EMP-666)
+  for one approved cost of the same employee. It is one payment in the history
+  of that reimbursement, on the day it is recorded, and that same payment is the
+  settled part of the advance. It is at most the open amount and at most the
+  amount still owed. The person names the revision of both. An advance settles
+  many costs, and other means can pay the rest of a cost.
+- **B-BR-EMP-773 — Money that comes back.** What the employee returned reduces the
+  advance: amount up to the open one, day from the advance to today, means and
+  an optional note.
+- **B-BR-EMP-774 — An entry is undone once.** A reversal names one entry and needs
+  a reason. Undoing a settlement is the reversal of that payment
+  (B-BR-EMP-668): the amount is open in the advance and owed in the
+  reimbursement again, whichever of the two histories the person started from.
+  The giving is reversed only while nothing of it is settled or returned
+  (`CONFLICT`). No entry is changed or deleted.
+- **B-BR-EMP-775 — The cost changed after the settlement.** The rule of every
+  other payment holds (B-BR-EMP-668): the reimbursement reads `OVERPAID` and
+  nothing moves by itself. When a person reverses the settlement, the amount is
+  open in the advance again, and what is still approved can be settled again.
+- **B-BR-EMP-776 — Never one's own.** The beneficiary does not record, settle,
+  return or reverse an advance of their own (`SELF_APPROVAL`), whatever roles
+  they hold, and neither does a substitute by a delegation of the beneficiary
+  (B-BR-EMP-725).
+- **B-BR-EMP-777 — Advances are changed by commands.** Each one needs fresh proof
+  and carries an operation identity: the same one again returns the same answer,
+  another content is `OPERATION_ID_REUSED`. Writes serialize on the
+  organization, and a stale revision is `CONFLICT`. A closed accounting month
+  does not prevent them: they are cash facts. A suspended company records none.
+- **B-BR-EMP-778 — Who sees the advances.** Who holds `fin.payment.record` lists
+  them with the balance and with what each employee has open in all of theirs,
+  and reads the history. An employee with `exp.expense.read` sees only their
+  own, with balance, entries and texts, and no name of who recorded them. A
+  command writes one audit event without amount or text, and sends one notice
+  without them to the active membership of the employee.
+- **B-BR-EMP-779 — A release that does not know advances keeps them right.** It
+  shows a settlement as a payment by another means and can reverse it. The
+  balance of the advance follows, because the payment is the only record of it.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10600,3 +10648,14 @@ operator path; it does not enable anything by itself.
   pending, and Bruno cannot approve again. Carla, from finance, reads Bruno's
   approval, approves too, and only then the cost counts. A fueling of R$ 700,00
   still needs one person.
+- **BUC-EMP-398 — Money for the trip.** João goes to Santos. Carla, from finance,
+  records R$ 500,00 by Pix, "Viagem a Santos". João pays a R$ 32,50 toll and
+  R$ 180,00 of parking, and both are approved. Carla settles them with the
+  advance: the two reimbursements read paid and R$ 287,50 is open. João returns
+  it in cash and sees his advance accounted. The trip cost R$ 212,50.
+- **BUC-EMP-399 — The fueling was voided.** R$ 200,00 of João's advance paid a
+  fueling that is voided a week later. The reimbursement asks for the return.
+  Carla reverses the settlement with a reason, and João has R$ 200,00 open.
+- **BUC-EMP-400 — The wrong João.** Carla records an advance for another João and
+  reverses it with a reason. In a second one, already used in a toll, the
+  reversal is refused until she reverses the settlement of the toll.
