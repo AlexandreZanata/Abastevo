@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -336,15 +337,21 @@ func TestPublicReadsReturnTheExpectedValues(t *testing.T) {
 		if err := documentedAnswer(operation, response, raw); err != nil {
 			t.Errorf("%s: %v", path, err)
 		}
-		// The same request again gives the same answer, from memory or not.
-		if _, again := probe(t, h, http.MethodGet, path, nil); response.StatusCode == http.StatusOK && !bytes.Contains(raw, []byte("fetched_at")) && !bytes.Equal(raw, again) {
-			t.Errorf("%s: a repeated request changed the answer", path)
-		}
-		var body any
+		var body, repeated any
 		if err := json.Unmarshal(raw, &body); err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
-		answers = append(answers, answer{path, response.StatusCode, comparableBody(body)})
+		// The same request again gives the same answer, from memory or not.
+		// Only the instant the server wrote on it may differ.
+		again, raw := probe(t, h, http.MethodGet, path, nil)
+		if err := json.Unmarshal(raw, &repeated); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		body = comparableBody(body)
+		if again.StatusCode != response.StatusCode || !reflect.DeepEqual(body, comparableBody(repeated)) {
+			t.Errorf("%s: a repeated request changed the answer", path)
+		}
+		answers = append(answers, answer{path, response.StatusCode, body})
 	}
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
