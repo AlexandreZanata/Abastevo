@@ -60,6 +60,7 @@ func Journeys() []Journey {
 		{"forum", forum},
 		{"rewarded ads", rewardedAds},
 		{"Play subscription", playPremium},
+		{"Google account", googleAccount},
 	}
 }
 
