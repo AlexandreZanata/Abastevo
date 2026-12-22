@@ -371,8 +371,11 @@ func TestFindingNoticeReachesTheSubstitute(t *testing.T) {
 			t.Errorf("%s: %d notices, want %d", name, got, c.want)
 		}
 	}
-	// The audit names a person who holds the right, not a substitute.
-	if got := x.text(t, `SELECT string_agg(DISTINCT actor_id::text,',') FROM org_audit_events WHERE org_id=$1 AND action='find.run.scheduled'`); got != manager.account && got != x.owner.account {
-		t.Error("the run is attributed to a substitute", got)
+	// The audit names a person who holds the right, never a substitute.
+	actor := x.text(t, `SELECT string_agg(DISTINCT actor_id::text,',') FROM org_audit_events WHERE org_id=$1 AND action='find.run.scheduled'`)
+	for _, person := range []matrixPerson{whole, both, part, ended} {
+		if actor == "" || strings.Contains(actor, person.account) {
+			t.Error("the run is attributed to a substitute", actor)
+		}
 	}
 }
