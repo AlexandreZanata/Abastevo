@@ -374,6 +374,8 @@ Reasons for `INSUFFICIENT_DATA` (exactly one per interval, first match in this o
 | `PENDING_REVIEW` | A fueling of the span is `SUBMITTED`, `IN_REVIEW` or `RETURNED` | new |
 | `ANCHORS_REQUIRED` | Fewer than two anchors: first record, partial fuelings only, or a trailing partial | `full-anchors-required` |
 
+Imported history (B-BR-EMP-839) adds two reasons, checked before the others: `IMPORTED_MIX`, when a span has imported lines and recorded fuelings, and `IMPORTED_ORDER`, when lines of one day have no time and no usable reading to order them. A span of imported lines only follows this method and is counted apart, marked as imported.
+
 The existing reason `incompatible-unit` cannot occur here, because a quantity in the wrong unit is refused when the fueling is submitted (BR-FUEL-003).
 
 ### 10.5 Worked examples
