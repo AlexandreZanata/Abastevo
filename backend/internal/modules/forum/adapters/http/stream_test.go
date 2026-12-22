@@ -99,7 +99,7 @@ func waitSubscribed(t *testing.T, hub *stream.Hub, n int) {
 }
 
 func TestStreamDeliversEventsInOrderWithHeaders(t *testing.T) {
-	hub := stream.NewHub(10, 10, 8)
+	hub := stream.NewHub(10, 10, 10, 8)
 	srv, _ := newStreamServer(t, hub, nil)
 	c := openStream(t, srv.URL, streamPostID)
 	if ct := c.resp.Header.Get("Content-Type"); ct != "text/event-stream" {
@@ -123,7 +123,7 @@ func TestStreamDeliversEventsInOrderWithHeaders(t *testing.T) {
 }
 
 func TestStreamHeartbeatLifetimeAndShutdown(t *testing.T) {
-	hub := stream.NewHub(10, 10, 8)
+	hub := stream.NewHub(10, 10, 10, 8)
 	srv, done := newStreamServer(t, hub, func(s *ConversationStream) {
 		s.Heartbeat = 30 * time.Millisecond
 		s.MaxLifetime = 200 * time.Millisecond
@@ -164,7 +164,7 @@ func waitEmpty(t *testing.T, hub *stream.Hub) {
 }
 
 func TestStreamResyncWhenReaderFallsBehind(t *testing.T) {
-	hub := stream.NewHub(10, 10, 1)
+	hub := stream.NewHub(10, 10, 10, 1)
 	srv, _ := newStreamServer(t, hub, nil)
 	c := openStream(t, srv.URL, streamPostID)
 	c.next(t)
@@ -182,7 +182,7 @@ func TestStreamResyncWhenReaderFallsBehind(t *testing.T) {
 }
 
 func TestStreamRefusesHiddenPostsAndFullHub(t *testing.T) {
-	hub := stream.NewHub(1, 1, 4)
+	hub := stream.NewHub(1, 1, 1, 4)
 	srv, _ := newStreamServer(t, hub, nil)
 	resp, err := http.Get(srv.URL + "/v1/forum/posts/33333333-3333-4333-8333-000000000001/stream")
 	if err != nil {

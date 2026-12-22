@@ -93,7 +93,11 @@ type OnboardingRepository interface {
 	ActivateOrganization(context.Context, kernel.OrgScope, CreationActor, string, string, int64) (ActivationResult, bool, error)
 }
 type Onboarding struct {
-	Enabled    bool
+	Enabled bool
+	// PilotOnly refuses the demonstration declaration. Its organizations skip
+	// every pilot data restriction, so a public deployment never creates one;
+	// those that already exist keep working.
+	PilotOnly  bool
 	Repository OnboardingRepository
 	NewID      func() (string, error)
 }
@@ -107,6 +111,9 @@ func (s Onboarding) Create(ctx context.Context, actor CreationActor, command dom
 	}
 	if err := command.Validate(); err != nil {
 		return CreationResult{}, false, err
+	}
+	if s.PilotOnly && command.Terms().Mode() != "PILOT" {
+		return CreationResult{}, false, domain.ErrTerms
 	}
 	if s.Repository == nil || s.NewID == nil {
 		return CreationResult{}, false, ErrUnavailable

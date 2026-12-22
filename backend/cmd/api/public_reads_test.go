@@ -1,0 +1,44 @@
+package main
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestSharedReadsNeverIncludePositionsOrStreams(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/v1/stations": true, "/v1/stations/4a20a34c-f487-4d26-be84-73e8145175e5/prices": true, "/v1/charging/places": true,
+		"/v1/quality/enforcement/stations": true, "/v1/stations/nearby": false, "/v1/forum/posts/x/stream": false,
+		"/v1/organizations/x": false, "/v1/community/feed": false, "/v1/data/stations": false, "/health/ready": false,
+	} {
+		if sharedPublicRead(path) != want {
+			t.Errorf("%s shared=%v", path, !want)
+		}
+	}
+}
+
+func TestReadSelectors(t *testing.T) {
+	get := func(path string) *http.Request { return httptest.NewRequest(http.MethodGet, path, nil) }
+	if !costlyPublicRead(get("/v1/stations/nearby?lat=1&lon=1")) || costlyPublicRead(get("/health/ready")) ||
+		costlyPublicRead(httptest.NewRequest(http.MethodPost, "/v1/stations", nil)) {
+		t.Fatal("costly read selection")
+	}
+	if !isConversationStream(get("/v1/forum/posts/x/stream")) || isConversationStream(get("/v1/forum/posts/x")) {
+		t.Fatal("stream selection")
+	}
+	subject := clientSubject(func(r *http.Request) (string, error) {
+		if r.Host == "bad" {
+			return "", errors.New("unresolved")
+		}
+		return "2001:db8::1", nil
+	})
+	r := get("/")
+	if got := subject(r); got != "2001:db8::/64" {
+		t.Fatalf("subject %q", got)
+	}
+	if r.Host = "bad"; subject(r) != "" {
+		t.Fatal("an unresolved client got a subject")
+	}
+}

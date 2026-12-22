@@ -10,6 +10,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,6 +24,11 @@ type Options struct {
 	MaxConnIdleTime   time.Duration
 	ConnectTimeout    time.Duration
 	HealthCheckPeriod time.Duration
+	// StatementTimeout and IdleInTransactionTimeout are server-side ceilings
+	// on every session of the pool. Zero keeps the server default; long
+	// batch work (worker, operator commands) leaves them unset.
+	StatementTimeout         time.Duration
+	IdleInTransactionTimeout time.Duration
 }
 
 // DefaultOptions is the single-host starting point: small, bounded, fast to
@@ -36,6 +42,16 @@ func DefaultOptions() Options {
 		ConnectTimeout:    5 * time.Second,
 		HealthCheckPeriod: time.Minute,
 	}
+}
+
+// RequestOptions suits a request-serving process. The transport drops a
+// response after 15 seconds, so a statement that outlives it only holds a
+// connection other readers need.
+func RequestOptions() Options {
+	opts := DefaultOptions()
+	opts.StatementTimeout = 15 * time.Second
+	opts.IdleInTransactionTimeout = 30 * time.Second
+	return opts
 }
 
 // Pool wraps the pgx pool with validated limits.
@@ -61,6 +77,9 @@ func Open(ctx context.Context, dsn string, opts Options) (*Pool, error) {
 	if opts.HealthCheckPeriod <= 0 {
 		return nil, fmt.Errorf("database: healthcheck period must be positive")
 	}
+	if opts.StatementTimeout < 0 || opts.IdleInTransactionTimeout < 0 {
+		return nil, fmt.Errorf("database: session timeouts must not be negative")
+	}
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("database: parse dsn: %w", err)
@@ -71,6 +90,14 @@ func Open(ctx context.Context, dsn string, opts Options) (*Pool, error) {
 	cfg.MaxConnIdleTime = opts.MaxConnIdleTime
 	cfg.HealthCheckPeriod = opts.HealthCheckPeriod
 	cfg.ConnConfig.ConnectTimeout = opts.ConnectTimeout
+	for name, limit := range map[string]time.Duration{
+		"statement_timeout":                   opts.StatementTimeout,
+		"idle_in_transaction_session_timeout": opts.IdleInTransactionTimeout,
+	} {
+		if limit > 0 {
+			cfg.ConnConfig.RuntimeParams[name] = strconv.FormatInt(limit.Milliseconds(), 10)
+		}
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("database: open pool: %w", err)

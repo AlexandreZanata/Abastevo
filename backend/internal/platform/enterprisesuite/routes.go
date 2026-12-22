@@ -102,7 +102,9 @@ import (
 )
 
 type Options struct {
-	Enabled        bool
+	Enabled bool
+	// PilotOnly refuses new demonstration organizations (see org.Onboarding).
+	PilotOnly      bool
 	BillingEnabled bool
 	Origin         string
 	CursorSecret   []byte
@@ -320,7 +322,7 @@ func Register(router chi.Router, o Options) error {
 	if err := connectorweb.RegisterStatements(router, connections, cookies, gateway, authorization); err != nil {
 		return err
 	}
-	if err := orgweb.Register(router, org.Onboarding{Enabled: true, Repository: store, NewID: jobs.NewUUIDv4}, cookies, gateway, authorization, roots, creationAdmission(o)); err != nil {
+	if err := orgweb.Register(router, org.Onboarding{Enabled: true, PilotOnly: o.PilotOnly, Repository: store, NewID: jobs.NewUUIDv4}, cookies, gateway, authorization, roots, creationAdmission(o)); err != nil {
 		return err
 	}
 	if err := orgweb.RegisterCreatedSetups(router, true, store, cookies); err != nil {

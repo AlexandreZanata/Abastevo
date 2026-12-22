@@ -110,3 +110,30 @@ func TestGeneratedQuerySmoke(t *testing.T) {
 	}
 	t.Logf("PostGIS %s", version)
 }
+
+func TestRequestPoolBoundsSlowStatementsAndIdleTransactions(t *testing.T) {
+	opts := RequestOptions()
+	if opts.StatementTimeout <= 0 || opts.IdleInTransactionTimeout <= 0 {
+		t.Fatal("request sessions are unbounded")
+	}
+	if batch := DefaultOptions(); batch.StatementTimeout != 0 || batch.IdleInTransactionTimeout != 0 {
+		t.Fatal("batch sessions inherited the request limits")
+	}
+	opts.StatementTimeout = 50 * time.Millisecond
+	pool, err := Open(t.Context(), testDSN(), opts)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer pool.Close()
+	if _, err := pool.Underlying().Exec(t.Context(), `SELECT pg_sleep(5)`); err == nil || !strings.Contains(err.Error(), "57014") {
+		t.Fatalf("slow statement was not cancelled: %v", err)
+	}
+	var idle string
+	if err := pool.Underlying().QueryRow(t.Context(), `SHOW idle_in_transaction_session_timeout`).Scan(&idle); err != nil || idle != "30s" {
+		t.Fatalf("idle limit %q err=%v", idle, err)
+	}
+	opts.StatementTimeout = -1
+	if _, err := Open(t.Context(), testDSN(), opts); err == nil {
+		t.Fatal("a negative limit was accepted")
+	}
+}

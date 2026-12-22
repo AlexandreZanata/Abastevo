@@ -29,6 +29,7 @@ const (
 	DefaultReadHeaderTimeout = 5 * time.Second
 	DefaultWriteTimeout      = 15 * time.Second
 	DefaultIdleTimeout       = 60 * time.Second
+	DefaultRequestTimeout    = 30 * time.Second
 )
 
 // Router is the chi router composition roots register routes on.
@@ -48,7 +49,11 @@ type Options struct {
 	// BodyLimit optionally supplies a route-specific cap. Nonpositive values
 	// preserve the default; the composition root owns exceptional routes.
 	BodyLimit func(*http.Request) int64
-	Logger    *telemetry.Logger
+	// RequestTimeout ends a handler's context, so work whose response can no
+	// longer be written releases its resources. LongLived exempts streams.
+	RequestTimeout time.Duration
+	LongLived      func(*http.Request) bool
+	Logger         *telemetry.Logger
 }
 
 // Server is a gracefully draining HTTP server bound at construction.
@@ -65,7 +70,7 @@ func New(opts Options, handler http.Handler) (*Server, error) {
 	if _, _, err := net.SplitHostPort(opts.Addr); err != nil {
 		return nil, fmt.Errorf("httpserver: addr must be a valid host:port")
 	}
-	if opts.ReadTimeout < 0 || opts.WriteTimeout < 0 || opts.IdleTimeout < 0 {
+	if opts.ReadTimeout < 0 || opts.WriteTimeout < 0 || opts.IdleTimeout < 0 || opts.RequestTimeout < 0 {
 		return nil, fmt.Errorf("httpserver: timeouts must not be negative")
 	}
 	if opts.ReadHeaderTimeout <= 0 {
@@ -110,6 +115,11 @@ func New(opts Options, handler http.Handler) (*Server, error) {
 			}
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
+		if opts.RequestTimeout > 0 && (opts.LongLived == nil || !opts.LongLived(r)) {
+			ctx, cancel := context.WithTimeout(r.Context(), opts.RequestTimeout)
+			defer cancel()
+			r = r.WithContext(ctx)
+		}
 		handler.ServeHTTP(w, r)
 	})
 	chained := requestID(bounded)
