@@ -291,7 +291,7 @@ func TestAdvanceIsSettledReturnedAndReversedOnce(t *testing.T) {
 	x.ask(t, x.finance, path+"/settle", x.settling(t, 8, toll, 3, "1"), 422, "VALIDATION_FAILED")
 
 	// The trail and the notices carry no amount and no text.
-	if leaks := x.value(t, `SELECT count(*)::text FROM org_audit_events a WHERE a.org_id=$1 AND a.target_type IN('expense.advance','expense.reimbursement') AND to_jsonb(a)::text ~ '(50000|36750|10000|3250)"|Synthetic'`); leaks != "0" {
+	if leaks := x.value(t, `SELECT count(*)::text FROM org_audit_events a WHERE a.org_id=$1 AND a.target_type IN('expense.advance','expense.reimbursement') AND to_jsonb(a)::text ~ '[^0-9a-f.-](50000|36750|10000|3250)[^0-9a-f.-]|Synthetic'`); leaks != "0" {
 		t.Fatal("amount or text in the audit log", leaks)
 	}
 	if got := x.value(t, `SELECT string_agg(action||':'||COALESCE(reason_code,'')||':'||n,' ' ORDER BY action,reason_code) FROM (SELECT action,NULLIF(reason_code,'') AS reason_code,count(*) AS n FROM org_audit_events

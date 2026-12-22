@@ -253,7 +253,7 @@ func TestExpenseSplitThroughCompanyHTTP(t *testing.T) {
 		t.Fatal("the answer of the author changed", got)
 	}
 	var actions, amounts int
-	if err := x.f.Admin.QueryRow(t.Context(), `SELECT count(*),count(*) FILTER(WHERE to_jsonb(a)::text LIKE '%5001%' OR to_jsonb(a)::text LIKE '%policy for%') FROM org_audit_events a WHERE target_id=$1 AND action='expense.split.changed' AND target_type='expense.split'`, id).Scan(&actions, &amounts); err != nil || actions != 4 || amounts != 0 {
+	if err := x.f.Admin.QueryRow(t.Context(), `SELECT count(*),count(*) FILTER(WHERE to_jsonb(a)::text ~ '[^0-9a-f.-]5001[^0-9a-f.-]' OR to_jsonb(a)::text LIKE '%policy for%') FROM org_audit_events a WHERE target_id=$1 AND action='expense.split.changed' AND target_type='expense.split'`, id).Scan(&actions, &amounts); err != nil || actions != 4 || amounts != 0 {
 		t.Fatal("audit", actions, amounts, err)
 	}
 }

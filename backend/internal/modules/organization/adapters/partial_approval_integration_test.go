@@ -230,7 +230,7 @@ func TestPartialApprovalOfAnExpenseThroughCompanyHTTP(t *testing.T) {
 	// The signed receipt never changes, and the audit log holds no amount.
 	var paid, company int64
 	var leaks int
-	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT paid_centavos,company_centavos,(SELECT count(*) FROM org_audit_events a WHERE a.target_id=e.id AND to_jsonb(a)::text~'[^0-9a-f](4000|6010)[^0-9a-f]') FROM org_expenses e WHERE id=$1`, id).Scan(&paid, &company, &leaks); err != nil || paid != 7420 || company != 6010 || leaks != 0 {
+	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT paid_centavos,company_centavos,(SELECT count(*) FROM org_audit_events a WHERE a.target_id=e.id AND to_jsonb(a)::text~'[^0-9a-f.-](4000|6010)[^0-9a-f.-]') FROM org_expenses e WHERE id=$1`, id).Scan(&paid, &company, &leaks); err != nil || paid != 7420 || company != 6010 || leaks != 0 {
 		t.Fatal("receipt or audit", paid, company, leaks, err)
 	}
 

@@ -147,6 +147,8 @@ def exercise(browser, origin, screenshots):
 
     # BUC-EMP-416: the whole batch goes, once, with a reason.
     at("load").click()
+    # The batch is already listed from the import. A press during the request would be ignored.
+    expect(at("load")).to_be_enabled()
     expect(at("list").locator("li")).to_have_count(1)
     at("list").get_by_role("button").press("Enter")
     expect(at("detail-heading")).to_be_focused()
@@ -159,6 +161,7 @@ def exercise(browser, origin, screenshots):
     at("undo-save").click()
     expect(status).to_contain_text("mês fechado")
     at("load").click()
+    expect(at("load")).to_be_enabled()
     at("list").get_by_role("button").click()
     at("reason").fill("Planilha do ano errado")
     at("reason").press("Enter")

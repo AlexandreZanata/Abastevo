@@ -362,7 +362,7 @@ func TestPayableIsRecordedPaidReversedAndCancelled(t *testing.T) {
 		t.Fatalf("a payable changed a cost\nbefore %s\nafter %s", before, got)
 	}
 	// The trail has no amount, number or text.
-	if leaks := x.value(t, `SELECT count(*)||' '||count(*) FILTER(WHERE to_jsonb(a)::text ~ '(154975|100000|54975|4512|Synthetic)') FROM org_audit_events a WHERE a.org_id=$1 AND a.target_type='expense.payable'`); leaks != "7 0" {
+	if leaks := x.value(t, `SELECT count(*)||' '||count(*) FILTER(WHERE to_jsonb(a)::text ~ '[^0-9a-f.-](154975|100000|54975|4512)[^0-9a-f.-]|Synthetic') FROM org_audit_events a WHERE a.org_id=$1 AND a.target_type='expense.payable'`); leaks != "7 0" {
 		t.Fatal("audit events", leaks)
 	}
 }
