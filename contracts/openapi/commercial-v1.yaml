@@ -1214,7 +1214,7 @@ paths:
                   roads: [BR-116]
                   ufs: [PR, SP]
                   tolls: []
-                  totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unconfirmed: 0, by_distance: 0}
+                  totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unknown_moto: 0, unknown_axle: 0, unconfirmed: 0, by_distance: 0}
                   generated_on: "2026-12-21"
                   attribution: '© colaboradores do OpenStreetMap (ODbL); tarifas federais e piso de frete: ANTT'
                 return_trip: null
@@ -1258,7 +1258,7 @@ paths:
         description: Prefer roads without tolls.
       - name: distance_km
         in: query
-        schema: {type: integer, minimum: 1, maximum: 10000}
+        schema: {type: integer, minimum: 1, maximum: 12000}
         description: Typed distance, when there is no route.
       - name: toll
         in: query
@@ -1334,6 +1334,7 @@ paths:
                 toll: 0
                 toll_unknown: 0
                 toll_return: null
+                toll_return_unknown: null
                 total: 344355
                 diesel: null
                 trip: null
@@ -1980,14 +1981,16 @@ components:
         tolls: {type: array, items: {$ref: '#/components/schemas/Toll'}}
         totals:
           type: object
-          description: Sums per base in centavos (`axle` is one commercial axle) and how many tolls each group has for a car.
-          required: [car, moto, axle, priced, unknown, unconfirmed, by_distance]
+          description: Sums per base in centavos (`axle` is one commercial axle) and how many tolls each group has for a car, unless the name says another base.
+          required: [car, moto, axle, priced, unknown, unknown_moto, unknown_axle, unconfirmed, by_distance]
           properties:
             car: {type: integer, example: 1840}
             moto: {type: integer, example: 0}
             axle: {type: integer, example: 1840}
             priced: {type: integer, example: 3}
-            unknown: {type: integer, example: 0}
+            unknown: {type: integer, description: Tolls left out of `car` because no price was published., example: 0}
+            unknown_moto: {type: integer, description: Tolls left out of `moto` because no price was published., example: 0}
+            unknown_axle: {type: integer, description: Tolls left out of `axle` because no price was published., example: 0}
             unconfirmed: {type: integer, example: 0}
             by_distance: {type: integer, example: 0}
         generated_on: {type: string, format: date, example: "2026-12-21"}
@@ -2020,7 +2023,7 @@ components:
             price_milli: {type: integer, example: 6090}
         trip: {$ref: '#/components/schemas/Trip'}
         return_trip:
-          example: {from: {ibge: "4106902", name: Curitiba, uf: PR}, to: {ibge: "3550308", name: São Paulo, uf: SP}, distance_m: 408000, duration_s: 17000, roads: [BR-116], ufs: [PR, SP], tolls: [], totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unconfirmed: 0, by_distance: 0}, generated_on: "2026-12-21", attribution: © colaboradores do OpenStreetMap (ODbL)}
+          example: {from: {ibge: "4106902", name: Curitiba, uf: PR}, to: {ibge: "3550308", name: São Paulo, uf: SP}, distance_m: 408000, duration_s: 17000, roads: [BR-116], ufs: [PR, SP], tolls: [], totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unknown_moto: 0, unknown_axle: 0, unconfirmed: 0, by_distance: 0}, generated_on: "2026-12-21", attribution: © colaboradores do OpenStreetMap (ODbL)}
           oneOf:
           - $ref: '#/components/schemas/Trip'
           - type: 'null'
@@ -2030,7 +2033,7 @@ components:
       type: object
       description: Freight floor with its parts, in centavos.
       required: [act, effective_from, source_url, table, cargo, axles, axles_used, distance_m, displacement, loading, empty_return,
-        floor, toll, toll_unknown, toll_return, total, diesel, trip, generated_on, attribution]
+        floor, toll, toll_unknown, toll_return, toll_return_unknown, total, diesel, trip, generated_on, attribution]
       properties:
         act: {type: string, example: "Portaria SUROC 22/2026"}
         effective_from: {type: string, format: date, example: "2026-09-30"}
@@ -2047,6 +2050,7 @@ components:
         toll: {type: integer, example: 5520}
         toll_unknown: {type: integer, description: Tolls on the route without a price for this vehicle., example: 0}
         toll_return: {type: [integer, 'null'], description: 'Tolls of the empty return, not added to the total.', example: null}
+        toll_return_unknown: {type: [integer, 'null'], description: 'Tolls of the empty return left out of `toll_return`: no published price, or charged by distance.', example: null}
         total: {type: integer, description: Floor plus toll in centavos., example: 20706}
         diesel:
           type: [object, 'null']
@@ -2057,7 +2061,7 @@ components:
             price_milli: {type: integer, example: 6090}
             km_l_tenths: {type: integer, example: 120}
         trip:
-          example: {from: {ibge: "4106902", name: Curitiba, uf: PR}, to: {ibge: "3550308", name: São Paulo, uf: SP}, distance_m: 408000, duration_s: 17000, roads: [BR-116], ufs: [PR, SP], tolls: [], totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unconfirmed: 0, by_distance: 0}, generated_on: "2026-12-21", attribution: © colaboradores do OpenStreetMap (ODbL)}
+          example: {from: {ibge: "4106902", name: Curitiba, uf: PR}, to: {ibge: "3550308", name: São Paulo, uf: SP}, distance_m: 408000, duration_s: 17000, roads: [BR-116], ufs: [PR, SP], tolls: [], totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unknown_moto: 0, unknown_axle: 0, unconfirmed: 0, by_distance: 0}, generated_on: "2026-12-21", attribution: © colaboradores do OpenStreetMap (ODbL)}
           oneOf:
           - $ref: '#/components/schemas/Trip'
           - type: 'null'

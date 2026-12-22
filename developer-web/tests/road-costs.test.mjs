@@ -103,6 +103,9 @@ test('the breakdown keeps floor, tolls and diesel apart and says what is missing
   assert.equal(value('Retorno vazio (92%)'), undefined);
   const text = notes.join('\n');
   for (const part of [/coluna de 8 eixos: foi usada a de 7/, /2 ponto\(s\) de pedágio sem valor/, /1 pedágio\(s\) somados com preço não confirmado/, /Lucro, impostos/, /OpenStreetMap/]) assert.match(text, part);
+  const back = panel.describe({ ...quote, toll_return: 7200, toll_return_unknown: 1 }).notes.join('\n').replace(/\s/g, ' ');
+  assert.match(back, /somam R\$ 72,00, fora do total/);
+  assert.match(back, /Na volta, 1 ponto\(s\) de pedágio sem valor/);
   const typed = panel.describe({ ...quote, axles_used: 8, toll_unknown: 0, trip: null, diesel: null });
   assert.ok(typed.rows.some(([name]) => name === 'Pedágio informado'));
   assert.equal(typed.notes.length, 2);

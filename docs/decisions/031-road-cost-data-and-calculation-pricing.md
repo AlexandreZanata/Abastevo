@@ -39,7 +39,9 @@ its rights were reviewed.
    everyone and the developer portal has a panel with the same calculation.
 6. **A separate scope.** `roads.read` protects the new endpoints. Existing keys
    do not gain it; a new key does.
-7. **One switch.** `ANPFUEL_ROAD_COSTS_ENABLED=false` stops the public and the
+7. **Own search capacity.** The paid API has route-search slots of its own, so
+   anonymous questions on the site cannot make paid calculations wait.
+8. **One switch.** `ANPFUEL_ROAD_COSTS_ENABLED=false` stops the public and the
    paid endpoints and the calls to INMET.
 
 This changes point 3 of decision 030 for road-cost data only. Station

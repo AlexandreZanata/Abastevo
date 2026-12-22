@@ -83,6 +83,7 @@
     const unconfirmed = quote.trip && quote.trip.totals ? quote.trip.totals.unconfirmed : 0;
     if (unconfirmed > 0) notes.push(`${unconfirmed} pedágio(s) somados com preço não confirmado.`);
     if (quote.toll_return > 0) notes.push(`Na volta vazia, os pedágios somam ${money(quote.toll_return)}, fora do total.`);
+    if (quote.toll_return_unknown > 0) notes.push(`Na volta, ${quote.toll_return_unknown} ponto(s) de pedágio sem valor ficaram fora dessa soma.`);
     notes.push('Lucro, impostos e administração não estão no piso. É uma estimativa para negociar, não um parecer jurídico.');
     if (quote.attribution) notes.push(quote.attribution);
     return { rows, notes };

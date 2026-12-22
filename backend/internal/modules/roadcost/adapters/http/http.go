@@ -279,7 +279,8 @@ func TripBody(trip application.Trip, generatedOn string) map[string]any {
 		"roads": trip.Path.Roads, "ufs": trip.Path.UFs, "tolls": trip.Tolls,
 		"totals": map[string]any{
 			"car": car.Amount, "moto": moto.Amount, "axle": axle.Amount / 2,
-			"priced": car.Priced, "unknown": car.Unknown, "unconfirmed": car.Unconfirmed, "by_distance": car.ByDistance,
+			"priced": car.Priced, "unknown": car.Unknown, "unknown_moto": moto.Unknown, "unknown_axle": axle.Unknown,
+			"unconfirmed": car.Unconfirmed, "by_distance": car.ByDistance,
 		},
 		"generated_on": generatedOn, "attribution": application.Attribution,
 	}
@@ -292,9 +293,13 @@ func FreightBody(floor domain.FreightFloor, question application.FreightQuestion
 		"table": answer.Quote.Table, "cargo": question.Cargo, "axles": question.Axles, "axles_used": answer.Quote.AxlesUsed,
 		"distance_m": answer.DistanceMeters, "displacement": answer.Quote.Displacement, "loading": answer.Quote.Loading,
 		"empty_return": answer.Quote.EmptyReturn, "floor": answer.Quote.Floor,
-		"toll": answer.Toll, "toll_unknown": answer.Totals.Unknown + answer.Totals.ByDistance, "toll_return": answer.ReturnToll,
+		"toll": answer.Toll, "toll_unknown": answer.Totals.Unknown + answer.Totals.ByDistance,
+		"toll_return": nil, "toll_return_unknown": nil,
 		"total": answer.Quote.Floor + answer.Toll, "diesel": nil, "trip": nil,
 		"generated_on": generatedOn, "attribution": application.Attribution,
+	}
+	if back := answer.Return; back != nil {
+		body["toll_return"], body["toll_return_unknown"] = back.Amount, back.Unknown+back.ByDistance
 	}
 	if answer.Diesel != nil {
 		body["diesel"] = map[string]any{

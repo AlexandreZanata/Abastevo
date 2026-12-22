@@ -19,7 +19,8 @@ served by the API. Sources and rights are in the
   shown as free flow, because the person may have to pay later. Booths up to
   2.5 km apart with the same plaza number in the ANTT list are one toll too.
 - An ANTT plaza and a mapped booth of the same operator are the same toll up to
-  2.5 km apart, or up to 8 km when they have the same name. A booth within
+  2.5 km apart, up to 8 km when they have the same name, or up to 15 km when
+  they also have the same road. A booth within
   300 m of an ANTT plaza takes the operator that ANTT lists there.
 - A booth beside the main road with another price, on another road of the map,
   is a toll of its own (a ramp).
@@ -47,6 +48,9 @@ Prices are integer centavos for three bases: `car` (two axles, single wheel),
    says "não confirmado".
 5. No value. Status `UNKNOWN`; the toll is listed and the total says how many
    tolls have no price. It is never counted as zero.
+
+A plaza that the table lists without a car price is `UNKNOWN`: the map value is
+never used there, because the table says that this price does not exist.
 
 Weekend prices, when published, are kept apart and apply on Saturday and
 Sunday. Tolls charged by distance travelled (`by_distance`) are listed with a
@@ -228,11 +232,14 @@ only municipalities with a road connection in the graph.
  "to": {"ibge": "3550308", "name": "São Paulo", "uf": "SP"},
  "distance_m": 408000, "duration_s": 17000, "roads": ["BR-116"],
  "ufs": ["PR", "SP"], "tolls": [], "totals": {"car": 0, "moto": 0,
- "axle": 0, "priced": 0, "unknown": 0, "unconfirmed": 0, "by_distance": 0},
+ "axle": 0, "priced": 0, "unknown": 0, "unknown_moto": 0, "unknown_axle": 0,
+ "unconfirmed": 0, "by_distance": 0},
  "generated_on": "2026-12-21", "attribution": "..."}
 ```
 
-`tolls` items have the catalog fields without `points`. `404
+`priced`, `unknown` and `unconfirmed` count tolls for a car; `unknown_moto` and
+`unknown_axle` count what the other two sums leave out. `tolls` items have the
+catalog fields without `points`. `404
 road-costs.no-route` when no road connects the two municipalities and `404
 road-costs.unknown-municipality` when one of them has no road in the graph.
 
@@ -245,12 +252,13 @@ road-costs.unknown-municipality` when one of them has no road in the graph.
  "table": "A", "cargo": "GENERAL", "axles": 5, "axles_used": 5,
  "distance_m": 408000, "displacement": 278599, "loading": 65756,
  "empty_return": 0, "floor": 344355, "toll": 0, "toll_unknown": 0,
- "toll_return": null, "total": 344355,
+ "toll_return": null, "toll_return_unknown": null, "total": 344355,
  "diesel": null, "trip": null, "attribution": "..."}
 ```
 
 `toll_return` is the toll of the empty return: information, not in the total,
-because the act does not say who pays it. With both diesel parameters,
+because the act does not say who pays it.
+`toll_return_unknown` counts the tolls it leaves out. With both diesel parameters,
 `diesel` is `{"liters_milli", "cost", "price_milli", "km_l_tenths"}`. `trip` is
 the trip object above, or `null` for a typed distance.
 

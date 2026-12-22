@@ -39,7 +39,8 @@ const (
 	graphFile = "road-graph.bin"
 	// maxCachedPaths bounds the memory of repeated questions.
 	maxCachedPaths = 4_096
-	// parallelPaths keeps route searches from taking the whole pod.
+	// parallelPaths keeps route searches from taking the whole pod; the
+	// public routes and the paid API have this many each.
 	parallelPaths = 2
 	// pathWait is how long a question waits for its turn.
 	pathWait = 5 * time.Second
@@ -72,9 +73,20 @@ type Service struct {
 	graph       *domain.Graph
 	slots       chan struct{}
 	wait        time.Duration
+	paths       *pathCache
+}
 
+type pathCache struct {
 	mu    sync.Mutex
 	paths map[pathKey]domain.Path
+}
+
+// WithOwnSlots returns the same service with search slots of its own, so the
+// anonymous routes can never hold the ones of the paid API.
+func (s *Service) WithOwnSlots() *Service {
+	own := *s
+	own.slots = make(chan struct{}, parallelPaths)
+	return &own
 }
 
 type manifest struct {
@@ -97,7 +109,8 @@ func New(files fs.FS) (*Service, error) {
 	}
 	s := &Service{
 		documents: map[string]Document{}, generatedOn: listed.GeneratedOn, byID: map[string]domain.Toll{},
-		slots: make(chan struct{}, parallelPaths), wait: pathWait, paths: map[pathKey]domain.Path{},
+		slots: make(chan struct{}, parallelPaths), wait: pathWait,
+		paths: &pathCache{paths: map[pathKey]domain.Path{}},
 	}
 	bodies := map[string][]byte{}
 	for _, name := range []string{CatalogTolls + ".json", CatalogOperators + ".json", CatalogVehicles + ".json", CatalogEnergy + ".json", CatalogMotorOils + ".json", CatalogFreightFloor + ".json", graphFile} {
@@ -216,9 +229,9 @@ func (s *Service) Trip(ctx context.Context, from, to string, avoidTolls bool) (T
 }
 
 func (s *Service) path(ctx context.Context, key pathKey, from, to domain.City) (domain.Path, error) {
-	s.mu.Lock()
-	path, ok := s.paths[key]
-	s.mu.Unlock()
+	s.paths.mu.Lock()
+	path, ok := s.paths.paths[key]
+	s.paths.mu.Unlock()
 	if ok {
 		return path, nil
 	}
@@ -236,12 +249,12 @@ func (s *Service) path(ctx context.Context, key pathKey, from, to domain.City) (
 	if !ok {
 		return domain.Path{}, ErrNoRoute
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if len(s.paths) >= maxCachedPaths {
-		clear(s.paths)
+	s.paths.mu.Lock()
+	defer s.paths.mu.Unlock()
+	if len(s.paths.paths) >= maxCachedPaths {
+		clear(s.paths.paths)
 	}
-	s.paths[key] = path
+	s.paths.paths[key] = path
 	return path, nil
 }
 
@@ -268,9 +281,10 @@ type FreightAnswer struct {
 	DistanceMeters int64
 	Toll           int64
 	Totals         domain.TollTotals
-	ReturnToll     *int64
-	Trip           *Trip
-	Diesel         *domain.TripEnergy
+	// Return is the toll of the empty return, nil without one.
+	Return *domain.TollTotals
+	Trip   *Trip
+	Diesel *domain.TripEnergy
 }
 
 // Freight applies B-BR-ROAD-06.
@@ -310,8 +324,8 @@ func (s *Service) Freight(ctx context.Context, q FreightQuestion) (FreightAnswer
 				return FreightAnswer{}, err
 			}
 			back = trip.Path.DistanceMeters
-			toll := domain.SumTolls(trip.Tolls, class, false).Amount
-			answer.ReturnToll = &toll
+			tolls := domain.SumTolls(trip.Tolls, class, false)
+			answer.Return = &tolls
 		}
 		driven += back
 	}

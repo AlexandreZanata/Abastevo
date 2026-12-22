@@ -155,7 +155,7 @@ func TestFreightAddsTollsToTheFloorAndAcceptsATypedDistance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if routed.Toll == 0 || routed.ReturnToll == nil || routed.Diesel == nil || routed.Quote.EmptyReturn == 0 {
+	if routed.Toll == 0 || routed.Return == nil || routed.Diesel == nil || routed.Quote.EmptyReturn == 0 {
 		t.Fatalf("incomplete answer: %+v", routed)
 	}
 	typed, err := s.Freight(t.Context(), application.FreightQuestion{DistanceMeters: 100_000, TypedToll: 1_234, Axles: 5, Cargo: "GENERAL", Combination: true})

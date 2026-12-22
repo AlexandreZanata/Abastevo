@@ -81,3 +81,38 @@ func TestWeatherFetchesOnceForParallelRequests(t *testing.T) {
 		t.Fatalf("%d calls, %d answers", source.calls.Load(), found.Load())
 	}
 }
+
+// A copy too old to be shown is no reason to answer at once: everyone waits
+// for the fetch in flight.
+func TestWeatherWaitsWhenTheCopyIsTooOldToShow(t *testing.T) {
+	now := time.Date(2026, 12, 21, 3, 0, 0, 0, time.UTC)
+	source := &fakeSource{alerts: []Alert{{ID: "a", EndsAt: now.Add(9 * time.Hour), Municipalities: []string{"4106902"}}}}
+	weather := &Weather{Source: source, Now: func() time.Time { return now }}
+	if _, err := weather.ForMunicipality(context.Background(), "4106902"); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(4 * time.Hour)
+	source.gate = make(chan struct{})
+	first := make(chan error, 1)
+	go func() {
+		_, err := weather.ForMunicipality(context.Background(), "4106902")
+		first <- err
+	}()
+	for source.calls.Load() != 2 {
+		time.Sleep(time.Millisecond)
+	}
+	second := make(chan error, 1)
+	go func() {
+		_, err := weather.ForMunicipality(context.Background(), "4106902")
+		second <- err
+	}()
+	select {
+	case err := <-second:
+		t.Fatalf("answered before the fetch ended: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(source.gate)
+	if a, b := <-first, <-second; a != nil || b != nil || source.calls.Load() != 2 {
+		t.Fatalf("%v %v after %d calls", a, b, source.calls.Load())
+	}
+}

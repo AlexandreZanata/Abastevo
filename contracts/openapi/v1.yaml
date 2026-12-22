@@ -7176,7 +7176,7 @@ paths:
         - name: distance_km
           in: query
           description: Typed distance when there is no route.
-          schema: {type: integer, minimum: 1, maximum: 10000}
+          schema: {type: integer, minimum: 1, maximum: 12000}
         - name: toll
           in: query
           description: Known toll in centavos for a typed distance.
@@ -30975,13 +30975,15 @@ components:
         totals:
           type: object
           description: Sums per base and the number of tolls in each price group for a car.
-          required: [car, moto, axle, priced, unknown, unconfirmed, by_distance]
+          required: [car, moto, axle, priced, unknown, unknown_moto, unknown_axle, unconfirmed, by_distance]
           properties:
             car: {type: integer}
             moto: {type: integer}
             axle: {type: integer}
             priced: {type: integer}
             unknown: {type: integer}
+            unknown_moto: {type: integer, description: Tolls left out of `moto` because no price was published.}
+            unknown_axle: {type: integer, description: Tolls left out of `axle` because no price was published.}
             unconfirmed: {type: integer}
             by_distance: {type: integer}
         generated_on: {type: string, format: date}
@@ -30989,7 +30991,7 @@ components:
     RoadCostFreight:
       type: object
       description: Freight floor with its parts in integer centavos. The diesel is never added to the floor.
-      required: [act, effective_from, source_url, table, cargo, axles, axles_used, distance_m, displacement, loading, empty_return, floor, toll, toll_unknown, toll_return, total, diesel, trip, generated_on, attribution]
+      required: [act, effective_from, source_url, table, cargo, axles, axles_used, distance_m, displacement, loading, empty_return, floor, toll, toll_unknown, toll_return, toll_return_unknown, total, diesel, trip, generated_on, attribution]
       properties:
         act: {type: string, example: Portaria SUROC 22/2026}
         effective_from: {type: string, format: date}
@@ -31006,6 +31008,7 @@ components:
         toll: {type: integer}
         toll_unknown: {type: integer}
         toll_return: {type: [integer, 'null']}
+        toll_return_unknown: {type: [integer, 'null'], description: Tolls of the empty return left out of `toll_return`.}
         total: {type: integer}
         diesel:
           type: [object, 'null']

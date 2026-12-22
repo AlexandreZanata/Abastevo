@@ -135,7 +135,7 @@ export function howToSections() {
 }</code></pre>
           <ul>
             <li><code>combination</code> (padrão <code>true</code>) escolhe entre a composição completa e só o cavalo mecânico; <code>high_performance</code> usa as tabelas de alto desempenho.</li>
-            <li><code>empty_return=true</code> soma o retorno vazio obrigatório, 92% do deslocamento da volta. O pedágio da volta vem em <code>toll_return</code>, fora do total.</li>
+            <li><code>empty_return=true</code> soma o retorno vazio obrigatório, 92% do deslocamento da volta. O pedágio da volta vem em <code>toll_return</code>, fora do total, e <code>toll_return_unknown</code> conta os pontos sem valor nessa soma.</li>
             <li>O pedágio é somado ao piso, como a lei manda. O diesel é só informação: ele já faz parte dos coeficientes.</li>
             <li>Lucro, impostos e administração não estão no piso. O resultado é uma estimativa para negociar, não um parecer jurídico.</li>
           </ul>

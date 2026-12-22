@@ -71,6 +71,9 @@ func registerCommercialAPI(r chi.Router, pool *pgxpool.Pool, cfg config.Config, 
 		Cache: respCache,
 		Now:   time.Now,
 	}
+	if roads != nil {
+		roads = roads.WithOwnSlots()
+	}
 	resolver := identityhttp.Resolver{TrustedProxies: trustedProxies}
 	apihttp.DataHandler{
 		Store:         store,

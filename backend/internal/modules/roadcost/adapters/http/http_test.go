@@ -93,6 +93,42 @@ func TestTripAndFreightBodies(t *testing.T) {
 	}
 }
 
+// Rio Bonito (RJ-124) has a car price and no price per axle: every total that
+// leaves it out says so, on the way back too.
+func TestTotalsSayWhichClassHasNoPrice(t *testing.T) {
+	handler := router(t, alerts{})
+	const rio, caboFrio = "3304557", "3300704"
+	var trip struct {
+		Totals struct {
+			Unknown     int64
+			UnknownMoto int64 `json:"unknown_moto"`
+			UnknownAxle int64 `json:"unknown_axle"`
+		}
+	}
+	recorder := get(t, handler, "/v1/road-costs/trip?from="+rio+"&to="+caboFrio)
+	if err := json.Unmarshal(recorder.Body.Bytes(), &trip); err != nil || recorder.Code != http.StatusOK {
+		t.Fatalf("%d %v", recorder.Code, err)
+	}
+	if trip.Totals.UnknownAxle != trip.Totals.Unknown+1 || trip.Totals.UnknownMoto != trip.Totals.Unknown {
+		t.Fatalf("unexpected counts: %+v", trip.Totals)
+	}
+	type freight struct {
+		Return        *int64 `json:"toll_return"`
+		ReturnUnknown *int64 `json:"toll_return_unknown"`
+	}
+	question := "/v1/road-costs/freight?axles=5&cargo=GENERAL&from=" + caboFrio + "&to=" + rio
+	for path, back := range map[string]bool{question: false, question + "&empty_return=true": true} {
+		var answer freight
+		recorder := get(t, handler, path)
+		if err := json.Unmarshal(recorder.Body.Bytes(), &answer); err != nil || recorder.Code != http.StatusOK {
+			t.Fatalf("%d %v", recorder.Code, err)
+		}
+		if back != (answer.Return != nil) || back != (answer.ReturnUnknown != nil) || (back && *answer.ReturnUnknown < 1) {
+			t.Errorf("%s: %s", path, recorder.Body)
+		}
+	}
+}
+
 func TestInvalidQuestionsAreRefused(t *testing.T) {
 	handler := router(t, alerts{})
 	for path, want := range map[string]int{

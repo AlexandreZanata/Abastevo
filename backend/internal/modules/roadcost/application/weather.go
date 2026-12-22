@@ -86,13 +86,13 @@ func (w *Weather) ForMunicipality(ctx context.Context, ibge string) (CityAlerts,
 }
 
 // refresh lets one request fetch while the others wait for its result, or
-// go on with what is cached.
+// go on with a copy that can still be shown.
 func (w *Weather) refresh(ctx context.Context) error {
 	w.mu.Lock()
 	now := w.now()
 	if now.Sub(w.fetched) < weatherFresh || now.Sub(w.tried) < weatherRetry {
 		waiting := w.inFlight
-		cached := !w.fetched.IsZero()
+		cached := !w.fetched.IsZero() && now.Sub(w.fetched) <= weatherStale
 		w.mu.Unlock()
 		if waiting == nil || cached {
 			return nil
