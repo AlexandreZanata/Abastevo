@@ -1305,6 +1305,7 @@ func run() error {
 		}
 		dispatchErr <- nil
 	}()
+	rateWindows := identityadapters.NewLimiter(raw, identitydomain.QuotaPolicy{})
 	photoStore := drivers.Store{Pool: raw, Photos: driverphotos.Storage{Config: cfg.R2}}
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
@@ -1327,6 +1328,9 @@ func run() error {
 		}
 		if _, err := scheduler.PurgeFinished(ctx); err != nil {
 			logger.Warn(ctx, "jobs.retention-unavailable", "finished schedule cleanup will retry")
+		}
+		if _, err := rateWindows.Cleanup(ctx); err != nil {
+			logger.Warn(ctx, "identity.rate-windows-unavailable", "expired rate window cleanup will retry")
 		}
 		select {
 		case <-ctx.Done():
