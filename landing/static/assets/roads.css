@@ -168,6 +168,8 @@
 @media print {
   .road-search, .road-jump, .road-cta { display: none; }
   /* The freight result prints alone, with its date and rule. */
-  body:has(.road-facts) :is(.header, .footer, .breadcrumb-nav, .calc-form, .calc-sections, .browse-side, .browse-head, .road-print, .page-share, .app-invite, .back-to-top, .tool-privacy) { display: none !important; }
-  body:has(.road-facts) .tool-result { padding: 0; background: none; }
+  body:has(.road-facts) :is(.topbar, .footer, .breadcrumb-nav, .calc-form, .calc-sections, .browse-side, .browse-head, .road-print, .page-share, .app-invite, .back-to-top, .tool-privacy) { display: none !important; }
+  body:has(.road-facts), body:has(.road-facts) :is(main, main > *, .calc-grid) { min-height: 0; margin-block: 0; padding-block: 0; }
+  body:has(.road-facts) .tool-result { min-height: 0; padding: 0; background: none; }
+  body:has(.road-facts) .tool-result::before { content: "abastevo.com.br"; display: block; margin-bottom: 1.5rem; font-weight: 700; }
 }
