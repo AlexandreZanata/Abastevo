@@ -31,7 +31,7 @@ object FeedbackModule {
         @Named("apiOrigin") environment: ApiEnvironment,
     ): FeedbackHttpClient =
         FeedbackHttpClient(
-            client = OkHttpClientFactory.create(),
+            client = OkHttpClientFactory.createForApiReads(),
             baseUrl = environment.origin,
             sessions = sessions,
             auth = auth,

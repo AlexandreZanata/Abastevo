@@ -30,7 +30,7 @@ object IntakeModule {
     fun provideStationIntakeClient(
         @Named("apiOrigin") environment: ApiEnvironment,
     ): StationIntakeHttpClient = StationIntakeHttpClient(
-        client = OkHttpClientFactory.create(),
+        client = OkHttpClientFactory.createForApiReads(),
         baseUrl = environment.origin,
     )
 }

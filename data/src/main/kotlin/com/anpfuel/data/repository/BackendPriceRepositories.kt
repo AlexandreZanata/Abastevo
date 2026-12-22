@@ -13,6 +13,10 @@ import com.anpfuel.domain.valueobject.FuelProduct
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 
 /**
  * P10-T02 data adapters: network-only HTTP gateway plus Room-backed
@@ -28,9 +32,11 @@ class BackendPriceHttpGatewayImpl @Inject constructor(
         fuelProduct: FuelProduct?,
     ): BackendPriceGroups {
         val wire = fuelProduct?.let(WireFuelMapper::toWire)
+        // Leaving the screen interrupts the read and its wait before a repetition.
         val raw = try {
-            httpClient.fetch(stationId, wire)
+            runInterruptible(Dispatchers.IO) { httpClient.fetch(stationId, wire) }
         } catch (error: IOException) {
+            currentCoroutineContext().ensureActive()
             throw error
         }
         val expiresAt = BackendPriceCacheRule.expiryFor(raw.fetchedAtMillis)

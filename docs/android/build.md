@@ -111,6 +111,29 @@ Optional coverage report for `:domain`:
 
 CI on GitHub runs `./gradlew test` on every push and pull request to `main`.
 
+### Device tests
+
+`.github/workflows/android-device.yml` starts the app on a virtual phone for each pull request that changes the Android
+sources, and every week. It is not a required check. It has three parts: the screens and the start of the debug app, the
+database migrations and storage of `:data`, and the first screens of the minified release build.
+
+The same commands run on a Linux host with KVM and `ANDROID_HOME` set:
+
+```bash
+sdkmanager --install platform-tools emulator 'system-images;android-36;google_apis;x86_64'
+scripts/android/emulator.sh start
+export ANDROID_SERIAL=emulator-5580   # never a personal phone: the tests clear the data of the debug app
+./gradlew :app:connectedDebugAndroidTest "$(python3 scripts/android/device_tests.py select app)"
+python3 scripts/android/device_tests.py check app
+python3 scripts/android/release_start.py app/build/outputs/apk/release/app-release-unsigned.apk
+scripts/android/emulator.sh stop
+```
+
+- The APK has ARM code only. The `google_apis` image translates it; other images were not tried.
+- The phone is in airplane mode, so a run neither needs a server nor sends a request to production.
+- `scripts/android/device_tests.py` holds the selection and the reason for each class of `:data` that is left out. The map
+  engine, navigation, recognition of photos, private company fixtures and time limits still need a real phone.
+
 ## Release build (signed)
 
 Debug builds are unsigned and suitable for local testing. Release builds require a keystore and signing config.

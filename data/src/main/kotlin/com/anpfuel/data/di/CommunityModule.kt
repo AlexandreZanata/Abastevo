@@ -78,7 +78,7 @@ object CommunityModule {
         @Named("apiOrigin") environment: ApiEnvironment,
     ): BackendStationPriceHttpClient =
         BackendStationPriceHttpClient(
-            client = OkHttpClientFactory.create(),
+            client = OkHttpClientFactory.createForApiReads(),
             baseUrl = environment.origin,
         )
 
@@ -88,7 +88,7 @@ object CommunityModule {
         @Named("apiOrigin") environment: ApiEnvironment,
     ): CommunityVoteHttpClient =
         CommunityVoteHttpClient(
-            client = OkHttpClientFactory.create(),
+            client = OkHttpClientFactory.createForApiReads(),
             baseUrl = environment.origin,
         )
 
@@ -100,7 +100,7 @@ object CommunityModule {
     ): CommunityHelpfulnessHttpClient =
         CommunityHelpfulnessHttpClient(
             proof = proof,
-            client = OkHttpClientFactory.create(),
+            client = OkHttpClientFactory.createForApiReads(),
             baseUrl = environment.origin,
         )
 

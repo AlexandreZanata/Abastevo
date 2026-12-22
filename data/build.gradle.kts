@@ -147,6 +147,9 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // RealServerAnswersTest reads what the backend recorded from its real process.
+    inputs.dir(rootProject.file("backend/cmd/api/testdata")).withPropertyName("recordedAnswers")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 afterEvaluate {

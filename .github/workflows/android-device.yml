@@ -1,0 +1,96 @@
+# Starts the app on a virtual phone before a change reaches the store: the
+# unit tests open no screen, no database file and no minified build. It is not
+# a required check. Every phone is offline, so a run depends on no server and
+# sends nothing to one. scripts/android/device_tests.py says which tests run
+# and why the others do not.
+name: Android device tests
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/**'
+      - 'application/**'
+      - 'data/**'
+      - 'domain/**'
+      - 'maps/engine/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'scripts/android/device_tests.py'
+      - 'scripts/android/emulator.sh'
+      - 'scripts/android/release_start.py'
+      - '.github/workflows/android-device.yml'
+  schedule:
+    - cron: '23 5 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-device-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phone:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    name: device tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: app
+            build: ':app:assembleDebug :app:assembleDebugAndroidTest'
+          - part: data
+            build: ':data:assembleDebugAndroidTest'
+          - part: release
+            build: ':app:assembleRelease'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}
+          restore-keys: |
+            gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}-
+            gradle-
+      - name: Build
+        run: ./gradlew ${{ matrix.build }} --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" -Pkotlin.daemon.jvmargs=-Xmx4g
+      - name: Let this user open the virtual machine device
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start the virtual phone
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install platform-tools emulator 'system-images;android-36;google_apis;x86_64' > /dev/null
+          scripts/android/emulator.sh start
+        env:
+          EMULATOR_LOG: ${{ runner.temp }}/emulator.log
+      - name: Run the device tests
+        if: matrix.part != 'release'
+        run: |
+          ./gradlew :${{ matrix.part }}:connectedDebugAndroidTest "$(python3 scripts/android/device_tests.py select ${{ matrix.part }})" --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
+          python3 scripts/android/device_tests.py check ${{ matrix.part }}
+      - name: Start the minified release build
+        if: matrix.part == 'release'
+        run: python3 scripts/android/release_start.py app/build/outputs/apk/release/app-release-unsigned.apk
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-device-${{ matrix.part }}
+          path: |
+            ${{ matrix.part }}/build/outputs/androidTest-results/connected/
+            ${{ runner.temp }}/emulator.log
+          retention-days: 7
+          if-no-files-found: ignore
