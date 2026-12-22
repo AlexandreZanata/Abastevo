@@ -29502,6 +29502,8 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '409':
           $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
         '429':
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
@@ -50424,7 +50426,7 @@ components:
         scoped_permissions:
           type: array
           uniqueItems: true
-          maxItems: 12
+          maxItems: 13
           description: Current UI hints for permissions held only over a unit, cost centre, team or asset. The lists of
             these permissions return only the records inside that reach; no value is also in permissions.
           items:
