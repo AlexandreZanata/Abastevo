@@ -100,3 +100,7 @@ class Provisioning(unittest.TestCase):
                 read(checkout=link | drift)
         with self.assertRaisesRegex(SystemExit, "Unexpected payment link"):
             read(line=item | dict(adjustable_quantity=dict(enabled=True)))
+
+
+if __name__ == "__main__":
+    unittest.main()
