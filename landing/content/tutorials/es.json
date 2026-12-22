@@ -1443,9 +1443,9 @@
         },
         "tu29-s8": {
           "title": "Maniobras",
-          "instruction": "Abre “Maniobras” y desplaza la tarjeta para leer los giros antes de salir.",
+          "instruction": "Abre “Maniobras” para leer los giros antes de salir.",
           "expected": "La lista muestra las instrucciones en orden de recorrido.",
-          "recovery": "La X de arriba cierra la vista previa.",
+          "recovery": "La X del panel cierra la lista y la ruta sigue en pantalla.",
           "visual": "Vista previa en Sorriso, MT, con la lista de maniobras abierta."
         },
         "tu29-s9": {
@@ -1534,7 +1534,7 @@
         },
         "tu31-s5": {
           "title": "Revisa las maniobras",
-          "instruction": "Pulsa “Indicaciones” y desplaza la tarjeta para leer todos los giros antes de salir.",
+          "instruction": "Pulsa “Indicaciones” para abrir la lista y leer todos los giros antes de salir.",
           "expected": "La lista sigue el orden del trayecto.",
           "recovery": "Edita la ruta para cambiar origen, destino y paradas.",
           "visual": "Lista de maniobras de la ruta."

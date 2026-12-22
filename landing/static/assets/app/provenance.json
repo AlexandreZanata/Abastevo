@@ -860,16 +860,16 @@
       "master": "docs/assets/app-tutorial/map/06-route-maneuvers.png",
       "width": 360,
       "height": 640,
-      "bytes": 33588,
-      "sha256": "8dd8c0e67aed3eed83d2ef8b2e60b3c0adf333586055e47a00d2a3ffec6c12b0"
+      "bytes": 28284,
+      "sha256": "9d06c20fc25116a1101d2235b143c7e44458ef2900bf695276625392b07b25aa"
     },
     {
       "file": "map-06-route-maneuvers-720w.webp",
       "master": "docs/assets/app-tutorial/map/06-route-maneuvers.png",
       "width": 720,
       "height": 1280,
-      "bytes": 89858,
-      "sha256": "a8fcd560c160514aa1ecd171d8d6bbfe7a7cf16b055ee23251e34b2d3705b482"
+      "bytes": 73430,
+      "sha256": "7e297b8bb0e1b8d95275ecd4dc97d18871530056852f719168a0bfba8b7188f1"
     },
     {
       "file": "map-07-turn-by-turn-navigation-360w.webp",
