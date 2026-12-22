@@ -634,6 +634,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// every export transfer is unavailable. No export format is admitted yet.
 	var exportStorage *orgexportpg.StorageConfig
 	if cfg.R2 != nil {
+		if err := evidencestorage.UseInternalEndpoint(cfg.R2.Endpoint, cfg.R2.InternalEndpoint); err != nil {
+			return err
+		}
 		exportStorage = &orgexportpg.StorageConfig{Endpoint: cfg.R2.Endpoint, Bucket: cfg.R2.Bucket, Region: cfg.R2.Region,
 			Credentials: evidencestorage.Credentials{AccessKeyID: cfg.R2.AccessKeyID, SecretAccessKey: cfg.R2.SecretAccessKey}}
 	}
