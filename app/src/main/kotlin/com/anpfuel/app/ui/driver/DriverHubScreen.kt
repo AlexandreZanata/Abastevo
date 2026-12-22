@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.EvStation
 import androidx.compose.material.icons.filled.LocalGasStation
@@ -73,6 +74,7 @@ fun DriverHubScreen(
     onOpenWork: (String) -> Unit = {},
     onOpenPremium: () -> Unit,
     onSignIn: () -> Unit,
+    onOpenTripCalculator: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: DriverHubViewModel = hiltViewModel(),
 ) {
@@ -90,7 +92,8 @@ fun DriverHubScreen(
         onOpenCharge = forCurrentVehicle(onOpenCharge),
         onOpenWork = forCurrentVehicle(onOpenWork),
         onReviewShift = { id -> if (viewModel.canReviewShift(id)) onOpenWork(id) },
-        onOpenPremium = onOpenPremium, onSignIn = onSignIn, onRetry = viewModel::refresh, modifier = modifier,
+        onOpenPremium = onOpenPremium, onSignIn = onSignIn, onRetry = viewModel::refresh,
+        onOpenTripCalculator = onOpenTripCalculator, modifier = modifier,
     )
 }
 
@@ -110,6 +113,7 @@ internal fun DriverHubContent(
     onOpenPremium: () -> Unit,
     onSignIn: () -> Unit,
     onRetry: () -> Unit,
+    onOpenTripCalculator: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnpScaffold(
@@ -230,6 +234,15 @@ internal fun DriverHubContent(
                             modifier = driverActionTarget,
                         )
                     }
+                }
+                DriverActionGroup(R.string.road_hub_group) {
+                    ProfileActionRow(
+                        icon = Icons.Default.Calculate,
+                        title = stringResource(R.string.road_open_calculator),
+                        subtitle = stringResource(R.string.road_calculator_summary),
+                        onClick = onOpenTripCalculator,
+                        modifier = driverActionTarget,
+                    )
                 }
                 if (state.vehicles.isNotEmpty()) {
                     DriverActionGroup(R.string.driver_hub_vehicle_group) {

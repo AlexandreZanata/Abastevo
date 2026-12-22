@@ -82,8 +82,8 @@
     },
     "ferramentas": {
       "title": "Calculadoras de combustível gratuitas",
-      "description": "Calculadoras de etanol ou gasolina, custo de viagem, consumo médio, custo por km e quanto custa encher o tanque, com fórmula explicada e sem cadastro.",
-      "intro": "Cinco calculadoras simples, com a fórmula e um exemplo resolvido em cada página. A conta é feita no seu navegador: nada é enviado, salvo ou rastreado."
+      "description": "Calculadoras de etanol ou gasolina, custo de viagem com pedágio, frete pela tabela da ANTT, consumo médio, custo por km e tanque, com a fórmula e sem cadastro.",
+      "intro": "Seis calculadoras simples, com a fórmula e um exemplo resolvido em cada página. A conta é feita no seu navegador; só a rota, com pedágio e frete, é calculada no servidor."
     }
   },
   "categories": [

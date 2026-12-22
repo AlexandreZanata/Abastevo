@@ -870,8 +870,8 @@ sql:
       - db/migrations/000251_organization_meter_segments.sql
       - db/migrations/000252_organization_meter_current_values.sql
       - db/migrations/000339_organization_asset_transfers.sql
-      - db/migrations/000340_organization_suppliers.sql
-      - db/migrations/000341_organization_asset_tenures.sql
+      - db/migrations/000341_organization_suppliers.sql
+      - db/migrations/000342_organization_asset_tenures.sql
     gen:
       go:
         package: fleet

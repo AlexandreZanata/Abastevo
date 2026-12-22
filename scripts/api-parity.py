@@ -138,6 +138,12 @@ def plan(stations, week):
                "/v1/forum/categories", "/v1/privacy/training-terms", "/v1/premium/catalog", "/v1/revendas/catalog",
                "/v1/quality/actions/coverage", "/v1/quality/enforcement/stations/coverage",
                ask("/v1/charging/coverage", profile="ocm-br-20261021-v1"), ask("/v1/charging/coverage", profile="pbe-2026-pdf-v1")]
+    # Weather alerts come live from INMET, so only their refusal is compared.
+    singles += ["/v1/road-costs/" + name for name in ("tolls", "operators", "vehicles", "energy", "motor-oils", "freight-floor", "cities", "road-graph",
+                                                      "weather-alerts?municipality=0")]
+    for start, end in (("3550308", "3304557"), ("5103403", "5107925"), ("3550308", NOBODY)):
+        singles += [ask("/v1/road-costs/trip", **{"from": start, "to": end}), ask("/v1/road-costs/trip", **{"from": start, "to": end, "avoid_tolls": "true"}),
+                    ask("/v1/road-costs/freight", **{"from": start, "to": end, "axles": 6, "cargo": "GENERAL"})]
     # Refusals are part of the contract as well.
     singles += ["/v1/stations?limit=0", "/v1/stations?cursor=broken", "/v1/stations/not-an-id", f"/v1/stations/{NOBODY}", f"/v1/stations/{NOBODY}/prices",
                 "/v1/stations/nearby", "/v1/stations/nearby?lat=95&lon=0", "/v1/stations/by-cnpj/00000000000000", "/v1/prices/ranking",

@@ -294,7 +294,7 @@ func TestSupplierSchemaIsForcedRLSAndKeepsItsHistory(t *testing.T) {
 	}
 }
 
-const supplierMigration = "000340_organization_suppliers.sql"
+const supplierMigration = "000341_organization_suppliers.sql"
 
 // Populated previous head → 340: a failed attempt leaves nothing, the next one
 // recovers, the previous image stays compatible, and a record that already

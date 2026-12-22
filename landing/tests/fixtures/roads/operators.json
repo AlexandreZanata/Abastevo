@@ -1,0 +1,103 @@
+{
+ "format": "abastevo.road-operators-v1",
+ "generated_on": "2026-12-21",
+ "operators": [
+  {
+   "id": "exemplo-rodovias",
+   "name": "Exemplo Rodovias",
+   "roads": [
+    "BR-116"
+   ],
+   "ufs": [
+    "PR",
+    "SP"
+   ],
+   "phone": "0800 000 0116",
+   "whatsapp": null,
+   "site": "https://example.com/rodovias",
+   "free_flow": false,
+   "payment_url": null,
+   "source_url": "https://example.com/fonte",
+   "checked_on": "2026-11-09"
+  },
+  {
+   "id": "litoral-exemplo",
+   "name": "Litoral Exemplo",
+   "roads": [
+    "SP-055",
+    "SP-280"
+   ],
+   "ufs": [
+    "SP"
+   ],
+   "phone": "0800 000 0055",
+   "whatsapp": "(11) 90000-0055",
+   "site": "https://example.com/litoral",
+   "free_flow": true,
+   "payment_url": "https://example.com/pagar",
+   "source_url": "https://example.com/fonte",
+   "checked_on": "2026-11-09"
+  },
+  {
+   "id": "sem-telefone",
+   "name": "Sem Telefone",
+   "roads": [
+    "BR-277"
+   ],
+   "ufs": [
+    "PR"
+   ],
+   "phone": null,
+   "whatsapp": null,
+   "site": null,
+   "free_flow": false,
+   "payment_url": null,
+   "source_url": null,
+   "checked_on": null
+  }
+ ],
+ "bases": [
+  {
+   "operator_id": "exemplo-rodovias",
+   "operator": "Exemplo Rodovias",
+   "road": "BR-116",
+   "uf": "SP",
+   "km": "92.5",
+   "lat": -23.0,
+   "lon": -46.0
+  },
+  {
+   "operator_id": "exemplo-rodovias",
+   "operator": "Exemplo Rodovias",
+   "road": "BR-116",
+   "uf": "SP",
+   "km": "14.0",
+   "lat": -23.0,
+   "lon": -46.0
+  },
+  {
+   "operator_id": "exemplo-rodovias",
+   "operator": "Exemplo Rodovias",
+   "road": "BR-116",
+   "uf": "PR",
+   "km": "8.1",
+   "lat": -23.0,
+   "lon": -46.0
+  }
+ ],
+ "emergency": [
+  {
+   "name": "Polícia Rodoviária Federal",
+   "number": "191"
+  },
+  {
+   "name": "SAMU",
+   "number": "192"
+  },
+  {
+   "name": "Corpo de Bombeiros",
+   "number": "193"
+  }
+ ],
+ "free_flow_due_days": 30
+}

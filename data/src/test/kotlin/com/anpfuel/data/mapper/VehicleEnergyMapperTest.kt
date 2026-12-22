@@ -10,6 +10,9 @@ import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.Propulsion
 import com.anpfuel.domain.valueobject.TankCapacity
 import com.anpfuel.domain.valueobject.VehiclePriceSource
+import com.anpfuel.domain.vehicleeconomy.OfficialModel
+import com.anpfuel.domain.vehicleeconomy.RoadEfficiency
+import com.anpfuel.domain.vehicleeconomy.VehicleConsumption
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -73,5 +76,21 @@ class VehicleEnergyMapperTest {
         assertThrows(DomainException::class.java) {
             VehicleMapper.toDomain(iceEntity().copy(propulsion = "BEV", batteryWh = 38000, tankCapacityLiters = null, fuelProduct = null).copy(tankCapacityLiters = 50.0))
         }
+    }
+
+    @Test
+    fun `consumption round-trips and an unreadable one never hides the vehicle`() {
+        val flex = VehicleConsumption(
+            ethanol = RoadEfficiency(99, 107), gasoline = RoadEfficiency(133, null),
+            official = OfficialModel("hb20", "HYUNDAI HB20 Sense", "2026"),
+        )
+        val car = VehicleMapper.toDomain(iceEntity()).withConsumption(flex)
+        assertEquals(flex, VehicleMapper.toDomain(VehicleMapper.toEntity(car)).consumption)
+
+        assertEquals(null, VehicleMapper.toDomain(iceEntity()).consumption)
+        assertEquals(null, VehicleMapper.toDomain(iceEntity().copy(ethanolCityTenths = 0)).consumption)
+        assertEquals(null, VehicleMapper.toDomain(iceEntity().copy(officialModelId = "x", gasolineCityTenths = 120)).consumption)
+        // An electric value on a combustion car belongs to nothing.
+        assertEquals(null, VehicleMapper.toDomain(iceEntity().copy(kwhPer100KmTenths = 114)).consumption)
     }
 }

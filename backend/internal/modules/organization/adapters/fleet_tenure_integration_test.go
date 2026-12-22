@@ -234,7 +234,7 @@ SELECT sequence,starts_at,row_number() OVER w AS n,lag(starts_at) OVER w AS prev
 	}
 }
 
-const tenureMigration = "000341_organization_asset_tenures.sql"
+const tenureMigration = "000342_organization_asset_tenures.sql"
 
 // Populated previous head → 341: a failed attempt leaves nothing, the next one
 // recovers and writes no stored asset, the previous image stays compatible,

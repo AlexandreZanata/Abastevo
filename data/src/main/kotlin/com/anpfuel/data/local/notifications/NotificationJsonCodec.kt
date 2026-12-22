@@ -7,6 +7,8 @@ import com.anpfuel.domain.notification.AppNotificationSource
 import com.anpfuel.domain.notification.FuelDrop
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.SurveyWeek
+import com.anpfuel.domain.weather.WeatherAlert
+import com.anpfuel.domain.weather.WeatherSeverity
 import java.time.Instant
 import org.json.JSONArray
 import org.json.JSONObject
@@ -72,7 +74,17 @@ internal object NotificationJsonCodec {
             .put("vehicle", content.vehicleName).put("price", content.priceFormatted)
         is AppNotificationContent.NewSurveyWeek -> JSONObject().put("k", "new_week")
             .put("start", content.startIso).put("end", content.endIso)
+        is AppNotificationContent.WeatherWarning -> JSONObject().put("k", "weather_alert")
+            .put("municipality", content.municipality).put("state", content.stateAbbreviation)
+            .put("alert_id", content.alert.id).put("event", content.alert.event)
+            .put("severity", content.alert.severity.name)
+            .put("starts_at", content.alert.startsAt.toString()).put("ends_at", content.alert.endsAt.toString())
+            .put("risks", JSONArray(content.alert.risks)).put("instructions", JSONArray(content.alert.instructions))
+            .put("source_url", content.alert.sourceUrl)
     }
+
+    private fun JSONObject.texts(key: String): List<String> =
+        getJSONArray(key).let { array -> (0 until array.length()).map(array::getString) }
 
     private fun SurveyWeek.toJson(): JSONObject =
         JSONObject().put("start", startDate.toString()).put("end", endDate.toString())
@@ -108,6 +120,20 @@ internal object NotificationJsonCodec {
         }
         "vehicle_drop" -> AppNotificationContent.VehiclePriceDrop(json.getString("vehicle"), json.getString("price"))
         "new_week" -> AppNotificationContent.NewSurveyWeek(json.getString("start"), json.getString("end"))
+        "weather_alert" -> AppNotificationContent.WeatherWarning(
+            alert = WeatherAlert(
+                id = json.getString("alert_id"),
+                event = json.getString("event"),
+                severity = WeatherSeverity.valueOf(json.getString("severity")),
+                startsAt = Instant.parse(json.getString("starts_at")),
+                endsAt = Instant.parse(json.getString("ends_at")),
+                risks = json.texts("risks"),
+                instructions = json.texts("instructions"),
+                sourceUrl = json.optString("source_url").ifEmpty { null },
+            ),
+            municipality = json.getString("municipality"),
+            stateAbbreviation = json.getString("state"),
+        )
         else -> null
     }
 

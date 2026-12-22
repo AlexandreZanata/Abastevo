@@ -28,6 +28,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
 import com.anpfuel.app.mapper.PriceFormatter
+import com.anpfuel.app.ui.charging.HomeChargingAction
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.FilterChip
 import com.anpfuel.app.ui.designsystem.OutlinedButton
@@ -42,6 +43,7 @@ import com.anpfuel.domain.ev.EvTripPlan
 import com.anpfuel.domain.ev.EnergyEstimate
 import com.anpfuel.domain.routing.RoadAvoidance
 import com.anpfuel.domain.routing.RoutePoint
+import com.anpfuel.domain.valueobject.DomainId
 import com.anpfuel.domain.valueobject.Propulsion
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -99,6 +101,7 @@ fun EvTripSection(
                         vehicle.connector?.name ?: stringResource(R.string.ev_unknown),
                     ),
                 )
+                HomeChargingAction(DomainId.from(vehicle.id), Modifier.fillMaxWidth())
             }
             if (vehicle?.connector == null) {
                 Text(stringResource(R.string.ev_no_connector), color = MaterialTheme.colorScheme.error)

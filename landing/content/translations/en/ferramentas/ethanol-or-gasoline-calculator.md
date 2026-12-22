@@ -6,16 +6,17 @@ summary: "Compare pump prices with the 70% rule or with your flex-fuel car's own
 slug: ethanol-or-gasoline-calculator
 primaryQuery: "ethanol or gasoline calculator"
 datePublished: 2026-11-17
-dateModified: 2026-11-21
+dateModified: 2026-12-21
 translationOf: /ferramentas/etanol-ou-gasolina/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-21
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-21
 related:
   - /en/guides/ethanol-or-gasoline/
   - /en/guides/measure-fuel-economy/
   - /en/guides/regular-or-additive-gasoline/
+  - /en/car-fuel-economy/
   - /en/fuel-prices/
 ---
 
@@ -40,6 +41,9 @@ the ratio between the two consumption figures (ethanol km/l ÷ gasoline km/l),
 which is more accurate for that car. See
 [how to calculate average consumption](/guias/como-calcular-consumo-medio/)
 (in Portuguese).
+
+Have not measured it? Choose the exact version in the “Your car” field: the
+calculator uses the values from Inmetro's table. They are also on the [car fuel economy](/en/car-fuel-economy/) page.
 
 ## Worked example
 

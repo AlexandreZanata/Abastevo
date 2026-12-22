@@ -34,6 +34,7 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
     evTrip: EvTripViewModel = hiltViewModel(),
     initialDestinationQuery: String = "",
     onDestinationPicked: ((RoutePoint) -> Unit)? = null,
+    tolls: @Composable () -> Unit = {},
     guidance: @Composable (NativeRoutePreview, NativeRouteRequest) -> Unit = { _,_ -> }) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val context=LocalContext.current
@@ -154,6 +155,7 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
             state.preview?.let { preview ->
                 Text(stringResource(R.string.map22_estimate,java.text.NumberFormat.getNumberInstance().format(preview.distanceMeters),preview.seconds),modifier=Modifier.testTag("native-route-preview"))
                 if(preview.warnings) Text(stringResource(R.string.map22_warnings))
+                tolls()
                 preview.maneuvers.forEach { step -> Text(step.instruction) }
                 Button(onClick=onDismiss) {Text(stringResource(R.string.map22_show))}
                 if(onSavePlan!=null) {

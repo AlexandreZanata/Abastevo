@@ -370,7 +370,7 @@ account or a vehicle. Both lines come from the displayed city and week.
 | Line | Rule |
 |------|------|
 | Difference | (municipal average − lowest surveyed price) × 50 L, for regular gasoline. Ethanol, Diesel S10 and Diesel S500 stand in, in that order, when the previous fuel has no usable sample. CNG and LPG never appear |
-| Ethanol ratio | Average ethanol ÷ average regular gasoline against the 70% reference, the same relation the public site states (B-BR-SEO-12). The whole percent never rounds across 70% |
+| Ethanol ratio | Average ethanol ÷ average regular gasoline against the 70% reference, the same relation the public site states (B-BR-SEO-12). The whole percent never rounds across 70%. The simulator labels it as a general reference and, when the active vehicle has both consumptions, answers with that car instead ([B-BR-ROAD-07](road-costs.md)) |
 
 - Each fuel needs at least 5 surveyed stations, a positive price and a lowest
   price below the average. Otherwise the line is absent; there is no estimate.

@@ -26,6 +26,9 @@ import {
 } from './content/layouts.mjs';
 import { renderPortugueseHub } from './content/tutorials.mjs';
 import { renderPortugueseLesson } from './content/reader.mjs';
+import { searchIndexes, tollsCsv } from './content/road-data.mjs';
+import { OPEN_DATA_DIR } from './content/road-routes.mjs';
+import { openDataLicense, renderRoad } from './content/roads.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -230,6 +233,7 @@ export function build(options = {}) {
     translationsDir: options.translationsDir,
     messagesDir: options.messagesDir,
     enforceReviewGates: options.enforceReviewGates,
+    roadsDir: options.roadsDir,
   });
   const defaultLocale = site.defaultLocale;
 
@@ -289,6 +293,19 @@ export function build(options = {}) {
       storeAssets.set(name, { name: name.replace('.', '.' + computeHash(content) + '.'), content });
     }
 
+    // Road-cost pages and calculators: the lists they load on demand, then
+    // the modules in dependency order (road-tools also imports tools.js).
+    const roadAssets = new Map();
+    const addRoadAsset = (name, source) => {
+      let content = source;
+      for (const [dep, asset] of roadAssets) content = content.replaceAll('./' + dep, './' + asset.name);
+      content = content.replaceAll('./tools.js', './' + fingerprintedToolsName);
+      roadAssets.set(name, { name: name.replace('.', '.' + computeHash(content) + '.'), content });
+    };
+    for (const [name, list] of Object.entries(searchIndexes(site.roads))) addRoadAsset(name, JSON.stringify(list));
+    for (const name of ['road-lib.js', 'road-pages.js', 'road-tools.js']) addRoadAsset(name, fs.readFileSync(path.join(tmpDir, name), 'utf8'));
+    addRoadAsset('roads.css', fs.readFileSync(path.join(staticDir, 'assets', 'roads.css'), 'utf8'));
+
     // 2. Read and fingerprint CSS
     const cssPath = path.join(staticDir, 'assets', 'styles.css');
     if (!fs.existsSync(cssPath)) {
@@ -318,7 +335,15 @@ export function build(options = {}) {
     }
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedToolsName), toolsContent);
     fs.writeFileSync(path.join(outDir, 'assets', fingerprintedCssName), cssContent);
-    for (const asset of storeAssets.values()) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
+    for (const asset of [...storeAssets.values(), ...roadAssets.values()]) fs.writeFileSync(path.join(outDir, 'assets', asset.name), asset.content);
+
+    // The toll base is open data (ODbL): the reviewed file as it is, the same
+    // rows as a table, and the licence with the attribution to keep.
+    const openDataOut = path.join(outDir, OPEN_DATA_DIR);
+    fs.mkdirSync(openDataOut, { recursive: true });
+    fs.writeFileSync(path.join(openDataOut, 'abastevo-pedagios.json'), site.roads.raw.tolls);
+    fs.writeFileSync(path.join(openDataOut, 'abastevo-pedagios.csv'), tollsCsv(site.roads));
+    fs.writeFileSync(path.join(openDataOut, 'LICENCA.txt'), openDataLicense(site.roads, origin));
 
     // Stable shared header assets are also used by the separately built portal.
     fs.writeFileSync(path.join(outDir, 'assets', `language-picker.${computeHash(pickerStyles)}.css`), pickerStyles);
@@ -486,6 +511,8 @@ export function build(options = {}) {
         html = renderTool(site, entry, origin, locale);
       } else if (entry.kind === 'page') {
         html = renderPage(site, entry, origin, locale);
+      } else if (entry.kind === 'road' || entry.kind === 'road-area') {
+        html = renderRoad(site, entry, origin, locale);
       } else if (entry.kind === 'tutorial' || entry.kind === 'tutorial-hub') {
         html = renderTutorial(site, entry, origin, locale);
       } else {
@@ -551,6 +578,7 @@ export function build(options = {}) {
         html = html.replaceAll('/assets/contributors.js', `/assets/${fingerprintedContributorsName}`);
       }
       html = html.replaceAll('/assets/tools.js', `/assets/${fingerprintedToolsName}`);
+      for (const [name, asset] of roadAssets) html = html.replaceAll('/assets/' + name, '/assets/' + asset.name);
       html = html.replaceAll('{{CANONICAL_ORIGIN}}', origin);
       html = html.replaceAll('{{ABASTEVO_API_ORIGIN}}', apiOrigin);
 

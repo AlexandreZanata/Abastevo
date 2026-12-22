@@ -1539,6 +1539,11 @@ a.store-pill {
 .learning-page .browse .tool-result p { margin: 0; color: var(--ink); }
 .learning-page .browse .tool-result .result-caption { font-family: var(--display); font-size: 1.0625rem; font-weight: 700; color: var(--muted); }
 .learning-page .browse .tool-result .result-value { margin: .25rem 0 .5rem; font-family: var(--display); font-size: clamp(2.25rem, 1.75rem + 1.75vw, 3.25rem); font-weight: 800; line-height: 1.1; letter-spacing: -.035em; overflow-wrap: anywhere; }
+/* A long amount shrinks with the card, so "R$" stays beside the number. */
+@supports (width: 1cqi) {
+  .learning-page .browse .tool-result { container-type: inline-size; }
+  .learning-page .browse .tool-result .result-value { font-size: min(clamp(2.25rem, 1.75rem + 1.75vw, 3.25rem), 14.5cqi); }
+}
 .learning-page .browse .tool-result .result-note { font-size: .9375rem; line-height: 1.5; color: var(--muted); }
 .learning-page .browse .tool-result .result-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-block: .375rem; }
 .learning-page .browse .tool-result .result-first { margin-top: 1rem; padding-top: 1.25rem; border-top: 1px solid #dedede; }
@@ -1695,7 +1700,7 @@ html:has(dialog.sheet[open]) { overflow: hidden; }
 .landing-home .footer-states a { min-height: 36px; font-size: .9375rem; }
 @media (min-width: 48rem) { .landing-home .footer-states { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 64rem) {
-  .landing-home .footer-cols-hubs { grid-template-columns: 2.2fr repeat(4, minmax(0, 1fr)); }
+  .landing-home .footer-cols-hubs { grid-template-columns: 2.2fr repeat(5, minmax(0, 1fr)); }
   .landing-home .footer-col-precos { grid-column: auto; }
   .landing-home .footer-states { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

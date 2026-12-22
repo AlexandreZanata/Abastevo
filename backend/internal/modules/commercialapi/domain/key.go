@@ -23,6 +23,7 @@ const (
 	ScopeHistory  = "history.read"
 	ScopeUsage    = "usage.read"
 	ScopeRegional = "regional.read"
+	ScopeRoads    = "roads.read"
 
 	KeyActive   = "ACTIVE"
 	KeyRotating = "ROTATING"
@@ -45,12 +46,13 @@ var (
 		ScopeHistory:  true,
 		ScopeUsage:    true,
 		ScopeRegional: true,
+		ScopeRoads:    true,
 	}
 )
 
 // DefaultScopes returns the standard scopes granted on quick onboarding.
 func DefaultScopes() []string {
-	return []string{ScopeStations, ScopePrices, ScopeHistory, ScopeUsage, ScopeRegional}
+	return []string{ScopeStations, ScopePrices, ScopeHistory, ScopeUsage, ScopeRegional, ScopeRoads}
 }
 
 // Bearer aliases orgdata's redacted abv_data_<uuid>.<64-hex> format.

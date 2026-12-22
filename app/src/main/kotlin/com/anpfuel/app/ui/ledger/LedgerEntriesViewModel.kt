@@ -204,6 +204,14 @@ class LedgerEntriesViewModel @Inject constructor(
         }
     }
 
+    /** Opens a toll expense with the amount of a route; nothing is saved before the person confirms. */
+    fun startTollExpense(centavos: Long) {
+        startAdd(LedgerDataset.EXPENSE)
+        _uiState.update {
+            it.copy(form = it.form.copy(category = ExpenseCategory.TOLLS, totalInput = centavosToInput(centavos)))
+        }
+    }
+
     fun startEdit(row: LedgerEntryRow) {
         editingRow = row
         viewModelScope.launch {

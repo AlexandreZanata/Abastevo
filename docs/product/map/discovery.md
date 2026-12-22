@@ -183,6 +183,29 @@ estimates of what the pump charges today.
   every tab. Charging keeps B-BR-MAP-04: ANP never shows an invented tariff and
   offers the switch to Community.
 
+### B-BR-MAP-TOLL-01 — Toll layer
+
+- Toll plazas and free-flow gantries are one free layer of the map, on by
+  default, with their own chip in the filters. Turning it off never hides a
+  station. Facts, prices and their status follow
+  [road costs](../road-costs.md) (B-BR-ROAD-01, 02 and 08).
+- The pins use the same overlay as stations, with an indigo sign and white
+  figure: a barrier for a plaza, a gantry for free flow. They are never
+  grouped with stations, never priced on the pin and never part of the
+  nearby station list.
+- They appear from zoom 9, at most the 150 nearest to the centre. The tolls
+  of the route on the map stay visible at any zoom.
+- Tapping one opens its own sheet: name, kind, road, operator, price for
+  car, motorcycle and per axle, weekend prices when published, status in
+  words ("não confirmado"), source and date, the operator's help number and,
+  on free flow, the deadline and the official payment page. The help button
+  opens the dialer; the person places the call.
+- A toll sheet and a station panel are never open together, and neither
+  opens during guidance.
+- The list comes from the copy on the device, so the layer works offline. It
+  is refreshed at most once a day, without position or route in the request.
+- Tests: `TollOverlayTest`, `MapTollLayerTest`.
+
 ### B-BR-MAP-06 — Clocks and status
 
 - Geometry, price, community reports and any future live status have separate

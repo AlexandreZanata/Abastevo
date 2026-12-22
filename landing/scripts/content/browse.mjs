@@ -9,6 +9,7 @@ export const icon = (body, className) => `<svg class="${className}" aria-hidden=
 export const TOOL_ICONS = {
   'etanol-ou-gasolina': '<path d="M12 3s6.500 7 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 10 12 3 12 3Z"/>',
   'custo-de-viagem': '<path d="M6 21c-2-2.500-3-3.900-3-5.500a3 3 0 0 1 6 0c0 1.600-1 3-3 5.500ZM18 12c-2-2.500-3-3.900-3-5.500a3 3 0 0 1 6 0c0 1.600-1 3-3 5.500Z"/><path d="M9 20c4 1 7-.500 6-3s-3-3-2-5.500c.3-.800 1-1.300 2-1.500"/>',
+  'calculadora-de-frete': '<path d="M2 6h12v11H9M5 17H2V6m12 4h4l4 4v3h-3m-4 0h-1"/><circle cx="7" cy="17.500" r="2"/><circle cx="17" cy="17.500" r="2"/>',
   'consumo-medio': '<path d="M3.500 18a9.500 9.500 0 1 1 17 0z"/><path d="m12 14 4-4M6 13h.010M8 9h.010M12 7.500h.010"/>',
   'custo-por-km': '<path d="M9 2v5m6-5v5M6 7h12v3a6 6 0 0 1-12 0zM12 16v6"/>',
   'encher-o-tanque': '<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M6.500 7h5M14 10h2a2 2 0 0 1 2 2v5a1.500 1.500 0 0 0 3 0V9l-3-3"/>',
