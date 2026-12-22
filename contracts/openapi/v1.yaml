@@ -12613,6 +12613,51 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/admin/organizations:
+    get:
+      tags:
+      - admin
+      summary: Companies of the platform
+      description: >-
+        B-BR-EMP-686..689. Newest first, with `companies.read`. Each entry has the reference, the declared
+        name, the lifecycle state, two counts and what a suspension command needs. No person, plate, document,
+        contact, position or amount is returned. A search by `name` opens at most 200 companies per request,
+        so a page can be short or empty and still carry `next_cursor`.
+      operationId: adminListOrganizations
+      security:
+      - AdminSessionCookie: []
+      parameters:
+      - name: state
+        in: query
+        schema: {type: string, enum: [PENDING_SETUP, ACTIVE, SUSPENDED, ARCHIVED, CLOSED]}
+      - name: name
+        in: query
+        description: Part of the declared name, without regard to case or accents.
+        schema: {type: string, maxLength: 120}
+      - name: cursor
+        in: query
+        schema: {type: string, maxLength: 4096}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '200':
+          description: Bounded page of companies.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminOrganizationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/admin/usage:
     get:
       tags:
@@ -58703,6 +58748,43 @@ components:
           operation_id: 7b0e2a54-0000-4000-8000-000000000901
           ownership_transfer_validity_days: 7
           data_mode: SYNTHETIC
+        next_cursor: ''
+    AdminOrganizationList:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [organization_id, name, state, suspension_reason, data_mode, awaiting_approval, revision, created_at, active_members, assets_in_use]
+            properties:
+              organization_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+              name: {type: string, maxLength: 120}
+              state: {type: string, enum: [PENDING_SETUP, ACTIVE, SUSPENDED, ARCHIVED, CLOSED]}
+              suspension_reason: {type: string, enum: ['', BILLING, TERMS, SECURITY, LEGAL, OWNER_REQUEST]}
+              data_mode: {type: string, enum: [PILOT, SYNTHETIC]}
+              awaiting_approval: {type: boolean}
+              revision: {type: integer, format: int64, minimum: 1}
+              created_at: {type: string, format: date-time}
+              active_members: {type: integer, format: int64, minimum: 0}
+              assets_in_use: {type: integer, format: int64, minimum: 0}
+        next_cursor: {type: string}
+      example:
+        items:
+        - organization_id: 7b0e2a54-0000-4000-8000-000000000301
+          name: Synthetic carrier
+          state: SUSPENDED
+          suspension_reason: TERMS
+          data_mode: PILOT
+          awaiting_approval: false
+          revision: 3
+          created_at: '2026-12-21T12:00:00Z'
+          active_members: 12
+          assets_in_use: 30
         next_cursor: ''
     AdminWaitingPilotList:
       type: object

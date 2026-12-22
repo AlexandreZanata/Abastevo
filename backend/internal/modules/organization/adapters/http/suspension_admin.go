@@ -115,6 +115,8 @@ func suspensionAdminError(w http.ResponseWriter, r *http.Request, e error) {
 		status, code = 401, "admin.denied"
 	case errors.Is(e, admin.ErrCSRF):
 		status, code = 403, "admin.csrf"
+	case errors.Is(e, admin.ErrForbidden):
+		status, code = 403, "admin.forbidden"
 	case errors.Is(e, admin.ErrInvalid):
 		status, code = 400, "admin.invalid"
 	case errors.Is(e, admin.ErrConflict):

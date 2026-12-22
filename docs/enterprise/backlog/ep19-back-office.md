@@ -42,22 +42,6 @@ The [back-office](../modules/back-office.md) and [web](../ux-web.md) designs now
 - **Risks and assumptions:** Queue access is scoped to the approved workflow and does not confer general organization-content access. Retain the separate station and production gates.
 - **Done when:** Normal review, forbidden access and concurrent decision checks pass with isolated synthetic cases.
 
-### EMP-BACK-004 — Organization administration commands: suspend, reactivate and quality tools
-- **Meta:** module BACK · phase F1 · cut - · priority P1 · type INT · size S · state TODO
-- **Objective:** Expose reviewed platform commands for organization state and authorized quality operations.
-- **Rules and use cases:** EDR-020, BR-ORG-029, BR-ORG-030, BR-ORG-032, BR-AUD-001, BR-AUD-004, UC-ORG-08
-- **Depends on:** EMP-BACK-001, EMP-ORG-009
-- **Read first:** [existing admin contract](../../product/admin-tiers.md) §§2 and 5, [organization lifecycle](../modules/organizations.md), [permission matrix](../permissions.md) §4
-- **Scope:** in: audited suspension, reactivation and narrowly scoped quality controls · out: new unreviewed operational powers
-- **Areas:** existing: admin sessions and organization lifecycle commands · proposed: authorized admin adapters
-- **Steps:** Reuse the owning lifecycle command. Cover required reasons, current scope, replay and an organization whose policy blocks the action.
-- **Deliverable:** Audited admin entry points for reviewed organization commands.
-- **Acceptance:** Authorized commands change the selected organization once and preserve the existing write-block and recovery semantics.
-- **Negative cases:** Staff without the specific permission changes state, wrong organization, replay without audit or quality tools reading unrelated private content.
-- **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-PRIV · migration: reuse owning state · rollback: close new admin commands and retain accepted state
-- **Risks and assumptions:** Quality operations require explicit owning permissions and a reviewed scope before their inclusion.
-- **Done when:** Admin and lifecycle checks pass through the normal command boundary.
-
 ### EMP-BACK-005 — Admin-web screens for enterprise administration and support
 - **Meta:** module BACK · phase F7 · cut - · priority P2 · type WEB · size M · state TODO
 - **Objective:** Expose scoped enterprise review and support workflows in the existing admin web.

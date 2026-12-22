@@ -108,6 +108,7 @@ var routePermissions = map[string]Permission{
 	"GET /v1/admin/station-representations":                   ClaimsRead,
 	"POST /v1/admin/station-representations/{id}/state":       ClaimsAuthority,
 	"GET /v1/admin/pilots":                                    CompaniesRead,
+	"GET /v1/admin/organizations":                             CompaniesRead,
 	"POST /v1/admin/organizations/{org_id}/approve":           CompaniesManage,
 	"POST /v1/admin/organizations/{org_id}/suspend":           CompaniesManage,
 	"POST /v1/admin/organizations/{org_id}/reactivate":        CompaniesManage,

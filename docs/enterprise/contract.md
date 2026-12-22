@@ -10165,6 +10165,35 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-685 — Who sees the asset sees how it is held.** The history needs
   `fleet.asset.read` over the asset and shows the supplier's name and the
   contract reference, never a document or a contact. The audit stores neither.
+- **B-BR-EMP-686 — Staff see which companies exist, not what they do.** Who
+  holds `companies.read` in the administration panel lists the companies, newest
+  first, one page at a time. Each entry has the reference, the declared name,
+  the state, the suspension reason, whether it is a pilot or a demonstration,
+  whether it waits for approval, the creation date, the revision and two
+  numbers: people with active access and assets in state `ACTIVE`. It never has
+  a person, plate, document, contact, position, amount or price. A record that
+  was never set up is not a company and is not listed.
+- **B-BR-EMP-687 — Finding a company is bounded.** The list accepts one state
+  and a part of the name, without regard to case or accents. No index holds the
+  names of all companies, so a search opens at most 200 companies per request,
+  newest first, and returns what it found with the place to continue. A page
+  can therefore be short, or empty, and still have a next one. A page reference
+  serves only the filters it was made for.
+- **B-BR-EMP-688 — Suspend and reactivate from the list.** Who holds
+  `companies.manage`, with a sign-in under 15 minutes old, suspends an active
+  company with a reason kind and a written reason, or reactivates a suspended
+  one with a written reason (BR-ORG-029, UC-ORG-08). The panel asks for a
+  confirmation that names the company. The command states the revision that was
+  read: when the company changed since then nothing happens, the panel says so
+  and reads the list again. The confirmation says what stops and what continues
+  (B-BR-EMP-70). A lost answer is repeated with the same operation
+  and acts once. A permission lost before the commit is
+  `403 admin.forbidden` and changes nothing.
+- **B-BR-EMP-689 — The list opens no other way into a company.** The order comes
+  from the platform index, which has no name. Each company on the page is read
+  inside its own row security scope, one after the other, in one read-only
+  transaction. No function, table, policy or privilege was added for it. The
+  pilot approval stays the only way to approve (B-BR-EMP-648).
 - **B-BR-EMP-695 — A sheet is read on the member's computer.** The panel reads a
   CSV file or pasted cells of at most 1 MB, 500 rows and 40 columns
   (BR-IMPORT-001, UC-IMPORT-01). The file is never sent and nothing of it is
@@ -10251,6 +10280,14 @@ operator path; it does not enable anything by itself.
   company buys it and she records it as owned. The list shows the rent from June
   to December and the ownership since then. Bruno, who still had the old screen
   open, tries to record a lease and is told that the record changed.
+- **BUC-EMP-369 — A company is suspended for the terms.** Carla, from the
+  owner's team, searches "transportes" and finds "Transportes Sul", active, with
+  12 people and 30 assets. She suspends it for the terms, writes why and
+  confirms the name. Its people keep reading and exporting and can no longer
+  record new work. Beto had the old list open and tries to suspend it too: he is
+  told that the company changed and sees it suspended. The next day Carla writes
+  that the terms were accepted and reactivates it. Rui, who may only read, never
+  sees the buttons.
 - **BUC-EMP-371 — The fleet sheet.** Ana copies 80 rows from her spreadsheet and
   pastes them. 77 are ready, two repeat a fleet number and one names a unit that
   does not exist. She confirms. The connection drops at row 30; she continues and

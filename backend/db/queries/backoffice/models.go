@@ -3,3 +3,15 @@
 //   sqlc v1.31.1
 
 package backoffice
+
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type OrgPlatformIndex struct {
+	OrgID       pgtype.UUID        `json:"org_id"`
+	State       string             `json:"state"`
+	Pilot       bool               `json:"pilot"`
+	Approved    bool               `json:"approved"`
+	RequestedAt pgtype.Timestamptz `json:"requested_at"`
+}

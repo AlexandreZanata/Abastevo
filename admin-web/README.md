@@ -13,6 +13,7 @@ station lookups). It is not the company app
 | Path | Contents |
 |------|----------|
 | `src/api.ts` | Admin API client (DOM-free, unit-tested). |
+| `src/companies.ts` | Every company: state filter, name search, suspension and reactivation. |
 | `src/pilots.ts` | Companies waiting for the pilot and their approval, cleared when the view closes. |
 | `src/stations.ts` | Directory facts of one station. |
 | `src/support.ts` | Support request and read state: one reference at a time, cleared when the view closes or the consent ends. |

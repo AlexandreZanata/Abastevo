@@ -21,7 +21,7 @@ these permissions that the owner creates and edits.
 | `forum.read`, `forum.publish`, `forum.comments` | Editorial list; writing and publishing; pending comments |
 | `moderation.read`, `moderation.decide`, `moderation.block` | Reports and reported content; decisions; blocking a contributor |
 | `claims.read`, `claims.documents`, `claims.decide`, `claims.authority` | Station requests; opening the PDFs; deciding; suspending or ending a representation |
-| `companies.read`, `companies.manage`, `companies.support` | Companies waiting; approval, suspension and reactivation; support requests |
+| `companies.read`, `companies.manage`, `companies.support` | Company list and pilots waiting; approval, suspension and reactivation; support requests |
 | `usage.read` | Usage funnel |
 | `audit.read` | Audit |
 
@@ -113,6 +113,17 @@ permissions, so nobody can raise their own access or someone else's.
   keeps at most 6 documents. When storage gives no clear answer, the record
   stays so that the sweep still deletes the bytes; the bucket rule for
   `claims/` is the second barrier.
+
+### Companies
+
+The page **Empresas** (`/admin/pilots/`) has the pilots that wait for approval
+and the list of every company, with suspension and reactivation. It exists only
+with `ANPFUEL_ENTERPRISE_ENABLED`. The rules are B-BR-EMP-648 (approval),
+B-BR-EMP-69 and 70 (what a suspension stops) and B-BR-EMP-686 to 689 (the list)
+of the [enterprise contract](../enterprise/contract.md); the story is
+BUC-EMP-369. `GET /v1/admin/organizations?state=&name=&cursor=&limit=` needs
+`companies.read`; the commands need `companies.manage`. A suspension sends no
+message: the company sees the notice in its own panel, so tell the owner.
 
 ## 3. Use cases
 
