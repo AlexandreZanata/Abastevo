@@ -43,7 +43,7 @@ class EnterprisePersonalSeparationTest {
         "app/AnpFuelApplication.kt", "app/MainActivity.kt", "app/navigation/AnpNavGraph.kt", "app/ui/profile/CompanyModeEntryViewModel.kt",
         "data/di/AuthModule.kt", "data/di/EnterpriseChecklistModule.kt", "data/di/EnterpriseContextModule.kt", "data/di/EnterpriseExpenseModule.kt",
         "data/di/EnterpriseFuelingModule.kt", "data/di/EnterpriseInvitationModule.kt", "data/di/EnterpriseMissionModule.kt", "data/di/EnterpriseModule.kt",
-        "data/di/EnterpriseTrackingModule.kt", "data/local/preferences/EnterpriseMembershipHintStore.kt", "data/local/ocr/MlKitImagePriceOcr.kt",
+        "data/di/EnterpriseNoticeModule.kt", "data/di/EnterpriseTrackingModule.kt", "data/local/preferences/EnterpriseMembershipHintStore.kt", "data/local/ocr/MlKitImagePriceOcr.kt",
         "data/worker/EnterpriseOperationWorker.kt", "data/worker/EnterpriseVaultMaintenanceWorker.kt",
         // B-BR-EMP-783: counts only, before the account leaves the device.
         "app/ui/auth/AuthViewModel.kt", "app/ui/auth/SignOutQuestion.kt",
