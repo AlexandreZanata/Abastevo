@@ -394,7 +394,12 @@ func buildSearchIndexes(snapshot enterpriseexport.Snapshot, observations []obser
 
 // GeneratorRevision names the generator's output contract; bump it when
 // pure Go changes alter the emitted files without touching templates/assets.
-const GeneratorRevision = "2026-11-23-english-municipalities"
+const GeneratorRevision = "2026-12-21-section-pages"
+
+// allTemplates is the one template source, both parsed and hashed.
+func allTemplates() string {
+	return templates + hubTemplates + localizedTemplates + localizedHubTemplates + stationForumTemplates + forumReadingTemplates + searchEnforcementTemplates
+}
 
 // GenerationKey identifies every non-data input of a generation: generator
 // revision, templates, embedded assets, the search script bytes and the
@@ -407,7 +412,7 @@ func GenerationKey(opts Options) (string, error) {
 		return "", err
 	}
 	fmt.Fprintf(hash, "%s\x00%s\x00%s\x00%t\x00%t\x00%d\x00%d\x00", GeneratorRevision, opts.SiteURL, strings.TrimRight(opts.LandingURL, "/"), opts.Indexable, opts.OfficialOnly, opts.MaxPages, opts.MaxBytes)
-	hash.Write([]byte(templates + localizedTemplates + stationForumTemplates + searchEnforcementTemplates))
+	hash.Write([]byte(allTemplates()))
 	locAssets := opts.localeAssets
 	if locAssets == nil {
 		locAssets = localizationAssets

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from '../scripts/build.mjs';
 import { listHtmlPages } from '../scripts/check.mjs';
-import { STATES } from '../scripts/content/data.mjs';
+import { STATES, STATE_REGIONS } from '../scripts/content/data.mjs';
 import { loadSite } from '../scripts/content/site.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,6 +33,19 @@ test('home "Preços por estado" grid links every /precos/{uf}/ with the full sta
   assert.doesNotMatch(section, /R\$\s?\d/, 'no prices invented on the home');
 });
 
+test('state list carries its regions and stays complete without JavaScript', () => {
+  assert.deepEqual(Object.values(STATE_REGIONS).flat().sort(), STATES.map((s) => s.uf).sort(), 'each unit is in one region');
+  const section = home.match(/<section id="precos-por-estado"[\s\S]*?<\/section>/)[0];
+  for (const [region, ufs] of Object.entries(STATE_REGIONS)) {
+    assert.ok(section.includes(`<button type="button" data-region="${region}" aria-pressed="false">`), region);
+    for (const uf of ufs) assert.ok(section.includes(`<li data-region="${region}"><a href="/precos/${uf}/">`), uf);
+  }
+  // main.js reveals the search and the filters; the list itself is never hidden.
+  assert.match(section, /<label class="state-search" hidden>/);
+  assert.match(section, /<div class="state-filters" role="group" aria-label="Regiões" hidden>/);
+  assert.match(section, /<ul class="state-list">/);
+});
+
 test('home shows popular guides and tools that resolve to built pages', () => {
   const site = loadSite(root);
   const guides = home.match(/<section id="guias-populares"[\s\S]*?<\/section>/)[0];
@@ -44,24 +57,23 @@ test('home shows popular guides and tools that resolve to built pages', () => {
   }
 });
 
-test('the open-data links each show their own decorative illustration in the built home', () => {
-  const section = home.match(/<section id="dados-abertos"[\s\S]*?<\/section>/)?.[0];
-  assert.ok(section, 'open-data section exists');
-  const rows = [...section.matchAll(/<li class="persona">([\s\S]*?)<\/li>/g)].map(([, row]) => row);
-  for (const [href, filename] of [
-    ['/consultar/', 'station-search-thumbnail'],
-    ['/fiscalizacao/', 'official-inspection-thumbnail'],
-    ['/metodologia/', 'methodology-thumbnail'],
-  ]) {
-    const row = rows.find(row => row.includes(`href="${href}"`));
-    assert.ok(row, `open-data link ${href} exists`);
-    const image = row.match(/<span class="card-art" aria-hidden="true">\s*<img\b([^>]+)>/)?.[1];
-    assert.ok(image, `illustration for ${href} exists`);
-    assert.match(image, /\balt=""/);
-    const asset = image.match(/\bsrc="\/(assets\/art\/[^"]+)"/)?.[1];
-    assert.ok(asset?.startsWith(`assets/art/${filename}.`), `illustration matches ${href}`);
-    assert.ok(fs.existsSync(path.join(outDir, asset)), `illustration for ${href} is shipped`);
-  }
+test('the home offers both products and keeps the retired blocks out', () => {
+  const revendas = home.match(/<section id="revendas"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(revendas?.includes('href="/revendas/"') && revendas.includes('href="/revendas/#lojas"'));
+  assert.ok(fs.readFileSync(path.join(outDir, 'revendas', 'index.html'), 'utf8').includes('id="lojas"'), 'plan anchor exists');
+  const empresas = home.match(/<section id="empresas"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(empresas?.includes('href="/empresas/"') && empresas.includes('href="/empresas/criar/"'));
+  assert.doesNotMatch(home, /id="dados-abertos"|#dados-abertos|class="persona|Feito para quem abastece/);
+});
+
+test('popular guides lead with one photo and list the rest with short home copy', () => {
+  const section = home.match(/<section id="guias-populares"[\s\S]*?<\/section>/)[0];
+  const feature = section.match(/<a class="guide-feature" href="([^"]+)">[\s\S]*?<\/a>/);
+  assert.equal(feature[1], '/guias/etanol-ou-gasolina/');
+  assert.match(feature[0], /Etanol ou gasolina\?<br>Quando usar a regra dos 70%/);
+  const photo = feature[0].match(/<img src="\/(assets\/art\/guide-pumps-[^"]+)"[^>]*alt=""/);
+  assert.ok(photo && fs.existsSync(path.join(outDir, photo[1])), 'the decorative photo ships');
+  assert.equal([...section.matchAll(/<li>/g)].length, loadSite(root).popularGuides.length - 1);
 });
 
 test('every landing page carries the shared footer hubs, with the forum link', () => {

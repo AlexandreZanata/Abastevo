@@ -94,7 +94,7 @@ test('localized results: en messages and validation stay in English', () => {
   assert.doesNotMatch(lines, /etanol tende|Resultado: o etanol/);
   const invalid = tools.runTool('etanol-ou-gasolina', { gasolina: '', etanol: '4.19' }, locale);
   assert.equal(invalid.ok, false);
-  assert.equal(invalid.errors.gasolina, 'Gasoline price (BRL/liter): required field.');
+  assert.equal(invalid.errors.gasolina, 'Gasoline price: required field.');
   assert.match(tools.runTool('etanol-ou-gasolina', { gasolina: '6,29', etanol: '4.19' }, locale).errors.gasolina, /enter a number/);
 });
 
@@ -222,6 +222,7 @@ function fakeDom(slug) {
     setAttribute(n, v) { this.attrs[n] = v; if (n === 'hidden') this.hidden = true; },
     removeAttribute(n) { delete this.attrs[n]; },
     replaceChildren(...c) { this.children = c; },
+    append(...c) { this.children.push(...c); },
     ...extra,
   });
   const doc = { focused: null, createElement: (tag) => el({ tag }) };
@@ -231,8 +232,10 @@ function fakeDom(slug) {
   const fallback = el();
   const sampleDate = el();
   const sample = el({ hidden: true, querySelector: (s) => s === 'time' ? sampleDate : null });
+  const clearListeners = {};
+  const clear = el({ hidden: true, addEventListener: (type, fn) => { clearListeners[type] = fn; } });
   const panel = el({ querySelector: (s) => ({
-    '[data-tool-result]': result, '[data-tool-fallback]': fallback, '[data-tool-sample]': sample,
+    '[data-tool-result]': result, '[data-tool-fallback]': fallback, '[data-tool-sample]': sample, '[data-tool-clear]': clear,
   })[s] ?? null });
   const listeners = {};
   const form = el({
@@ -245,11 +248,16 @@ function fakeDom(slug) {
       const previous = listeners[type];
       listeners[type] = (event) => { previous?.(event); fn(event); };
     },
+    reset() { for (const field of Object.values(fields)) field.value = ''; },
     ownerDocument: doc,
   });
   doc.querySelectorAll = () => [form];
-  return { doc, form, fields, errors, result, fallback, listeners, sample, sampleDate };
+  return { doc, form, fields, errors, result, fallback, listeners, sample, sampleDate, clear, clearListeners };
 }
+
+const nodeText = (node) => [node.textContent, ...node.children.map(nodeText)].filter(Boolean).join(' ');
+/** Everything the result panel currently says. */
+const shown = (dom) => dom.result.children.map(nodeText).join(' | ');
 
 test('survey links prefill editable prices and show the date without sending edits', () => {
   const dom = fakeDom('etanol-ou-gasolina');
@@ -259,17 +267,17 @@ test('survey links prefill editable prices and show the date without sending edi
   assert.equal(dom.sample.hidden, false);
   assert.equal(dom.sampleDate.dateTime, '2026-10-17');
   assert.equal(dom.sampleDate.textContent, '17/10/2026');
-  assert.match(dom.result.children[0].textContent, /etanol tende a sair mais barato/);
+  assert.match(shown(dom), /etanol tende a sair mais barato/);
   dom.listeners.input({ target: dom.fields.consumo_etanol });
   assert.equal(dom.sample.hidden, false);
-  assert.equal(dom.result.children.length, 0, 'an old verdict no longer describes the edited values');
   dom.fields.etanol.value = '5,22';
   dom.listeners.input({ target: dom.fields.etanol });
   assert.equal(dom.sample.hidden, true);
-  dom.listeners.submit({ preventDefault() {} });
-  assert.match(dom.result.children[0].textContent, /gasolina tende a sair mais barata/);
+  assert.match(shown(dom), /gasolina tende a sair mais barata/, 'the verdict follows the edited price');
+  assert.doesNotMatch(shown(dom), /etanol tende a sair/);
+  dom.fields.gasolina.value = '';
   dom.listeners.input({ target: dom.fields.gasolina });
-  assert.equal(dom.result.children.length, 0, 'subsequent edits also dismiss the previous verdict');
+  assert.doesNotMatch(shown(dom), /tende|R\$/, 'no old answer stays beside an emptied field');
   assert.match(page('etanol-ou-gasolina'), /data-tool-sample hidden>[^<]+<time><\/time>/);
   assert.doesNotMatch(page('consumo-medio'), /data-tool-sample/);
 });
@@ -280,7 +288,7 @@ test('malformed and conflicting fragments never manufacture a survey result', ()
     tools.setupTools(dom.doc, '', '#medias=' + value + (value.includes('2026') ? '' : ',2026-10-17'));
     assert.equal(dom.fields.etanol.value, '', value);
     assert.equal(dom.sample.hidden, true);
-    assert.equal(dom.result.children.length, 0);
+    assert.equal(shown(dom), 'Preencha os campos para ver o resultado.');
   }
   const dom = fakeDom('etanol-ou-gasolina');
   tools.setupTools(dom.doc, '?gasolina=5,28', '#medias=4250,6250,2026-10-17');
@@ -296,8 +304,9 @@ test('enhancement: reveals the form, applies prefill, renders text-only results 
   assert.equal(dom.form.inert, false, 'form enabled after setup');
   assert.equal(dom.fallback.hidden, true, 'no-JS fallback hidden');
   assert.equal(dom.fields.gasolina.value, '6,29');
-  assert.match(dom.result.children[0].textContent, /etanol tende a sair mais barato/);
-  assert.ok(dom.result.children.every((p) => p.tag === 'p' && !('innerHTML' in p)), 'results use textContent only');
+  assert.match(shown(dom), /etanol tende a sair mais barato/);
+  const nodes = dom.result.children.flatMap((p) => [p, ...p.children]);
+  assert.ok(dom.result.children.every((p) => p.tag === 'p') && nodes.every((node) => !('innerHTML' in node)), 'results use textContent only');
 
   dom.fields.gasolina.value = '0';
   let prevented = false;
@@ -307,7 +316,81 @@ test('enhancement: reveals the form, applies prefill, renders text-only results 
   assert.equal(dom.errors.gasolina.hidden, false);
   assert.match(dom.errors.gasolina.textContent, /maior que zero/);
   assert.equal(dom.doc.focused, 'gasolina', 'focus moves to the first invalid field');
-  assert.match(dom.result.children[0].textContent, /Revise os campos/);
+  assert.equal(shown(dom), 'Revise os campos destacados para calcular.');
+});
+
+test('results say what is missing or wrong while the visitor types', () => {
+  const dom = fakeDom('custo-de-viagem');
+  tools.setupTools(dom.doc, '');
+  const type = (name, value) => {
+    dom.fields[name].value = value;
+    dom.listeners.input({ target: dom.fields[name] });
+  };
+  assert.equal(shown(dom), 'Preencha os campos para ver o resultado.');
+  type('distancia', '360');
+  assert.match(shown(dom), /^Falta informar: Consumo do veículo, Preço do combustível\.$/);
+  assert.equal(dom.errors.consumo.hidden, true, 'untouched fields are not scolded');
+  type('consumo', '12');
+  type('preco', '6,');
+  assert.equal(dom.errors.preco.hidden, true, 'a half typed number is not an error yet');
+  assert.doesNotMatch(shown(dom), /R\$|NaN|Infinity/);
+  type('preco', '0');
+  assert.match(dom.errors.preco.textContent, /maior que zero/);
+  assert.doesNotMatch(shown(dom), /R\$|NaN|Infinity/);
+  type('preco', '6,00');
+  dom.fields.pedagio.value = '24';
+  type('pessoas', '3');
+  assert.equal(shown(dom), [
+    'Total da viagem', 'R$ 204,00', 'Combustível (30 L) R$ 180,00', 'Pedágios R$ 24,00', 'Por pessoa R$ 68,00',
+  ].join(' | '));
+});
+
+test('leaving a price formats it; the stepper and Clear work', () => {
+  const dom = fakeDom('custo-de-viagem');
+  tools.setupTools(dom.doc, '');
+  dom.fields.preco.value = '6';
+  dom.listeners.focusout({ target: dom.fields.preco });
+  assert.equal(dom.fields.preco.value, '6,00');
+  dom.fields.preco.value = '6,299';
+  dom.listeners.focusout({ target: dom.fields.preco });
+  assert.equal(dom.fields.preco.value, '6,299', 'pump prices keep the third decimal');
+  dom.listeners.focusout({ target: dom.fields.distancia });
+  assert.match(dom.errors.distancia.textContent, /campo obrigatório/);
+  const step = (delta) => dom.listeners.click({ target: { closest: () => ({ dataset: { step: String(delta), stepFor: 'campo-pessoas' } }) } });
+  step(1);
+  assert.equal(dom.fields.pessoas.value, '2');
+  step(-1);
+  step(-1);
+  assert.equal(dom.fields.pessoas.value, '1', 'never fewer than one person');
+  assert.equal(dom.clear.hidden, false);
+  dom.clearListeners.click();
+  assert.equal(dom.fields.preco.value, '');
+  assert.equal(dom.errors.distancia.hidden, true);
+  assert.equal(shown(dom), 'Preencha os campos para ver o resultado.');
+});
+
+test('every calculator summarizes its result without NaN or Infinity', () => {
+  const inputs = {
+    'etanol-ou-gasolina': [{ gasolina: '6,29', etanol: '4,19' }, ['Etanol', 'R$ 4,403']],
+    'custo-de-viagem': [{ distancia: '360', consumo: '12', preco: '6', pedagio: '24', pessoas: '3' }, ['R$ 204,00', 'R$ 68,00']],
+    'consumo-medio': [{ distancia: '412', litros: '35,6', preco: '6,29' }, ['11,6 km/l', 'R$ 0,544']],
+    'custo-por-km': [{ preco_combustivel: '6,29', consumo: '12', tarifa_kwh: '0,95', consumo_eletrico: '6,5' }, ['Elétrico', 'R$ 0,378']],
+    'encher-o-tanque': [{ capacidade: '50', nivel: '50', preco: '6' }, ['R$ 150,00', '25,0 L']],
+  };
+  for (const slug of SLUGS) {
+    const [raw, figures] = inputs[slug];
+    const outcome = tools.runTool(slug, raw);
+    assert.ok(outcome.ok, `${slug}: ${JSON.stringify(outcome)}`);
+    const text = JSON.stringify(outcome.view);
+    for (const figure of figures) assert.ok(text.includes(figure), `${slug} shows ${figure}: ${text}`);
+    assert.doesNotMatch(text, /NaN|Infinity|undefined|"view[A-Z]|""/, slug);
+    const en = JSON.parse(fs.readFileSync(path.join(root, 'content', 'i18n', 'en.json'), 'utf8')).tools;
+    const es = JSON.parse(fs.readFileSync(path.join(root, 'content', 'i18n', 'es.json'), 'utf8')).tools;
+    const pt = JSON.parse(fs.readFileSync(path.join(root, 'content', 'i18n', 'pt-BR.json'), 'utf8')).tools;
+    const ptView = tools.runTool(slug, raw, { decimal: ',', messages: pt[slug].messages }).view;
+    assert.deepEqual(ptView, outcome.view, `${slug}: the pt-BR dictionary and the built-in strings agree`);
+    for (const dictionary of [en, es]) assert.ok(tools.runTool(slug, raw, { decimal: ',', messages: dictionary[slug].messages }).view.caption, slug);
+  }
 });
 
 test('built tool pages: no-JS explanation, accessible form, JSON-LD, links and CSP-safe module', () => {
@@ -341,8 +424,11 @@ test('built tool pages: no-JS explanation, accessible form, JSON-LD, links and C
     assert.equal(app.offers.price, '0');
     assert.equal(app.isAccessibleForFree, true);
 
-    const others = html.match(/<h2 id="outras-ferramentas">[\s\S]*?<\/section>/)[0];
-    for (const other of SLUGS.filter((s) => s !== slug)) assert.ok(others.includes(`href="/ferramentas/${other}/"`), `${slug} links ${other}`);
+    const sections = html.slice(html.indexOf('<div class="calc-sections">'), html.indexOf('</article>'));
+    assert.equal(sections.match(/<h2 /g).length, sections.match(/<summary><h2 /g).length, `${slug} keeps every explanation collapsible`);
+    const others = html.match(/<nav class="calc-nav"[\s\S]*?<\/nav>/)[0];
+    for (const other of SLUGS) assert.ok(others.includes(`href="/ferramentas/${other}/"`), `${slug} links ${other}`);
+    assert.ok(others.includes(`href="${route}" data-calc="${slug}" aria-current="page"`), `${slug} marks itself`);
     assert.ok(html.includes('href="/precos/"'), `${slug} links /precos/`);
     assert.match(html.match(/<h2 id="guias-relacionados">[\s\S]*?<\/section>/)[0], /href="\/guias\//, `${slug} related guides`);
 
@@ -375,7 +461,7 @@ test('localized tool page: strings travel as JSON data and inputs never leave th
     assert.ok(block, 'locale tool page carries the tool-i18n JSON block');
     const data = JSON.parse(block[1]);
     assert.equal(data.decimal, '.');
-    assert.equal(data.fields.gasolina.label, 'Gasoline price (BRL/liter)');
+    assert.equal(data.fields.gasolina.label, 'Gasoline price');
     assert.equal(data.fields.gasolina.unit, 'BRL per liter');
     assert.equal(data.fields.gasolina.example, '6.29');
     assert.match(data.messages.ethanolCheaper, /ethanol tends to cost less/);
@@ -393,7 +479,7 @@ test('localized tool page: strings travel as JSON data and inputs never leave th
     assert.equal(sample.fields.etanol.value, '4.250');
     assert.equal(sample.fields.gasolina.value, '6.250');
     assert.equal(sample.sampleDate.textContent, '2026-10-17');
-    assert.match(sample.result.children[0].textContent, /ethanol tends to cost less/);
+    assert.match(shown(sample), /ethanol tends to cost less/);
     assert.equal(tools.runTool('no-such-tool', {}, tools.readToolI18n(dom.doc)).errors._, 'Unknown tool: no-such-tool');
     assert.equal(tools.readToolI18n({ getElementById: (id) => (id === 'tool-i18n' ? { textContent: block[1] } : null) }).decimal, '.');
     assert.ok(html.includes('data-tool="etanol-ou-gasolina"'), 'form keeps the shared calculator id');

@@ -25,8 +25,18 @@ export interface ToolSpec {
   compute(values: Record<string, number | boolean | null>, ctx: ToolContext): ToolOutcome;
 }
 
+// What the result panel shows: the answer, the figures behind it and the one
+// worth highlighting. `lines` stays the same answer as sentences.
+export interface ResultView {
+  caption: string;
+  value: string;
+  note?: string;
+  rows: [string, string][];
+  highlight?: [string, string];
+}
+
 export type ToolOutcome =
-  | { ok: true; lines: string[] }
+  | { ok: true; lines: string[]; view: ResultView }
   | { ok: false; errors: Record<string, string> };
 
 export type FieldResult =
@@ -67,11 +77,25 @@ const PT_BR_VALIDATION: Record<string, string> = {
   max: 'valor alto demais (máximo {max}{unit}). Confira a digitação.',
   unit: ' {unit}',
   review: 'Revise os campos destacados para calcular.',
+  empty: 'Preencha os campos para ver o resultado.',
+  missing: 'Falta informar: {fields}.',
   unknown: 'Ferramenta desconhecida: {id}',
 };
 
 const PT_BR_MESSAGES: Record<string, Record<string, string>> = {
   'etanol-ou-gasolina': {
+    viewBest: 'Mais vantajoso',
+    viewEthanol: 'Etanol',
+    viewGasoline: 'Gasolina',
+    viewTie: 'Empate',
+    viewRatio: 'Etanol custa',
+    viewRatioValue: '{percent} da gasolina',
+    viewThreshold: 'Referência',
+    viewThresholdOwn: '{percent} (seu carro)',
+    viewThresholdRule: '{percent} (regra geral)',
+    viewMaxPrice: 'Etanol compensa até',
+    viewKmEthanol: 'Km com etanol',
+    viewKmGasoline: 'Km com gasolina',
     missingConsumption: 'Para usar o consumo do seu carro, preencha os dois consumos (gasolina e etanol) ou deixe ambos em branco.',
     ethanolCheaper: 'Resultado: o etanol tende a sair mais barato por quilômetro rodado.',
     gasolineCheaper: 'Resultado: a gasolina tende a sair mais barata por quilômetro rodado.',
@@ -83,6 +107,12 @@ const PT_BR_MESSAGES: Record<string, Record<string, string>> = {
     costPerKm: 'Custo por km: etanol {ethanol}, gasolina {gasoline}.',
   },
   'custo-de-viagem': {
+    viewTotal: 'Total da viagem',
+    viewFuel: 'Combustível ({liters} L)',
+    viewTolls: 'Pedágios',
+    viewDistance: 'Distância (ida e volta)',
+    viewKm: '{km} km',
+    viewPerPerson: 'Por pessoa',
     total: 'Custo total estimado: {total}.',
     distance: 'Distância considerada: {distance} km{trip}.',
     roundTrip: ' (ida e volta)',
@@ -91,11 +121,24 @@ const PT_BR_MESSAGES: Record<string, Record<string, string>> = {
     perPerson: 'Dividido por {people} pessoas: {amount} cada.',
   },
   'consumo-medio': {
+    viewAverage: 'Consumo médio',
+    viewKml: '{value} km/l',
+    viewPer100: 'A cada 100 km',
+    viewLiters: '{value} L',
+    viewSpent: 'Gasto no abastecimento',
+    viewPerKm: 'Custo por km',
     average: 'Consumo médio: {value} km/l.',
     per100: 'O mesmo consumo em litros: {value} litros a cada 100 km.',
     costPerKm: 'Custo por km: {cost} (gasto no abastecimento: {spent}).',
   },
   'custo-por-km': {
+    viewCheaper: 'Gasta menos por km',
+    viewElectric: 'Elétrico',
+    viewCombustion: 'Combustão',
+    viewTie: 'Empate',
+    viewMonthlyCombustion: 'Combustão em {km} km',
+    viewMonthlyElectric: 'Elétrico em {km} km',
+    viewDifference: 'Diferença por km',
     electricCheaper: 'Resultado: o elétrico gasta {difference} a menos por km em energia.',
     combustionCheaper: 'Resultado: o carro a combustão gasta {difference} a menos por km em energia.',
     tie: 'Resultado: os dois gastam praticamente o mesmo por km em energia.',
@@ -104,6 +147,16 @@ const PT_BR_MESSAGES: Record<string, Record<string, string>> = {
     monthly: 'Em {km} km por mês: combustão {combustion}, elétrico {electric}.',
   },
   'encher-o-tanque': {
+    viewFill: 'Para completar o tanque',
+    viewLiters: 'Litros',
+    viewLitersValue: '{value} L',
+    viewFull: 'Tanque inteiro',
+    viewRange: 'Autonomia com tanque cheio',
+    viewKm: '{value} km',
+    viewDetour: 'Combustível do desvio',
+    viewSaved: 'Economia no outro posto',
+    viewCostlier: 'O outro posto sai mais caro',
+    viewSame: 'Diferença entre os postos',
     precision: 'Use até três casas decimais.',
     incomplete: 'Para comparar os postos, informe o consumo, o outro preço e a distância extra.',
     saved: 'Economia estimada de {amount} no outro posto.',
@@ -433,7 +486,20 @@ export const TOOL_SPECS: Record<string, ToolSpec> = {
       if (r.costPerKmEthanol !== null && r.costPerKmGasoline !== null) {
         lines.push(ctx.t('costPerKm', { ethanol: ctx.brl(r.costPerKmEthanol, 3), gasoline: ctx.brl(r.costPerKmGasoline, 3) }));
       }
-      return { ok: true, lines };
+      const view: ResultView = {
+        caption: ctx.t('viewBest'),
+        value: ctx.t(r.choice === 'etanol' ? 'viewEthanol' : r.choice === 'gasolina' ? 'viewGasoline' : 'viewTie'),
+        note: verdict,
+        rows: [
+          [ctx.t('viewRatio'), ctx.t('viewRatioValue', { percent: ctx.percent(r.ratio) })],
+          [ctx.t('viewThreshold'), ctx.t(r.thresholdSource === 'consumo' ? 'viewThresholdOwn' : 'viewThresholdRule', { percent: ctx.percent(r.threshold) })],
+        ],
+        highlight: [ctx.t('viewMaxPrice'), ctx.brl(r.maxEthanolPrice, 3)],
+      };
+      if (r.costPerKmEthanol !== null && r.costPerKmGasoline !== null) {
+        view.rows.push([ctx.t('viewKmEthanol'), ctx.brl(r.costPerKmEthanol, 3)], [ctx.t('viewKmGasoline'), ctx.brl(r.costPerKmGasoline, 3)]);
+      }
+      return { ok: true, lines, view };
     },
   },
   'custo-de-viagem': {
@@ -442,9 +508,9 @@ export const TOOL_SPECS: Record<string, ToolSpec> = {
       { name: 'distancia', label: 'Distância', kind: 'decimal', required: true, max: 20000, unit: 'km', example: '430' },
       { name: 'consumo', label: 'Consumo do veículo', kind: 'decimal', required: true, max: KML_MAX, unit: 'km/l', example: '12' },
       { name: 'preco', label: 'Preço do combustível', kind: 'price', required: true, max: PRICE_MAX, unit: 'reais por litro', example: '6,29' },
-      { name: 'ida_e_volta', label: 'Ida e volta', kind: 'flag', required: false },
       { name: 'pedagio', label: 'Total de pedágios', kind: 'price', required: false, max: 10000, allowZero: true, unit: 'reais', example: '45,80' },
       { name: 'pessoas', label: 'Pessoas para dividir', kind: 'integer', required: false, max: 50, unit: 'pessoas', example: '2' },
+      { name: 'ida_e_volta', label: 'Ida e volta', kind: 'flag', required: false },
     ],
     compute(v, ctx) {
       const r = tripCost({
@@ -462,7 +528,16 @@ export const TOOL_SPECS: Record<string, ToolSpec> = {
       ];
       if (opt(v.pedagio) !== null) lines.push(ctx.t('tolls', { tolls: ctx.brl(num(v.pedagio)) }));
       if (r.people > 1) lines.push(ctx.t('perPerson', { people: r.people, amount: ctx.brl(r.perPerson) }));
-      return { ok: true, lines };
+      const liters = ctx.number(r.liters, 1).replace(/[.,]0$/, '');
+      const view: ResultView = {
+        caption: ctx.t('viewTotal'),
+        value: ctx.brl(r.total),
+        rows: [[ctx.t('viewFuel', { liters }), ctx.brl(r.fuelCost)]],
+      };
+      if (opt(v.pedagio) !== null) view.rows.push([ctx.t('viewTolls'), ctx.brl(num(v.pedagio))]);
+      if (v.ida_e_volta === true) view.rows.push([ctx.t('viewDistance'), ctx.t('viewKm', { km: ctx.number(r.totalKm, 0) })]);
+      if (r.people > 1) view.highlight = [ctx.t('viewPerPerson'), ctx.brl(r.perPerson)];
+      return { ok: true, lines, view };
     },
   },
   'consumo-medio': {
@@ -481,7 +556,16 @@ export const TOOL_SPECS: Record<string, ToolSpec> = {
       if (r.costPerKm !== null && r.spent !== null) {
         lines.push(ctx.t('costPerKm', { cost: ctx.brl(r.costPerKm, 3), spent: ctx.brl(r.spent) }));
       }
-      return { ok: true, lines };
+      const view: ResultView = {
+        caption: ctx.t('viewAverage'),
+        value: ctx.t('viewKml', { value: ctx.number(r.kmPerLiter, 1) }),
+        rows: [[ctx.t('viewPer100'), ctx.t('viewLiters', { value: ctx.number(r.litersPer100Km, 1) })]],
+      };
+      if (r.costPerKm !== null && r.spent !== null) {
+        view.rows.push([ctx.t('viewSpent'), ctx.brl(r.spent)]);
+        view.highlight = [ctx.t('viewPerKm'), ctx.brl(r.costPerKm, 3)];
+      }
+      return { ok: true, lines, view };
     },
   },
   'custo-por-km': {
@@ -514,7 +598,21 @@ export const TOOL_SPECS: Record<string, ToolSpec> = {
       if (r.monthlyCombustion !== null && r.monthlyElectric !== null) {
         lines.push(ctx.t('monthly', { km: ctx.number(num(v.km_mes), 0), combustion: ctx.brl(r.monthlyCombustion), electric: ctx.brl(r.monthlyElectric) }));
       }
-      return { ok: true, lines };
+      const view: ResultView = {
+        caption: ctx.t('viewCheaper'),
+        value: ctx.t(r.cheaper === 'eletrico' ? 'viewElectric' : r.cheaper === 'combustao' ? 'viewCombustion' : 'viewTie'),
+        note: verdict,
+        rows: [
+          [ctx.t('viewCombustion'), ctx.brl(r.combustion, 3)],
+          [ctx.t('viewElectric'), ctx.brl(r.electric, 3)],
+        ],
+        highlight: [ctx.t('viewDifference'), ctx.brl(r.difference, 3)],
+      };
+      if (r.monthlyCombustion !== null && r.monthlyElectric !== null) {
+        const km = ctx.number(num(v.km_mes), 0);
+        view.rows.push([ctx.t('viewMonthlyCombustion', { km }), ctx.brl(r.monthlyCombustion)], [ctx.t('viewMonthlyElectric', { km }), ctx.brl(r.monthlyElectric)]);
+      }
+      return { ok: true, lines, view };
     },
   },
   'encher-o-tanque': {
@@ -534,6 +632,15 @@ export const TOOL_SPECS: Record<string, ToolSpec> = {
         ctx.t('full', { cost: ctx.brl(r.fullTankCost) }),
       ];
       if (r.rangeKm !== null) lines.push(ctx.t('range', { range: ctx.number(r.rangeKm, 0) }));
+      const view: ResultView = {
+        caption: ctx.t('viewFill'),
+        value: ctx.brl(r.cost),
+        rows: [
+          [ctx.t('viewLiters'), ctx.t('viewLitersValue', { value: ctx.number(r.liters, 1) })],
+          [ctx.t('viewFull'), ctx.brl(r.fullTankCost)],
+        ],
+      };
+      if (r.rangeKm !== null) view.rows.push([ctx.t('viewRange'), ctx.t('viewKm', { value: ctx.number(r.rangeKm, 0) })]);
       if (v.alternativo !== null || v.desvio !== null) {
         for (const name of ['consumo', 'alternativo', 'desvio']) {
           if (v[name] === null) return { ok: false, errors: { [name]: ctx.t('incomplete') } };
@@ -553,8 +660,10 @@ export const TOOL_SPECS: Record<string, ToolSpec> = {
         const net = cents(volume * milli(num(v.preco)), 8000000n) - cents(volume * price, 8000000n) - detour;
         lines.unshift(ctx.t(net > 0n ? 'saved' : net < 0n ? 'costlier' : 'same', { amount: ctx.brl(Math.abs(Number(net)) / 100) }));
         lines.push(ctx.t('extra', { cost: ctx.brl(Number(detour) / 100) }));
+        view.rows.push([ctx.t('viewDetour'), ctx.brl(Number(detour) / 100)]);
+        view.highlight = [ctx.t(net > 0n ? 'viewSaved' : net < 0n ? 'viewCostlier' : 'viewSame'), ctx.brl(Math.abs(Number(net)) / 100)];
       }
-      return { ok: true, lines };
+      return { ok: true, lines, view };
     },
   },
 };
@@ -601,7 +710,38 @@ function fieldValue(el: FieldElement): string {
   return el.type === 'checkbox' ? (el.checked ? 'on' : '') : el.value;
 }
 
-export function renderOutcome(form: HTMLFormElement, result: HTMLElement, spec: ToolSpec, moveFocus: boolean, locale: ToolLocale | null = null): ToolOutcome {
+/** A price as it reads on the pump: two decimals, three when typed. */
+function formatPrice(raw: string, decimal: string): string {
+  const value = parseDecimal(raw, decimal, true);
+  if (value === null || value < 0 || Math.abs(value * 1000 - Math.round(value * 1000)) > 1e-6) return raw;
+  return formatNumber(value, Math.abs(value * 100 - Math.round(value * 100)) > 1e-6 ? 3 : 2, decimal);
+}
+
+function resultNodes(doc: Document, view: ResultView): HTMLElement[] {
+  const make = (tag: string, className: string, text = ''): HTMLElement => {
+    const element = doc.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+  };
+  const row = ([label, value]: [string, string], className: string): HTMLElement => {
+    const element = make('p', className);
+    element.append(make('span', 'result-label', label), make('span', 'result-figure', value));
+    return element;
+  };
+  const nodes = [make('p', 'result-caption', view.caption), make('p', 'result-value', view.value)];
+  if (view.note) nodes.push(make('p', 'result-note', view.note));
+  nodes.push(...view.rows.map((entry, index) => row(entry, index === 0 ? 'result-row result-first' : 'result-row')));
+  if (view.highlight) nodes.push(row(view.highlight, 'result-row result-highlight'));
+  return nodes;
+}
+
+/**
+ * Validates the form and repaints the result, so an old answer never stays
+ * beside new values. Field errors appear for what was typed, for fields the
+ * visitor already left and, on submit, for every field.
+ */
+export function renderOutcome(form: HTMLFormElement, result: HTMLElement, spec: ToolSpec, showAll: boolean, locale: ToolLocale | null = null, touched: ReadonlySet<string> = new Set()): ToolOutcome {
   const raw: Record<string, string> = {};
   const elements = new Map<string, FieldElement>();
   for (const rule of spec.fields) {
@@ -613,11 +753,14 @@ export function renderOutcome(form: HTMLFormElement, result: HTMLElement, spec: 
   }
   const outcome = runTool(spec.id, raw, locale);
   const errors = outcome.ok ? {} : outcome.errors;
+  const typed = (name: string): boolean => (raw[name] ?? '').trim() !== '';
   let firstInvalid: FieldElement | null = null;
   for (const rule of spec.fields) {
     const el = elements.get(rule.name);
     const message = form.querySelector<HTMLElement>(`[data-error-for="${rule.name}"]`);
-    const error = errors[rule.name];
+    // "6," is a number being typed, not a mistake yet.
+    const partial = /[.,]$/.test((raw[rule.name] ?? '').trim()) && !touched.has(rule.name);
+    const error = showAll || touched.has(rule.name) || (typed(rule.name) && !partial) ? errors[rule.name] : undefined;
     if (error) {
       el?.setAttribute('aria-invalid', 'true');
       if (message) {
@@ -634,21 +777,23 @@ export function renderOutcome(form: HTMLFormElement, result: HTMLElement, spec: 
     }
   }
   const doc = form.ownerDocument;
-  const nodes: HTMLElement[] = [];
   if (outcome.ok) {
-    for (const line of outcome.lines) {
-      const p = doc.createElement('p');
-      p.textContent = line;
-      nodes.push(p);
-    }
+    result.replaceChildren(...resultNodes(doc, outcome.view));
   } else {
+    const word = (key: string, vars?: Record<string, string>): string => fillMessage(locale?.validation?.[key] ?? PT_BR_VALIDATION[key], vars);
+    const needed = spec.fields.filter((rule) => rule.required && rule.kind !== 'choice');
+    const missing = needed.filter((rule) => !typed(rule.name));
+    let text: string;
+    if (showAll || spec.fields.some((rule) => errors[rule.name] && typed(rule.name))) text = word('review');
+    else if (missing.length === needed.length) text = word('empty');
+    else if (missing.length > 0) text = word('missing', { fields: missing.map((rule) => locale?.fields?.[rule.name]?.label ?? rule.label).join(', ') });
+    else text = Object.values(errors)[0] ?? word('review');
     const p = doc.createElement('p');
-    p.textContent = fillMessage(locale?.validation?.review ?? PT_BR_VALIDATION.review);
-    nodes.push(p);
+    p.className = 'result-empty';
+    p.textContent = text;
+    result.replaceChildren(p);
   }
-  result.replaceChildren(...nodes);
-  result.hidden = false;
-  if (moveFocus && firstInvalid?.focus) firstInvalid.focus();
+  if (showAll && firstInvalid?.focus) firstInvalid.focus();
   return outcome;
 }
 
@@ -683,6 +828,7 @@ function sampleFromLink(hash: string, decimal: string, detour: boolean) {
 
 export function setupTools(doc: Document, search: string, hash = ''): void {
   const locale = readToolI18n(doc);
+  const decimal = locale?.decimal ?? ',';
   for (const form of Array.from(doc.querySelectorAll<HTMLFormElement>('form[data-tool]'))) {
     const spec = TOOL_SPECS[form.dataset.tool ?? ''];
     const panel = form.closest<HTMLElement>('[data-tool-panel]');
@@ -690,9 +836,13 @@ export function setupTools(doc: Document, search: string, hash = ''): void {
     if (!spec || !panel || !result) continue;
     const prefill = readPrefill(search, spec);
     const detour = spec.id === 'encher-o-tanque';
+    const touched = new Set<string>();
+    const update = (showAll = false): void => {
+      renderOutcome(form, result, spec, showAll, locale, touched);
+    };
+    const note = panel.querySelector<HTMLElement>('[data-tool-sample]');
     if ((detour || spec.id === 'etanol-ou-gasolina') && Object.keys(prefill).length === 0) {
-      const sample = sampleFromLink(hash, locale?.decimal ?? ',', detour);
-      const note = panel.querySelector<HTMLElement>('[data-tool-sample]');
+      const sample = sampleFromLink(hash, decimal, detour);
       const time = note?.querySelector<HTMLTimeElement>('time');
       if (sample && note && time) {
         if (detour) Object.assign(prefill, { capacidade: '50', nivel: '0' });
@@ -716,18 +866,54 @@ export function setupTools(doc: Document, search: string, hash = ''): void {
     }
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      renderOutcome(form, result, spec, true, locale);
+      update(true);
     });
-    form.addEventListener('input', () => result.replaceChildren());
+    form.addEventListener('input', () => update());
+    form.addEventListener('change', () => update());
+    // Leaving a field is when a price takes its usual form and when a
+    // required field left empty says so.
+    form.addEventListener('focusout', (event) => {
+      const el = event.target as unknown as (FieldElement & { name?: string }) | null;
+      const rule = spec.fields.find((field) => field.name === el?.name);
+      if (!el || !rule) return;
+      if (rule.kind === 'price') el.value = formatPrice(el.value, decimal);
+      touched.add(rule.name);
+      update();
+    });
+    form.addEventListener('click', (event) => {
+      const button = (event.target as Element | null)?.closest?.<HTMLButtonElement>('[data-step]');
+      if (!button) return;
+      const rule = spec.fields.find((field) => `campo-${field.name.replace(/_/g, '-')}` === button.dataset['stepFor']);
+      const el = rule ? form.elements.namedItem(rule.name) as FieldElement | null : null;
+      if (!rule || !el) return;
+      const current = parseDecimal(el.value, decimal) ?? 1;
+      el.value = String(Math.min(rule.max ?? Infinity, Math.max(1, Math.floor(current) + Number(button.dataset['step']))));
+      update();
+    });
+    const clear = panel.querySelector<HTMLButtonElement>('[data-tool-clear]');
+    if (clear) {
+      clear.hidden = false;
+      clear.addEventListener('click', () => {
+        form.reset();
+        touched.clear();
+        if (note) note.hidden = true;
+        update();
+      });
+    }
     panel.querySelector<HTMLElement>('[data-tool-fallback]')?.setAttribute('hidden', '');
     form.hidden = false;
     form.inert = false;
-    if (Object.keys(prefill).length > 0 && !(detour && prefill.alternativo && !prefill.desvio)) renderOutcome(form, result, spec, false, locale);
+    update();
   }
 }
 
 if (typeof document !== 'undefined' && typeof location !== 'undefined') {
   const start = (): void => setupTools(document, location.search, location.hash);
+  // Another calculator was swapped into this page: enhance its form.
+  document.addEventListener?.('abastevo:page', (event) => {
+    const { search, hash } = (event as CustomEvent<{ search: string; hash: string }>).detail;
+    setupTools(document, search, hash);
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 }

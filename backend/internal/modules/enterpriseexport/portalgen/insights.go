@@ -10,16 +10,21 @@ import (
 )
 
 type insightCard struct {
-	Question   string
-	Answer     string
-	Caveat     string
-	Formula    string
-	SourceHref string
+	Question string
+	// Figure, FigureUnit and Summary are set on the card shown large.
+	Figure, FigureUnit, Summary string
+	Answer                      string
+	Caveat                      string
+	Formula                     string
+	SourceHref                  string
 }
 
 type curiosidadesPage struct {
 	pageBase
-	Cards         []insightCard
+	Cards []insightCard
+	// Featured is the first card; Others are listed beside it.
+	Featured      *insightCard
+	Others        []insightCard
 	DownloadsHref string
 }
 
@@ -113,8 +118,16 @@ func buildInsights(latest, previous *enterpriseexport.Revision, latestSummaries,
 			coverage.UnpricedStations, coverage.UnlocatedObservations,
 		)
 	}
+	figure, figureUnit, summary := "", "", ""
+	if latest != nil {
+		figure = groupThousands(int64(coverage.StationCount))
+		figureUnit = plural(coverage.StationCount, "posto", "postos")
+		summary = fmt.Sprintf("A pesquisa reuniu %s %s nesses postos.", groupThousands(int64(coverage.IncludedObservations)),
+			plural(coverage.IncludedObservations, "preço", "preços"))
+	}
 	cards = append(cards, insightCard{
-		Question:   "Quantos postos tinham preço nesta pesquisa?",
+		Question: "Quantos postos tinham preço nesta pesquisa?",
+		Figure:   figure, FigureUnit: figureUnit, Summary: summary,
 		Answer:     coverageAnswer,
 		Caveat:     "A amostra não cobre todos os postos; ausência não é preço zero.",
 		Formula:    "Contagem de postos e observações por revisão; fonte ANP; cálculo Abastevo.",

@@ -109,6 +109,8 @@ type pageBase struct {
 	HeadTitle   string
 	Description string
 	ActiveNav   string
+	// Hub names one of the six portal sections; empty on detail pages.
+	Hub string
 	// Indexable is the per-page decision (global switch and pageIndexable);
 	// Robots renders it and only indexable pages enter a sitemap.
 	Indexable    bool
@@ -254,6 +256,7 @@ type municipalityLink struct {
 
 type consultarPage struct {
 	pageBase
+	SearchFuels   []searchFuel
 	States        []stateLink
 	National      []summaryRow
 	SearchStates  []searchState
@@ -512,13 +515,20 @@ func Generate(opts Options) (Result, error) {
 	g.languageNavigation = map[string][]languageLink{}
 	g.tmpl, err = template.New("portal").Funcs(template.FuncMap{
 		"brl": brl, "brlPtr": brlPtr, "dateBR": dateBR,
-		"msg":            portalLocale.text,
-		"playInvite":     g.playInvite,
-		"tabTitle":       tabTitle,
+		"msg":        portalLocale.text,
+		"playInvite": g.playInvite,
+		"tabTitle":   tabTitle,
+		"group":      func(n int) string { return groupThousands(int64(n)) },
+		"surveyLabel": func() string {
+			if g.latest == nil {
+				return ""
+			}
+			return compactPeriod(g.latest.SurveyStart, g.latest.SurveyEnd)
+		},
 		"languageLinks":  func(route string) []languageLink { return g.languageGroups[route] },
 		"languagePicker": g.languagePicker,
 		"periodLabel":    periodLabel, "fuelLabel": fuelLabel, "plural": plural, "unitShort": unitShort,
-	}).Parse(templates + localizedTemplates + stationForumTemplates + searchEnforcementTemplates)
+	}).Parse(allTemplates())
 	if err != nil {
 		return Result{}, err
 	}
@@ -567,7 +577,7 @@ func Generate(opts Options) (Result, error) {
 		if err := g.generateOfficial(official, stations); err != nil {
 			return Result{}, err
 		}
-		if err := g.generateStatic(); err != nil {
+		if err := g.generateStatic(official); err != nil {
 			return Result{}, err
 		}
 		if err := g.writeSitemap(); err != nil {
@@ -720,7 +730,7 @@ func Generate(opts Options) (Result, error) {
 	if err := g.generateOfficial(official, stations); err != nil {
 		return Result{}, err
 	}
-	if err := g.generateStatic(); err != nil {
+	if err := g.generateStatic(official); err != nil {
 		return Result{}, err
 	}
 	localizationViews := g.localizationViews(latestSummaries, latestCoverage, observations, municipalityStations, official)

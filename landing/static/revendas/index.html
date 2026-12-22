@@ -134,25 +134,32 @@
           <label hidden id="free-fallback">Copie manualmente<textarea readonly rows="6"></textarea></label>
         </div>
       </div>
-      <details id="method">
-        <summary>Como calcular o gasto de combustível ou recarga?</summary>
-        <p>Divida a quilometragem pelo rendimento do veículo em km/L ou km/kWh e multiplique pelo preço do litro ou do kWh. Para um elétrico, use a tarifa total e considere as perdas de recarga no rendimento. Para um flex, use o rendimento do combustível escolhido.</p>
-        <p>Por exemplo, 1.000 km a 12,50 km/L consomem 80 L. Com gasolina a R$ 6,40, o custo é R$ 512,00. A 6,25 km/kWh e R$ 1,00 por kWh, a recarga custa R$ 160,00. A diferença mensal é <strong>R$ 352,00</strong>.</p>
-        <p>A projeção mantém as condições iguais por todo o período. Arredondamos cada total para centavos e depois comparamos. Trânsito, clima, modo de dirigir e tarifas podem mudar o resultado. <a href="/ferramentas/">Veja outras calculadoras</a>.</p>
+      <details id="method" class="faq-item">
+        <summary class="faq-summary">Como calcular o gasto de combustível ou recarga?</summary>
+        <div class="faq-content rv-steps">
+        <div><h3>A conta</h3>
+        <p>Divida a quilometragem pelo rendimento do veículo em km/L ou km/kWh e multiplique pelo preço do litro ou do kWh. Para um elétrico, use a tarifa total e considere as perdas de recarga no rendimento. Para um flex, use o rendimento do combustível escolhido.</p></div>
+        <div><h3>Um exemplo</h3>
+        <p>Por exemplo, 1.000 km a 12,50 km/L consomem 80 L. Com gasolina a R$ 6,40, o custo é R$ 512,00. A 6,25 km/kWh e R$ 1,00 por kWh, a recarga custa R$ 160,00. A diferença mensal é <strong>R$ 352,00</strong>.</p></div>
+        <div><h3>O que pode mudar</h3>
+        <p>A projeção mantém as condições iguais por todo o período. Arredondamos cada total para centavos e depois comparamos. Trânsito, clima, modo de dirigir e tarifas podem mudar o resultado. <a href="/ferramentas/">Veja outras calculadoras</a>.</p></div>
+        </div>
       </details>
 
       <section id="lojas" class="rv-store" aria-labelledby="plan">
-        <div>
+        <div class="rv-offer">
           <p class="rv-kicker">Abastevo Revendas</p>
           <h2 id="plan">Leve a comparação para a conversa com o cliente.</h2>
           <p class="rv-price">R$ 79,90 <span>por mês</span></p>
-          <ul>
+          <ul class="rv-benefits">
             <li>Use o nome da sua loja em propostas com os valores e as premissas da comparação.</li>
             <li>Baixe um PDF A4 para imprimir e uma imagem PNG para enviar pelo WhatsApp.</li>
             <li>O cliente abre o QR Code, troca os valores e refaz a conta sem precisar de cadastro.</li>
           </ul>
+          <div class="rv-terms">
           <p class="rv-hint">Uma marca por período mensal. Os links públicos duram até 90 dias e podem ser removidos antes. A assinatura é separada do Premium do app.</p>
           <p class="rv-hint">Sua empresa gerencia uma frota? Entre no <a href="/empresas/">painel Empresas</a> e solicite o piloto gratuito. Esse serviço é separado e depende de aprovação administrativa.</p>
+          </div>
         </div>
         <div class="rv-account" id="account">
           <h3>Área da loja</h3>
@@ -246,19 +253,23 @@
         </details>
       </section>
       <section class="rv-questions" aria-labelledby="questions">
-        <h2 id="questions">Dúvidas sobre a comparação</h2>
-        <details><summary>O carro de menor gasto é sempre a melhor compra?</summary>
-          <p>Depende do preço de compra e dos demais custos. Compare também seguro, manutenção, impostos, financiamento e valor de revenda. Confira o rendimento para o mesmo tipo de trajeto nos dois veículos.</p>
+        <div class="faq-split">
+          <div class="faq-intro"><h2 class="h2" id="questions">Dúvidas sobre a comparação</h2></div>
+          <div class="faq-list">
+        <details class="faq-item"><summary class="faq-summary">O carro de menor gasto é sempre a melhor compra?</summary>
+          <div class="faq-content"><p>Depende do preço de compra e dos demais custos. Compare também seguro, manutenção, impostos, financiamento e valor de revenda. Confira o rendimento para o mesmo tipo de trajeto nos dois veículos.</p></div>
         </details>
-        <details><summary>Como acompanhar os preços do dia a dia?</summary>
-          <p><a href="/#aplicativo">Conheça o aplicativo Abastevo</a> para consultar preços na sua cidade e simular o próximo abastecimento.</p>
+        <details class="faq-item"><summary class="faq-summary">Como acompanhar os preços do dia a dia?</summary>
+          <div class="faq-content"><p><a href="/#aplicativo">Conheça o aplicativo Abastevo</a> para consultar preços na sua cidade e simular o próximo abastecimento.</p></div>
         </details>
-        <details><summary>Quem recebe a proposta também paga?</summary>
-          <p>Não. Quem tem o link pode ler e testar novos valores gratuitamente. Alterar a simulação não modifica a proposta original. O link vale por 90 dias, mesmo depois do fim da assinatura, salvo remoção pela loja ou exclusão da conta.</p>
+        <details class="faq-item"><summary class="faq-summary">Quem recebe a proposta também paga?</summary>
+          <div class="faq-content"><p>Não. Quem tem o link pode ler e testar novos valores gratuitamente. Alterar a simulação não modifica a proposta original. O link vale por 90 dias, mesmo depois do fim da assinatura, salvo remoção pela loja ou exclusão da conta.</p></div>
         </details>
-        <details><summary>Como cancelar a assinatura?</summary>
-          <p>Entre na área da loja e escolha “Gerenciar assinatura”. Use o e-mail do pagamento no portal da Stripe e confira o nome Abastevo Revendas. O cancelamento interrompe a próxima renovação. Em caso de duplicidade ou se aparecer outro produto, fale com o <a href="/termos/#revendas">atendimento</a> antes de confirmar.</p>
+        <details class="faq-item"><summary class="faq-summary">Como cancelar a assinatura?</summary>
+          <div class="faq-content"><p>Entre na área da loja e escolha “Gerenciar assinatura”. Use o e-mail do pagamento no portal da Stripe e confira o nome Abastevo Revendas. O cancelamento interrompe a próxima renovação. Em caso de duplicidade ou se aparecer outro produto, fale com o <a href="/termos/#revendas">atendimento</a> antes de confirmar.</p></div>
         </details>
+          </div>
+        </div>
       </section>
     </div>
   </main>

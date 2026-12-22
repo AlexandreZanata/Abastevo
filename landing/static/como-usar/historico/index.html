@@ -22,6 +22,33 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <meta name="theme-color" content="#ffffff">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "@id": "{{CANONICAL_ORIGIN}}/como-usar/historico/#webpage",
+        "url": "{{CANONICAL_ORIGIN}}/como-usar/historico/",
+        "name": "Ver o histórico de preços | Como usar | abastevo",
+        "headline": "Ver o histórico de preços",
+        "description": "Como ler o gráfico das semanas baixadas e os valores semanais do histórico de preços de referência da ANP no aplicativo abastevo.",
+        "dateModified": "2026-12-21",
+        "inLanguage": "pt-BR",
+        "isPartOf": { "@id": "{{CANONICAL_ORIGIN}}/#website" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "{{CANONICAL_ORIGIN}}/como-usar/historico/#breadcrumbs",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Início", "item": "{{CANONICAL_ORIGIN}}/" },
+          { "@type": "ListItem", "position": 2, "name": "Como usar", "item": "{{CANONICAL_ORIGIN}}/como-usar/" },
+          { "@type": "ListItem", "position": 3, "name": "Ver o histórico de preços", "item": "{{CANONICAL_ORIGIN}}/como-usar/historico/" }
+        ]
+      }
+    ]
+  }
+  </script>
   <link rel="stylesheet" href="/assets/styles.css">
   <script type="module" src="/assets/main.js"></script>
 </head>
@@ -34,18 +61,17 @@
         <ol class="breadcrumb-list">
           <li><a href="/">Início</a></li>
           <li><a href="/como-usar/">Como usar</a></li>
-          <li><span aria-current="page">Ler o histórico</span></li>
+          <li><span aria-current="page">Ver o histórico de preços</span></li>
         </ol>
       </nav>
       <article class="legal-article lesson-article">
-        <p><span class="lesson-availability">Disponível</span></p>
-        <h1>Ler o histórico</h1>
-        <p class="article-lead">Como ler o gráfico das semanas baixadas e os valores semanais do histórico de preços de referência da ANP no aplicativo abastevo.</p>
-        <p class="lesson-context">Lição TU07 · 4 passos. Capturas reais do aplicativo Android em desenvolvimento, feitas em 17 de novembro de 2026 em um emulador, com dados públicos da ANP.</p>
+        <h1>Ver o histórico de preços</h1>
+        <p class="article-lead">Compare a média da cidade nas semanas da ANP baixadas.</p>
+        <p class="lesson-context">4 passos. Capturas reais do aplicativo Android em desenvolvimento, feitas em 17 de novembro de 2026 em um emulador, com dados públicos da ANP.</p>
         <ol class="lesson-steps">
           <li class="lesson-step" id="tu07-s1">
-            <h2>Passo 1: Histórico</h2>
-            <p>Abra "Histórico" pelo atalho no fim da tela inicial ou em "Perfil", na entrada "Histórico de preços ANP". O gráfico compara a média da cidade nas semanas baixadas.</p>
+            <h2>Passo 1: Abra o histórico</h2>
+            <p>Toque em "Histórico", no atalho do fim da tela inicial. Você também chega por "Perfil", em "Histórico de preços ANP". O gráfico compara a média da cidade nas semanas baixadas.</p>
             <div class="tutorial-visual">
               <div class="tutorial-frame">
                 <img src="/assets/app/history-01-weekly-history-720w.webp" srcset="/assets/app/history-01-weekly-history-360w.webp 360w, /assets/app/history-01-weekly-history-720w.webp 720w, /assets/app/history-01-weekly-history-1080w.webp 1080w" sizes="(min-width: 24rem) 272px, 76vw" width="360" height="640" loading="lazy" decoding="async" alt="Tela “Histórico” de gasolina comum em Sorriso, MT, com gráfico de barras de quatro semanas e a lista: 8–14 nov. 2026 R$ 6,71, 1–7 nov. 2026 R$ 6,59 e 18–24 out. 2026 R$ 6,75.">
@@ -57,7 +83,7 @@
             <p><strong>Se não funcionar:</strong> Aparece só uma semana? Baixe semanas anteriores em "Semana de pesquisa".</p>
           </li>
           <li class="lesson-step" id="tu07-s2">
-            <h2>Passo 2: Combustível</h2>
+            <h2>Passo 2: Escolha o combustível</h2>
             <p>Toque no seletor "Combustível" e escolha outro combustível para o gráfico.</p>
             <div class="tutorial-visual">
               <div class="tutorial-frame">
@@ -70,7 +96,7 @@
             <p><strong>Se não funcionar:</strong> Toque fora da lista para fechar sem trocar.</p>
           </li>
           <li class="lesson-step" id="tu07-s3">
-            <h2>Passo 3: Diesel S10</h2>
+            <h2>Passo 3: Leia as médias por semana</h2>
             <p>Com "Diesel S10" escolhido, o gráfico e a lista passam a mostrar a média do diesel S10 nas mesmas semanas.</p>
             <div class="tutorial-visual">
               <div class="tutorial-frame">
@@ -83,7 +109,7 @@
             <p><strong>Se não funcionar:</strong> Sem valor em alguma semana? O combustível pode não ter sido pesquisado na cidade naquele período.</p>
           </li>
           <li class="lesson-step" id="tu07-s4">
-            <h2>Passo 4: Barra da semana</h2>
+            <h2>Passo 4: Toque em uma barra</h2>
             <p>Toque em uma barra para ler a semana e o valor correspondentes.</p>
             <div class="tutorial-visual">
               <div class="tutorial-frame">
@@ -98,7 +124,7 @@
         </ol>
         <nav class="lesson-nav" aria-label="Navegar entre capítulos">
           <a href="/como-usar/semanas-anp/" class="btn-secondary"><span class="lesson-nav-label"><span aria-hidden="true">←</span> Anterior</span><span class="lesson-nav-title">Trocar ou baixar uma semana</span></a>
-          <a href="/como-usar/postos/" class="btn-primary"><span class="lesson-nav-label">Próximo <span aria-hidden="true">→</span></span><span class="lesson-nav-title">Encontrar e navegar até um posto</span></a>
+          <a href="/como-usar/postos/" class="btn-primary"><span class="lesson-nav-label">Próximo <span aria-hidden="true">→</span></span><span class="lesson-nav-title">Encontrar um posto no mapa</span></a>
         </nav>
         <h2 id="continue-explorando">Continue explorando</h2>
         <ul class="link-list"><li><a href="/guias/como-e-formado-o-preco-da-gasolina/">Como é formado o preço da gasolina</a></li><li><a href="/como-usar/semanas-anp/">Baixar semanas anteriores</a></li><li><a href="/como-usar/">Todos os tutoriais</a></li><li><a href="/guias/">Guias educativos</a></li></ul>

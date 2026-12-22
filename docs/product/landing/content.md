@@ -37,8 +37,8 @@ pt-BR strings, so a changed app screen points at the page or field to update.
 | `/excluir-conta/` | Web path to request account/data deletion | Yes / Yes | Required by Google Play for apps with account creation |
 | `/termos/` | Community terms | Yes / Yes | Reporting/moderation rules from the moderation policy |
 | `/guias/` + 3 evergreen guides | Education (P26) | Yes / Yes | Retained unchanged by the redesign |
-| `/como-usar/` | Tutorial hub: grouped chapter links, step counts, availability labels | Yes / Yes | New in redesign (LR15); crawlable links, no placeholders |
-| `/como-usar/<slug>/` | 30 chapters, one per TU01–TU30 slug frozen in the tutorial catalog | Yes / Yes | New in redesign (LR16–LR24); pending chapters show a factual note, never invented screens |
+| `/como-usar/` | Tutorial hub: one list per subject with step counts, search, upcoming chapters | Yes / Yes | New in redesign (LR15); crawlable links, no placeholders |
+| `/como-usar/<slug>/` | One chapter per catalog slug. TU01–TU35; TU18, TU24 and TU25 stay listed as planned until the app exposes them | Yes / Yes | Slugs are frozen; read one step at a time (all steps without JavaScript), step list beside, one capture or a written explanation per step. Screens that only exist after a server write are real app components rendered with a fictitious station and prices, labelled as such |
 | `/billing/checkout/return/` and `/billing/checkout/cancel/` | Stripe return and recovery instructions | No / No | Static guidance only. Neither page reads a session identifier, confirms a payment or changes access. |
 | `/404.html` | Real 404 | No / No | Short message with links to home and repository |
 
@@ -57,11 +57,13 @@ sections (LR10–LR12/LR15), never as empty targets.
 
 Chapter slugs are frozen to the parenthesized slug in each TU01–TU30 catalog
 heading (e.g. TU02 → `/como-usar/escolher-cidade/`); never renumber chapters,
-never add city/keyword doorway pages. Hub groups: driver/discovery
-(TU01–TU10), accounts/participation (TU11–TU21), representatives/tools
-(TU22–TU28), help/offline (TU29–TU30). Availability labels: chapter headers
-use `Disponível` (captured), `Em breve` (accepted capture, chapter pending) or
-`Planejado` (gated per LR01); the prelaunch store notice stays
+never add city/keyword doorway pages. Hub subjects: city and prices
+(TU01–TU09), account and community (TU10–TU21), stations and settings
+(TU22–TU28), help and offline use (TU29–TU30). Step counts come from each
+`lesson.json`. Published chapters are listed as links; the others sit under a
+closed "Próximos tutoriais" with `Em breve` (accepted capture, chapter
+pending) or `Planejado` (gated per LR01). Chapter codes and development notes
+are not shown. The prelaunch store notice stays
 `Em breve na Google Play` (plain text, B-BR-L03) until a verified listing.
 
 ## Verified-feature inventory and claim classes

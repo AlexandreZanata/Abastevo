@@ -62,7 +62,7 @@ func TestLocalizedForumUsesReviewedTaxonomyAndMarksOriginalPostBody(t *testing.T
 			}
 			post := readPortal(t, out, check.hub+strings.TrimPrefix(forumPost1, "forum/"))
 			for _, want := range []string{
-				check.by + ` <a href="/` + check.locale + `/`, check.original,
+				`<span class="visually-hidden">` + check.by + ` </span><a class="post-author" href="/` + check.locale + `/`, check.original,
 				`<div class="post-body" lang="pt-BR" data-forum-original>`,
 				"<p>O etanol compensa quando custa até 70% da gasolina.</p>",
 				`<meta property="og:type" content="article">`, `content="noindex,follow"`,

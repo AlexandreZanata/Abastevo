@@ -7,6 +7,7 @@
   "steps": [
     {
       "stepId": "tu08-s1",
+      "navTitlePtBr": "Abrir a lista",
       "image": "/assets/app/stations-01-stations-for-fuel-720w.webp",
       "imageSha256": "b9c2a56d3e1ceb21fed8d5256744b5df0ac0a3c37302d8e022801a53b49f4966",
       "nativeWidth": 1080,
@@ -36,6 +37,7 @@
     },
     {
       "stepId": "tu08-s2",
+      "navTitlePtBr": "Ler o cartão",
       "image": "/assets/app/stations-02-station-cards-720w.webp",
       "imageSha256": "14840e22617bd38f063b3a59119711df40dcb283f365b6bd95443330520e7583",
       "nativeWidth": 1080,
@@ -67,6 +69,7 @@
     },
     {
       "stepId": "tu08-s3",
+      "navTitlePtBr": "Trocar o combustível",
       "image": "/assets/app/stations-03-choose-fuel-720w.webp",
       "imageSha256": "bea111f46ba9a0b2fa2dfa4f6edfcece5804dda45714c5db4da5107f4773960a",
       "nativeWidth": 1080,
@@ -100,6 +103,7 @@
     },
     {
       "stepId": "tu08-s4",
+      "navTitlePtBr": "Buscar por nome",
       "image": "/assets/app/stations-04-search-by-name-720w.webp",
       "imageSha256": "8c57fd7bf35c68b751908a11d6c7f507eb907b0dfb304233aec132ad5d05b82b",
       "nativeWidth": 1080,
@@ -128,6 +132,7 @@
     },
     {
       "stepId": "tu08-s5",
+      "navTitlePtBr": "Abrir o mapa",
       "image": "/assets/app/map-01-stations-on-map-720w.webp",
       "imageSha256": "8e0853649e5b449a54517d190376dcf614b6cc93690a7417f045916d83291dff",
       "nativeWidth": 1080,
@@ -158,6 +163,7 @@
     },
     {
       "stepId": "tu08-s6",
+      "navTitlePtBr": "Filtrar o mapa",
       "image": "/assets/app/map-02-map-filters-720w.webp",
       "imageSha256": "67d84638dcf909d534a82b48ea62c14c4fc1b30ac238110bdcbee0f8f9f39448",
       "nativeWidth": 1080,
@@ -189,6 +195,7 @@
     },
     {
       "stepId": "tu08-s7",
+      "navTitlePtBr": "Abrir a ficha",
       "image": "/assets/app/map-03-station-sheet-720w.webp",
       "imageSha256": "4a2f8d38955c0468a57df3ee4cd2067a825c9a2d257c9e3ae5a3ffbe18bb4108",
       "nativeWidth": 1080,

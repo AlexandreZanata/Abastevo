@@ -30,7 +30,7 @@ const localizedTemplates = `
   <link rel="stylesheet" href="{{.CSSURL}}">
   {{if .ScriptURL}}<script type="module" src="{{.ScriptURL}}" defer></script>{{end}}
 </head>
-<body>
+<body{{with .Hub}} class="hub hub-{{.}}"{{end}}>
   {{$locale := .Locale}}
   <a class="skip" href="#conteudo">{{msg $locale "skip"}}</a>
   <header class="topbar">
@@ -46,12 +46,13 @@ const localizedTemplates = `
   </header>
   <nav class="portal-nav" aria-label="{{msg $locale "navigation"}}">
     <div class="wrap portal-nav-inner">{{range .Nav}}
-      <a href="{{.Href}}"{{if eq .Href $.Route}} aria-current="page"{{end}}>{{.Label}}</a>
+      <a href="{{.Href}}"{{if eq .Href $.Route}} aria-current="page"{{else if and $.Forum $.Forum.Post}}{{if eq .Href $.Forum.Post.BackHref}} aria-current="page"{{end}}{{end}}>{{.Label}}</a>
     {{end}}</div>
   </nav>
   <nav class="wrap breadcrumbs" aria-label="{{msg $locale "breadcrumb"}}">{{range $i, $c := .Breadcrumbs}}{{if $i}} · {{end}}{{if $c.Current}}<span aria-current="page">{{$c.Label}}</span>{{else}}<a href="{{$c.Href}}">{{$c.Label}}</a>{{end}}{{end}}</nav>
-  <main id="conteudo" class="wrap">
-    {{if .Station}}{{template "localizedStation" .}}
+  <main id="conteudo" class="wrap{{if and .Forum .Forum.Post}} post-page{{end}}">
+    {{if .Hub}}{{template "localizedHub" .}}
+    {{else if .Station}}{{template "localizedStation" .}}
     {{else if .Forum}}{{template "localizedForum" .}}
     {{else}}
     <h1>{{.Title}}</h1>

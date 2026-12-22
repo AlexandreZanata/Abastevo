@@ -329,8 +329,9 @@ export function checkDist(options = {}) {
       }
       if (isPortalRoute(resourcePath, localeRegistry.locales)) continue;
       // The release stages business-web after this check. Only its public entry
-      // point is linked. Keep checking assets and every deeper route.
-      if (match[0] === 'href="/empresas/"') continue;
+      // point and pilot request are linked. Keep checking assets and every
+      // deeper route.
+      if (match[0] === 'href="/empresas/"' || match[0] === 'href="/empresas/criar/"') continue;
       let diskTarget;
       if (resourcePath === '/') {
         diskTarget = path.join(distDir, 'index.html');

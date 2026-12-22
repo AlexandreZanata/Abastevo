@@ -7,6 +7,7 @@
   "steps": [
     {
       "stepId": "tu17-s1",
+      "navTitlePtBr": "Ver os envios",
       "image": "/assets/app/contribute-price-08-my-contributions-720w.webp",
       "imageSha256": "dab384d65cc7c8aa7d366d1770bd7be504b8efb4706ce1a85ebd0f07b7f50237",
       "nativeWidth": 1080,
@@ -36,6 +37,7 @@
     },
     {
       "stepId": "tu17-s2",
+      "navTitlePtBr": "Enviar um preço",
       "image": "/assets/app/contribute-price-08-my-contributions-720w.webp",
       "imageSha256": "dab384d65cc7c8aa7d366d1770bd7be504b8efb4706ce1a85ebd0f07b7f50237",
       "nativeWidth": 1080,

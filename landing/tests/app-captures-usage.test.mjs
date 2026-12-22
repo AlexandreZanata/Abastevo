@@ -52,6 +52,18 @@ test('every derivative keeps its capture stem and comes from an allowed 9:16 mas
   }
 });
 
+test('capture URLs carry their content version, so the edge never serves an old screen', () => builtPages((pages) => {
+  const versions = new Map(provenance.outputs.map((output) => [output.file, output.sha256.slice(0, 8)]));
+  let seen = 0;
+  for (const [rel, html] of pages) {
+    for (const [, file, version] of html.matchAll(/\/assets\/app\/([a-z0-9-]+\.webp)(?:\?v=([a-f0-9]+))?/g)) {
+      assert.equal(version, versions.get(file), `${rel}: ${file}`);
+      seen += 1;
+    }
+  }
+  assert.ok(seen > 0);
+}));
+
 test('pages reference only shipped derivatives, with 9:16 boxes, and none is left unused', () => builtPages((pages) => {
   const shipped = new Set(provenance.outputs.map((output) => output.file));
   const used = new Set();

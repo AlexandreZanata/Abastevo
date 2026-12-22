@@ -1,0 +1,78 @@
+{
+  "lessonId": "TU34",
+  "slug": "premium",
+  "titlePtBr": "Entender o Premium",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu34-s1",
+      "navTitlePtBr": "Abra o Premium",
+      "image": "/assets/app/profile-and-tools-05-premium-guest-720w.webp",
+      "imageSha256": "fdad0cdc99776f6d451f85d692d9c593d45c5b8a770e881fc724de39e59cba2c",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra o Premium",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Toque em \"Perfil\" e no cartão do Premium.",
+      "controlLabelPtBr": "Premium",
+      "expectedPtBr": "Sem conta aparece \"Entre para ver o Premium\". Seus dados continuam acessíveis.",
+      "recoveryPtBr": "Consultar preços, contribuir e participar não dependem de pagamento.",
+      "altPtBr": "Tela “Premium” para visitantes, pedindo para entrar antes de ver o plano.",
+      "target": {
+        "x": 80,
+        "y": 470,
+        "width": 690,
+        "height": 110
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumManagementScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu34-s2",
+      "navTitlePtBr": "Assine, se quiser",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "Passo descrito em texto: o preço vem da Google Play e não é reproduzido aqui.",
+      "state": "Assine, se quiser",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Entre na sua conta e escolha o plano. A compra é feita pela Google Play, que mostra preço e condições antes de você confirmar.",
+      "controlLabelPtBr": "Assinar Premium",
+      "expectedPtBr": "O primeiro veículo é grátis; o Premium permite acompanhar até 3 veículos neste aparelho.",
+      "recoveryPtBr": "Se aparecer \"Planos indisponíveis no momento\", tente mais tarde.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumManagementScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu34-s3",
+      "navTitlePtBr": "Gerencie ou restaure",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "Passo descrito em texto: essas opções exigem uma conta conectada.",
+      "state": "Gerencie ou restaure",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Com a conta conectada, use \"Gerenciar assinatura\" para mudar ou cancelar pela Google Play e \"Restaurar compra\" ao trocar de aparelho.",
+      "controlLabelPtBr": "Restaurar compra",
+      "expectedPtBr": "O app confirma cada assinatura encontrada na sua conta.",
+      "recoveryPtBr": "Cancelar é feito na Google Play; desinstalar o app não cancela a assinatura.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumManagementScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

@@ -7,13 +7,14 @@
   "steps": [
     {
       "stepId": "tu28-s1",
+      "navTitlePtBr": "Abrir as configurações",
       "image": "/assets/app/settings-01-sync-and-preferences-720w.webp",
       "imageSha256": "babdc35537e4e9208dfb7cb3a42c453e0a94e054ea499e31c2789e4c9cd87706",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Sincronização e preferências",
       "prerequisite": "App aberto.",
-      "instructionPtBr": "Abra \"Configurações\" pelo atalho no fim da tela inicial ou em \"Perfil\", na entrada \"Configurações do app\". \"Sincronizar agora\" busca os dados mais recentes e \"Alterar semana de pesquisa\" abre a lista de semanas.",
+      "instructionPtBr": "Toque em \"Configurações\", no atalho do fim da tela inicial. Você também chega por \"Perfil\", em \"Configurações do app\". \"Sincronizar agora\" busca os dados mais recentes e \"Alterar semana de pesquisa\" abre a lista de semanas.",
       "controlLabelPtBr": "Sincronizar agora",
       "expectedPtBr": "Em \"Preferências\" ficam \"Sincronizar detalhe de postos em segundo plano\", \"Baixar automaticamente a semana mais recente\", \"Sincronização automática apenas no Wi‑Fi\" e \"Exibir histórico de preços\".",
       "recoveryPtBr": "Com a opção de Wi-Fi ligada, a sincronização automática espera uma rede Wi-Fi.",
@@ -36,6 +37,7 @@
     },
     {
       "stepId": "tu28-s2",
+      "navTitlePtBr": "Idioma e distância",
       "image": "/assets/app/settings-02-language-and-search-distance-720w.webp",
       "imageSha256": "7780e21091f599440abc7e1003c25dd51a484f2160c768c53db8061ab3fce6c1",
       "nativeWidth": 1080,
@@ -65,6 +67,7 @@
     },
     {
       "stepId": "tu28-s3",
+      "navTitlePtBr": "Guardar dados",
       "image": "/assets/app/settings-03-data-retention-and-city-directory-720w.webp",
       "imageSha256": "4e431eea299b5151dcb5703861bc19f5eddb3bb6bb91929d1ce7157c2e8e3691",
       "nativeWidth": 1080,
@@ -93,6 +96,7 @@
     },
     {
       "stepId": "tu28-s4",
+      "navTitlePtBr": "Conta e armazenamento",
       "image": "/assets/app/settings-04-storage-account-and-about-720w.webp",
       "imageSha256": "528ba5d25ae1b80d042ab80b510a460c3af91b81d564a5002440616369421b96",
       "nativeWidth": 1080,
@@ -101,8 +105,8 @@
       "prerequisite": "Tela \"Configurações\" rolada até o fim.",
       "instructionPtBr": "No fim da tela, \"Limpar cache de postos\" e \"Limpar todos os dados importados\" liberam espaço. Em \"Conta e privacidade\", \"Conta\" e \"Privacidade\" abrem os ajustes da conta. \"Abrir página oficial da ANP\" leva à fonte dos dados.",
       "controlLabelPtBr": "Conta e privacidade",
-      "expectedPtBr": "Cada entrada abre a tela correspondente.",
-      "recoveryPtBr": "\"Limpar todos os dados importados\" apaga as semanas baixadas; depois é preciso sincronizar de novo.",
+      "expectedPtBr": "Cada entrada abre a tela correspondente. \"Limpar todos os dados importados\" apaga as semanas baixadas; depois é preciso sincronizar de novo.",
+      "recoveryPtBr": "Apagou sem querer? Toque em \"Sincronizar agora\" para baixar os dados de novo.",
       "altPtBr": "Fim das configurações com “Limpar cache de postos”, “Limpar todos os dados importados”, a seção “Conta e privacidade” com “Conta” e “Privacidade” e a seção “Sobre o app” com “Compartilhar app” e “Abrir página oficial da ANP”.",
       "target": {
         "x": 34,
