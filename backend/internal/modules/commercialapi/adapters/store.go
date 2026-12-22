@@ -747,9 +747,10 @@ func (s *Store) loadAuthEntry(ctx context.Context, keyID string) (AuthEntry, err
 	return entry, nil
 }
 
-// RecordBillableCall increments a sharded bucket and daily aggregate without
-// holding a single hot-row lock on the workspace.
-func (s *Store) RecordBillableCall(ctx context.Context, entry AuthEntry, endpointGroup, statusClass string, billable bool) {
+// RecordCall increments a sharded bucket and daily aggregate without holding
+// a single hot-row lock on the workspace. units is what the answer costs in
+// monthly calls; zero records the request in the daily breakdown only.
+func (s *Store) RecordCall(ctx context.Context, entry AuthEntry, endpointGroup, statusClass string, units int64) {
 	if s.Pool == nil {
 		return
 	}
@@ -759,23 +760,23 @@ func (s *Store) RecordBillableCall(ctx context.Context, entry AuthEntry, endpoin
 	}
 	now := s.now()
 	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	if billable {
+	if units > 0 {
 		shard := int16(s.shardSeq.Add(1) % usageShards)
 		if _, err := s.Pool.Exec(ctx, `
 			INSERT INTO commercial_api_usage_buckets (workspace_id, term_start, shard, calls)
-			VALUES ($1, $2, $3, 1)
+			VALUES ($1, $2, $3, $4)
 			ON CONFLICT (workspace_id, term_start, shard)
-			DO UPDATE SET calls = commercial_api_usage_buckets.calls + 1
-		`, wsID, entry.TermStart, shard); err == nil {
-			s.AuthCache.AddLocalUsage(entry.Key.ID, 1)
+			DO UPDATE SET calls = commercial_api_usage_buckets.calls + EXCLUDED.calls
+		`, wsID, entry.TermStart, shard, units); err == nil {
+			s.AuthCache.AddLocalUsage(entry.Key.ID, units)
 		}
 	}
 	_, _ = s.Pool.Exec(ctx, `
 		INSERT INTO commercial_api_usage_daily (workspace_id, term_start, day, endpoint_group, status_class, calls)
-		VALUES ($1, $2, $3, $4, $5, 1)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (workspace_id, term_start, day, endpoint_group, status_class)
-		DO UPDATE SET calls = commercial_api_usage_daily.calls + 1
-	`, wsID, entry.TermStart, day, endpointGroup, statusClass)
+		DO UPDATE SET calls = commercial_api_usage_daily.calls + EXCLUDED.calls
+	`, wsID, entry.TermStart, day, endpointGroup, statusClass, max(units, 1))
 	if kID, kErr := parseUUID(entry.Key.ID); kErr == nil {
 		_, _ = s.Pool.Exec(ctx, `
 			INSERT INTO commercial_api_key_activity (key_id, last_used_at)

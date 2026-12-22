@@ -32,6 +32,8 @@ tags:
     description: Process liveness and dependency readiness probes.
   - name: directory
     description: Anonymous public station catalog reads.
+  - name: road-costs
+    description: Anonymous tolls, trips, freight floor, vehicle and energy reference reads.
   - name: map
     description: Bounded public map-overlay reads with exact source prices.
   - name: official
@@ -6965,6 +6967,282 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/QualityEnforcementStationCoverage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/road-costs/tolls:
+    get:
+      summary: Toll plazas and free-flow gantries with prices, sources and dates (ODbL 1.0).
+      operationId: roadCostTolls
+      tags: [road-costs]
+      security: []
+      responses:
+        '200':
+          description: The reviewed catalog; fields are defined in docs/product/road-costs.md.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=3600'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadCostCatalog'
+        '304':
+          description: The catalog did not change.
+  /v1/road-costs/operators:
+    get:
+      summary: Toll operators with help numbers, official payment channels and roadside bases.
+      operationId: roadCostOperators
+      tags: [road-costs]
+      security: []
+      responses:
+        '200':
+          description: The reviewed catalog; fields are defined in docs/product/road-costs.md.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=3600'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadCostCatalog'
+        '304':
+          description: The catalog did not change.
+  /v1/road-costs/vehicles:
+    get:
+      summary: Official fuel economy by vehicle version (Inmetro).
+      operationId: roadCostVehicles
+      tags: [road-costs]
+      security: []
+      responses:
+        '200':
+          description: The reviewed catalog; fields are defined in docs/product/road-costs.md.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=3600'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadCostCatalog'
+        '304':
+          description: The catalog did not change.
+  /v1/road-costs/energy:
+    get:
+      summary: Residential energy tariff by distributor before taxes (ANEEL).
+      operationId: roadCostEnergy
+      tags: [road-costs]
+      security: []
+      responses:
+        '200':
+          description: The reviewed catalog; fields are defined in docs/product/road-costs.md.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=3600'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadCostCatalog'
+        '304':
+          description: The catalog did not change.
+  /v1/road-costs/motor-oils:
+    get:
+      summary: Lubricant monitoring results by brand and year (ANP).
+      operationId: roadCostMotorOils
+      tags: [road-costs]
+      security: []
+      responses:
+        '200':
+          description: The reviewed catalog; fields are defined in docs/product/road-costs.md.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=3600'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadCostCatalog'
+        '304':
+          description: The catalog did not change.
+  /v1/road-costs/freight-floor:
+    get:
+      summary: Minimum freight floor coefficients of the ANTT act in force.
+      operationId: roadCostFreightFloor
+      tags: [road-costs]
+      security: []
+      responses:
+        '200':
+          description: The reviewed catalog; fields are defined in docs/product/road-costs.md.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=3600'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadCostCatalog'
+        '304':
+          description: The catalog did not change.
+  /v1/road-costs/cities:
+    get:
+      summary: Municipalities that the road graph can connect.
+      operationId: roadCostCities
+      tags: [road-costs]
+      security: []
+      responses:
+        '200':
+          description: The reviewed catalog; fields are defined in docs/product/road-costs.md.
+          headers:
+            ETag:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, example: 'public, max-age=3600'}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadCostCatalog'
+        '304':
+          description: The catalog did not change.
+  /v1/road-costs/road-graph:
+    get:
+      summary: The derived road graph as an open file (ODbL 1.0).
+      operationId: roadCostGraph
+      tags: [road-costs]
+      security: []
+      responses:
+        '200':
+          description: Binary abrg1 file; the layout is in docs/architecture/sources/road-costs.md.
+          headers:
+            ETag:
+              schema: {type: string}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '304':
+          description: The file did not change.
+  /v1/road-costs/trip:
+    get:
+      summary: Fastest road between two municipality seats and the tolls on it.
+      operationId: roadCostTrip
+      tags: [road-costs]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RoadCostFrom'
+        - $ref: '#/components/parameters/RoadCostTo'
+        - name: avoid_tolls
+          in: query
+          description: Prefer roads without tolls whenever one exists.
+          schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: The route, its tolls and the sums per vehicle base.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadCostTrip'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/road-costs/freight:
+    get:
+      summary: Minimum freight floor for a route or a typed distance, with tolls apart.
+      operationId: roadCostFreight
+      tags: [road-costs]
+      security: []
+      parameters:
+        - name: from
+          in: query
+          description: Origin IBGE code. Use with to, or use distance_km.
+          schema: {type: string, pattern: '^[0-9]{7}$'}
+        - name: to
+          in: query
+          description: Destination IBGE code.
+          schema: {type: string, pattern: '^[0-9]{7}$'}
+        - name: avoid_tolls
+          in: query
+          description: Prefer roads without tolls whenever one exists.
+          schema: {type: boolean, default: false}
+        - name: distance_km
+          in: query
+          description: Typed distance when there is no route.
+          schema: {type: integer, minimum: 1, maximum: 10000}
+        - name: toll
+          in: query
+          description: Known toll in centavos for a typed distance.
+          schema: {type: integer, minimum: 0, maximum: 10000000}
+        - name: axles
+          in: query
+          required: true
+          description: Loaded axles of the vehicle.
+          schema: {type: integer, minimum: 2, maximum: 9}
+        - name: cargo
+          in: query
+          required: true
+          description: Cargo kind of the ANTT table.
+          schema: {type: string, enum: [SOLID_BULK, LIQUID_BULK, REFRIGERATED, CONTAINER, GENERAL, NEO_BULK, DANGEROUS_SOLID_BULK, DANGEROUS_LIQUID_BULK, DANGEROUS_REFRIGERATED, DANGEROUS_CONTAINER, DANGEROUS_GENERAL, PRESSURIZED_BULK]}
+        - name: combination
+          in: query
+          description: False when only the tractor unit is hired.
+          schema: {type: boolean, default: true}
+        - name: high_performance
+          in: query
+          description: Use the high-performance operation tables.
+          schema: {type: boolean, default: false}
+        - name: empty_return
+          in: query
+          description: Add the mandatory empty return.
+          schema: {type: boolean, default: false}
+        - name: diesel_price_milli
+          in: query
+          description: Diesel price in milli-BRL. Requires diesel_km_l_tenths.
+          schema: {type: integer, minimum: 1, maximum: 100000}
+        - name: diesel_km_l_tenths
+          in: query
+          description: Consumption in tenths of km/l.
+          schema: {type: integer, minimum: 1, maximum: 1000}
+      responses:
+        '200':
+          description: The floor with its parts; an estimate for negotiation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadCostFreight'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/road-costs/weather-alerts:
+    get:
+      summary: Active INMET alerts for one municipality.
+      operationId: roadCostWeatherAlerts
+      tags: [road-costs]
+      security: []
+      parameters:
+        - name: municipality
+          in: query
+          required: true
+          description: Seven-digit IBGE code the person chose.
+          schema: {type: string, pattern: '^[0-9]{7}$'}
+      responses:
+        '200':
+          description: Alerts in the words of INMET; an empty list means none is active.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoadCostWeatherAlerts'
         '400':
           $ref: '#/components/responses/BadRequest'
         '503':
@@ -30607,6 +30885,18 @@ components:
       description: Private organization responses are never cacheable.
       schema: {type: string, enum: [no-store]}
   parameters:
+    RoadCostFrom:
+      name: from
+      in: query
+      required: true
+      description: Seven-digit IBGE code of the origin municipality.
+      schema: {type: string, pattern: '^[0-9]{7}$'}
+    RoadCostTo:
+      name: to
+      in: query
+      required: true
+      description: Seven-digit IBGE code of the destination municipality.
+      schema: {type: string, pattern: '^[0-9]{7}$'}
     RevendasOrigin:
       name: Origin
       description: Only the Revendas public HTTPS origin may perform account actions.
@@ -30651,6 +30941,107 @@ components:
         type: string
         format: uuid
   schemas:
+    RoadCostCatalog:
+      type: object
+      description: One reviewed road-cost catalog. The format names its field contract.
+      required: [format]
+      properties:
+        format: {type: string, example: abastevo.road-tolls-v1}
+        generated_on: {type: string, format: date, example: '2026-12-21'}
+      additionalProperties: true
+    RoadCostSeat:
+      type: object
+      description: Municipality by IBGE code.
+      required: [ibge, name, uf]
+      properties:
+        ibge: {type: string, example: '4106902'}
+        name: {type: string, example: Curitiba}
+        uf: {type: string, example: PR}
+    RoadCostTrip:
+      type: object
+      description: A route between two municipality seats. Money is integer centavos.
+      required: [from, to, distance_m, duration_s, roads, ufs, tolls, totals, generated_on, attribution]
+      properties:
+        from: {$ref: '#/components/schemas/RoadCostSeat'}
+        to: {$ref: '#/components/schemas/RoadCostSeat'}
+        distance_m: {type: integer, example: 408000}
+        duration_s: {type: integer, example: 17000}
+        roads: {type: array, items: {type: string}}
+        ufs: {type: array, items: {type: string}}
+        tolls:
+          type: array
+          description: Tolls in driving order with the catalog fields, without points.
+          items: {type: object, additionalProperties: true}
+        totals:
+          type: object
+          description: Sums per base and the number of tolls in each price group for a car.
+          required: [car, moto, axle, priced, unknown, unconfirmed, by_distance]
+          properties:
+            car: {type: integer}
+            moto: {type: integer}
+            axle: {type: integer}
+            priced: {type: integer}
+            unknown: {type: integer}
+            unconfirmed: {type: integer}
+            by_distance: {type: integer}
+        generated_on: {type: string, format: date}
+        attribution: {type: string}
+    RoadCostFreight:
+      type: object
+      description: Freight floor with its parts in integer centavos. The diesel is never added to the floor.
+      required: [act, effective_from, source_url, table, cargo, axles, axles_used, distance_m, displacement, loading, empty_return, floor, toll, toll_unknown, toll_return, total, diesel, trip, generated_on, attribution]
+      properties:
+        act: {type: string, example: Portaria SUROC 22/2026}
+        effective_from: {type: string, format: date}
+        source_url: {type: string}
+        table: {type: string, enum: [A, B, C, D]}
+        cargo: {type: string}
+        axles: {type: integer}
+        axles_used: {type: integer}
+        distance_m: {type: integer}
+        displacement: {type: integer}
+        loading: {type: integer}
+        empty_return: {type: integer}
+        floor: {type: integer}
+        toll: {type: integer}
+        toll_unknown: {type: integer}
+        toll_return: {type: [integer, 'null']}
+        total: {type: integer}
+        diesel:
+          type: [object, 'null']
+          properties:
+            liters_milli: {type: integer}
+            cost: {type: integer}
+            price_milli: {type: integer}
+            km_l_tenths: {type: integer}
+        trip:
+          oneOf:
+            - $ref: '#/components/schemas/RoadCostTrip'
+            - type: 'null'
+        generated_on: {type: string, format: date}
+        attribution: {type: string}
+    RoadCostWeatherAlerts:
+      type: object
+      description: Active alerts for one municipality with the time INMET was read.
+      required: [source, fetched_at, stale, alerts]
+      properties:
+        source: {type: string, example: INMET}
+        fetched_at: {type: string, format: date-time}
+        stale: {type: boolean}
+        alerts:
+          type: array
+          items:
+            type: object
+            required: [id, event, severity, starts_at, ends_at, risks, instructions, source_url]
+            properties:
+              id: {type: string}
+              event: {type: string}
+              severity: {type: string, enum: [POTENTIAL_DANGER, DANGER, GREAT_DANGER]}
+              starts_at: {type: string, format: date-time}
+              ends_at: {type: string, format: date-time}
+              risks: {type: array, items: {type: string}}
+              instructions: {type: array, items: {type: string}}
+              source_url: {type: string}
     RevendasProof:
       description: Account session proof created for the current short-lived browser session.
       example: {family_id: '00000000-0000-4000-8000-000000000002', access_token: 'example-only'}

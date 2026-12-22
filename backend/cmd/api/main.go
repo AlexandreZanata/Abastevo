@@ -469,6 +469,10 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Enabled:      func() bool { return cfg.ChargingReadsEnabled },
 		PilotEnabled: cfg.Env == config.EnvStaging && cfg.CanonicalHost == config.OwnedHost,
 	}.RegisterRoutes(router)
+	roadCosts, err := registerRoadCosts(router, cfg)
+	if err != nil {
+		return err
+	}
 	// Community writes and owner reads (P04-T04). Same closure rule: every
 	// cross-module collaborator arrives as a narrow function built here.
 	communityStore := communityadapters.NewStore(pool.Underlying())
@@ -558,7 +562,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err := registerRevendas(router, pool.Underlying(), cfg.Revendas, accountService); err != nil {
 		return err
 	}
-	if err := registerCommercialAPI(router, pool.Underlying(), cfg, accountService, trustedProxies); err != nil {
+	if err := registerCommercialAPI(router, pool.Underlying(), cfg, accountService, trustedProxies, roadCosts); err != nil {
 		return err
 	}
 	// Sign in with Apple grant capture (P13-T05, App Store 5.1.1(v)):

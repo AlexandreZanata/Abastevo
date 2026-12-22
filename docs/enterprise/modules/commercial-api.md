@@ -36,16 +36,17 @@ Sell managed, versioned, reliable programmatic access to organized Brazilian fue
 | `community` | Community observations | `SRC-GEN` pending | **Excluded (omitted / null)** |
 | Quality / enforcement / fines | `S-ESP-03/04/05` | Blocked / gated | **Excluded** |
 | EV / charging | OSM / OCM | ODbL / provider terms | **Excluded** |
+| Tolls, trip, freight, consumption, energy (`/v1/data/tolls*`, `/trips/cost`, `/freight/*`, `/vehicles/consumption`, `/energy/tariffs`) | ANTT, OSM, Inmetro, ANEEL | [Decision 031](../../decisions/031-road-cost-data-and-calculation-pricing.md) | **Include** with source and date; OSM-derived files stay free to download |
 
 ## 4. Business rules
 
 - **BR-API-001 — Free public access preserved.** Public web/app fuel data stays free and anonymous. Commercial billing pays only for managed API infrastructure, integration, organized history, availability and support.
-- **BR-API-002 — Source attribution mandatory.** Every data response carries `attribution: "Fonte: ANP"`, official source URL, survey period/reference date and checksum provenance, plus header `Abastevo-Source-Attribution: Fonte: ANP`. Raw ANP bulk files and exclusivity are never sold.
+- **BR-API-002 — Source attribution mandatory.** Every fuel-price response carries `attribution: "Fonte: ANP"`, official source URL, survey period/reference date and checksum provenance, plus header `Abastevo-Source-Attribution: Fonte: ANP`. Raw ANP bulk files and exclusivity are never sold.
 - **BR-API-003 — Official-only separation.** MVP commercial responses never blend community submissions, private company rows or unreviewed sources into official values. Missing data stays `null` / explicit gap (`INSUFFICIENT_SAMPLE`), never zero.
 - **BR-API-004 — Dedicated verifier secret.** Key verification uses `ANPFUEL_DATA_KEY_VERIFIER_SECRET` (32+ bytes, optional `_NEXT` rotation), never `ANPFUEL_CURSOR_SECRET`.
-- **BR-API-005 — Least privilege and immediate revocation.** Keys authorize only their explicit scopes (`stations.read`, `prices.read`, `history.read`, `usage.read`, `regional.read`). Rotation cannot widen scopes. Revocation invalidates the local auth cache immediately and expires on other instances within ≤ 30 s.
+- **BR-API-005 — Least privilege and immediate revocation.** Keys authorize only their explicit scopes (`stations.read`, `prices.read`, `history.read`, `usage.read`, `regional.read`, `roads.read`). Rotation cannot widen scopes. Revocation invalidates the local auth cache immediately and expires on other instances within ≤ 30 s.
 - **BR-API-006 — Exact monetary units.** All fuel prices and benchmarks use integer `amount_milli_brl` with `currency: "BRL"` and canonical `unit` (`L`, `M3`, `KG_13`). Never float.
-- **BR-API-007 — Hard-cap quota semantics.** Only `200 OK` billable data calls consume 1 unit. `304 Not Modified`, `400`, `401`, `403`, `422`, `429`, `5xx`, `/v1/data/usage` and `/v1/data/sandbox/*` never consume quota. At 100%, return `429` (`api.quota_exceeded`) with `Retry-After` until next cycle.
+- **BR-API-007 — Hard-cap quota semantics.** Only `200 OK` billable answers consume quota: 1 call for a query, 5 calls for a trip or freight calculation, stated in `Abastevo-Call-Cost`. An answer that would pass the monthly limit is refused. `304 Not Modified`, `400`, `401`, `403`, `422`, `429`, `5xx`, `/v1/data/usage` and `/v1/data/sandbox/*` never consume quota. At 100%, return `429` (`api.quota_exceeded`) with `Retry-After` until next cycle.
 - **BR-API-008 — Anti-abuse on free tier.** Creating a free `developer` workspace requires an active authenticated account and explicit current-terms acceptance; at most one free workspace exists per account.
 - **BR-API-009 — Minimum cohort for benchmarks.** State/municipality aggregates require at least 5 priced stations; fewer returns `INSUFFICIENT_SAMPLE` with no ranking claim.
 - **BR-API-010 — Zero request-coordinate retention.** `lat`/`lon` parameters sent to `/v1/data/stations/nearby` never enter logs, metrics, caches, usage tables or error messages.
@@ -73,7 +74,7 @@ Sell managed, versioned, reliable programmatic access to organized Brazilian fue
 
 ## 7. Roles and permissions
 
-- **Data Plane (`/v1/data/*`):** Bearer API key scoped to its workspace (`stations.read`, `prices.read`, `history.read`, `usage.read`, `regional.read`). Sandbox (`/v1/data/sandbox/*`) is anonymous, synthetic and IP rate-limited.
+- **Data Plane (`/v1/data/*`):** Bearer API key scoped to its workspace (`stations.read`, `prices.read`, `history.read`, `usage.read`, `regional.read`, `roads.read`). Sandbox (`/v1/data/sandbox/*`) is anonymous, synthetic and IP rate-limited.
 - **Control Plane (`/v1/developer/*`):** authenticated `accounts` session (`Origin: https://abastevo.com.br` or configured `ANPFUEL_DATA_API_PORTAL_ORIGIN`), strictly verified against `workspace.account_id`. Business/Scale multi-member delegation reuses `org_memberships` in a later cut.
 - **Back Office (`/ops api`, `/v1/admin/*`):** operator-only; never accessible by developer keys or customer sessions.
 

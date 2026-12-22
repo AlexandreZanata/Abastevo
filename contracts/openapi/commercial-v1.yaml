@@ -7,7 +7,7 @@
 openapi: 3.1.0
 info:
   title: Abastevo Data API
-  version: 1.0.0
+  version: 1.1.0
   summary: Managed infrastructure for Brazilian fuel station and official price data
   description: 'Programmatic access to normalized Brazilian fuel stations, current official
 
@@ -25,12 +25,25 @@ info:
     attribution visible wherever prices or derived summaries are displayed.
 
 
+    **Road data:** toll positions and the road graph contain OpenStreetMap data
+
+    (ODbL 1.0). Show `© colaboradores do OpenStreetMap` with them. The derived
+
+    database is free to download at `/v1/road-costs/tolls` and
+
+    `/v1/road-costs/road-graph`. Money in road data is integer centavos.
+
+
     **Units:** prices are exact integers in milli-BRL (`amount_milli_brl`), where
 
     `5899` represents `R$ 5.899`. Units are `L`, `M3` or `KG_13`.
 
 
-    **Quota counting:** only `200 OK` billable calls consume 1 unit. `304 Not
+    **Quota counting:** only `200 OK` billable answers consume quota: 1 call for a
+
+    query, 5 calls for a trip or freight calculation. The `Abastevo-Call-Cost`
+
+    response header states the cost. `304 Not
 
     Modified`, `4xx`, `429`, `5xx`, `/v1/data/usage` and `/v1/data/sandbox/*`
 
@@ -57,6 +70,8 @@ tags:
   description: Current official ANP prices and plan-bounded historical series.
 - name: Benchmarks
   description: Regional aggregates with a minimum five-station cohort floor.
+- name: Road costs
+  description: Tolls, trip and freight calculations, vehicle consumption and energy tariffs.
 - name: Account
   description: Self-service usage and quota inspection for the caller key.
 - name: Sandbox
@@ -948,6 +963,586 @@ paths:
           $ref: '#/components/responses/RateOrQuotaLimited'
         "503":
           $ref: '#/components/responses/Unavailable'
+  /v1/data/tolls:
+    get:
+      tags:
+      - Road costs
+      operationId: listCommercialTolls
+      summary: List tolls with prices by vehicle base
+      description: >-
+        Toll plazas and free-flow gantries with position, operator, price for car, motorcycle and commercial axle, and the
+        source and status of each price. Unknown prices are `null`, never zero. Requires `roads.read`. Costs 1 call.
+      parameters:
+      - name: state
+        in: query
+        schema: {type: string, pattern: '^[A-Z]{2}$'}
+        description: Two-letter state code (UF).
+      - name: road
+        in: query
+        schema: {type: string, pattern: '^[A-Z]{2,4}-[0-9]{3,4}$'}
+        description: Road code, for example `BR-116`.
+      - name: operator_id
+        in: query
+        schema: {type: string, pattern: '^[a-z0-9-]{1,80}$'}
+        description: Operator identifier from a toll.
+      - name: kind
+        in: query
+        schema: {type: string, enum: [PLAZA, FREE_FLOW]}
+        description: Booth plaza or free-flow gantry.
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Page of tolls
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TollListResponse'
+              example:
+                items:
+                - id: osm-1797706004
+                  name: São Miguel do Iguaçu
+                  kind: PLAZA
+                  operator: EPR Iguaçu
+                  operator_id: epr-iguacu
+                  road: BR-277
+                  uf: PR
+                  municipality: São Miguel do Iguaçu
+                  lat: -25.42703
+                  lon: -54.3641
+                  points: [[-25.4269, -54.3642, 59]]
+                  car: 1840
+                  moto: 0
+                  axle: 1840
+                  car_weekend: null
+                  moto_weekend: null
+                  axle_weekend: null
+                  price_source: ANTT
+                  price_date: "2026-11-08"
+                  price_status: OFFICIAL
+                  by_distance: false
+                next_cursor: ""
+                attribution: '© colaboradores do OpenStreetMap (ODbL); tarifas federais e piso de frete: ANTT'
+                dataset_date: "2026-12-21"
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/tolls/{toll_id}:
+    get:
+      tags:
+      - Road costs
+      operationId: getCommercialToll
+      summary: One toll by identifier
+      description: >-
+        Requires `roads.read`. Costs 1 call.
+      parameters:
+      - name: toll_id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[a-z0-9-]{1,80}$'}
+        description: Toll identifier from a list or a trip.
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: The toll
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TollResponse'
+              example:
+                toll:
+                  id: osm-1797706004
+                  name: São Miguel do Iguaçu
+                  kind: PLAZA
+                  operator: EPR Iguaçu
+                  operator_id: epr-iguacu
+                  road: BR-277
+                  uf: PR
+                  municipality: São Miguel do Iguaçu
+                  lat: -25.42703
+                  lon: -54.3641
+                  points: [[-25.4269, -54.3642, 59]]
+                  car: 1840
+                  moto: 0
+                  axle: 1840
+                  car_weekend: null
+                  moto_weekend: null
+                  axle_weekend: null
+                  price_source: ANTT
+                  price_date: "2026-11-08"
+                  price_status: OFFICIAL
+                  by_distance: false
+                attribution: '© colaboradores do OpenStreetMap (ODbL); tarifas federais e piso de frete: ANTT'
+                dataset_date: "2026-12-21"
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/trips/cost:
+    get:
+      tags:
+      - Road costs
+      operationId: calculateCommercialTripCost
+      summary: Toll and energy cost of a trip
+      description: >-
+        Fastest road between two municipality seats, every toll on it for the vehicle class, and the energy cost when
+        `km_l_tenths` and `price_milli` are given. A round trip is routed again for the way back. Requires `roads.read`.
+        Costs 5 calls.
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema: {type: string, pattern: '^[0-9]{7}$'}
+        description: Seven-digit IBGE code of the origin municipality.
+      - name: to
+        in: query
+        required: true
+        schema: {type: string, pattern: '^[0-9]{7}$'}
+        description: Seven-digit IBGE code of the destination municipality.
+      - name: vehicle
+        in: query
+        required: true
+        schema: {type: string, enum: [MOTORCYCLE, CAR, CAR_TRAILER_3_AXLES, CAR_TRAILER_4_AXLES, COMMERCIAL_2, COMMERCIAL_3, COMMERCIAL_4, COMMERCIAL_5, COMMERCIAL_6, COMMERCIAL_7, COMMERCIAL_8, COMMERCIAL_9]}
+        description: Toll class of the vehicle.
+      - name: avoid_tolls
+        in: query
+        schema: {type: boolean, default: false}
+        description: Prefer roads without tolls whenever one exists.
+      - name: round_trip
+        in: query
+        schema: {type: boolean, default: false}
+        description: Add the way back.
+      - name: weekend
+        in: query
+        schema: {type: boolean, default: false}
+        description: Use weekend prices where they are published.
+      - name: km_l_tenths
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 1000}
+        description: Consumption in tenths of km/l (`120` is 12.0 km/l). Requires `price_milli`.
+      - name: price_milli
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100000}
+        description: Fuel price in milli-BRL per litre. Requires `km_l_tenths`.
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Trip with its toll and energy parts
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripCostResponse'
+              example:
+                vehicle: CAR
+                round_trip: false
+                weekend: false
+                distance_m: 408000
+                total: 20706
+                toll: {amount: 0, priced: 0, unknown: 0, unconfirmed: 0, by_distance: 0}
+                energy: {volume_milli: 34000, cost: 20706, km_l_tenths: 120, price_milli: 6090}
+                trip:
+                  from: {ibge: "4106902", name: Curitiba, uf: PR}
+                  to: {ibge: "3550308", name: São Paulo, uf: SP}
+                  distance_m: 408000
+                  duration_s: 17000
+                  roads: [BR-116]
+                  ufs: [PR, SP]
+                  tolls: []
+                  totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unconfirmed: 0, by_distance: 0}
+                  generated_on: "2026-12-21"
+                  attribution: '© colaboradores do OpenStreetMap (ODbL); tarifas federais e piso de frete: ANTT'
+                return_trip: null
+                attribution: '© colaboradores do OpenStreetMap (ODbL); tarifas federais e piso de frete: ANTT'
+                dataset_date: "2026-12-21"
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/freight/quote:
+    get:
+      tags:
+      - Road costs
+      operationId: calculateCommercialFreight
+      summary: Minimum freight floor with tolls
+      description: >-
+        ANTT minimum freight floor for a route or a typed distance, with tolls added on top and shown apart, and the diesel
+        cost as information. It is an estimate for negotiation. Requires `roads.read`. Costs 5 calls.
+      parameters:
+      - name: from
+        in: query
+        schema: {type: string, pattern: '^[0-9]{7}$'}
+        description: Origin IBGE code. Use with `to`, or use `distance_km`.
+      - name: to
+        in: query
+        schema: {type: string, pattern: '^[0-9]{7}$'}
+        description: Destination IBGE code.
+      - name: avoid_tolls
+        in: query
+        schema: {type: boolean, default: false}
+        description: Prefer roads without tolls.
+      - name: distance_km
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 10000}
+        description: Typed distance, when there is no route.
+      - name: toll
+        in: query
+        schema: {type: integer, minimum: 0, maximum: 10000000}
+        description: Known toll in centavos for a typed distance.
+      - name: axles
+        in: query
+        required: true
+        schema: {type: integer, minimum: 2, maximum: 9}
+        description: Loaded axles of the vehicle.
+      - name: cargo
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/CargoKind'
+        description: Cargo kind of the ANTT table.
+      - name: combination
+        in: query
+        schema: {type: boolean, default: true}
+        description: '`false` when only the tractor unit is hired.'
+      - name: high_performance
+        in: query
+        schema: {type: boolean, default: false}
+        description: High-performance operation tables.
+      - name: empty_return
+        in: query
+        schema: {type: boolean, default: false}
+        description: Add the mandatory empty return.
+      - name: diesel_price_milli
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100000}
+        description: Diesel price in milli-BRL. Requires `diesel_km_l_tenths`.
+      - name: diesel_km_l_tenths
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 1000}
+        description: Consumption in tenths of km/l.
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Floor, tolls and their total
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreightResponse'
+              example:
+                act: Portaria SUROC 22/2026
+                effective_from: "2026-09-30"
+                source_url: https://anttlegis.antt.gov.br/
+                table: A
+                cargo: GENERAL
+                axles: 5
+                axles_used: 5
+                distance_m: 408000
+                displacement: 278599
+                loading: 65756
+                empty_return: 0
+                floor: 344355
+                toll: 0
+                toll_unknown: 0
+                toll_return: null
+                total: 344355
+                diesel: null
+                trip: null
+                generated_on: "2026-12-21"
+                attribution: '© colaboradores do OpenStreetMap (ODbL); tarifas federais e piso de frete: ANTT'
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/freight/floor:
+    get:
+      tags:
+      - Road costs
+      operationId: getCommercialFreightFloor
+      summary: Freight floor coefficients in force
+      description: >-
+        The four coefficient tables of the ANTT act in force. Requires `roads.read`. Costs 1 call.
+      parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Coefficient tables
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreightFloorResponse'
+              example:
+                format: abastevo.freight-floor-v1
+                act: Portaria SUROC 22/2026
+                act_date: "2026-09-28"
+                effective_from: "2026-09-30"
+                diesel_reference_milli: 7330
+                source_url: https://anttlegis.antt.gov.br/
+                tables:
+                - code: A
+                  combination: true
+                  high_performance: false
+                  rows:
+                  - cargo: GENERAL
+                    axles:
+                      "5": {ccd_e4: 68284, cc: 65756}
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/vehicles/consumption:
+    get:
+      tags:
+      - Road costs
+      operationId: listCommercialVehicleConsumption
+      summary: Official fuel economy by vehicle version
+      description: >-
+        Inmetro PBE Veicular values. Consumption is in tenths of km/l and energy in hundredths of MJ/km. Requires
+        `roads.read`. Costs 1 call.
+      parameters:
+      - name: brand
+        in: query
+        schema: {type: string, maxLength: 100}
+        description: Exact brand, ignoring case and accents.
+      - name: model
+        in: query
+        schema: {type: string, maxLength: 100}
+        description: Exact model, ignoring case and accents.
+      - name: q
+        in: query
+        schema: {type: string, maxLength: 100}
+        description: Words found in brand, model or version.
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Page of vehicle versions
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleConsumptionResponse'
+              example:
+                items:
+                - id: example-hatch-1-0
+                  category: Compacto
+                  brand: Exemplo
+                  model: Hatch
+                  version: 1.0 Flex
+                  engine: 1.0-12V
+                  transmission: M-5
+                  propulsion: COMBUSTION
+                  fuel: FLEX
+                  ethanol_city: 95
+                  ethanol_highway: 104
+                  gasoline_city: 134
+                  gasoline_highway: 146
+                  mj_km: 160
+                  range_km: null
+                next_cursor: ""
+                attribution: 'Fonte: Inmetro, PBE Veicular'
+                dataset_date: "2026-12-21"
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/energy/tariffs:
+    get:
+      tags:
+      - Road costs
+      operationId: listCommercialEnergyTariffs
+      summary: Residential energy tariffs by distributor
+      description: >-
+        ANEEL B1 residential tariff (TUSD plus TE) before taxes, with the flag surcharge of the month. Requires `roads.read`.
+        Costs 1 call.
+      parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Distributors and the flag of the month
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnergyTariffsResponse'
+              example:
+                format: abastevo.home-energy-v1
+                generated_on: "2026-12-21"
+                flag: {name: Verde, month: "2026-12", surcharge_e4: 0}
+                distributors:
+                - {id: example, name: Exemplo Energia, cnpj: "00000000000000", kwh_e4: 7500, valid_from: "2026-06-24", valid_to: "2027-06-23", act: REH 0/2026}
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/data/usage:
     get:
       tags:
@@ -1215,6 +1810,10 @@ components:
       description: 'Mandatory source attribution text (`Fonte: ANP`).'
       schema:
         type: string
+    CallCost:
+      description: Monthly calls this answer consumes when it is `200 OK`.
+      schema: {type: integer, enum: [0, 1, 5]}
+      example: 5
     RequestID:
       description: Opaque request trace identifier.
       schema:
@@ -1304,6 +1903,261 @@ components:
               trace_id: "00000000000000000000000000000006"
               details: []
   schemas:
+    CargoKind:
+      type: string
+      example: GENERAL
+      description: Cargo kind of the ANTT freight tables.
+      enum: [SOLID_BULK, LIQUID_BULK, REFRIGERATED, CONTAINER, GENERAL, NEO_BULK, DANGEROUS_SOLID_BULK, DANGEROUS_LIQUID_BULK,
+        DANGEROUS_REFRIGERATED, DANGEROUS_CONTAINER, DANGEROUS_GENERAL, PRESSURIZED_BULK]
+    Toll:
+      type: object
+      example: {id: osm-1797706004, name: São Miguel do Iguaçu, kind: PLAZA, lat: -25.42703, lon: -54.3641, car: 1840, price_status: OFFICIAL, by_distance: false}
+      description: One charging place. Prices are centavos; `null` was not published.
+      required: [id, name, kind, lat, lon, price_status, by_distance]
+      properties:
+        id: {type: string, example: "osm-1797706004"}
+        name: {type: string, example: "São Miguel do Iguaçu"}
+        kind: {type: string, enum: [PLAZA, FREE_FLOW], example: "PLAZA"}
+        operator: {type: [string, 'null'], example: "EPR Iguaçu"}
+        operator_id: {type: [string, 'null'], example: "epr-iguacu"}
+        road: {type: [string, 'null'], example: "BR-277"}
+        uf: {type: [string, 'null'], example: "PR"}
+        municipality: {type: [string, 'null'], example: "São Miguel do Iguaçu"}
+        lat: {type: number, example: -25.42703}
+        lon: {type: number, example: -54.3641}
+        points:
+          type: array
+          description: Charging points as latitude, longitude and travel bearing. Absent inside a trip.
+          items: {type: array, minItems: 3, maxItems: 3, items: {type: [number, 'null'], example: -25.4269}, example: [-25.4269, -54.3642, 59]}
+          example: [[-25.4269, -54.3642, 59]]
+        car: {type: [integer, 'null'], minimum: 0, example: 1840}
+        moto: {type: [integer, 'null'], minimum: 0, example: 0}
+        axle: {type: [integer, 'null'], minimum: 0, example: 1840}
+        car_weekend: {type: [integer, 'null'], minimum: 0, example: null}
+        moto_weekend: {type: [integer, 'null'], minimum: 0, example: null}
+        axle_weekend: {type: [integer, 'null'], minimum: 0, example: null}
+        price_source: {type: [string, 'null'], enum: [ANTT, ARTESP, OSM, null], example: "ANTT"}
+        price_date: {type: [string, 'null'], format: date, example: "2026-11-08"}
+        price_status: {type: string, enum: [OFFICIAL, COMMUNITY, UNCONFIRMED, UNKNOWN], example: "OFFICIAL"}
+        by_distance: {type: boolean, description: Charged by distance travelled and never added to a total., example: false}
+    TollListResponse:
+      type: object
+      description: One page of tolls with the source line.
+      required: [items, next_cursor, attribution, dataset_date, generated_at]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Toll'}, example: [{id: osm-1797706004, name: São Miguel do Iguaçu, kind: PLAZA, lat: -25.42703, lon: -54.3641, price_status: OFFICIAL, by_distance: false}]}
+        next_cursor: {type: string, example: ""}
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+        dataset_date: {type: string, format: date, example: "2026-12-21"}
+        generated_at: {type: string, format: date-time, example: "2026-12-21T12:00:00Z"}
+    TollResponse:
+      type: object
+      description: One toll with the source line.
+      required: [toll, attribution, dataset_date]
+      properties:
+        toll: {$ref: '#/components/schemas/Toll'}
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+        dataset_date: {type: string, format: date, example: "2026-12-21"}
+    Municipality:
+      type: object
+      description: Municipality by IBGE code.
+      required: [ibge, name, uf]
+      properties:
+        ibge: {type: string, example: "4106902"}
+        name: {type: string, example: "São Miguel do Iguaçu"}
+        uf: {type: string, example: "PR"}
+    Trip:
+      type: object
+      description: Fastest road between two municipality seats.
+      required: [from, to, distance_m, duration_s, roads, ufs, tolls, totals, generated_on, attribution]
+      properties:
+        from: {$ref: '#/components/schemas/Municipality'}
+        to: {$ref: '#/components/schemas/Municipality'}
+        distance_m: {type: integer, example: 408000}
+        duration_s: {type: integer, example: 17000}
+        roads: {type: array, items: {type: string}, example: [BR-116]}
+        ufs: {type: array, items: {type: string}, example: [PR, SP]}
+        tolls: {type: array, items: {$ref: '#/components/schemas/Toll'}}
+        totals:
+          type: object
+          description: Sums per base in centavos (`axle` is one commercial axle) and how many tolls each group has for a car.
+          required: [car, moto, axle, priced, unknown, unconfirmed, by_distance]
+          properties:
+            car: {type: integer, example: 1840}
+            moto: {type: integer, example: 0}
+            axle: {type: integer, example: 1840}
+            priced: {type: integer, example: 3}
+            unknown: {type: integer, example: 0}
+            unconfirmed: {type: integer, example: 0}
+            by_distance: {type: integer, example: 0}
+        generated_on: {type: string, format: date, example: "2026-12-21"}
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+    TripCostResponse:
+      type: object
+      description: Trip cost split into toll and energy, in centavos.
+      required: [vehicle, round_trip, weekend, distance_m, total, toll, energy, trip, return_trip, attribution, dataset_date]
+      properties:
+        vehicle: {type: string, example: "CAR"}
+        round_trip: {type: boolean, example: false}
+        weekend: {type: boolean, example: false}
+        distance_m: {type: integer, example: 408000}
+        total: {type: integer, description: Toll plus energy in centavos., example: 20706}
+        toll:
+          type: object
+          required: [amount, priced, unknown, unconfirmed, by_distance]
+          properties:
+            amount: {type: integer, example: 5520}
+            priced: {type: integer, example: 3}
+            unknown: {type: integer, example: 0}
+            unconfirmed: {type: integer, example: 0}
+            by_distance: {type: integer, example: 0}
+        energy:
+          type: [object, 'null']
+          properties:
+            volume_milli: {type: integer, description: Millilitres of fuel., example: 34000}
+            cost: {type: integer, example: 20706}
+            km_l_tenths: {type: integer, example: 120}
+            price_milli: {type: integer, example: 6090}
+        trip: {$ref: '#/components/schemas/Trip'}
+        return_trip:
+          example: {from: {ibge: "4106902", name: Curitiba, uf: PR}, to: {ibge: "3550308", name: São Paulo, uf: SP}, distance_m: 408000, duration_s: 17000, roads: [BR-116], ufs: [PR, SP], tolls: [], totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unconfirmed: 0, by_distance: 0}, generated_on: "2026-12-21", attribution: © colaboradores do OpenStreetMap (ODbL)}
+          oneOf:
+          - $ref: '#/components/schemas/Trip'
+          - type: 'null'
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+        dataset_date: {type: string, format: date, example: "2026-12-21"}
+    FreightResponse:
+      type: object
+      description: Freight floor with its parts, in centavos.
+      required: [act, effective_from, source_url, table, cargo, axles, axles_used, distance_m, displacement, loading, empty_return,
+        floor, toll, toll_unknown, toll_return, total, diesel, trip, generated_on, attribution]
+      properties:
+        act: {type: string, example: "Portaria SUROC 22/2026"}
+        effective_from: {type: string, format: date, example: "2026-09-30"}
+        source_url: {type: string, example: "https://anttlegis.antt.gov.br/"}
+        table: {type: string, enum: [A, B, C, D], example: "A"}
+        cargo: {$ref: '#/components/schemas/CargoKind'}
+        axles: {type: integer, example: 5}
+        axles_used: {type: integer, description: Column of the act used for this axle count., example: 5}
+        distance_m: {type: integer, example: 408000}
+        displacement: {type: integer, example: 278599}
+        loading: {type: integer, example: 65756}
+        empty_return: {type: integer, example: 0}
+        floor: {type: integer, example: 344355}
+        toll: {type: integer, example: 5520}
+        toll_unknown: {type: integer, description: Tolls on the route without a price for this vehicle., example: 0}
+        toll_return: {type: [integer, 'null'], description: 'Tolls of the empty return, not added to the total.', example: null}
+        total: {type: integer, description: Floor plus toll in centavos., example: 20706}
+        diesel:
+          type: [object, 'null']
+          description: Information only, never added to the floor.
+          properties:
+            liters_milli: {type: integer, example: 34000}
+            cost: {type: integer, example: 20706}
+            price_milli: {type: integer, example: 6090}
+            km_l_tenths: {type: integer, example: 120}
+        trip:
+          example: {from: {ibge: "4106902", name: Curitiba, uf: PR}, to: {ibge: "3550308", name: São Paulo, uf: SP}, distance_m: 408000, duration_s: 17000, roads: [BR-116], ufs: [PR, SP], tolls: [], totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unconfirmed: 0, by_distance: 0}, generated_on: "2026-12-21", attribution: © colaboradores do OpenStreetMap (ODbL)}
+          oneOf:
+          - $ref: '#/components/schemas/Trip'
+          - type: 'null'
+        generated_on: {type: string, format: date, example: "2026-12-21"}
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+    FreightFloorResponse:
+      type: object
+      description: The ANTT act in force as data.
+      required: [format, act, act_date, effective_from, diesel_reference_milli, source_url, tables]
+      properties:
+        format: {type: string, example: "abastevo.freight-floor-v1"}
+        act: {type: string, example: "Portaria SUROC 22/2026"}
+        act_date: {type: string, format: date, example: "2026-09-28"}
+        effective_from: {type: string, format: date, example: "2026-09-30"}
+        diesel_reference_milli: {type: integer, example: 7330}
+        source_url: {type: string, example: "https://anttlegis.antt.gov.br/"}
+        tables:
+          type: array
+          example: [{code: A, combination: true, high_performance: false, rows: [{cargo: GENERAL, axles: {"5": {ccd_e4: 68284, cc: 65756}}}]}]
+          items:
+            type: object
+            required: [code, combination, high_performance, rows]
+            properties:
+              code: {type: string, example: "A"}
+              combination: {type: boolean, example: true}
+              high_performance: {type: boolean, example: false}
+              rows:
+                type: array
+                items:
+                  type: object
+                  required: [cargo, axles]
+                  properties:
+                    cargo: {$ref: '#/components/schemas/CargoKind'}
+                    axles:
+                      type: object
+                      description: Coefficients by axle count.
+                      additionalProperties:
+                        type: object
+                        required: [ccd_e4, cc]
+                        properties:
+                          ccd_e4: {type: integer, description: Displacement in ten-thousandths of a real per km., example: 68284}
+                          cc: {type: integer, description: Loading and unloading in centavos., example: 65756}
+    VehicleConsumption:
+      type: object
+      description: Fuel economy of one version, as published by Inmetro.
+      required: [id, brand, model, version, propulsion, fuel]
+      properties:
+        id: {type: string, example: "osm-1797706004"}
+        category: {type: string, example: "Compacto"}
+        brand: {type: string, example: "Exemplo"}
+        model: {type: string, example: "Hatch"}
+        version: {type: string, example: "1.0 Flex"}
+        engine: {type: string, example: "1.0-12V"}
+        transmission: {type: string, example: "M-5"}
+        propulsion: {type: string, enum: [COMBUSTION, HYBRID, PLUGIN_HYBRID, ELECTRIC], example: "COMBUSTION"}
+        fuel: {type: string, enum: [FLEX, GASOLINE, ETHANOL, DIESEL, ELECTRIC], example: "FLEX"}
+        ethanol_city: {type: [integer, 'null'], minimum: 0, example: 95}
+        ethanol_highway: {type: [integer, 'null'], minimum: 0, example: 104}
+        gasoline_city: {type: [integer, 'null'], minimum: 0, example: 134}
+        gasoline_highway: {type: [integer, 'null'], minimum: 0, example: 146}
+        mj_km: {type: [integer, 'null'], minimum: 0, example: 160}
+        range_km: {type: [integer, 'null'], minimum: 0, example: null}
+    VehicleConsumptionResponse:
+      type: object
+      description: One page of vehicle versions.
+      required: [items, next_cursor, attribution, dataset_date, generated_at]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/VehicleConsumption'}, example: [{id: example-hatch-1-0, brand: Exemplo, model: Hatch, version: 1.0 Flex, propulsion: COMBUSTION, fuel: FLEX}]}
+        next_cursor: {type: string, example: ""}
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+        dataset_date: {type: string, format: date, example: "2026-12-21"}
+        generated_at: {type: string, format: date-time, example: "2026-12-21T12:00:00Z"}
+    EnergyTariffsResponse:
+      type: object
+      description: Residential tariffs before taxes.
+      required: [format, flag, distributors]
+      properties:
+        format: {type: string, example: "abastevo.freight-floor-v1"}
+        generated_on: {type: string, format: date, example: "2026-12-21"}
+        source_url: {type: string, example: "https://anttlegis.antt.gov.br/"}
+        flag:
+          type: object
+          properties:
+            name: {type: string, example: "São Miguel do Iguaçu"}
+            month: {type: string, example: "2026-12"}
+            surcharge_e4: {type: integer, description: Ten-thousandths of a real per kWh., example: 0}
+        distributors:
+          type: array
+          example: [{id: example, name: Exemplo Energia, kwh_e4: 7500}]
+          items:
+            type: object
+            required: [id, name, kwh_e4]
+            properties:
+              id: {type: string, example: "osm-1797706004"}
+              name: {type: string, example: "São Miguel do Iguaçu"}
+              cnpj: {type: string, example: "00000000000000"}
+              kwh_e4: {type: integer, description: Ten-thousandths of a real per kWh before taxes., example: 7500}
+              valid_from: {type: string, format: date, example: "2026-06-24"}
+              valid_to: {type: [string, 'null'], format: date, example: "2027-06-23"}
+              act: {type: [string, 'null'], example: "Portaria SUROC 22/2026"}
     FuelProduct:
       type: string
       enum:

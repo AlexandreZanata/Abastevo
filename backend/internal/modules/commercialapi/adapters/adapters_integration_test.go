@@ -195,17 +195,26 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			store.RecordBillableCall(ctx, entry, "stations", "2xx", true)
+			store.RecordCall(ctx, entry, "stations", "2xx", 1)
 		}()
 	}
 	wg.Wait()
-	store.RecordBillableCall(ctx, entry, "stations", "304", false)
+	store.RecordCall(ctx, entry, "stations", "304", 0)
 	usage, err := store.Usage(ctx, ws1.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if usage.CallsUsed != 40 {
 		t.Fatalf("expected exactly 40 billable calls (304 excluded), got %d", usage.CallsUsed)
+	}
+
+	// A calculation costs five calls and a roads key is accepted (000340).
+	store.RecordCall(ctx, entry, "trips", "2xx", domain.CostCalculation)
+	if usage, err = store.Usage(ctx, ws1.ID); err != nil || usage.CallsUsed != 45 {
+		t.Fatalf("expected 45 calls after one calculation, got %d (%v)", usage.CallsUsed, err)
+	}
+	if _, _, err := store.IssueKey(ctx, ws1.ID, "Roads", []string{domain.ScopeRoads}, nil, now.Add(72*time.Hour)); err != nil {
+		t.Fatalf("roads scope must be storable: %v", err)
 	}
 
 	// Pilot grant unlocks Business CIDR allowlist.
@@ -365,7 +374,7 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 	}
 	// OpsHealth & Alert evaluation smoke check.
 	health, err := OpsHealth(ctx, pool)
-	if err != nil || health.WorkspacesActive != 2 || health.MonthlyCalls != 40 {
+	if err != nil || health.WorkspacesActive != 2 || health.MonthlyCalls != 45 {
 		t.Fatalf("unexpected ops health: %+v err=%v", health, err)
 	}
 	alerts, err := EvaluateAlerts(ctx, pool, now)

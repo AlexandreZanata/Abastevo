@@ -92,6 +92,7 @@ const (
 	keyQualityEnforcementImportsEnabled   = "ANPFUEL_QUALITY_ENFORCEMENT_IMPORTS_ENABLED"
 	keyChargingImportsEnabled             = "ANPFUEL_CHARGING_IMPORTS_ENABLED"
 	keyChargingReadsEnabled               = "ANPFUEL_CHARGING_READS_ENABLED"
+	keyRoadCostsEnabled                   = "ANPFUEL_ROAD_COSTS_ENABLED"
 	keyQualityEnforcementDiscoveryEnabled = "ANPFUEL_QUALITY_ENFORCEMENT_DISCOVERY_ENABLED"
 	keyQualitySanctionsDiscoveryEnabled   = "ANPFUEL_QUALITY_SANCTIONS_DISCOVERY_ENABLED"
 	keyQualityDiscoveryEnabled            = "ANPFUEL_QUALITY_DISCOVERY_ENABLED"
@@ -160,9 +161,12 @@ type Config struct {
 	QualityImportsEnabled bool
 	// Bounded source schedules are independent and default off. Handlers
 	// still require the native imports switch; a schedule alone only queues.
-	QualityEnforcementImportsEnabled   bool
-	ChargingImportsEnabled             bool
-	ChargingReadsEnabled               bool
+	QualityEnforcementImportsEnabled bool
+	ChargingImportsEnabled           bool
+	ChargingReadsEnabled             bool
+	// RoadCostsEnabled serves the reviewed toll, freight and vehicle data
+	// (public and paid). Off answers 404 / 503 and calls no source.
+	RoadCostsEnabled                   bool
 	QualityEnforcementDiscoveryEnabled bool
 	QualitySanctionsDiscoveryEnabled   bool
 	QualityDiscoveryEnabled            bool
@@ -446,6 +450,14 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 			return Config{}, fmt.Errorf("ANPFUEL_CHARGING_READS_ENABLED must be boolean")
 		}
 		cfg.ChargingReadsEnabled = enabled
+	}
+	cfg.RoadCostsEnabled = true
+	if raw, present := getenv(keyRoadCostsEnabled); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("ANPFUEL_ROAD_COSTS_ENABLED must be boolean")
+		}
+		cfg.RoadCostsEnabled = enabled
 	}
 
 	if raw, present := getenv(keyDriverEnabled); present {
