@@ -227,6 +227,7 @@ class FakeElement {
   setAttribute(name, value) { this.attributes[name] = String(value); }
   querySelector(selector) { return this.selectors[selector] || null; }
   addEventListener(type, handler) { (this.handlers[type] ||= []).push(handler); }
+  focus() {}
   dispatch(type, event = {}) {
     for (const handler of this.handlers[type] || []) handler({ preventDefault() {}, ...event });
   }
@@ -359,7 +360,7 @@ test('consultar applies the landing hand-off as a state scope', async () => {
   assert.equal(page.el['[data-finder-input]'].value, 'alfa');
   assert.match(page.el['[data-finder-scope]'].children[0].textContent, /Estado: São Paulo \(SP\)/);
   assert.equal(page.el['[data-finder-results]'].children.length, 1);
-  assert.match(page.el['[data-finder-results]'].children[0].children[1].textContent, /São Paulo\/SP/);
+  assert.match(page.el['[data-finder-results]'].children[0].children[1].textContent, /São Paulo, SP/);
 });
 
 test('prices explorer ranks one fuel and links each price to its station', async () => {
@@ -579,7 +580,8 @@ test('localized station finder retains the signed search shard and links its lan
   assert.equal(page.el['[data-finder-status]'].textContent, '1 station found in São Paulo (SP).');
   const first = page.el['[data-finder-results]'].children[0];
   assert.equal(first.children[0].href, '/en/stations/' + result.i + '/');
-  assert.match(first.children.at(-1).textContent, /1 fuel with a price/);
+  // Without a price file the row still says how much the station has.
+  assert.match(first.children[1].textContent, /1 fuel with a price/);
 });
 
 test('localized enforcement filters and results preserve published IDs and source status', async () => {
@@ -611,4 +613,131 @@ test('localized enforcement filters and results preserve published IDs and sourc
   assert.match(page.el['[data-fiscal-status]'].textContent, /^0 registros encontrados en São Paulo.*vínculos verificados/);
   assert.match(page.el['[data-fiscal-results]'].children[0].textContent, /No se encontraron registros/);
   assert.deepEqual(urls, ['/dados/busca/rel/indice.json', '/dados/busca/rel/fiscalizacao.json']);
+});
+
+test('consultar shows each price with its collection day, by price, five at a time', async () => {
+  const { setupPortalSearch } = await searchModule();
+  const page = fakePage('[data-portal-finder]', {
+    ...FINDER, '[data-finder-status]': 'p', '[data-finder-results]': 'ul', '[data-finder-head]': 'div',
+    '[data-finder-title]': 'span', '[data-finder-count]': 'span', '[data-finder-fuel]': 'select',
+    '[data-finder-order]': 'select', '[data-finder-all]': 'button', '[data-finder-clear]': 'button',
+  });
+  page.el['[data-finder-fuel]'].value = 'GASOLINE_REGULAR';
+  page.el['[data-finder-order]'].value = 'asc';
+  const id = (n) => `00000000-0000-4000-8000-00000000000${n}`;
+  const stations = [1, 2, 3, 4, 5, 6, 7].map((n) => station({ i: id(n), n: `Posto ${n}`, s: `posto ${n}` }));
+  // Station 7 has no price for this fuel.
+  const rows = [6290, 6190, 6390, 5990, 6490, 6249].map((v, i) => ({ i: id(i + 1), n: `Posto ${i + 1}`, v, d: '2026-12-14' }));
+  setupPortalSearch({ document: page.doc, search: '?uf=SP&q=posto', fetch: jsonFetch({
+    '/dados/busca/rel/SP.json': shard(stations),
+    '/dados/busca/rel/precos/GASOLINE_REGULAR.json': { schema: 'abastevo-search-prices-v1', release: 'rel', fuel: 'GASOLINE_REGULAR', label: 'Gasolina comum', unit: 'L', count: 6, rows },
+  }, []) });
+  await wait();
+  const list = () => page.el['[data-finder-results]'].children;
+  const names = () => list().map((row) => row.children[0].textContent);
+  assert.deepEqual(names(), ['Posto 4', 'Posto 2', 'Posto 6', 'Posto 1', 'Posto 3']);
+  assert.equal(list()[0].children[1].textContent, 'São Paulo, SP · Coleta em 14 dez. 2026');
+  assert.equal(list()[0].children[2].textContent, 'R$ 5,99');
+  assert.equal(list()[0].children[2].children[0].textContent, '/L');
+  assert.equal(list()[2].children[2].textContent, 'R$ 6,249');
+  assert.equal(page.el['[data-finder-title]'].textContent, 'Postos em São Paulo (SP)');
+  assert.equal(page.el['[data-finder-count]'].textContent, '6 na amostra');
+  assert.equal(page.el['[data-finder-all]'].textContent, 'Ver os 7 postos');
+  page.el['[data-finder-all]'].dispatch('click');
+  assert.equal(list().length, 7);
+  assert.equal(names().at(-1), 'Posto 7');
+  assert.equal(list().at(-1).children[2].textContent, 'sem preço nesta pesquisa');
+  assert.equal(page.el['[data-finder-all]'].hidden, true);
+  page.el['[data-finder-order]'].value = 'desc';
+  page.el['[data-finder-order]'].dispatch('change');
+  assert.equal(names()[0], 'Posto 5');
+  assert.equal(page.el['[data-finder-clear]'].hidden, false);
+  page.el['[data-finder-clear]'].dispatch('click');
+  assert.equal(list().length, 0);
+  assert.equal(page.el['[data-finder-head]'].hidden, true);
+  assert.equal(page.el['[data-finder-input]'].value, '');
+});
+
+test('forum search ignores case and accents and needs every word', async () => {
+  const { matchForum } = await searchModule();
+  const entries = [
+    { title: 'Como calibrar os pneus', href: '/forum/a/', meta: '', text: 'como calibrar os pneus veiculos e tecnologia' },
+    { title: 'Radar móvel', href: '/forum/b/', meta: '', text: 'radar movel regras de transito' },
+  ];
+  assert.deepEqual(matchForum(entries, 'MÓVEL radar').map((e) => e.href), ['/forum/b/']);
+  assert.deepEqual(matchForum(entries, 'veículos').map((e) => e.href), ['/forum/a/']);
+  assert.deepEqual(matchForum(entries, 'pneus trânsito'), []);
+});
+
+test('shelf prices keep the third decimal only when the source has it', async () => {
+  const { formatShelfPrice } = await searchModule();
+  assert.equal(formatShelfPrice(6250), 'R$ 6,25');
+  assert.equal(formatShelfPrice(6349), 'R$ 6,349');
+  assert.equal(formatShelfPrice(130000), 'R$ 130,00');
+});
+
+function shareButton(dataset) {
+  const listeners = {};
+  const button = { hidden: true, dataset, addEventListener: (type, fn) => { listeners[type] = fn; } };
+  const status = { textContent: '' };
+  const document = {
+    defaultView: { location: { origin: 'https://preview.example', pathname: '/forum/a/b/' } },
+    querySelector: (selector) => (selector === '[data-post-share]' ? button : selector === '[data-post-share-status]' ? status : null),
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+  };
+  return { document, button, status, click: () => listeners.click() };
+}
+
+const shared = { url: 'https://abastevo.com.br/forum/x/y-1234abcd/', title: 'Título', text: 'Resumo', copied: 'Link copiado.', failed: 'Falhou.' };
+
+test('the share button stays hidden when the browser can neither share nor copy', async () => {
+  const { setupPortalChrome } = await searchModule();
+  const page = shareButton({ ...shared });
+  setupPortalChrome({ document: page.document, share: {} });
+  assert.equal(page.button.hidden, true);
+});
+
+test('sharing uses the native sheet with the public address and stays quiet', async () => {
+  const { setupPortalChrome } = await searchModule();
+  const page = shareButton({ ...shared });
+  const calls = [];
+  setupPortalChrome({ document: page.document, share: {
+    share: async (data) => { calls.push(data); },
+    clipboard: { writeText: async () => { throw new Error('must not copy'); } },
+  } });
+  assert.equal(page.button.hidden, false);
+  await page.click();
+  assert.deepEqual(calls, [{ title: 'Título', text: 'Resumo', url: shared.url }]);
+  assert.equal(page.status.textContent, '');
+});
+
+test('a cancelled share copies nothing; a failed one falls back to copying', async () => {
+  const { setupPortalChrome } = await searchModule();
+  for (const [name, expected, copies] of [['AbortError', '', 0], ['NotAllowedError', shared.copied, 1]]) {
+    const page = shareButton({ ...shared });
+    const copied = [];
+    setupPortalChrome({ document: page.document, share: {
+      share: async () => { throw Object.assign(new Error('x'), { name }); },
+      clipboard: { writeText: async (value) => { copied.push(value); } },
+    } });
+    await page.click();
+    assert.equal(copied.length, copies, name);
+    assert.equal(page.status.textContent, expected, name);
+  }
+});
+
+test('copying says so only after it works, and falls back to the page address', async () => {
+  const { setupPortalChrome } = await searchModule();
+  const refused = shareButton({ ...shared });
+  setupPortalChrome({ document: refused.document, share: { clipboard: { writeText: async () => { throw new Error('denied'); } } } });
+  await refused.click();
+  assert.equal(refused.status.textContent, shared.failed);
+
+  const preview = shareButton({ ...shared, url: '', text: '' });
+  const copied = [];
+  setupPortalChrome({ document: preview.document, share: { clipboard: { writeText: async (value) => { copied.push(value); } } } });
+  await preview.click();
+  assert.deepEqual(copied, ['https://preview.example/forum/a/b/']);
+  assert.equal(preview.status.textContent, shared.copied);
 });

@@ -484,7 +484,7 @@ func (g *generator) generateOfficial(official *officialDataset, stations map[str
 
 func fiscalizacaoTitle(page int) string {
 	if page <= 1 {
-		return "Fiscalização — multas aplicadas"
+		return "Fiscalização da ANP"
 	}
 	return fmt.Sprintf("Fiscalização — multas aplicadas (página %d)", page)
 }

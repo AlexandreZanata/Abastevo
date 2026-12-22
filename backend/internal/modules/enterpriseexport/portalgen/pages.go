@@ -36,6 +36,7 @@ func (g *generator) newBase(spec pageSpec) pageBase {
 	}
 	base := pageBase{
 		Title: spec.Title, HeadTitle: head, Description: spec.Description, ActiveNav: spec.Active,
+		Hub:       hubFor(spec.Route, spec.Facts.Family),
 		Indexable: g.indexable && decision, IndexFacts: spec.Facts, Language: defaultPortalLocale, Robots: robotsValue(g.indexable, decision),
 		OfficialOnly: g.opts.OfficialOnly, HasLanding: g.opts.LandingURL != "", Landing: g.landingPrefix,
 		Period: g.period, PublishedAt: g.published, InputHash: g.inputHash,
@@ -110,7 +111,7 @@ func (g *generator) generateConsultar(summaries []analytics.Summary, states map[
 			Description: description, Active: "consultar", Crumbs: []crumb{{Label: "Consultar", Current: true}}, LastMod: g.dataDate,
 		}),
 		States: stateLinks(summaries, states), National: g.summaryRows(summaries, analytics.LevelNational, "BR", false),
-		SearchStates: searchStates, SearchRelease: release,
+		SearchStates: searchStates, SearchRelease: release, SearchFuels: g.searchFuels,
 	}
 	data.Modules = []linkModule{g.hubModule("/consultar/")}
 	var err error
@@ -656,11 +657,14 @@ func (g *generator) generateCuriosidades(cards []insightCard) error {
 	data := curiosidadesPage{
 		pageBase: g.newBase(pageSpec{
 			Route: "/curiosidades/", Facts: indexFacts{Family: familyHub},
-			Title: "Perguntas aprovadas sobre os dados", HeadTitle: "Perguntas aprovadas sobre os preços de combustíveis | abastevo",
+			Title: "Curiosidades da pesquisa", HeadTitle: "Perguntas aprovadas sobre os preços de combustíveis | abastevo",
 			Description: composeDescription("Respostas aprovadas sobre a pesquisa ANP "+g.periodPhrase()+": amostra, variação e cobertura dos preços.", "Cada resposta mostra a fórmula e a fonte."),
 			Active:      "curiosidades", Crumbs: []crumb{{Label: "Curiosidades", Current: true}}, LastMod: g.dataDate,
 		}),
 		Cards: cards, DownloadsHref: "/dados/",
+	}
+	if len(cards) > 0 {
+		data.Featured, data.Others = &cards[0], cards[1:]
 	}
 	data.Modules = []linkModule{g.hubModule("/curiosidades/")}
 	return g.writeRoute("curiosidades", data)
@@ -684,15 +688,22 @@ func (g *generator) generateDownloads(files []downloadFile, manifest downloadFil
 	return g.writeRoute("dados", data)
 }
 
-func (g *generator) generateStatic() error {
-	metodologia := g.newBase(pageSpec{
-		Route: "/metodologia/", Facts: indexFacts{Family: familyHub},
-		Title: "Metodologia e fontes", HeadTitle: "Metodologia e fontes dos preços de combustíveis | abastevo",
-		Description: composeDescription("Como o abastevo trata fontes, datas, amostra, rankings, correções e privacidade nos preços da pesquisa ANP e na fiscalização."),
-		Active:      "metodologia", Crumbs: []crumb{{Label: "Metodologia", Current: true}},
-	})
-	metodologia.Modules = []linkModule{g.hubModule("/metodologia/")}
-	if err := g.writeRoute("metodologia", metodologia); err != nil {
+func (g *generator) generateStatic(official *officialDataset) error {
+	data := metodologiaPage{
+		pageBase: g.newBase(pageSpec{
+			Route: "/metodologia/", Facts: indexFacts{Family: familyHub},
+			Title: "Metodologia e fontes", HeadTitle: "Metodologia e fontes dos preços de combustíveis | abastevo",
+			Description: composeDescription("Como o abastevo trata fontes, datas, amostra, rankings, correções e privacidade nos preços da pesquisa ANP e na fiscalização."),
+			Active:      "metodologia", Crumbs: []crumb{{Label: "Metodologia", Current: true}},
+		}),
+		Index: methodologyIndex("Nesta página", [6]string{"Fontes dos dados", "Datas da pesquisa", "Amostra e rankings", "Médias e comparações", "Fiscalização", "Correções"}),
+	}
+	if official != nil {
+		pin := official.Manifest.pin()
+		data.Fiscal = &pin
+	}
+	data.Modules = []linkModule{g.hubModule("/metodologia/")}
+	if err := g.writeRoute("metodologia", data); err != nil {
 		return err
 	}
 	notFound := g.newBase(pageSpec{

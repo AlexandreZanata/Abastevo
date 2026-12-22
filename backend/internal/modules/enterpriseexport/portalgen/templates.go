@@ -38,7 +38,7 @@ const templates = `
   <meta property="article:modified_time" content="{{.ArticleModified}}">
   {{end}}{{end}}{{if .JSONLD}}<script type="application/ld+json">{{.JSONLD}}</script>{{end}}  {{if .CSSURL}}<link rel="stylesheet" href="{{.CSSURL}}">{{end}}
 </head>
-<body>
+<body{{with .Hub}} class="hub hub-{{.}}"{{end}}>
   <a class="skip" href="#conteudo">Pular para o conteúdo</a>
   <header class="topbar">
     <div class="wrap topbar-inner">
@@ -264,60 +264,6 @@ const templates = `
   </table>
 </div>{{else}}<div class="notice"><strong>Sem postos nesta amostra.</strong></div>{{end}}{{end}}
 
-{{define "consultar"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  <h1>Consultar preços de combustíveis</h1>
-  <p class="lead">Preços encontrados na pesquisa da ANP, com período, fonte e amostra. Não é preço ao vivo.</p>
-  <form class="finder-form" data-portal-finder data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" action="/consultar/" method="get" role="search">
-    <label for="portal-q">Buscar posto, CNPJ, cidade ou estado</label>
-    <div class="finder">
-      <input id="portal-q" name="q" data-finder-input type="search" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="portal-suggestions" placeholder="Ex.: Shell, 04.218.406/0001-04, Sorriso ou Mato Grosso">
-      <button class="button" type="submit">Buscar</button>
-      <ul id="portal-suggestions" class="suggestions" role="listbox" aria-label="Sugestões" data-finder-suggestions hidden></ul>
-    </div>
-    <div class="scope-chip" data-finder-scope hidden></div>
-    <p class="muted" data-finder-status role="status" aria-live="polite">Digite o nome do posto, parte do CNPJ, uma cidade ou um estado. A busca cobre todo o Brasil.</p>
-    <ul class="station-list" data-finder-results aria-label="Resultados da busca"></ul>
-  </form>
-  <noscript><p class="muted">A busca interativa requer JavaScript. Use a navegação por estado abaixo.</p></noscript>
-  <h2>Estados com resumo</h2>
-  {{if .States}}<div class="grid cards">{{range .States}}<article class="card"><h3><a href="{{.Href}}">{{.Name}} ({{.Code}})</a></h3><p>{{.Stations}} {{plural .Stations "posto" "postos"}} na amostra · {{.Fuels}} combustíveis/unidades</p></article>{{end}}</div>{{else}}<div class="notice"><strong>Sem preços nesta publicação.</strong><p>A pesquisa mais recente não tem observações publicadas.</p></div>{{end}}
-  <h2>Resumo nacional</h2>
-  {{template "summary" .National}}
-  {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}.</p></div>
-</main>
-{{template "foot" .}}{{end}}
-
-{{define "precos"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  <h1>Preços de combustíveis na pesquisa da ANP</h1>
-  <p class="lead">Resumo derivado dos preços de posto da pesquisa mais recente. Não é uma estatística oficial da ANP nem um preço ao vivo.</p>
-  <div class="notice"><strong>Leia a amostra antes do número.</strong><p>Mínimo, máximo e dispersão vêm dos postos com observação no período. A amostra não cobre todos os postos e um valor histórico não é uma oferta atual.</p></div>
-  {{if .SearchFuels}}<section class="explorer" data-portal-prices data-prices-state="loading" data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" aria-labelledby="explorar-precos">
-    <h2 id="explorar-precos">Explorar preços por combustível</h2>
-    <div class="form-row">
-      <div><label for="prices-fuel">Combustível</label><select id="prices-fuel" data-prices-fuel>{{range .SearchFuels}}<option value="{{.Code}}">{{.Label}} ({{.Count}} postos)</option>{{end}}</select></div>
-      <div><label for="prices-order">Ordem</label><select id="prices-order" data-prices-order><option value="asc">Menor preço primeiro</option><option value="desc">Maior preço primeiro</option></select></div>
-      <div class="finder"><label for="prices-q">Posto, CNPJ, cidade ou estado</label><input id="prices-q" data-finder-input type="search" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="prices-suggestions" placeholder="Ex.: Sorriso, Paraná ou Ipiranga"><ul id="prices-suggestions" class="suggestions" role="listbox" aria-label="Sugestões" data-finder-suggestions hidden></ul></div>
-    </div>
-    <div class="scope-chip" data-finder-scope hidden></div>
-    <p class="muted" data-prices-status role="status" aria-live="polite">A busca interativa requer JavaScript; os resumos abaixo funcionam sem ela.</p>
-    <div class="table-wrap" data-prices-results role="region" aria-labelledby="prices-caption"><table data-prices-table hidden><caption id="prices-caption">Preço de cada posto na pesquisa ANP mais recente; não é preço ao vivo</caption><thead><tr><th scope="col">Posto</th><th scope="col">Cidade/UF</th><th scope="col" class="num">Preço</th><th scope="col">Coleta</th></tr></thead><tbody data-prices-body></tbody></table></div>
-  </section>{{end}}
-  <h2>Brasil</h2>
-  {{template "summary" .National}}
-  {{if .FuelHubs}}<h2>Preço por combustível</h2>
-  <ul class="station-list">{{range .FuelHubs}}<li><a href="{{.Href}}">Preço {{if eq .Code "GASOLINE_REGULAR" "GASOLINE_ADDITIVED" "GASOLINE_PREMIUM_GRADE"}}da{{else}}do{{end}} {{.Label}} por estado</a> — {{brl .Min}} a {{brl .Max}} por {{unitShort .Unit}} na amostra nacional</li>{{end}}{{if .ParityHref}}<li><a href="{{.ParityHref}}">Etanol ou gasolina por estado e cidade</a> — relação entre as médias da amostra</li>{{end}}{{if .BulletinHref}}<li><a href="{{.BulletinHref}}">Boletim da gasolina por estado</a> — cidade com a menor e com a maior média em cada estado</li>{{end}}</ul>{{end}}
-  <h2>Menores preços encontrados na amostra</h2>
-  {{if .Rankings}}{{range .Rankings}}{{template "ranking" .}}{{end}}{{else}}<div class="notice"><strong>Sem ranking nacional.</strong><p>Não há postos suficientes para este recorte.</p></div>{{end}}
-  <h2>Estados</h2>
-  {{if .States}}<div class="grid cards">{{range .States}}<article class="card"><h3><a href="{{.Href}}">{{.Name}} ({{.Code}})</a></h3><p>{{.Stations}} {{plural .Stations "posto" "postos"}} na amostra · {{.Fuels}} combustíveis/unidades</p></article>{{end}}</div>{{else}}<div class="notice"><strong>Sem resumo estadual.</strong></div>{{end}}
-  {{template "modules" .}}
-  <div class="source"><p>{{template "anpPriceSource"}}{{if .Period}}, pesquisa de {{.Period}}{{end}}.</p></div>
-</main>
-{{template "foot" .}}{{end}}
-
 {{define "state"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">
   <h1>Preços em {{.Name}} ({{.UF}})</h1>
@@ -473,19 +419,6 @@ const templates = `
 </main>
 {{template "foot" .}}{{end}}
 
-{{define "curiosidades"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  <h1>Perguntas aprovadas sobre os dados</h1>
-  <p class="lead">Respostas determinísticas sobre a amostra, os preços e a cobertura da pesquisa mais recente. Não são previsões nem conclusões geradas automaticamente.</p>
-  <div class="grid qa-grid">
-    {{range .Cards}}<article class="card qa-card"><h2>{{.Question}}</h2><p class="qa-answer">{{.Answer}}</p>{{if .Caveat}}<p class="qa-caveat">{{.Caveat}}</p>{{end}}<p class="qa-meta">{{.Formula}} <a href="{{.SourceHref}}">Método e fonte</a></p></article>{{end}}
-  </div>
-  <div class="notice"><strong>Impressão e dados abertos</strong><p>Esta página foi preparada para impressão; a navegação e os formulários não aparecem no papel. Os mesmos recortes estão disponíveis em CSV no <a href="{{.DownloadsHref}}">diretório de downloads</a>.</p></div>
-  {{template "modules" .}}
-  <div class="links"><a href="/dados/">Baixar dados públicos</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
-</main>
-{{template "foot" .}}{{end}}
-
 {{define "dados"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">
   <h1>Baixar dados públicos</h1>
@@ -502,147 +435,6 @@ const templates = `
   <div class="source"><p>{{template "anpPriceSource"}}. Cálculo e exibição: Abastevo. Não afiliado à ANP. Código sob licença de atribuição visível Abastevo.</p></div>
   {{template "modules" .}}
   <div class="links"><a href="/curiosidades/">Perguntas aprovadas</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
-</main>
-{{template "foot" .}}{{end}}
-
-{{define "metodologia"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  <h1>Metodologia e fontes</h1>
-  <p class="lead">Como os preços, resumos e lacunas são construídos — e o que este portal não afirma.</p>
-  <div class="doc">
-  <section class="doc-section">
-    <h2>Fontes</h2>
-    <div class="doc-body">
-      <ul>
-        <li><strong>Cadastro de postos:</strong> dados cadastrais de revendedores da ANP, reutilizados pelo Directory. UUID canônico e CNPJ completo são preservados; um CNPJ inválido não é inventado.</li>
-        <li><strong>Preços:</strong> Levantamento de Preços de Combustíveis da ANP, arquivo de posto por semana. Período e data de coleta vêm da fonte.</li>
-        <li><strong>Fiscalização e multas:</strong> fatos oficiais separados, ainda não admitidos. Não há score de risco.</li>
-      </ul>
-    </div>
-  </section>
-  <section class="doc-section">
-    <h2>Datas e relógios</h2>
-    <div class="doc-body">
-      <ul>
-        <li><strong>Coleta:</strong> data em que a ANP coletou o preço.</li>
-        <li><strong>Pesquisa:</strong> semana de referência (início e fim).</li>
-        <li><strong>Publicação Abastevo:</strong> quando o arquivo estático foi gerado.</li>
-        <li><strong>Última verificação da fonte:</strong> separada da publicação; uma geração nova não rejuvenece a fonte.</li>
-      </ul>
-      <p>Um preço é sempre “encontrado na pesquisa de [período]”. Não é preço ao vivo e não garante disponibilidade atual.</p>
-    </div>
-  </section>
-  <section class="doc-section">
-    <h2>Amostra e rankings</h2>
-    <div class="doc-body">
-      <ul>
-        <li>A pesquisa é amostral; não cobre todos os postos nem todos os dias.</li>
-        <li>Rankings são “menores preços encontrados nesta amostra e período”, com contagem de postos, empates e exclusões.</li>
-        <li>Um município só recebe ranking com pelo menos 5 postos com observação; abaixo disso, mostramos amostra insuficiente.</li>
-        <li>Semana ausente é lacuna, nunca preço zero. Um mínimo histórico não é uma oferta atual.</li>
-      </ul>
-    </div>
-  </section>
-  <section class="doc-section" id="media-da-amostra">
-    <h2>Média da amostra e comparação entre pesquisas</h2>
-    <div class="doc-body">
-      <p>A média da amostra é a média simples do preço mais recente de cada posto da amostra, em cada combustível e recorte. Só aparece quando a amostra tem pelo menos 5 postos. É um cálculo do abastevo a partir dos dados da ANP, e não uma estatística oficial da agência. A variação entre duas pesquisas só é calculada quando os postos da amostra são os mesmos; quando a amostra muda, mostramos os números das duas pesquisas lado a lado, sem variação.</p>
-    </div>
-  </section>
-  <section class="doc-section">
-    <h2>Dados oficiais e cálculos Abastevo</h2>
-    <div class="doc-body">
-      <p>“Fonte: ANP” identifica o fato oficial. “Cálculo Abastevo” identifica mínimo, máximo, dispersão, médias e rankings derivados. Um resumo derivado não é uma estatística oficial da ANP e não é calculado pela média das médias municipais.</p>
-    </div>
-  </section>
-  <section class="doc-section">
-    <h2>Correções e retiradas</h2>
-    <div class="doc-body">
-      <p>Uma correção da fonte gera uma nova revisão; páginas, resumos e índices são reconstruídos a partir dela. Registros retirados não voltam por rollback. O portal não promete apagar cópias já baixadas por terceiros.</p>
-    </div>
-  </section>
-  <section class="doc-section">
-    <h2>Privacidade e independência</h2>
-    <div class="doc-body">
-      <p>Nenhuma consulta chama a API do Abastevo, a API da ANP ou o banco. O navegador baixa apenas arquivos estáticos públicos. Não publicamos CPF, fotos de usuários, GPS de colaboradores, documentos internos ou dados de conta. Pagamento ou patrocínio não altera a ordem dos preços nem os fatos oficiais.</p>
-    </div>
-  </section>
-  <section class="doc-section">
-    <h2>Bloqueios atuais</h2>
-    <div class="doc-body">
-      <ul>
-        <li>A publicação pública de preços reais depende de direitos compatíveis e de uma política registrada de precisão monetária para preços com mais de três casas decimais.</li>
-        <li>A fiscalização depende da aceitação do fluxo oficial e da associação segura ao posto; até lá, a página explica a ausência e não inventa registros.</li>
-      </ul>
-    </div>
-  </section>
-  </div>
-  <div class="source">
-    <p>{{template "anpPriceSource"}}. Cálculo e exibição: Abastevo. Não afiliado à ANP. Código sob licença de atribuição visível Abastevo.</p>
-    <p class="muted source-url">Snapshot: {{.InputHash}} · versão dos cálculos: abastevo-metrics-v1 · publicação: {{if .PublishedAt}}{{.PublishedAt}}{{else}}não publicada{{end}}</p>
-  </div>
-  {{template "modules" .}}
-</main>
-{{template "foot" .}}{{end}}
-
-{{define "fiscalizacao"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  {{if .HasData}}
-  <h1>{{.Title}}</h1>
-  <p class="lead">Multas aplicadas, event-level, da edição {{.Manifest.Edition}} ({{.Manifest.SourcePeriod}}). Não é score de risco, não prova adulteração e não declara culpa ou definitividade.</p>
-  <div class="grid summary-grid">
-    <section class="card"><h2>Total</h2><p class="price">{{.Total}}</p><p class="muted">registros oficiais nesta edição</p></section>
-    <section class="card"><h2>Vinculados</h2><p class="price">{{.Linked}}</p><p class="muted">com posto atual na data da decisão</p></section>
-    <section class="card"><h2>Sem vínculo</h2><p class="price">{{.Unmatched}}</p><p class="muted">unmatched, wrong branch ou succession review; nenhum posto exibido</p></section>
-    <section class="card"><h2>Ambíguos</h2><p class="price">{{.Ambiguous}}</p><p class="muted">mais de um posto possível; nenhum posto exibido</p></section>
-  </div>
-  <div class="notice"><strong>Como ler um registro oficial</strong><p>O status é o texto da fonte. Uma multa ou ação não prova adulteração, interdição atual ou culpa definitiva. Ausência de registro não é certidão negativa. A data de vencimento não é a data da ocorrência nem prova de propriedade. O vínculo é a decisão de empresa atual na data indicada, não um histórico de propriedade.</p></div>
-  <div class="source"><p>{{template "anpFinesSource"}}. Edição {{.Manifest.Edition}} · período {{.Manifest.SourcePeriod}} · clock {{.Manifest.SourceClockValue}} ({{.Manifest.SourceClockPrecision}}).</p><details><summary>Detalhes da publicação</summary><p class="muted source-url">Revisão {{.Manifest.RevisionID}} · lease {{.Manifest.LeaseID}} · checksum {{.Manifest.SourceChecksum}} · política {{.Manifest.AssociationPolicy}}/{{.Manifest.AssociationScope}} · decisão {{.Manifest.AssociationDecisionDay}}.</p></details></div>
-  {{if and .SearchRelease (eq .Page 1)}}<section class="explorer" data-portal-fiscal data-shard-base="/dados/busca/" data-release="{{.SearchRelease}}" aria-labelledby="buscar-registros">
-    <h2 id="buscar-registros">Multas na sua cidade</h2>
-    <p class="muted">Selecione seu estado e sua cidade para consultar os registros desta edição. Você também pode buscar pelo nome fantasia, razão social ou CNPJ.</p>
-    <div class="fiscal-filters">
-      <div><label for="fiscal-state">Estado</label><select id="fiscal-state" data-fiscal-state disabled><option value="">Carregando estados…</option></select></div>
-      <div><label for="fiscal-city">Cidade</label><select id="fiscal-city" data-fiscal-city disabled><option value="">Selecione um estado primeiro</option></select></div>
-      <button class="button button-secondary" type="button" data-fiscal-clear>Limpar filtros</button>
-    </div>
-    <div class="finder"><label for="fiscal-q">Posto, CNPJ, cidade ou estado</label><input id="fiscal-q" data-finder-input type="search" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fiscal-suggestions" placeholder="Ex.: 04.218.406/0001-04, Cuiabá ou Bahia"><ul id="fiscal-suggestions" class="suggestions" role="listbox" aria-label="Sugestões" data-finder-suggestions hidden></ul></div>
-    <div class="scope-chip" data-finder-scope hidden></div>
-    <p class="muted" data-fiscal-status role="status" aria-live="polite">A busca interativa requer JavaScript; a lista paginada abaixo funciona sem ela.</p>
-    <ul class="station-list" data-fiscal-results aria-label="Registros encontrados"></ul>
-    <button class="button" type="button" data-fiscal-more hidden>Mostrar mais registros</button>
-  </section>{{end}}
-  <section data-fiscal-directory>
-  <h2>Registros{{if gt .Pages 1}} — página {{.Page}} de {{.Pages}}{{end}}</h2>
-  {{if .Records}}<div class="table-wrap"><table>
-    <caption>Multas aplicadas; uma linha por evento; vínculo de posto apenas quando decidido com segurança</caption>
-    <thead><tr><th scope="col">CNPJ</th><th scope="col">Status</th><th scope="col">Processo</th><th scope="col" class="num">Valor</th><th scope="col">Vencimento</th><th scope="col">Decisão</th><th scope="col">Vínculo</th><th scope="col">Detalhe</th></tr></thead>
-    <tbody>{{range .Records}}<tr>
-      <td>{{.CNPJ}}</td><td>{{.Status}}</td><td>{{if .Proceeding}}{{.Proceeding}}{{else}}—{{end}}</td>
-      <td class="num">{{if .Amount}}{{.Amount}}{{else}}—{{end}}</td>
-      <td>{{if .DueOn}}{{.DueOn}}{{else}}—{{end}}</td>
-      <td>{{if .DecidedOn}}{{.DecidedOn}}{{else}}{{if .AsOf}}{{.AsOf}}{{else}}—{{end}}{{end}}</td>
-      <td>{{if .StationHref}}<a href="{{.StationHref}}">{{.StationName}}</a>{{if .StationLegalName}}<small class="station-legal-name muted">{{.StationLegalName}}</small>{{end}}{{else}}{{.AssociationLabel}}{{end}}</td>
-      <td><a href="/fiscalizacao/registro/{{.RecordID}}/">Abrir</a></td>
-    </tr>{{end}}</tbody>
-  </table></div>{{else}}<div class="notice"><strong>Sem registros oficiais nesta edição.</strong></div>{{end}}
-  <div class="links">{{if .PrevHref}}<a href="{{.PrevHref}}">Página anterior</a>{{end}}{{if .NextHref}}<a href="{{.NextHref}}">Próxima página</a>{{end}}<a href="/metodologia/">Metodologia e fontes</a>{{if .OfficialOnly}}{{else}}<a href="/consultar/">Consultar preços</a>{{end}}</div>
-  </section>
-  {{template "modules" .}}
-  {{else}}
-  <h1>Fiscalização — ainda não disponível</h1>
-  <p class="lead">Este recorte depende da aceitação do fluxo oficial de fiscalização e da associação segura ao posto. Até lá, nenhum registro é exibido.</p>
-  <div class="notice"><strong>Por que a página está vazia</strong><p>O adaptador oficial existe como contrato local, mas o fluxo ao vivo, a cobertura completa e a associação segura ao posto ainda não foram aceitos. Publicar uma lista parcial ou inventar registros seria pior do que dizer “ainda não disponível”.</p></div>
-  <h2>O que será exibido quando o recorte for aceito</h2>
-  <ul>
-    <li>Tipo e status exatamente como informados pela fonte (ação, auto, processo, multa ou decisão), com data e precisão de extração.</li>
-    <li>Referência ao documento e ao período, além do escopo da empresa atual versus histórico comprovado do estabelecimento.</li>
-    <li>Aviso de que uma multa ou ação não prova adulteração, interdição atual ou culpa definitiva; ausência de registro não é certidão negativa.</li>
-    <li>Nenhum CPF, documento interno, foto de usuário ou score de risco.</li>
-  </ul>
-  <p>A indisponibilidade deste recorte não desabilita a consulta de preços, o resumo regional ou a metodologia.</p>
-  <div class="links">{{if .OfficialOnly}}<a href="/fiscalizacao/">Fiscalização</a>{{else}}<a href="/consultar/">Consultar preços</a>{{end}}<a href="/metodologia/">Metodologia e fontes</a></div>
-  {{end}}
 </main>
 {{template "foot" .}}{{end}}
 
@@ -672,23 +464,7 @@ const templates = `
 </main>
 {{template "foot" .}}{{end}}
 
-{{define "forumList"}}<ul class="station-list forum-list">{{range .}}<li><a href="{{.Route}}">{{.Title}}</a> <span class="muted">{{.CategoryName}} · {{.Day}}</span>{{if .Excerpt}}<br><span class="muted">{{.Excerpt}}</span>{{end}}</li>{{end}}</ul>{{end}}
-
-{{define "forumHub"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  <p class="eyebrow">Equipe abastevo</p>
-  <h1>Fórum abastevo</h1>
-  <p class="lead">Publicações editoriais da Equipe abastevo sobre combustíveis, mobilidade e os dados do portal, com data e categoria. Os preços continuam nas páginas de cada cidade, sempre com fonte e data da pesquisa ANP.</p>
-  <h2>Publicações recentes</h2>
-  {{template "forumList" .Posts}}
-  {{if gt .Total (len .Posts)}}<p class="muted">Exibindo as {{len .Posts}} publicações mais recentes de {{.Total}}; as demais estão nas categorias.</p>{{end}}
-  <h2>Categorias</h2>
-  <ul class="station-list">{{range .Categories}}<li><a href="{{.Route}}">{{.Name}}</a> <span class="muted">{{.Count}} {{plural .Count "publicação" "publicações"}}</span></li>{{end}}</ul>
-  {{if .AppHref}}<p><a href="{{.AppHref}}">Acompanhe o fórum e os preços no aplicativo abastevo</a></p>{{end}}
-  {{template "modules" .}}
-  <div class="links"><a href="/precos/">Preços por região</a><a href="/consultar/">Consultar postos</a><a href="/metodologia/">Metodologia e fontes</a></div>
-</main>
-{{template "foot" .}}{{end}}
+{{define "forumList"}}<ul class="station-list forum-list">{{range .}}<li data-forum-item><a href="{{.Route}}">{{.Title}}</a> <span class="muted">{{.CategoryName}} · {{.Day}}</span>{{if .Excerpt}}<br><span class="muted">{{.Excerpt}}</span>{{end}}</li>{{end}}</ul>{{end}}
 
 {{define "forumCategory"}}{{template "head" .}}{{template "crumbs" .}}
 <main id="conteudo" class="wrap">
@@ -704,23 +480,7 @@ const templates = `
 {{template "foot" .}}{{end}}
 
 {{define "forumPost"}}{{template "head" .}}{{template "crumbs" .}}
-<main id="conteudo" class="wrap">
-  <article class="forum-post">
-    <p class="eyebrow"><a href="{{.CategoryHref}}">{{.CategoryName}}</a></p>
-    <h1>{{.PostTitle}}</h1>
-    <p class="post-meta muted">Por {{if .AboutHref}}<a href="{{.AboutHref}}">{{.Author}}</a>{{else}}{{.Author}}{{end}} · Publicado em <time datetime="{{.PublishedISO}}">{{.PublishedDay}}</time>{{if .ShowUpdated}} · Atualizado em <time datetime="{{.UpdatedISO}}">{{.UpdatedDay}}</time>{{end}}</p>
-    {{if .Related}}<ul class="chips" aria-label="Dados relacionados">{{range .Related}}<li><a class="tag" href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul>{{end}}
-    <div class="post-body">{{range .Blocks}}{{if eq .Kind "heading"}}
-      <h2>{{.Text}}</h2>{{else if eq .Kind "bullets"}}
-      <ul>{{range .Items}}<li>{{.}}</li>{{end}}</ul>{{else}}
-      <p>{{range $i, $line := .Lines}}{{if $i}}<br>{{end}}{{$line}}{{end}}</p>{{end}}{{end}}
-    </div>
-  </article>
-  <div class="source"><p><strong>Fonte:</strong> {{.Author}}, publicação editorial do fórum abastevo. Texto datado; não é preço ao vivo nem estatística oficial da ANP.</p></div>
-  {{if .AppHref}}<p><a href="{{.AppHref}}">Acompanhe o fórum e os preços no aplicativo abastevo</a></p>{{end}}
-  {{template "modules" .}}
-  <div class="links"><a href="/forum/">Todas as publicações do fórum</a><a href="{{.CategoryHref}}">Mais em {{.CategoryName}}</a><a href="/precos/">Preços por região</a></div>
-</main>
+<main id="conteudo" class="wrap post-page">{{template "forumReading" .Reading}}</main>
 {{template "foot" .}}{{end}}
 
 {{define "notfound"}}{{template "head" .}}{{template "crumbs" .}}

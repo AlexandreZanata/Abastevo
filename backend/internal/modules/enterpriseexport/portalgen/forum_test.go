@@ -141,6 +141,18 @@ func TestForumFuelProductsMapToFuelHubs(t *testing.T) {
 	}
 }
 
+// postContent is the article column of a publication page: its body, call to
+// action, related links and source note.
+func postContent(t *testing.T, page string) string {
+	t.Helper()
+	_, rest, found := strings.Cut(page, `<div class="post-content">`)
+	content, _, closed := strings.Cut(rest, `<p class="post-source">`)
+	if !found || !closed {
+		t.Fatal("publication page lacks its article column")
+	}
+	return content
+}
+
 func TestForumPagesOnTheGeneratedPortal(t *testing.T) {
 	out := generateSEOPortal(t, true)
 	pages := portalPages(t, out)
@@ -158,17 +170,20 @@ func TestForumPagesOnTheGeneratedPortal(t *testing.T) {
 	post := pages[forumPost1]
 	for _, want := range []string{
 		"<h1>Etanol ou gasolina em Cuiabá? A regra dos 70%</h1>",
-		`Por <a href="/sobre/">Equipe abastevo</a> · Publicado em <time datetime="2026-10-20T13:00:00Z">20/10/2026</time> · Atualizado em <time datetime="2026-10-22T09:30:00Z">22/10/2026</time>`,
-		`<a class="tag" href="/precos/mt/">Preço dos combustíveis em Mato Grosso</a>`,
-		`<a class="tag" href="/precos/mt/cuiaba/">Preços em Cuiabá (MT)</a>`,
-		`<a class="tag" href="/precos/etanol/">Preço do etanol hidratado por estado</a>`,
-		`<a class="tag" href="/postos/` + seoID(1) + `/">Preços do posto Auto Posto Cuiabá Ltda</a>`,
+		`<a class="post-author" href="/sobre/">Equipe abastevo</a>`,
+		`<time datetime="2026-10-20T13:00:00Z">20 out. 2026</time>`,
+		`Atualizado em <time datetime="2026-10-22T09:30:00Z">22 out. 2026</time>`,
+		`<p class="post-action"><a href="/precos/mt/cuiaba/">Consultar preços em Cuiabá (MT)</a></p>`,
+		`<a href="/precos/mt/">Preço dos combustíveis em Mato Grosso</a>`,
+		`<a href="/precos/etanol/">Preço do etanol hidratado por estado</a>`,
+		`<a href="/postos/` + seoID(1) + `/">Preços do posto Auto Posto Cuiabá Ltda</a>`,
 		"<p>O etanol compensa quando custa até 70% da gasolina.</p>",
 		"<h2>Como fazer a conta</h2>",
 		"<ul><li>Divida o preço do etanol pelo da gasolina.</li><li>Até 0,70: etanol.</li></ul>",
 		"<p>Veja o preço de cada posto<br>na página da cidade.</p>",
-		"<h2>Outras publicações</h2>", `href="/` + strings.TrimSuffix(forumPost3, "index.html") + `">Diesel S10 em Várzea Grande</a>`,
-		"<h2>Categorias do fórum</h2>", `href="/forum/eletromobilidade/">Publicações sobre Eletromobilidade</a>`,
+		`<h2 id="post-others">Outras publicações</h2>`, `href="/` + strings.TrimSuffix(forumPost3, "index.html") + `">`,
+		"<strong>Diesel S10 em Várzea Grande</strong>", `<h2 id="post-categories">Categorias do fórum</h2>`,
+		`<a class="post-back" href="/forum/">`, `data-post-share data-url="` + seoSite + `/` + strings.TrimSuffix(forumPost1, "index.html") + `"`, `href="/forum/eletromobilidade/">Publicações sobre Eletromobilidade</a>`,
 		`<a href="/#aplicativo">Acompanhe o fórum e os preços no aplicativo abastevo</a>`,
 		`<meta property="og:type" content="article">`, `<meta property="article:modified_time" content="2026-10-22T09:30:00Z">`,
 	} {
@@ -177,12 +192,13 @@ func TestForumPagesOnTheGeneratedPortal(t *testing.T) {
 		}
 	}
 	statewide := pages[forumPost2]
-	if strings.Contains(statewide, "Atualizado em") || !strings.Contains(statewide, `<a class="tag" href="/precos/sp/">`) ||
-		strings.Contains(statewide, `class="tag" href="/precos/sp/sao-paulo/"`) || strings.Contains(statewide, `class="tag" href="/postos/`) {
+	if content := postContent(t, statewide); strings.Contains(statewide, "Atualizado em") ||
+		!strings.Contains(content, `<a href="/precos/sp/">Consultar preços em São Paulo</a>`) ||
+		strings.Contains(content, `href="/precos/sp/sao-paulo/"`) || strings.Contains(content, `href="/postos/`) {
 		t.Error("statewide post shows an update or links data it is not about")
 	}
-	if diesel := pages[forumPost3]; !strings.Contains(diesel, `<a class="tag" href="/precos/diesel-s10/">Preço do diesel S10 por estado</a>`) ||
-		!strings.Contains(diesel, `<a class="tag" href="/precos/mt/varzea-grande/">Preços em Várzea Grande (MT)</a>`) {
+	if diesel := postContent(t, pages[forumPost3]); !strings.Contains(diesel, `<a href="/precos/diesel-s10/">Preço do diesel S10 por estado</a>`) ||
+		!strings.Contains(diesel, `<a href="/precos/mt/varzea-grande/">Consultar preços em Várzea Grande (MT)</a>`) {
 		t.Error("diesel post lacks its fuel hub or city link")
 	}
 
@@ -495,20 +511,20 @@ func TestForumLandingRouteGuideChip(t *testing.T) {
 		}
 
 		post1 := readPortal(t, out, forumPost1)
-		wantChip1 := `<a class="tag" href="/guias/etanol-ou-gasolina/">Guia completo: quando o etanol compensa mais que a gasolina</a>`
-		if !strings.Contains(post1, wantChip1) {
-			t.Errorf("post 1 missing guide chip %q", wantChip1)
+		wantGuide := `<p class="post-action"><a href="/guias/etanol-ou-gasolina/">Ler guia completo: quando o etanol compensa mais que a gasolina</a></p>`
+		if !strings.Contains(post1, wantGuide) || strings.Count(post1, `href="/guias/etanol-ou-gasolina/"`) != 1 {
+			t.Errorf("post 1 wants its guide as the only call to action %q", wantGuide)
 		}
 
 		post4 := readPortal(t, out, forumPost4)
-		wantChip4 := `<a class="tag" href="/ferramentas/etanol-ou-gasolina/">Calculadora: etanol ou gasolina</a>`
-		if !strings.Contains(post4, wantChip4) {
-			t.Errorf("post 4 missing tool chip %q", wantChip4)
+		wantTool := `<p class="post-action"><a href="/ferramentas/etanol-ou-gasolina/">Comparar etanol e gasolina</a></p>`
+		if !strings.Contains(post4, wantTool) {
+			t.Errorf("post 4 missing tool action %q", wantTool)
 		}
 
 		post2 := readPortal(t, out, forumPost2)
 		if strings.Contains(post2, "/guias/rota-nao-listada/") {
-			t.Error("unallowlisted landing route leaked as chip")
+			t.Error("unallowlisted landing route leaked as a link")
 		}
 
 		if _, err := Verify(out, VerifyOptions{SiteURL: seoSite}); err != nil {

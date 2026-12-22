@@ -10,18 +10,16 @@ type localizedForumPage struct {
 	Kind, Brand, Team, ListTitle, Limit, AppHref string
 	Categories                                   []moduleLink
 	Posts                                        []localizedForumItem
-	Post                                         *localizedForumArticle
+	// The hub shows one post large, a short list and then the earlier ones.
+	Featured   *localizedForumItem
+	More, Rest []localizedForumItem
+	Total      int
+	Post       *forumReading
 }
 
 type localizedForumItem struct {
 	Title, Excerpt, Route, Category, CategoryRoute, Date, Language string
-}
-
-type localizedForumArticle struct {
-	Title, Category, CategoryHref, Author, AboutHref, Language string
-	PublishedISO, PublishedDay, UpdatedISO, UpdatedDay         string
-	Blocks                                                     []forumBlock
-	Related                                                    []moduleLink
+	Image                                                          *forumImage
 }
 
 type forumContent struct {
@@ -102,7 +100,8 @@ func (p localizedPortal) forumPage(data *localizedPage, kind string) *localizedF
 	if p.opts.LandingURL != "" {
 		view.AppHref = p.landingPrefix + p.Prefix + "/#aplicativo"
 	}
-	if kind != "hub" {
+	// A publication links the forum from its own back and closing links.
+	if kind == "category" {
 		data.appendModule(p.text("section.related"), p.localizedLink(view.Brand, "/forum/"))
 	}
 	return view
@@ -113,7 +112,11 @@ func (p localizedPortal) addForumHub(data *localizedPage) ldNode {
 	posts := p.forum.Posts[:min(forumHubLatest, len(p.forum.Posts))]
 	view.Posts, view.Categories = p.forumItems(posts), p.forumCategories(nil)
 	view.ListTitle = p.text("forum.latest")
-	data.Lead = p.text("forum.lead")
+	view.Featured, view.More, view.Rest = splitHub(view.Posts)
+	if view.Featured != nil {
+		view.Featured.Image = p.forumImage(posts[0].Category.Code)
+	}
+	view.Total = len(p.forum.Posts)
 	if len(posts) < len(p.forum.Posts) {
 		view.Limit = p.text("forum.hubLimit", "shown", p.integer(len(posts)), "total", p.integer(len(p.forum.Posts)))
 	}
@@ -148,17 +151,66 @@ func (p localizedPortal) forumCollection(data *localizedPage, items []localizedF
 	return p.collectionNode(data.pageBase, links)
 }
 
+func (p localizedPortal) readingLabels() forumReadingLabels {
+	return forumReadingLabels{
+		Back: p.text("forum.back"), Share: p.text("forum.share"), Copied: p.text("forum.shareCopied"),
+		ShareFailed: p.text("forum.shareFailed"), By: p.text("forum.by"), Published: p.text("forum.published"),
+		Updated: p.text("forum.updated"), Original: p.text("forum.original"), Others: p.text("forum.otherPosts"),
+		More: p.text("forum.morePosts"), Related: p.text("section.related"), Categories: p.text("forum.categories"),
+		End: p.text("forum.continue"), App: p.text("forum.app"),
+	}
+}
+
+// localizedForumAction mirrors forumAction: the post's tool or guide, else the
+// prices of its city, else of its state.
+func (p localizedPortal) localizedForumAction(post *forumPost, links []moduleLink) (*moduleLink, []moduleLink) {
+	var preferred []string
+	row := post.Row
+	if row.LandingRoute != "" {
+		preferred = append(preferred, p.localizedEditorialResource(row.LandingRoute).Href)
+	}
+	if city := p.cities[row.RegionMunicipality]; city != nil {
+		preferred = append(preferred, p.localizedLink("", city.Route).Href)
+	}
+	if row.RegionUF != "" {
+		preferred = append(preferred, p.localizedLink("", stateRoute(row.RegionUF)).Href)
+	}
+	return pickForumAction(links, preferred...)
+}
+
+func (p localizedPortal) localizedSide(post *forumPost) []forumReadingItem {
+	posts := p.forumPostsByRoute(p.forumSiblings(post))
+	items := make([]forumReadingItem, 0, len(posts))
+	for _, other := range posts {
+		content := p.forumCopy(other)
+		item := forumReadingItem{
+			Title: content.Title, Category: p.forumCategory(other.Category),
+			Href: p.localizedLink(content.Title, other.Route).Href, Language: content.Language,
+		}
+		if content.Language == "pt-BR" {
+			item.Note = p.text("language.portuguese")
+		}
+		items = append(items, item)
+	}
+	return items
+}
+
 func (p localizedPortal) addForumPost(data *localizedPage, page forumPostPage) ldNode {
 	post := page.Post
 	copy := p.forumCopy(post)
 	view := p.forumPage(data, "post")
-	article := &localizedForumArticle{
-		Title: copy.Title, Language: copy.Language, Category: p.forumCategory(post.Category), CategoryHref: p.routes[post.Category.Route],
-		Author: post.Author, Blocks: copy.Blocks, PublishedISO: page.PublishedISO, PublishedDay: p.forumDate(post.Published),
+	article := &forumReading{
+		Labels: p.readingLabels(), BackHref: p.routes["/forum/"], ShareURL: data.Canonical,
+		Category: p.forumCategory(post.Category), CategoryHref: p.routes[post.Category.Route],
+		Title: copy.Title, Summary: copy.Excerpt, Language: copy.Language, ShowOriginal: copy.Language == "pt-BR",
+		Author: post.Author, Team: post.Author == forumEditorialLabel, Blocks: copy.Blocks,
+		PublishedISO: page.Reading.PublishedISO, PublishedDay: forumReadingDate(p.Code, post.Published),
+		Cover: p.forumCover(post, p.Code), Categories: p.forumCategories(nil), AppHref: view.AppHref,
 	}
 	view.Post = article
 	data.Title = article.Title
-	if post.Author == forumEditorialLabel {
+	data.ScriptURL = page.ScriptURL
+	if article.Team {
 		article.Author = view.Team
 		if p.opts.LandingURL != "" {
 			article.AboutHref = p.landingPrefix + p.Prefix + "/about/"
@@ -167,9 +219,9 @@ func (p localizedPortal) addForumPost(data *localizedPage, page forumPostPage) l
 			}
 		}
 	}
-	data.OGType, data.ArticlePublished, data.ArticleModified = "article", page.PublishedISO, page.UpdatedISO
-	if page.ShowUpdated {
-		article.UpdatedISO, article.UpdatedDay = page.UpdatedISO, p.forumDate(post.Updated)
+	data.OGType, data.ArticlePublished, data.ArticleModified = "article", page.Reading.PublishedISO, page.ArticleModified
+	if page.Reading.UpdatedISO != "" {
+		article.UpdatedISO, article.UpdatedDay = page.Reading.UpdatedISO, forumReadingDate(p.Code, post.Updated)
 	}
 	if copy.Language != "pt-BR" && copy.Excerpt != "" {
 		data.Description = p.priceDescription("description.forumExcerpt", "excerpt", copy.Excerpt)
@@ -180,25 +232,14 @@ func (p localizedPortal) addForumPost(data *localizedPage, page forumPostPage) l
 		{Label: article.Category, Href: article.CategoryHref},
 		{Label: article.Title, Current: true},
 	}
-	article.Related = p.localizedForumRelated(post)
-	for _, link := range p.forumCategories(nil) {
-		data.appendModule(p.text("forum.categories"), link)
+	article.Source = p.text("forum.source", "author", article.Author)
+	article.EndLinks = []moduleLink{
+		{Label: view.Brand, Href: p.routes["/forum/"]},
+		{Label: article.Category, Href: article.CategoryHref},
+		{Label: p.text("nav.prices"), Href: p.routes["/precos/"]},
 	}
-	siblings := p.forumSiblings(post)
-	for _, link := range siblings {
-		for _, candidate := range p.forum.Posts {
-			if candidate.Route == link.Href {
-				content := p.forumCopy(candidate)
-				link = p.localizedLink(content.Title, candidate.Route)
-				link.Note = p.forumCategory(candidate.Category) + " · " + p.forumDate(candidate.Published)
-				if content.Language == "pt-BR" {
-					link.Note += " · " + p.text("language.portuguese")
-				}
-				data.appendModule(p.text("forum.otherPosts"), link)
-				break
-			}
-		}
-	}
+	article.Action, article.Related = p.localizedForumAction(post, p.localizedForumRelated(post))
+	article.Side, article.More = splitForumSide(p.localizedSide(post))
 	node := p.discussionNode(data.pageBase, post, article.AboutHref)
 	node["headline"], node["inLanguage"], node["articleSection"] = article.Title, article.Language, article.Category
 	node["author"].(ldNode)["name"] = article.Author
