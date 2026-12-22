@@ -79,7 +79,7 @@
     <string name="road_price">Preço (%1$s)</string>
     <string name="road_margin" formatted="false">Folga para carga, ar-condicionado e trânsito, %</string>
     <string name="road_tank">Tanque ou bateria (%1$s)</string>
-    <string name="road_parking">Estacionamento (R$)</string>
+    <string name="road_parking">Estacionar (R$)</string>
     <string name="road_food">Alimentação (R$)</string>
     <string name="road_lodging">Hospedagem (R$)</string>
     <string name="road_other">Outros (R$)</string>

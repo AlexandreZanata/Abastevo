@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anpfuel.app.R
 import com.anpfuel.app.ui.designsystem.Button
@@ -133,7 +134,8 @@ internal fun TollDetail(selection: MapTollSelection, onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().testTag("toll-help"),
             ) {
                 Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.padding(end = AbastevoSpacing.sm).size(20.dp))
-                Text(stringResource(R.string.road_help, phone))
+                // The number stays in one piece when the text wraps.
+                Text(stringResource(R.string.road_help, phone.replace(' ', '\u00A0')), textAlign = TextAlign.Center)
             }
         }
         selection.attribution?.let { RoadNote(it) }

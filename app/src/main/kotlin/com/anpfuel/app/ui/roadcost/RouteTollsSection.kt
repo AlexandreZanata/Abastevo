@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -133,32 +134,32 @@ internal fun RouteTollsSection(ui: RouteTollsUi, actions: RouteTollsActions, mod
             if (summary.charges.isNotEmpty()) TollChargeList(summary.charges)
         }
         val vehicles = ui.vehicles.takeIf { summary.totalCentavos > 0 }
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
-        ) {
-            Button(
-                onClick = actions.onOpenCalculator,
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("route-open-calculator"),
-            ) { Text(stringResource(R.string.road_open_calculator), textAlign = TextAlign.Center) }
-            if (vehicles != null) {
-                OutlinedButton(
-                    onClick = {
-                        when (vehicles.size) {
-                            0 -> actions.onAddVehicle()
-                            1 -> actions.onAddExpense(vehicles.first().id, summary.totalCentavos)
-                            else -> choosingVehicle = true
-                        }
-                    },
-                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("route-add-expense"),
-                ) {
-                    Text(
-                        stringResource(if (vehicles.isEmpty()) R.string.driver_hub_add_vehicle else R.string.road_add_expense),
-                        textAlign = TextAlign.Center,
-                    )
+        RouteActions(
+            calculator = {
+                Button(onClick = actions.onOpenCalculator, modifier = it.testTag("route-open-calculator")) {
+                    Text(stringResource(R.string.road_open_calculator), textAlign = TextAlign.Center)
                 }
-            }
-        }
+            },
+            expense = vehicles?.let { owned ->
+                {
+                    OutlinedButton(
+                        onClick = {
+                            when (owned.size) {
+                                0 -> actions.onAddVehicle()
+                                1 -> actions.onAddExpense(owned.first().id, summary.totalCentavos)
+                                else -> choosingVehicle = true
+                            }
+                        },
+                        modifier = it.testTag("route-add-expense"),
+                    ) {
+                        Text(
+                            stringResource(if (owned.isEmpty()) R.string.driver_hub_add_vehicle else R.string.road_add_expense),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            },
+        )
         if (!vehicles.isNullOrEmpty()) RoadNote(stringResource(R.string.road_add_expense_note))
         RoadNote(stringResource(R.string.road_private))
         tolls.generatedOn?.let { RoadNote(stringResource(R.string.road_list_date, formatDay(it, locale))) }
@@ -271,4 +272,21 @@ private fun RouteFuel(fuel: RouteFuelEstimate, tollCentavos: Long) {
         fontWeight = FontWeight.Bold,
         modifier = Modifier.testTag("route-fuel-and-tolls"),
     )
+}
+
+/** Two actions share a row; large text gives each one the full width so no word breaks. */
+@Composable
+private fun RouteActions(calculator: @Composable (Modifier) -> Unit, expense: (@Composable (Modifier) -> Unit)?) {
+    if (LocalDensity.current.fontScale > LARGE_TEXT) {
+        calculator(Modifier.fillMaxWidth())
+        expense?.invoke(Modifier.fillMaxWidth())
+    } else {
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.sm),
+        ) {
+            calculator(Modifier.weight(1f).fillMaxHeight())
+            expense?.invoke(Modifier.weight(1f).fillMaxHeight())
+        }
+    }
 }

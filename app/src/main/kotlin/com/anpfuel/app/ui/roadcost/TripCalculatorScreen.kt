@@ -482,6 +482,6 @@ private fun CityDialog(ui: TripCalculatorUi, onRetry: () -> Unit, onDismiss: () 
     )
 }
 
-private const val LARGE_TEXT = 1.3f
+internal const val LARGE_TEXT = 1.3f
 private const val MAX_NUMBER_CHARS = 16
 private const val MAX_QUERY_CHARS = 80
