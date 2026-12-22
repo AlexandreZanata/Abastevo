@@ -38,6 +38,12 @@ WHERE c.id = @id AND c.deleted_at IS NULL AND c.visibility <> 'hidden';
 -- name: SetVisibility :exec
 UPDATE feedback_comments SET visibility = @visibility WHERE id = @id;
 
+-- A decided report hides the comment, or lifts only the flag that the report
+-- itself put (B-BR-BO-22). An author deletion always wins.
+-- name: SettleReportedComment :execrows
+UPDATE feedback_comments SET visibility = CASE WHEN @hide::bool THEN 'hidden' ELSE 'visible' END
+WHERE id = @id AND deleted_at IS NULL AND (@hide::bool OR visibility = 'flagged');
+
 -- name: FlagComment :execrows
 UPDATE feedback_comments SET visibility = 'flagged'
 WHERE id = @id AND visibility = 'visible' AND deleted_at IS NULL;
