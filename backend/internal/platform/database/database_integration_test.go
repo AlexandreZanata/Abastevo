@@ -132,6 +132,18 @@ func TestRequestPoolBoundsSlowStatementsAndIdleTransactions(t *testing.T) {
 	if err := pool.Underlying().QueryRow(t.Context(), `SHOW idle_in_transaction_session_timeout`).Scan(&idle); err != nil || idle != "30s" {
 		t.Fatalf("idle limit %q err=%v", idle, err)
 	}
+	for dsn, want := range map[string]string{testDSN(): "1.1/off", testDSN() + "&random_page_cost=3": "3/off"} {
+		planned, err := Open(t.Context(), dsn, RequestOptions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		err = planned.Underlying().QueryRow(t.Context(), `SELECT current_setting('random_page_cost') || '/' || current_setting('jit')`).Scan(&got)
+		planned.Close()
+		if err != nil || got != want {
+			t.Fatalf("planner settings %q, want %q, err=%v", got, want, err)
+		}
+	}
 	opts.StatementTimeout = -1
 	if _, err := Open(t.Context(), testDSN(), opts); err == nil {
 		t.Fatal("a negative limit was accepted")

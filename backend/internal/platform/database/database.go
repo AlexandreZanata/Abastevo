@@ -98,12 +98,23 @@ func Open(ctx context.Context, dsn string, opts Options) (*Pool, error) {
 			cfg.ConnConfig.RuntimeParams[name] = strconv.FormatInt(limit.Milliseconds(), 10)
 		}
 	}
+	for name, value := range plannerSettings {
+		if _, chosen := cfg.ConnConfig.RuntimeParams[name]; !chosen {
+			cfg.ConnConfig.RuntimeParams[name] = value
+		}
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("database: open pool: %w", err)
 	}
 	return &Pool{pool: pool}, nil
 }
+
+// plannerSettings match the servers this runs on: SSD storage with the data
+// in memory. The server defaults price a random read as on a spinning disk,
+// which made the planner sort whole cities, and compile short queries. A DSN
+// that names one of them keeps its own value.
+var plannerSettings = map[string]string{"random_page_cost": "1.1", "jit": "off"}
 
 // Ping reports dependency state for readiness.
 func (p *Pool) Ping(ctx context.Context) error {
