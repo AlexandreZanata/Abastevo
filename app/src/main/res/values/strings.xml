@@ -807,7 +807,7 @@
 
     <!-- Community capture (P10-T08 i18n: extracted from CaptureScreen) -->
     <string name="capture_disabled">Community capture is disabled.</string>
-    <string name="capture_permission_required">Camera permission is required for capture. You can keep contributing without a photo.</string>
+    <string name="capture_permission_required">Allow the camera to photograph the prices.</string>
     <string name="capture_cancelled">Capture cancelled. Nothing was saved.</string>
     <string name="capture_target_invalid">Invalid station reference — go back and pick the station again.</string>
     <string name="capture_screen_title">Report price</string>
@@ -827,6 +827,7 @@
     <string name="capture_live_failed">Could not take the photo. Try again.</string>
     <string name="capture_live_zoom_manual">%1$s · manual</string>
     <string name="capture_fuel_invalid">Check this value (e.g. 5,89)</string>
+    <string name="capture_fix_marked_price">Fix the marked price to send.</string>
     <string name="capture_remove_fuel">Remove fuel from report</string>
     <string name="capture_show_all">Show all fuels</string>
     <string name="capture_send_prices">Send %1$d prices</string>

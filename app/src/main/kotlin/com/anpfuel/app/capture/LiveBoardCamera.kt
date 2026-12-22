@@ -355,7 +355,7 @@ internal fun LiveBoardCamera(
         onDismissRequest = { if (!capturing) finish(false) },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
     ) {
-        CameraSystemBars()
+        FullScreenDialogBars()
         // The viewfinder is always dark, whatever the app theme.
         MaterialTheme(colorScheme = DarkColorScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
             val colors = MaterialTheme.colorScheme
@@ -557,11 +557,14 @@ private fun BoardOverlay(board: LiveBoardZoom.Board?, modifier: Modifier) {
     }
 }
 
-/** The camera window draws edge to edge, undimmed, with light system bar icons over the viewfinder. */
+/**
+ * The dialog window draws edge to edge and undimmed, with light status icons over the dark top.
+ * [lightBottom] asks for a dark gesture bar over a light background.
+ */
 @Composable
-private fun CameraSystemBars() {
+internal fun FullScreenDialogBars(lightBottom: Boolean = false) {
     val view = LocalView.current
-    DisposableEffect(view) {
+    DisposableEffect(view, lightBottom) {
         (view.parent as? DialogWindowProvider)?.window?.let { window ->
             // Placed against the whole screen, not below the status bar, so the insets below are real.
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
@@ -577,7 +580,7 @@ private fun CameraSystemBars() {
             }
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
+                isAppearanceLightNavigationBars = lightBottom
             }
         }
         onDispose {}

@@ -547,7 +547,7 @@
 
     <!-- Захват сообщества (P10-T08 i18n) -->
     <string name="capture_disabled">Захват сообщества отключён.</string>
-    <string name="capture_permission_required">Для захвата требуется разрешение камеры. Вы можете продолжать участвовать без фото.</string>
+    <string name="capture_permission_required">Разрешите доступ к камере, чтобы сфотографировать цены.</string>
     <string name="capture_cancelled">Захват отменён. Ничего не сохранено.</string>
     <string name="source_badge_community">Сообщество</string>
     <string name="source_badge_anp_dated">ANP • %1$s</string>
@@ -904,6 +904,7 @@
     <string name="capture_live_failed">Не удалось сделать фото. Попробуйте ещё раз.</string>
     <string name="capture_live_zoom_manual">%1$s · вручную</string>
     <string name="capture_fuel_invalid">Проверьте значение (например, 5,89)</string>
+    <string name="capture_fix_marked_price">Исправьте отмеченную цену, чтобы отправить.</string>
     <string name="capture_remove_fuel">Удалить топливо из сообщения</string>
     <string name="capture_show_all">Показать все виды топлива</string>
     <string name="capture_send_prices">Отправить %1$d цен</string>

@@ -813,7 +813,13 @@ class CaptureOcrViewModel @Inject constructor(
         savedState["amount.${product.name}"] = raw.take(16)
 
         _fuelAmounts.value = _fuelAmounts.value + (product to raw.take(16))
-        if (raw.isNotBlank()) _fuelErrors.value = _fuelErrors.value - product
+        if (raw.isNotBlank()) clearFuelError(product)
+    }
+
+    /** The warning above the send button goes away with the last marked row. */
+    private fun clearFuelError(product: FuelProduct) {
+        _fuelErrors.value = _fuelErrors.value - product
+        if (_fuelErrors.value.isEmpty() && _submit.value == SubmitState.InvalidAmount) _submit.value = null
     }
 
     fun removeFuel(product: FuelProduct) {
@@ -825,7 +831,7 @@ class CaptureOcrViewModel @Inject constructor(
         savedState.remove<String>("amount.${product.name}")
         _removedFuels.value = _removedFuels.value + product
         _fuelAmounts.value = _fuelAmounts.value - product
-        _fuelErrors.value = _fuelErrors.value - product
+        clearFuelError(product)
     }
 
     fun restoreFuels() {
@@ -1017,17 +1023,22 @@ class CaptureOcrViewModel @Inject constructor(
             _submit.value is SubmitState.Partial || _processing.value ||
             (_conditional.value && !_defaultPriceConfirmed.value)) return
         val invalid = mutableSetOf<FuelProduct>()
+        var wrongAmount = false
         val selected = FuelProduct.entries.filter { it !in _removedFuels.value }.mapNotNull { product ->
             val raw = _fuelAmounts.value[product].orEmpty()
             if (raw.isBlank()) return@mapNotNull null
             val confirmed = useCase.confirmManual(raw, product, DEFAULT_CONDITION, true)
                 as? ConfirmPriceCaptureUseCase.ConfirmOutcome.Confirmed
             val target = resolveRowTarget(product)
+            if (confirmed == null) wrongAmount = true
             if (confirmed == null || target == null) { invalid += product; null }
             else Triple(confirmed, target, product)
         }
         _fuelErrors.value = invalid
-        if (invalid.isNotEmpty() || selected.isEmpty()) { _submit.value = SubmitState.NoTarget; return }
+        if (invalid.isNotEmpty() || selected.isEmpty()) {
+            _submit.value = if (wrongAmount) SubmitState.InvalidAmount else SubmitState.NoTarget
+            return
+        }
         val permission = receipt
         val photo = _photoId.value
         val now = System.currentTimeMillis()
@@ -1085,6 +1096,9 @@ class CaptureOcrViewModel @Inject constructor(
      */
     sealed interface SubmitState {
         data object NoTarget : SubmitState
+
+        /** At least one row holds something that is not a plausible price; [fuelErrors] names the rows. */
+        data object InvalidAmount : SubmitState
         data object FuelMismatch : SubmitState
         data object Disabled : SubmitState
         data object Submitting : SubmitState

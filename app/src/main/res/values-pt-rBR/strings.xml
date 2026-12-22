@@ -774,7 +774,7 @@
 
     <!-- Captura da comunidade (P10-T08 i18n: extraído do CaptureScreen) -->
     <string name="capture_disabled">Captura da comunidade desativada.</string>
-    <string name="capture_permission_required">Permissão de câmera é necessária para capturar. Você pode continuar contribuindo sem foto.</string>
+    <string name="capture_permission_required">Permita o uso da câmera para fotografar os preços.</string>
     <string name="capture_cancelled">Captura cancelada. Nada foi salvo.</string>
     <string name="capture_target_invalid">Referência de posto inválida — volte e escolha o posto de novo.</string>
     <string name="capture_screen_title">Informar preço</string>
@@ -794,6 +794,7 @@
     <string name="capture_live_failed">Não foi possível tirar a foto. Tente de novo.</string>
     <string name="capture_live_zoom_manual">%1$s · manual</string>
     <string name="capture_fuel_invalid">Confira este valor (ex.: 5,89)</string>
+    <string name="capture_fix_marked_price">Corrija o preço marcado para enviar.</string>
     <string name="capture_remove_fuel">Remover combustível do reporte</string>
     <string name="capture_show_all">Mostrar todos os combustíveis</string>
     <string name="capture_send_prices">Enviar %1$d preços</string>

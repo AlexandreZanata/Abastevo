@@ -8,17 +8,25 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -56,9 +64,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -85,6 +95,7 @@ import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
+import com.anpfuel.app.ui.theme.LocalAbastevoChromeColors
 import com.anpfuel.application.port.ImagePriceOcr
 import com.anpfuel.domain.valueobject.FuelProduct
 import kotlin.math.roundToInt
@@ -464,6 +475,9 @@ private fun UnnamedAmount(text: String) {
     )
 }
 
+/** Title, two buttons and the spaces around them in [EnlargedPhoto]. */
+private val ENLARGED_CONTROLS = 212.dp
+
 /** The photo at full size: zoom, crop to the frame or read the original again. */
 @Composable
 private fun EnlargedPhoto(
@@ -474,22 +488,45 @@ private fun EnlargedPhoto(
     onCrop: (ByteArray) -> Unit,
     onReanalyze: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize().testTag("enlarged-photo"), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.capture_photo_content), Modifier.weight(1f).semantics { heading() },
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.feed_close)) }
+    // Edge to edge like the camera: a window placed below the status bar keeps the full height and loses its end.
+    val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val background = MaterialTheme.colorScheme.background
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        FullScreenDialogBars(lightBottom = background.luminance() > 0.5f)
+        Surface(Modifier.fillMaxSize().testTag("enlarged-photo"), color = background) {
+            BoxWithConstraints {
+                // What is left after the bars, the title and the two buttons.
+                val photoHeight = maxHeight - bars.calculateTopPadding() - bars.calculateBottomPadding() - ENLARGED_CONTROLS
+                Column(
+                    Modifier.background(LocalAbastevoChromeColors.current.container).padding(top = bars.calculateTopPadding())
+                        .background(background).padding(
+                            start = bars.calculateStartPadding(LocalLayoutDirection.current),
+                            end = bars.calculateEndPadding(LocalLayoutDirection.current),
+                            bottom = bars.calculateBottomPadding(),
+                        )
+                        .fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.capture_photo_content), Modifier.weight(1f).semantics { heading() },
+                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.feed_close)) }
+                    }
+                    StaticCropPhoto(
+                        photoUri = photoUri, onCrop = onCrop, enabled = editable, boardFrame = boardFrame,
+                        maxPhotoHeight = photoHeight.coerceAtLeast(240.dp),
+                    )
+                    OutlinedButton(onReanalyze, Modifier.fillMaxWidth(), enabled = editable) {
+                        Text(stringResource(R.string.capture_read_again), textAlign = TextAlign.Center)
+                    }
+                    Text(
+                        stringResource(if (boardFrame != null) R.string.capture_board_found else R.string.capture_review_hint),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                StaticCropPhoto(photoUri = photoUri, onCrop = onCrop, enabled = editable, boardFrame = boardFrame)
-                OutlinedButton(onReanalyze, Modifier.fillMaxWidth(), enabled = editable) {
-                    Text(stringResource(R.string.capture_read_again), textAlign = TextAlign.Center)
-                }
-                Text(
-                    stringResource(if (boardFrame != null) R.string.capture_board_found else R.string.capture_review_hint),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
@@ -551,6 +588,7 @@ private fun SubmitStatus(submit: CaptureOcrViewModel.SubmitState?) {
         is CaptureOcrViewModel.SubmitState.Failed ->
             stringResource(R.string.capture_submit_failed, stringResource(R.string.capture_retry_guidance))
         is CaptureOcrViewModel.SubmitState.NoTarget -> stringResource(R.string.capture_pick_station)
+        is CaptureOcrViewModel.SubmitState.InvalidAmount -> stringResource(R.string.capture_fix_marked_price)
         is CaptureOcrViewModel.SubmitState.FuelMismatch -> stringResource(R.string.capture_target_invalid)
         is CaptureOcrViewModel.SubmitState.Disabled -> stringResource(R.string.capture_disabled)
         else -> null

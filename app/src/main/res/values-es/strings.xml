@@ -547,7 +547,7 @@
 
     <!-- Captura de la comunidad (P10-T08 i18n) -->
     <string name="capture_disabled">La captura de la comunidad está desactivada.</string>
-    <string name="capture_permission_required">Se requiere permiso de cámara para capturar. Puedes seguir contribuyendo sin foto.</string>
+    <string name="capture_permission_required">Permite el uso de la cámara para fotografiar los precios.</string>
     <string name="capture_cancelled">Captura cancelada. No se guardó nada.</string>
     <string name="source_badge_community">Comunidad</string>
     <string name="source_badge_anp_dated">ANP • %1$s</string>
@@ -904,6 +904,7 @@
     <string name="capture_live_failed">No se pudo tomar la foto. Inténtalo de nuevo.</string>
     <string name="capture_live_zoom_manual">%1$s · manual</string>
     <string name="capture_fuel_invalid">Revisa este valor (p. ej., 5,89)</string>
+    <string name="capture_fix_marked_price">Corrige el precio marcado para enviar.</string>
     <string name="capture_remove_fuel">Quitar combustible del informe</string>
     <string name="capture_show_all">Mostrar todos los combustibles</string>
     <string name="capture_send_prices">Enviar %1$d precios</string>

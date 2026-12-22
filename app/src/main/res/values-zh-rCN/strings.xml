@@ -547,7 +547,7 @@
 
     <!-- 社区采集（P10-T08 i18n） -->
     <string name="capture_disabled">社区采集已停用。</string>
-    <string name="capture_permission_required">采集需要相机权限。您也可以不附照片继续贡献。</string>
+    <string name="capture_permission_required">请允许使用相机以拍摄价格。</string>
     <string name="capture_cancelled">采集已取消。未保存任何内容。</string>
     <string name="source_badge_community">社区</string>
     <string name="source_badge_anp_dated">ANP • %1$s</string>
@@ -904,6 +904,7 @@
     <string name="capture_live_failed">无法拍照，请重试。</string>
     <string name="capture_live_zoom_manual">%1$s · 手动</string>
     <string name="capture_fuel_invalid">请检查此数值（例如5,89）</string>
+    <string name="capture_fix_marked_price">请先更正标记的价格再发送。</string>
     <string name="capture_remove_fuel">从报告中移除此燃料</string>
     <string name="capture_show_all">显示所有燃料</string>
     <string name="capture_send_prices">发送%1$d个价格</string>

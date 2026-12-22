@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -53,6 +52,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -60,6 +60,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -380,6 +382,8 @@ internal fun StaticCropPhoto(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
     boardFrame: ImagePriceOcr.BoardFrame? = null,
+    /** On a short screen the photo gives up height so the buttons below it stay in view. */
+    maxPhotoHeight: Dp = Dp.Infinity,
 ) {
     val context = LocalContext.current
     var bitmap by remember(photoUri) { mutableStateOf<Bitmap?>(null) }
@@ -411,7 +415,12 @@ internal fun StaticCropPhoto(
     val aspect = if (upright) 3f / 4f else 4f / 3f
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
-            modifier = Modifier.fillMaxWidth().aspectRatio(aspect)
+            modifier = Modifier.fillMaxWidth()
+                .layout { photo, space ->
+                    val height = minOf(space.maxWidth / aspect, maxPhotoHeight.toPx()).roundToInt()
+                    val placed = photo.measure(Constraints.fixed(space.maxWidth, height))
+                    layout(placed.width, placed.height) { placed.place(0, 0) }
+                }
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .onSizeChanged { containerSize = it }

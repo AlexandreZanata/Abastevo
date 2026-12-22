@@ -547,7 +547,7 @@
 
     <!-- コミュニティキャプチャ（P10-T08 i18n） -->
     <string name="capture_disabled">コミュニティキャプチャは無効です。</string>
-    <string name="capture_permission_required">キャプチャにはカメラの許可が必要です。写真なしでも投稿を続けられます。</string>
+    <string name="capture_permission_required">価格を撮影するにはカメラを許可してください。</string>
     <string name="capture_cancelled">キャプチャはキャンセルされました。何も保存されませんでした。</string>
     <string name="source_badge_community">コミュニティ</string>
     <string name="source_badge_anp_dated">ANP • %1$s</string>
@@ -904,6 +904,7 @@
     <string name="capture_live_failed">撮影できませんでした。もう一度お試しください。</string>
     <string name="capture_live_zoom_manual">%1$s · 手動</string>
     <string name="capture_fuel_invalid">値を確認してください（例：5,89）</string>
+    <string name="capture_fix_marked_price">印の付いた価格を修正してから送信してください。</string>
     <string name="capture_remove_fuel">報告から燃料を削除</string>
     <string name="capture_show_all">すべての燃料を表示</string>
     <string name="capture_send_prices">%1$d件の価格を送信</string>
