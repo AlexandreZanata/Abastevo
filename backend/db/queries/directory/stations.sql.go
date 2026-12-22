@@ -550,19 +550,20 @@ func (q *Queries) ListStations(ctx context.Context, arg ListStationsParams) ([]L
 const nearbyStations = `-- name: NearbyStations :many
 
 WITH closest AS MATERIALIZED (
-    SELECT CASE WHEN COUNT(*) = $7::int THEN MAX(k.sphere_m) * 1.01 + 1 END AS reach_m
+    SELECT CASE WHEN COUNT(*) = $6::int THEN MAX(k.sphere_m) * 1.01 + 1 END AS reach_m
     FROM (
         SELECT s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography AS sphere_m
         FROM directory_stations AS s
         WHERE s.current_point IS NOT NULL AND (NOT $4::boolean
             OR s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography > $5::float8 * 1.01 + 1)
         ORDER BY s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography
-        LIMIT $7::int
+        LIMIT $6::int
     ) AS k
 )
 SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at,
+    ST_Y(current_point::geometry)::float8 AS lat, ST_X(current_point::geometry)::float8 AS lon,
     ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) AS distance_m
 FROM directory_stations
 WHERE current_point IS NOT NULL
@@ -570,11 +571,7 @@ WHERE current_point IS NOT NULL
         LEAST($3::int, (SELECT reach_m FROM closest)))
     AND (NOT $4::boolean
         OR directory_stations.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography >= $5::float8 * 0.99 - 1)
-    AND ($4::boolean = FALSE OR
-        (ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) > $5::float8) OR
-        (ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) = $5::float8 AND id::text > $6::text))
 ORDER BY distance_m ASC, id::text ASC
-LIMIT $7::int
 `
 
 type NearbyStationsParams struct {
@@ -583,7 +580,6 @@ type NearbyStationsParams struct {
 	RadiusM      int32   `json:"radius_m"`
 	HasCursor    bool    `json:"has_cursor"`
 	AfterDist    float64 `json:"after_dist"`
-	AfterID      string  `json:"after_id"`
 	LimitPlusOne int32   `json:"limit_plus_one"`
 }
 
@@ -600,12 +596,16 @@ type NearbyStationsRow struct {
 	CurrentQuality    pgtype.Text        `json:"current_quality"`
 	CurrentRevisionID pgtype.UUID        `json:"current_revision_id"`
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	Lat               float64            `json:"lat"`
+	Lon               float64            `json:"lon"`
 	DistanceM         interface{}        `json:"distance_m"`
 }
 
 // A page never measures every station of the radius: the index hands over the
 // closest ones after the cursor by the spherical distance, which differs from
 // the exact one by less than 1%, and that bounds how far the exact search looks.
+// The rows are the candidates of a page: a few more than it holds, and those
+// just before the cursor. The reader measures, orders and cuts them.
 func (q *Queries) NearbyStations(ctx context.Context, arg NearbyStationsParams) ([]NearbyStationsRow, error) {
 	rows, err := q.db.Query(ctx, nearbyStations,
 		arg.Lon,
@@ -613,7 +613,6 @@ func (q *Queries) NearbyStations(ctx context.Context, arg NearbyStationsParams) 
 		arg.RadiusM,
 		arg.HasCursor,
 		arg.AfterDist,
-		arg.AfterID,
 		arg.LimitPlusOne,
 	)
 	if err != nil {
@@ -636,6 +635,8 @@ func (q *Queries) NearbyStations(ctx context.Context, arg NearbyStationsParams) 
 			&i.CurrentQuality,
 			&i.CurrentRevisionID,
 			&i.CreatedAt,
+			&i.Lat,
+			&i.Lon,
 			&i.DistanceM,
 		); err != nil {
 			return nil, err

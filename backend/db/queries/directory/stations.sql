@@ -106,6 +106,8 @@ LIMIT @limit_plus_one::int;
 -- A page never measures every station of the radius: the index hands over the
 -- closest ones after the cursor by the spherical distance, which differs from
 -- the exact one by less than 1%, and that bounds how far the exact search looks.
+-- The rows are the candidates of a page: a few more than it holds, and those
+-- just before the cursor. The reader measures, orders and cuts them.
 
 -- name: NearbyStations :many
 WITH closest AS MATERIALIZED (
@@ -122,6 +124,7 @@ WITH closest AS MATERIALIZED (
 SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at,
+    ST_Y(current_point::geometry)::float8 AS lat, ST_X(current_point::geometry)::float8 AS lon,
     ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) AS distance_m
 FROM directory_stations
 WHERE current_point IS NOT NULL
@@ -129,11 +132,7 @@ WHERE current_point IS NOT NULL
         LEAST(@radius_m::int, (SELECT reach_m FROM closest)))
     AND (NOT @has_cursor::boolean
         OR directory_stations.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography >= sqlc.arg(after_dist)::float8 * 0.99 - 1)
-    AND (@has_cursor::boolean = FALSE OR
-        (ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) > @after_dist::float8) OR
-        (ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) = @after_dist::float8 AND id::text > @after_id::text))
-ORDER BY distance_m ASC, id::text ASC
-LIMIT @limit_plus_one::int;
+ORDER BY distance_m ASC, id::text ASC;
 
 -- name: StationCNPJ :one
 SELECT normalized_value FROM directory_identifiers
