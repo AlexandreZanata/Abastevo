@@ -2,6 +2,7 @@ package portalgen
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -73,7 +74,10 @@ type Options struct {
 	// LandingURL is the optional landing origin (scheme and host only). When
 	// set, the shared header and footer link back to landing pages with
 	// absolute URLs; when empty the artifact stays fully self-contained.
-	LandingURL   string
+	LandingURL string
+	// Context optionally ends the run between two files. The partial folder
+	// then stays on disk for the next run, since removing it takes minutes.
+	Context      context.Context
 	localeAssets fs.FS
 }
 
@@ -485,7 +489,7 @@ func Generate(opts Options) (Result, error) {
 	}
 	success := false
 	defer func() {
-		if !success {
+		if !success && stopped(opts.Context) == nil {
 			_ = os.RemoveAll(tmp)
 		}
 	}()
@@ -954,6 +958,9 @@ func geography(observations []observation) (map[string]int, map[string]int, map[
 }
 
 func (g *generator) writePage(rel, templateName string, data any) error {
+	if err := stopped(g.opts.Context); err != nil {
+		return err
+	}
 	if g.pages+1 > g.opts.MaxPages {
 		return &BudgetError{Msg: "portalgen: page budget exceeded"}
 	}
@@ -1002,6 +1009,9 @@ func (g *generator) writeAsset(rel string, data []byte) error {
 }
 
 func (g *generator) writeAssetRaw(rel string, data []byte) error {
+	if err := stopped(g.opts.Context); err != nil {
+		return err
+	}
 	if g.bytes+int64(len(data)) > g.opts.MaxBytes {
 		return &BudgetError{Msg: "portalgen: byte budget exceeded"}
 	}

@@ -1,6 +1,7 @@
 package portalgen
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -109,6 +110,10 @@ type PromoteOptions struct {
 	OfficialOnly    bool
 	RetainKeep      int
 	RetainMaxBytes  int64
+	// Context optionally ends the promotion between two files. It is never
+	// checked between the pointer switch and the state write. A stop during
+	// the cleanup that follows reports ErrReleasePrune: the release is live.
+	Context context.Context
 }
 
 type RollbackOptions struct {
@@ -164,7 +169,7 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		now = time.Now
 	}
 
-	verified, err := Verify(opts.ArtifactDir, VerifyOptions{SiteURL: opts.SiteURL, OfficialOnly: opts.OfficialOnly})
+	verified, err := Verify(opts.ArtifactDir, VerifyOptions{SiteURL: opts.SiteURL, OfficialOnly: opts.OfficialOnly, Context: opts.Context})
 	if err != nil {
 		return ReleaseState{}, fmt.Errorf("portal release: candidate verification: %w", err)
 	}
@@ -203,7 +208,10 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		if release.Withdrawn && !recoverablePause(state, release) {
 			return ReleaseState{}, ErrReleaseWithdrawn
 		}
-		if err := verifyRelease(opts.RootDir, content, opts.SiteURL, opts.OfficialOnly); err != nil {
+		if err := verifyRelease(opts.Context, opts.RootDir, content, opts.SiteURL, opts.OfficialOnly); err != nil {
+			if stop := stopped(opts.Context); stop != nil {
+				return ReleaseState{}, stop
+			}
 			return ReleaseState{}, ErrReleaseUnavailable
 		}
 		release.ContentSHA256 = content
@@ -232,17 +240,20 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 				return ReleaseState{}, err
 			}
 		}
-		return pruneAfterPromote(opts.RootDir, state)
+		return pruneAfterPromote(opts.Context, opts.RootDir, state)
 	}
 
 	targetName := releaseName(content)
 	releasePath := filepath.Join(opts.RootDir, ReleaseDir, targetName)
 	if _, err := os.Stat(releasePath); err == nil {
-		if err := verifyRelease(opts.RootDir, content, opts.SiteURL, opts.OfficialOnly); err != nil {
+		if err := verifyRelease(opts.Context, opts.RootDir, content, opts.SiteURL, opts.OfficialOnly); err != nil {
+			if stop := stopped(opts.Context); stop != nil {
+				return ReleaseState{}, stop
+			}
 			if current == content {
 				return ReleaseState{}, ErrReleaseUnavailable
 			}
-			if err := os.RemoveAll(releasePath); err != nil {
+			if err := RemoveTree(opts.Context, releasePath); err != nil {
 				return ReleaseState{}, err
 			}
 		}
@@ -256,11 +267,11 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		}
 		keep := false
 		defer func() {
-			if !keep {
+			if !keep && stopped(opts.Context) == nil {
 				_ = os.RemoveAll(tmp)
 			}
 		}()
-		if err := copyArtifact(opts.ArtifactDir, tmp); err != nil {
+		if err := copyArtifact(opts.Context, opts.ArtifactDir, tmp); err != nil {
 			return ReleaseState{}, err
 		}
 		if releaseSyncOnce {
@@ -268,7 +279,7 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 				return ReleaseState{}, err
 			}
 		}
-		if err := verifyReleaseDir(tmp, opts.SiteURL, content, opts.OfficialOnly); err != nil {
+		if err := verifyReleaseDir(opts.Context, tmp, opts.SiteURL, content, opts.OfficialOnly); err != nil {
 			return ReleaseState{}, fmt.Errorf("portal release: copied artifact verification: %w", err)
 		}
 		if err := os.Rename(tmp, releasePath); err != nil {
@@ -305,7 +316,7 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 	}
 	// The new release is live. Releases that can no longer be served or
 	// rolled back to leave the disk now (B-BR-ESP-REL-01).
-	return pruneAfterPromote(opts.RootDir, state)
+	return pruneAfterPromote(opts.Context, opts.RootDir, state)
 }
 
 func Rollback(opts RollbackOptions) (ReleaseState, error) {
@@ -340,7 +351,7 @@ func Rollback(opts RollbackOptions) (ReleaseState, error) {
 		return ReleaseState{}, ErrOfficialRevoked
 	}
 	if opts.Target == current {
-		if err := verifyRelease(opts.RootDir, current, opts.SiteURL, opts.OfficialOnly); err != nil {
+		if err := verifyRelease(context.Background(), opts.RootDir, current, opts.SiteURL, opts.OfficialOnly); err != nil {
 			return ReleaseState{}, ErrReleaseUnavailable
 		}
 		if _, err := rebuildRetained(opts.RootDir, state, []string{current}, opts.RetainKeep, opts.RetainMaxBytes, true); err != nil {
@@ -348,7 +359,7 @@ func Rollback(opts RollbackOptions) (ReleaseState, error) {
 		}
 		return state, nil
 	}
-	if err := verifyRelease(opts.RootDir, opts.Target, opts.SiteURL, opts.OfficialOnly); err != nil {
+	if err := verifyRelease(context.Background(), opts.RootDir, opts.Target, opts.SiteURL, opts.OfficialOnly); err != nil {
 		return ReleaseState{}, ErrReleaseUnavailable
 	}
 	transitionRequired := []string{opts.Target}
@@ -431,7 +442,7 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 		if revokedOfficial(state, release) {
 			return ReleaseState{}, ErrOfficialRevoked
 		}
-		if err := verifyRelease(opts.RootDir, fallback, opts.SiteURL, opts.OfficialOnly); err != nil {
+		if err := verifyRelease(context.Background(), opts.RootDir, fallback, opts.SiteURL, opts.OfficialOnly); err != nil {
 			return ReleaseState{}, ErrReleaseUnavailable
 		}
 	}
@@ -523,7 +534,7 @@ func CurrentRelease(root, siteURL string, officialOnly bool) (Release, ReleaseSt
 	if !ok || release.Withdrawn {
 		return Release{}, ReleaseState{}, ErrReleaseWithdrawn
 	}
-	if err := verifyRelease(root, current, siteURL, officialOnly); err != nil {
+	if err := verifyRelease(context.Background(), root, current, siteURL, officialOnly); err != nil {
 		return Release{}, ReleaseState{}, ErrReleaseUnavailable
 	}
 	if err := verifyRetainedCurrent(root, current); err != nil {
@@ -749,12 +760,12 @@ func releaseMetadata(manifest Manifest) Release {
 	}
 }
 
-func verifyRelease(root, content, siteURL string, officialOnly bool) error {
-	return verifyReleaseDir(releasePath(root, content), siteURL, content, officialOnly)
+func verifyRelease(ctx context.Context, root, content, siteURL string, officialOnly bool) error {
+	return verifyReleaseDir(ctx, releasePath(root, content), siteURL, content, officialOnly)
 }
 
-func verifyReleaseDir(path, siteURL, expected string, officialOnly bool) error {
-	result, err := Verify(path, VerifyOptions{SiteURL: siteURL, OfficialOnly: officialOnly})
+func verifyReleaseDir(ctx context.Context, path, siteURL, expected string, officialOnly bool) error {
+	result, err := Verify(path, VerifyOptions{SiteURL: siteURL, OfficialOnly: officialOnly, Context: ctx})
 	if err != nil {
 		return err
 	}
@@ -781,9 +792,12 @@ func validReleaseName(name string) bool {
 	return err == nil
 }
 
-func copyArtifact(src, dst string) error {
+func copyArtifact(ctx context.Context, src, dst string) error {
 	return filepath.WalkDir(src, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
+			return err
+		}
+		if err := stopped(ctx); err != nil {
 			return err
 		}
 		if entry.Type()&fs.ModeSymlink != 0 {

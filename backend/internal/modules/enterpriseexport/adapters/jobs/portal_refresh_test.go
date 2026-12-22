@@ -469,8 +469,12 @@ func TestRefreshLockIsExclusive(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer unlock()
-	if err := runRefresh(t, handler); !errors.Is(err, ErrRefreshBusy) {
+	err = runRefresh(t, handler)
+	if !errors.Is(err, ErrRefreshBusy) {
 		t.Fatal("busy refresh accepted", err)
+	}
+	if delay, ok := platformjobs.Postponed(err); !ok || delay <= 0 {
+		t.Fatalf("a busy lock would use up an attempt: %v %v", delay, ok)
 	}
 }
 

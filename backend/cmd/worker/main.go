@@ -1075,6 +1075,7 @@ func run() error {
 				SearchScriptPath: cfg.EnterprisePortalSearchScript,
 				LandingURL:       cfg.EnterprisePortalLandingURL,
 				Status:           qualitySourceStatus(raw),
+				LockWait:         enterprisejobs.RefreshLockWait,
 			}
 		}
 	}

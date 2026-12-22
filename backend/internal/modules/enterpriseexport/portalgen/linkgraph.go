@@ -2,6 +2,7 @@ package portalgen
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/xml"
@@ -73,7 +74,7 @@ func VerifyLinkGraph(dir string, opts LinkGraphOptions) (LinkGraphResult, error)
 	if minInbound <= 0 {
 		minInbound = DefaultMinInboundLinks
 	}
-	files, err := walkArtifact(dir)
+	files, err := walkArtifact(context.Background(), dir)
 	if err != nil {
 		return LinkGraphResult{}, err
 	}

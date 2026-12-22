@@ -19,6 +19,18 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
   candidates/, portal-refresh-state.json, map/   owned by other tools
 ```
 
+## A refresh run
+
+- Only one refresh runs at a time (`.portal-refresh.lock`). A second one waits
+  up to 90 seconds, which covers the drain of an old worker, and then goes back
+  to the queue. The wait uses up no attempt.
+- The 15-minute schedule adds no job while one is queued or running. The
+  refresh that follows an export build is always queued.
+- A shutdown ends a run between two files. The live release and the refresh
+  receipt stay as they were, the job returns to the queue with its attempt, and
+  partial folders stay on disk for the next run.
+- Once `current` has moved, a run always writes `state.json` before it stops.
+
 ## B-BR-ESP-REL-01 — Release retention
 
 - A folder under `releases/` stays only while it can still be served:

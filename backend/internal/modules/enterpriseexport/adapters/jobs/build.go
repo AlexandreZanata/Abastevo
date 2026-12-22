@@ -37,6 +37,7 @@ const (
 	defaultWindowWeeks  = 5
 	maxWindowWeeks      = 12
 	staleCandidateAge   = 24 * time.Hour
+	buildBusyDelay      = 2 * time.Minute
 )
 
 type BuildPayload struct {
@@ -123,7 +124,7 @@ func (b Build) maxPrices() int {
 
 // Handle resolves the newest official window, coalesces unchanged work through
 // the state file, builds one candidate and writes analytics/state. A busy lock
-// is a retryable error; a failed/cancelled build leaves the previous state.
+// postpones the job; a failed/cancelled build leaves the previous state.
 func (b Build) Handle(ctx context.Context, job platformjobs.Job) error {
 	var payload BuildPayload
 	if len(job.Payload) > 0 {
@@ -143,6 +144,9 @@ func (b Build) Handle(ctx context.Context, job platformjobs.Job) error {
 		return fmt.Errorf("enterprise export: pool and root are required")
 	}
 	release, err := Lock(b.Root)
+	if errors.Is(err, ErrBuildBusy) {
+		return platformjobs.Postpone(err, buildBusyDelay)
+	}
 	if err != nil {
 		return err
 	}

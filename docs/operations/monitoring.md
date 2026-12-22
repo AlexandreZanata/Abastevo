@@ -240,9 +240,6 @@ the newest verified daily backup and the last off-host pull. It pushes to the sa
 notices when this evaluator stops (`monitoring_stale`).
 
 ## Known gaps
-- `enterprise-portal-refresh` jobs that lose the refresh lock
-  (`ErrRefreshBusy`) still end dead; each pages. Acknowledge one after the
-  next scheduled refresh succeeded.
 - The evaluator and the host check watch each other only on the same host:
   if the whole VPS is down, no notice arrives. An external uptime check of
   `https://api.abastevo.com.br/health/ready` would close that.

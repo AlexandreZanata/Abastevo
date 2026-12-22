@@ -40,6 +40,15 @@ func Postpone(cause error, delay time.Duration) error {
 	return postponed{cause: cause, delay: delay}
 }
 
+// Postponed reports whether a handler asked for a later run, and when.
+func Postponed(err error) (time.Duration, bool) {
+	var later postponed
+	if errors.As(err, &later) {
+		return later.delay, true
+	}
+	return 0, false
+}
+
 // Dispatcher claims jobs and runs their registered handlers. Unknown kinds
 // and version mismatches fail toward DEAD with a reason; handler errors
 // retry with backoff until the cap, then park. Cancellation stops between
@@ -112,9 +121,8 @@ func (d *Dispatcher) RunOnce(ctx context.Context) (bool, error) {
 		if ctx.Err() != nil {
 			return true, d.postpone(ctx, job, 0, "worker shutdown: "+handlerErr.Error())
 		}
-		var later postponed
-		if errors.As(handlerErr, &later) {
-			return true, d.postpone(ctx, job, later.delay, handlerErr.Error())
+		if delay, ok := Postponed(handlerErr); ok {
+			return true, d.postpone(ctx, job, delay, handlerErr.Error())
 		}
 		delay := d.retryDelay()
 		if backoff, ok := handler.(Backoff); ok {

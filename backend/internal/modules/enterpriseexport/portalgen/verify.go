@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
@@ -114,6 +115,8 @@ type VerifyOptions struct {
 	// metodologia and 404 only) and refuses any price, station, search,
 	// insight or download route.
 	OfficialOnly bool
+	// Context optionally ends the check between two files.
+	Context context.Context
 }
 
 type VerifyResult struct {
@@ -205,6 +208,9 @@ func verifyOne(dir string, opts VerifyOptions) (VerifyResult, Manifest, error) {
 	previous := ""
 	var totalBytes int64
 	for _, digest := range manifest.Files {
+		if err := stopped(opts.Context); err != nil {
+			return VerifyResult{}, Manifest{}, err
+		}
 		if err := safeRelPath(digest.Path); err != nil || !allowedExtensions[strings.ToLower(filepath.Ext(digest.Path))] {
 			return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: invalid file path")
 		}
@@ -248,7 +254,7 @@ func verifyOne(dir string, opts VerifyOptions) (VerifyResult, Manifest, error) {
 	if manifest.Pages > defaultMaxPages || len(files)+1 > maxFiles || totalBytes > maxBytes {
 		return VerifyResult{}, Manifest{}, &BudgetError{Msg: "portalcheck: file/byte/page budget exceeded"}
 	}
-	onDisk, err := walkArtifact(dir)
+	onDisk, err := walkArtifact(opts.Context, dir)
 	if err != nil {
 		return VerifyResult{}, Manifest{}, err
 	}
@@ -263,7 +269,7 @@ func verifyOne(dir string, opts VerifyOptions) (VerifyResult, Manifest, error) {
 			return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: unlisted artifact file %s", rel)
 		}
 	}
-	if err := checkPrivacy(dir, files); err != nil {
+	if err := checkPrivacy(opts.Context, dir, files); err != nil {
 		return VerifyResult{}, Manifest{}, err
 	}
 	pageCount := 0
@@ -301,10 +307,13 @@ func verifyOne(dir string, opts VerifyOptions) (VerifyResult, Manifest, error) {
 	return result, manifest, nil
 }
 
-func walkArtifact(dir string) ([]string, error) {
+func walkArtifact(ctx context.Context, dir string) ([]string, error) {
 	var out []string
 	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
+			return err
+		}
+		if err := stopped(ctx); err != nil {
 			return err
 		}
 		if path == dir {
@@ -407,8 +416,11 @@ func compareFileDigests(left, right []FileDigest) error {
 	return nil
 }
 
-func checkPrivacy(dir string, files map[string]FileDigest) error {
+func checkPrivacy(ctx context.Context, dir string, files map[string]FileDigest) error {
 	for path := range files {
+		if err := stopped(ctx); err != nil {
+			return err
+		}
 		body, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path)))
 		if err != nil {
 			return fmt.Errorf("portalcheck: unreadable text artifact")
@@ -798,6 +810,9 @@ func checkBudgetsAndHTML(dir string, files map[string]FileDigest, manifest Manif
 	sitemapSeen := false
 	sizer := newGzipSizer()
 	for path := range files {
+		if err := stopped(opts.Context); err != nil {
+			return VerifyResult{}, err
+		}
 		body, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path)))
 		if err != nil {
 			return VerifyResult{}, fmt.Errorf("portalcheck: unreadable artifact")

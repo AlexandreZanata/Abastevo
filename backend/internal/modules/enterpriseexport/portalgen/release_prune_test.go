@@ -2,6 +2,7 @@ package portalgen
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -65,7 +66,7 @@ func legacyBacklog(t *testing.T) (root, a, b, c string) {
 	saved := filepath.Join(t.TempDir(), "stale")
 	link := linkFile
 	linkFile = func(string, string) error { return errors.New("copy instead") }
-	err := copyArtifact(releasePath(root, a), saved)
+	err := copyArtifact(context.Background(), releasePath(root, a), saved)
 	linkFile = link
 	if err != nil {
 		t.Fatal(err)
