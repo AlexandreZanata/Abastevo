@@ -995,6 +995,8 @@
         "tolls": "Tolls on the route",
         "tollsTyped": "Tolls you entered",
         "returnTolls": "On the way back, tolls add up to {value} with every axle. That amount is not in the total.",
+        "returnUnknownOne": "On the way back, {count} toll without a price is left out of that sum.",
+        "returnUnknownMany": "On the way back, {count} tolls without a price are left out of that sum.",
         "noTolls": "No tolls in this result: add the route's tolls, which the law requires.",
         "perKm": "Value per km",
         "diesel": "Diesel one way",

@@ -235,6 +235,25 @@ test('the freight request carries the route and the cargo, never the diesel valu
   assert.equal(rules.dieselCost(408000, { ...input, dieselKmLTenths: undefined }), null);
 });
 
+test('a fractional distance is worked out from the published tables, not sent to the server', () => {
+  const input = { distanceKm: 120.5, axles: 5, cargo: 'GENERAL', combination: true, highPerformance: false, emptyReturn: false };
+  assert.equal(rules.serverReads(input), false);
+  assert.equal(rules.serverReads({ ...input, distanceKm: 408 }), true);
+  assert.equal(rules.serverReads({ ...input, distanceKm: undefined, from: '4106902', to: '3550308' }), true);
+  const data = { act: 'A', effective_from: '2026-09-30', tables: { A: { GENERAL: { 5: [68284, 65756] } } } };
+  assert.deepEqual([rules.freightFloor(data, input).distance_m, rules.freightFloor(data, input).displacement], [120500, 82282]);
+  assert.equal(rules.freightFloor(data, { ...input, distanceKm: 0.0001 }).distance_m, 1, 'a price per kilometre always has a distance');
+});
+
+test('the toll of the empty return says how many tolls it leaves out', () => {
+  const say = (key, vars) => `${key} ${vars.value ?? vars.count}`;
+  const notes = (data) => rules.returnNotes(data, ',', say).map((note) => note.replace(/\s/g, ' '));
+  assert.deepEqual(notes({ toll_return: 7200, toll_return_unknown: 0 }), ['returnTolls R$ 72,00']);
+  assert.deepEqual(notes({ toll_return: 7200, toll_return_unknown: 1 }), ['returnTolls R$ 72,00', 'returnUnknownOne 1']);
+  assert.deepEqual(notes({ toll_return: 0, toll_return_unknown: 2 }), ['returnUnknownMany 2']);
+  assert.deepEqual(notes({ toll_return: null, toll_return_unknown: null }), []);
+});
+
 test('searches ignore accents and case, and cells keep unknown apart from zero', () => {
   const rows = [['Praça São João', 1, 'Exemplo', 'BR-116', 'SP', 0, null, 900, 1, 0], ['Sem estado', 0, '', 'BR-101', '', 500, 250, 500, 0, 0], ['Por trecho', 1, '', '', 'RJ', null, null, null, 3, 1]];
   const textOf = (row) => row.slice(0, 5).join(' ');

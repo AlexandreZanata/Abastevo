@@ -60,6 +60,7 @@ export interface FreightResult {
   toll: number;
   toll_unknown: number;
   toll_return?: number | null;
+  toll_return_unknown?: number | null;
   total: number;
   trip: Trip | null;
 }
@@ -116,7 +117,7 @@ export function freightFloor(data: FreightFloor, input: FreightInput): FreightRe
   const used = columns.filter((axles) => axles <= input.axles).at(-1) ?? columns[0];
   const cell = used === undefined ? undefined : row[String(used)];
   if (used === undefined || !cell) return null;
-  const meters = Math.round(input.distanceKm * 1000);
+  const meters = Math.max(1, Math.round(input.distanceKm * 1000));
   const displacement = halfUp(meters * cell[0], 100000);
   const emptyReturn = input.emptyReturn ? halfUp(meters * cell[0] * 92, 10000000) : 0;
   const floor = displacement + cell[1] + emptyReturn;
@@ -125,6 +126,9 @@ export function freightFloor(data: FreightFloor, input: FreightInput): FreightRe
     displacement, loading: cell[1], empty_return: emptyReturn, floor, toll: 0, toll_unknown: 0, total: floor, trip: null,
   };
 }
+
+/** The server answers cities and whole kilometres. */
+export const serverReads = (input: FreightInput): boolean => input.distanceKm === undefined || Number.isInteger(input.distanceKm);
 
 /** Route, cargo and axles. The diesel values stay in the browser. */
 export function freightQuery(input: FreightInput): string {
@@ -231,6 +235,15 @@ function tollList(doc: Document, tolls: readonly Toll[], vehicle: string, string
   return list;
 }
 
+/** Tolls of the empty return, outside the total, and how many it leaves out. */
+export function returnNotes(data: Pick<FreightResult, 'toll_return' | 'toll_return_unknown'>, decimal: string, say: Say): string[] {
+  const missing = data.toll_return_unknown ?? 0;
+  return [
+    data.toll_return ? say('returnTolls', { value: moneyText(data.toll_return, decimal) }) : '',
+    missing > 0 ? say(missing === 1 ? 'returnUnknownOne' : 'returnUnknownMany', { count: missing }) : '',
+  ].filter(Boolean);
+}
+
 function tollNotes(summary: TollSummary, vehicle: string, tolls: readonly Toll[], strings: RoadStrings, say: Say): string[] {
   const many = (key: string, value: number): string => say(value === 1 ? `${key}One` : `${key}Many`, { count: value });
   const notes: string[] = [];
@@ -327,7 +340,7 @@ function setupTrip(form: HTMLFormElement, strings: RoadStrings): void {
     if (route) void load();
   });
   vehicle.addEventListener('change', paint);
-  returning?.addEventListener('change', () => { if (trips.length > 0) void load(); });
+  returning?.addEventListener('change', () => { if (route) void load(); });
   panel?.querySelector('[data-tool-clear]')?.addEventListener('click', () => {
     for (const city of cities) city.clear();
     form.reset();
@@ -434,7 +447,7 @@ function setupFreight(form: HTMLFormElement, strings: RoadStrings): void {
     if (route || typedToll !== null) nodes.push(row(say(typedToll === null ? 'tolls' : 'tollsTyped'), money(toll)));
     nodes.push(row(say('perKm'), money(Math.round(total / (data.distance_m / 1000))), 'result-row result-highlight'));
     if (diesel !== null) nodes.push(row(say('diesel'), money(diesel)), make(doc, 'p', 'road-note', say('dieselNote')));
-    if (route && data.toll_return) nodes.push(make(doc, 'p', 'road-note', say('returnTolls', { value: money(data.toll_return) })));
+    nodes.push(...returnNotes(data, decimal, say).map((note) => make(doc, 'p', 'road-note', note)));
     if (!route && typedToll === null) nodes.push(make(doc, 'p', 'road-note', say('noTolls')));
     if (data.trip) {
       const { tolls } = data.trip;
@@ -491,26 +504,25 @@ function setupFreight(form: HTMLFormElement, strings: RoadStrings): void {
     const toll = typedToll === null ? null : Math.round(typedToll * 100);
     button.disabled = true;
     message(say('loadingResult'));
+    // A typed distance needs only the published tables.
+    const local = async (offline: boolean): Promise<void> => {
+      const data = freightFloor(await loadList<FreightFloor>(strings.data['freight'] ?? ''), input);
+      if (mine !== turn) return;
+      if (data) paint(data, input, toll, null, offline);
+      else message(say('noCell'));
+    };
     try {
+      if (!serverReads(input)) {
+        await local(false);
+        return;
+      }
       const data = await getJson<FreightResult>(`/v1/road-costs/freight?${freightQuery(input)}`);
       if (mine === turn) paint(data, input, toll, route, false);
     } catch (error) {
       if (mine !== turn) return;
-      if (error instanceof NoResultError) {
-        message(error.status === 404 ? tripSay('noRoute') : say('noCell'));
-      } else if (route) {
-        message(say('failed'));
-      } else {
-        // A typed distance needs only the published tables.
-        try {
-          const data = freightFloor(await loadList<FreightFloor>(strings.data['freight'] ?? ''), input);
-          if (mine !== turn) return;
-          if (data) paint(data, input, toll, null, true);
-          else message(say('noCell'));
-        } catch {
-          if (mine === turn) message(say('failed'));
-        }
-      }
+      if (error instanceof NoResultError) message(error.status === 404 ? tripSay('noRoute') : say('noCell'));
+      else if (route || !serverReads(input)) message(say('failed'));
+      else await local(true).catch(() => { if (mine === turn) message(say('failed')); });
     } finally {
       if (mine === turn) button.disabled = false;
     }

@@ -995,6 +995,8 @@
         "tolls": "Peajes de la ruta",
         "tollsTyped": "Peajes informados",
         "returnTolls": "En la vuelta, los peajes suman {value} con todos los ejes. Ese valor queda fuera del total.",
+        "returnUnknownOne": "En la vuelta, {count} peaje sin valor queda fuera de esa suma.",
+        "returnUnknownMany": "En la vuelta, {count} peajes sin valor quedan fuera de esa suma.",
         "noTolls": "Sin peaje en esta cuenta: suma el valor del trayecto, que es obligatorio por ley.",
         "perKm": "Valor por km",
         "diesel": "Diésel de la ida",

@@ -995,6 +995,8 @@
         "tolls": "Pedágios da rota",
         "tollsTyped": "Pedágios informados",
         "returnTolls": "Na volta, os pedágios somam {value} com todos os eixos. Esse valor fica fora do total.",
+        "returnUnknownOne": "Na volta, {count} pedágio sem valor ficou fora dessa soma.",
+        "returnUnknownMany": "Na volta, {count} pedágios sem valor ficaram fora dessa soma.",
         "noTolls": "Sem pedágio nesta conta: some o valor do trajeto, que é obrigatório por lei.",
         "perKm": "Valor por km",
         "diesel": "Diesel da ida",
