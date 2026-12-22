@@ -8,6 +8,7 @@ import (
 )
 
 func TestSlugifyFollowsTheSharedAlgorithm(t *testing.T) {
+	t.Parallel()
 	for input, want := range map[string]string{
 		"ALTA FLORESTA D'OESTE":           "alta-floresta-doeste",
 		"SÃO PAULO":                       "sao-paulo",
@@ -28,6 +29,7 @@ func TestSlugifyFollowsTheSharedAlgorithm(t *testing.T) {
 }
 
 func TestIBGESlugsAreUniquePerState(t *testing.T) {
+	t.Parallel()
 	raw := map[string]struct {
 		N string `json:"n"`
 		U string `json:"u"`
@@ -56,6 +58,7 @@ func TestIBGESlugsAreUniquePerState(t *testing.T) {
 }
 
 func TestGeoRoutes(t *testing.T) {
+	t.Parallel()
 	if got := stateRoute("MT"); got != "/precos/mt/" {
 		t.Errorf("stateRoute = %q", got)
 	}
@@ -81,6 +84,7 @@ func TestGeoRoutes(t *testing.T) {
 
 // B-BR-SHARE-01: the app builds city links with the same vectors.
 func TestSlugifyMatchesTheSharedShareLinkVectors(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("../../../../../contracts/testdata/share-links/slug-v1.psv")
 	if err != nil {
 		t.Fatal(err)

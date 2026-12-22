@@ -178,6 +178,7 @@ sql:
       - db/migrations/000187_ownership_transfer_hardening.sql
       - db/migrations/000188_employee_invitations.sql
       - db/migrations/000286_organization_closure.sql
+      - db/migrations/000332_organization_platform_index.sql
     gen:
       go:
         package: organization
@@ -256,6 +257,7 @@ sql:
       - db/migrations/000147_station_fact_projection_clock.sql
       - db/migrations/000148_station_fact_reprojection_campaigns.sql
       - db/migrations/000149_station_address_provenance.sql
+      - db/migrations/000329_station_public_search.sql
     gen:
       go:
         package: directory
@@ -919,6 +921,8 @@ sql:
       - db/migrations/000310_organization_expense_reviews.sql
       - db/migrations/000311_organization_budget_lines.sql
       - db/migrations/000315_organization_fueling_author.sql
+      - db/migrations/000333_organization_fueling_duplicate_decisions.sql
+      - db/migrations/000334_organization_fueling_void.sql
     gen:
       go:
         package: fueling

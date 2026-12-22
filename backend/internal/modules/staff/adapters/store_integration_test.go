@@ -21,7 +21,7 @@ import (
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 	staffapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/staff/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/staff/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -62,7 +62,7 @@ func freshDB(t *testing.T) *pgxpool.Pool {
 		}
 	})
 	u.Path = "/" + name
-	if _, err = migrate.Apply(ctx, u.String(), migrations.Files); err != nil {
+	if _, err = migratetest.Apply(ctx, u.String(), migrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(ctx, u.String())

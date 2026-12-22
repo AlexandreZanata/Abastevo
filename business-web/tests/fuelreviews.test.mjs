@@ -77,6 +77,91 @@ test('Block suspected duplicate approval and require an explicit tank answer and
   assert.equal(c.state.detail.history.at(-1).tank, false);
 });
 
+test('B-BR-EMP-651: keep both similar fuelings with a reason, then approve', async () => {
+  const pair = { fueling_id: uuid(30), revision: 2, state: 'APPROVED', occurred_at: at, quantity: '150000', paid_centavos: '97350', decided: false, reason: '' };
+  let view = { ...current, suspected_duplicate: true, duplicates: [pair] };
+  const sent = [];
+  const c = new FuelReviews({
+    async privatePost(path, body) {
+      if (path === base + id + '/review/read') return view;
+      sent.push({ path, body });
+      if (path === base + id + '/review/keep-both') {
+        view = { ...view, suspected_duplicate: false, duplicates: [{ ...pair, decided: true, reason: body.reason }] };
+        return { sequence: 2, state: 'IN_REVIEW', replayed: false };
+      }
+      view = { ...view, sequence: 3, state: 'APPROVED', history: [...view.history, entry(3, 'APPROVE', 'APPROVED')] };
+      return { sequence: 3, state: 'APPROVED', replayed: false };
+    }
+  }, () => {}, () => {});
+  c.select(authority());
+  await c.open(id);
+  assert.equal(c.state.detail.duplicates[0].paid, '97350');
+  await c.decide('APPROVE', '');
+  await c.keepBoth(uuid(30), ' ');
+  await c.keepBoth(uuid(31), 'Duas viagens no mesmo dia');
+  assert.equal(sent.length, 0);
+  await c.keepBoth(uuid(30), 'Duas viagens no mesmo dia');
+  assert.equal(sent[0].path, base + id + '/review/keep-both');
+  assert.deepEqual({ ...sent[0].body, operation_id: '' }, { schema_version: 1, operation_id: '', revision: 2, other_fueling_id: uuid(30), other_revision: 2, reason: 'Duas viagens no mesmo dia' });
+  assert.equal(c.state.detail.duplicates[0].decided, true);
+  assert.equal(c.state.detail.review, 'IN_REVIEW');
+  await c.keepBoth(uuid(30), 'Outra vez');
+  assert.equal(sent.length, 1);
+  await c.decide('APPROVE', '');
+  assert.equal(c.state.detail.review, 'APPROVED');
+});
+
+test('A similar fueling with inconsistent data is refused, and an older answer without the list stays readable', () => {
+  const pair = { fueling_id: uuid(30), revision: 1, state: 'SUBMITTED', occurred_at: at, quantity: '1', paid_centavos: '0', decided: false, reason: '' };
+  assert.deepEqual(parseFuel({ ...first, suspected_duplicate: true }, id).duplicates, []);
+  assert.equal(parseFuel({ ...first, suspected_duplicate: true, duplicates: [pair] }, id).duplicates.length, 1);
+  for (const duplicates of [null, [{ ...pair, fueling_id: id }], [pair, pair], [{ ...pair, reason: 'x' }], [{ ...pair, decided: true }], [{ ...pair, state: 'DRAFT' }],
+    [{ ...pair, quantity: 1 }]]) assert.throws(() => parseFuel({ ...first, suspected_duplicate: true, duplicates }, id));
+  assert.throws(() => parseFuel({ ...first, suspected_duplicate: false, duplicates: [pair] }, id));
+});
+
+test('B-BR-EMP-653: void an approved fueling once, with a reason and an explicit tank answer', async () => {
+  const history = [...current.history, entry(3, 'APPROVE', 'APPROVED')];
+  let view = { ...current, sequence: 3, state: 'APPROVED', history, voidable: true };
+  const sent = [];
+  const c = new FuelReviews({
+    privateContent: () => assert.fail('no private read expected'),
+    async privatePost(path, body) {
+      if (path === base + id + '/review/read') return view;
+      sent.push({ path, body });
+      view = { ...view, sequence: 4, state: 'VOIDED', voidable: false, history: [...history, entry(4, 'VOID', 'VOIDED', body.reason, {}, body.fuel_entered_tank)] };
+      return { sequence: 4, state: 'VOIDED', replayed: false };
+    }
+  }, () => {}, () => {});
+  c.select(authority());
+  await c.open(id);
+  await c.voidApproved(' ', false);
+  await c.voidApproved('Veículo errado');
+  assert.equal(sent.length, 0);
+  await c.voidApproved('Veículo errado', false);
+  assert.equal(sent[0].path, base + id + '/void');
+  assert.deepEqual({ ...sent[0].body, operation_id: '' }, { schema_version: 1, operation_id: '', revision: 3, reason: 'Veículo errado', fuel_entered_tank: false });
+  assert.equal(c.state.detail.review, 'VOIDED');
+  assert.equal(c.state.detail.history.at(-1).reason, 'Veículo errado');
+  await c.voidApproved('Outra vez', false);
+  await c.decide('OPEN', '');
+  assert.equal(sent.length, 1);
+});
+
+test('B-BR-EMP-653: only an approved fueling is voidable, and a void closes the history', async () => {
+  const approved = { ...current, sequence: 3, state: 'APPROVED', history: [...current.history, entry(3, 'APPROVE', 'APPROVED')] };
+  assert.equal(parseFuel(approved, id).voidable, false);
+  const { c, calls } = client(approved);
+  await c.open(id);
+  await c.voidApproved('Veículo errado', false);
+  assert.equal(calls.length, 1);
+  assert.throws(() => parseFuel({ ...approved, voidable: 'yes' }, id));
+  assert.throws(() => parseFuel({ ...current, voidable: true }, id));
+  const voided = (reason, tank, before = approved) => ({ ...before, sequence: before.sequence + 1, state: 'VOIDED', history: [...before.history, entry(before.sequence + 1, 'VOID', 'VOIDED', reason, {}, tank)] });
+  assert.equal(parseFuel(voided('Veículo errado', true), id).review, 'VOIDED');
+  for (const bad of [voided('', true), voided('Veículo errado', null), voided('Veículo errado', true, current), voided('De novo', true, voided('Veículo errado', true))]) assert.throws(() => parseFuel(bad, id));
+});
+
 test('An independent return keeps the supplied reason, with no tank inference', async () => {
   const { c, calls } = client(current);
   await c.open(id);

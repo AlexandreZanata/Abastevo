@@ -17,6 +17,7 @@ import (
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -128,7 +129,7 @@ func TestStateIntakePopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected state-intake migration failure not reached", err)
 	}
 	var clean bool
@@ -140,13 +141,13 @@ func TestStateIntakePopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T
 		current[path] = data
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if got, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(got) != 1 || got[0] != "000219" {
+	if got, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(got) != 1 || got[0] != "000219" {
 		t.Fatal("ordinary state-intake migration recovery", got, err)
 	}
 	if before != snapshot() {
 		t.Fatal("state-intake upgrade rewrote existing state")
 	}
-	if got, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(got) != 0 {
+	if got, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(got) != 0 {
 		t.Fatal("state-intake migration no-op replay", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
@@ -155,7 +156,7 @@ func TestStateIntakePopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T
 	if err := f.Admin.QueryRow(t.Context(), `SELECT relrowsecurity AND relforcerowsecurity AND relowner=(SELECT oid FROM pg_roles WHERE rolname=$1 AND NOT rolsuper AND NOT rolbypassrls) FROM pg_class WHERE oid='org_sync_state_intakes'::regclass`, migrator).Scan(&clean); err != nil || !clean {
 		t.Fatal("state table not owned by the ordinary forced-RLS migrator", err)
 	}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 219 rehearsal", err)
 	}
 	f.GrantStateIntake(t)

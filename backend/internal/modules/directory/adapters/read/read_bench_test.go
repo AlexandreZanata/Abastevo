@@ -34,7 +34,7 @@ const benchMirrorSearchSQL = `EXPLAIN (ANALYZE, BUFFERS)
 SELECT id FROM directory_stations
 WHERE ($1::text = '' OR state = $1)
     AND ($2::text = '' OR municipality_code = $2)
-    AND ($3::text = '' OR display_name ILIKE '%' || $3 || '%')
+    AND ($3::text = '' OR public_search_name ILIKE '%' || $3 || '%')
     AND ($4::text = '' OR id > NULLIF($4::text, '')::uuid)
 ORDER BY id ASC
 LIMIT $5::int`

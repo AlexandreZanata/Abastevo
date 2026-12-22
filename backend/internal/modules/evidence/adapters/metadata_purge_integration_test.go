@@ -13,7 +13,7 @@ import (
 	"time"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func TestMetadataPurgeRetainsUnconfirmedCopies(t *testing.T) {
@@ -172,13 +172,13 @@ func TestMetadataPurgeIndexUpgradePreservesUnconfirmedCopy(t *testing.T) {
 	ctx := context.Background()
 	obj := readyFixture(t, s, "e0000000-0000-4000-8000-000000000001", "upgrade-copy")
 	backdateObject(t, pool, obj.ID, time.Now().Add(-91*24*time.Hour))
-	if applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 1 || applied[0] != "000070" {
+	if applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 1 || applied[0] != "000070" {
 		t.Fatal(applied, err)
 	}
 	if n, err := s.PurgeObjectsBefore(ctx, time.Now().Add(-90*24*time.Hour)); err != nil || n != 0 {
 		t.Fatal("upgrade lost unconfirmed copy", n, err)
 	}
-	if applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
 		t.Fatal(applied, err)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 	"io/fs"
@@ -100,7 +101,7 @@ func TestRedemptionOrdinaryPopulatedUpgradeRollbackRecovery(t *testing.T) {
 		t.Fatal(e)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, e := migrate.Apply(t.Context(), location.String(), broken); e == nil || !strings.Contains(e.Error(), "SQLSTATE 22012") {
+	if _, e := migratetest.Apply(t.Context(), location.String(), broken); e == nil || !strings.Contains(e.Error(), "SQLSTATE 22012") {
 		t.Fatal("failure injection not reached", e)
 	}
 	var clean bool
@@ -112,13 +113,13 @@ func TestRedemptionOrdinaryPopulatedUpgradeRollbackRecovery(t *testing.T) {
 		current[key] = value
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, e := migrate.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 1 || applied[0] != "000189" {
+	if applied, e := migratetest.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 1 || applied[0] != "000189" {
 		t.Fatal("upgrade recovery", applied, e)
 	}
 	if snapshot() != before {
 		t.Fatal("previous history rewritten")
 	}
-	if applied, e := migrate.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 0 {
+	if applied, e := migratetest.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 0 {
 		t.Fatal("repeat migration", e)
 	}
 	if e := migrate.Check(t.Context(), f.Admin, previous); e != nil {

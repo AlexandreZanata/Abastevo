@@ -67,10 +67,19 @@ func WithOrgTx(ctx context.Context, pool *pgxpool.Pool, scope kernel.OrgScope, w
 		return err
 	}
 	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		if err := requireSafeOrgRole(ctx, tx); err != nil {
-			return err
+		// One round trip: the scope lasts only for this transaction, and a
+		// refused role rolls it back before any work runs.
+		var setup pgx.Batch
+		setup.Queue(unsafeOrgRoleSQL)
+		setup.Queue(`SELECT pg_catalog.set_config('anpfuel.org_id', $1, true),pg_catalog.set_config('anpfuel.account_context','',true)`, scope.OrgID().String())
+		results := tx.SendBatch(ctx, &setup)
+		roleErr := safeOrgRole(results.QueryRow())
+		if roleErr != nil {
+			_ = results.Close()
+			return roleErr
 		}
-		if _, err := tx.Exec(ctx, `SELECT pg_catalog.set_config('anpfuel.org_id', $1, true),pg_catalog.set_config('anpfuel.account_context','',true)`, scope.OrgID().String()); err != nil {
+		_, err := results.Exec()
+		if err = errors.Join(err, results.Close()); err != nil {
 			return fmt.Errorf("database: set organization scope: %w", err)
 		}
 		return work(tx)
@@ -83,19 +92,30 @@ func ValidateOrgTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) error 
 	return ValidateOrgDBTX(ctx, tx, scope)
 }
 
+// unsafeOrgRoleSQL finds owned tables through the ownership dependencies, which
+// are indexed by role, instead of asking about every relation of the catalog.
+// Only the bootstrap superuser has no such rows, and rolsuper refuses it.
+const unsafeOrgRoleSQL = `
+	SELECT current_user <> session_user OR EXISTS (
+		SELECT 1 FROM pg_catalog.pg_roles r
+		WHERE pg_catalog.pg_has_role(session_user, r.oid, 'MEMBER')
+		AND (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR EXISTS (
+			SELECT 1 FROM pg_catalog.pg_shdepend d
+			JOIN pg_catalog.pg_class c ON c.oid = d.objid
+			WHERE d.refclassid = 'pg_catalog.pg_authid'::pg_catalog.regclass AND d.refobjid = r.oid
+			AND d.classid = 'pg_catalog.pg_class'::pg_catalog.regclass AND d.deptype = 'o'
+			AND d.dbid = (SELECT b.oid FROM pg_catalog.pg_database b WHERE b.datname = pg_catalog.current_database())
+			AND c.relrowsecurity
+		))
+	)`
+
 func requireSafeOrgRole(ctx context.Context, tx OrgDBTX) error {
+	return safeOrgRole(tx.QueryRow(ctx, unsafeOrgRoleSQL))
+}
+
+func safeOrgRole(row pgx.Row) error {
 	var unsafe bool
-	err := tx.QueryRow(ctx, `
-			SELECT current_user <> session_user OR EXISTS (
-				SELECT 1 FROM pg_catalog.pg_roles r
-				WHERE pg_catalog.pg_has_role(session_user, r.oid, 'MEMBER')
-				AND (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole)
-			) OR EXISTS (
-				SELECT 1 FROM pg_catalog.pg_class c
-				WHERE c.relrowsecurity
-				AND pg_catalog.pg_has_role(session_user, c.relowner, 'MEMBER')
-			)`).Scan(&unsafe)
-	if err != nil {
+	if err := row.Scan(&unsafe); err != nil {
 		return fmt.Errorf("database: check organization runtime role: %w", err)
 	}
 	if unsafe {

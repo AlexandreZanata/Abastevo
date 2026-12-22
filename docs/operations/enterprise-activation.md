@@ -175,7 +175,7 @@ SESSION="$(post --data "{\"account_key\":\"$KEY\",\"purpose\":\"company_web\"}" 
 unset KEY
 CSRF="$(post --data "$SESSION" "$BASE/v1/org-access/session/login" | jq -r .csrf_token)"
 op() { python3 -c 'import uuid; print(uuid.uuid4())'; }
-ORG="$(post -H "X-CSRF: $CSRF" --data "{\"schema_version\":1,\"operation_id\":\"$(op)\",\"name\":\"Synthetic activation probe\",\"time_zone\":\"America/Cuiaba\",\"kinds\":[\"OTHER\"],\"unit_name\":\"Synthetic main unit\",\"terms\":{\"version\":\"enterprise-synthetic-dpa-v1\",\"digest\":\"590cc4cf31e1909ac9baacb76092897f3dba07b95719953b0f4588b51348f8b3\",\"accepted\":true}}" \
+ORG="$(post -H "X-CSRF: $CSRF" --data "{\"schema_version\":1,\"operation_id\":\"$(op)\",\"name\":\"Synthetic activation probe\",\"time_zone\":\"America/Cuiaba\",\"kinds\":[\"OTHER\"],\"unit_name\":\"Synthetic main unit\",\"terms\":{\"version\":\"enterprise-free-pilot-v1\",\"digest\":\"0597f572941e5079298a99bcf170329a67a51335c4194679e1612ace6254fe78\",\"accepted\":true}}" \
   "$BASE/v1/org-access/organizations/create" | jq -r .organization_id)"
 echo "organization $ORG"                                                  # a UUID
 post -H "X-CSRF: $CSRF" --data '{}' "$BASE/v1/orgs/$ORG/settings/read" | jq -c '.context.capability_enabled'   # false
@@ -185,7 +185,7 @@ unit REFUSED | jq -r .error.code                                          # ENTI
 # with that container's runtime DSN; it refuses the owner login by design.
 capability() { kubectl -n "$NS" exec deploy/"$DEPLOY" -c api -- /ops enterprise capability "$@" \
   --org "$ORG" --capability organizations --operator "$OPERATOR_ID"; }
-capability show                                         # ... enabled=false revision=0 replayed=false
+capability show                                         # ... mode=PILOT ... enabled=false revision=0 replayed=false
 ENABLE_OP="$(op)"
 capability set --enabled --operation-id "$ENABLE_OP" --expected-revision 0    # ... enabled=true revision=1 replayed=false
 capability set --enabled --operation-id "$ENABLE_OP" --expected-revision 0    # same line with replayed=true (safe retry)
@@ -202,9 +202,16 @@ kubectl -n "$NS" exec "$DBPOD" -- psql -U "$OWNER_USER" -d "$DB_NAME" -tAc \
 kubectl -n "$NS" logs "$DBPOD" --since=15m | grep -c 'permission denied' || true   # 0
 ```
 
-The synthetic organization ends capability-off (revision 2), so no
-organization is left enabled after the smoke (EDR-368). To enable it, or a
-named pilot organization once approved, run `capability show` and then
+Staging and production refuse the demonstration terms (B-BR-EMP-645), so the
+probe uses the pilot declaration with invented data. `mode=` tells the operator
+which declaration an organization accepted: only `PILOT` carries the pilot data
+restrictions, and a `SYNTHETIC` one must never receive real data.
+
+The probe organization ends capability-off (revision 2), so no
+organization is left enabled after the smoke (EDR-368). Approve a company that
+asked for the pilot under "Empresas" in the administration panel (B-BR-EMP-648);
+`ops enterprise pending` lists the same companies. To change any other
+organization, run `capability show` and then
 `capability set --enabled` with a new operation ID and the revision shown. A
 stale revision answers a conflict and changes nothing; reusing an operation ID
 for another command is refused; the same command retried is a replay.

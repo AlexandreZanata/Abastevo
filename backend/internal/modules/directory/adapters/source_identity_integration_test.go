@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"io/fs"
 	"slices"
 	"strconv"
@@ -277,11 +277,11 @@ func TestSourceIdentityHistoricalIndexPlan(t *testing.T) {
 		t.Fatal("baseline scan not reproduced", string(raw))
 	}
 	t.Log("Before migration102: generated lookup scans 20,001 retained rows")
-	applied, e := migrate.Apply(ctx, repo.pool.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e := migratetest.Apply(ctx, repo.pool.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	if e != nil || (len(applied) == 0 || applied[0] != "000102") {
 		t.Fatal("retained history index upgrade", applied, e)
 	}
-	applied, e = migrate.Apply(ctx, repo.pool.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e = migratetest.Apply(ctx, repo.pool.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	if e != nil || len(applied) != 0 {
 		t.Fatal("index upgrade replay", applied, e)
 	}

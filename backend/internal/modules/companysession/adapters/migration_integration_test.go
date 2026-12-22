@@ -5,6 +5,7 @@ package adapters_test
 import (
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"io/fs"
 	"strings"
@@ -51,7 +52,7 @@ func TestCompanyMigrationUpgradeFailureRetryAndPreviousCompatibility(t *testing.
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); err == nil {
 		t.Fatal("broken migration succeeded")
 	}
 	var clean bool
@@ -65,14 +66,14 @@ func TestCompanyMigrationUpgradeFailureRetryAndPreviousCompatibility(t *testing.
 		current[name] = file
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	applied, err := migrate.Apply(ctx, f.AdminDSN, current)
+	applied, err := migratetest.Apply(ctx, f.AdminDSN, current)
 	if err != nil || len(applied) != 1 || applied[0] != "000167" {
 		t.Fatal(applied, err)
 	}
 	if err := migrate.Check(ctx, f.Admin, previous); err != nil {
 		t.Fatal("previous chain refused new schema", err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
 		t.Fatal("migration repeated work", applied, err)
 	}
 	var count int

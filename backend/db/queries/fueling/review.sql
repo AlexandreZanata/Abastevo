@@ -61,6 +61,30 @@ SELECT unnest(org_fueling_warning_codes(sqlc.arg(org_id)::text::uuid,sqlc.arg(fu
 -- name: FuelingReviewDuplicatePending :one
 SELECT org_fueling_duplicate_pending(sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::text::uuid)::boolean AS pending;
 
+-- name: FuelingReviewDuplicates :many
+-- The caller bounds the page and learns whether more pairs exist.
+SELECT p.other_id::text AS other_id,p.revision::bigint AS revision,p.other_revision::bigint AS other_revision,p.other_state::text AS state,
+       p.other_quantity::bigint AS quantity,p.other_paid::bigint AS paid_centavos,COALESCE(p.decided_reason,'')::text AS reason,f.occurred_at
+FROM org_fueling_duplicates(sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::text::uuid) p
+JOIN org_fuelings f ON (f.org_id,f.id)=(sqlc.arg('org_id')::text::uuid,p.other_id)
+ORDER BY (p.decided_reason IS NOT NULL),f.occurred_at,p.other_id LIMIT sqlc.arg('row_limit')::int;
+
+-- name: InsertFuelingDuplicateDecision :execrows
+INSERT INTO org_fueling_duplicate_decisions(
+    org_id,fueling_id,other_id,revision,other_revision,opened_id,opened_sequence,operation_id,actor_membership_id,reason
+) SELECT sqlc.arg('org_id')::text::uuid,LEAST(v.opened,v.other),GREATEST(v.opened,v.other),
+    CASE WHEN v.opened<v.other THEN p.revision ELSE p.other_revision END,
+    CASE WHEN v.opened<v.other THEN p.other_revision ELSE p.revision END,
+    v.opened,sqlc.arg('opened_sequence')::bigint,sqlc.arg('operation_id')::text::uuid,sqlc.arg('member')::text::uuid,sqlc.arg('reason')::text
+FROM (SELECT sqlc.arg('fueling_id')::text::uuid AS opened,sqlc.arg('other_id')::text::uuid AS other) v
+JOIN org_fueling_duplicates(sqlc.arg('org_id')::text::uuid,v.opened) p ON p.other_id=v.other
+WHERE p.decided_reason IS NULL AND p.other_revision=sqlc.arg('other_revision')::bigint;
+
+-- name: ReadFuelingDuplicateDecision :one
+SELECT d.opened_sequence AS sequence,r.state FROM org_fueling_duplicate_decisions d
+JOIN org_fueling_review_entries r ON (r.org_id,r.fueling_id,r.sequence)=(d.org_id,d.opened_id,d.opened_sequence)
+WHERE (d.org_id,d.opened_id,d.operation_id)=(sqlc.arg('org_id')::text::uuid,sqlc.arg('fueling_id')::text::uuid,sqlc.arg('operation_id')::text::uuid);
+
 -- name: InsertFuelingReviewDecision :exec
 INSERT INTO org_fueling_review_entries(
     org_id,fueling_id,sequence,kind,revision,state,reason,actor_membership_id,operation_id,warning_notes,fuel_entered_tank

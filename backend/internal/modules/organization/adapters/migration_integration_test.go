@@ -13,6 +13,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -105,7 +106,7 @@ func TestRootPopulatedUpgradeRecoveryAndPreviousImageCompatibility(t *testing.T)
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, dsn, broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(ctx, dsn, broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("broken migration did not reach the injected transaction failure", err)
 	}
 	var clean bool
@@ -121,7 +122,7 @@ func TestRootPopulatedUpgradeRecoveryAndPreviousImageCompatibility(t *testing.T)
 		current[filename] = file
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(ctx, dsn, current); err != nil || len(applied) != 1 || applied[0] != "000169" {
+	if applied, err := migratetest.Apply(ctx, dsn, current); err != nil || len(applied) != 1 || applied[0] != "000169" {
 		t.Fatal("migration recovery", applied, err)
 	}
 	if got := payloads(); got != before {
@@ -141,7 +142,7 @@ func TestRootPopulatedUpgradeRecoveryAndPreviousImageCompatibility(t *testing.T)
 	if err := migrate.Check(ctx, f.Admin, current); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, dsn, current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, dsn, current); err != nil || len(applied) != 0 {
 		t.Fatal("migration replay", applied, err)
 	}
 	floor, err := fs.ReadFile(dbmigrations.Files, "schema_min_supported")

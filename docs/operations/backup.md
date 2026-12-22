@@ -70,6 +70,13 @@ Restore a daily copy: `sha256sum --check SHA256SUMS` in its directory, then
 ([recovery.md](recovery.md)); untar `media.tar` into an empty private-media
 directory while the storage pod is stopped (it is a single writer).
 
+A copy taken before migration 000328 leaves `quality_sanction_events` empty:
+two of its functions name another function without its schema, and `pg_restore`
+runs with an empty `search_path`. Load that table afterwards with
+`pg_restore --data-only --disable-triggers -t quality_sanction_events -f - db.dump`,
+replacing `set_config('search_path', '', false)` with
+`set_config('search_path', 'public', false)`, then add the foreign key that failed.
+
 These copies share the VPS disk: they cover a bad migration, a deleted row
 or a corrupted volume, not the loss of the VPS.
 

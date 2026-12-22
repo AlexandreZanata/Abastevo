@@ -42,6 +42,7 @@ func pageGraph(t *testing.T, path, body string) map[string]map[string]any {
 }
 
 func TestStructuredDataDescribesVisibleFacts(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	pages := portalPages(t, out)
 	for path, body := range pages {
@@ -141,6 +142,7 @@ func TestStructuredDataDescribesVisibleFacts(t *testing.T) {
 }
 
 func TestVerifyRejectsInvalidOrCommercialStructuredData(t *testing.T) {
+	t.Parallel()
 	for name, replacement := range map[string]string{
 		"invalid JSON": `"@type":"GasStation",,`,
 		"offers":       `"@type":"GasStation","offers":{"price":"6.19"},`,

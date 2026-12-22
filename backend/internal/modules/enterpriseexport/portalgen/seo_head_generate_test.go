@@ -10,6 +10,7 @@ import (
 )
 
 func TestHeadContractOnEveryGeneratedPage(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	pages := portalPages(t, out)
 	titles, descriptions := map[string]string{}, map[string]string{}
@@ -118,6 +119,7 @@ func TestHeadContractOnEveryGeneratedPage(t *testing.T) {
 }
 
 func TestPreviewBuildIsHiddenEverywhere(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, false)
 	for path, body := range portalPages(t, out) {
 		if head := parseHead(body); head.Robots != "noindex,nofollow" {
@@ -133,6 +135,7 @@ func TestPreviewBuildIsHiddenEverywhere(t *testing.T) {
 }
 
 func TestHeadEscapesHostileStationNames(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixtureWithNames(t, `POSTO "X" <B>&</B>`)
 	out := filepath.Join(t.TempDir(), "portal")
 	if _, err := Generate(Options{SnapshotDir: snapshot, OutputDir: out, Indexable: true, SiteURL: seoSite}); err != nil {
@@ -159,6 +162,7 @@ func htmlUnescape(value string) string {
 }
 
 func TestStationSearchResultsRetainLanguageAndDistinguishingFacts(t *testing.T) {
+	t.Parallel()
 	name := "POSTO MONUMENTO COMERCIO DE COMBUSTIVEIS E SERVICOS RODOVIARIOS LTDA"
 	snapshot := writeFixtureWithNames(t, name)
 	out := filepath.Join(t.TempDir(), "portal")

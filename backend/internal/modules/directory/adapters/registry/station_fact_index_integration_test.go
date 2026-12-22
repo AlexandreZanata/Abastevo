@@ -10,7 +10,7 @@ import (
 	"testing/fstest"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -54,14 +54,14 @@ func TestStationFactLookupIndexFailureRecoveryAndSelectivePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	files[file] = &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;")...)}
-	if _, err := migrate.Apply(ctx, dsn, files); err == nil {
+	if _, err := migratetest.Apply(ctx, dsn, files); err == nil {
 		t.Fatal("failed migration committed")
 	}
 	var absent bool
 	if err := pool.QueryRow(ctx, "SELECT to_regclass('registry_assertions_station_idx') IS NULL").Scan(&absent); err != nil || !absent {
 		t.Fatal("partial index survived", err)
 	}
-	if _, err := migrate.Apply(ctx, dsn, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, "ANALYZE registry_assertions"); err != nil {
@@ -82,7 +82,7 @@ func TestStationFactLookupIndexFailureRecoveryAndSelectivePlan(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT display_name FROM directory_stations WHERE id=$1::uuid", station).Scan(&name); err != nil || name != "[P25-TEST] Legacy" {
 		t.Fatal("legacy name changed", err)
 	}
-	if applied, err := migrate.Apply(ctx, dsn, dbmigrations.Files); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, dsn, dbmigrations.Files); err != nil || len(applied) != 0 {
 		t.Fatal("index migration replay", applied, err)
 	}
 }

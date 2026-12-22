@@ -14,6 +14,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -94,7 +95,7 @@ func TestRedemptionContactLockUpgradeRollbackAndAccountOrigin(t *testing.T) {
 	}
 	upgrade := fstest.MapFS{name: &fstest.MapFile{Data: append(raw, []byte("\nSELECT 1/0;\n")...)}}
 	var fault *pgconn.PgError
-	if _, err := migrate.Apply(ctx, f.AdminDSN, upgrade); !errors.As(err, &fault) || fault.Code != "22012" {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, upgrade); !errors.As(err, &fault) || fault.Code != "22012" {
 		t.Fatal("expected injected migration failure", err)
 	}
 	if guard() != before {
@@ -102,10 +103,10 @@ func TestRedemptionContactLockUpgradeRollbackAndAccountOrigin(t *testing.T) {
 	}
 	invitationCount(t, fx, `SELECT count(*) FROM schema_migrations WHERE version='000306'`, 0)
 	upgrade[name].Data = raw
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, upgrade); err != nil || len(applied) != 1 || applied[0] != "000306" {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, upgrade); err != nil || len(applied) != 1 || applied[0] != "000306" {
 		t.Fatal("recover guard", applied, err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, upgrade); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, upgrade); err != nil || len(applied) != 0 {
 		t.Fatal("repeat migration", applied, err)
 	}
 	if err := migrate.Check(ctx, f.Admin, previous); err != nil {

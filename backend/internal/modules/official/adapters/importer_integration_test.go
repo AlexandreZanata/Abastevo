@@ -17,7 +17,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	official "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/official"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func testDSN(t *testing.T) string {
@@ -71,7 +71,7 @@ func freshImporter(t *testing.T) (*Importer, *pgxpool.Pool) {
 	}
 	u.Path = "/" + name
 	dsn := u.String()
-	applied, err := migrate.Apply(ctx, dsn, dbmigrations.Files)
+	applied, err := migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

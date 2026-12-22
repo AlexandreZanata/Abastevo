@@ -7,7 +7,7 @@ import (
 	"errors"
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/application"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"testing"
 	"time"
 )
@@ -30,7 +30,7 @@ func TestDevelopmentPhotoPreviewPostGISRecoveryAndPolicyIsolation(t *testing.T) 
 	if got.PolicyVersion != app.DevelopmentPhotoCapturePolicy {
 		t.Fatal("incorrect stored provenance")
 	}
-	if _, err = migrate.Apply(ctx, pool.Config().ConnConfig.ConnString(), migrations.Files); err != nil {
+	if _, err = migratetest.Apply(ctx, pool.Config().ConnConfig.ConnString(), migrations.Files); err != nil {
 		t.Fatal("recovery", err)
 	}
 	again, _, err := app.AuthorizePhotoCapture(ctx, p, store, caller, in.ClientCaptureID, []byte("development-photo"), in)

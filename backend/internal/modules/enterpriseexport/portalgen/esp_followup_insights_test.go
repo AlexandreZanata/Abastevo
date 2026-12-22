@@ -14,6 +14,7 @@ import (
 )
 
 func TestESPFollowupOfficialInsightsReconcileAllStates(t *testing.T) {
+	t.Parallel()
 	official := &officialDataset{Manifest: officialManifest{Edition: "2025", Rows: 3375, AssociationCensus: officialCensus{Total: 3375, Linked: 1669, Unmatched: 1656, WrongBranch: 50}}}
 	cards := buildOfficialInsights(official)
 	if len(cards) == 0 {
@@ -25,6 +26,7 @@ func TestESPFollowupOfficialInsightsReconcileAllStates(t *testing.T) {
 }
 
 func TestESPFollowupOfficialInsightsAllStatesNonzero(t *testing.T) {
+	t.Parallel()
 	official := &officialDataset{Manifest: officialManifest{
 		Edition: "2025", Rows: 10, SourcePeriod: "2025", SourceURL: "https://www.gov.br/anp/fines.csv",
 		AssociationCensus: officialCensus{Total: 10, Linked: 3, Unmatched: 4, Ambiguous: 1, WrongBranch: 1, SuccessionReview: 1},
@@ -47,6 +49,7 @@ func TestESPFollowupOfficialInsightsAllStatesNonzero(t *testing.T) {
 }
 
 func TestESPFollowupOfficialInsightsEmptySample(t *testing.T) {
+	t.Parallel()
 	official := &officialDataset{Manifest: officialManifest{Edition: "2025", Rows: 0, SourcePeriod: "2025"}}
 	cards := buildOfficialInsights(official)
 	if len(cards) != 3 {
@@ -61,6 +64,7 @@ func TestESPFollowupOfficialInsightsEmptySample(t *testing.T) {
 }
 
 func TestESPFollowupInconsistentCensusRefused(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
 	out := filepath.Join(t.TempDir(), "official")

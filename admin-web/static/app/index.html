@@ -23,6 +23,7 @@
         <a href="/admin/contributors/" data-route="/admin/contributors/">Contribuidores</a>
         <a href="/admin/forum/" data-route="/admin/forum/">Fórum</a>
         <a href="/admin/stations/" data-route="/admin/stations/">Postos</a>
+        <a href="/admin/pilots/" data-route="/admin/pilots/">Empresas</a>
         <a href="/admin/support/" data-route="/admin/support/">Suporte</a>
         <a href="/admin/audit/" data-route="/admin/audit/">Auditoria</a>
         <a href="/admin/usage/" data-route="/admin/usage/">Uso</a>
@@ -406,6 +407,22 @@
           <div><dt>Razão social</dt><dd id="station-legal-name"></dd></div>
           <div><dt>Fonte do endereço</dt><dd id="station-address-source"></dd></div>
         </dl>
+      </section>
+    </div>
+    <div class="shell admin-view" id="view-pilots" hidden>
+      <div class="admin-view-heading">
+        <p class="kicker"><span class="dot" aria-hidden="true"></span>Painel de administração</p>
+        <h1 class="lp-title">Empresas aguardando liberação</h1>
+        <p class="lp-lead">Confira quem pediu o piloto e libere uma empresa por vez. O pedido mais antigo aparece primeiro.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="pilots-title">
+        <h2 id="pilots-title">Pedidos</h2>
+        <p>O protocolo é o mesmo que a empresa vê. A liberação exige uma entrada feita há menos de 15 minutos.</p>
+        <button class="admin-secondary" id="pilots-refresh" type="button">Atualizar lista</button>
+        <p id="pilots-status" role="status"></p>
+        <p id="pilots-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="pilots-list"></ul>
+        <p id="pilots-more" hidden>Há mais pedidos. Os próximos aparecem depois destes.</p>
       </section>
     </div>
     <div class="shell admin-view" id="view-support" hidden>

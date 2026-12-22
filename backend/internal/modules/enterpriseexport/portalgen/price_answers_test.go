@@ -8,6 +8,7 @@ import (
 const ppPeriod = "11/10/2026 a 17/10/2026"
 
 func TestWeekSummaryUsesOnlySentencesWhoseConditionHolds(t *testing.T) {
+	t.Parallel()
 	g := &generator{period: ppPeriod}
 	row := summaryRow{Code: "GASOLINE_REGULAR", Stations: 6, Min: 6000, Max: 6500, Mean: 6250, HasMean: true}
 	change := func(comparable, hasDelta bool, delta int64) *comparisonView {
@@ -57,6 +58,7 @@ func TestWeekSummaryUsesOnlySentencesWhoseConditionHolds(t *testing.T) {
 }
 
 func TestFuelPagesAnswerTodayOnlyWithTheSurveyPeriod(t *testing.T) {
+	t.Parallel()
 	pages := portalPages(t, generatePricePortal(t, nil))
 	city := pages["precos/gasolina-comum/mt/cuiaba/index.html"]
 	for _, want := range []string{
@@ -121,6 +123,7 @@ func TestFuelPagesAnswerTodayOnlyWithTheSurveyPeriod(t *testing.T) {
 }
 
 func TestPricePagesNeverPromiseALivePriceOrACheapestStation(t *testing.T) {
+	t.Parallel()
 	for name, out := range map[string]string{"price": generatePricePortal(t, nil), "seo": generateSEOPortal(t, true)} {
 		questions := 0
 		for route, body := range portalPages(t, out) {

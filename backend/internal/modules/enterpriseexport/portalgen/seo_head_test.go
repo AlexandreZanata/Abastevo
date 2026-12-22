@@ -7,6 +7,7 @@ import (
 )
 
 func TestStationDisplayTitle(t *testing.T) {
+	t.Parallel()
 	for input, want := range map[string]string{
 		"AUTO POSTO CUIABÁ LTDA":                    "Auto Posto Cuiabá Ltda",
 		"POSTO DE COMBUSTIVEIS SÃO JOÃO DAS CRUZES": "Posto de Combustiveis São João das Cruzes",
@@ -27,6 +28,7 @@ func TestStationDisplayTitle(t *testing.T) {
 }
 
 func TestComposeDescriptionBounds(t *testing.T) {
+	t.Parallel()
 	short := composeDescription("Preços em Cuiabá.")
 	if n := utf8.RuneCountInString(short); n < 120 || n > 160 {
 		t.Errorf("short description length %d: %q", n, short)
@@ -45,6 +47,7 @@ func TestComposeDescriptionBounds(t *testing.T) {
 }
 
 func TestPriceTitleFormulas(t *testing.T) {
+	t.Parallel()
 	// The city page names all fuels and the stations; the one-fuel query
 	// belongs to the fuel by city page.
 	if got := cityTitle("Cuiabá", "MT", "17/10/2026"); got != "Preços dos combustíveis e postos em Cuiabá (MT) – ANP 17/10/2026" {

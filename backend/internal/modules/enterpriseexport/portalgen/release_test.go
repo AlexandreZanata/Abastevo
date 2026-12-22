@@ -49,6 +49,7 @@ func currentFixture(t *testing.T, root string) Release {
 }
 
 func TestPromoteSwitchRollbackWithdraw(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidate(t, "Posto Alfa")
 	second := releaseCandidate(t, "Posto Alfa Revisado")
@@ -96,6 +97,7 @@ func TestPromoteSwitchRollbackWithdraw(t *testing.T) {
 }
 
 func TestPromoteFenceIdempotenceAndBusy(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidate(t, "Posto Alfa")
 	second := releaseCandidate(t, "Posto Alfa Revisado")
@@ -200,6 +202,7 @@ func TestPromoteCopyFailuresPreserveCurrent(t *testing.T) {
 }
 
 func TestPromotePermissionFailure(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root bypasses directory permissions")
 	}
@@ -215,6 +218,7 @@ func TestPromotePermissionFailure(t *testing.T) {
 }
 
 func TestCorruptCurrentRollsBack(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidate(t, "Posto Alfa")
 	second := releaseCandidate(t, "Posto Alfa Revisado")
@@ -249,6 +253,7 @@ func TestCorruptCurrentRollsBack(t *testing.T) {
 }
 
 func TestPromoteStateMissingFailsClosed(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidate(t, "Posto Alfa")
 	second := releaseCandidate(t, "Posto Alfa Revisado")
@@ -262,6 +267,7 @@ func TestPromoteStateMissingFailsClosed(t *testing.T) {
 }
 
 func TestPromoteReconcilesStaleState(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidate(t, "Posto Alfa")
 	state := promoteFixture(t, first, root)
@@ -280,6 +286,7 @@ func TestPromoteReconcilesStaleState(t *testing.T) {
 }
 
 func TestReleaseStoresOfficialPin(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
 	out := filepath.Join(t.TempDir(), "artifact")
@@ -311,6 +318,7 @@ func releaseCandidateWithJS(t *testing.T, marker, script string) string {
 }
 
 func TestRetainAssetsAcrossReleases(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidateWithJS(t, "Posto Alfa", "globalThis.__searchA=1;\n")
 	second := releaseCandidateWithJS(t, "Posto Alfa Revisado", "globalThis.__searchB=2;\n")
@@ -390,6 +398,7 @@ func TestRetainAssetsAcrossReleases(t *testing.T) {
 }
 
 func TestRetainAssetsKeepLimitAndBudget(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidateWithJS(t, "Posto Alfa", "globalThis.__searchA=1;\n")
 	second := releaseCandidateWithJS(t, "Posto Alfa Revisado", "globalThis.__searchB=2;\n")
@@ -414,6 +423,7 @@ func TestRetainAssetsKeepLimitAndBudget(t *testing.T) {
 }
 
 func TestWithdrawPurgesRetainedAssets(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidateWithJS(t, "Posto Alfa", "globalThis.__searchA=1;\n")
 	second := releaseCandidateWithJS(t, "Posto Alfa Revisado", "globalThis.__searchB=2;\n")

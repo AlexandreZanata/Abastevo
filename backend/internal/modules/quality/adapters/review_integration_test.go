@@ -8,7 +8,7 @@ import (
 	"errors"
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	account "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"io/fs"
 	"slices"
 	"sync"
@@ -289,11 +289,11 @@ func TestDocumentFreeReviewUpgradeLegacyUnbound(t *testing.T) {
 	if _, _, e = m.OpenCase(ctx, c); e != nil {
 		t.Fatal(e)
 	}
-	applied, e := migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e := migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	if e != nil || !slices.Equal(applied, expectedMigrationsFrom(t, "000099")) {
 		t.Fatal(applied, e)
 	}
-	applied, e = migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e = migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	if e != nil || len(applied) != 0 {
 		t.Fatal("replay", applied, e)
 	}

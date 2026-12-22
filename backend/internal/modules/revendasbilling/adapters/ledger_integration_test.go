@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -72,7 +72,7 @@ func recoveredDB(t *testing.T, stop, relation string) *pgxpool.Pool {
 		}
 		files[n] = &fstest.MapFile{Data: data}
 	}
-	if _, err = migrate.Apply(ctx, u.String(), files); err == nil {
+	if _, err = migratetest.Apply(ctx, u.String(), files); err == nil {
 		t.Fatal("partial migration succeeded")
 	}
 	pool, err := pgxpool.New(ctx, u.String())
@@ -84,10 +84,10 @@ func recoveredDB(t *testing.T, stop, relation string) *pgxpool.Pool {
 	if err = pool.QueryRow(ctx, "SELECT to_regclass($1) IS NULL AND postgis_version() IS NOT NULL", relation).Scan(&ok); err != nil || !ok {
 		t.Fatalf("rollback/PostGIS check %v %v", ok, err)
 	}
-	if _, err = migrate.Apply(ctx, u.String(), migrations.Files); err != nil {
+	if _, err = migratetest.Apply(ctx, u.String(), migrations.Files); err != nil {
 		t.Fatal(err)
 	}
-	if versions, err := migrate.Apply(ctx, u.String(), migrations.Files); err != nil || len(versions) != 0 {
+	if versions, err := migratetest.Apply(ctx, u.String(), migrations.Files); err != nil || len(versions) != 0 {
 		t.Fatal(versions, err)
 	}
 	return pool

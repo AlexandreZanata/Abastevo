@@ -87,6 +87,11 @@ const (
 	keyPriceRankingEnabled         = "ANPFUEL_PRICE_RANKING_ENABLED"
 	keyPriceRankingCacheEntries    = "ANPFUEL_PRICE_RANKING_CACHE_ENTRIES"
 	keyPriceRankingCacheTTLSeconds = "ANPFUEL_PRICE_RANKING_CACHE_TTL_SECONDS"
+	// In-process shared cache of public reads and the per-client allowance for
+	// costly anonymous reads. Both default to zero, which disables them and is
+	// the documented recovery (docs/operations/edge-cache.md).
+	keyPublicCacheMegabytes = "ANPFUEL_PUBLIC_CACHE_MB"
+	keyPublicReadsPerSecond = "ANPFUEL_PUBLIC_READS_PER_SECOND"
 	// Source discovery/revalidation schedules are independent and default
 	// off. Installing a schedule never enables native imports.
 	keyQualityEnforcementImportsEnabled   = "ANPFUEL_QUALITY_ENFORCEMENT_IMPORTS_ENABLED"
@@ -190,8 +195,12 @@ type Config struct {
 	QualityReportsEnabled      bool
 	// PriceRankingEnabled gates /v1/prices/ranking. The in-process cache is
 	// bounded; PriceRankingCacheEntries=0 runs the exact uncached query.
-	PriceRankingEnabled         bool
-	PriceRankingCacheEntries    int
+	PriceRankingEnabled      bool
+	PriceRankingCacheEntries int
+	// PublicCacheMegabytes and PublicReadsPerSecond bound anonymous public
+	// reads; zero disables each one.
+	PublicCacheMegabytes        int
+	PublicReadsPerSecond        int
 	PriceRankingCacheTTLSeconds int
 	// TrainingTermsDigest is the published digest fresh training
 	// grants must present; served to owners on the status read, never
@@ -526,6 +535,25 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 			return Config{}, fmt.Errorf("ANPFUEL_PRICE_RANKING_CACHE_TTL_SECONDS must be 1..3600")
 		}
 		cfg.PriceRankingCacheTTLSeconds = n
+	}
+
+	for _, tc := range []struct {
+		key string
+		max int
+		dst *int
+	}{
+		{keyPublicCacheMegabytes, 256, &cfg.PublicCacheMegabytes},
+		{keyPublicReadsPerSecond, 10_000, &cfg.PublicReadsPerSecond},
+	} {
+		raw, present := getenv(tc.key)
+		if !present || raw == "" {
+			continue
+		}
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 || n > tc.max {
+			return Config{}, fmt.Errorf("%s must be 0..%d", tc.key, tc.max)
+		}
+		*tc.dst = n
 	}
 
 	env, _ := getenv(keyEnv)

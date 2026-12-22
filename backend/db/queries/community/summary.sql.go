@@ -17,8 +17,9 @@ WITH eligible_prices AS (
   p.anchor_received_at, p.expires_at,
   MIN(p.amount_milli_brl) OVER fuel_window AS minimum_price,
   MAX(p.amount_milli_brl) OVER fuel_window AS maximum_price
- FROM directory_stations s JOIN community_current_prices p ON p.station_id=s.id
-WHERE s.state = $1 AND s.municipality_code = $2 AND s.status='active'
+ FROM community_current_prices p
+WHERE p.station_id = ANY(ARRAY(SELECT s.id FROM directory_stations s
+  WHERE s.state = $1 AND s.municipality_code = $2 AND s.status='active'))
  AND p.condition_kind='STANDARD' AND p.qualifier_key='STANDARD'
  AND p.unit=CASE p.fuel_product WHEN 'CNG' THEN 'M3' WHEN 'LPG_P13' THEN 'KG_13' ELSE 'L' END
  AND p.availability='AVAILABLE' AND p.amount_milli_brl IS NOT NULL
@@ -66,6 +67,8 @@ type CitySummaryRow struct {
 
 // Full city projection population; never derived from a feed page or raw votes.
 // Exact integer money and one STANDARD key per station/product/unit.
+// The stations of the city are read once into an array: a join estimated one
+// station per city and looked prices up station by station (1,538 in Sao Paulo).
 func (q *Queries) CitySummary(ctx context.Context, arg CitySummaryParams) ([]CitySummaryRow, error) {
 	rows, err := q.db.Query(ctx, citySummary, arg.State, arg.MunicipalityCode, arg.Now)
 	if err != nil {

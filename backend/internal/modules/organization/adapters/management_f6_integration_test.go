@@ -279,6 +279,12 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 	matrixCall(t, fx, router, owner, base+"/consolidation/grants/save", map[string]any{
 		"schema_version": 1, "operation_id": onboardingID(t), "action": "DELETION_REPLAY", "category": "TRIPS", "target_id": assetID, "reason": "purge attempt",
 	}, 409, "HOLD_OPEN", "", nil)
+	matrixCall(t, fx, router, owner, base+"/consolidation/grants/save", map[string]any{
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "LEGAL_HOLD", "category": "TRIPS", "target_id": assetID, "hold_active": false, "reason": "litigio encerrado",
+	}, 200, "", "", nil)
+	matrixCall(t, fx, router, owner, base+"/consolidation/grants/save", map[string]any{
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "DELETION_REPLAY", "category": "TRIPS", "target_id": assetID, "reason": "purge after release",
+	}, 200, "", "", nil)
 
 	// 6. Real F6 Exports via worker dispatcher & MinIO: accounting CSV, PDF, full ZIP
 	for _, kind := range []string{"fin.accounting_competence.csv", "rpt.period_summary.pdf", "org.full_export.zip"} {

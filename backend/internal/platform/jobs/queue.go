@@ -335,8 +335,8 @@ func (q *Queue) Backlog(ctx context.Context) (queued, dead int64, oldest time.Ti
 	if err != nil {
 		return 0, 0, time.Time{}, err
 	}
-	if ts, ok := row.OldestQueued.(pgtype.Timestamptz); ok {
-		oldest = ts.Time
+	if row.OldestQueued.Valid {
+		oldest = row.OldestQueued.Time
 	}
 	return row.Queued, row.Dead, oldest, nil
 }

@@ -23,6 +23,8 @@ import {
   type StaffAssignment,
 } from './api.js';
 import { USAGE_PATH, UsageView } from './usage.js';
+import { STATIONS_PATH, StationLookup } from './stations.js';
+import { PILOTS_PATH, PilotsView } from './pilots.js';
 import { SupportDesk, SupportFormatError, type SupportState } from './support.js';
 import {
   defaultEndDate,
@@ -47,21 +49,12 @@ const ACCOUNTS_PATH = '/admin/accounts/';
 const CONTRIBUTORS_PATH = '/admin/contributors/';
 const FORUM_PATH = '/admin/forum/';
 const AUDIT_PATH = '/admin/audit/';
-const STATIONS_PATH = '/admin/stations/';
 const SUPPORT_PATH = '/admin/support/';
 let selectedForumPost: ForumPostDetail | null = null;
 let forumCursor = '';
 let forumCommentsCursor = '';
 let forumFilterStatus = 'all';
 let forumFilterCategory = '';
-const ADDRESS_SOURCE_LABELS = new Map([
-  ['anp', 'ANP (anp)'],
-  ['rfb', 'Receita Federal (rfb)'],
-  ['osm', 'OpenStreetMap (osm)'],
-  ['cnefe', 'CNEFE (cnefe)'],
-  ['municipality', 'Município (municipality)'],
-]);
-let stationLookupGeneration = 0;
 
 // Arrow wrapper: the DOM fetch requires the window receiver.
 const sameOriginFetch = (input: string, init?: RequestInit): Promise<Response> => fetch(input, init);
@@ -74,6 +67,14 @@ const api = new AdminApi(sameOriginFetch, () => {
 
 const support = new SupportDesk(api, renderSupport, () => crypto.randomUUID());
 const usageView = new UsageView(api);
+const stationLookup = new StationLookup(api);
+const pilotsView = new PilotsView(api, () => crypto.randomUUID());
+const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
+  [STATIONS_PATH]: ['view-stations'],
+  [SUPPORT_PATH]: ['view-support'],
+  [USAGE_PATH]: ['view-usage', () => void usageView.load()],
+  [PILOTS_PATH]: ['view-pilots', () => void pilotsView.load()],
+};
 
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -138,7 +139,7 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -172,20 +173,13 @@ function route(): void {
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
   const path = window.location.pathname;
-  ++stationLookupGeneration;
-  clearStationResult();
+  stationLookup.leave();
   leaveSupport();
-  if (api.hasSession() && path === STATIONS_PATH) {
-    showAuthed('view-stations');
-    return;
-  }
-  if (api.hasSession() && path === SUPPORT_PATH) {
-    showAuthed('view-support');
-    return;
-  }
-  if (api.hasSession() && path === USAGE_PATH) {
-    showAuthed('view-usage');
-    void usageView.load();
+  pilotsView.leave();
+  const simple = api.hasSession() ? SIMPLE_VIEWS[path] : undefined;
+  if (simple !== undefined) {
+    showAuthed(simple[0]);
+    simple[1]?.();
     return;
   }
   if (api.hasSession() && (path === ACCOUNTS_PATH || path === CONTRIBUTORS_PATH || path === FORUM_PATH || path === AUDIT_PATH)) {
@@ -212,54 +206,6 @@ function route(): void {
     window.history.replaceState({}, '', LOGIN_PATH);
   }
   showLogin();
-}
-
-function clearStationResult(): void {
-  el<HTMLElement>('station-result').hidden = true;
-  for (const id of ['station-display-name', 'station-legal-name', 'station-address-source']) {
-    el<HTMLElement>(id).textContent = '';
-  }
-  setAlert('station-error', '');
-  el<HTMLElement>('station-status').textContent = '';
-}
-
-function wireStationLookup(): void {
-  el<HTMLFormElement>('station-lookup').addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!api.hasSession() || window.location.pathname !== STATIONS_PATH) return;
-    const ticket = ++stationLookupGeneration;
-    clearStationResult();
-    const id = el<HTMLInputElement>('station-id').value.trim().toLowerCase();
-    if (!isUuid(id)) {
-      setAlert('station-error', 'Informe um UUID de posto válido.');
-      return;
-    }
-    const status = el<HTMLElement>('station-status');
-    status.textContent = 'Consultando posto…';
-    void (async () => {
-      try {
-        const facts = await api.stationFacts(id);
-        if (ticket !== stationLookupGeneration) return;
-        if (facts.station_id !== id || typeof facts.display_name !== 'string' || facts.display_name.trim() === '') {
-          setAlert('station-error', 'Resposta inválida do diretório.');
-          return;
-        }
-        el<HTMLElement>('station-display-name').textContent = facts.display_name;
-        el<HTMLElement>('station-legal-name').textContent =
-          typeof facts.legal_name === 'string' && facts.legal_name.trim() !== '' ? facts.legal_name : 'Não informada';
-        el<HTMLElement>('station-address-source').textContent =
-          ADDRESS_SOURCE_LABELS.get(facts.address_source ?? '') ?? 'Não informada';
-        el<HTMLElement>('station-result').hidden = false;
-      } catch (error) {
-        if (ticket !== stationLookupGeneration) return;
-        setAlert('station-error', error instanceof ApiError && error.status === 404
-          ? 'Posto não encontrado.'
-          : errorMessage(error));
-      } finally {
-        if (ticket === stationLookupGeneration) status.textContent = '';
-      }
-    })();
-  });
 }
 
 // Company data never outlives the view: every route change clears it.
@@ -576,7 +522,6 @@ function boot(): void {
   wireContributors();
   wireRoles();
   wireAudit();
-  wireStationLookup();
   wireSupport();
   wireForum();
   window.addEventListener('popstate', route);

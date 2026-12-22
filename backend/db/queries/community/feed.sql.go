@@ -21,14 +21,15 @@ SELECT p.station_id, s.display_name, s.legal_name AS station_legal_name,
  o.id AS contribution_observation_id,
  COALESCE(d.sequence,0)::bigint AS contribution_decision_sequence,
  COALESCE(d.to_state,'')::text AS contribution_state
-FROM directory_stations s
-JOIN community_current_prices p ON p.station_id = s.id
+FROM community_current_prices p
+JOIN directory_stations s ON s.id = p.station_id
 LEFT JOIN feedback_rating_stats rs ON rs.station_id = p.station_id AND rs.product = p.fuel_product
 LEFT JOIN community_observations o ON o.id = p.representative_observation_id AND o.hidden_at IS NULL AND o.deleted_at IS NULL
 LEFT JOIN LATERAL (
  SELECT sequence,to_state FROM community_observation_decisions WHERE observation_id=o.id ORDER BY sequence DESC LIMIT 1
 ) d ON true
-WHERE s.state = $1 AND s.municipality_code = $2 AND s.status = 'active'
+WHERE p.station_id = ANY(ARRAY(SELECT c.id FROM directory_stations c
+  WHERE c.state = $1 AND c.municipality_code = $2 AND c.status = 'active'))
  AND p.fuel_product = $3 AND p.unit = $4
  AND p.condition_kind = 'STANDARD' AND p.qualifier_key = 'STANDARD'
  AND p.availability = 'AVAILABLE' AND p.amount_milli_brl IS NOT NULL
@@ -98,6 +99,7 @@ type CityFeedRow struct {
 // only canonical public identity/city fields, never another module's private data.
 // Best/worst orders rank by the community star average of the same
 // station+fuel (feedback_rating_stats); unrated rows sort last in both.
+// The stations of the city are read once into an array, as in CitySummary.
 func (q *Queries) CityFeed(ctx context.Context, arg CityFeedParams) ([]CityFeedRow, error) {
 	rows, err := q.db.Query(ctx, cityFeed,
 		arg.State,

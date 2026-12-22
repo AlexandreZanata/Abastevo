@@ -16,7 +16,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func TestAccountErasureRecoversWithoutSessionOnSQL(t *testing.T) {
@@ -176,7 +176,7 @@ func TestAccountErasureUpgradeBackfillsBindingFreeOnSQL(t *testing.T) {
 	if _, err := store.pool.Exec(ctx, "INSERT INTO accounts(id,alias,status,created_at) VALUES($1,'erased-migration','deleted',now())", id); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, store.pool.Config().ConnString(), target)
+	applied, err := migratetest.Apply(ctx, store.pool.Config().ConnString(), target)
 	if err != nil || len(applied) != 1 || applied[0] != "000063" {
 		t.Fatal(applied, err)
 	}
@@ -184,7 +184,7 @@ func TestAccountErasureUpgradeBackfillsBindingFreeOnSQL(t *testing.T) {
 	if err != nil || !ok || claim.AccountID != id || claim.ContributorID != "" {
 		t.Fatal(claim, ok, err)
 	}
-	if applied, err := migrate.Apply(ctx, store.pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, store.pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
 		t.Fatal(applied, err)
 	}
 }

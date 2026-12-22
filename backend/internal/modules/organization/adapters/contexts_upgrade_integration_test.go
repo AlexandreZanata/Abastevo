@@ -7,6 +7,7 @@ import (
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 	"io/fs"
@@ -70,7 +71,7 @@ func TestAccountContextsOrdinaryPopulatedMigrationRollbackRecovery(t *testing.T)
 		t.Fatal(e)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, e = migrate.Apply(t.Context(), location.String(), broken); e == nil || !strings.Contains(e.Error(), "SQLSTATE 22012") {
+	if _, e = migratetest.Apply(t.Context(), location.String(), broken); e == nil || !strings.Contains(e.Error(), "SQLSTATE 22012") {
 		t.Fatal("late context migration fault not reached", e)
 	}
 	var clean bool
@@ -82,13 +83,13 @@ func TestAccountContextsOrdinaryPopulatedMigrationRollbackRecovery(t *testing.T)
 		current[key] = value
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, e := migrate.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 1 || applied[0] != "000195" {
+	if applied, e := migratetest.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 1 || applied[0] != "000195" {
 		t.Fatal("ordinary context migration recovery", applied, e)
 	}
 	if snapshot() != before {
 		t.Fatal("context migration changed access history")
 	}
-	if applied, e := migrate.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 0 {
+	if applied, e := migratetest.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 0 {
 		t.Fatal("repeat context migration", e)
 	}
 	if e := migrate.Check(t.Context(), f.Admin, previous); e != nil {

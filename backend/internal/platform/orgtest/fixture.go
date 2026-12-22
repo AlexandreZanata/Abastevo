@@ -22,7 +22,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/runtimegrants"
 )
 
@@ -113,7 +113,7 @@ func NewWithMigrations(t *testing.T, files fs.FS) *Fixture {
 	}
 	location.Path = "/" + databaseName
 	f.AdminDSN = location.String()
-	if _, err := migrate.Apply(ctx, f.AdminDSN, files); err != nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, files); err != nil {
 		t.Fatalf("orgtest migrate fresh database: %v", err)
 	}
 	f.Admin, err = pgxpool.New(ctx, f.AdminDSN)

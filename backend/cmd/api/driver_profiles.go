@@ -15,11 +15,14 @@ import (
 	moderationdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/domain"
 	safetyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/safety/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 )
 
 func registerDriverProfiles(r chi.Router, d safetyDeps, cfg *config.R2Config) {
 	open := moderationCaseOpener(d.Moderation)
 	drivers.Handler{
+		// Six photos at once, then one every five minutes per account.
+		Uploads: readlimit.NewAllowance[string](6, 5*time.Minute, nil),
 		Store: drivers.Store{
 			Pool: d.Pool, Photos: driverphotos.Storage{Config: cfg},
 			OpenCase: func(ctx context.Context, tx pgx.Tx, photo, reason string) (string, error) {

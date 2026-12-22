@@ -24,6 +24,13 @@ export interface GrantView {
   revoke_reason?: string;
 }
 
+export interface WaitingPilot {
+  organization_id: string;
+  name: string;
+  revision: number;
+  requested_at: string;
+}
+
 export interface PaidSummary {
   state: string;
   valid_until: string | null;
@@ -451,6 +458,17 @@ export class AdminApi {
         },
       },
     );
+  }
+
+  // B-BR-EMP-647. The view checks the shape before it shows anything.
+  async waitingPilots(): Promise<unknown> {
+    return this.request<unknown>('GET', '/v1/admin/pilots');
+  }
+
+  // B-BR-EMP-648. The caller repeats the operation after a lost answer.
+  async approvePilot(orgId: string, revision: number, reason: string, operationId: string): Promise<void> {
+    await this.request<unknown>('POST', `/v1/admin/organizations/${encodeURIComponent(orgId)}/approve`,
+      { body: { schema_version: 1, revision, reason }, operationId });
   }
 
   // B-BR-EMP-634. The operation identifier becomes the request reference the

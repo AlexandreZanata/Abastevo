@@ -102,7 +102,9 @@ import (
 )
 
 type Options struct {
-	Enabled        bool
+	Enabled bool
+	// PilotOnly refuses new demonstration organizations (see org.Onboarding).
+	PilotOnly      bool
 	BillingEnabled bool
 	Origin         string
 	CursorSecret   []byte
@@ -254,7 +256,7 @@ func Register(router chi.Router, o Options) error {
 		{Class: "support.consent", Permissions: []string{"back.support.approve"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic support consent inherits the identity v1 write allowance on each axis."},
 		{Class: "budget.line", Permissions: []string{"budg.budget.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic budget line creation inherits the identity v1 write allowance on all three axes."},
 		{Class: "expense.review", Permissions: []string{"exp.expense.review", "exp.expense.record"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Direct expense decisions and corrections inherit the synthetic identity v1 write allowance."},
-		{Class: "fueling.review", Permissions: []string{"fuel.fueling.review"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Fueling review decisions inherit the existing synthetic identity v1 write allowance."},
+		{Class: "fueling.review", Permissions: []string{"fuel.fueling.review", "fuel.fueling.amend"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Fueling review decisions inherit the existing synthetic identity v1 write allowance."},
 		{Class: "fin.period", Permissions: []string{"fin.period.close", "fin.period.reopen"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic period lock, reopen and re-lock commands inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
 		{Class: "rpt.export", Permissions: []string{"rpt.export.run"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic export requests inherit identity v1 write 200/hour on every organization/account/web axis besides the three-open-job limit; production measurement and cleanup remain required."},
 		{Class: "org.lifecycle", Permissions: []string{"org.lifecycle.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Reviewed owner-only lifecycle commands use the existing synthetic identity write allowance."},
@@ -320,7 +322,7 @@ func Register(router chi.Router, o Options) error {
 	if err := connectorweb.RegisterStatements(router, connections, cookies, gateway, authorization); err != nil {
 		return err
 	}
-	if err := orgweb.Register(router, org.Onboarding{Enabled: true, Repository: store, NewID: jobs.NewUUIDv4}, cookies, gateway, authorization, roots, creationAdmission(o)); err != nil {
+	if err := orgweb.Register(router, org.Onboarding{Enabled: true, PilotOnly: o.PilotOnly, Repository: store, NewID: jobs.NewUUIDv4}, cookies, gateway, authorization, roots, creationAdmission(o)); err != nil {
 		return err
 	}
 	if err := orgweb.RegisterCreatedSetups(router, true, store, cookies); err != nil {

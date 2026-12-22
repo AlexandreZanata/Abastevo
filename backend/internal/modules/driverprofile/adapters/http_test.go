@@ -6,7 +6,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -69,4 +71,24 @@ func TestProofBytesAndPublicationConsent(t *testing.T) {
 		input = "{" + session + "}"
 		request(t, r, "POST", path, input, 401)
 	}
+}
+
+// Each upload is decoded and stored, so one account cannot repeat it freely.
+func TestPhotoUploadsAreBoundedPerAccount(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	account := "a"
+	r := chi.NewRouter()
+	Handler{
+		Uploads:      readlimit.NewAllowance[string](2, time.Minute, func() time.Time { return now }),
+		Authenticate: func(*http.Request, string, string) (Owner, error) { return Owner{ID: account}, nil },
+	}.RegisterRoutes(r)
+	input := "{" + session + ",\"publish\":true,\"jpeg_base64\":\"AA==\"}"
+	request(t, r, "POST", "/me/photo", input, 400)
+	request(t, r, "POST", "/me/photo", input, 400)
+	request(t, r, "POST", "/me/photo", input, 429)
+	account = "b"
+	request(t, r, "POST", "/me/photo", input, 400)
+	account, now = "a", now.Add(time.Minute)
+	request(t, r, "POST", "/me/photo", input, 400)
+	request(t, r, "POST", "/me/photo", input, 429)
 }

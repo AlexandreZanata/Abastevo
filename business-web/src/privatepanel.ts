@@ -44,6 +44,8 @@ export abstract class CompanyPanel<T extends object> {
     if (error.kind === 'invalid') return 'O servidor recusou os dados. Confira os campos e tente novamente.';
     return 'Não foi possível confirmar os dados. Consulte novamente.';
   }
+  // What a refusal leaves on screen. Nothing by default: the record may be stale.
+  protected kept(_error: ApiError): Partial<T> { return {}; }
   protected async run(work: Work<T>, command = false): Promise<void> {
     const { authority, busy } = this.state;
     if (!authority || busy || this.#retry && this.#retry !== work) return;
@@ -63,7 +65,7 @@ export abstract class CompanyPanel<T extends object> {
       this.#retry = command && !received && error.kind === 'unavailable' ? work : null;
       if (this.#retry) this.state.message = 'Sem confirmação. Tente novamente com o mesmo pedido.';
       else {
-        this.state = { ...this.#empty(), authority, message: received && error.kind === 'unavailable'
+        this.state = { ...this.#empty(), ...this.kept(error), authority, message: received && error.kind === 'unavailable'
           ? 'A resposta chegou, mas a situação atual está indisponível. Consulte novamente.' : this.refused(error) };
       }
     } finally {

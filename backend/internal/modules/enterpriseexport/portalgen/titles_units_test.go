@@ -7,6 +7,7 @@ import (
 )
 
 func TestUnitShortNamesEveryCanonicalUnit(t *testing.T) {
+	t.Parallel()
 	for unit, want := range map[string]string{"L": "litro", "M3": "m³", "KG_13": "botijão de 13 kg", "OTHER": "OTHER"} {
 		if got := unitShort(unit); got != want {
 			t.Errorf("unitShort(%q) = %q, want %q", unit, got, want)
@@ -15,6 +16,7 @@ func TestUnitShortNamesEveryCanonicalUnit(t *testing.T) {
 }
 
 func TestFitTitlePicksTheFirstCandidateInsideTheBudget(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("a", titleMax+1)
 	exact := strings.Repeat("ã", titleMax)
 	if got := fitTitle(long, exact, "short"); got != exact {
@@ -30,6 +32,7 @@ func TestFitTitlePicksTheFirstCandidateInsideTheBudget(t *testing.T) {
 }
 
 func TestLongPlaceNamesKeepTitlesInsideTheBudget(t *testing.T) {
+	t.Parallel()
 	for name, got := range map[string]string{
 		"city":         cityTitle("São José do Rio Preto", "SP", "17/10/2026"),
 		"state":        stateTitle("MS", "17/10/2026"),
@@ -51,6 +54,7 @@ func TestLongPlaceNamesKeepTitlesInsideTheBudget(t *testing.T) {
 }
 
 func TestPriceAndStationPagesFitTheTitleBudgetAndShowNoUnitCode(t *testing.T) {
+	t.Parallel()
 	seen := map[string]string{}
 	for route, body := range portalPages(t, generateSEOPortal(t, true)) {
 		for _, code := range []string{"KG_13", "· M3", "<td>M3</td>", "<td>L</td>", "· L<"} {
@@ -73,6 +77,7 @@ func TestPriceAndStationPagesFitTheTitleBudgetAndShowNoUnitCode(t *testing.T) {
 }
 
 func TestFuelSynonymAppearsOnlyOnItsOwnHub(t *testing.T) {
+	t.Parallel()
 	pages := portalPages(t, generateSEOPortal(t, true))
 	for route, synonym := range map[string]string{
 		"precos/etanol/index.html": "álcool", "precos/gnv/index.html": "gás natural veicular",

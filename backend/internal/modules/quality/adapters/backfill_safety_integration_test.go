@@ -8,7 +8,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	quality "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/quality"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/application"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"io/fs"
 	"slices"
@@ -184,7 +184,7 @@ func TestMemberProvenanceUpgradePreservesPublishedReplay(t *testing.T) {
 	if _, e = p.Exec(ctx, "INSERT INTO quality_revision_resources(revision_id,url,sha256,bytes) VALUES($1,$2,$3,$4)", id, r.URL, r.SHA256, int64(r.Bytes)); e != nil {
 		t.Fatal(e)
 	}
-	applied, e := migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e := migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	if e != nil || !slices.Equal(applied, expectedMigrationsFrom(t, "000100")) {
 		t.Fatal("upgrade", applied, e)
 	}
@@ -197,7 +197,7 @@ func TestMemberProvenanceUpgradePreservesPublishedReplay(t *testing.T) {
 	if e != nil || len(resources) != 1 || resources[0].MemberName != "" || resources[0].MemberSha256.Valid || resources[0].MemberBytes.Valid {
 		t.Fatal("upgrade invented member provenance", resources, e)
 	}
-	applied, e = migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e = migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	if e != nil || len(applied) != 0 {
 		t.Fatal("migration replay", applied, e)
 	}

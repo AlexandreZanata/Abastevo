@@ -351,6 +351,80 @@ func (q *Queries) GetStation(ctx context.Context, id pgtype.UUID) (GetStationRow
 	return i, err
 }
 
+const listCityStations = `-- name: ListCityStations :many
+SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
+    ST_AsText(current_point) AS current_point_wkt, current_quality,
+    current_revision_id, created_at
+FROM directory_stations
+WHERE municipality_code = $1::text
+    AND id > COALESCE(NULLIF($2::text, ''), '00000000-0000-0000-0000-000000000000')::uuid
+    AND ($3::text = '' OR state = CAST($3 AS bpchar))
+ORDER BY id ASC
+LIMIT $4::int
+`
+
+type ListCityStationsParams struct {
+	Municipality string `json:"municipality"`
+	AfterID      string `json:"after_id"`
+	State        string `json:"state"`
+	LimitPlusOne int32  `json:"limit_plus_one"`
+}
+
+type ListCityStationsRow struct {
+	ID                pgtype.UUID        `json:"id"`
+	DisplayName       string             `json:"display_name"`
+	LegalName         pgtype.Text        `json:"legal_name"`
+	AddressSource     pgtype.Text        `json:"address_source"`
+	Address           []byte             `json:"address"`
+	MunicipalityCode  pgtype.Text        `json:"municipality_code"`
+	State             pgtype.Text        `json:"state"`
+	Status            string             `json:"status"`
+	CurrentPointWkt   interface{}        `json:"current_point_wkt"`
+	CurrentQuality    pgtype.Text        `json:"current_quality"`
+	CurrentRevisionID pgtype.UUID        `json:"current_revision_id"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+}
+
+// One city in id order. The state is compared as bpchar, its own type: a text
+// cast hides its statistics and made the planner sort the whole city.
+func (q *Queries) ListCityStations(ctx context.Context, arg ListCityStationsParams) ([]ListCityStationsRow, error) {
+	rows, err := q.db.Query(ctx, listCityStations,
+		arg.Municipality,
+		arg.AfterID,
+		arg.State,
+		arg.LimitPlusOne,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCityStationsRow
+	for rows.Next() {
+		var i ListCityStationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.LegalName,
+			&i.AddressSource,
+			&i.Address,
+			&i.MunicipalityCode,
+			&i.State,
+			&i.Status,
+			&i.CurrentPointWkt,
+			&i.CurrentQuality,
+			&i.CurrentRevisionID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLocationRevisions = `-- name: ListLocationRevisions :many
 SELECT id, station_id, ST_AsText(point) AS point_wkt, quality,
     provider, source_reference, obtained_at, supersedes_id
@@ -388,6 +462,80 @@ func (q *Queries) ListLocationRevisions(ctx context.Context, stationID pgtype.UU
 			&i.SourceReference,
 			&i.ObtainedAt,
 			&i.SupersedesID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStations = `-- name: ListStations :many
+SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
+    ST_AsText(current_point) AS current_point_wkt, current_quality,
+    current_revision_id, created_at
+FROM directory_stations
+WHERE ($1::text = '' OR state = $1)
+    AND ($2::text = '' OR municipality_code = $2)
+    -- uuid order equals the lexical order of its canonical lowercase text,
+    -- so the primary key serves pages without sorting every station.
+    AND ($3::text = '' OR id > NULLIF($3::text, '')::uuid)
+ORDER BY id ASC
+LIMIT $4::int
+`
+
+type ListStationsParams struct {
+	State        string `json:"state"`
+	Municipality string `json:"municipality"`
+	AfterID      string `json:"after_id"`
+	LimitPlusOne int32  `json:"limit_plus_one"`
+}
+
+type ListStationsRow struct {
+	ID                pgtype.UUID        `json:"id"`
+	DisplayName       string             `json:"display_name"`
+	LegalName         pgtype.Text        `json:"legal_name"`
+	AddressSource     pgtype.Text        `json:"address_source"`
+	Address           []byte             `json:"address"`
+	MunicipalityCode  pgtype.Text        `json:"municipality_code"`
+	State             pgtype.Text        `json:"state"`
+	Status            string             `json:"status"`
+	CurrentPointWkt   interface{}        `json:"current_point_wkt"`
+	CurrentQuality    pgtype.Text        `json:"current_quality"`
+	CurrentRevisionID pgtype.UUID        `json:"current_revision_id"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListStations(ctx context.Context, arg ListStationsParams) ([]ListStationsRow, error) {
+	rows, err := q.db.Query(ctx, listStations,
+		arg.State,
+		arg.Municipality,
+		arg.AfterID,
+		arg.LimitPlusOne,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStationsRow
+	for rows.Next() {
+		var i ListStationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.LegalName,
+			&i.AddressSource,
+			&i.Address,
+			&i.MunicipalityCode,
+			&i.State,
+			&i.Status,
+			&i.CurrentPointWkt,
+			&i.CurrentQuality,
+			&i.CurrentRevisionID,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -549,25 +697,18 @@ SELECT id, display_name, legal_name, address_source, address, municipality_code,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at
 FROM directory_stations
-WHERE ($1::text = '' OR state = $1)
-    AND ($2::text = '' OR municipality_code = $2)
-    -- Match the CPF-minimized public names. Lookahead keeps the separator
-    -- available for a second adjacent token, as in kernel.PublicStationLegalName.
-    AND ($3::text = ''
-        OR regexp_replace(display_name, '(^|[^0-9A-Za-z])([0-9]{11}|[0-9]{3}[.][0-9]{3}[.][0-9]{3}-[0-9]{2})(?=[^0-9A-Za-z]|$)', '\1', 'g') ILIKE '%' || $3 || '%'
-        OR regexp_replace(legal_name, '(^|[^0-9A-Za-z])([0-9]{11}|[0-9]{3}[.][0-9]{3}[.][0-9]{3}-[0-9]{2})(?=[^0-9A-Za-z]|$)', '\1', 'g') ILIKE '%' || $3 || '%'
-    )
-    -- uuid order equals the lexical order of its canonical lowercase text,
-    -- so the primary key serves pages without sorting every station.
+WHERE public_search_name ILIKE '%' || $1::text || '%'
+    AND ($2::text = '' OR state = $2)
+    AND ($3::text = '' OR municipality_code = $3)
     AND ($4::text = '' OR id > NULLIF($4::text, '')::uuid)
 ORDER BY id ASC
 LIMIT $5::int
 `
 
 type SearchStationsParams struct {
+	Q            string `json:"q"`
 	State        string `json:"state"`
 	Municipality string `json:"municipality"`
-	Q            string `json:"q"`
 	AfterID      string `json:"after_id"`
 	LimitPlusOne int32  `json:"limit_plus_one"`
 }
@@ -587,11 +728,13 @@ type SearchStationsRow struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 }
 
+// Matches the CPF-minimized public names. The best plan depends on how common
+// the text is, so callers run it with a plan for the actual value.
 func (q *Queries) SearchStations(ctx context.Context, arg SearchStationsParams) ([]SearchStationsRow, error) {
 	rows, err := q.db.Query(ctx, searchStations,
+		arg.Q,
 		arg.State,
 		arg.Municipality,
-		arg.Q,
 		arg.AfterID,
 		arg.LimitPlusOne,
 	)

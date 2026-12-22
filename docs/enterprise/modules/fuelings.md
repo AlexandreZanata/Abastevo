@@ -170,13 +170,24 @@ The context hint controls visibility only.
   quantity in thousandths, paid centavos, recorded warnings, suspected
   duplicate flag, decision history, and linked document IDs and storage
   states. Opening receipt content still requires a separate audited request
-  under `doc.document.view_content`. A document link grants no access.
+  under `doc.document.view_content`. A document link grants no access. It also
+  lists the similar fuelings and whether each pair was decided (B-BR-EMP-651).
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/keep-both` requires
+  fresh proof and records that this fueling and one similar fueling are both
+  real. The command carries the current review sequence, the other fueling, the
+  revision of it that the reviewer saw and a reason. It changes neither record.
 - `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide` requires
   fresh proof. An independent reviewer opens a submitted record and uses
   the current review sequence as the command revision. Approval requires
   one note per warning and no unresolved duplicate suspicion. Return and
   rejection require a reason. Rejection also records whether fuel entered
   the tank. The immutable approval supplies the basis for a fuel card match.
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/void` requires
+  `fuel.fueling.amend` and fresh proof (B-BR-EMP-653). It names the current
+  review sequence, the reason and whether fuel entered the tank, and answers
+  `VOIDED`. The review view tells each member through `voidable` whether the
+  record accepts it from them. The author's own view reports `REJECTED` with the
+  reason.
 
 The decision transaction checks the financial period for the linked
 expense's stored reporting day. A closed month returns `409 PERIOD_LOCKED`.

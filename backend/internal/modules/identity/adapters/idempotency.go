@@ -24,11 +24,16 @@ import (
 type Runner struct {
 	pool *pgxpool.Pool
 	now  func() time.Time
+	// writers admits at most half of the pool's connections. A reservation
+	// stays open while the business write takes its own connection, so
+	// unbounded writers could hold every connection and wait forever for one
+	// more, stalling every other request of the process.
+	writers chan struct{}
 }
 
 // NewRunner wires the owned generated queries to a pool.
 func NewRunner(pool *pgxpool.Pool) *Runner {
-	return &Runner{pool: pool, now: time.Now}
+	return &Runner{pool: pool, now: time.Now, writers: make(chan struct{}, max(1, pool.Config().MaxConns/2))}
 }
 
 // Outcome is the executed or replayed safe result.
@@ -48,6 +53,12 @@ func (r *Runner) Do(ctx context.Context, key domain.IdempotencyKey, body []byte,
 	contributorID, err := mustUUID(key.ContributorID)
 	if err != nil {
 		return Outcome{}, err
+	}
+	select {
+	case r.writers <- struct{}{}:
+		defer func() { <-r.writers }()
+	case <-ctx.Done():
+		return Outcome{}, ctx.Err()
 	}
 	for {
 		tx, err := r.pool.Begin(ctx)

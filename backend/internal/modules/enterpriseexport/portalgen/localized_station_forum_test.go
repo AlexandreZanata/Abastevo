@@ -6,6 +6,7 @@ import (
 )
 
 func TestLocalizedStationPagesPreserveSurveyHistoryAndSourceFacts(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	id := seoID(1)
 	for _, check := range []struct {
@@ -47,6 +48,7 @@ func TestLocalizedStationPagesPreserveSurveyHistoryAndSourceFacts(t *testing.T) 
 }
 
 func TestLocalizedForumUsesReviewedTaxonomyAndMarksOriginalPostBody(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	for _, check := range []struct{ locale, hub, category, by, original string }{
 		{"en", "en/forum/", "Fuels", "By", "This post is displayed in its original Portuguese."},

@@ -22,6 +22,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -401,7 +402,7 @@ func TestSensitiveAccessMigrationUpgradeFailureRecoveryAndPreviousCompatibility(
 	}
 	current[accessMigration] = &fstest.MapFile{Data: raw}
 	broken := fstest.MapFS{accessMigration: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); err == nil {
 		t.Fatal("broken access migration succeeded")
 	}
 	var clean bool
@@ -411,7 +412,7 @@ func TestSensitiveAccessMigrationUpgradeFailureRecoveryAndPreviousCompatibility(
 		AND NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version='000202')`).Scan(&clean); err != nil || !clean {
 		t.Fatal("failed access migration left schema or ledger state", err)
 	}
-	applied, err := migrate.Apply(ctx, f.AdminDSN, current)
+	applied, err := migratetest.Apply(ctx, f.AdminDSN, current)
 	if err != nil || len(applied) != 1 || applied[0] != "000202" {
 		t.Fatalf("access migration retry failed: %v, %v", applied, err)
 	}
@@ -421,7 +422,7 @@ func TestSensitiveAccessMigrationUpgradeFailureRecoveryAndPreviousCompatibility(
 	if err := migrate.Check(ctx, f.Admin, current); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
 		t.Fatalf("access migration repeated work: %v, %v", applied, err)
 	}
 	var kept int

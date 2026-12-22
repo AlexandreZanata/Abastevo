@@ -21,7 +21,7 @@ import (
 	quality "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/quality"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func testDSN(t *testing.T) string {
@@ -76,7 +76,7 @@ func freshPoolWithMigrations(t *testing.T, files fs.FS) *pgxpool.Pool {
 		t.Fatalf("parse dsn: %v", err)
 	}
 	u.Path = "/" + name
-	applied, err := migrate.Apply(ctx, u.String(), files)
+	applied, err := migratetest.Apply(ctx, u.String(), files)
 	if err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
@@ -358,7 +358,7 @@ func TestStagingInvisibleToLease(t *testing.T) {
 func TestMigrationRecovery(t *testing.T) {
 	pool := freshPool(t)
 	ctx := context.Background()
-	applied, err := migrate.Apply(ctx, dsnOf(t, pool), dbmigrations.Files)
+	applied, err := migratetest.Apply(ctx, dsnOf(t, pool), dbmigrations.Files)
 	if err != nil {
 		t.Fatalf("re-apply: %v", err)
 	}

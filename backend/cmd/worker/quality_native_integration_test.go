@@ -22,7 +22,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/prepared"
 	qualityread "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/read"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -62,7 +62,7 @@ func freshNativeWorkerDB(t *testing.T) *pgxpool.Pool {
 		t.Fatal(e)
 	}
 	u.Path = "/" + name
-	if _, e = migrate.Apply(ctx, u.String(), dbmigrations.Files); e != nil {
+	if _, e = migratetest.Apply(ctx, u.String(), dbmigrations.Files); e != nil {
 		t.Fatal(e)
 	}
 	p, e := pgxpool.New(ctx, u.String())

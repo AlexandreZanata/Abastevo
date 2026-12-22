@@ -5,6 +5,9 @@ import XCTest
 final class FirstLaunchUITests: XCTestCase {
     private var copy: Bundle?
     private var prefix = ""
+    private let hub = "android.enterprise_invitation_entry"
+    private let vehicle = "Caminhão exemplo"
+    private let trip = ["android.enterprise_invitation_entry", "android.enterprise_trips_open", "android.enterprise_trips_open_trip"]
 
     override func setUp() {
         super.setUp()
@@ -116,9 +119,7 @@ final class FirstLaunchUITests: XCTestCase {
     @MainActor
     func testInnerPagesForVisualReview() throws {
         continueAfterFailure = true
-        let app = try launch(language: "pt-BR", prefix: "interna", textSize: "UICTContentSizeCategoryL", extra: ["-AbastevoInterfaceTestData"])
-        XCTAssertTrue(app.buttons[text("android.home_savings_action")].waitForExistence(timeout: 30))
-        dismissSystemAlert()
+        let app = try launchInner()
 
         page("notifications", tab: "explore", ["android.notifications_screen_title"], in: app)
         let notice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Combustível ficou mais barato")).firstMatch
@@ -140,6 +141,13 @@ final class FirstLaunchUITests: XCTestCase {
         page("drivers", tab: "community", ["android.drivers_ranking"], in: app)
         page("new-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
         page("bulletin", tab: "community", ["android.forum_card_title", "*Boletim de exemplo: gasolina comum"], in: app, parts: 2)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    func testInnerMapPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launchInner()
         page("saved-places", tab: "map", ["android.map_filters", "map.saved"], in: app, parts: 2)
         page("saved-route", tab: "map", ["android.map_filters", "map.saved", "Abrir · Rota exemplo"], in: app, parts: 2)
         page("charging", tab: "map", ["android.map_filters", "ev.catalog.title"], in: app, parts: 2)
@@ -147,6 +155,13 @@ final class FirstLaunchUITests: XCTestCase {
         page("charging-site", tab: "map", charger, in: app, parts: 2)
         page("charging-community", tab: "map", charger + ["android.charging_place_report_status"], in: app, parts: 3)
         page("charging-route", tab: "map", ["android.map_filters", "map.ev_route"], in: app, parts: 2)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    func testInnerProfilePagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launchInner()
         page("sign-in", tab: "profile", ["android.profile_action_sign_in"], in: app)
         page("sign-up", tab: "profile", ["android.profile_action_sign_in", "android.auth_create_with_email"], in: app)
         page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
@@ -164,25 +179,17 @@ final class FirstLaunchUITests: XCTestCase {
 
     /// The company and signed-in pages with an invented account, company and records, to compare with the Android captures.
     @MainActor
-    func testCompanyPagesForVisualReview() throws {
+    func testCompanyTripPagesForVisualReview() throws {
         continueAfterFailure = true
-        let app = try launch(
-            language: "pt-BR", prefix: "empresa", textSize: "UICTContentSizeCategoryL",
-            extra: ["-AbastevoInterfaceTestData", "-AbastevoInterfaceTestCompany"]
-        )
-        XCTAssertTrue(app.buttons[text("android.home_savings_action")].waitForExistence(timeout: 30))
-        dismissSystemAlert()
+        let app = try launchCompany()
         openProfile(in: app)
         captureWithScroll(app, "profile", parts: 2)
         page("account", tab: "profile", ["android.profile_action_manage_account"], in: app, parts: 3)
         page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
 
-        let hub = "android.enterprise_invitation_entry"
-        let vehicle = "Caminhão exemplo"
         page("chooser", tab: "profile", [hub], in: app, parts: 2)
         page("home", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app, parts: 4)
         page("trips", tab: "profile", [hub, "android.enterprise_trips_open"], in: app, parts: 3)
-        let trip = [hub, "android.enterprise_trips_open", "android.enterprise_trips_open_trip"]
         page("trip", tab: "profile", trip, in: app, parts: 6)
         page("trip-event", tab: "profile", trip + ["android.enterprise_trips_add_event"], in: app)
         page("trip-problem", tab: "profile", trip + ["android.enterprise_incident_new"], in: app, parts: 2)
@@ -190,6 +197,13 @@ final class FirstLaunchUITests: XCTestCase {
         let mission = [hub, "android.enterprise_trips_open", "android.enterprise_missions_open"]
         page("mission", tab: "profile", mission, in: app, parts: 2)
         page("mission-navigate", tab: "profile", mission + ["android.enterprise_route_navigate"], in: app)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    func testCompanyCostPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try enterCompany()
         page("fuelings", tab: "profile", [hub, "android.enterprise_fuelings_open_list"], in: app, parts: 2)
         page("fueling-vehicle", tab: "profile", [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new"], in: app)
         page("fueling-new", tab: "profile", [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new", vehicle],
@@ -200,6 +214,13 @@ final class FirstLaunchUITests: XCTestCase {
              in: app, parts: 3)
         page("assets", tab: "profile", [hub, "android.enterprise_assets_open"], in: app)
         page("asset", tab: "profile", [hub, "android.enterprise_assets_open", vehicle], in: app, parts: 3)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    func testCompanyRecordPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try enterCompany()
         page("queue", tab: "profile", [hub, "android.enterprise_sync_open"], in: app, parts: 3)
         let decided = NSPredicate(format: "label CONTAINS %@", text("android.enterprise_sync_review_refused"))
         let refused = app.buttons.matching(decided).firstMatch
@@ -254,6 +275,34 @@ final class FirstLaunchUITests: XCTestCase {
         answer.tap()
         captureWithScroll(app, "checklist-questions", parts: 3)
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    private func launchInner() throws -> XCUIApplication {
+        try launchWithRecords(prefix: "interna")
+    }
+
+    @MainActor
+    private func launchCompany() throws -> XCUIApplication {
+        try launchWithRecords(prefix: "empresa", extra: ["-AbastevoInterfaceTestCompany"])
+    }
+
+    /// The choice of company lasts for one launch, so every walk that starts inside it chooses first.
+    @MainActor
+    private func enterCompany() throws -> XCUIApplication {
+        let app = try launchCompany()
+        page("entered", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app)
+        return app
+    }
+
+    @MainActor
+    private func launchWithRecords(prefix: String, extra: [String] = []) throws -> XCUIApplication {
+        let app = try launch(
+            language: "pt-BR", prefix: prefix, textSize: "UICTContentSizeCategoryL", extra: ["-AbastevoInterfaceTestData"] + extra
+        )
+        XCTAssertTrue(app.buttons[text("android.home_savings_action")].waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        return app
     }
 
     /// The company has no tab bar, as on Android, so its pages are left one by one.

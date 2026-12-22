@@ -66,6 +66,24 @@ test('near-miss management and agreement routes are refused before any request',
   assert.deepEqual(calls, []);
 });
 
+test('B-BR-EMP-651: the decision about two similar fuelings is admitted, and nothing near it', async () => {
+  const { api, calls } = await signedIn(), record = `/v1/orgs/${org}/fuelings/${id}`;
+  assert.deepEqual(await api.privatePost(record + '/review/keep-both', {}), {});
+  for (const tail of ['/review/keep-both/', '/review/keep-both?all', '/review/keep', '/keep-both']) {
+    await assert.rejects(api.privatePost(record + tail, {}), e => e.kind === 'denied', tail);
+  }
+  assert.deepEqual(calls, [record + '/review/keep-both']);
+});
+
+test('B-BR-EMP-653: the void of an approved fueling is admitted, and nothing near it', async () => {
+  const { api, calls } = await signedIn(), record = `/v1/orgs/${org}/fuelings/${id}`;
+  assert.deepEqual(await api.privatePost(record + '/void', {}), {});
+  for (const tail of ['/void/', '/void?all', '/review/void', '/unvoid', '/void/read']) {
+    await assert.rejects(api.privatePost(record + tail, {}), e => e.kind === 'denied', tail);
+  }
+  assert.deepEqual(calls, [record + '/void']);
+});
+
 test('every IntelligenceApi and AgreementsApi call reaches the server through the allowlist', async () => {
   const { api, calls } = await signedIn(true);
   const intel = new IntelligenceApi(api), agreements = new AgreementsApi(api);

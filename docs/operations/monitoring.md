@@ -57,6 +57,7 @@ jobs_dead
 | `db_down` | critical | `db_up == 0` (pool ping fails) | Writes already 503 with readiness false; restore connectivity/disk per the failure-mode runbook; never pretend writes stored |
 | `jobs_dead` | critical | unacknowledged dead jobs > 0 (`dead=N`) | [Dead-job review](#dead-job-review): fix the cause, replay only a job that can now succeed, otherwise acknowledge it; never delete |
 | `jobs_stuck` | warning | oldest queued older than 5 min | Check worker liveness and slow handlers; lease expiry reclaims crashed work; scale or tune before queue delay exceeds 30 s |
+| `pilots_waiting` | warning | companies that asked for the pilot in the last 14 days and are not approved (`waiting=N`) | Open "Empresas" in the administration panel, confirm the company and approve it; `ops enterprise pending` prints the same list. Reminds once a day |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
 
@@ -64,7 +65,7 @@ A check error stops the evaluation at that rule and raises `eval_failed`;
 when `db_down` fires, the database rules after it are skipped without
 `eval_failed`. A one-shot run with `--state` keeps a ledger file, so
 scheduled runs notify a rule when it starts firing, when the `jobs_dead`
-count changes, again every `--repeat` (default 4 h) while it keeps firing,
+or `pilots_waiting` count changes, again every `--repeat` (default 4 h) while it keeps firing,
 and once with a resolved notice when it stops. Without `--state`, a
 15-minute cooldown lives in the process only.
 
@@ -104,13 +105,13 @@ daily copies, so the host check below watches them.
 
 | Piece | Where |
 |---|---|
-| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, status, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` only, `default_transaction_read_only` |
+| Read-only login `abastevo_monitoring` | [`infra/db/monitoring-role.sql`](../../infra/db/monitoring-role.sql): `SELECT` on `job_queue (id, status, lease_token, created_at)` and `job_dead_acknowledgements (job_id, lease_token)` and `org_platform_index (state, pilot, approved, requested_at)` only, `default_transaction_read_only` |
 | Secret `abastevo-monitoring` | `ANPFUEL_DATABASE_URL` (that login), `ANPFUEL_MONITORING_WEBHOOK` (the topic URL); nothing else, never in Git |
 | Ledger | host directory `/var/lib/abastevo-monitoring` (owner 65532, mode 700), mounted at `/state` |
 | Image | `MONITORING_IMAGE`: the API image digest live when provisioned; the deploy agent does not patch it |
 
 Provisioning, once, as root on the host after the release with migration
-000305 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
+000332 is deployed (`NS=abastevo-temp`, `DBPOD` the database pod, owner user
 and database from the owner DSN as in
 [enterprise activation](enterprise-activation.md)):
 
@@ -166,8 +167,9 @@ Operate:
 - Rotate the topic: rebuild the Secret the same way with `kubectl replace -f -`
   (not `apply`, which would copy the data into an annotation) and give the
   owner the new topic.
-- After a schema change to `job_queue` or `job_dead_acknowledgements`,
-  re-apply the role script; `eval_failed` names a missing grant.
+- After a schema change to `job_queue`, `job_dead_acknowledgements` or
+  `org_platform_index`, re-apply the role script before re-pinning the image;
+  `eval_failed` names a missing grant.
 
 ## Dead-job review
 

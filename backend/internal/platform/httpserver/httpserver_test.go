@@ -368,3 +368,35 @@ func TestStreamingHandlerFlushesAndOutlivesWriteTimeout(t *testing.T) {
 		t.Fatalf("second chunk = %q, %v; want the stream to outlive WriteTimeout", rest, err)
 	}
 }
+
+func TestRequestTimeoutEndsWorkButNotStreams(t *testing.T) {
+	opts := testOptions(&bytes.Buffer{})
+	opts.RequestTimeout = 30 * time.Millisecond
+	opts.LongLived = func(r *http.Request) bool { return r.URL.Path == "/stream" }
+	wait := func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case <-time.After(200 * time.Millisecond):
+			w.WriteHeader(http.StatusOK)
+		}
+	}
+	srv := startTestServer(t, opts, func(r Router) {
+		r.Get("/work", wait)
+		r.Get("/stream", wait)
+	})
+	for path, want := range map[string]int{"/work": http.StatusServiceUnavailable, "/stream": http.StatusOK} {
+		resp, err := http.Get("http://" + srv.Addr().String() + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Fatalf("%s: status %d, want %d", path, resp.StatusCode, want)
+		}
+	}
+	opts.RequestTimeout = -1
+	if _, err := New(opts, http.NewServeMux()); err == nil {
+		t.Fatal("a negative request timeout was accepted")
+	}
+}
