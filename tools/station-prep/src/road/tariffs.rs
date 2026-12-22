@@ -1,0 +1,281 @@
+//! ANTT toll tables: one page per concession, category 1 per plaza.
+use super::text::{br_decimal, fold, html_tables, iso_date, strip_tags};
+use super::{refuse, RoadError};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Price {
+    pub car: Option<i64>,
+    pub moto: Option<i64>,
+    pub axle: Option<i64>,
+    pub car_weekend: Option<i64>,
+    pub moto_weekend: Option<i64>,
+    pub axle_weekend: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OperatorTariff {
+    pub date: String,
+    /// One value for every plaza of the concession.
+    pub uniform: Option<Price>,
+    pub by_number: BTreeMap<u32, Price>,
+}
+
+impl OperatorTariff {
+    pub fn price(&self, number: Option<u32>) -> Option<&Price> {
+        self.uniform
+            .as_ref()
+            .or_else(|| self.by_number.get(&number?))
+    }
+
+    pub fn contains(&self, car: i64) -> bool {
+        self.uniform
+            .iter()
+            .chain(self.by_number.values())
+            .any(|price| price.car == Some(car))
+    }
+}
+
+/// Plaza number of labels like `P5`, `P05 Cascavel`, `Praça 01 - Florestal`,
+/// `Free Flow 05 - Pedra Preta`, `Free Flow Jarú - P03`, `1 Norte`.
+pub fn plaza_number(label: &str) -> Option<u32> {
+    let folded = fold(label);
+    let words: Vec<&str> = folded.split(' ').collect();
+    let leading = |word: &str| {
+        let digits: String = word.chars().take_while(char::is_ascii_digit).collect();
+        let rest = &word[digits.len()..];
+        (!digits.is_empty() && digits.len() <= 2 && rest.len() <= 1)
+            .then(|| digits.parse().ok())
+            .flatten()
+    };
+    for (index, word) in words.iter().enumerate() {
+        if let Some(number) = word.strip_prefix('P').and_then(leading) {
+            return Some(number);
+        }
+        let named = matches!(*word, "P" | "PRACA") || (*word == "FLOW" && index > 0);
+        if named {
+            if let Some(number) = words.get(index + 1).and_then(|next| leading(next)) {
+                return Some(number);
+            }
+        }
+    }
+    leading(words.first()?)
+}
+
+fn trimmed(row: &[String]) -> &[String] {
+    let start = row.iter().position(|c| !c.is_empty()).unwrap_or(row.len());
+    let end = row
+        .iter()
+        .rposition(|c| !c.is_empty())
+        .map_or(start, |at| at + 1);
+    &row[start..end]
+}
+
+/// Values after the multiplier column of a category row.
+fn category_values(row: &[String]) -> Option<Vec<Option<i64>>> {
+    let cells = trimmed(row);
+    let multiplier = cells
+        .iter()
+        .skip(2)
+        .position(|cell| matches!(fold(cell).as_str(), "SIMPLES" | "DUPLA"))?
+        + 3;
+    Some(
+        cells
+            .get(multiplier + 1..)?
+            .iter()
+            .map(|cell| br_decimal(cell, 2))
+            .collect(),
+    )
+}
+
+fn header_numbers(row: &[String]) -> Option<Vec<(u32, bool)>> {
+    let cells = trimmed(row);
+    cells
+        .iter()
+        .map(|cell| {
+            let folded = fold(cell);
+            let words: Vec<&str> = folded.split(' ').collect();
+            let weekend = words.last() == Some(&"FDS");
+            (words.len() <= 3)
+                .then(|| plaza_number(cell).map(|number| (number, weekend)))
+                .flatten()
+        })
+        .collect()
+}
+
+pub fn parse_tariff_page(page: &str) -> Result<OperatorTariff, RoadError> {
+    let text = strip_tags(page);
+    let date = ["Atualizado em ", "Publicado em "]
+        .iter()
+        .find_map(|label| {
+            text.split_once(label)
+                .and_then(|(_, rest)| iso_date(rest.get(..10)?))
+        })
+        .ok_or_else(|| RoadError("tariff page without date".into()))?;
+    let mut found: Option<OperatorTariff> = None;
+    for table in html_tables(page) {
+        let Some(tariff) = table_tariff(&table, &date)? else {
+            continue;
+        };
+        match &found {
+            Some(old) if *old != tariff => return refuse("tariff page with two different tables"),
+            _ => found = Some(tariff),
+        }
+    }
+    found.ok_or_else(|| RoadError("tariff page without a category table".into()))
+}
+
+fn table_tariff(table: &[Vec<String>], date: &str) -> Result<Option<OperatorTariff>, RoadError> {
+    let position = |wanted: &str, kind: &str| {
+        table.iter().position(|row| {
+            let cells = trimmed(row);
+            cells.len() > 5 && cells[0] == wanted && fold(&cells[1]).starts_with(kind)
+        })
+    };
+    let Some(car_row) = position("1", "AUTOMOVEL") else {
+        return Ok(None);
+    };
+    let Some(cars) = category_values(&table[car_row]) else {
+        return refuse("tariff table without values");
+    };
+    // The motorcycle row carries dashes or nothing when the contract exempts it.
+    let motos: Option<Vec<i64>> = table
+        .iter()
+        .find(|row| {
+            trimmed(row)
+                .get(1)
+                .is_some_and(|cell| fold(cell).starts_with("MOTOCICLETA"))
+        })
+        .map(|row| {
+            let cells = trimmed(row);
+            let values: Vec<i64> = cells
+                .iter()
+                .filter(|c| c.contains(','))
+                .filter_map(|c| br_decimal(c, 2))
+                .collect();
+            // The multiplier (0,5 or 0,0) is the first decimal of the row.
+            if values.len() > cars.len() {
+                values[values.len() - cars.len()..].to_vec()
+            } else {
+                vec![0; cars.len()]
+            }
+        });
+    let trucks: Option<Vec<Option<i64>>> =
+        position("2", "CAMINHAO").and_then(|at| category_values(&table[at]));
+    let price = |index: usize| Price {
+        car: cars[index],
+        moto: cars[index].and_then(|_| motos.as_ref().map(|values| values[index])),
+        axle: trucks
+            .as_ref()
+            .and_then(|values| values.get(index).copied().flatten())
+            .filter(|value| value % 2 == 0)
+            .map(|value| value / 2)
+            .or(cars[index]),
+        ..Price::default()
+    };
+    let mut tariff = OperatorTariff {
+        date: date.to_string(),
+        uniform: None,
+        by_number: BTreeMap::new(),
+    };
+    if cars.len() == 1 {
+        tariff.uniform = Some(price(0));
+        return Ok(Some(tariff));
+    }
+    let numbers = table[..car_row]
+        .iter()
+        .rev()
+        .find_map(|row| header_numbers(row).filter(|numbers| numbers.len() == cars.len()))
+        .ok_or_else(|| {
+            RoadError(format!(
+                "tariff header does not match {} values",
+                cars.len()
+            ))
+        })?;
+    for (index, (number, weekend)) in numbers.into_iter().enumerate() {
+        let value = price(index);
+        let entry = tariff.by_number.entry(number).or_default();
+        if weekend {
+            (entry.car_weekend, entry.moto_weekend, entry.axle_weekend) =
+                (value.car, value.moto, value.axle);
+        } else if entry.car.is_some() {
+            return refuse(format!("plaza {number} appears twice"));
+        } else {
+            (entry.car, entry.moto, entry.axle) = (value.car, value.moto, value.axle);
+        }
+    }
+    let distinct: BTreeSet<_> = tariff
+        .by_number
+        .values()
+        .map(|p| (p.car, p.moto, p.axle, p.car_weekend))
+        .collect();
+    if distinct.len() == 1 {
+        tariff.uniform = tariff.by_number.values().next().cloned();
+    }
+    Ok(Some(tariff))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn page(rows: &str) -> String {
+        format!("<p>Publicado em 01/06/2022 08h42 Atualizado em 05/11/2026 14h43</p><table>{rows}</table>")
+    }
+
+    #[test]
+    fn numbers_are_read_from_every_known_label() {
+        for (label, number) in [
+            ("P5", Some(5)),
+            ("P05 CASCAVEL", Some(5)),
+            ("P 01", Some(1)),
+            ("P3-Gravatai", Some(3)),
+            ("Praça 01 - Florestal", Some(1)),
+            ("Free Flow 05 - Pedra Preta", Some(5)),
+            ("Free Flow Jarú -  P03", Some(3)),
+            ("Free Flow Jandaia - P03B", Some(3)),
+            ("1 Norte (Mairiporã)", Some(1)),
+            ("P9 FREEFLOW VITORINO", Some(9)),
+            ("Moreira César Norte", None),
+            ("Validador 7012 Rolândia_", None),
+            ("PE01 - Floresta", None),
+        ] {
+            assert_eq!(plaza_number(label), number, "{label}");
+        }
+    }
+
+    #[test]
+    fn reads_plazas_weekends_and_exempt_motorcycles() {
+        let tariff = parse_tariff_page(&page(
+            "<tr><th>Categoria</th></tr><tr><td>Praça 7</td><td>Praça 8</td><td>P8 FDS</td><td></td></tr>\
+             <tr><td>1</td><td>Automóvel, caminhonete e furgão</td><td>2</td><td>Simples</td><td>1,0</td><td>14,70</td><td>4,90</td><td>8,10</td></tr>\
+             <tr><td>2</td><td>Caminhão leve</td><td>2</td><td>Dupla</td><td>2,0</td><td>29,40</td><td>9,80</td><td>16,20</td></tr>\
+             <tr><td>11</td><td>Motocicletas, motonetas</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>",
+        ))
+        .unwrap();
+        assert_eq!(tariff.date, "2026-11-05");
+        let eighth = tariff.price(Some(8)).unwrap();
+        assert_eq!(
+            (eighth.car, eighth.car_weekend, eighth.moto, eighth.axle),
+            (Some(490), Some(810), Some(0), Some(490))
+        );
+        assert!(tariff.uniform.is_none() && tariff.contains(1470) && !tariff.contains(1471));
+        assert!(tariff.price(None).is_none());
+    }
+
+    #[test]
+    fn one_value_serves_every_plaza() {
+        let tariff = parse_tariff_page(&page(
+            "<tr><td>P1, P2, P3 e P4</td></tr><tr><td></td><td>1</td><td>Automóvel</td><td>2</td><td>Simples</td><td>1,0</td><td>3,00</td><td></td></tr>\
+             <tr><td>9</td><td>Motocicletas</td><td>2</td><td>Simples</td><td>0,5</td><td>1,50</td></tr>",
+        ))
+        .unwrap();
+        assert_eq!(tariff.price(None).unwrap().moto, Some(150));
+    }
+
+    #[test]
+    fn a_header_that_does_not_match_is_refused() {
+        let broken = page("<tr><td>P1</td><td>P2</td></tr><tr><td>1</td><td>Automóvel</td><td>2</td><td>Simples</td><td>1,0</td><td>3,00</td><td>4,00</td><td>5,00</td></tr>");
+        assert!(parse_tariff_page(&broken).is_err());
+    }
+}
