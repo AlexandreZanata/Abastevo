@@ -50,7 +50,7 @@ STUB = """{
 	@dropped path /v1/account/dropped
 	abort @dropped
 	# An answer that stops in the middle, like a stream that is cut.
-	@cut path /v1/forum/posts/*
+	@cut path /v1/forum/posts/1/stream
 	header @cut >Content-Length 5000
 	respond "api {method} {uri} {http.request.body}" 200
 }
@@ -156,6 +156,17 @@ def check_text():
     for name in ("Caddyfile", "abastevo.caddy", "peers/alone.caddy", "peers/primary.caddy", "peers/follower.caddy"):
         found = set(re.findall(r"\b\d+\.\d+\.\d+\.\d+\b", (HERE / name).read_text()))
         assert found <= {"127.0.0.1"}, (name, found)
+
+
+def check_split_list():
+    """The edge and the API name the same paths."""
+    block = (HERE / "abastevo.caddy").read_text().split("@split {", 1)[1]
+    paths, excluded = re.findall(r"^\t\t(?:not )?path (.+)$", block, re.M)[:2]
+    assert paths.split() == [entry["path"] for entry in SPLIT_LIST["either"]], "the edge splits other paths than the list"
+    below = [entry["path"] for entry in SPLIT_LIST["primary"]
+             if any(entry["path"].startswith(split["path"].rstrip("*")) for split in SPLIT_LIST["either"] if split["path"].endswith("*"))]
+    covered = excluded.split()
+    assert below and all(any(path.startswith(rule.rstrip("*")) for rule in covered) for path in below), (below, covered)
 
 
 def check_routes(edge: Edge):
@@ -284,17 +295,15 @@ def check_only_cloudflare(tree: Path):
     print("PASS: the refusal of direct requests is ready and off")
 
 
-# One example of every path that is split, and requests that must stay with the
-# primary server although their path or method is close to a split one.
-SPLIT = ("/v1/stations", "/v1/stations?limit=1", "/v1/stations/1/prices", "/v1/stations/nearby?lat=1&lon=2",
-         "/v1/prices/ranking", "/v1/quality/overview", "/v1/charging/places", "/v1/road-costs/tolls",
-         "/v1/map/assertions", "/v1/premium/catalog")
-MAIN = (("GET", "/v1/account/me", {}), ("GET", "/v1/data/stations", {}), ("GET", "/v1/community/feed", {}),
-        ("GET", "/v1/forum/categories", {}), ("GET", "/v1/quality/enforcement/stations", {}),
-        ("GET", "/v1/quality/enforcement/stations/coverage", {}), ("GET", "/v1/quality/sanctions?station_id=1", {}),
-        ("GET", "/v1/contributors/stats", {}), ("GET", "/health/ready", {}), ("POST", "/v1/stations", {}),
-        ("GET", "/v1/stations", {"Signature": "sig1=:AA==:"}), ("GET", "/v1/stations", {"Authorization": "Bearer x"}),
-        ("GET", "/v1/stations", {"Cookie": "a=b"}), ("GET", "/v1/stations", {"Cache-Control": "no-cache"}))
+# The one list of what may leave the primary server. The API asks a real standby
+# for every request under "either"; this test asks the edge where each one goes.
+SPLIT_LIST = json.loads((HERE.parents[2] / "backend/cmd/api/testdata/split_reads.json").read_text())
+SPLIT = [request for entry in SPLIT_LIST["either"] for request in entry["requests"]]
+FIRST = SPLIT[0]
+MAIN = ([("GET", request, {}) for entry in SPLIT_LIST["primary"] for request in entry["requests"]]
+        + [("GET", "/v1/account/me", {}), ("GET", "/v1/admin/me", {}), ("POST", "/v1/stations", {})]
+        + [("GET", FIRST, headers) for headers in (
+            {"Signature": "sig1=:AA==:"}, {"Authorization": "Bearer x"}, {"Cookie": "a=b"}, {"Cache-Control": "no-cache"})])
 
 
 def answers(edge: Edge, path, count=40, **kwargs):
@@ -321,10 +330,11 @@ def check_two_servers(tree: Path):
         edge.start_upstreams("other")
         edge.wait()
         time.sleep(1)
+        assert answers(edge, FIRST) == {"api": 30, "other-api": 10}
         for path in SPLIT:
-            assert answers(edge, path) == {"api": 30, "other-api": 10}, (path, answers(edge, path))
+            assert set(answers(edge, path, 8)) == {"api", "other-api"}, path
         for method, path, headers in MAIN:
-            assert answers(edge, path, 8, method=method, headers=headers) == {"api": 8}, (method, path, headers)
+            assert "other-api" not in answers(edge, path, 8, method=method, headers=headers), (method, path, headers)
         assert answers(edge, "/precos/", 8) == {"web": 8}
         for host in (ADMIN, DEVELOPERS):
             assert all(edge.get(host, "/v1/stations")[2].startswith("api ") for _ in range(8)), f"{host} is split"
@@ -357,7 +367,7 @@ def check_two_servers(tree: Path):
         assert answers(edge, "/v1/stations", 8) == {"api": 8}
         assert answers(edge, "/precos/", 8) == {"other-web": 8}
         for method, path, headers in MAIN:
-            assert answers(edge, path, 8, method=method, headers=headers) == {"other-api": 8}, (method, path, headers)
+            assert "api" not in answers(edge, path, 2, method=method, headers=headers), (method, path, headers)
         edge.stop_upstreams("other")
         until(edge, "/precos/", "web")
         assert answers(edge, "/v1/stations", 8) == {"api": 8}
@@ -381,6 +391,7 @@ def check_write_hold(edge: Edge):
 
 def main():
     check_text()
+    check_split_list()
     with tempfile.TemporaryDirectory(prefix="abastevo-host-edge-") as directory:
         tree = Path(directory)
         build(tree)

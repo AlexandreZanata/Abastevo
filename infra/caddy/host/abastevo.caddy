@@ -99,7 +99,7 @@ import /etc/caddy/abastevo/peers.caddy
 # Public reads that any server with a copy of the database can answer. They
 # write nothing, lock nothing and carry no identity, so a failed one is sent
 # again. A request that asks for a fresh answer (no-cache) goes to the primary.
-# backend/cmd/api/testdata/split-reads.json is the list; a test compares both
+# backend/cmd/api/testdata/split_reads.json is the list; a test compares both
 # and asks a real standby every route.
 (abastevo_split_reads) {
 	@split {
