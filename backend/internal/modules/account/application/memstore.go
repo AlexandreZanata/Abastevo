@@ -339,35 +339,49 @@ func (m *MemStore) verifyCodeLocked(addressHash, code string, hasher domain.Code
 	idx := m.byAddr[addressHash]
 	// Match-first: a presented code decides its own row, so same-second
 	// issuance never burns attempts on a sibling row.
+	var match *domain.EmailCode
+	failed := 0
 	for i := len(idx) - 1; i >= 0; i-- {
 		rec := &m.codes[idx[i]]
-		if !hasher.Equal(rec.Hash, rec.Salt, code) {
-			continue
+		if hasher.Equal(rec.Hash, rec.Salt, code) && match == nil {
+			match = rec
 		}
-		if rec.ConsumedAt != 0 {
+		if rec.IssuedAt >= nowUnix-domain.CodeGuessWindowSeconds {
+			failed += rec.Attempts
+		}
+	}
+	if domain.CodeGuessBudgetSpent(failed) {
+		return nil, domain.ErrCodeUnknown
+	}
+	if match != nil {
+		if match.ConsumedAt != 0 {
 			return nil, domain.ErrCodeConsumed
 		}
-		if domain.CodeExpired(rec.IssuedAt, nowUnix) {
+		if domain.CodeExpired(match.IssuedAt, nowUnix) {
 			return nil, domain.ErrCodeExpired
 		}
-		if !domain.AttemptAllowed(rec.Attempts) {
+		if !domain.AttemptAllowed(match.Attempts) {
 			return nil, domain.ErrCodeAttemptsExhausted
 		}
-		return rec, nil
+		return match, nil
 	}
 	// No match: wrong codes stay indistinguishable from unknown addresses.
-	// States surface only on hash match (proof of possession).
+	// States surface only on hash match (proof of possession). Every live
+	// code loses an attempt; the newest one gives the legacy lock verdict.
+	verdict := domain.ErrCodeUnknown
+	newest := true
 	for i := len(idx) - 1; i >= 0; i-- {
 		rec := &m.codes[idx[i]]
-		if rec.Live(nowUnix) {
-			rec.Attempts++
-			if legacyLockVerdict && !domain.AttemptAllowed(rec.Attempts) {
-				return nil, domain.ErrCodeAttemptsExhausted
-			}
-			break
+		if !rec.Live(nowUnix) {
+			continue
 		}
+		rec.Attempts++
+		if newest && legacyLockVerdict && !domain.AttemptAllowed(rec.Attempts) {
+			verdict = domain.ErrCodeAttemptsExhausted
+		}
+		newest = false
 	}
-	return nil, domain.ErrCodeUnknown
+	return nil, verdict
 }
 
 func (m *MemStore) FindAccount(_ context.Context, addressHash string) (domain.Account, bool, error) {

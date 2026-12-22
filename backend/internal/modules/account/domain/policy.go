@@ -3,14 +3,26 @@ package domain
 // Frozen OTP policy (P13-T01, B-BR-A02). Six digits over a 10-minute TTL with
 // five attempts: guessing odds stay 5/10^6 per code while legitimate typos
 // survive; resend cooldown plus the hourly issuance cap bound mail cost and
-// SMS-style bombing. Values change only with a new threat analysis, never to
-// make a failing test pass.
+// SMS-style bombing. A wrong guess costs an attempt on every live code of the
+// address, so several open codes do not add up to more guesses per code.
+// Values change only with a new threat analysis, never to make a failing test
+// pass.
 const (
 	CodeDigits                = 6
 	CodeTTLSeconds            = 600
 	CodeMaxAttempts           = 5
 	ResendCooldownSeconds     = 60
 	MaxCodesPerAddressPerHour = 5
+	// MaxFailedCodeChecks bounds the wrong guesses against one address in
+	// CodeGuessWindowSeconds, whatever number of codes was requested. One
+	// guess against three live codes counts three. An account has one
+	// recovery address, so this is also the bound per account. Thirty is six
+	// codes full of typing mistakes for the owner and about 0.014 % per day
+	// for somebody who guesses without pause. The window is the longest a
+	// stranger can keep the owner out of email recovery after the last guess;
+	// the account key, provider sign-in and open sessions are not affected.
+	MaxFailedCodeChecks    = 30
+	CodeGuessWindowSeconds = 6 * 3600
 )
 
 // Frozen session policy (P13-T01, B-BR-A04). Short-lived access with rotating
@@ -88,6 +100,11 @@ func CodeExpired(issuedUnix, nowUnix int64) bool {
 // AttemptAllowed reports whether another guess fits inside the attempt bound.
 func AttemptAllowed(attemptsUsed int) bool {
 	return attemptsUsed < CodeMaxAttempts
+}
+
+// CodeGuessBudgetSpent reports whether an address used up its wrong guesses.
+func CodeGuessBudgetSpent(failedChecks int) bool {
+	return failedChecks >= MaxFailedCodeChecks
 }
 
 // ResendAllowed reports whether the cooldown since lastIssuedUnix has passed.

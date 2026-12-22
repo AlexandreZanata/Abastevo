@@ -35,15 +35,6 @@ func (q *Queries) ActiveQualityOwners(ctx context.Context, ids []pgtype.UUID) ([
 	return items, nil
 }
 
-const bumpCodeAttempts = `-- name: BumpCodeAttempts :exec
-UPDATE account_email_codes SET attempts = attempts + 1 WHERE id = $1
-`
-
-func (q *Queries) BumpCodeAttempts(ctx context.Context, id pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, bumpCodeAttempts, id)
-	return err
-}
-
 const consumeCode = `-- name: ConsumeCode :exec
 UPDATE account_email_codes SET consumed_at = $1 WHERE id = $2
 `
@@ -1304,6 +1295,26 @@ type SetAccountStatusParams struct {
 // row stays as an audit record.
 func (q *Queries) SetAccountStatus(ctx context.Context, arg SetAccountStatusParams) error {
 	_, err := q.db.Exec(ctx, setAccountStatus, arg.Status, arg.ID)
+	return err
+}
+
+const spendLiveCodeAttempts = `-- name: SpendLiveCodeAttempts :exec
+
+UPDATE account_email_codes SET attempts = attempts + 1
+WHERE address_hash = $1 AND consumed_at IS NULL
+  AND issued_at >= $2 AND attempts < $3::int
+`
+
+type SpendLiveCodeAttemptsParams struct {
+	AddressHash string             `json:"address_hash"`
+	LiveSince   pgtype.Timestamptz `json:"live_since"`
+	MaxAttempts int32              `json:"max_attempts"`
+}
+
+// A wrong guess was compared with every live code of the address, so each
+// one loses an attempt (domain.EmailCode.Live). The rows are already locked.
+func (q *Queries) SpendLiveCodeAttempts(ctx context.Context, arg SpendLiveCodeAttemptsParams) error {
+	_, err := q.db.Exec(ctx, spendLiveCodeAttempts, arg.AddressHash, arg.LiveSince, arg.MaxAttempts)
 	return err
 }
 

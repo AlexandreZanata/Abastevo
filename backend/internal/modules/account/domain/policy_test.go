@@ -92,3 +92,20 @@ func TestClientAllowancesStayFarBelowGlobalBudgets(t *testing.T) {
 		t.Error("per-client code allowance is below the per-address allowance")
 	}
 }
+
+// The guess budget covers honest typing mistakes and ends by itself.
+func TestCodeGuessBudget(t *testing.T) {
+	if MaxFailedCodeChecks != 30 || CodeGuessWindowSeconds != 6*3600 {
+		t.Errorf("guess budget = %d in %d s, want 30 in 6 h", MaxFailedCodeChecks, CodeGuessWindowSeconds)
+	}
+	if CodeGuessBudgetSpent(MaxFailedCodeChecks-1) || !CodeGuessBudgetSpent(MaxFailedCodeChecks) {
+		t.Error("the budget must close at its limit and not before")
+	}
+	if MaxFailedCodeChecks < 2*CodeMaxAttempts {
+		t.Error("one mistyped code must not end email recovery")
+	}
+	// Verifiers must outlive the window, or the count would forget guesses.
+	if CodePurgeGraceSeconds < CodeGuessWindowSeconds {
+		t.Error("codes are purged inside the guess window")
+	}
+}

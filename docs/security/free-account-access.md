@@ -221,6 +221,16 @@ never to make a failing test pass. Executable mirror:
   5/10⁶ per code; enumeration-safe identical responses for unknown
   addresses; codes stored as salted SHA-256 verifiers with constant-time
   compare, never plaintext or logs.
+- Guess budget (A02): a wrong guess costs an attempt on every live code of
+  the address, so five open codes give five guesses, not twenty-five. All
+  codes issued in the last 6 hours share at most 30 failed checks (one
+  guess against three live codes is three). An account has one recovery
+  address, so the bound is the same per account. When it is spent, right
+  and wrong codes get the same `account.code-unknown` and nothing more is
+  counted: a stranger can hold up email recovery for at most 6 hours after
+  the last counted guess, while the account key, provider sign-in and open
+  sessions keep working. Guessing without pause succeeds about 0.014 % of
+  the time per day for one address.
 - Per-client admission (A01/A02): 5 account-creating and 10 code requests
   per client address per clock hour, spent before the national budgets of
   100 creations and 200 codes (default) per rolling hour.

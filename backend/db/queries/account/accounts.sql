@@ -53,8 +53,13 @@ WHERE address_hash = @address_hash
 ORDER BY issued_at DESC, id DESC
 FOR UPDATE;
 
--- name: BumpCodeAttempts :exec
-UPDATE account_email_codes SET attempts = attempts + 1 WHERE id = @id;
+-- A wrong guess was compared with every live code of the address, so each
+-- one loses an attempt (domain.EmailCode.Live). The rows are already locked.
+
+-- name: SpendLiveCodeAttempts :exec
+UPDATE account_email_codes SET attempts = attempts + 1
+WHERE address_hash = @address_hash AND consumed_at IS NULL
+  AND issued_at >= @live_since AND attempts < @max_attempts::int;
 
 -- name: ConsumeCode :exec
 UPDATE account_email_codes SET consumed_at = @now WHERE id = @id;

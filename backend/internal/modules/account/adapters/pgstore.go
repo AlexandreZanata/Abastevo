@@ -371,11 +371,25 @@ func verifyAddressCode(ctx context.Context, q *account.Queries, addressHash, cod
 	if err != nil {
 		return account.AccountEmailCode{}, err
 	}
-	for _, row := range rows {
-		if !hasher.Equal(row.Hash, row.Salt, code) {
-			continue
+	// Every row is compared, whatever the outcome, so the time taken says
+	// nothing about a match or about the guess budget.
+	match, failed := -1, 0
+	for i, row := range rows {
+		if hasher.Equal(row.Hash, row.Salt, code) && match < 0 {
+			match = i
 		}
-		rec := toCode(row)
+		if unix(row.IssuedAt) >= nowUnix-domain.CodeGuessWindowSeconds {
+			failed += int(row.Attempts)
+		}
+	}
+	// With the budget spent a right code reads like a wrong one. Another
+	// answer would let somebody find the code now and use it when the window
+	// moves on. Nothing is counted, so guesses cannot prolong the wait.
+	if domain.CodeGuessBudgetSpent(failed) {
+		return account.AccountEmailCode{}, domain.ErrCodeUnknown
+	}
+	if match >= 0 {
+		rec := toCode(rows[match])
 		if rec.ConsumedAt != 0 {
 			return account.AccountEmailCode{}, domain.ErrCodeConsumed
 		}
@@ -385,23 +399,25 @@ func verifyAddressCode(ctx context.Context, q *account.Queries, addressHash, cod
 		if !domain.AttemptAllowed(rec.Attempts) {
 			return account.AccountEmailCode{}, domain.ErrCodeAttemptsExhausted
 		}
-		return row, nil
+		return rows[match], nil
 	}
 	// No match: wrong codes stay indistinguishable from unknown addresses.
-	// States surface only on hash match (proof of possession). Attempts burn
-	// on the newest live row when one exists.
-	for _, row := range rows {
-		rec := toCode(row)
-		if !rec.Live(nowUnix) {
-			continue
+	// States surface only on hash match (proof of possession). The guess was
+	// tried on every live row, so every live row loses an attempt.
+	if err := q.SpendLiveCodeAttempts(ctx, account.SpendLiveCodeAttemptsParams{
+		AddressHash: addressHash, LiveSince: stamp(nowUnix - domain.CodeTTLSeconds), MaxAttempts: domain.CodeMaxAttempts,
+	}); err != nil {
+		return account.AccountEmailCode{}, err
+	}
+	if legacyLockVerdict {
+		for _, row := range rows {
+			if rec := toCode(row); rec.Live(nowUnix) {
+				if !domain.AttemptAllowed(rec.Attempts + 1) {
+					return account.AccountEmailCode{}, domain.ErrCodeAttemptsExhausted
+				}
+				break
+			}
 		}
-		if err := q.BumpCodeAttempts(ctx, row.ID); err != nil {
-			return account.AccountEmailCode{}, err
-		}
-		if legacyLockVerdict && !domain.AttemptAllowed(rec.Attempts+1) {
-			return account.AccountEmailCode{}, domain.ErrCodeAttemptsExhausted
-		}
-		break
 	}
 	return account.AccountEmailCode{}, domain.ErrCodeUnknown
 }
