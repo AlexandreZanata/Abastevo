@@ -19,7 +19,7 @@ edge cache:
 | Official prices | 1 115 | 8 657 |
 | Community feed | 432 | 2 282 |
 | Drivers' ranking | 366 | 929 |
-| Stations nearby | 249 | 251 |
+| Stations nearby | 249 | 580 |
 
 The slowest 5 % of station lists fell from 41 ms to 6 ms and of searches from
 704 ms to 6 ms. Repeated reads come from the

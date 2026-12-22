@@ -103,14 +103,29 @@ WHERE public_search_name ILIKE '%' || @q::text || '%'
 ORDER BY id ASC
 LIMIT @limit_plus_one::int;
 
+-- The first page never measures every station of the radius: the index hands
+-- over the closest ones by the spherical distance, which differs from the exact
+-- one by less than 1%, and that bounds how far the exact search must look.
+
 -- name: NearbyStations :many
+WITH closest AS MATERIALIZED (
+    SELECT CASE WHEN COUNT(*) = @limit_plus_one::int THEN MAX(k.sphere_m) * 1.01 + 1 END AS reach_m
+    FROM (
+        SELECT s.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography AS sphere_m
+        FROM directory_stations AS s
+        WHERE s.current_point IS NOT NULL AND NOT @has_cursor::boolean
+        ORDER BY s.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography
+        LIMIT @limit_plus_one::int
+    ) AS k
+)
 SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at,
     ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) AS distance_m
 FROM directory_stations
 WHERE current_point IS NOT NULL
-    AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography, @radius_m::int)
+    AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography,
+        LEAST(@radius_m::int, (SELECT reach_m FROM closest)))
     AND (@has_cursor::boolean = FALSE OR
         (ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) > @after_dist::float8) OR
         (ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) = @after_dist::float8 AND id::text > @after_id::text))

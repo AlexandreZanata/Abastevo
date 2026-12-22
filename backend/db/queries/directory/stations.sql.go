@@ -548,13 +548,25 @@ func (q *Queries) ListStations(ctx context.Context, arg ListStationsParams) ([]L
 }
 
 const nearbyStations = `-- name: NearbyStations :many
+
+WITH closest AS MATERIALIZED (
+    SELECT CASE WHEN COUNT(*) = $7::int THEN MAX(k.sphere_m) * 1.01 + 1 END AS reach_m
+    FROM (
+        SELECT s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography AS sphere_m
+        FROM directory_stations AS s
+        WHERE s.current_point IS NOT NULL AND NOT $4::boolean
+        ORDER BY s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography
+        LIMIT $7::int
+    ) AS k
+)
 SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at,
     ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) AS distance_m
 FROM directory_stations
 WHERE current_point IS NOT NULL
-    AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $3::int)
+    AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography,
+        LEAST($3::int, (SELECT reach_m FROM closest)))
     AND ($4::boolean = FALSE OR
         (ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) > $5::float8) OR
         (ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) = $5::float8 AND id::text > $6::text))
@@ -588,6 +600,9 @@ type NearbyStationsRow struct {
 	DistanceM         interface{}        `json:"distance_m"`
 }
 
+// The first page never measures every station of the radius: the index hands
+// over the closest ones by the spherical distance, which differs from the exact
+// one by less than 1%, and that bounds how far the exact search must look.
 func (q *Queries) NearbyStations(ctx context.Context, arg NearbyStationsParams) ([]NearbyStationsRow, error) {
 	rows, err := q.db.Query(ctx, nearbyStations,
 		arg.Lon,
