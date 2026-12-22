@@ -109,7 +109,8 @@ outlines and indicators.
 - **Bottom bar** (`AbastevoBottomBar`): solid chrome extending under the
   gesture area, no hairline. The selected tab sits in a light pill with a
   filled icon and a bold graphite label; the others use outlined icons in
-  `contentMuted`.
+  `contentMuted`. Tab names are never cut: on a narrow phone or with large text
+  the pill gives up its side padding, then the four labels shrink together.
 - **Hero card** (`TankFillCostCard` on Explorar): at most one per screen,
   filled with `hero`, white text and a light `selected` action; no outline.
 - **Entry cards** (Comunidade): contributing a price always comes first and
