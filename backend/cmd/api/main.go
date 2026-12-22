@@ -1148,7 +1148,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// Optional administrative surface (ADR-023). No configured key hash means
 	// no route is mounted and every /v1/admin/* path stays 404.
 	if adminSurface, ok := newAdminHandler(cfg, pool.Underlying(), trustedProxies); ok {
-		screens := backoffice.Suite{Pool: pool.Underlying(), Admin: adminSurface, CursorSecret: cfg.CursorSecret}
+		screens := backoffice.Suite{Pool: pool.Underlying(), Admin: adminSurface, CursorSecret: cfg.CursorSecret, Companies: cfg.EnterpriseEnabled}
 		if cfg.R2 != nil {
 			screens.Documents = claimdocuments.Storage{Config: cfg.R2}
 		}
