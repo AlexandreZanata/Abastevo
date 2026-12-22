@@ -16,6 +16,17 @@ mirrored in `infra/k8s/staging/web-caddy-configmap.yaml`).
 compression per request. The host edge answers 404 for it. Operators and the
 portal rehearsal read it through the web tier or from the release directory.
 
+A cached page outlives the release it came from, so the web tier keeps what the
+page names:
+
+- `/assets/<name>.<hash>.<ext>`: current landing, then the files the deploy
+  agent retained for 30 days, then the portal's retained generations.
+- `/dados/busca/<release>/…` and `/dados/<release>/…`: current portal release,
+  then the previous one, which the publisher keeps as rollback target. Two portal
+  releases later the files answer 404. Official records (`fiscalizacao.json`
+  and `parts/` beside it) never come from an earlier release, because a source
+  withdrawal must remove them, and nothing does while no portal is published.
+
 `python3 infra/caddy/host/test_host_edge.py` runs the host file in a container
 with dummy certificates and stub upstreams; `python3 business-web/tests/caddy.py`
 does the same for the web tier. The host runs a newer Caddy than the pinned

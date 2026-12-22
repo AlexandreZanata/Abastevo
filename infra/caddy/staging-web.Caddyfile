@@ -167,10 +167,44 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 		@pages not path /dados/busca/*
 		header @shards Cache-Control "public, max-age=31536000, immutable"
 		header @pages Cache-Control "public, max-age=0, must-revalidate"
-		file_server
+
+		# A page cached before the last portal release still asks for that
+		# release's search files and downloads: take them from the release the
+		# publisher keeps as rollback target. Pages never come back, nor do the
+		# official records (fiscalizacao.json and the unnamed parts/ beside it)
+		# that a source withdrawal removes.
+		@earlierFile {
+			path_regexp ^/dados/(?:[0-9a-f]{64}/(?:(?:estacoes|precos|resumos)\.csv|manifest\.json)|busca/[0-9a-f]{64}/(?:(?:[A-Z]{2}|sem-uf|indice)|(?:m|p|precos)/(?:parts/)?[A-Za-z0-9_-]+)\.json)$
+			not file {
+				root /srv/portal/current
+			}
+		}
+		handle @earlierFile {
+			# Only while a full portal is published.
+			@published file {
+				root /srv/portal/current
+				try_files /consultar/index.html
+			}
+			handle @published {
+				@kept file {
+					root /srv/portal
+					try_files /releases/[0-9a-f]*{path}
+				}
+				handle @kept {
+					root * /srv/portal
+					rewrite * {http.matchers.file.relative}
+					file_server
+				}
+			}
+			error 404
+		}
+		handle {
+			file_server
+		}
 	}
 
-	# Content-hashed assets: landing first, then the portal's retained
+	# Content-hashed assets: landing first, then the hashed files the deploy
+	# agent retains from earlier landings, then the portal's retained
 	# generations (old cached pages keep loading), then the current release.
 	handle /assets/* {
 		header Cache-Control "public, max-age=31536000, immutable"
@@ -179,6 +213,13 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 		}
 		handle @landingAsset {
 			root * /srv/landing/current
+			file_server
+		}
+		@earlierLandingAsset file {
+			root /srv/landing/retained-assets
+		}
+		handle @earlierLandingAsset {
+			root * /srv/landing/retained-assets
 			file_server
 		}
 		@retainedAsset file {

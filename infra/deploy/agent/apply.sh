@@ -231,6 +231,8 @@ apply_preflight() {
         || fail "ABASTEVO_BACKUP_KEEP must be an integer"
     [[ "$ABASTEVO_LANDING_KEEP" =~ ^[0-9]+$ ]] \
         || fail "ABASTEVO_LANDING_KEEP must be an integer"
+    [[ "$ABASTEVO_ASSET_KEEP_DAYS" =~ ^[0-9]+$ ]] \
+        || fail "ABASTEVO_ASSET_KEEP_DAYS must be an integer"
     if [[ "$ABASTEVO_ALLOW_SURGE" == "1" ]]; then
         require_tool python3
         apply_wait_surge_capacity || apply_fail capacity "surge storage/capacity gate refused; operator review required"
@@ -413,6 +415,29 @@ apply_smoke() {
     [[ "$(jq -r '.release // empty' "$index" 2>/dev/null)" == "$data_release" ]] || return 1
 }
 
+# Pages cached by a browser or an edge keep naming the hashed files of the
+# release they came from, so those files outlive it in a tree that the web tier
+# reads after the current landing. Copies, not links: a link shares the build
+# time of the archive, and the age here counts from the last release that used
+# the file. Only fingerprinted names qualify; their content never changes.
+apply_retain_assets() {
+    local kept="$ABASTEVO_LANDING_ROOT/retained-assets/assets" from file name
+    install -d -m 0755 "$ABASTEVO_LANDING_ROOT/retained-assets" "$kept" || return 1
+    for from in "$@"; do
+        for file in "$from"/assets/*; do
+            name="${file##*/}"
+            [[ -f "$file" && "$name" =~ ^[A-Za-z0-9_-]+\.[0-9a-f]{8}\.(js|css|json)$ ]] || continue
+            if [[ -f "$kept/$name" ]]; then
+                touch "$kept/$name" || return 1
+                continue
+            fi
+            install -m 0644 "$file" "$kept/.$name.partial" || return 1
+            mv -f "$kept/.$name.partial" "$kept/$name" || return 1
+        done
+    done
+    find "$kept" -mindepth 1 -maxdepth 1 -type f -mtime "+$ABASTEVO_ASSET_KEEP_DAYS" -delete
+}
+
 apply_landing() {
     local landing_root="$ABASTEVO_LANDING_ROOT" releases staged release_dir
     releases="$landing_root/releases"
@@ -431,6 +456,10 @@ apply_landing() {
     fi
     rm -rf "$release_dir"
     mv "$staged" "$release_dir"
+    # Before the switch, so no moment lacks them. Old pages losing a script is
+    # not worth refusing a good release.
+    apply_retain_assets "$landing_root/current" "$release_dir" \
+        || apply_log "assets of earlier releases were not retained"
     ln -sfn "releases/$release_sha" "$landing_root/.current.$$"
     mv -Tf "$landing_root/.current.$$" "$landing_root/current" \
         || apply_fail "landing" "landing switch failed"

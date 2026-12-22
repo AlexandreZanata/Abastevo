@@ -34,8 +34,11 @@ Apply (`ABASTEVO_APPLY=1`), in fixed order:
 5. Smoke: `/health/ready`, `/`, `/consultar/`, one station read and the search
    index that the served `/consultar/` page names. Every address carries its own
    query, so an edge cache cannot answer for the release under test.
-6. Extract the signed landing layer to `releases/<sha>` and switch the relative
-   `current` symlink atomically (last 5 kept); smoke again.
+6. Extract the signed landing layer to `releases/<sha>`, copy the fingerprinted
+   CSS, JS and JSON of the old and new landing to `retained-assets/assets/`, and
+   switch the relative `current` symlink atomically (last 5 releases kept);
+   smoke again. Retained files leave `ABASTEVO_ASSET_KEEP_DAYS` (30) after the
+   last release that used them.
 7. Write `current.json` last, then a `abastevo-deploy-receipt-v1` receipt.
 
 Any failure after the image update runs `rollout undo` and restores the
@@ -98,6 +101,7 @@ kubeconfig it names. Keys:
   `ABASTEVO_API_CONTAINER`, `ABASTEVO_WORKER_CONTAINER`, `ABASTEVO_DB_SECRET`,
   `ABASTEVO_DB_IMAGE`, `ABASTEVO_ROLLOUT_TIMEOUT`, `ABASTEVO_JOB_TIMEOUT`,
   `ABASTEVO_SMOKE_TIMEOUT`, `ABASTEVO_BACKUP_KEEP`, `ABASTEVO_LANDING_KEEP`,
+  `ABASTEVO_ASSET_KEEP_DAYS`,
   `ABASTEVO_ALLOW_SURGE`, `ABASTEVO_SURGE_RESOURCE_QUOTA`,
   `ABASTEVO_SURGE_CPU_MILLI`, `ABASTEVO_SURGE_WAIT`, `ABASTEVO_SURGE_INTERVAL`,
   `ABASTEVO_DRAIN_TIMEOUT`, `ABASTEVO_KUBECTL`, `ABASTEVO_LIBDIR`,
