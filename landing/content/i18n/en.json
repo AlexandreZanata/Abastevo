@@ -44,7 +44,7 @@
       }
     },
     "api": {
-      "body": "Managed REST API with normalized fuel stations, official ANP prices, organized history and regional benchmarks. Free tier with 1,000 calls/month and paid plans from BRL 99.90/month.",
+      "body": "Managed REST API with normalized fuel stations, official ANP prices, organized history, regional benchmarks, tolls and freight costs. Free tier with 1,000 calls/month and paid plans from BRL 99.90/month.",
       "action": "Open API portal"
     },
     "empresas": {
@@ -220,6 +220,10 @@
           "title": "Trip cost",
           "summary": "Add fuel and tolls and split the cost per person."
         },
+        "calculadora-de-frete": {
+          "title": "Freight cost",
+          "summary": "ANTT's minimum rate plus tolls, by cargo and axles."
+        },
         "consumo-medio": {
           "title": "Fuel economy",
           "summary": "Work out km/l, liters per 100 km and cost per kilometer."
@@ -295,7 +299,7 @@
     "guideSearchAll": "Search all guides",
     "guideCount": "Guides found: {count}",
     "close": "Close",
-    "calculatorsLead": "Pick a calculator and do the math in your browser.",
+    "calculatorsLead": "Pick a calculator and do the math.",
     "calculatorsNav": "Calculators",
     "chooseOne": "Choose a calculator",
     "clear": "Clear",
@@ -306,6 +310,7 @@
     "calcNames": {
       "etanol-ou-gasolina": "Ethanol or gasoline?",
       "custo-de-viagem": "Trip cost",
+      "calculadora-de-frete": "Freight cost",
       "consumo-medio": "Average consumption",
       "custo-por-km": "Cost per km",
       "encher-o-tanque": "Fill the tank"
@@ -340,7 +345,7 @@
     "guidesLabel": "fuel guides",
     "calculatorsTitle": "Fuel calculators",
     "howCalculators": "How the calculators work",
-    "howCalculatorsBody": "Every page shows the formula and a worked example step by step, so you can check the math by hand, even with JavaScript off. The interactive version calculates in your browser: the values you type are never sent, stored or linked to you.",
+    "howCalculatorsBody": "Every page shows the formula and a worked example step by step, so you can check the math by hand, even with JavaScript off. The interactive version calculates in your browser. Only the route search and freight use the abastevo server: it receives the cities or the distance, the cargo and the axles, never your name or address.",
     "estimates": "Results are estimates. Real consumption changes with traffic, load, terrain, tire pressure and driving style, and the price changes from station to station and week to week.",
     "wherePrices": "Where to get prices for the math",
     "wherePricesBody": "Use the price you saw at the pump or check the {prices}, always with the collection date. Learn what those numbers mean in the {methodology}.",
@@ -391,7 +396,7 @@
     "guidesHubTitle": "abastevo guides",
     "guidesHubIntro": "Short, checkable texts on how prices are formed, how to choose fuel, how to spend less and what to do when something goes wrong at the station.",
     "toolsHubTitle": "Fuel calculators",
-    "toolsHubIntro": "Five simple calculators, each with its formula and a worked example. The math runs in your browser: nothing is sent, stored or tracked.",
+    "toolsHubIntro": "Six simple calculators, each with its formula and a worked example. The math runs in your browser; only routes, tolls and freight are worked out on the server.",
     "mainNav": "Main navigation",
     "openMenu": "Open navigation menu",
     "brandHome": "abastevo - home",
@@ -406,7 +411,9 @@
     "navExplore": "Explore",
     "navQuestions": "FAQ",
     "footerLegal": "Code under the Abastevo visible-attribution license. Abastevo is independent of ANP. ANP price data: gov.br/anp. The trademarks and names mentioned belong to their owners. Checking prices requires no account or location access. This site uses no cookies or trackers.",
-    "legalTranslation": "This translation is for information. The original Portuguese version prevails."
+    "legalTranslation": "This translation is for information. The original Portuguese version prevails.",
+    "toolPrivacyTrip": "When you search for tolls, the two cities go to the abastevo server to compute the route. Price, fuel economy and the rest of the math stay in your browser.",
+    "toolPrivacyFreight": "The route, cargo and axles go to the abastevo server for the calculation. The diesel price and fuel economy stay in your browser."
   },
   "tools": {
     "common": {
@@ -613,8 +620,14 @@
     },
     "encher-o-tanque": {
       "fields": {
-        "alternativo": {"label": "Price at the other station", "hint": "Compare the same fuel and payment terms."},
-        "desvio": {"label": "Extra distance", "hint": "Enter fuel economy and the extra distance for the entire round trip."},
+        "alternativo": {
+          "label": "Price at the other station",
+          "hint": "Compare the same fuel and payment terms."
+        },
+        "desvio": {
+          "label": "Extra distance",
+          "hint": "Enter fuel economy and the extra distance for the entire round trip."
+        },
         "capacidade": {
           "label": "Tank capacity",
           "hint": "In the vehicle manual, for example 50.",
@@ -667,6 +680,333 @@
         "fill": "To fill up: about {liters} liters, {cost}.",
         "full": "The whole tank, empty to full, would cost {cost}.",
         "range": "Estimated range with a full tank: {range} km."
+      }
+    }
+  },
+  "roads": {
+    "nav": {
+      "title": "Road and car",
+      "menu": "Tolls",
+      "hubTitle": "Data for your math: road and car",
+      "tolls": "Tolls by state",
+      "free-flow": "Free flow (no booths)",
+      "phones": "Highway phone numbers",
+      "economy": "Car fuel economy",
+      "energy": "Electricity rates",
+      "motor-oil": "Motor oil quality",
+      "freight": "Minimum freight rates"
+    },
+    "more": "See also",
+    "pages": {
+      "state": {
+        "title": "Tolls {inState}, Brazil: prices by highway",
+        "headline": "Tolls {inState}",
+        "summary": "Charging points: {count}. Highways: {roads}. Every price shows its source and date.",
+        "description": "Toll prices {inState} by highway: cars, motorcycles and trucks per axle. Charging points: {count}. Every value has its source and date."
+      },
+      "brand": {
+        "title": "{brand} fuel economy: official table",
+        "headline": "{brand} fuel economy",
+        "summary": "Versions in Inmetro's {edition} table: {count}. Ethanol and gasoline, city and highway.",
+        "description": "Official {brand} fuel economy in km/l, with ethanol and gasoline, city and highway. Versions in Inmetro's {edition} table: {count}."
+      }
+    },
+    "price": {
+      "none": "Not published",
+      "free": "No charge",
+      "weekend": "Weekend: {price}"
+    },
+    "kind": {
+      "FREE_FLOW": "No booth (free flow)"
+    },
+    "status": {
+      "TABLE": "Official table ({source})",
+      "OFFICIAL": "Matches the official table",
+      "COMMUNITY": "Reported on OpenStreetMap",
+      "UNCONFIRMED": "Not confirmed",
+      "UNKNOWN": "No published price",
+      "BY_DISTANCE": "Charged by distance driven"
+    },
+    "search": {
+      "empty": "Nothing found. Check the spelling or try another word.",
+      "count": "Results: {count}",
+      "many": "Results: {count}. Showing the first {shown}; type more to narrow them.",
+      "failed": "The search did not load. Use the lists on this page."
+    },
+    "tolls": {
+      "statTolls": "charging points",
+      "statGantries": "without a booth (free flow)",
+      "statRoads": "highways",
+      "statOfficial": "with the official table price",
+      "search": "Find a toll",
+      "searchExample": "Highway, plaza or operator",
+      "byState": "Tolls by state",
+      "byRoad": "Tolls by highway",
+      "countOne": "{count} point",
+      "countMany": "{count} points",
+      "caption": "Tolls on {road}, {state}",
+      "colName": "Plaza or gantry",
+      "colCar": "Car",
+      "colMoto": "Motorcycle",
+      "colAxle": "Truck, per axle",
+      "colStatus": "Where the price comes from",
+      "withoutState": "Without an identified state: {count}. They are in the search and in the open data.",
+      "otherRoads": "Other roads",
+      "howToRead": "How to read the table",
+      "noteAxle": "Trucks and buses pay the per-axle price times the number of axles. A car with a trailer pays 1.5 times (3 axles) or twice (4 axles) the car price.",
+      "noteStatus": "“Not confirmed” is an old or undated value. “Not published” means nobody disclosed the price: it is not a free toll.",
+      "noteDirection": "Some points charge in one direction only. The trip calculator takes the direction of the route into account.",
+      "otherStates": "Tolls in other states"
+    },
+    "openData": {
+      "title": "Download the toll database",
+      "body": "The full list is open: use it in a spreadsheet, a map or a system. Keep the attribution and share derived databases under the same license, ODbL 1.0.",
+      "json": "JSON file",
+      "csv": "CSV spreadsheet",
+      "license": "License and attribution",
+      "credit": "Attribution:",
+      "name": "Tolls in Brazil: locations and prices",
+      "description": "Toll plazas and gantries in Brazil with position, operator, price for cars, motorcycles and axles, source and date."
+    },
+    "freeFlow": {
+      "statGantries": "points without a booth",
+      "statRoads": "highways with free flow",
+      "statDue": "to pay without a tag",
+      "days": "{days} days",
+      "payTitle": "Where to pay: official channels",
+      "payBody": "Pay only on the channel of the operator of that stretch. abastevo takes no payment and never asks for your plate.",
+      "colPay": "Payment channel",
+      "colGantry": "Gantry",
+      "noChannel": "Not listed: call the operator",
+      "whereTitle": "Where there are tolls without a booth"
+    },
+    "phones": {
+      "statOperators": "operators with a phone number",
+      "statBases": "service bases",
+      "emergency": "Emergency",
+      "search": "Find a highway or operator",
+      "searchExample": "For example, BR-116",
+      "operators": "Operator phone numbers",
+      "colOperator": "Operator",
+      "colRoads": "Highway",
+      "colPhone": "Phone",
+      "colChecked": "Checked on",
+      "colKm": "Kilometer (state)",
+      "none": "Not listed",
+      "bases": "Service bases by highway",
+      "basesBody": "Support points of the federal operators, published by ANTT. Before relying on one, call the operator."
+    },
+    "fuel": {
+      "FLEX": "Flex",
+      "GASOLINE": "Gasoline",
+      "ETHANOL": "Ethanol",
+      "DIESEL": "Diesel",
+      "ELECTRIC": "Electric"
+    },
+    "economy": {
+      "statVersions": "versions",
+      "statBrands": "brands",
+      "statModels": "models",
+      "statEdition": "edition of Inmetro's table",
+      "search": "Find your car",
+      "searchExample": "Brand, model or version",
+      "byBrand": "Fuel economy by brand",
+      "byBrandBody": "Each brand has a page, in Portuguese, with every version in the table.",
+      "versionOne": "{count} version",
+      "versionMany": "{count} versions",
+      "versions": "Every version",
+      "units": "Values in km/l: city / highway.",
+      "caption": "{brand} fuel economy",
+      "colVersion": "Model and version",
+      "colFuel": "Fuel",
+      "colEthanol": "Ethanol, city / highway",
+      "colGasoline": "Gasoline or diesel, city / highway",
+      "colParity": "Ethanol pays off up to, city / highway",
+      "range": "Range: {km} km",
+      "howToRead": "How to read the table",
+      "noteLab": "Fuel economy comes from Inmetro's standardized test. In daily use, traffic, load and air conditioning change the result.",
+      "noteParity": "“Ethanol pays off up to” is a share of the gasoline price: at 70%, ethanol is worth it when it costs less than 70% of gasoline."
+    },
+    "energy": {
+      "statDistributors": "distributors",
+      "statFlagFree": "tariff flag, no surcharge",
+      "statFlag": "tariff flag, adding {price} per kWh",
+      "flagValue": "{name}, {month}",
+      "warning": "Reference before taxes. Your bill adds ICMS, PIS/Cofins and public lighting: use its value for an exact figure.",
+      "search": "Find a distributor",
+      "searchExample": "Name shown on the electricity bill",
+      "table": "Residential rate by distributor",
+      "colName": "Distributor",
+      "colTariff": "R$ per kWh",
+      "colFlag": "With the flag",
+      "colValid": "In force",
+      "colAct": "ANEEL act",
+      "since": "since"
+    },
+    "motorOil": {
+      "statSamples": "samples tested",
+      "statBrands": "products tested since {from}",
+      "statYears": "years of the bulletins",
+      "warning": "A result covers the samples collected, not everything the brand sells. This page does not rank brands.",
+      "search": "Find an oil",
+      "searchExample": "Product or company name",
+      "byYear": "Results by year",
+      "byBrand": "Results by product",
+      "byBrandBody": "Samples from {from} onwards, in alphabetical order, only for products with at least five. Always read the rate next to the number of samples.",
+      "fewBody": "Another {count} products have fewer than five samples. That is too little for a rate: use the search to see the count of each one.",
+      "fewSamples": "few samples",
+      "recent": "Latest nonconformities",
+      "recentBody": "Samples that failed in ANP's latest bulletins, with the batch and the published reason.",
+      "colYear": "Year",
+      "colBrand": "Product",
+      "colSamples": "Samples",
+      "colFailed": "Nonconforming",
+      "colRate": "Rate",
+      "colLast": "Latest sample",
+      "colGrade": "Grade and level",
+      "colBatch": "Batch",
+      "colReason": "Reason",
+      "colBulletin": "Bulletin"
+    },
+    "freight": {
+      "statAct": "order in force",
+      "statFrom": "in force since",
+      "statDiesel": "S10 diesel used in the table, per liter",
+      "calculate": "Calculate freight",
+      "colCargo": "Cargo type",
+      "axles": "{count} axles",
+      "cellNote": "In each cell: travel (CCD), in R$ per km, and below it loading and unloading (CC), in R$. A dash means ANTT publishes no value for that combination.",
+      "tableA": "Table A: truck or full combination",
+      "tableB": "Table B: tractor unit only",
+      "tableC": "Table C: high performance, full combination",
+      "tableD": "Table D: high performance, tractor unit only"
+    },
+    "cargo": {
+      "SOLID_BULK": "Solid bulk",
+      "LIQUID_BULK": "Liquid bulk",
+      "REFRIGERATED": "Refrigerated or heated",
+      "CONTAINER": "Containerized",
+      "GENERAL": "General cargo",
+      "NEO_BULK": "Neo-bulk",
+      "DANGEROUS_SOLID_BULK": "Dangerous: solid bulk",
+      "DANGEROUS_LIQUID_BULK": "Dangerous: liquid bulk",
+      "DANGEROUS_REFRIGERATED": "Dangerous: refrigerated or heated",
+      "DANGEROUS_CONTAINER": "Dangerous: containerized",
+      "DANGEROUS_GENERAL": "Dangerous: general cargo",
+      "PRESSURIZED_BULK": "Pressurized bulk"
+    },
+    "source": {
+      "title": "Source and date",
+      "open": "Open the source",
+      "independent": "abastevo is independent and does not represent ANTT, ANP, ANEEL, Inmetro or any operator.",
+      "tolls": "Data gathered on {date} from ANTT tables and OpenStreetMap. Rates change: check the sign at the plaza.",
+      "operators": "Data gathered on {date} from operator websites, ANTT and OpenStreetMap.",
+      "economy": "Brazilian Vehicle Labeling Program (Inmetro), {edition} table.",
+      "energy": "Rates approved by ANEEL (TE + TUSD, residential B1), with each distributor's validity in the table.",
+      "motorOil": "ANP's Lubricant Monitoring Program (PML), with the year of each bulletin in the table.",
+      "freight": "{act}, in force since {date}, annex to ANTT Resolution 5,867/2020."
+    },
+    "tools": {
+      "vehicles": {
+        "CAR": "Car",
+        "MOTORCYCLE": "Motorcycle",
+        "CAR_TRAILER_3_AXLES": "Car with trailer (3 axles)",
+        "CAR_TRAILER_4_AXLES": "Car with trailer (4 axles)",
+        "COMMERCIAL": "Truck or bus, {axles} axles"
+      },
+      "trip": {
+        "title": "Find distance and tolls",
+        "origin": "From",
+        "destination": "To",
+        "cityExample": "Type the city",
+        "vehicle": "Vehicle at the toll",
+        "submit": "Find tolls",
+        "manual": "Check the values or fill them in yourself:",
+        "loading": "Finding the route…",
+        "chooseCity": "Choose a city from the list.",
+        "sameCity": "Choose a city other than the origin.",
+        "noRoute": "We found no road between these cities. Fill in the distance and tolls yourself.",
+        "failed": "The search did not respond. Fill in the distance and tolls yourself: the math works the same.",
+        "none": "No known tolls on this route.",
+        "foundOne": "{count} toll: {price}",
+        "foundMany": "{count} tolls: {price}",
+        "distance": "{km} km of road.",
+        "distanceBy": "{km} km, along {roads}.",
+        "filled": "Distance and tolls filled in below. You can change the values.",
+        "seeTolls": "See each toll",
+        "outbound": "Outbound",
+        "return": "Return",
+        "unknownOne": "{count} toll with no published price is not in the total.",
+        "unknownMany": "{count} tolls with no published price are not in the total.",
+        "unconfirmedOne": "{count} unconfirmed price is in the total.",
+        "unconfirmedMany": "{count} unconfirmed prices are in the total.",
+        "distanceOne": "{count} toll charges by distance driven and is not in the total.",
+        "distanceMany": "{count} tolls charge by distance driven and are not in the total.",
+        "weekend": "On Saturday and Sunday, the total is {price}.",
+        "freeFlow": "There are tolls without a booth. Without a tag, you have {days} days to pay on the operator's official channel.",
+        "freeFlowTag": "no booth",
+        "unconfirmedTag": "not confirmed",
+        "byDistance": "By distance",
+        "unknownPrice": "Not published",
+        "noCharge": "No charge"
+      },
+      "car": {
+        "label": "Your car (optional)",
+        "example": "Brand, model or version",
+        "use": "Where you drive most",
+        "city": "City",
+        "highway": "Highway",
+        "applied": "Fuel economy from Inmetro's {edition} table. If you have measured yours, use the measured value.",
+        "failed": "The car list did not load. Type the fuel economy below."
+      },
+      "freight": {
+        "route": "Route",
+        "byCities": "Choose cities",
+        "byDistance": "Type the distance",
+        "distance": "Loaded distance",
+        "distanceExample": "E.g. 408",
+        "tollsField": "Tolls on the route",
+        "cargo": "Cargo type",
+        "axles": "Axles of the combination",
+        "axlesOption": "{count} axles",
+        "tractorOnly": "Tractor unit only",
+        "tractorOnlyHint": "The trailer belongs to the shipper or a third party.",
+        "highPerformance": "High-performance operation",
+        "highPerformanceHint": "Dedicated fleet, set in the contract, with up to 3 hours to load and unload.",
+        "emptyReturnField": "Mandatory empty return",
+        "emptyReturnHint": "Applies to containers and fleets dedicated for sanitary or certification reasons.",
+        "dieselPrice": "Diesel price",
+        "dieselEconomy": "Truck fuel economy",
+        "submit": "Calculate freight",
+        "empty": "Choose the route and press “Calculate freight”.",
+        "loadingResult": "Calculating…",
+        "review": "Review the highlighted fields to calculate.",
+        "required": "Required field.",
+        "invalid": "Type a number above zero, up to {max}.",
+        "failed": "The calculation did not respond. Try again or choose “Type the distance”.",
+        "noCell": "ANTT publishes no value for that cargo and axle combination.",
+        "offline": "Calculated in your browser with the table published on this page.",
+        "total": "Minimum rate + tolls",
+        "totalNote": "Lowest value to negotiate from, without profit or taxes.",
+        "displacement": "Travel",
+        "loading": "Loading and unloading",
+        "emptyReturn": "Empty return (92%)",
+        "floor": "Minimum rate",
+        "tolls": "Tolls on the route",
+        "tollsTyped": "Tolls you entered",
+        "returnTolls": "On the way back, tolls add up to {value} with every axle. That amount is not in the total.",
+        "noTolls": "No tolls in this result: add the route's tolls, which the law requires.",
+        "perKm": "Value per km",
+        "diesel": "Diesel one way",
+        "dieselNote": "Diesel is information only: it is already part of the coefficients.",
+        "factRoute": "Route",
+        "factCargo": "Cargo",
+        "factAxles": "Axles",
+        "factTable": "Rule",
+        "tableValue": "Table {table}, {act}, since {date}",
+        "axlesUsed": "{axles} (the table uses the {used}-axle column)",
+        "notIncluded": "Not in the minimum rate: profit, taxes, fees and administration. They are negotiated separately. This is an estimate for negotiation, not legal advice.",
+        "print": "Print"
       }
     }
   }

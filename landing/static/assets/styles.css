@@ -1695,7 +1695,7 @@ html:has(dialog.sheet[open]) { overflow: hidden; }
 .landing-home .footer-states a { min-height: 36px; font-size: .9375rem; }
 @media (min-width: 48rem) { .landing-home .footer-states { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 64rem) {
-  .landing-home .footer-cols-hubs { grid-template-columns: 2.2fr repeat(4, minmax(0, 1fr)); }
+  .landing-home .footer-cols-hubs { grid-template-columns: 2.2fr repeat(5, minmax(0, 1fr)); }
   .landing-home .footer-col-precos { grid-column: auto; }
   .landing-home .footer-states { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
