@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-844: the member's own company notices -->
+<resources>
+    <string name="enterprise_notices_title">Avisos de la empresa</string>
+    <string name="enterprise_notices_open">Abrir avisos</string>
+    <string name="enterprise_notices_copy">Lo que el sistema de la empresa registró para ti. Un aviso no abre nada por sí solo; indica dónde mirar.</string>
+    <string name="enterprise_notices_offline">Sin conexión. Conéctate para consultar tus avisos.</string>
+    <string name="enterprise_notices_offline_kept">Sin conexión. Estos avisos son de la última consulta.</string>
+    <string name="enterprise_notices_failed">No fue posible consultar ahora. Inténtalo de nuevo.</string>
+    <string name="enterprise_notices_failed_kept">No fue posible consultar ahora. Estos avisos son de la última consulta.</string>
+    <string name="enterprise_notices_denied">No tienes acceso a los avisos de esta empresa.</string>
+    <string name="enterprise_notices_unconfirmed">El servidor no confirmó el aviso como leído. Toca el aviso de nuevo.</string>
+    <string name="enterprise_notices_checked">Consultado el %1$s</string>
+    <string name="enterprise_notices_refresh">Consultar ahora</string>
+    <string name="enterprise_notices_unread_only">Mostrar solo los avisos nuevos</string>
+    <string name="enterprise_notices_empty">Todavía no hay avisos.</string>
+    <string name="enterprise_notices_empty_unread">No hay avisos nuevos.</string>
+    <string name="enterprise_notices_more">Mostrar más</string>
+    <string name="enterprise_notices_state_new">Nuevo</string>
+    <string name="enterprise_notices_state_read">Leído</string>
+    <string name="enterprise_notices_read">Marcar como leído</string>
+    <string name="enterprise_notices_read_again">Confirmar como leído de nuevo</string>
+    <string name="enterprise_notices_closure_title">Cierre de la empresa</string>
+    <string name="enterprise_notices_closure">Se solicitó el cierre de la empresa para el %1$s.</string>
+    <string name="enterprise_notices_reimbursement_title">Reembolso</string>
+    <string name="enterprise_notices_reimbursement_paid">La empresa registró un pago para ti. Míralo en Reembolsos.</string>
+    <string name="enterprise_notices_reimbursement_reversed">La empresa anuló el registro de un pago para ti. Míralo en Reembolsos.</string>
+    <string name="enterprise_notices_advance_title">Anticipo</string>
+    <string name="enterprise_notices_advance_given">La empresa registró un anticipo entregado a ti.</string>
+    <string name="enterprise_notices_advance_settled">La empresa liquidó un gasto tuyo con un anticipo.</string>
+    <string name="enterprise_notices_advance_returned">La empresa registró la devolución de un anticipo tuyo.</string>
+    <string name="enterprise_notices_advance_reversed">La empresa anuló un registro de un anticipo tuyo.</string>
+    <string name="enterprise_notices_delegation_title">Función temporal</string>
+    <string name="enterprise_notices_delegation_given">Recibiste la función %1$s por tiempo limitado.</string>
+    <string name="enterprise_notices_delegation_ended">Una sustitución en la función %1$s terminó antes de la fecha.</string>
+    <string name="enterprise_notices_findings_title">Hallazgos por revisar</string>
+    <string name="enterprise_notices_findings">Hallazgos nuevos por revisar en el panel de la empresa: %1$s.</string>
+    <string name="enterprise_notices_prices_title">Precios de la ANP</string>
+    <string name="enterprise_notices_prices_up">El precio seguido subió en la encuesta de la ANP que terminó el %1$s.</string>
+    <string name="enterprise_notices_prices_down">El precio seguido bajó en la encuesta de la ANP que terminó el %1$s.</string>
+    <string name="enterprise_notices_other_title">Aviso de la empresa</string>
+    <string name="enterprise_notices_other">Esta versión de la app todavía no conoce este aviso. Actualiza la app o abre el panel de la empresa.</string>
+</resources>

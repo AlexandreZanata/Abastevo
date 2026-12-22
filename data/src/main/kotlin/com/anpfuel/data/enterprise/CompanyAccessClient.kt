@@ -163,6 +163,16 @@ class CompanyAccessClient(
     internal suspend fun ownReimbursements(requestOwner: Owner, context: EnterpriseContextSummary, body: JSONObject): EnterpriseAccessResult<JSONObject> =
         postForMember(requestOwner, context, OWN_REIMBURSEMENTS, body)
 
+    /** B-BR-EMP-844: the notices of this membership only. */
+    internal suspend fun ownNotices(requestOwner: Owner, context: EnterpriseContextSummary, body: JSONObject): EnterpriseAccessResult<JSONObject> =
+        postForMember(requestOwner, context, ownNoticeRoute(context) + "list", body)
+
+    internal suspend fun readOwnNotice(requestOwner: Owner, context: EnterpriseContextSummary, id: String, body: JSONObject): EnterpriseAccessResult<JSONObject> =
+        postForMember(requestOwner, context, ownNoticeRoute(context) + "${EnterprisePartition.requireId(id)}/read", body)
+
+    private fun ownNoticeRoute(context: EnterpriseContextSummary) =
+        "memberships/${EnterprisePartition.requireId(context.membershipId)}/$OWN_NOTICES"
+
     /** A company-bound channel may have been claimed by another screen. Reopen once for the same account and epoch. */
     private suspend fun postForMember(requestOwner: Owner, context: EnterpriseContextSummary, route: String, body: JSONObject): EnterpriseAccessResult<JSONObject> {
         val binding = currentBinding() ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.SIGN_IN_REQUIRED)
@@ -235,8 +245,9 @@ class CompanyAccessClient(
             if (!allowed) return EnterpriseAccessResult.Err(EnterpriseAccessError.STALE)
             owned = call
             awaitCompanyResponse(call).use { response ->
-                // Private contexts, author decisions and own balances must be withdrawn even on an unreadable denial.
-                if (response.code in setOf(403, 404) && (path in CONTEXT_PATHS || path.endsWith("/$OWN_REIMBURSEMENTS") || AuthorRoute.entries.any {
+                // Private contexts, author decisions, own balances and own notices must be withdrawn even on an unreadable denial.
+                if (response.code in setOf(403, 404) && (path in CONTEXT_PATHS || path.endsWith("/$OWN_REIMBURSEMENTS") ||
+                        path.contains("/$OWN_NOTICES") || AuthorRoute.entries.any {
                         path.contains("/${it.collection}/") && path.endsWith("/mine/${it.action}")
                     })) return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
                 val content = response.body ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE)
@@ -270,6 +281,7 @@ class CompanyAccessClient(
         private const val COOKIE = "__Host-empresas-session"
         private const val BODY_LIMIT = 64L * 1024
         private const val OWN_REIMBURSEMENTS = "reimbursements/mine/list"
+        private const val OWN_NOTICES = "notifications/self/"
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private val CONTEXT_PATHS = setOf("/v1/org-access/contexts/list", "/v1/org-access/contexts/read")
     }

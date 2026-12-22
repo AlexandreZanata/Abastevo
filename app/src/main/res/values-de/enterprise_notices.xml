@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-844: the member's own company notices -->
+<resources>
+    <string name="enterprise_notices_title">Hinweise der Firma</string>
+    <string name="enterprise_notices_open">Hinweise öffnen</string>
+    <string name="enterprise_notices_copy">Was das System der Firma für dich erfasst hat. Ein Hinweis öffnet nichts von selbst; er sagt, wo du nachsehen kannst.</string>
+    <string name="enterprise_notices_offline">Keine Verbindung. Verbinde dich, um deine Hinweise abzufragen.</string>
+    <string name="enterprise_notices_offline_kept">Keine Verbindung. Diese Hinweise stammen von der letzten Abfrage.</string>
+    <string name="enterprise_notices_failed">Die Abfrage ist jetzt nicht möglich. Versuche es noch einmal.</string>
+    <string name="enterprise_notices_failed_kept">Die Abfrage ist jetzt nicht möglich. Diese Hinweise stammen von der letzten Abfrage.</string>
+    <string name="enterprise_notices_denied">Du hast keinen Zugriff auf die Hinweise dieser Firma.</string>
+    <string name="enterprise_notices_unconfirmed">Der Server hat den Hinweis nicht als gelesen bestätigt. Tippe noch einmal auf den Hinweis.</string>
+    <string name="enterprise_notices_checked">Abgefragt am %1$s</string>
+    <string name="enterprise_notices_refresh">Jetzt abfragen</string>
+    <string name="enterprise_notices_unread_only">Nur neue Hinweise zeigen</string>
+    <string name="enterprise_notices_empty">Es gibt noch keine Hinweise.</string>
+    <string name="enterprise_notices_empty_unread">Es gibt keine neuen Hinweise.</string>
+    <string name="enterprise_notices_more">Mehr anzeigen</string>
+    <string name="enterprise_notices_state_new">Neu</string>
+    <string name="enterprise_notices_state_read">Gelesen</string>
+    <string name="enterprise_notices_read">Als gelesen markieren</string>
+    <string name="enterprise_notices_read_again">Noch einmal als gelesen bestätigen</string>
+    <string name="enterprise_notices_closure_title">Schließung der Firma</string>
+    <string name="enterprise_notices_closure">Die Schließung der Firma wurde für den %1$s beantragt.</string>
+    <string name="enterprise_notices_reimbursement_title">Erstattung</string>
+    <string name="enterprise_notices_reimbursement_paid">Die Firma hat eine Zahlung an dich erfasst. Siehe Erstattungen.</string>
+    <string name="enterprise_notices_reimbursement_reversed">Die Firma hat die Erfassung einer Zahlung an dich storniert. Siehe Erstattungen.</string>
+    <string name="enterprise_notices_advance_title">Vorschuss</string>
+    <string name="enterprise_notices_advance_given">Die Firma hat einen Vorschuss an dich erfasst.</string>
+    <string name="enterprise_notices_advance_settled">Die Firma hat eine deiner Ausgaben mit einem Vorschuss verrechnet.</string>
+    <string name="enterprise_notices_advance_returned">Die Firma hat die Rückgabe eines deiner Vorschüsse erfasst.</string>
+    <string name="enterprise_notices_advance_reversed">Die Firma hat einen Eintrag zu einem deiner Vorschüsse storniert.</string>
+    <string name="enterprise_notices_delegation_title">Rolle auf Zeit</string>
+    <string name="enterprise_notices_delegation_given">Du hast die Rolle %1$s für begrenzte Zeit erhalten.</string>
+    <string name="enterprise_notices_delegation_ended">Eine Vertretung in der Rolle %1$s endete vor dem Datum.</string>
+    <string name="enterprise_notices_findings_title">Auffälligkeiten zum Prüfen</string>
+    <string name="enterprise_notices_findings">Neue Auffälligkeiten zum Prüfen im Firmenportal: %1$s.</string>
+    <string name="enterprise_notices_prices_title">ANP-Preise</string>
+    <string name="enterprise_notices_prices_up">Der beobachtete Preis ist in der am %1$s beendeten ANP-Erhebung gestiegen.</string>
+    <string name="enterprise_notices_prices_down">Der beobachtete Preis ist in der am %1$s beendeten ANP-Erhebung gesunken.</string>
+    <string name="enterprise_notices_other_title">Hinweis der Firma</string>
+    <string name="enterprise_notices_other">Diese Version der App kennt diesen Hinweis noch nicht. Aktualisiere die App oder öffne das Firmenportal.</string>
+</resources>

@@ -87,7 +87,7 @@ class EnterprisePersonalSeparationTest {
         // A panel opens only for the exact selected company and membership, so its records are never shown under another name.
         val panels = Regex("""(\w+)For\?\.partition == renderedSelected\.partition && (\w+)For\?\.membershipId == renderedSelected\.membershipId\) (\w+Panel)\(""")
             .findAll(screen).onEach { assertEquals(it.groupValues[1], it.groupValues[2]); assertTrue(it.range.first > content) }.map { it.groupValues[3] }.toSet()
-        assertEquals(setOf("MyTrackingPanel", "ChecklistHomePanel", "OwnReimbursementPanel", "ExpensePanel", "FuelingPanel", "TripPanel",
+        assertEquals(setOf("MyTrackingPanel", "ChecklistHomePanel", "OwnReimbursementPanel", "CompanyNoticePanel", "ExpensePanel", "FuelingPanel", "TripPanel",
             "MyAssetsPanel", "EnterpriseSyncPanel"), panels)
     }
 }

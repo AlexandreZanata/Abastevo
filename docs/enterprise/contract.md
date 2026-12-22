@@ -9751,10 +9751,25 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-419 — The pump photo says 148 litres.** Carla reviews a fueling of 150 L. She
   opens the receipt, enlarges it and reads 148 L. She returns the fueling with that reason.
   Two accesses of hers are in the audit when she opens it a second time.
+- **B-BR-EMP-844 — Own company notices in the app (EMP-NOTIF-004).** The Android app
+  lists the notices of the selected company and membership only, through the same self
+  routes as the panel (B-BR-EMP-218). The app writes each sentence from the registered
+  kind and its references, in the language of the app. A notice carries no amount, person
+  or vehicle, opens no page and gives no access; it says where to look. A kind that this
+  version of the app does not know stays in the list with a neutral text, and a known kind
+  with other fields refuses the answer. The list is asked only when the member opens it or
+  asks again, stays in memory with the time of the consultation, and leaves with the
+  company, the account, the session, the background or a denial. Only the confirmation of
+  the server marks a notice as read, and asking again repeats the same operation.
 - **BUC-EMP-420 — One photo, two vehicles.** A driver sends the same pump photo with a
   fueling of the truck and, a day later, with an expense of the van. Carla opens the
   expense and reads that a fueling of 21/12 for R$ 324,50 has the same receipt. She opens
   it, compares both and rejects the expense with the reason.
+- **BUC-EMP-421 — The driver learns about the payment.** João paid a toll and Carla records
+  the payment. He opens the notices of that company, reads that a payment to him was
+  registered and finds the amount in his reimbursements. He marks the notice as read and
+  the connection fails: it stays new, he taps again and it is recorded once. When he
+  changes to his other company, the list of the first one is gone.
 - **BUC-EMP-337 — Inspect an official price change in a company watch.** A permitted member creates a watch from a published baseline. A repeated evaluation or an unchanged comparison adds no notice. A later comparable observation settles its revision once. A missing sample or withdrawn source cannot publish a price change.
 
 - **B-BR-EMP-627 — Build market comparisons from an explicit admitted basis (EMP-DATA-006).** A private export names two exact prepared regional revisions and one fuel. The company proof and export and Data read permissions are independent of a Data API key. The current active Data plan admits both inputs and their current redistribution reviews must cover each revision. The service checks these facts at request, build and delivery. It reports source, coverage, method and limits. A temporal comparison uses the same geography and non-overlapping survey periods, while a geographic comparison uses the same dates. Both require the same measurement method, fuel and unit and adequate station counts. An exact difference of station means describes the sample. It has no projected savings or company-price input.

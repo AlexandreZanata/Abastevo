@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-844: the member's own company notices -->
+<resources>
+    <string name="enterprise_notices_title">Уведомления компании</string>
+    <string name="enterprise_notices_open">Открыть уведомления</string>
+    <string name="enterprise_notices_copy">То, что система компании записала для вас. Уведомление само ничего не открывает, а подсказывает, где посмотреть.</string>
+    <string name="enterprise_notices_offline">Нет соединения. Подключитесь, чтобы проверить уведомления.</string>
+    <string name="enterprise_notices_offline_kept">Нет соединения. Это уведомления последней проверки.</string>
+    <string name="enterprise_notices_failed">Сейчас проверить не удалось. Попробуйте ещё раз.</string>
+    <string name="enterprise_notices_failed_kept">Сейчас проверить не удалось. Это уведомления последней проверки.</string>
+    <string name="enterprise_notices_denied">У вас нет доступа к уведомлениям этой компании.</string>
+    <string name="enterprise_notices_unconfirmed">Сервер не подтвердил, что уведомление прочитано. Нажмите на уведомление ещё раз.</string>
+    <string name="enterprise_notices_checked">Проверено %1$s</string>
+    <string name="enterprise_notices_refresh">Проверить сейчас</string>
+    <string name="enterprise_notices_unread_only">Показать только новые уведомления</string>
+    <string name="enterprise_notices_empty">Уведомлений пока нет.</string>
+    <string name="enterprise_notices_empty_unread">Новых уведомлений нет.</string>
+    <string name="enterprise_notices_more">Показать ещё</string>
+    <string name="enterprise_notices_state_new">Новое</string>
+    <string name="enterprise_notices_state_read">Прочитано</string>
+    <string name="enterprise_notices_read">Отметить как прочитанное</string>
+    <string name="enterprise_notices_read_again">Подтвердить прочтение ещё раз</string>
+    <string name="enterprise_notices_closure_title">Закрытие компании</string>
+    <string name="enterprise_notices_closure">Запрошено закрытие компании на %1$s.</string>
+    <string name="enterprise_notices_reimbursement_title">Возмещение</string>
+    <string name="enterprise_notices_reimbursement_paid">Компания записала выплату вам. Смотрите раздел «Возмещения».</string>
+    <string name="enterprise_notices_reimbursement_reversed">Компания отменила запись о выплате вам. Смотрите раздел «Возмещения».</string>
+    <string name="enterprise_notices_advance_title">Аванс</string>
+    <string name="enterprise_notices_advance_given">Компания записала выданный вам аванс.</string>
+    <string name="enterprise_notices_advance_settled">Компания зачла ваш расход в счёт аванса.</string>
+    <string name="enterprise_notices_advance_returned">Компания записала возврат вашего аванса.</string>
+    <string name="enterprise_notices_advance_reversed">Компания отменила запись по вашему авансу.</string>
+    <string name="enterprise_notices_delegation_title">Временная роль</string>
+    <string name="enterprise_notices_delegation_given">Вы получили роль «%1$s» на ограниченное время.</string>
+    <string name="enterprise_notices_delegation_ended">Замещение в роли «%1$s» закончилось раньше срока.</string>
+    <string name="enterprise_notices_findings_title">Замечания для проверки</string>
+    <string name="enterprise_notices_findings">Новые замечания для проверки в панели компании: %1$s.</string>
+    <string name="enterprise_notices_prices_title">Цены ANP</string>
+    <string name="enterprise_notices_prices_up">Отслеживаемая цена выросла в исследовании ANP, завершённом %1$s.</string>
+    <string name="enterprise_notices_prices_down">Отслеживаемая цена снизилась в исследовании ANP, завершённом %1$s.</string>
+    <string name="enterprise_notices_other_title">Уведомление компании</string>
+    <string name="enterprise_notices_other">Эта версия приложения ещё не знает такого уведомления. Обновите приложение или откройте панель компании.</string>
+</resources>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-844: the member's own company notices -->
+<resources>
+    <string name="enterprise_notices_title">Company notices</string>
+    <string name="enterprise_notices_open">Open notices</string>
+    <string name="enterprise_notices_copy">What the company system registered for you. A notice opens nothing by itself; it says where to look.</string>
+    <string name="enterprise_notices_offline">No connection. Connect to check your notices.</string>
+    <string name="enterprise_notices_offline_kept">No connection. These notices are from the last check.</string>
+    <string name="enterprise_notices_failed">It was not possible to check now. Try again.</string>
+    <string name="enterprise_notices_failed_kept">It was not possible to check now. These notices are from the last check.</string>
+    <string name="enterprise_notices_denied">You do not have access to the notices of this company.</string>
+    <string name="enterprise_notices_unconfirmed">The server did not confirm the notice as read. Tap the notice again.</string>
+    <string name="enterprise_notices_checked">Checked on %1$s</string>
+    <string name="enterprise_notices_refresh">Check now</string>
+    <string name="enterprise_notices_unread_only">Show only new notices</string>
+    <string name="enterprise_notices_empty">There is no notice yet.</string>
+    <string name="enterprise_notices_empty_unread">There is no new notice.</string>
+    <string name="enterprise_notices_more">Show more</string>
+    <string name="enterprise_notices_state_new">New</string>
+    <string name="enterprise_notices_state_read">Read</string>
+    <string name="enterprise_notices_read">Mark as read</string>
+    <string name="enterprise_notices_read_again">Confirm as read again</string>
+    <string name="enterprise_notices_closure_title">Company closure</string>
+    <string name="enterprise_notices_closure">The closure of the company was requested for %1$s.</string>
+    <string name="enterprise_notices_reimbursement_title">Reimbursement</string>
+    <string name="enterprise_notices_reimbursement_paid">The company registered a payment to you. See Reimbursements.</string>
+    <string name="enterprise_notices_reimbursement_reversed">The company reversed the record of a payment to you. See Reimbursements.</string>
+    <string name="enterprise_notices_advance_title">Advance</string>
+    <string name="enterprise_notices_advance_given">The company registered an advance given to you.</string>
+    <string name="enterprise_notices_advance_settled">The company settled one of your expenses with an advance.</string>
+    <string name="enterprise_notices_advance_returned">The company registered the return of one of your advances.</string>
+    <string name="enterprise_notices_advance_reversed">The company reversed a record of one of your advances.</string>
+    <string name="enterprise_notices_delegation_title">Temporary role</string>
+    <string name="enterprise_notices_delegation_given">You received the role %1$s for a limited time.</string>
+    <string name="enterprise_notices_delegation_ended">A temporary assignment of the role %1$s ended before its date.</string>
+    <string name="enterprise_notices_findings_title">Findings to check</string>
+    <string name="enterprise_notices_findings">New findings to check in the company panel: %1$s.</string>
+    <string name="enterprise_notices_prices_title">ANP prices</string>
+    <string name="enterprise_notices_prices_up">The followed price went up in the ANP survey that ended on %1$s.</string>
+    <string name="enterprise_notices_prices_down">The followed price went down in the ANP survey that ended on %1$s.</string>
+    <string name="enterprise_notices_other_title">Company notice</string>
+    <string name="enterprise_notices_other">This version of the app does not know this notice yet. Update the app or open the company panel.</string>
+</resources>
