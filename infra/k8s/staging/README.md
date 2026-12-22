@@ -11,7 +11,7 @@ only patches images and switches the landing release
 | File | Object |
 |------|--------|
 | `api-deployment.yaml` | Deployment `abastevo-temp-api`: `api` and `worker` containers, rolled out together. |
-| `storage-deployment.yaml`, `storage-service.yaml`, `storage-configmap.yaml` | Singleton private S3 storage `abastevo-temp-storage` (`Recreate`, ClusterIP only, start script). |
+| `storage-deployment.yaml`, `storage-service.yaml`, `storage-configmap.yaml`, `storage-networkpolicy.yaml` | Singleton private S3 storage `abastevo-temp-storage` (`Recreate`, ClusterIP only, start script). Only the API pod may connect. |
 | `web-deployment.yaml`, `web-caddy-configmap.yaml` | Web Caddy serving the landing, portal, `/admin/` and `/empresas/`; the ConfigMap mirrors `infra/caddy/staging-web.Caddyfile`. |
 | `db-statefulset.yaml` | StatefulSet `abastevo-temp-db` on the pre-existing PVC `abastevo-temp-postgres-data` (not templated). |
 | `services.yaml`, `resourcequota.yaml` | Services and ResourceQuota `abastevo-temp-quota`. |
@@ -86,7 +86,9 @@ manifest change is live.
   not patch its image: `MONITORING_IMAGE` stays pinned to a released API image
   digest until an operator re-pins it.
 - Private storage is a single writer: stop the old writer before starting a
-  new one; never run two at once.
+  new one; never run two at once. Revisions of `abastevo-temp-api` up to 91
+  (before 2026-12-22) carry their own storage container on the same directory:
+  scale `abastevo-temp-storage` to 0 before going back to one of them.
 
 ## Rules
 

@@ -123,7 +123,7 @@ approved fueling cost and BRL 321.52 of approved operating costs.
 | `src/reviewqueue.ts`, `tripreviews.ts`, `fuelreviews.ts`, `expensereviews.ts` and their panels | Scoped queue, record history, reasoned decisions, trip and fueling correction proposals and private evidence. Authors can correct their own returned standalone expenses. |
 | `src/people.ts`, `vehicles.ts`, `legal.ts`, `ownership.ts` and their panels, `src/trackingpolicy.ts` | Employee corrections and joins, vehicle status and schedule, declared documents, closure and ownership transfer, trip location rule. |
 | `static/` | `index.html` shell, `404.html`, `robots.txt`, assets. |
-| `scripts/build.mjs`, `scripts/check.mjs` | Build (landing tokens/fonts, fingerprinted ES-module graph, allowlisted dist) and dist verification. |
+| `scripts/build.mjs`, `scripts/check.mjs` | Build (home header, tokens, fonts and brand through `landing/scripts/site-chrome.mjs`, fingerprinted ES-module graph, allowlisted dist) and dist verification. |
 | `tests/*.test.mjs` | Node suites: parsers and controllers against in-memory synthetic servers. |
 | `tests/*.py` | Local-only browser and edge checks (below). |
 

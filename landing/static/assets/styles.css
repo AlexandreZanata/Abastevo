@@ -130,6 +130,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   outline-offset: 2px;
 }
 
+/* chrome:page */
 .skip-link {
   position: absolute;
   top: -9999px;
@@ -146,6 +147,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
 .skip-link:focus {
   top: 1rem;
 }
+/* /chrome:page */
 
 .container {
   width: 100%;
@@ -205,6 +207,7 @@ h1, h2, h3, h4, h5, h6, button, .site-nav, .btn-primary, .btn-secondary, .btn-co
   display: block;
 }
 
+/* chrome:header */
 .site-nav {
   display: flex;
   align-items: center;
@@ -224,6 +227,7 @@ h1, h2, h3, h4, h5, h6, button, .site-nav, .btn-primary, .btn-secondary, .btn-co
   font-weight: 500;
   border-radius: var(--radius-sm);
 }
+/* /chrome:header */
 
 .site-nav a:hover,
 .site-nav a.active {
@@ -602,6 +606,7 @@ section {
   font-weight: 700;
 }
 
+/* chrome:page */
 /* FAQ Details */
 .faq-list {
   display: flex;
@@ -648,6 +653,7 @@ section {
   font-size: 0.9375rem;
   line-height: 1.6;
 }
+/* /chrome:page */
 
 /* Footer */
 .site-footer {
@@ -1036,6 +1042,7 @@ a.store-pill {
 .hero-actions .store-btn { min-height: 56px; padding: 0.6rem 0.9rem; }
 .header-inner { flex-wrap: nowrap; position: relative; gap: 0.75rem; }
 .header-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+/* chrome:header */
 .nav-toggle { flex: none; }
 .nav-button { display: flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); cursor: pointer; list-style: none; }
 .nav-button::-webkit-details-marker { display: none; }
@@ -1047,6 +1054,7 @@ a.store-pill {
 .nav-toggle .site-nav { display: none; position: absolute; top: 100%; right: 0; width: min(22rem, 100%); margin: 0; padding: 0.75rem; flex-direction: column; align-items: stretch; gap: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 32px #0002; }
 .nav-toggle[open] .site-nav { display: flex; }
 .nav-toggle .site-nav a { min-height: 48px; text-align: left; }
+/* /chrome:header */
 @media (max-width: 63.999rem) {
   .header-actions .store-pill { display: none; }
 }
@@ -1071,6 +1079,7 @@ a.store-pill {
 /* LH09: Uber-style home. Black top bar and footer, hero search, black explore
    band and two mirrored features. Scoped to the home page; shared
    globals that would leak into it are neutralized here. */
+/* chrome:header */
 .landing-home {
   --page: #ffffff;
   --surface: #f3f3f3;
@@ -1090,14 +1099,24 @@ a.store-pill {
 .landing-home :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .landing-home .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .landing-home .shell { width: 100%; max-width: 80rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 4rem); }
+/* /chrome:header */
+
 .landing-home main section { padding-block: 0; scroll-margin-top: 4.5rem; }
 
+/* chrome:header */
 /* Top bar */
 .landing-home .topbar { position: sticky; top: 0; z-index: 50; background: #000000; color: #ffffff; }
 .landing-home .topbar-inner { display: flex; align-items: center; gap: 2rem; min-height: 64px; }
 .landing-home .brand { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; flex: none; text-decoration: none; }
 .landing-home .brand img:first-child { width: 28px; height: 28px; }
 .landing-home .brand-word { width: auto; height: 0.95rem; filter: brightness(0) invert(1); }
+/* Enlarged text: the wordmark gives way, the bar never outgrows the screen. */
+@media (max-width: 47.999rem) {
+  .landing-home .topbar .brand { flex: 0 1 auto; min-width: 0; }
+  .landing-home .topbar .brand img:first-child, .landing-home .topbar-actions { flex: none; }
+  .landing-home .topbar .brand-word { flex: 0 1 auto; min-width: 0; object-fit: contain; object-position: left; }
+}
+@media (min-width: 48rem) { .landing-home :is(.topbar-inner, .topnav) { flex-wrap: wrap; } }
 .landing-home .topnav { display: none; gap: 0.25rem; }
 .landing-home .topnav a, .landing-home .topbar-link { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 40px; padding: 0 0.875rem; border-radius: 999px; color: #ffffff; font-family: var(--display); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
 .landing-home .topnav a:hover, .landing-home .topbar-link:hover { background: #262626; }
@@ -1135,7 +1154,9 @@ a.store-pill {
   .landing-home .topbar-inner:has(.language-picker) { gap: 0.5rem; }
   .landing-home .topbar-inner:has(.language-picker) .brand-word { height: 0.75rem; }
 }
+/* /chrome:header */
 
+/* chrome:page */
 /* Buttons and links */
 .landing-home .btn-dark { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 1.5rem; border: 0; border-radius: 10px; background: var(--btn); color: var(--on-btn); font-family: var(--display); font-size: 1rem; font-weight: 600; text-decoration: none; cursor: pointer; }
 .landing-home .btn-dark:hover { background: var(--btn-hover); }
@@ -1143,17 +1164,22 @@ a.store-pill {
 .landing-home a.text-link:hover { background: var(--surface); }
 .landing-home a.text-link:active { background: var(--surface-2); }
 .landing-home .i-arrow { display: block; width: 20px; height: 20px; }
+/* /chrome:page */
+
 .landing-home .lp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 
 /* Hero */
 .landing-home .hero { overflow: visible; padding-block: clamp(1.75rem, 4vw, 3.5rem); background: var(--page); }
 .landing-home .lp-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(1.5rem, 3vw, 2.75rem); align-items: center; }
 
+/* chrome:page */
 .landing-home .kicker { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; font-family: var(--display); font-size: 0.875rem; font-weight: 700; color: var(--accent); }
 .landing-home .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .landing-home .lp-title { margin-bottom: 1rem; font-size: clamp(2.25rem, 1.3rem + 5vw, 3.75rem); font-weight: 800; line-height: 1.06; letter-spacing: -0.045em; text-wrap: balance; color: var(--ink); }
 .landing-home .lp-title span { color: inherit; }
 .landing-home .lp-lead { max-width: 32rem; margin-bottom: clamp(1.25rem, 2vw, 1.75rem); font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); line-height: 1.45; color: var(--muted); }
+/* /chrome:page */
+
 .landing-home .billing-return { flex: 1; display: grid; align-content: center; }
 .landing-home .billing-return .shell { max-width: 40rem; }
 .landing-home .billing-return .lp-actions { margin-top: 1.5rem; }
@@ -1210,7 +1236,10 @@ a.store-pill {
 
 /* Blocks */
 .landing-home .block { padding-block: clamp(3.5rem, 8vw, 6rem); }
+/* chrome:page */
 .landing-home .h2 { font-family: var(--display); font-size: clamp(1.875rem, 1.3rem + 2.2vw, 2.75rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.035em; color: inherit; }
+/* /chrome:page */
+
 .landing-home .block-head { margin-bottom: 2rem; }
 
 /* Explore band: black strip right after the hero, large art, short copy.
@@ -1288,6 +1317,7 @@ a.store-pill {
   .landing-home .channel-actions .store-btn { flex-basis: 100%; }
 }
 
+/* chrome:page */
 /* FAQ: sticky intro on the left, questions as rounded tiles on the right. */
 .landing-home .faq-split { display: grid; gap: 2rem; }
 @media (min-width: 64rem) {
@@ -1308,7 +1338,9 @@ a.store-pill {
   .landing-home .faq-summary { font-size: 1.0625rem; padding-left: 1.25rem; }
   .landing-home .faq-content { padding: 0 1.25rem 1.25rem; }
 }
+/* /chrome:page */
 
+/* chrome:page */
 /* Footer */
 .landing-home .footer { padding-block: clamp(3rem, 7vw, 5rem) 2.5rem; background: #000000; color: #ffffff; }
 .landing-home .footer-top { display: grid; gap: 1.25rem; margin-bottom: 3rem; }
@@ -1319,6 +1351,7 @@ a.store-pill {
 .landing-home .footer-cols a { display: flex; align-items: center; min-height: 40px; color: #e0e0e0; text-decoration: none; }
 .landing-home .footer-cols a:hover { color: #ffffff; text-decoration: underline; }
 .landing-home .footer-legal { padding-top: 1.5rem; border-top: 1px solid #262626; font-size: 0.875rem; color: #d6d6d6; }
+/* /chrome:page */
 
 .landing-home .back-to-top { right: 1rem; bottom: 1rem; border: 0; background: var(--btn); color: var(--on-btn); font-family: var(--display); box-shadow: 0 10px 24px -12px #0008; }
 
@@ -1601,8 +1634,10 @@ html:has(dialog.sheet[open]) { overflow: hidden; }
   .sheet[open] { animation: none; }
   .guide-list .guide-row, .guide-arrow, .side-list a, .calc-section summary::after { transition: none; }
 }
+/* chrome:header */
 .landing-home .topnav a[aria-current="page"] { position: relative; }
 .landing-home .topnav a[aria-current="page"]::after { content: ""; position: absolute; inset: auto .75rem 0; height: 2px; background: currentColor; }
+/* /chrome:header */
 
 /* Tutorial hub: the browse layout with one plain row per tutorial. */
 .tutorial-hub .browse-search input { min-height: 48px; }
@@ -1728,6 +1763,7 @@ html:has(dialog.sheet[open]) { overflow: hidden; }
 /* LH11: 9:16 app captures (17 Nov 2026) and section polish. Every authentic
    capture shares one device frame: black ring, rounded corners, no retouching. */
 
+/* chrome:header */
 /* Keep the full navigation on one line on larger desktops. */
 .landing-home .topnav a, .landing-home .topbar-link, .landing-home .pill-light { white-space: nowrap; }
 html:is(:lang(en), :lang(es)) .landing-home .topbar-inner { gap: 0.75rem; }
@@ -1742,6 +1778,7 @@ html:is(:lang(en), :lang(es)) .landing-home .topnav a { padding-inline: 0.5rem; 
   .landing-home .topnav a, .landing-home .pill-light { padding-inline: 0.5rem; font-size: 0.875rem; }
   .landing-home .language-picker-globe { display: none; }
 }
+/* /chrome:header */
 
 /* Home entries: two rows of two products, stacked on phones. */
 .landing-home .products { display: grid; padding-block: clamp(2.75rem, 7vw, 6rem); }
@@ -2025,6 +2062,8 @@ html.capture-zoom-open { overflow: hidden; }
   margin-top: 0.75rem;
 }
 
+/* chrome:header */
 @media (min-width: 72rem) {
   .landing-home .topnav a { padding-inline: .5rem; }
 }
+/* /chrome:header */

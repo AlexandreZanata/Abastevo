@@ -72,6 +72,25 @@ class StagingManifests(unittest.TestCase):
         env = {e["name"]:e.get("value") for e in api["containers"][0]["env"]}
         self.assertEqual(env["ANPFUEL_DEV_STORAGE_SERVICE"], "true")
 
+    def test_storage_answers_only_the_api_pod(self):
+        # The storage left the API pod's loopback for the cluster network that
+        # neighbour projects share: only the API pod may open the S3 port.
+        storage = obj("storage-deployment.yaml")["spec"]
+        policy = obj("storage-networkpolicy.yaml")["spec"]
+        self.assertEqual(policy["podSelector"], storage["selector"])
+        self.assertEqual(policy["policyTypes"], ["Ingress"])
+        self.assertEqual(policy["ingress"], [{
+            "from": [{"podSelector": obj("api-deployment.yaml")["spec"]["selector"]}],
+            "ports": [{"protocol": "TCP", "port": 9000}]}])
+        pod = storage["template"]["spec"]
+        self.assertFalse(pod["automountServiceAccountToken"])
+        [container] = pod["containers"]
+        self.assertEqual(container["securityContext"], {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}})
+        # No envFrom: the storage never sees the database or payment secrets.
+        self.assertNotIn("envFrom", container)
+        # Signatures carry the region, so the server must keep the live one.
+        self.assertIn("MINIO_REGION_NAME", {e["name"] for e in container["env"]})
+
     def test_rollout_keeps_serving_replica(self):
         spec=obj("api-deployment.yaml")["spec"]
         self.assertEqual(spec["strategy"]["rollingUpdate"],{"maxSurge":1,"maxUnavailable":0})
@@ -284,7 +303,7 @@ class StagingManifests(unittest.TestCase):
         self.assertTrue(all(rule["Status"]=="Enabled" for rule in lifecycle["Rules"]))
 
     def test_render_keeps_shell_variables(self):
-        paths=[ROOT/n for n in ("api-deployment.yaml","storage-deployment.yaml","storage-configmap.yaml","storage-service.yaml")]
+        paths=[ROOT/n for n in ("api-deployment.yaml","storage-deployment.yaml","storage-configmap.yaml","storage-service.yaml","storage-networkpolicy.yaml")]
         keys=set()
         for path in paths:
             keys.update(re.findall(r"\$\{([A-Z0-9_]+)\}", path.read_text()))
@@ -293,7 +312,7 @@ class StagingManifests(unittest.TestCase):
             env.write_text("".join(k+"=fixture-value\n" for k in keys))
             output=subprocess.check_output(["python3",str(ROOT/"render.py"),*map(str,paths)],env={**os.environ,"STAGING_RENDER_ENV":str(env)},text=True)
             documents=[json.loads(x) for x in output.split("\n---\n")]
-            self.assertEqual(len(documents),4)
+            self.assertEqual(len(documents),5)
             script=documents[2]["data"]["start.sh"]
             self.assertIn('$MINIO_ROOT_USER',script)
             self.assertNotIn("${PRIVATE_MEDIA_PATH}",output)

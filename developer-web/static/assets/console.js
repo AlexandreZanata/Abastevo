@@ -205,7 +205,7 @@
       rect.setAttribute('width', String(Math.max(8, step - 8)));
       rect.setAttribute('height', String(h));
       rect.setAttribute('rx', '4');
-      rect.setAttribute('fill', '#0b6b4d');
+      rect.setAttribute('fill', '#000000');
       const title = document.createElementNS(ns, 'title');
       title.textContent = `${day}: ${calls} chamada(s)`;
       rect.appendChild(title);

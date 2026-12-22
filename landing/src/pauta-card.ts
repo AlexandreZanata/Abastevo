@@ -99,12 +99,12 @@ export function drawCard(canvas: HTMLCanvasElement, city: City, liters: number, 
     ctx.font = weight + ' ' + size + 'px Manrope, sans-serif';
     ctx.fillText(s, x, y, width);
   };
-  const mint = '#79f4bd';
-  const navy = '#0b1849';
-  const gradient = ctx.createLinearGradient(0, 0, 1080, 1050);
-  gradient.addColorStop(0, navy);
-  gradient.addColorStop(1, '#0042c5');
-  ctx.fillStyle = gradient;
+  // The dealer proposal uses the same black, white and grays (B-BR-SEO-67).
+  const white = '#fff';
+  const black = '#111416';
+  const muted = '#40464a';
+  const soft = '#d4d9dd';
+  ctx.fillStyle = black;
   ctx.fillRect(0, 0, 1080, 1350);
   ctx.lineWidth = 3;
   ctx.strokeStyle = '#ffffff18';
@@ -115,44 +115,43 @@ export function drawCard(canvas: HTMLCanvasElement, city: City, liters: number, 
     ctx.bezierCurveTo(792 - i * 11, 127 - i * 10, 845 - i * 12, 39 - i * 8, 834 - i * 13, -10);
     ctx.stroke();
   }
-  ctx.strokeStyle = mint;
+  ctx.strokeStyle = white;
   ctx.lineWidth = 13;
   ctx.beginPath();
   ctx.moveTo(1120, 621);
   ctx.bezierCurveTo(890, 557, 1030, 414, 935, 319);
   ctx.stroke();
   for (const radius of [24, 14]) {
-    ctx.fillStyle = radius === 24 ? '#fff' : mint;
+    ctx.fillStyle = radius === 24 ? white : black;
     ctx.beginPath();
     ctx.arc(934, 318, radius, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.fillStyle = white;
   ctx.fillRect(64, 66, 10, 42);
   text(brand || 'Prévia · Abastevo Pauta', 94, 101, 38, '#fff', 505);
   text(price.date, 624, 97, 32, '#fff', 392);
   ctx.fillStyle = '#ffffff40';
   ctx.fillRect(64, 154, 952, 2);
-  text('GASOLINA COMUM     /     ' + city.uf, 65, 247, 36, mint);
+  text('GASOLINA COMUM     /     ' + city.uf, 65, 247, 36, soft);
   text(city.name, 59, 365, 94, '#fff', 800);
-  text(price.spread, 54, 575, 168, mint, 915);
+  text(price.spread, 54, 575, 168, white, 915);
   text('de diferença em ' + liters + ' litros', 64, 671, 59, '#fff', 945, 700);
-  text('entre os extremos da amostra de ' + city.count + ' postos.', 65, 737, 37, '#eff5ff', 945, 600);
+  text('entre os extremos da amostra de ' + city.count + ' postos.', 65, 737, 37, soft, 945, 600);
   ctx.fillStyle = '#ffffff50';
   ctx.fillRect(64, 803, 952, 2);
   ctx.fillRect(538, 847, 2, 133);
-  text('MENOR PREÇO', 64, 882, 32, '#c0d3ff');
-  text('MAIOR PREÇO', 600, 882, 32, '#c0d3ff');
+  text('MENOR PREÇO', 64, 882, 32, soft);
+  text('MAIOR PREÇO', 600, 882, 32, soft);
   text(price.low + ' / L', 64, 966, 60, '#fff', 406);
   text(price.high + ' / L', 600, 966, 60, '#fff', 406);
-  ctx.fillStyle = mint;
-  ctx.fillRect(0, 1034, 1080, 10);
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 1044, 1080, 306);
-  text('Confira os postos da cidade', 64, 1136, 48, navy, 715);
-  text('abastevo.com.br', 64, 1201, 46, '#0042c5');
-  text('Fonte: ANP  ·  Cálculo: Abastevo', 64, 1264, 31, '#394c70');
-  text('Pesquisa semanal. Os preços podem mudar.', 64, 1305, 30, '#394c70', 715, 600);
-  ctx.fillStyle = navy;
+  ctx.fillStyle = white;
+  ctx.fillRect(0, 1034, 1080, 316);
+  text('Confira os postos da cidade', 64, 1136, 48, black, 715);
+  text('abastevo.com.br', 64, 1201, 46, black);
+  text('Fonte: ANP  ·  Cálculo: Abastevo', 64, 1264, 31, muted);
+  text('Pesquisa semanal. Os preços podem mudar.', 64, 1305, 30, muted, 715, 600);
+  ctx.fillStyle = black;
   const qr = qrMatrix(city.url);
   qr.forEach((row, y) => row.forEach((value, x) => {
     if (value) ctx.fillRect(812 + x * 5, 1092 + y * 5, 5, 5);

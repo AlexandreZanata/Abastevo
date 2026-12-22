@@ -118,7 +118,7 @@ The organic growth and multilingual items follow
 
 ## Infrastructure/CD
 
-- **Deploy agent acceptance on the VPS.** Broken-image automatic rollback, contract-floor refusal and landing rollback drills; three measured zero-unavailable rollouts and a surge measurement before surge becomes default; migration rehearsal on a restored dump; confirm which zero-downtime pieces are installed. (ZD-01–ZD-07)
+- **Deploy agent acceptance on the VPS.** Broken-image automatic rollback, contract-floor refusal and landing rollback drills; three measured zero-unavailable rollouts of real releases (surge is on since 2026-12-22, two restarts measured without a lost request); migration rehearsal on a restored dump; confirm which zero-downtime pieces are installed. (ZD-01–ZD-07)
 - **Deploy operations.** Status screen, owner failure notification, retention/GC of images, releases and backups, verified pause procedure; fix the `imagePullPolicy` drift. (ZD-08)
 - **Hand-managed pieces into signed releases.** Web Caddy config, worker environment (forum, portal URLs and indexing; branch `forum-enable-staging` holds an unmerged manifest change), registry-sync tool releases, charging review timers. (EVC-08)
 - **National overlay automation.** Rebuild when a new data generation or ANP week lands (today a manual `mapoverlay` run), switch atomically, keep the previous release; document the national location pipeline rerun cadence with byte-identical reruns.

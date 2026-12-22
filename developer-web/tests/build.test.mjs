@@ -81,3 +81,27 @@ test('the built portal documents the road data and links stay inside it', () => 
   assert.match(read('llms.txt'), /GET \/v1\/data\/freight\/quote — 5 monthly calls/);
   assert.match(read('changelog/index.html'), /\[1\.1\.0\] — 2026-12-21/);
 });
+
+// B-BR-SEO-67: every portal page wears the header, theme and brand of the home.
+test('every page carries the header of the home and one versioned light theme', () => {
+  const home = fs.readFileSync(path.join(ROOT, '..', 'landing', 'static', 'index.html'), 'utf8');
+  const labels = (html) => [...html.slice(html.indexOf('<nav class="topnav"')).split('</nav>')[0].matchAll(/<a\b[^>]*>([^<]+)<\/a>/g)].map((m) => m[1]);
+  const pages = fs.globSync('**/index.html', { cwd: DIST });
+  assert.equal(pages.length, 9);
+  for (const page of pages) {
+    const html = fs.readFileSync(path.join(DIST, page), 'utf8');
+    assert.deepEqual(labels(html), labels(home), page);
+    assert.match(html, /<body class="landing-home">/, page);
+    assert.equal(html.match(/<h1\b/g)?.length, 1, page);
+    assert.match(html, /src="\/developers\/assets\/brand\/abastevo-logo\.svg[^"]*"/, page);
+    assert.doesNotMatch(html, /\sstyle="|<style\b/, page);
+    for (const [, ref] of html.matchAll(/(?:src|href)="(\/developers\/assets\/[^"]+)"/g)) {
+      const [file, version] = ref.replace('/developers/', '').split('?v=');
+      assert.ok(fs.existsSync(path.join(DIST, file)), `${page}: ${ref}`);
+      if (/\.(?:css|js)$/.test(file)) assert.match(version ?? '', /^[a-f0-9]{8,}$/, `${page}: ${ref}`);
+    }
+  }
+  const css = ['site.css', 'developers.css'].map((name) => fs.readFileSync(path.join(DIST, 'assets', name), 'utf8')).join('\n');
+  assert.doesNotMatch(css, /prefers-color-scheme:\s*dark/);
+  for (const [, file] of css.matchAll(/url\("?(\/developers\/[^")]+)"?\)/g)) assert.ok(fs.existsSync(path.join(DIST, file.replace('/developers/', '').split('?')[0])), file);
+});

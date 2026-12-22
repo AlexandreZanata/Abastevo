@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   attributionNote, CALL_COST, DOCS_EXPLANATION, DOCS_HOW_TO, DOCS_REFERENCE, explanationSection, freightPanel, howToSections,
   LLMS_ROADS, parsePlans, priceTable, productSection, referenceSections,
 } from './road-costs.mjs';
+import { BRAND_FILES, brandFile, fontHints, PORTAL_URL, SITE_ORIGIN, siteFonts, siteHeader, siteStyles } from '../../landing/scripts/site-chrome.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -16,24 +18,39 @@ const SPEC_YAML = path.join(REPO_ROOT, 'contracts', 'openapi', 'commercial-v1.ya
 function write(rel, content) {
   const full = path.join(DIST, rel);
   fs.mkdirSync(path.dirname(full), { recursive: true });
-  fs.writeFileSync(full, content, 'utf8');
+  fs.writeFileSync(full, content);
 }
+
+// Assets keep stable names and a one-hour cache: the content hash in the
+// address gives a new page its own files at once.
+const versions = new Map();
+const asset = (name) => {
+  if (!versions.has(name)) throw new Error(`Unknown asset: ${name}`);
+  return `/developers/assets/${name}?v=${versions.get(name)}`;
+};
+function writeAsset(name, bytes) {
+  write(path.join('assets', name), bytes);
+  versions.set(name, crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 8));
+}
+
+const SITE_HEADER = siteHeader({ origin: SITE_ORIGIN, brand: '/developers/assets/brand' })
+  .replaceAll(`href="${PORTAL_URL}"`, 'href="/developers/" aria-current="true"');
+
+const PAGES = [
+  ['/developers/', 'Visão Geral', 'home'],
+  ['/developers/docs/', 'Documentação', 'docs'],
+  ['/developers/reference/', 'Referência API', 'reference'],
+  ['/developers/playground/', 'Playground', 'playground'],
+  ['/developers/changelog/', 'Changelog', 'changelog'],
+  ['/developers/status/', 'Status', 'status'],
+];
 
 function layout({ title, description, active, body, noindex = false, scripts = [] }) {
   const robots = noindex
     ? '<meta name="robots" content="noindex, nofollow" />'
     : '<meta name="robots" content="index, follow" />';
-  const nav = [
-    ['/developers/', 'Visão Geral', 'home'],
-    ['/developers/docs/', 'Documentação', 'docs'],
-    ['/developers/reference/', 'Referência API', 'reference'],
-    ['/developers/playground/', 'Playground', 'playground'],
-    ['/developers/changelog/', 'Changelog', 'changelog'],
-    ['/developers/status/', 'Status', 'status'],
-  ]
-    .map(([href, label, id]) => `<a href="${href}"${active === id ? ' aria-current="page"' : ''}>${label}</a>`)
-    .join('\n        ');
-  const scriptTags = scripts.map((s) => `<script src="/developers/assets/${s}" defer></script>`).join('\n  ');
+  const link = ([href, label, id]) => `<a href="${href}"${active === id ? ' aria-current="page"' : ''}>${label}</a>`;
+  const scriptTags = scripts.map((s) => `<script src="${asset(s)}" defer></script>`).join('\n  ');
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -42,37 +59,56 @@ function layout({ title, description, active, body, noindex = false, scripts = [
   <title>${title} — Abastevo API</title>
   <meta name="description" content="${description}" />
   ${robots}
-  <link rel="stylesheet" href="/developers/assets/developers.css" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/developers/assets/brand/favicon-mono.svg" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/developers/assets/brand/favicon-dark.svg" media="(prefers-color-scheme: dark)" />
+  ${fontHints('/developers/assets/fonts').join('\n  ')}
+  <link rel="stylesheet" href="${asset('site.css')}" />
+  <link rel="stylesheet" href="${asset('developers.css')}" />
   ${scriptTags}
 </head>
-<body>
-  <header class="topbar">
-    <div class="wrap topbar-inner">
-      <a class="brand" href="/developers/">
-        <span>Abastevo</span>
-        <span class="brand-badge">Developers</span>
-      </a>
-      <nav class="nav" aria-label="Navegação Developers">
-        ${nav}
-        <a class="btn btn-primary btn-sm" href="/developers/console/">Console / Chaves</a>
+<body class="landing-home">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  ${SITE_HEADER}
+  <div class="portal-bar">
+    <div class="shell portal-bar-inner">
+      <nav class="portal-nav" aria-label="Navegação Developers">
+        ${PAGES.map(link).join('\n        ')}
       </nav>
+      <a class="btn btn-primary btn-sm" href="/developers/console/">Console / Chaves</a>
     </div>
-  </header>
-  <main class="wrap">
+  </div>
+  <main id="conteudo" class="shell">
 ${body}
   </main>
   <footer class="footer">
-    <div class="wrap footer-grid">
-      <div>
-        <strong>Abastevo API</strong> — Infraestrutura gerenciada de dados de combustíveis do Brasil.<br />
-        Dados públicos em <a href="https://abastevo.com.br/">abastevo.com.br</a> permanecem gratuitos. Fonte: ANP.
+    <div class="shell">
+      <div class="footer-top">
+        <a href="${SITE_ORIGIN}/" class="brand" aria-label="abastevo - início">
+          <img src="/developers/assets/brand/abastevo-logo.svg" alt="" width="28" height="28">
+          <img src="/developers/assets/brand/abastevo-wordmark.svg" alt="abastevo" class="brand-word" width="96" height="12">
+        </a>
+        <p class="footer-tagline"><strong>Abastevo API</strong> — Infraestrutura gerenciada de dados de combustíveis do Brasil.</p>
       </div>
-      <div class="nav">
-        <a href="/developers/terms/">Termos da API</a>
-        <a href="/developers/sla/">SLA</a>
-        <a href="/developers/openapi.yaml">OpenAPI YAML</a>
-        <a href="/developers/openapi.json">OpenAPI JSON</a>
-        <a href="/developers/llms.txt">llms.txt</a>
+      <div class="footer-cols">
+        <nav aria-label="Portal">
+          <h2>Portal</h2>
+          ${PAGES.map(([href, label]) => `<a href="${href}">${label}</a>`).join('')}
+        </nav>
+        <nav aria-label="Contrato">
+          <h2>Contrato</h2>
+          <a href="/developers/openapi.yaml">OpenAPI YAML</a>
+          <a href="/developers/openapi.json">OpenAPI JSON</a>
+          <a href="/developers/llms.txt">llms.txt</a>
+        </nav>
+        <nav aria-label="Condições">
+          <h2>Condições</h2>
+          <a href="/developers/terms/">Termos da API</a>
+          <a href="/developers/sla/">SLA</a>
+        </nav>
+      </div>
+      <div class="footer-legal">
+        <p>Dados públicos em <a href="${SITE_ORIGIN}/">abastevo.com.br</a> permanecem gratuitos. Fonte: ANP.</p>
       </div>
     </div>
   </footer>
@@ -85,8 +121,11 @@ fs.rmSync(path.join(ROOT, 'dist'), { recursive: true, force: true });
 fs.mkdirSync(path.join(DIST, 'assets'), { recursive: true });
 
 for (const file of fs.readdirSync(path.join(ROOT, 'static', 'assets'))) {
-  fs.copyFileSync(path.join(ROOT, 'static', 'assets', file), path.join(DIST, 'assets', file));
+  writeAsset(file, fs.readFileSync(path.join(ROOT, 'static', 'assets', file)));
 }
+writeAsset('site.css', siteStyles({ fonts: '/developers/assets/fonts', blocks: ['header', 'page'] }));
+for (const { file, bytes } of siteFonts()) write(path.join('assets', 'fonts', file), bytes);
+for (const name of BRAND_FILES) write(path.join('assets', 'brand', name), brandFile(name));
 
 const yamlText = fs.readFileSync(SPEC_YAML, 'utf8');
 write('openapi.yaml', yamlText);
@@ -140,15 +179,16 @@ write(
     body: `
     <section class="hero">
       <div>
-        <h1>Abastevo API<br />dados de combustíveis prontos para produção</h1>
-        <p class="lead">Integre cadastro nacional de postos, preços oficiais semanais da ANP, busca por proximidade, histórico organizado e benchmarks regionais com uma chave simples e contrato OpenAPI 3.1.</p>
+        <p class="kicker">Abastevo Developers</p>
+        <h1 class="lp-title">Abastevo API<br />dados de combustíveis prontos para produção</h1>
+        <p class="lp-lead">Integre cadastro nacional de postos, preços oficiais semanais da ANP, busca por proximidade, histórico organizado e benchmarks regionais com uma chave simples e contrato OpenAPI 3.1.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="/developers/console/">Começar grátis (1.000/mês)</a>
           <a class="btn" href="/developers/playground/">Testar no Playground</a>
           <a class="btn" href="/developers/reference/">Explorar OpenAPI 3.1</a>
         </div>
       </div>
-      <div class="card">
+      <div class="card card-dark">
         <span class="pill pill-get">GET</span> <code>/v1/data/stations/{id}/prices</code>
         <pre><code>{
   "station_id": "00000000-0000-4000-8000-000000000101",
@@ -217,7 +257,7 @@ write(
           </ul>
           <a class="btn btn-primary" href="/developers/console/">Assinar Starter</a>
         </div>
-        <div class="card card-highlight">
+        <div class="card card-dark">
           <h3>Business</h3>
           <div class="price">R$ 299,90<span>/mês</span></div>
           <p class="muted">150.000 consultas / mês</p>
@@ -246,14 +286,28 @@ write(
     </section>
 
     <section>
-      <h2>Perguntas frequentes</h2>
-      <div class="grid grid-2">
-        <div class="card"><h3>Por que usar valores em <code>milli_brl</code>?</h3><p class="muted">Combustíveis no Brasil usam três casas decimais (ex.: R$ 5,899). Inteiros evitam erros de ponto flutuante em ERPs e faturas.</p></div>
-        <div class="card"><h3>Os preços são em tempo real na bomba?</h3><p class="muted">Não. O MVP comercial expõe preços oficiais semanais da ANP com semana de referência e checksum. Dados comunitários permanecem fora da API paga até revisão jurídica.</p></div>
-        <div class="card"><h3>Preciso exibir atribuição da fonte?</h3><p class="muted">Sim. Exiba <code>Fonte: ANP</code>, link oficial e período de referência onde preços ou benchmarks aparecerem. Pedágios, frete e consumo têm <a href="/developers/docs/#atribuicao">créditos próprios</a>.</p></div>
-        <div class="card"><h3>Como funcionam Pix, Boleto e Nota Fiscal?</h3><p class="muted">O beta usa assinatura recorrente via Stripe. Pix, Boleto e NFS-e automatizada para PJ entram na etapa de GA comercial via Asaas.</p></div>
-        <div class="card"><h3>Quanto usa um cálculo de frete?</h3><p class="muted">Cinco chamadas da cota, no plano que você já tem. Uma consulta comum usa uma. Veja o <a href="#preco-por-consulta">preço por consulta</a>.</p></div>
-        <div class="card"><h3>A base de pedágios é aberta?</h3><p class="muted">Sim. Baixe de graça em <a href="https://abastevo.com.br/pedagios/#dados-abertos">abastevo.com.br/pedagios</a>, sob a ODbL 1.0. A API cobra pela consulta, pela rota e pela hospedagem.</p></div>
+      <div class="faq-split">
+        <div class="faq-intro"><h2>Perguntas frequentes</h2></div>
+        <div class="faq-list">
+          <details class="faq-item"><summary class="faq-summary"><span>Por que usar valores em <code>milli_brl</code>?</span></summary>
+            <div class="faq-content"><p>Combustíveis no Brasil usam três casas decimais (ex.: R$ 5,899). Inteiros evitam erros de ponto flutuante em ERPs e faturas.</p></div>
+          </details>
+          <details class="faq-item"><summary class="faq-summary"><span>Os preços são em tempo real na bomba?</span></summary>
+            <div class="faq-content"><p>Não. O MVP comercial expõe preços oficiais semanais da ANP com semana de referência e checksum. Dados comunitários permanecem fora da API paga até revisão jurídica.</p></div>
+          </details>
+          <details class="faq-item"><summary class="faq-summary"><span>Preciso exibir atribuição da fonte?</span></summary>
+            <div class="faq-content"><p>Sim. Exiba <code>Fonte: ANP</code>, link oficial e período de referência onde preços ou benchmarks aparecerem. Pedágios, frete e consumo têm <a href="/developers/docs/#atribuicao">créditos próprios</a>.</p></div>
+          </details>
+          <details class="faq-item"><summary class="faq-summary"><span>Como funcionam Pix, Boleto e Nota Fiscal?</span></summary>
+            <div class="faq-content"><p>O beta usa assinatura recorrente via Stripe. Pix, Boleto e NFS-e automatizada para PJ entram na etapa de GA comercial via Asaas.</p></div>
+          </details>
+          <details class="faq-item"><summary class="faq-summary"><span>Quanto usa um cálculo de frete?</span></summary>
+            <div class="faq-content"><p>Cinco chamadas da cota, no plano que você já tem. Uma consulta comum usa uma. Veja o <a href="#preco-por-consulta">preço por consulta</a>.</p></div>
+          </details>
+          <details class="faq-item"><summary class="faq-summary"><span>A base de pedágios é aberta?</span></summary>
+            <div class="faq-content"><p>Sim. Baixe de graça em <a href="https://abastevo.com.br/pedagios/#dados-abertos">abastevo.com.br/pedagios</a>, sob a ODbL 1.0. A API cobra pela consulta, pela rota e pela hospedagem.</p></div>
+          </details>
+        </div>
       </div>
     </section>`,
   }),
@@ -641,17 +695,17 @@ write(
               <option value="other">Outro</option>
             </select>
           </div>
-          <label><input id="ws-terms-check" type="checkbox" required /> Li e aceito os Termos de Uso da Abastevo API</label>
+          <label class="check"><input id="ws-terms-check" type="checkbox" required /> Li e aceito os Termos de Uso da Abastevo API</label>
           <button id="btn-create-ws" type="submit" class="btn btn-primary">Criar workspace gratuito</button>
         </form>
       </div>
 
       <div id="panel-workspace" hidden>
         <div class="card">
-          <div class="toolbar" style="justify-content: space-between;">
+          <div class="toolbar toolbar-split">
             <div>
-              <h2 id="ws-name" style="margin:0;">-</h2>
-              <p class="muted" style="margin:4px 0 0;">ID: <code id="ws-id">-</code> · Plano: <span id="ws-plan" class="pill pill-ok">-</span> · Estado: <span id="ws-state" class="pill">-</span></p>
+              <h2 id="ws-name">-</h2>
+              <p class="muted">ID: <code id="ws-id">-</code> · Plano: <span id="ws-plan" class="pill pill-ok">-</span> · Estado: <span id="ws-state" class="pill">-</span></p>
             </div>
             <button id="btn-logout" type="button" class="btn btn-sm">Sair</button>
           </div>
@@ -682,13 +736,15 @@ write(
           <form id="form-issue-key" class="form-grid">
             <div><label for="key-label">Identificação (ex.: erp-prod)</label><input id="key-label" type="text" maxlength="100" required /></div>
             <div>
-              <span class="muted">Escopos:</span><br />
-              <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="stations.read" checked /> stations.read</label>
-              <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="prices.read" checked /> prices.read</label>
-              <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="history.read" checked /> history.read</label>
-              <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="regional.read" checked /> regional.read</label>
-              <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="roads.read" checked /> roads.read</label>
-              <label style="display:inline-flex;gap:6px;"><input type="checkbox" name="scope" value="usage.read" checked /> usage.read</label>
+              <span class="muted">Escopos:</span>
+              <div class="checks">
+              <label class="check"><input type="checkbox" name="scope" value="stations.read" checked /> stations.read</label>
+              <label class="check"><input type="checkbox" name="scope" value="prices.read" checked /> prices.read</label>
+              <label class="check"><input type="checkbox" name="scope" value="history.read" checked /> history.read</label>
+              <label class="check"><input type="checkbox" name="scope" value="regional.read" checked /> regional.read</label>
+              <label class="check"><input type="checkbox" name="scope" value="roads.read" checked /> roads.read</label>
+              <label class="check"><input type="checkbox" name="scope" value="usage.read" checked /> usage.read</label>
+              </div>
             </div>
             <div><label for="key-allowlist">IP / CIDR allowlist (opcional — Business/Scale, separado por vírgula)</label><input id="key-allowlist" type="text" placeholder="203.0.113.10, 198.51.100.0/24" /></div>
             <button type="submit" class="btn btn-primary">Emitir chave</button>

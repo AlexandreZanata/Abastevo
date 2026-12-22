@@ -103,6 +103,10 @@ class QuickPathSelection(unittest.TestCase):
             ('developer-web/.gitignore', True),
             ('contracts/openapi/commercial-v1.yaml', True),
             ('backend/internal/modules/commercialapi/domain/terms.go', True),
+            ('landing/static/index.html', True),
+            ('landing/static/assets/styles.css', True),
+            ('landing/scripts/site-chrome.mjs', True),
+            ('landing/tests/build.test.mjs', False),
             ('backend/cmd/api/main.go', False),
             ('docs/enterprise/README.md', False),
         ]:
