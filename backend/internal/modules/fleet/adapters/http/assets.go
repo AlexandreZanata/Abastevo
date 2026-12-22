@@ -230,7 +230,7 @@ func assetView(scope kernel.OrgScope, value app.AssetView) (map[string]any, erro
 	if value.Allocation != nil {
 		allocation := value.Allocation
 		stamp := orgtime.FormatInstant(allocation.StartedAt)
-		if allocation.UnitID != value.UnitID || allocation.StartedAt.IsZero() {
+		if !canonical(allocation.UnitID) || value.UnitID == "" || allocation.StartedAt.IsZero() {
 			return nil, orgapi.Unavailable
 		}
 		if _, err := orgtime.ParseInstant(stamp); err != nil {

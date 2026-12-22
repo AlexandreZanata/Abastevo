@@ -42,7 +42,7 @@ test('EMP-ORG-015: structure commands reach only their own routes', async () => 
   good.push('teams/' + two + '/members/list', 'teams/' + two + '/members/' + person + '/add', 'teams/' + two + '/members/' + person + '/remove');
   for (const tail of good) await api.privatePost(base + tail, {});
   assert.deepEqual(calls, good.map(t => base + t));
-  for (const tail of ['units/' + one + '/delete', 'units/' + one, 'cost-centres/' + one + '/members/list', 'teams/' + two + '/members/add', 'teams/list?all', 'legal-entities/list']) {
+  for (const tail of ['units/' + one + '/delete', 'units/' + one, 'cost-centres/' + one + '/members/list', 'teams/' + two + '/members/add', 'teams/list?all', 'legal-entities/verify']) {
     await assert.rejects(api.privatePost(base + tail, {}), { kind: 'denied' }, tail);
   }
 });

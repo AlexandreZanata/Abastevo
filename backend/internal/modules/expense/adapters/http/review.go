@@ -192,6 +192,10 @@ func register[T orgapi.Request](router chi.Router, path string, gateway orgapi.G
 }
 
 func mapError(err error, action app.ReviewAction) error {
+	return mapped(err, string(app.ReviewPolicy(action).Permission))
+}
+
+func mapped(err error, permission string) error {
 	switch {
 	case err == nil:
 		return nil
@@ -202,7 +206,7 @@ func mapError(err error, action app.ReviewAction) error {
 	case errors.Is(err, review.ErrSelfApproval):
 		return orgapi.SelfApproval
 	case errors.Is(err, review.ErrForbidden), errors.Is(err, permissions.ErrPermissionDenied):
-		return orgapi.MissingPermission(string(app.ReviewPolicy(action).Permission))
+		return orgapi.MissingPermission(permission)
 	case errors.Is(err, app.ErrNotFound), errors.Is(err, orgapp.ErrNotFound), errors.Is(err, access.ErrNoMembership):
 		return orgapi.NotFound
 	case errors.Is(err, access.ErrUnauthenticated), errors.Is(err, orgapp.ErrUnauthenticated):

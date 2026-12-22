@@ -70,6 +70,22 @@ def workflow_runs(sha):
     raise ValueError("workflow pagination budget exceeded")
 
 
+def delivered(runs, sha, workflow_ref):
+    """An earlier run of this workflow already delivered the same commit.
+
+    The three checks can finish together, and each one starts this workflow.
+    Runs wait for each other, so a repeated one always sees the first result.
+    """
+    path = workflow_ref.removeprefix(REPOSITORY + "/").partition("@")[0]
+    for run in runs:
+        if run.get("path") != path or run.get("head_sha") != sha or run.get("conclusion") != "success":
+            continue
+        jobs = gh(f"repos/{REPOSITORY}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
+        if any(job["name"] != "gate" and job["conclusion"] == "success" for job in jobs):
+            return True
+    return False
+
+
 def assert_ready(sha):
     if not SHA.fullmatch(sha) or gh(f"repos/{REPOSITORY}/git/ref/heads/main")["object"]["sha"] != sha:
         raise ValueError("release target is no longer current main")
@@ -91,9 +107,13 @@ def main():
         sha = trusted_target(event, os.environ["GITHUB_EVENT_NAME"], repository, os.environ["GITHUB_REF"], current)
         runs = workflow_runs(sha)
         ready = gate_ready(runs, sha, repository)
+        # A manual run is a decision to deliver again, for example to another track.
+        repeated = ready and os.environ["GITHUB_EVENT_NAME"] == "workflow_run" and delivered(runs, sha, os.environ["GITHUB_WORKFLOW_REF"])
+        ready = ready and not repeated
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             output.write(f"sha={sha}\nready={str(ready).lower()}\n")
-        print("All current-main release checks passed" if ready else "Release waits for all three current-main push workflows")
+        print("All current-main release checks passed" if ready else "This commit was already delivered" if repeated
+              else "Release waits for all three current-main push workflows")
     elif args.command == "assert-ready":
         assert_ready(args.sha or "")
     else:

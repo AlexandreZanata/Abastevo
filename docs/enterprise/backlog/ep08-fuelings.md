@@ -10,22 +10,6 @@ sequencing decision.
 
 The C1 fueling path uses the approved synthetic receipt scope. Consumption, reference comparisons, amendments and other later work keep their indexed dependencies.
 
-### EMP-FUEL-003 — Fueling review: check, approve, reject, return, cancel
-- **Meta:** module FUEL · phase F3 · cut C1 · priority P0 · type API · size M · state TODO
-- **Objective:** Review a fueling under current authority and preserve each decision.
-- **Rules and use cases:** BR-FUEL-017, BR-FUEL-020, BR-FUEL-021, BR-REV-003, BR-REV-005, BR-REV-007, UC-FUEL-02, UC-FUEL-03, UC-FUEL-04
-- **Depends on:** EMP-FUEL-002, EMP-APPR-001
-- **Read first:** [fueling specification](../modules/fuelings.md) §§4–12, [validation scenarios](../testing.md) and F0 decisions
-- **Scope:** in: check, approve, reject, return, cancel and scoped resubmission · out: approving one's own or a stale record
-- **Areas:** existing: shared review component and scoped fueling store · proposed: fueling review routes and audit
-- **Steps:** Pin each allowed transition, warning justifications and competing decisions. Keep prior revisions and expose authoritative results to the author.
-- **Deliverable:** An audited fueling review API.
-- **Acceptance:** One decision applies to the reviewed revision. Warning and duplicate resolution rules hold and cancellation follows the documented states.
-- **Negative cases:** Author, payer or responsible employee approves, stale reviewer succeeds, missing required reason, or cancellation erases a reading.
-- **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-PRIV · migration: prove additive upgrade and recovery if persistent state changes · rollback: close the new admission or projection path and preserve approved records, revisions and private data
-- **Risks and assumptions:** The owning specification supplies business rules. Keep scope, synthetic C1 evidence and the applicable phase gates explicit.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-FUEL-004 — Supplier linkage: canonical station, organization supplier or not found
 - **Meta:** module FUEL · phase F3 · cut - · priority P1 · type API · size M · state TODO
 - **Objective:** Record a fueling establishment without modifying the public catalog.
@@ -87,22 +71,6 @@ The C1 fueling path uses the approved synthetic receipt scope. Consumption, refe
 - **Acceptance:** Changes affect only the relevant scope and produce an identifiable new revision when the result changes.
 - **Negative cases:** Duplicate projections, stale event wins, missing basis, foreign asset or old number retained after insufficiency.
 - **Validation:** V-SQL, V-JOB, V-IDEM, V-ISO, V-MONEY · migration: prove additive upgrade and recovery if persistent state changes · rollback: close the new admission or projection path and preserve approved records, revisions and private data
-- **Risks and assumptions:** The owning specification supplies business rules. Keep scope, synthetic C1 evidence and the applicable phase gates explicit.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
-### EMP-FUEL-012 — Panel: fuelings list, detail and review
-- **Meta:** module FUEL · phase F3 · cut C1 · priority P0 · type WEB · size M · state TODO
-- **Objective:** List and review scoped fuelings in the company panel.
-- **Rules and use cases:** BR-FUEL-017, BR-FUEL-021, BR-AUTH-011, BR-PRIV-004, BR-REV-007, UC-FUEL-02, SCR-FUEL-06, SCR-FUEL-07
-- **Depends on:** EMP-FUEL-003, EMP-PLAT-008
-- **Read first:** [fueling specification](../modules/fuelings.md) §§4–12, [validation scenarios](../testing.md) and F0 decisions
-- **Scope:** in: authorized list, detail, warnings and review actions · out: implicit document-content permission and client-side decisions
-- **Areas:** existing: /empresas/ scaffold and fueling review API · proposed: accessible company fueling views
-- **Steps:** Check scope, fresh results, concurrent decision conflicts and separate receipt permission through the company session.
-- **Deliverable:** Scoped company fueling list, detail and review surfaces.
-- **Acceptance:** Review state and warning reasons are visible. Denials or conflicts leave the original revision and records intact.
-- **Negative cases:** Foreign result after switch, receipt bytes served through general read, stale review or self-approval.
-- **Validation:** V-WEB, V-AUTHZ, V-ISO, V-PRIV · migration: none in this task · rollback: close the new admission or projection path and preserve approved records, revisions and private data
 - **Risks and assumptions:** The owning specification supplies business rules. Keep scope, synthetic C1 evidence and the applicable phase gates explicit.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 

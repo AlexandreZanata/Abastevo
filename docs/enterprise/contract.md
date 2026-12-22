@@ -9998,3 +9998,159 @@ operator path; it does not enable anything by itself.
   revision on screen. An edit returns the stored fields that the form does not
   show. A refused value, the last unit and a record in use keep the form and the
   list and say what to do; any other refusal clears the records on screen.
+- **B-BR-EMP-655 — Offer every panel command the server accepts.** The context
+  answer lists a hint for each command the panel can show. Company closure,
+  ownership transfer and vehicle reservations need a fresh sign-in, so their
+  hints appear only then. A hint only shows a control: each route checks the
+  permission, the scope and the sign-in again.
+- **B-BR-EMP-656 — Vehicle status and schedule from the panel (UC-FLEET-02, 06, 07).**
+  A member with the fleet permissions reserves a vehicle, blocks its use, and
+  records its sale, disposal, return or archive. Each change names the revision on
+  screen. An overlap keeps the form and names the conflict.
+- **B-BR-EMP-657 — Correct an employee record from the panel (UC-IDN-11, 13, 14).**
+  The panel changes, completes and rehires an employee, and joins two records of one
+  person. A join shows both records first and needs a second confirmation. No
+  record is deleted.
+- **B-BR-EMP-658 — Declared documents from the panel (UC-ORG-04).** The panel
+  declares a company or a person and the establishments, and says that a
+  declaration is not a check by Abastevo. A CPF stays masked. Showing it in full
+  is a separate command that the server records in the audit trail.
+- **B-BR-EMP-659 — Archive, close and transfer from the panel (UC-ORG-09, 11, 12).**
+  The panel shows the open work first. Closure needs the exact company name and a
+  term of 7 to 90 days, and can be cancelled inside the term. Only the person
+  named in a transfer accepts it. The panel reads the company again after each
+  change, because the caller's own access may have changed.
+- **B-BR-EMP-660 — Trip location rule from the panel.** Turning location on needs
+  the version of a notice that is already in force. Trips that already started
+  keep the earlier rule (B-BR-EMP-467, B-BR-EMP-468).
+- **BUC-EMP-360 — Hand the company to a partner.** Carla proposes the transfer to
+  Diego and chooses to stay as an administrator. Diego opens the panel, sees the
+  proposal and accepts. Carla's panel stops offering the owner's commands.
+- **B-BR-EMP-661 — Hourly detection of findings.** Every hour the worker visits
+  each `ACTIVE` company whose fuelings, readings or thresholds changed since its
+  last run and evaluates the enabled types FT-001..FT-004 over the last 35 days.
+  The window grows, to 400 days at most, to reach a record accepted late and the
+  oldest finding still open. "Accepted" is accepted by the server
+  (BR-FIND-012): a rejected or voided fueling no longer counts, and a fueling
+  still waiting for approval does. Each company is read in its own transaction
+  under its own scope, and one company's failure never stops the others.
+- **B-BR-EMP-662 — One question per difference.** The subject key names the
+  records: the pair of fuelings, the reading, the fueling, or the fueling that
+  closes a consumption interval. An open or a decided finding of the same type,
+  subject and method is not raised again, also with two runs at once. An open
+  finding that its records no longer support becomes `SUPERSEDED` with the run
+  that saw it; a decided one keeps its outcome. A run raises at most 500 of one
+  type and withdraws nothing of a type that reached that number.
+- **B-BR-EMP-663 — Who is told.** A run that raised findings writes one audit
+  event (`find.run.scheduled`) and sends one `find.finding.raised` notice with
+  only their number to every active member whose role holds
+  `find.finding.resolve` for the whole company. The notice can be muted. A
+  company where nobody holds it keeps the findings without a notice.
+- **B-BR-EMP-664 — A run asked by a person.** `REPROCESS` runs the same rules
+  over the period asked (one month when absent, 400 days at most) and answers
+  how many findings it raised and withdrew. Only this run withdraws findings
+  recorded by hand, which name no instant.
+- **B-BR-EMP-665 — The panel shows and decides.** The list states the compared
+  values in plain words and leaves out what it does not recognise. A decision
+  needs a written justification; the server refuses it on the member's own
+  record (BR-FIND-007).
+- **B-BR-EMP-666 — A reimbursement exists because an expense was approved.**
+  Nobody creates it. An `APPROVED` direct expense or fueling whose current payer
+  is `EMPLOYEE` and whose company share is positive is one `REIMBURSEMENT`
+  payable of exactly that share (B-BR-EMP-194, 195). Its beneficiary is the
+  employee who submitted the direct expense, or the responsible employee of the
+  fueling, after merges. It never changes a cost, a budget or an indicator.
+- **B-BR-EMP-667 — Payments are recorded, not made.** A member with
+  `fin.payment.record` for the whole company, with fresh proof, records an
+  external payment: exact amount from 1 centavo to the remaining amount, day
+  (from the reporting day to today in the company's zone), means (`PIX`,
+  `TRANSFER`, `CASH`, `PAYROLL`, `OTHER`) and an optional note. The state is
+  derived: `OPEN`, `PARTIALLY_SETTLED`, `SETTLED`. The beneficiary never records
+  or reverses their own (`SELF_APPROVAL`). Writes serialize on the organization
+  and name the current revision, so two people cannot pay the same amount twice.
+  A closed accounting month does not prevent a payment: it is a cash fact.
+- **B-BR-EMP-668 — A wrong payment is reversed.** A reversal names one payment,
+  requires a reason and happens once. Both entries remain in the history. A
+  fueling voided after its payment leaves `OVERPAID`, a zero obligation and the
+  amount to recover; recording the return is a reversal.
+- **B-BR-EMP-669 — Who sees it.** The list and the history need
+  `fin.payment.record`. An employee with `exp.expense.read` sees only their own
+  reimbursements, with no name of who paid. A payment or a reversal writes one
+  audit event without the amount and sends one notice to the beneficiary's
+  active membership, with neither amount nor means.
+- **B-BR-EMP-670 — The limits are visible before they are changed.** A member
+  with `org.settings.manage` reads the limits in use, the accepted range of each
+  one and the enabled types (BR-FIND-010); before any change they are the
+  documented defaults at revision 0. Saving names the revision that was read,
+  and a stale one conflicts. An unknown or repeated type is refused. The panel
+  offers only what a detector uses today (FT-001..FT-004) and keeps the other
+  stored values as they are. Who also holds `find.finding.resolve` checks a
+  period from the same screen (B-BR-EMP-664).
+- **B-BR-EMP-671 — The migration job adds the privileges of its release.** After
+  the chain, the job runs only the `GRANT` statements of the same generated
+  inventory (`backend/db/roles/runtime-grants.sql`) for `abastevo_runtime`, in
+  one transaction and only at the schema version they were generated for. It
+  never creates or changes the login and never revokes: the release that still
+  serves during the rollout, or after a rollback, keeps every privilege it had.
+  A database without that login is left alone. The complete script stays the
+  way to create the login and to take a privilege away.
+- **B-BR-EMP-672 — The panel registers the three kinds.** Who holds
+  `fleet.asset.manage` registers a vehicle, a machine or an implement
+  (BR-FLEET-002). A machine starts in hours and asks for the hour meter before
+  activation; an implement asks for neither tank nor meter (BR-FLEET-004). The
+  kind is offered only while the record is a draft. The acquisition instant is
+  recorded from the same vehicle screen, against the revision that was read.
+- **B-BR-EMP-673 — An implement is attached from either screen.** The member
+  starts from the implement or from the vehicle; the command always names the
+  implement in the path and the powered asset in the body (B-BR-EMP-325). The
+  names come from this member's own reads: an equipment outside that access is
+  shown without a name, never as an error.
+- **B-BR-EMP-674 — Unit and cost centre history on request.** The periods are
+  read only when the member asks. A closed unit, or a cost centre without
+  `org.structure.manage`, keeps its dates and shows no name.
+- **B-BR-EMP-675 — A transfer states the whole destination.** Who holds
+  `fleet.asset.manage` over the unit an asset is in moves it to another unit,
+  another cost centre or none, from a whole-microsecond instant and with a
+  reason (UC-FLEET-04). The body repeats what stays and always names the cost
+  centre, empty for none. The last standing transfer the member saw travels
+  with it, so two people moving the same asset leave one move and one
+  `CONFLICT`. Only an ACTIVE or INACTIVE asset moves. The destination must be
+  active and of the same organization; no authority over it is asked.
+- **B-BR-EMP-676 — A transfer never rewrites what was recorded.** The open
+  period closes at the instant and the next opens; a side that does not change
+  keeps its period. The instant comes after the first allocation and after the
+  last standing transfer, and may be in the past: trips, readings and costs keep
+  the unit they stored, also a trip that is under way (BR-FLEET-016/017).
+- **B-BR-EMP-677 — A scheduled transfer applies by itself and can be
+  withdrawn.** Before its instant nothing changes. No job applies it: the unit
+  is read by period. Only the last standing transfer is withdrawn, only before
+  its instant; the periods return to what they were and the withdrawn transfer
+  stays in the list with who, when and why.
+- **B-BR-EMP-678 — The current unit is the period that covers now.** Reads,
+  lifecycle checks, held readings and authorization answer with it. The unit of
+  the activation stays as `initial_allocation`. The unit an asset left can be
+  archived; an asset out of service does not return into an archived unit.
+- **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
+  She compares the two records, keeps the one with the active access and joins
+  the other. João's trips and fuelings stay under one record.
+- **BUC-EMP-362 — A repeated fueling.** João sends the same fueling twice under
+  two identifiers. Within the hour Ana receives one notice, opens the finding,
+  sees both records with 13 minutes between them and rejects one. The finding is
+  withdrawn by the next run.
+- **BUC-EMP-363 — Reimburse a toll.** Bruno pays a R$ 32,50 toll and the expense
+  is approved. Carla, from finance, sees R$ 32,50 to reimburse, records a
+  transfer of R$ 20,00 and later R$ 12,50. Bruno sees it settled. Carla notices
+  that the second one went to another person, reverses it with a reason, and
+  R$ 12,50 is open again. The cost of the toll stays R$ 32,50 throughout.
+- **BUC-EMP-364 — A noisy limit.** Ana receives a finding for every pair of
+  trucks filled in sequence. She opens the limits, sees 30 minutes in use and 5
+  as the smallest accepted, saves 10 and the next hourly run withdraws the open
+  questions that no longer apply.
+- **BUC-EMP-365 — A tractor and its plough.** Ana registers a tractor in hours,
+  types 1250:30, activates it, registers a plough without a tank and attaches it.
+  She tries to attach the same plough to a truck and is refused. After the
+  season she takes it off with a reason; both periods remain in the history.
+- **BUC-EMP-366 — A truck changes branch.** Ana, who manages Norte, moves a truck
+  to Sul from now on with the reason "harvest". The trip João started in the
+  morning stays in Norte. Ana no longer opens the truck; the manager of Sul
+  does. She had scheduled another truck for January and withdraws that move.

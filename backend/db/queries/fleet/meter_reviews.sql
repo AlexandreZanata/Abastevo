@@ -6,7 +6,7 @@ WHERE o.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND o.operation_id=CAST(sqlc
 
 -- name: InsertMeterHeldReading :exec
 INSERT INTO org_meter_held_readings(org_id,review_item_id,operation_id,reading_id,asset_id,meter_id,segment_id,value,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,origin,method,request_hash,unit_id)
-SELECT a.org_id,CAST(sqlc.arg(review_item_id)::text AS uuid),CAST(sqlc.arg(operation_id)::text AS uuid),CAST(sqlc.arg(reading_id)::text AS uuid),a.id,CAST(sqlc.arg(meter_id)::text AS uuid),CAST(sqlc.arg(segment_id)::text AS uuid),sqlc.arg(value)::bigint,sqlc.arg(occurred_at)::timestamptz,sqlc.arg(occurred_submicro)::smallint,sqlc.arg(entry_zone)::text,sqlc.arg(device_offset_seconds)::bigint,sqlc.arg(origin)::text,sqlc.arg(method)::text,sqlc.arg(request_hash)::text,a.unit_id
+SELECT a.org_id,CAST(sqlc.arg(review_item_id)::text AS uuid),CAST(sqlc.arg(operation_id)::text AS uuid),CAST(sqlc.arg(reading_id)::text AS uuid),a.id,CAST(sqlc.arg(meter_id)::text AS uuid),CAST(sqlc.arg(segment_id)::text AS uuid),sqlc.arg(value)::bigint,sqlc.arg(occurred_at)::timestamptz,sqlc.arg(occurred_submicro)::smallint,sqlc.arg(entry_zone)::text,sqlc.arg(device_offset_seconds)::bigint,sqlc.arg(origin)::text,sqlc.arg(method)::text,sqlc.arg(request_hash)::text,org_asset_unit_at(a.org_id,a.id,sqlc.arg(occurred_at)::timestamptz)
 FROM org_assets a WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND a.id=CAST(sqlc.arg(asset_id)::text AS uuid);
 
 -- name: ReadMeterHeldProof :one

@@ -62,6 +62,7 @@ func AssetAuditDefinitions() []audit.Definition {
 	definitions := append([]audit.Definition{{Action: "fleet.asset.created", TargetType: "asset"}, {Action: "fleet.asset.changed", TargetType: "asset"}, {Action: "fleet.asset.discarded", TargetType: "asset"}, {Action: "fleet.asset.activated", TargetType: "asset"}}, lifecycleAuditDefinitions()...)
 	definitions = append(definitions, assignmentAuditDefinitions()...)
 	definitions = append(definitions, reservationAuditDefinitions()...)
+	definitions = append(definitions, transferAuditDefinitions()...)
 	return append(definitions, attachmentAuditDefinitions()...)
 }
 func validID(raw string) bool { id, e := kernel.ParseOrgID(raw); return e == nil && id.String() == raw }

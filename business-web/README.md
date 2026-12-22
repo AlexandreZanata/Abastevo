@@ -121,6 +121,7 @@ approved fueling cost and BRL 321.52 of approved operating costs.
 | `src/employees.ts` + `panel.ts`, `src/setup.ts` + `setuppanel.ts`, `src/missions.ts` + `missionpanel.ts`, `src/checks.ts` + `checkpanel.ts` | Feature parsers/controllers (employees and invitations, onboarding and settings, missions, checklists and incidents) and their DOM panels. |
 | `src/overview.ts`, `roles.ts`, `fleet.ts` and their panels | Bounded first-operation summary, role assignments and fleet preparation. |
 | `src/reviewqueue.ts`, `tripreviews.ts`, `fuelreviews.ts`, `expensereviews.ts` and their panels | Scoped queue, record history, reasoned decisions, trip correction proposals and private evidence. Authors can correct their own returned standalone expenses. |
+| `src/people.ts`, `vehicles.ts`, `legal.ts`, `ownership.ts` and their panels, `src/trackingpolicy.ts` | Employee corrections and joins, vehicle status and schedule, declared documents, closure and ownership transfer, trip location rule. |
 | `static/` | `index.html` shell, `404.html`, `robots.txt`, assets. |
 | `scripts/build.mjs`, `scripts/check.mjs` | Build (landing tokens/fonts, fingerprinted ES-module graph, allowlisted dist) and dist verification. |
 | `tests/*.test.mjs` | Node suites: parsers and controllers against in-memory synthetic servers. |

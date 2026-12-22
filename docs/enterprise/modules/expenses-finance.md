@@ -40,6 +40,24 @@ The organization owns expense, allocation, review case, approval step, payable, 
 
 **UC-BUDG-01 — Reserve a limit.** An authorized request selects its scoped line and amount. A transaction checks the remaining capacity and creates one active hold, or follows the allowed exception workflow. Release and expiry restore capacity once.
 
+### Reimbursement of an employee-paid cost
+
+UC-FIN-01 applies to direct expenses and fuelings (B-BR-EMP-666..669,
+BUC-EMP-363). The approved, employee-paid company amount already is the
+obligation, so nothing creates it: `org_reimbursements` derives it and only
+payments and reversals are stored, append-only, in
+`org_reimbursement_entries`. Recording one moves no money and never changes
+the cost.
+
+- `/v1/orgs/{org_id}/reimbursements/list`, `/{expense_id}/read`,
+  `/{expense_id}/pay` and `/{expense_id}/reverse` need organization-wide
+  `fin.payment.record`; the two commands need fresh proof and the revision
+  the member saw. The beneficiary receives `SELF_APPROVAL`, whatever roles
+  they hold.
+- `/mine/list` needs `exp.expense.read` and returns only the member's own.
+- A cost that is voided after its payment becomes `OVERPAID` until the
+  payment is reversed.
+
 ### Single-level review of a direct expense
 
 BR-EXP-001, BR-APPR-001 and UC-APPR-01 apply to the signed

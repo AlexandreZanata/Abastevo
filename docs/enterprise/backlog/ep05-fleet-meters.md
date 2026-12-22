@@ -18,22 +18,6 @@ This epic delivers the organization's asset register (vehicles, machines, implem
 - **Risks and assumptions:** The backfill assumes assets created before this task are owned; the panel must let a manager correct that. The counterpart becomes a supplier reference only when the supplier registry exists.
 - **Done when:** The invariant test passes after random sequences of tenure changes.
 
-### EMP-FLEET-008 — Transfer between units with an effective date
-- **Meta:** module FLEET · phase F2 · cut - · priority P2 · type API · size S · state TODO
-- **Objective:** Let a manager move an asset to another unit or cost centre from a stated instant, so that the move is a recorded fact instead of an edit that silently re-attributes history.
-- **Rules and use cases:** BR-FLEET-016, BR-FLEET-017, UC-FLEET-04
-- **Depends on:** EMP-FLEET-005
-- **Read first:** [modules/fleet](../modules/fleet.md) §4 (allocation rules) and §5 (transfer use case); [04-business-rules](../business-rules.md) §5.
-- **Scope:** in: the transfer command with effective instant and reason, scheduled transfers and their listing, cancellation before the instant, `fleet.asset.transferred` · out: re-stamping any existing record (never done), approval of transfers, the panel screen SCR-FLEET-05 (no task in INDEX yet).
-- **Areas:** existing: `contracts/openapi/v1.yaml` · new (proposed): `backend/internal/modules/fleet/application/`, `contracts/testdata/enterprise/fleet/`
-- **Steps:** 1) Command that closes the current allocation at the effective instant and opens the next. 2) Scope check on the current unit and existence check on the destination. 3) Listing and cancellation of scheduled transfers. 4) Tests with past, present and future instants and with a trip in progress.
-- **Deliverable:** A transfer command in the contract with its event.
-- **Acceptance:** AC1 after a transfer with a past effective instant, records created before it keep their stored unit; AC2 a future transfer changes nothing until its instant and then applies without a job having to run, because allocation is read by period; AC3 a trip in progress at the effective instant keeps the unit it started with; AC4 the event carries identifiers only.
-- **Negative cases:** destination unit archived or of another organization; actor whose scope covers only the destination; an effective instant before the asset's first allocation; two concurrent transfers; cancelling a transfer already in effect.
-- **Validation:** V-SQL, V-ISO, V-AUTHZ, V-IDEM, V-API · migration: none beyond EMP-FLEET-005 · rollback: capability flag off
-- **Risks and assumptions:** A past effective instant can surprise finance; the screen and the audit event state plainly that earlier records do not move. FLEET-005 period guards allow only closing an open period once and never delete; a scheduled-transfer cancellation needs an additive guard change here.
-- **Done when:** The past-instant and trip-in-progress tests pass and the audit event names the reason.
-
 ### EMP-FLEET-009 — Supplier registry
 - **Meta:** module FLEET · phase F3 · cut - · priority P1 · type API · size S · state TODO
 - **Objective:** Give the organization its own list of stations, workshops, lessors and other suppliers, so that fuelings, expenses, tenure and maintenance point to one record instead of free text, without touching the public catalog.

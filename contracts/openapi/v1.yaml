@@ -17034,6 +17034,302 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reimbursements/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReimbursementList
+      summary: List what the company owes to employees
+      description: Requires organization-wide fin.payment.record. Each approved direct expense or fueling that an employee paid is one reimbursement of its company share. By default only those with a difference between due and paid. Set history to true to include the settled ones.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseReviewListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Reimbursements ordered by expense UUID with the open total and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseReimbursementPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reimbursements/mine/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnReimbursementList
+      summary: List my reimbursements
+      description: Only reimbursements of the current member. Set history to true to include the settled ones.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseReviewListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Own reimbursements ordered by expense UUID with the open total and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseReimbursementPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reimbursements/{expense_id}/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReimbursementRead
+      summary: Read one reimbursement and its recorded payments
+      description: Requires organization-wide fin.payment.record.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Current amounts and every recorded payment and reversal in order.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseReimbursementView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reimbursements/{expense_id}/pay:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReimbursementPay
+      summary: Record an external payment to an employee
+      description: Requires fresh proof. Records a payment that already happened elsewhere and moves no money. The amount is at most the remaining one and the day is between the reporting day and today. The beneficiary receives 409 SELF_APPROVAL. A stale revision returns 409 CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseReimbursementPayment'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002101
+              revision: 1
+              amount_centavos: '3250'
+              paid_on: '2026-11-20'
+              method: PIX
+      responses:
+        '200':
+          description: Recorded entry with the new revision, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseReimbursementEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reimbursements/{expense_id}/reverse:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReimbursementReverse
+      summary: Reverse a payment recorded by mistake
+      description: Requires fresh proof and a reason. Each payment is reversed at most once and both entries remain in the history.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseReimbursementReversal'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002102
+              revision: 2
+              entry_id: 7b0e2a54-0000-4000-8000-000000002101
+              reason: Paid to another person
+      responses:
+        '200':
+          description: Recorded entry with the new revision, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseReimbursementEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/expenses/review/list:
     post:
       tags:
@@ -22828,6 +23124,229 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnterpriseFleetAttachmentPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/create:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetTransferCreate
+      summary: Transfer an asset to another unit or cost centre
+      description: EMP-FLEET-008. Closes the current unit and cost-centre periods of an ACTIVE or INACTIVE asset at one instant
+        and opens the next ones. The body states the whole destination; a side that does not change keeps its open
+        period. effective_at omitted is the server instant; a past instant changes no stored record and a future one
+        is a scheduled transfer. The instant must be after the first allocation and after the last standing transfer.
+        An archived, unknown or foreign destination, or one equal to the current place, is VALIDATION_FAILED; a stale
+        expected_transfer_id or an asset in another state is CONFLICT. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current
+        fleet.asset.manage with fresh company proof over the unit the asset is in at the server instant; authority over
+        the destination is not asked. Commands take the organization root lock; exactly one audit event commits with
+        the effect, an identical retry returns the first result and any other reuse is OPERATION_ID_REUSED. Responses
+        are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.asset.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 201
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Canonical private asset selector. Foreign or missing records remain hidden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetTransferRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000009601
+              unit_id: 7b0e2a54-0000-4000-8000-000000000302
+              cost_centre_id: ''
+              reason: Synthetic move to the southern branch
+              expected_transfer_id: ''
+      responses:
+        '201':
+          description: Private committed acknowledgement.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetTransferAcknowledgement'
+              example:
+                asset_id: 7b0e2a54-0000-4000-8000-000000008202
+                transfer_id: 7b0e2a54-0000-4000-8000-000000009601
+                effective_at: '2026-12-22T11:00:00Z'
+                replayed: false
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/{transfer_id}/cancel:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetTransferCancel
+      summary: Withdraw a transfer that has not taken effect
+      description: EMP-FLEET-008. Withdraws the last standing transfer of the asset before its instant and restores the periods it
+        closed. A transfer in effect, already withdrawn or followed by another standing one is CONFLICT; a transfer of
+        another asset is NOT_FOUND. The withdrawn transfer stays in the list. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current
+        fleet.asset.manage with fresh company proof over the unit the asset is in at the server instant; authority over
+        the destination is not asked. Commands take the organization root lock; exactly one audit event commits with
+        the effect, an identical retry returns the first result and any other reuse is OPERATION_ID_REUSED. Responses
+        are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.asset.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Canonical private asset selector. Foreign or missing records remain hidden.
+      - name: transfer_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Transfer selector, valid only together with its asset.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetTransferCancelRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000009602
+              reason: Synthetic change of plans
+      responses:
+        '200':
+          description: Private committed acknowledgement.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetTransferAcknowledgement'
+              example:
+                asset_id: 7b0e2a54-0000-4000-8000-000000008202
+                transfer_id: 7b0e2a54-0000-4000-8000-000000009601
+                effective_at: '2026-12-22T11:00:00Z'
+                replayed: false
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/list:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetTransferList
+      summary: Read the transfers of an organization asset
+      description: EMP-FLEET-008. Newest-first page of every transfer of the asset, with its state (SCHEDULED, APPLIED or CANCELLED)
+        derived at evaluated_at. Opaque 15-minute cursor bound to the account, organization, membership, route, asset
+        and limit. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks
+        current fleet.asset.read and same-organization membership. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.asset.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: asset_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Canonical private asset selector. Foreign or missing records remain hidden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetAssetAllocationListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Private current authorized read.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetTransferPage'
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -30575,6 +31094,67 @@ paths:
             application/json:
               schema:
                 type: object
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/intelligence/settings/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseIntelligenceSettingsRead
+      summary: Read the finding limits in use and their accepted ranges
+      description: Requires org.settings.manage. Revision 0 means that the company never changed the default limits.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: org.settings.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Limits in use, their accepted ranges and the enabled finding types.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [settings, data_mode]
+                properties:
+                  settings:
+                    $ref: '#/components/schemas/EnterpriseFindingSettings'
+                  data_mode:
+                    type: string
+                    enum: [SYNTHETIC, PILOT]
         '400':
           $ref: '#/components/responses/EnterprisePrivateError'
         '401':
@@ -42712,6 +43292,176 @@ components:
         next_cursor: ''
         evaluated_at: '2026-11-15T12:30:00.5Z'
       description: Keyset page of attachments; next_cursor is empty on the last page.
+    EnterpriseFleetTransferRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        schema_version:
+          type: integer
+          enum:
+          - 1
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        unit_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        cost_centre_id:
+          type: string
+          maxLength: 36
+          description: The cost centre from the instant on; an empty text means none. Always stated, so that a cost
+            centre is never removed by a missing field.
+        effective_at:
+          type: string
+          format: date-time
+          description: A whole microsecond; omitted means the server instant.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+        expected_transfer_id:
+          type: string
+          maxLength: 36
+          description: The last standing transfer the person saw; an empty text when there was none.
+      required:
+      - schema_version
+      - operation_id
+      - unit_id
+      - cost_centre_id
+      - reason
+      - expected_transfer_id
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000009601
+        unit_id: 7b0e2a54-0000-4000-8000-000000000302
+        cost_centre_id: ''
+        reason: Synthetic move to the southern branch
+        expected_transfer_id: ''
+      description: The whole destination of the path asset (EMP-FLEET-008). No author, state or current place is
+        caller-chosen.
+    EnterpriseFleetTransferCancelRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        schema_version:
+          type: integer
+          enum:
+          - 1
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+      required:
+      - schema_version
+      - operation_id
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000009602
+        reason: Synthetic change of plans
+      description: Withdraws one scheduled transfer of the path asset.
+    EnterpriseFleetTransferAcknowledgement:
+      type: object
+      additionalProperties: false
+      properties:
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        transfer_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        effective_at:
+          type: string
+          format: date-time
+        replayed:
+          type: boolean
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+          - PILOT
+      required:
+      - asset_id
+      - transfer_id
+      - effective_at
+      - replayed
+      - data_mode
+      example:
+        asset_id: 7b0e2a54-0000-4000-8000-000000008202
+        transfer_id: 7b0e2a54-0000-4000-8000-000000009601
+        effective_at: '2026-12-22T11:00:00Z'
+        replayed: false
+        data_mode: SYNTHETIC
+      description: Original immutable committed result.
+    EnterpriseFleetTransfer:
+      type: object
+      additionalProperties: false
+      properties:
+        transfer_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        unit_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        cost_centre_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        effective_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+        state:
+          type: string
+          enum:
+          - SCHEDULED
+          - APPLIED
+          - CANCELLED
+          description: Derived at the page's evaluated_at; never stored.
+        recorded_at:
+          type: string
+          format: date-time
+        cancelled_at:
+          type: string
+          format: date-time
+        cancel_reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+      required:
+      - transfer_id
+      - unit_id
+      - effective_at
+      - reason
+      - state
+      - recorded_at
+      example:
+        transfer_id: 7b0e2a54-0000-4000-8000-000000009601
+        unit_id: 7b0e2a54-0000-4000-8000-000000000302
+        effective_at: '2026-12-22T11:00:00Z'
+        reason: Synthetic move to the southern branch
+        state: APPLIED
+        recorded_at: '2026-12-22T11:00:00.000123Z'
+      description: One transfer; cost_centre_id is absent when the asset has none from that instant.
+    EnterpriseFleetTransferPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseFleetTransfer'
+        next_cursor:
+          type: string
+        evaluated_at:
+          type: string
+          format: date-time
+      required:
+      - items
+      - next_cursor
+      - evaluated_at
+      example:
+        items: []
+        next_cursor: ''
+        evaluated_at: '2026-12-22T12:30:00.5Z'
+      description: Page of transfers, newest first; next_cursor is empty on the last page.
     EnterpriseFleetAssetPage:
       type: object
       additionalProperties: false
@@ -46856,7 +47606,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 49
+          maxItems: 55
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -46867,8 +47617,11 @@ components:
             - subs.plan.manage
             - find.finding.resolve
             - org.group.manage
+            - org.lifecycle.manage
+            - org.ownership.transfer
             - fleet.asset.manage
             - fleet.asset.assign
+            - fleet.reservation.manage
             - meter.reading.correct
             - auth.role.assign
             - idn.membership.manage
@@ -46888,6 +47641,8 @@ components:
             - gps.geofence.manage
             - route.plan.manage
             - org.structure.manage
+            - org.legal_entity.manage
+            - org.settings.manage
             - trip.mission.manage
             - trip.trip.review
             - fuel.fueling.review
@@ -46910,6 +47665,7 @@ components:
             - rpt.export.run
             - import.batch.run
             - fin.period.reopen
+            - fin.payment.record
         invitation_grants:
           type: array
           uniqueItems: true
@@ -55590,6 +56346,200 @@ components:
           pattern: '^(0|-?[1-9][0-9]*)$'
         over_committed:
           type: boolean
+    EnterpriseReimbursementItem:
+      type: object
+      additionalProperties: false
+      required: [expense_id, source, category, asset_id, reporting_day, employee_id, employee_name, state, revision, due_centavos, paid_centavos, remaining_centavos]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        source:
+          type: string
+          enum: [DIRECT, FUELING]
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reporting_day:
+          type: string
+          format: date
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_name:
+          type: string
+          maxLength: 200
+        state:
+          type: string
+          enum: [OPEN, PARTIALLY_SETTLED, SETTLED, OVERPAID]
+          description: OVERPAID means that the expense was voided after its payment and the amount waits for its return.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+        due_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        remaining_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+    EnterpriseReimbursementPage:
+      type: object
+      additionalProperties: false
+      required: [items, open_records, open_centavos, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseReimbursementItem'
+        open_records:
+          type: integer
+          format: int64
+          minimum: 0
+        open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Exact total still owed over the whole list, not only this page.
+        next_cursor:
+          type: string
+          maxLength: 2048
+        data_mode:
+          type: string
+          enum: [SYNTHETIC, PILOT]
+    EnterpriseReimbursementView:
+      type: object
+      additionalProperties: false
+      required: [expense_id, source, category, asset_id, reporting_day, employee_id, employee_name, state, revision, due_centavos, paid_centavos, remaining_centavos, entries]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        source:
+          type: string
+          enum: [DIRECT, FUELING]
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reporting_day:
+          type: string
+          format: date
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_name:
+          type: string
+          maxLength: 200
+        state:
+          type: string
+          enum: [OPEN, PARTIALLY_SETTLED, SETTLED, OVERPAID]
+          description: OVERPAID means that the expense was voided after its payment and the amount waits for its return.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+        due_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        remaining_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        entries:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [entry_id, kind, amount_centavos, paid_on, method, note, recorded_at]
+            properties:
+              entry_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              kind:
+                type: string
+                enum: [PAYMENT, REVERSAL]
+              amount_centavos:
+                type: string
+                pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+              paid_on:
+                type: string
+                format: date
+              method:
+                type: string
+                enum: [PIX, TRANSFER, CASH, PAYROLL, OTHER]
+              note:
+                type: string
+                maxLength: 280
+              reversed_entry_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              recorded_at:
+                type: string
+                format: date-time
+    EnterpriseReimbursementPayment:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, amount_centavos, paid_on, method]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the reimbursement that the member saw.
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        paid_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, CASH, PAYROLL, OTHER]
+        note:
+          type: string
+          maxLength: 280
+    EnterpriseReimbursementReversal:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, entry_id, reason]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the reimbursement that the member saw.
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+    EnterpriseReimbursementEntryResult:
+      type: object
+      additionalProperties: false
+      required: [entry_id, revision, replayed]
+      properties:
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 2
+        replayed:
+          type: boolean
     EnterpriseExpenseReviewListRequest:
       type: object
       additionalProperties: false
@@ -59233,6 +60183,42 @@ components:
         author_membership_id: {type: string}
         severity: {type: string}
         benchmark_synthetic_count: {type: integer}
+    EnterpriseFindingLimit:
+      type: object
+      additionalProperties: false
+      required: [min, max]
+      properties:
+        min: {type: integer}
+        max: {type: integer}
+    EnterpriseFindingSettings:
+      type: object
+      additionalProperties: false
+      required: [revision, reference_source, enabled_types, limits, duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents]
+      properties:
+        revision: {type: integer, format: int64, minimum: 0}
+        reference_source: {type: string, enum: [OFFICIAL, COMMUNITY, ANNOUNCED, NEGOTIATED]}
+        enabled_types: {type: array, uniqueItems: true, maxItems: 6, items: {type: string, enum: [FT-001, FT-002, FT-003, FT-004, FT-005, FT-006]}}
+        duplicate_window_minutes: {type: integer, minimum: 5, maximum: 1440}
+        max_speed_kmh: {type: integer, minimum: 80, maximum: 200}
+        tank_tolerance_percent: {type: integer, minimum: 0, maximum: 20}
+        outlier_threshold_percent: {type: integer, minimum: 10, maximum: 50}
+        doc_quantity_tolerance_percent: {type: integer, minimum: 0, maximum: 5}
+        doc_date_tolerance_days: {type: integer, minimum: 0, maximum: 7}
+        price_threshold_percent: {type: integer, minimum: 1, maximum: 30}
+        price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
+        limits:
+          type: object
+          additionalProperties: false
+          required: [duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents]
+          properties:
+            duplicate_window_minutes: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            max_speed_kmh: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            tank_tolerance_percent: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            outlier_threshold_percent: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            doc_quantity_tolerance_percent: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            doc_date_tolerance_days: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            price_threshold_percent: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            price_min_diff_cents: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
     EnterpriseF6FindingSettingsSaveRequest:
       type: object
       additionalProperties: false
@@ -59240,17 +60226,17 @@ components:
       properties:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        revision: {type: integer, minimum: 1}
-        duplicate_window_minutes: {type: integer}
-        max_speed_kmh: {type: integer}
-        tank_tolerance_percent: {type: integer}
-        outlier_threshold_percent: {type: integer}
-        doc_quantity_tolerance_percent: {type: integer}
-        doc_date_tolerance_days: {type: integer}
-        price_threshold_percent: {type: integer}
-        price_min_diff_cents: {type: integer}
-        reference_source: {type: string}
-        enabled_types: {type: array, items: {type: string}}
+        revision: {type: integer, minimum: 1, description: 'Revision that was read. A stale one returns 409 CONFLICT. Absent saves over any revision.'}
+        duplicate_window_minutes: {type: integer, minimum: 5, maximum: 1440}
+        max_speed_kmh: {type: integer, minimum: 80, maximum: 200}
+        tank_tolerance_percent: {type: integer, minimum: 0, maximum: 20}
+        outlier_threshold_percent: {type: integer, minimum: 10, maximum: 50}
+        doc_quantity_tolerance_percent: {type: integer, minimum: 0, maximum: 5}
+        doc_date_tolerance_days: {type: integer, minimum: 0, maximum: 7}
+        price_threshold_percent: {type: integer, minimum: 1, maximum: 30}
+        price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
+        reference_source: {type: string, enum: [OFFICIAL, COMMUNITY, ANNOUNCED, NEGOTIATED]}
+        enabled_types: {type: array, uniqueItems: true, maxItems: 6, items: {type: string, enum: [FT-001, FT-002, FT-003, FT-004, FT-005, FT-006]}}
     EnterpriseF6AuditEventsListRequest:
       type: object
       additionalProperties: false

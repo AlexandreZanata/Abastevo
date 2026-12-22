@@ -867,6 +867,7 @@ sql:
       - db/migrations/000249_organization_trip_reservation_links.sql
       - db/migrations/000251_organization_meter_segments.sql
       - db/migrations/000252_organization_meter_current_values.sql
+      - db/migrations/000339_organization_asset_transfers.sql
     gen:
       go:
         package: fleet
@@ -956,6 +957,7 @@ sql:
       - db/migrations/000172_organization_onboarding.sql
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
+      - db/migrations/000176_employee_profiles.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
@@ -968,6 +970,9 @@ sql:
       - db/migrations/000244_organization_expenses.sql
       - db/migrations/000257_organization_expense_document_links.sql
       - db/migrations/000310_organization_expense_reviews.sql
+      - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000315_organization_fueling_author.sql
+      - db/migrations/000338_organization_reimbursements.sql
     gen:
       go:
         package: expense
@@ -1017,6 +1022,7 @@ sql:
       - db/migrations/000165_org_audit_events.sql
       - db/migrations/000169_organization_roots.sql
       - db/migrations/000170_membership_periods.sql
+      - db/migrations/000171_role_assignments.sql
       - db/migrations/000172_organization_onboarding.sql
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
@@ -1031,6 +1037,7 @@ sql:
       - db/migrations/000205_org_documents.sql
       - db/migrations/000206_organization_asset_allocation_history.sql
       - db/migrations/000215_organization_fuelings.sql
+      - db/migrations/000216_organization_meter_reading_states.sql
       - db/migrations/000226_organization_trip_reviews.sql
       - db/migrations/000227_organization_trip_missions.sql
       - db/migrations/000244_organization_expenses.sql
@@ -1040,6 +1047,9 @@ sql:
       - db/migrations/000310_organization_expense_reviews.sql
       - db/migrations/000311_organization_budget_lines.sql
       - db/migrations/000315_organization_fueling_author.sql
+      - db/migrations/000317_organization_fueling_capacity.sql
+      - db/migrations/000333_organization_fueling_duplicate_decisions.sql
+      - db/migrations/000337_organization_finding_detection.sql
     gen:
       go:
         package: intelligence

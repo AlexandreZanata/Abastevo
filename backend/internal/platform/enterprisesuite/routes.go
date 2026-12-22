@@ -193,6 +193,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, trippg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, fuelpg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, expensepg.ReviewAuditDefinitions()...)
+	definitions = append(definitions, expensepg.ReimbursementAuditDefinitions()...)
 	definitions = append(definitions, budgetpg.LineAudit)
 	definitions = append(definitions, supportpg.Definitions()...)
 	definitions = append(definitions, trippg.ClosureAuditDefinitions()...)
@@ -257,6 +258,7 @@ func Register(router chi.Router, o Options) error {
 		{Class: "budget.line", Permissions: []string{"budg.budget.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic budget line creation inherits the identity v1 write allowance on all three axes."},
 		{Class: "expense.review", Permissions: []string{"exp.expense.review", "exp.expense.record"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Direct expense decisions and corrections inherit the synthetic identity v1 write allowance."},
 		{Class: "fueling.review", Permissions: []string{"fuel.fueling.review", "fuel.fueling.amend"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Fueling review decisions inherit the existing synthetic identity v1 write allowance."},
+		{Class: "fin.payment", Permissions: []string{"fin.payment.record"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Recorded reimbursements and their reversals inherit the identity v1 write allowance on all three axes."},
 		{Class: "fin.period", Permissions: []string{"fin.period.close", "fin.period.reopen"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic period lock, reopen and re-lock commands inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
 		{Class: "rpt.export", Permissions: []string{"rpt.export.run"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic export requests inherit identity v1 write 200/hour on every organization/account/web axis besides the three-open-job limit; production measurement and cleanup remain required."},
 		{Class: "org.lifecycle", Permissions: []string{"org.lifecycle.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Reviewed owner-only lifecycle commands use the existing synthetic identity write allowance."},
@@ -378,6 +380,10 @@ func Register(router chi.Router, o Options) error {
 	}
 	// EMP-FLEET-011 implement attachments under fresh fleet.asset.manage.
 	if err := fleetweb.RegisterAssetAttachments(router, fleetapp.AttachmentService{Enabled: true, Repository: assets, NewID: jobs.NewUUIDv4}, cookies, gateway, assetAuthorization); err != nil {
+		return err
+	}
+	// EMP-FLEET-008 transfers between units and cost centres.
+	if err := fleetweb.RegisterAssetTransfers(router, fleetapp.TransferService{Enabled: true, Repository: assets}, cookies, gateway, assetAuthorization); err != nil {
 		return err
 	}
 	// EMP-FLEET-007 reservations, blocks and the availability read.
@@ -682,6 +688,11 @@ func Register(router chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
+	// B-BR-EMP-666..669: payments of approved employee-paid expenses.
+	reimbursed := expensepg.ReimbursementStore{Pool: o.Pool, Audit: auditStore, Notices: noticeStore, Authority: orgpg.ReimbursementAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
+	if err := expenseweb.RegisterReimbursements(router, reimbursed, cookies, gateway, budgetAuthorization); err != nil {
+		return err
+	}
 	lifecycle := orgpg.LifecycleStore{Pool: o.Pool, Roots: roots, Memberships: memberStore, Roles: roles, Capabilities: flags, Audit: auditStore, Notices: noticeStore}
 	lifecycleAuth := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: orgweb.LifecycleRecords{}, Now: time.Now}
 	if err := orgweb.RegisterLifecycle(router, lifecycle, cookies, gateway, lifecycleAuth, roots); err != nil {
@@ -718,7 +729,7 @@ func Register(router chi.Router, o Options) error {
 // registerNotices mounts the four own-inbox routes (EMP-NOTIF-001). Their
 // writes use a dedicated route-class admission, not a catalog permission.
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
-	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind())
+	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind())
 	if o.BillingEnabled {
 		definitions = append(definitions, datapg.WatchNoticeKind())
 	}

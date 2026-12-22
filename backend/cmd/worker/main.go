@@ -1131,6 +1131,13 @@ func run() error {
 	for _, handler := range fleetHandlers {
 		handlers[handler.Kind()] = handler
 	}
+	findingHandlers, err := findingWorkerHandlers(cfg.EnterpriseEnabled, raw)
+	if err != nil {
+		return err
+	}
+	for _, handler := range findingHandlers {
+		handlers[handler.Kind()] = handler
+	}
 	dataHandlers, err := enterprisesuite.DataHandlers(enterprisesuite.Options{
 		Enabled: cfg.EnterpriseEnabled, BillingEnabled: cfg.EnterpriseBillingEnabled, Pool: raw,
 	})
@@ -1265,6 +1272,7 @@ func run() error {
 		},
 		evidenceSweepSchedule(),
 		trackingRetentionSchedule(cfg.EnterpriseEnabled),
+		findingDetectionSchedule(cfg.EnterpriseEnabled),
 		{Name: "account-erasure-every-minute", Kind: "account-erasure-reconcile", Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},
 		{Name: "account-provider-revoke-every-minute", Kind: accountjobs.GrantRevocationKind, Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},
 		{
@@ -1297,6 +1305,7 @@ func run() error {
 		}
 		dispatchErr <- nil
 	}()
+	rateWindows := identityadapters.NewLimiter(raw, identitydomain.QuotaPolicy{})
 	photoStore := drivers.Store{Pool: raw, Photos: driverphotos.Storage{Config: cfg.R2}}
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
@@ -1319,6 +1328,9 @@ func run() error {
 		}
 		if _, err := scheduler.PurgeFinished(ctx); err != nil {
 			logger.Warn(ctx, "jobs.retention-unavailable", "finished schedule cleanup will retry")
+		}
+		if _, err := rateWindows.Cleanup(ctx); err != nil {
+			logger.Warn(ctx, "identity.rate-windows-unavailable", "expired rate window cleanup will retry")
 		}
 		select {
 		case <-ctx.Done():

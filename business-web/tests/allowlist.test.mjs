@@ -44,7 +44,7 @@ const ACCEPTED = [
 const MAINTENANCE = ['plans/save','work-orders/review/list','work-orders/review/decide'].map(path=>'/v1/orgs/'+org+'/maintenance/'+path);
 // Near misses: unused server routes, other planes, suffixes, queries and traversal.
 const REFUSED = [
-  `/v1/orgs/${org}/intelligence/kpis/overviews`, `/v1/orgs/${org}/intelligence/findings/review/list`, `/v1/orgs/${org}/intelligence/settings/save`,
+  `/v1/orgs/${org}/intelligence/kpis/overviews`, `/v1/orgs/${org}/intelligence/findings/review/list`, `/v1/orgs/${org}/intelligence/settings/delete`,
   `/v1/orgs/${org}/audit/events/list?limit=500`, `/v1/orgs/${org}/audit/events/export`, `/v1/orgs/${org}/maintenance/plans/save/`,
   `/v1/orgs/${org}/maintenance/work-orders/review/decides`, `/v1/orgs/${org}/maintenance/work-orders/review/list?all`, `/v1/orgs/${org}/maintenance/requests/mine`, `/v1/orgs/${org}/stock/movements/list/`, `/v1/orgs/${org}/stock/movements/lists`,
   `/v1/orgs/${org}/stock/tanks/list/`, `/v1/orgs/${org}/consolidation/grants/save`,

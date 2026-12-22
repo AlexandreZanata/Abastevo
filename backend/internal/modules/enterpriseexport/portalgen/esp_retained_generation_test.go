@@ -185,8 +185,9 @@ func containsString(values []string, want string) bool {
 	return false
 }
 
+// Serial on purpose: its readers have a deadline, and beside the parallel tests
+// of this package a loaded machine misses it without any broken transition.
 func TestRetainedHTTPReadersSurviveTransitions(t *testing.T) {
-	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidateWithJS(t, "Readers A", "globalThis.__readersA=1;\n")
 	second := releaseCandidateWithJS(t, "Readers B", "globalThis.__readersB=2;\n")

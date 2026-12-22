@@ -82,6 +82,7 @@ duplicate_of
 duplicate_window_minutes
 duration_seconds
 dwell_seconds
+effective_at
 employee_id
 employee_ids
 employee_revision
@@ -90,12 +91,14 @@ enabled_types
 end_reading
 ends_at
 engine_id
+entry_id
 entry_zone
 establishment
 establishment_id
 eval_day
 existing_id
 expected_consumption
+expected_transfer_id
 expires_at
 expiry_day
 family_id
@@ -173,6 +176,7 @@ owner_id
 owner_kind
 paid_centavos
 paid_cents
+paid_on
 parameters
 part_amount_centavos
 part_code

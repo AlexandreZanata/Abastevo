@@ -169,3 +169,41 @@ func TestContextHintsFollowManagementOperationsAndAgreementRoutes(t *testing.T) 
 		}
 	}
 }
+
+// B-BR-EMP-655: the panel offers a screen only from a hint, so every command it
+// can send has one. Commands follow the proof freshness; the settings and legal
+// entity routes also serve reads, so their hints stay without it.
+func TestContextHintsOfferEveryPanelCommand(t *testing.T) {
+	s := assignmentScope(t, "7b0e2a54-0000-4000-8000-000000000303")
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	member := "7b0e2a54-0000-4000-8000-000000000603"
+	role := func(kind d.Role) []d.Assignment {
+		a, e := d.RehydrateAssignment(s, d.AssignmentSnapshot{OrgID: s.OrgID(), ID: "7b0e2a54-0000-4000-8000-000000000703", MembershipID: member, AssignedBy: member, Role: kind, Scope: d.OrgScope, TargetID: s.OrgID().String(), ValidFrom: now.Add(-time.Hour), Revision: 1, Reason: "synthetic context"})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return []d.Assignment{a}
+	}
+	commands := []d.Permission{"fleet.reservation.manage", "org.lifecycle.manage", "org.ownership.transfer"}
+	reads := []d.Permission{"org.legal_entity.manage", "org.settings.manage"}
+	for _, c := range []struct {
+		role  d.Role
+		fresh bool
+		want  []d.Permission
+	}{
+		{d.Owner, true, append(slices.Clone(commands), reads...)},
+		{d.Owner, false, reads},
+		{d.FleetManager, true, commands[:1]},
+		{d.Auditor, true, nil},
+	} {
+		got, _, e := d.ContextHints(s, member, role(c.role), now, c.fresh)
+		if e != nil {
+			t.Fatal(e)
+		}
+		for _, p := range append(slices.Clone(commands), reads...) {
+			if slices.Contains(got, p) != slices.Contains(c.want, p) {
+				t.Errorf("%s fresh=%v: hint %s = %v", c.role, c.fresh, p, slices.Contains(got, p))
+			}
+		}
+	}
+}

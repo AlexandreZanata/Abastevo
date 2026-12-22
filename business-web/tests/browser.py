@@ -437,13 +437,17 @@ def inbox_checks(page, context, origin, headers, org, member, other_member):
         page.locator("#notices-preferences").click()
         choices = page.locator("#notices-options")
         expect(choices).to_contain_text("Obrigatório")
-        expect(choices.locator("button")).to_have_count(1)
-        choices.locator("button").click()
-        expect(choices).to_contain_text("Silenciado")
+        # The optional kinds can be muted; the closure notice cannot.
+        expect(choices).to_contain_text("Achados para conferir")
+        expect(choices).to_contain_text("Reembolsos de despesas que você pagou")
+        expect(choices.locator("button")).to_have_count(3)
+        market = choices.locator("li").filter(has_text="Variações de preços da ANP")
+        market.locator("button").click()
+        expect(market).to_contain_text("Silenciado")
         page.locator("#notices-preferences").click()
-        expect(choices).to_contain_text("Voltar a receber")
-        choices.locator("button").click()
-        expect(choices.locator("button")).to_have_text("Silenciar")
+        expect(market).to_contain_text("Voltar a receber")
+        market.locator("button").click()
+        expect(market.locator("button")).to_have_text("Silenciar")
         for suffix in ("/notifications/self/list", "/notification-preferences/self/read"):
             denied = context.request.post(root + "/memberships/" + other_member + suffix, headers=headers, data={})
             assert denied.status == 404 and not ({"notices", "preferences"} & denied.json().keys())
@@ -1212,6 +1216,214 @@ def structure_checks(page, dsn, org):
     print("PASS: unit, team, member links and cost centre created, changed, archived and restored from the panel, with refusals explained")
 
 
+def people_checks(page, context, origin, headers, org, person):
+    """EMP-IDN: correct a record and join two records of one person, on the actual API."""
+    status = page.locator("#people-status")
+    page.locator("#people-load").click()
+    page.locator("#people-list li", has_text=person).get_by_role("button").click()
+    expect(page.locator("#people-heading")).to_be_focused()
+    page.locator("#people-job").fill("Motorista noturno")
+    kept = capture_panel_response(page, "/change", lambda: page.locator("#people-save").click())["employee_id"]
+    expect(status).to_contain_text("Cadastro salvo.")
+    repeated = person + " repetida"
+    created = context.request.post(origin + "/v1/orgs/" + org + "/employees/create", headers=headers, data={
+        "schema_version": 1, "operation_id": str(uuid.uuid4()), "display_name": repeated, "registration_number": "", "work_email": "repetida@example.test",
+        "work_phone": "", "job_title": "", "home_unit_id": ""})
+    assert created.status == 201, created.text()
+    page.locator("#people-email").fill("repetida@example.test")
+    page.locator("#people-save").click()
+    expect(status).to_contain_text("Convites pendentes foram cancelados")
+    page.locator("#people-load").click()
+    page.locator("#people-list li", has_text=repeated).get_by_role("button").click()
+    # The same name and address as another record is asked about before it is saved.
+    page.locator("#people-name").fill(person)
+    page.locator("#people-save").click()
+    expect(status).to_contain_text("Já existe um cadastro parecido.")
+    page.locator("#people-different").check()
+    page.locator("#people-save").click()
+    expect(page.locator("#people-other option").first).to_contain_text("Parecido: " + person)
+    page.locator("#people-compare").click()
+    expect(page.locator("#people-effect")).to_be_focused()
+    page.locator("#people-join-reason").fill("Mesma pessoa, teste sintético")
+    outcome = capture_panel_response(page, "/merge/confirm", lambda: page.locator("#people-join-save").click())
+    expect(status).to_have_text("Cadastros unificados. O histórico dos dois foi mantido.")
+    assert (outcome["source_id"], outcome["survivor_id"]) == (created.json()["employee_id"], kept)
+    page.locator("#people-filter").select_option("TERMINATED")
+    page.locator("#people-list").get_by_role("button").first.click()
+    expect(page.locator("#people-facts")).to_contain_text("Unificado em outro cadastro")
+    expect(page.locator("#people-edit")).to_be_hidden()
+    print("PASS: employee record corrected, repeated record compared and joined, closed record kept read-only")
+
+
+def vehicle_checks(page, dsn, org, vehicle):
+    """EMP-FLT: stop, return, reserve and block one vehicle on the actual API."""
+    status = page.locator("#vehicles-status")
+    page.locator("#vehicles-load").click()
+    page.locator("#vehicles-list li", has_text=vehicle).get_by_role("button").click()
+    expect(page.locator("#vehicles-heading")).to_be_focused()
+    page.locator("#vehicles-book summary").click()
+    page.locator("#vehicles-from").fill("2098-01-10T08:00")
+    page.locator("#vehicles-to").fill("2098-01-10T18:00")
+    page.locator("#vehicles-purpose").fill("Viagem sintética")
+    page.locator("#vehicles-sure").check()
+    capture_panel_response(page, "/reservations/request", lambda: page.locator("#vehicles-book-save").click(), 201)
+    expect(page.locator("#vehicles-bookings")).to_contain_text("Viagem sintética")
+    page.locator("#vehicles-bookings").get_by_role("button", name="Cancelar reserva").click()
+    expect(page.locator("#vehicles-bookings")).to_contain_text("Cancelada")
+    page.locator("#vehicles-hold summary").click()
+    page.locator("#vehicles-hold-note").fill("Vistoria sintética")
+    capture_panel_response(page, "/blocks/create", lambda: page.locator("#vehicles-hold-save").click(), 201)
+    expect(page.locator("#vehicles-holds")).to_contain_text("Vistoria sintética")
+    page.locator("#vehicles-free-reason").fill("Vistoria concluída")
+    page.locator("#vehicles-holds").get_by_role("button").click()
+    expect(page.locator("#vehicles-holds")).to_contain_text("Encerrado")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT count(*) FROM org_assets WHERE org_id=%s AND state='ACTIVE'", (org,)).fetchone()[0] >= 1
+    expect(status).not_to_have_text("")
+    print("PASS: vehicle reserved, cancelled, blocked and released from the panel")
+
+
+def implement_checks(page, dsn, org, vehicle):
+    """B-BR-EMP-672..674: a machine counted in hours, and an implement attached to a vehicle and taken off again."""
+    def register(kind, name, number):
+        page.locator("#fleet-new").click()
+        page.locator("#fleet-type").select_option(kind)
+        page.locator("#fleet-name").fill(name)
+        page.locator("#fleet-unit").select_option(index=1)
+        page.locator("#fleet-category").fill("Agrícola")
+        page.locator("#fleet-number").fill(number)
+
+    page.locator("#fleet-load").click()
+    register("IMPLEMENT", "Arado sintético", "SYN-IMP")
+    expect(page.locator("#fleet-product")).to_be_hidden()
+    expect(page.locator("#fleet-basis")).to_be_hidden()
+    capture_panel_response(page, "/fleet/assets/create", lambda: page.locator("#fleet-save").click(), 201)
+    expect(page.locator("#fleet-heading")).to_have_text("Arado sintético")
+    expect(page.locator("#fleet-meter-form")).to_be_hidden()
+    page.locator("#fleet-activate").click()
+    expect(page.locator("#fleet-status")).to_have_text("Cadastro ativado.")
+    register("MACHINE", "Trator sintético", "SYN-TRA")
+    expect(page.locator("#fleet-basis")).to_have_value("HOURS")
+    page.locator("#fleet-product").select_option("DIESEL_S10")
+    page.locator("#fleet-capacity").fill("90")
+    page.locator("#fleet-save").click()
+    expect(page.locator("#fleet-meter-label")).to_have_text("Horímetro atual em horas")
+    page.locator("#fleet-meter").fill("1250:30")
+    page.locator("#fleet-meter-form button").click()
+    expect(page.locator("#fleet-status")).to_have_text("Leitura inicial registrada.")
+    page.locator("#fleet-activate").click()
+    expect(page.locator("#fleet-status")).to_have_text("Cadastro ativado.")
+
+    page.locator("#vehicles-load").click()
+    page.locator("#vehicles-list li", has_text=vehicle).get_by_role("button").click()
+    expect(page.locator("#vehicles-links")).to_contain_text("Nenhum implemento engatado.")
+    page.locator("#vehicles-acquisition summary").click()
+    page.locator("#vehicles-acquired-at").fill("2026-01-10T08:00")
+    capture_panel_response(page, "/acquisition/record", lambda: page.locator("#vehicles-acquisition-save").click())
+    expect(page.locator("#vehicles-facts")).to_contain_text("Adquirido em 10/01/2026")
+    page.locator("#vehicles-join summary").click()
+    page.locator("#vehicles-pairs").click()
+    page.locator("#vehicles-pair").select_option(label="Arado sintético · SYN-IMP")
+    capture_panel_response(page, "/attachments/attach", lambda: page.locator("#vehicles-join-save").click(), 201)
+    expect(page.locator("#vehicles-links")).to_contain_text("Arado sintético · Em vigor")
+    page.locator("#vehicles-belonging-load").click()
+    expect(page.locator("#vehicles-belongings")).to_contain_text("Unidade: Unidade de teste")
+    if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        page.locator("#vehicles-detail").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "implements.png"))
+    page.locator("#vehicles-list li", has_text="Trator sintético").get_by_role("button").click()
+    page.locator("#vehicles-join summary").click()
+    page.locator("#vehicles-pairs").click()
+    page.locator("#vehicles-pair").select_option(label="Arado sintético · SYN-IMP")
+    with page.expect_response(lambda r: r.url.endswith("/attachments/attach")) as refused:
+        page.locator("#vehicles-join-save").click()
+    assert refused.value.status == 409, refused.value.status
+    page.locator("#vehicles-load").click()
+    page.locator("#vehicles-list li", has_text=vehicle).get_by_role("button").click()
+    page.locator("#vehicles-detach-reason").fill("Fim do plantio")
+    page.locator("#vehicles-links").get_by_role("button", name="Desengatar").click()
+    expect(page.locator("#vehicles-links")).to_contain_text("Arado sintético · Encerrado")
+    expect(page.locator("#vehicles-links")).to_contain_text("Fim do plantio")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT r.value FROM org_meter_readings r JOIN org_meters m ON m.org_id=r.org_id AND m.id=r.meter_id WHERE m.org_id=%s AND m.kind='HOUR_METER'", (org,)).fetchall() == [(4501800,)]
+    print("PASS: machine registered in hours, implement attached once, refused twice and taken off")
+    transfer_checks(page, dsn, org)
+
+
+def transfer_checks(page, dsn, org):
+    """B-BR-EMP-675..678: the implement changes branch now, a second change is scheduled and undone."""
+    page.locator("#vehicles-list li", has_text="Arado sintético").get_by_role("button").click()
+    expect(page.locator("#vehicles-heading")).to_have_text("Arado sintético")
+    expect(page.locator("#vehicles-move")).to_be_hidden()
+    page.locator("#vehicles-belonging-load").click()
+    page.locator("#vehicles-move summary").click()
+    home = page.locator("#vehicles-move-unit option:checked").inner_text()
+    away = page.locator("#vehicles-move-unit option:not(:checked)").first.inner_text()
+    expect(page.locator("#vehicles-belongings")).to_contain_text(f"Unidade: {home}")
+    page.locator("#vehicles-move-unit").select_option(label=away)
+    page.locator("#vehicles-move-reason").fill("Safra no sul")
+    capture_panel_response(page, "/transfers/create", lambda: page.locator("#vehicles-move-save").click(), 201)
+    expect(page.locator("#vehicles-belongings")).to_contain_text(f"Unidade: {away}")
+    expect(page.locator("#vehicles-moves")).to_contain_text(f"Transferência para {away} · sem centro de custo · Feita")
+    page.locator("#vehicles-move summary").click()
+    page.locator("#vehicles-move-unit").select_option(label=home)
+    page.locator("#vehicles-move-at").fill("2099-01-10T08:00")
+    page.locator("#vehicles-move-reason").fill("Volta para a matriz")
+    capture_panel_response(page, "/transfers/create", lambda: page.locator("#vehicles-move-save").click(), 201)
+    expect(page.locator("#vehicles-moves")).to_contain_text(f"{home} · sem centro de custo · Agendada")
+    expect(page.locator("#vehicles-belongings")).to_contain_text("A partir de 10/01/2099")
+    if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        page.locator("#vehicles-belonging").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "transfers.png"))
+    page.locator("#vehicles-moves").get_by_role("button").click()
+    expect(page.locator("#vehicles-moves")).to_contain_text("Desfeita antes do início")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT u.name FROM org_asset_unit_periods p JOIN org_units u ON(u.org_id,u.id)=(p.org_id,p.unit_id) JOIN org_assets a ON(a.org_id,a.id)=(p.org_id,p.asset_id) WHERE p.org_id=%s AND a.fleet_number='SYN-IMP' ORDER BY p.valid_from", (org,)).fetchall() == [(home,), (away,)]
+    print("PASS: vehicle moved to another branch, next move scheduled and undone")
+
+
+def company_checks(page, dsn, org):
+    """UC-ORG-02/08/09 and EMP-GPS: documents, trip location rule, transfer, archive and reopen, on the actual API."""
+    name = page.locator("#selected-company").inner_text()
+    page.locator("#legal-load").click()
+    page.locator("#legal-new summary").click()
+    page.locator("#legal-name").fill("Empresa sintética Ltda")
+    page.locator("#legal-number").fill("11.222.333/0001-82")
+    page.locator("#legal-create-save").click()
+    expect(page.locator("#legal-status")).to_contain_text("os dígitos não são válidos")
+    page.locator("#legal-number").fill("11.222.333/0001-81")
+    page.locator("#legal-new-role").select_option("HEAD_OFFICE")
+    capture_panel_response(page, "/legal-entities/create", lambda: page.locator("#legal-create-save").click(), 201)
+    expect(page.locator("#legal-heading")).to_have_text("Empresa sintética Ltda")
+    expect(page.locator("#legal-places")).to_contain_text("11.222.333/0001-81 · Matriz")
+    page.locator("#legal-places").get_by_role("button").click()
+    page.locator("#legal-edit-trade").fill("Sede sintética")
+    capture_panel_response(page, "/change", lambda: page.locator("#legal-edit-save").click())
+    expect(page.locator("#legal-places")).to_contain_text("Sede sintética")
+    page.locator("#gps-load").click()
+    expect(page.locator("#gps-facts")).to_contain_text("Desligada")
+    page.locator("#gps-policy").select_option("OPTIONAL")
+    page.locator("#gps-notice").fill("aviso-sintetico-1")
+    page.locator("#gps-notice-from").fill("2026-01-05T08:00")
+    capture_panel_response(page, "/tracking/policy/change", lambda: page.locator("#gps-save").click())
+    expect(page.locator("#gps-facts")).to_contain_text("Aviso aviso-sintetico-1")
+    page.locator("#ownership-load").click()
+    expect(page.locator("#ownership-facts")).to_have_text("Ativa")
+    page.locator("#ownership-offer summary").click()
+    page.locator("#ownership-people").click()
+    expect(page.locator("#ownership-person option").first).to_be_attached()
+    page.locator("#ownership-propose-save").click()
+    expect(page.locator("#ownership-pending")).to_contain_text("Aguardando resposta · De você para")
+    page.locator("#ownership-refuse").click()
+    expect(page.locator("#ownership-pending")).to_contain_text("Cancelada")
+    page.locator("#ownership-end summary").click()
+    page.locator("#ownership-confirmation").fill(name + " x")
+    page.locator("#ownership-close-save").click()
+    expect(page.locator("#ownership-status")).to_contain_text("exatamente como aparece")
+    print("PASS: declared company and branch, trip location rule with its notice, ownership proposed and cancelled, closure refused without the exact name")
+
+
 def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver):
     """Use ordinary sessions for a requester and a different, admitted reviewer."""
     def field(key, current=page):
@@ -1302,6 +1514,115 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
             WHERE org_id=%s AND asset_id=%s AND work_order_id=%s AND origin_kind='WORK_ORDER'""",
                           (org, asset, work_order)).fetchall() == [(48000, "APPROVED")]
     print("PASS: maintenance schedule, due projection, independent quote return and approval, hold, release and one recognized cost")
+
+
+def reimbursement_checks(page, dsn, org, asset):
+    """An approved employee-paid expense is paid in two parts and one is reversed."""
+    expense, operation = str(uuid.uuid4()), str(uuid.uuid4())
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        member, employee, name = db.execute("""SELECT m.id::text, m.employee_id::text, e.display_name FROM org_memberships m
+            JOIN org_employee_profiles e ON (e.org_id,e.employee_id)=(m.org_id,m.employee_id)
+            WHERE m.org_id=%s AND e.display_name LIKE 'Pessoa sintética%%' ORDER BY m.id LIMIT 1""", (org,)).fetchone()
+        # The phone creates and the company approves this record elsewhere; both are covered on the server.
+        db.execute("SET LOCAL session_replication_role=replica")
+        db.execute("""INSERT INTO org_expenses(org_id,id,origin_kind,source_id,source_revision,operation_id,payload_digest,asset_id,author_membership_id,
+            author_employee_id,enrollment_id,category,paid_centavos,company_centavos,payer,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,
+            reporting_day,reporting_zone,reporting_source,review_state,revision)
+            VALUES(%s,%s,'DIRECT',%s,1,%s,'sha256:'||repeat('a',64),%s,%s,%s,%s,'TOLL',3250,3250,'EMPLOYEE',now()-interval '3 days',0,'America/Sao_Paulo',-10800,
+            (now()-interval '3 days')::date,'America/Sao_Paulo','organization','SUBMITTED',1)""",
+                   (org, expense, expense, operation, asset, member, employee, str(uuid.uuid4())))
+        db.execute("""INSERT INTO org_expense_review_entries(org_id,expense_id,sequence,revision,kind,state,reason,actor_membership_id,operation_id,category,payer,paid_centavos,company_centavos)
+            VALUES(%s,%s,3,1,'APPROVE','APPROVED','',%s,%s,'TOLL','EMPLOYEE',3250,3250)""", (org, expense, member, str(uuid.uuid4())))
+    page.locator("#reimbursements-load").click()
+    expect(page.locator("#reimbursements-total")).to_contain_text("32,50 em 1 registro.")
+    line = page.locator("#reimbursements-list li")
+    expect(line).to_contain_text(name)
+    expect(line).to_contain_text("A pagar")
+    line.locator("button").click()
+    expect(page.locator("#reimbursements-heading")).to_be_focused()
+    amount, method = page.locator("#reimbursements-amount"), page.locator("#reimbursements-method")
+    expect(amount).to_have_value("32,50")
+    def pay(value):
+        amount.fill(value)
+        page.locator("#reimbursements-day").fill(time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)))
+        method.select_option("PIX")
+        page.locator("#reimbursements-save").click()
+    pay("32,51")
+    expect(page.locator("#reimbursements-status")).to_contain_text("não pode superar")
+    pay("20,00")
+    expect(page.locator("#reimbursements-status")).to_have_text("Pagamento registrado.")
+    expect(line).to_contain_text("Pago em parte")
+    pay("12,50")
+    expect(page.locator("#reimbursements-list li")).to_have_count(0)
+    expect(page.locator("#reimbursements-facts")).to_contain_text("Falta pagar")
+    expect(page.locator("#reimbursements-pay")).to_be_hidden()
+    page.locator("#reimbursements-entry").select_option(index=2)
+    page.locator("#reimbursements-reason").fill("Pagamento feito a outra pessoa")
+    page.locator("#reimbursements-undo").click()
+    expect(page.locator("#reimbursements-status")).to_have_text("Estorno registrado.")
+    expect(page.locator("#reimbursements-entries li")).to_have_count(3)
+    expect(page.locator("#reimbursements-total")).to_contain_text("12,50 em 1 registro.")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT kind,amount_centavos FROM org_reimbursement_entries WHERE org_id=%s AND expense_id=%s ORDER BY sequence", (org, expense)).fetchall() == \
+            [("PAYMENT", 2000), ("PAYMENT", 1250), ("REVERSAL", 1250)]
+    print("PASS: reimbursement paid in two parts, one reversed with a reason, exact remaining amount")
+
+
+def finding_limit_checks(page, dsn, org):
+    """The limits in use are shown with their range and one change is saved over its revision."""
+    page.locator("#findinglimits-load").click()
+    expect(page.locator("#findinglimits-status")).to_have_text("A empresa usa os limites iniciais.")
+    window = page.locator("#findinglimits-duplicate_window_minutes")
+    expect(window).to_have_value("30")
+    expect(page.locator("#findinglimits-duplicate_window_minutes-range")).to_contain_text("De 5 a 1.440")
+    window.fill("4")
+    page.locator("#findinglimits-save").click()
+    expect(page.locator("#findinglimits-status")).to_have_text("A empresa usa os limites iniciais.")
+    window.fill("10")
+    page.locator("#findinglimits-FT-002").uncheck()
+    page.locator("#findinglimits-save").click()
+    expect(page.locator("#findinglimits-status")).to_contain_text("Limites salvos")
+    expect(window).to_have_value("10")
+    expect(page.locator("#findinglimits-FT-002")).not_to_be_checked()
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    page.locator("#findinglimits-from").fill(today)
+    page.locator("#findinglimits-to").fill(today)
+    page.locator("#findinglimits-run").click()
+    expect(page.locator("#findinglimits-status")).to_contain_text("Período conferido:")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT revision,duplicate_window_minutes,max_speed_kmh,enabled_types_json FROM org_finding_settings WHERE org_id=%s", (org,)).fetchone() == \
+            (1, 10, 150, ["FT-001", "FT-003", "FT-004", "FT-005", "FT-006"])
+    print("PASS: finding limits read with their range, one changed and the hidden choices kept")
+
+
+def finding_checks(page, dsn, org, asset):
+    finding = str(uuid.uuid4())
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        db.execute("""INSERT INTO org_findings(org_id,id,finding_type,subject_key,asset_id,severity,state,method_version,title,non_proof_note,evidence_json)
+            VALUES(%s,%s,'FT-004',%s,%s,'MEDIUM','OPEN','findings-v1','Consumo fora da faixa histórica do ativo','Não comprova irregularidade.',
+            '{"source":"detector","usage":500000,"usage_unit":"METRE","quantity_milli":200000,"baseline_usage":3600000,"baseline_quantity_milli":1050000,"baseline_spans":6}')""",
+                   (org, finding, "interval:" + finding, asset))
+    page.locator("#intel-load").click()
+    line = page.locator("#intel-finding-list li").filter(has_text="2,50 km/L neste intervalo")
+    expect(line).to_contain_text("3,43 km/L nos 6 intervalos anteriores")
+    form = page.locator("#intel-finding-decide")
+    form.locator("#intel-finding-choice").select_option(value=finding)
+    form.locator("#intel-finding-decision").select_option(value="EXPLAIN")
+    form.locator("button").click()
+    expect(line).to_contain_text("Aberto")
+    form.locator("#intel-finding-reason").fill("Trecho com serra e carga cheia")
+    form.locator("button").click()
+    expect(line).to_contain_text("Justificado")
+    expect(form.locator("option[value='" + finding + "']")).to_have_count(0)
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT state,decision_reason FROM org_findings WHERE org_id=%s AND id=%s", (org, finding)).fetchone() == \
+            ("EXPLAINED", "Trecho com serra e carga cheia")
+    print("PASS: finding evidence in plain words and one written decision")
 
 
 def stock_checks(page, dsn, org, asset):
@@ -1883,6 +2204,7 @@ def employee_checks(browser, origin, dsn):
     page.locator("#intel-include-pending").check()
     expect(readings).to_contain_text("0 pendentes")
     stock_checks(page, dsn, other_org, asset)
+    finding_checks(page, dsn, other_org, asset)
     with psycopg.connect(dsn) as db:
         db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (other_org,))
         assert db.execute("SELECT count(*) FROM org_assets WHERE org_id=%s", (other_org,)).fetchone() == (1,)
@@ -1915,8 +2237,14 @@ def employee_checks(browser, origin, dsn):
         expect(approver.locator("#maintenance-review")).to_be_visible()
         expect(approver.locator("#budgets-panel")).to_be_hidden()
         structure_checks(page, dsn, other_org)
+        people_checks(page, context, origin, headers, other_org, approver_name)
+        vehicle_checks(page, dsn, other_org, "Caminhão sintético")
+        implement_checks(page, dsn, other_org, "Caminhão sintético")
+        company_checks(page, dsn, other_org)
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver)
         budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
+        reimbursement_checks(page, dsn, other_org, asset)
+        finding_limit_checks(page, dsn, other_org)
     finally:
         reviewer.close()
     for width, height, theme in [(360, 800, "dark"), (768, 1024, "light"), (1440, 1000, "light")]:
@@ -1935,6 +2263,9 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#stock-tank")).to_be_empty()
     expect(page.locator("#stock-ledger")).to_be_empty()
     expect(page.locator("#budgets-list")).to_be_empty()
+    expect(page.locator("#reimbursements-list")).to_be_empty()
+    expect(page.locator("#reimbursements-entries")).to_be_empty()
+    expect(page.locator("#findinglimits-duplicate_window_minutes")).to_have_value("")
     expect(page.locator("#budgets-target")).not_to_contain_text("SYN-01")
     expect(page.locator("#budgets-limit")).to_have_value("")
     expect(page.locator("#maintenance-list")).to_be_empty()

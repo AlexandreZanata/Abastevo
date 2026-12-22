@@ -6,7 +6,7 @@ import "math"
 // or document data. InPeriod selects the closing day of a complete span.
 type FuelMeasurement struct {
 	HourMeter                                               bool
-	AssetID, Product, Unit, Segment                         string
+	ID, AssetID, Product, Unit, Segment                     string
 	Approved, Valid, SingleTank, Compatible, Full, InPeriod bool
 	Reading, Quantity, Cents                                int64
 }
@@ -52,7 +52,7 @@ func closedIntervals(events []FuelMeasurement, hours bool) ([]RatioInterval, int
 				if !valid || m.Reading <= opening.Reading {
 					excluded++
 				} else {
-					span := RatioInterval{AssetID: m.AssetID, Product: m.Product, QuantityMilli: quantity, CostCentavos: cents}
+					span := RatioInterval{ClosedBy: m.ID, AssetID: m.AssetID, Product: m.Product, QuantityMilli: quantity, CostCentavos: cents}
 					if hours {
 						span.HourSeconds = m.Reading - opening.Reading
 					} else {

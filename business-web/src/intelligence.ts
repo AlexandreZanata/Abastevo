@@ -1,3 +1,4 @@
+import { type FindingDecision } from './findings.js';
 import { ApiError, type CompanyTransport } from './api.js';
 import { stockTanks } from './stock.js';
 import { FleetApi } from './fleet.js';
@@ -51,6 +52,7 @@ export interface FindingItem {
   title: string;
   nonProofNote: string;
   revision: number;
+  evidence: Record<string, unknown>;
 }
 
 export interface AuditEventItem {
@@ -267,6 +269,7 @@ export class IntelligenceApi implements IntelligenceSource {
           title: String(r.title ?? ''),
           nonProofNote: String(r.non_proof_note ?? ''),
           revision: Number(r.revision ?? 1),
+          evidence: record(r.evidence) ?? {},
         };
       }),
     };
@@ -546,7 +549,7 @@ export class IntelligenceController {
       orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action: 'REPROCESS' }));
   }
 
-  async resolveFinding(operationId: string, findingId: string, revision: number, action: 'CONFIRM' | 'EXPLAIN' | 'FALSE_POSITIVE', reason: string): Promise<void> {
+  async resolveFinding(operationId: string, findingId: string, revision: number, action: FindingDecision, reason: string): Promise<void> {
     await this.#command('Registrando decisão sobre achado…', 'Decisão sobre o achado registrada.',
       orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action, finding_id: findingId, revision, reason }));
   }
