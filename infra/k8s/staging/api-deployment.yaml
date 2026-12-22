@@ -416,7 +416,7 @@
               },
               {
                 "name": "GOMEMLIMIT",
-                "value": "384MiB"
+                "value": "640MiB"
               },
               {
                 "name": "DATABASE_USER",
@@ -514,7 +514,7 @@
             "resources": {
               "limits": {
                 "cpu": "500m",
-                "memory": "512Mi"
+                "memory": "1Gi"
               },
               "requests": {
                 "cpu": "100m",
