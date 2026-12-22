@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.anpfuel.app.ui.theme.AnpFuelTheme
 import com.anpfuel.domain.routing.NativeRoutePreview
+import com.anpfuel.domain.routing.RouteManeuver
 import com.anpfuel.domain.routing.RoutePoint
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -103,5 +104,17 @@ class MapRouteOverlayInstrumentedTest {
             route.value = route.value.copy(tripPreview = true, stationSelected = false)
         }
         compose.onNodeWithTag("map-route-external").assertDoesNotExist()
+    }
+
+    @Test fun maneuversOpenInFullViewInsteadOfBelowTheCard() {
+        val origin = RoutePoint(-15.61, -56.11, "Origin")
+        val steps = List(12) { RouteManeuver("Synthetic step $it", 100.0, "Street $it") }
+        route.value = route.value.copy(
+            origin = origin, preview = NativeRoutePreview(1800.0, 230, listOf(origin, station), steps, false),
+        )
+        render(dark = false, fontScale = 1f) {}
+        compose.onNodeWithText("Synthetic step 0", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("map-route-steps").performScrollTo().performClick()
+        compose.onNodeWithText("1. Synthetic step 0").assertIsDisplayed()
     }
 }
