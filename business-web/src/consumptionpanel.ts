@@ -1,5 +1,5 @@
 import { type CompanyTransport } from './api.js';
-import { Consumption, REASON, type Vehicle } from './consumption.js';
+import { Consumption, type Month, REASON, type Vehicle } from './consumption.js';
 import { consumptionRate, count, dateTime, distance, duration, money, product, quantity } from './format.js';
 import { controls } from './privatepanel.js';
 
@@ -11,13 +11,15 @@ const rate = (v: Figure): string => {
   const hours = v.basis === 'HOURS', cost = Math.round(v.cost * (hours ? 3600 : 1000) / v.usage);
   return `${consumptionRate(v.usage, v.quantity, hours)} · ${money(cost)}/${hours ? 'h' : 'km'}`;
 };
+// A line of a sheet may have no hour. Then only its day is known.
+const when = (at: string, day: string): string => day ? day.split('-').reverse().join('/') : dateTime(at);
 const plural = (n: number, one: string, many: string): string => `${count(n)} ${n === 1 ? one : many}`;
 
 export function mountConsumption(doc: Document, api: CompanyTransport, lost: (message: string) => void) {
   const { make, form, area, button, input, panel, title, heading, retry, update } = controls(doc, 'consumption');
   title.textContent = 'Consumo por veículo';
   button(heading, 'load', 'Consultar consumo', () => search());
-  make(panel, 'p', '', 'O consumo é medido entre dois tanques cheios aprovados, com a leitura do medidor. Um abastecimento parcial entra na soma. Quando falta um dado, a tela mostra o motivo em vez de um número estimado.', 'field-help');
+  make(panel, 'p', '', 'O consumo é medido entre dois tanques cheios aprovados, com a leitura do medidor. Um abastecimento parcial entra na soma. Quando falta um dado, a tela mostra o motivo em vez de um número estimado. O histórico importado segue as mesmas regras e aparece separado do que a empresa registrou.', 'field-help');
   const filters = form(panel, 'filter'), fields = area(filters, 'field-grid');
   const start = input(fields, 'start', 'Tanque cheio a partir de', 'date', false);
   const end = input(fields, 'end', 'Tanque cheio até', 'date', false);
@@ -25,21 +27,22 @@ export function mountConsumption(doc: Document, api: CompanyTransport, lost: (me
   const rows = make(panel, 'ul', 'list', '', 'record-list');
   const more = button(panel, 'more', 'Mais veículos', () => { void c.list(c.state.period, true); });
   const detail = make(panel, 'section', 'detail', '', 'employee-detail'); detail.hidden = true;
-  let last: Consumption['state']['authority'] = null, listed: unknown = null, shown: unknown = null;
+  const costs = make(panel, 'section', 'months', '', 'employee-detail'); costs.hidden = true;
+  let last: Consumption['state']['authority'] = null, listed: unknown = null, shown: unknown = null, summed: unknown = null;
 
   function search() { void c.list({ start: start.value, end: end.value }); }
-  function waiting({ since, fuelings, reason }: Vehicle['waiting']): string {
-    const why = reason ? REASON[reason] : '';
+  function waiting({ since, sinceDay, fuelings, reason }: Vehicle['waiting']): string {
+    const why = reason ? REASON[reason] : '', full = when(since, sinceDay);
     if (!since) return why ? `Ainda sem início de medição: ${why}.` : '';
-    if (!fuelings) return `Último tanque cheio em ${dateTime(since)}.`;
-    return `${plural(fuelings, 'abastecimento', 'abastecimentos')} desde o tanque cheio de ${dateTime(since)}.` + (why ? ` O próximo intervalo ficará sem consumo: ${why}.` : '');
+    if (!fuelings) return `Último tanque cheio em ${full}.`;
+    return `${plural(fuelings, 'abastecimento', 'abastecimentos')} desde o tanque cheio de ${full}.` + (why ? ` O próximo intervalo ficará sem consumo: ${why}.` : '');
   }
   function vehicle(v: Vehicle) {
     const row = make(rows, 'li'), name = [v.name, v.identifier].filter(Boolean).join(' · ');
     make(row, 'strong', '', name);
     for (const t of v.totals) {
       const missing = t.insufficient ? `${plural(t.insufficient, 'intervalo', 'intervalos')} sem dados suficientes` : '';
-      make(row, 'p', '', `${product(t.product)}: ` + (t.spans
+      make(row, 'p', '', (t.imported ? 'Histórico importado, ' : '') + `${product(t.product)}: ` + (t.spans
         ? `${rate(t)} · ${usage(t)} com ${quantity(t.quantity, 'L')} em ${plural(t.spans, 'intervalo', 'intervalos')}${missing && ` · mais ${missing}`}` : missing));
     }
     const note = waiting(v.waiting);
@@ -55,16 +58,34 @@ export function mountConsumption(doc: Document, api: CompanyTransport, lost: (me
     const list = make(detail, 'ul', 'spans', '', 'record-list');
     for (const s of state.spans) {
       const row = make(list, 'li'), hours = s.basis === 'HOURS';
-      make(row, 'strong', '', `${dateTime(s.opened)} a ${dateTime(s.closed)} · ${product(s.product)}`);
+      make(row, 'strong', '', `${when(s.opened, s.openedDay)} a ${when(s.closed, s.closedDay)} · ${product(s.product)}${s.imported ? ' · histórico importado' : ''}`);
       make(row, 'p', '', s.reason ? `Sem consumo: ${REASON[s.reason]}.`
         : `${rate(s)} · ${usage(s)} com ${quantity(s.quantity, 'L')} e ${money(s.cost)} em ${plural(s.fuelings, 'abastecimento', 'abastecimentos')}`);
       make(row, 'p', '', `Medidor de ${reading(hours, s.from)} a ${reading(hours, s.to)}`, 'field-help');
     }
     caption.focus();
   }
+  // Two amounts side by side. What was declared is never added to what was approved.
+  function months(state: Consumption['state']) {
+    costs.replaceChildren(); costs.hidden = !state.months.length;
+    if (!state.months.length) return;
+    const of = state.vehicles.find(v => v.id === state.opened);
+    const caption = make(costs, 'h3', 'months-heading', 'Custo de combustível por mês' + (of ? ' de ' + of.name : ''));
+    costs.setAttribute('aria-labelledby', caption.id);
+    make(costs, 'p', '', 'O valor aprovado vem dos registros revisados. O importado é o que a empresa informou em planilha. Os dois ficam separados.', 'field-help');
+    const list = make(costs, 'ul', 'months-list', '', 'record-list');
+    for (const m of state.months) {
+      const row = make(list, 'li'); make(row, 'strong', '', m.month.split('-').reverse().join('/'));
+      const amounts = make(row, 'dl', '', '', 'record-fields');
+      const pair = (label: string, cents: Month['approved'], n: number) => { if (n) { make(amounts, 'dt', '', label); make(amounts, 'dd', '', `${money(cents)} em ${plural(n, 'abastecimento', 'abastecimentos')}`); } };
+      pair('Aprovado', m.approved, m.approvedCount); pair('Importado', m.imported, m.importedCount);
+    }
+    if (state.older) make(costs, 'p', '', 'Há meses anteriores. Use o período para consultá-los.', 'field-help');
+  }
   function draw(state: Consumption['state']) {
     if (last !== state.authority) { last = state.authority; filters.reset(); }
     if (listed !== state.vehicles) { listed = state.vehicles; rows.replaceChildren(); state.vehicles.forEach(vehicle); }
+    if (summed !== state.months) { summed = state.months; months(state); }
     if (shown !== state.spans) { shown = state.spans; spans(state); }
     rows.hidden = !state.vehicles.length; more.hidden = !state.cursor;
     update(state, c.retryable);
