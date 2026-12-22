@@ -46,7 +46,7 @@
       "prerequisite": "Tela \"Minhas contribuições\" aberta.",
       "instructionPtBr": "Toque em \"Colaborar com preço\" para começar um envio direto desta tela.",
       "controlLabelPtBr": "Colaborar com preço",
-      "expectedPtBr": "O app abre \"Fotografar preço\" para escolher o posto.",
+      "expectedPtBr": "O app abre \"Informar preço\" para escolher o posto.",
       "recoveryPtBr": "Depois de enviar, volte a esta tela para ver o envio na lista.",
       "altPtBr": "Tela “Minhas contribuições” com os dois botões “Colaborar com preço” que abrem o envio de um preço.",
       "target": {

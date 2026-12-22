@@ -118,10 +118,10 @@ test('chapters carry honest recovery paths and no success promises', () => {
     assert.match(visible(tu13), /"Excluir minha conta"/);
     assert.match(visible(tu13), /Sem conexão a exclusão não é concluída/);
 
-    // 5. Captures with a known app defect or the emulator camera scene never ship.
+    // 5. Captures with a known app defect never ship.
     for (const slug of CHAPTERS) {
       const page = fs.readFileSync(path.join(outDir, 'como-usar', slug, 'index.html'), 'utf8');
-      assert.doesNotMatch(page, /contribute-price-0[567]-|forum-0[67]-|driver-hub-02-/, `${slug} uses a withheld capture`);
+      assert.doesNotMatch(page, /forum-0[67]-|driver-hub-02-/, `${slug} uses a withheld capture`);
       assert.doesNotMatch(page, /3\.1\.0/, `${slug} must not print the app version`);
     }
   } finally {

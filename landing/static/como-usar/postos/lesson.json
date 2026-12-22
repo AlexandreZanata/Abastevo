@@ -71,7 +71,7 @@
       "stepId": "tu08-s3",
       "navTitlePtBr": "Trocar o combustível",
       "image": "/assets/app/stations-03-choose-fuel-720w.webp",
-      "imageSha256": "bea111f46ba9a0b2fa2dfa4f6edfcece5804dda45714c5db4da5107f4773960a",
+      "imageSha256": "a5f7ed87a7d96714e4bf115f0e1c7088e37668148b686e6c44cac9e1593877c8",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Seletor de combustível aberto",
@@ -80,10 +80,10 @@
       "controlLabelPtBr": "Combustível",
       "expectedPtBr": "A lista de postos recarrega para o combustível escolhido.",
       "recoveryPtBr": "Toque fora da lista para fechar sem trocar.",
-      "altPtBr": "Lista “Combustível” sobre a tela “Postos”, com etanol marcado e as opções gasolina comum, gasolina aditivada, Diesel S500, Diesel S10, GNV, GLP (13 kg) e gasolina premium.",
+      "altPtBr": "Lista “Combustível” sobre a tela “Postos”, com etanol marcado e as opções gasolina comum, gasolina aditivada, Diesel S500, Diesel S10, GNV, GLP (13 kg) e gasolina Podium.",
       "target": {
         "x": 110,
-        "y": 618,
+        "y": 643,
         "width": 600,
         "height": 112
       },
@@ -97,7 +97,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

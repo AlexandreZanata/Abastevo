@@ -135,7 +135,7 @@ test('the Markdown capture lookup only resolves the 720w derivative of a shipped
   });
   assert.equal(info('/assets/app/fuel-prices-01-anp-average-cards-720w.webp').candidates.length, 3);
   assert.equal(info('/assets/app/fuel-prices-01-anp-average-cards-360w.webp'), null);
-  assert.equal(info('/assets/app/contribute-price-05-phone-camera-720w.webp'), null);
+  assert.equal(info('/assets/app/contribute-price-07-type-price-and-send-720w.webp'), null);
   assert.equal(info('/assets/art/car-640w.97ea8555.webp'), null);
   // A root without provenance resolves nothing instead of throwing.
   assert.equal(loadAppCaptures(os.tmpdir())('/assets/app/map-05-route-preview-720w.webp'), null);

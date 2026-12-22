@@ -7,12 +7,12 @@ category: escolher-combustivel
 tags: [gasoline, additives, octane, maintenance]
 primaryQuery: "regular or additive gasoline in brazil"
 datePublished: 2026-11-22
-dateModified: 2026-11-22
+dateModified: 2026-12-22
 translationOf: /guias/gasolina-comum-ou-aditivada/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-22
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-22
 related:
   - /en/guides/recognize-and-report-adulterated-fuel/
   - /en/tools/ethanol-or-gasoline-calculator/
@@ -77,10 +77,10 @@ Any fuel needs to meet its specification. If the car misfires, loses power or co
 
 ## In the app
 
-The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/gasolina-comum-ou-aditivada/#como-fazer-no-aplicativo) were taken on November 17 and December 21, 2026, and show the dated ANP reference. The survey values and pump prices are separate.
+The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/gasolina-comum-ou-aditivada/#como-fazer-no-aplicativo) were taken on December 21 and December 22, 2026, and show the dated ANP reference. The survey values and pump prices are separate.
 
 1. Under **Prices in your city**, compare **Regular gasoline** and the card for gasoline with additives, labeled **Additived gasoline** in the app. Each card shows the ANP weekly average and how many stations were surveyed.
-2. Open **Stations** from a card and use **Fuel** to switch between grades. **Premium gasoline** is a separate option.
+2. Open **Stations** from a card and use **Fuel** to switch between grades. The high-octane grade is a separate option, **Podium gasoline**.
 3. Check each station entry's collection date before comparing.
 
 The captures show ethanol, regular gasoline and gasoline with additives in São Paulo, SP, for November 8–14, 2026. Each card has an ANP badge and the number of stations surveyed. The fuel selector has ethanol selected and includes the gasoline grades, diesel, CNG and LPG. See the [ANP table](/en/how-to/check-anp-prices/) and [find and navigate to a station](/en/how-to/find-and-navigate-to-a-station/) tutorials.
