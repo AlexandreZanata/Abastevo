@@ -20,7 +20,7 @@ export interface Reservation { id: string; state: string; startsAt: string; ends
 export interface Block { id: string; reasonKind: string; validFrom: string; validTo: string; removedAt: string }
 export interface Page<T> { items: T[]; nextCursor: string }
 export interface Agenda { assetId: string; availability: Availability; reservations: Reservation[]; blocks: Block[]; more: boolean }
-export type CommandKind = 'create' | 'plan' | 'assign' | 'vehicle' | 'cancel';
+export type CommandKind = 'create' | 'plan' | 'assign' | 'vehicle' | 'reserve' | 'cancel';
 export interface MissionCommandBody { schema_version: 1; operation_id: string; revision?: number; [field: string]: unknown }
 export interface MissionSource {
   missions(org: string, cursor: string, signal: AbortSignal): Promise<Page<Mission>>;
@@ -73,6 +73,7 @@ export function parseMission(raw: unknown): Mission {
 }
 const EXPECTED: Record<CommandKind, (state: string) => boolean> = {
   create: s => s === 'DRAFT', plan: s => s === 'PLANNED', assign: s => s === 'ASSIGNED', cancel: s => s === 'CANCELLED', vehicle: s => ['PLANNED', 'ASSIGNED', 'ACCEPTED', 'DECLINED'].includes(s),
+  reserve: s => ['PLANNED', 'ASSIGNED', 'ACCEPTED', 'DECLINED'].includes(s),
 };
 // An acknowledgement must match the decision it answers; otherwise its
 // outcome is unknown and only the same operation may be retried.
@@ -80,7 +81,7 @@ export function parseAck(raw: unknown, kind: CommandKind, mission: string, body:
   const v = record(raw), w = v.asset_warning === undefined ? null : record(v.asset_warning);
   const revision = Number(v.revision), expected = kind === 'create' ? 1 : Number(body.revision) + 1;
   if (!isUuid(v.mission_id) || kind !== 'create' && v.mission_id !== mission || revision !== expected || !EXPECTED[kind](String(v.state)) || typeof v.replayed !== 'boolean' || !optional(v.assignee_employee_id, isUuid) ||
-      kind === 'assign' && v.assignee_employee_id !== body.assignee_employee_id || w && (kind !== 'assign' || !['ASSET_UNAVAILABLE', 'ASSET_BUSY'].includes(String(w.code)) || !AVAILABILITIES.includes(String(w.availability)))) bad();
+      kind === 'assign' && v.assignee_employee_id !== body.assignee_employee_id || !optional(v.reservation_id, isUuid) || (kind === 'reserve') !== (v.reservation_id !== undefined) || w && (kind !== 'assign' || !['ASSET_UNAVAILABLE', 'ASSET_BUSY'].includes(String(w.code)) || !AVAILABILITIES.includes(String(w.availability)))) bad();
   return { missionId: v.mission_id as string, revision, state: v.state as MissionState, assigneeId: (v.assignee_employee_id as string | undefined) ?? '', warning: w ? { code: String(w.code), availability: String(w.availability) } : null, replayed: v.replayed as boolean };
 }
 function parseAsset(raw: unknown): BoardAsset & { state: string } {
@@ -148,7 +149,7 @@ export class MissionBoardApi implements MissionSource {
     });
   }
   async command(org: string, kind: CommandKind, mission: string, body: MissionCommandBody, signal: AbortSignal): Promise<MissionAck> {
-    const tail = kind === 'create' ? 'missions/create' : `missions/${this.#id(mission)}/${kind === 'vehicle' ? 'vehicle/change' : kind}`;
+    const tail = kind === 'create' ? 'missions/create' : `missions/${this.#id(mission)}/${kind === 'vehicle' ? 'vehicle/change' : kind === 'reserve' ? 'reservations/request' : kind}`;
     return parseAck(await this.api.privatePost(this.#path(org, tail), body, signal), kind, mission, body);
   }
 }
@@ -164,6 +165,13 @@ export interface BoardState {
   warning: Warning | null; conflict: boolean; message: string;
 }
 export const initialBoard = (): BoardState => ({ phase: 'closed', authority: null, missions: [], cursor: '', listedAt: '', assets: null, costCentres: null, selected: null, readAt: '', stale: false, assignees: [], assigneeCursor: '', agenda: null, warning: null, conflict: false, message: '' });
+// The mission's exact window already asked for or confirmed on its vehicle: a
+// second request would only repeat it (B-BR-EMP-840).
+export function bookedWindow(mission: Mission, agenda: Agenda | null): Reservation | null {
+  if (!agenda || agenda.assetId !== mission.assetId) return null;
+  return agenda.reservations.find(r => ['REQUESTED', 'CONFIRMED'].includes(r.state) &&
+    Date.parse(r.startsAt) === Date.parse(mission.startsAt) && Date.parse(r.endsAt) === Date.parse(mission.endsAt)) ?? null;
+}
 // The label comes only from the server's state and answer (B-BR-EMP-471).
 export function missionStateLabel(m: Mission): string {
   switch (m.state) {
@@ -178,6 +186,8 @@ export function missionStateLabel(m: Mission): string {
   }
 }
 const DENIED = 'Seu acesso a estas missões não pôde ser confirmado. Atualize seus acessos.';
+// A held window: another reservation or block already takes this time.
+const OVERLAP = 'O veículo já está reservado ou bloqueado no horário desta missão, e nada foi pedido. Veja a agenda abaixo; você pode trocar o veículo ou o planejamento.';
 const FRESH = 'Sua confirmação de acesso expirou. Entre novamente.';
 const ASSIGNEE_PAGES = 20;
 interface Intent { kind: CommandKind; mission: string; body: MissionCommandBody }
@@ -329,7 +339,7 @@ export class MissionBoardController {
       try { ack = await this.source.command(org, intent.kind, intent.mission, structuredClone(intent.body), signal); } catch (error) {
         if (!this.#current(epoch) || !(error instanceof ApiError) || error.kind !== 'conflict') throw error;
         this.#intent = null; this.#retry = null;
-        await this.#conflict(org, intent.kind === 'create' ? '' : intent.mission, epoch, signal);
+        await this.#conflict(org, intent.kind === 'create' ? '' : intent.mission, epoch, signal, error.code === 'RESERVATION_CONFLICT' ? OVERLAP : undefined);
         return;
       }
       if (!this.#current(epoch)) return;
@@ -346,8 +356,8 @@ export class MissionBoardController {
     }, false).then(() => { if (this.#intent === intent && this.state.phase === 'failed') this.#retry = attempt; });
     await attempt();
   }
-  async #conflict(org: string, mission: string, epoch: number, signal: AbortSignal): Promise<void> {
-    const message = 'A missão mudou ou a ação não é mais possível na situação atual. Carregamos a versão atual do servidor; confira antes de decidir de novo.';
+  async #conflict(org: string, mission: string, epoch: number, signal: AbortSignal, reason?: string): Promise<void> {
+    const message = reason ?? 'A missão mudou ou a ação não é mais possível na situação atual. Carregamos a versão atual do servidor; confira antes de decidir de novo.';
     if (!mission) { this.#show({ phase: 'failed', conflict: true, message }); return; }
     await this.#detail(org, mission, epoch, signal, { conflict: true, warning: null });
     if (this.#current(epoch)) this.#show({ phase: 'ready', conflict: true, message });
@@ -377,6 +387,14 @@ export class MissionBoardController {
     if (!mission) return;
     if (!this.state.assets?.some(a => a.id === asset) || asset === mission.assetId) { this.#refuse('Escolha outro veículo da lista de veículos ativos.'); return; }
     await this.#write('vehicle', mission.id, { asset_id: asset, reason }, 'Troca de veículo registrada no servidor.');
+  }
+  // The server records a request; confirming it stays with the reservation
+  // manager on the vehicle's own page (B-BR-EMP-414, B-BR-EMP-840).
+  async reserve(purpose: string): Promise<void> {
+    const mission = this.state.selected;
+    if (!mission) return;
+    if (!mission.assetId) { this.#refuse('Esta missão não tem veículo. Defina o veículo antes de pedir a reserva.'); return; }
+    await this.#write('reserve', mission.id, { purpose }, 'Reserva pedida. Ela só vale depois de confirmada em “Situação e agenda dos veículos”.');
   }
   async cancel(reason: string): Promise<void> {
     const mission = this.state.selected;

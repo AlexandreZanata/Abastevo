@@ -9,7 +9,9 @@ actual-API proof of the routes is the PostGIS/HTTP suite. Requires the built
 dist and Python Playwright/Chromium. Never targets a remote host.
 """
 import json
+import os
 import threading
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,6 +19,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
 DIST = Path(__file__).resolve().parents[1] / "dist"
+SHOTS = os.environ.get("EMP_PANEL_SCREENSHOTS", "")
 if not (DIST / "index.html").is_file():
     raise SystemExit("Build business-web first")
 
@@ -53,6 +56,7 @@ def asset(i, kind="VEHICLE", state="ACTIVE"):
 
 class Synthetic:
     def __init__(self):
+        self.booked = []
         self.mission = {"mission_id": MISSION, "unit_id": UNIT, "asset_id": VEHICLE, "title": "Entrega sintética no cliente", "starts_at": "2026-11-17T11:00:00Z",
                         "ends_at": "2026-11-17T13:00:00Z", "state": "DRAFT", "revision": 1, "created_at": AT, "updated_at": AT, "data_mode": "SYNTHETIC"}
         self.scenario = {}
@@ -94,7 +98,7 @@ class Synthetic:
             "fleet/assets/list": {"items": [asset(VEHICLE), asset(SPARE, "MACHINE"), asset(IMPLEMENT, "IMPLEMENT")], "next_cursor": ""},
             "cost-centres/list": {"items": [{"id": CENTRE, "name": "Contrato sintético", "display_name": "Contrato sintético", "code": "CC-1", "state": "ACTIVE", "revision": 1, "data_mode": "SYNTHETIC"}], "next_cursor": ""},
             f"fleet/assets/{VEHICLE}/availability/read": {"asset_id": VEHICLE, "availability": "RESERVED", "causes": [{"availability": "RESERVED", "kind": "RESERVATION", "record_id": uid(70), "valid_from": "2026-11-17T10:00:00Z", "valid_to": "2026-11-17T12:00:00Z"}], "missing_sources": ["MAINTENANCE_HOLD"], "evaluated_at": AT},
-            f"fleet/assets/{VEHICLE}/reservations/list": {"items": [{"reservation_id": uid(70), "asset_id": VEHICLE, "purpose": "PRIVATE-PURPOSE", "starts_at": "2026-11-17T10:00:00Z", "ends_at": "2026-11-17T12:00:00Z", "no_show_tolerance_minutes": 30, "state": "CONFIRMED", "requested_at": AT, "employee_id": uid(71)}], "next_cursor": "", "evaluated_at": AT},
+            f"fleet/assets/{VEHICLE}/reservations/list": {"items": [{"reservation_id": uid(70), "asset_id": VEHICLE, "purpose": "PRIVATE-PURPOSE", "starts_at": "2026-11-17T10:00:00Z", "ends_at": "2026-11-17T12:00:00Z", "no_show_tolerance_minutes": 30, "state": "CONFIRMED", "requested_at": AT, "employee_id": uid(71)}, *self.booked], "next_cursor": "", "evaluated_at": AT},
             f"fleet/assets/{VEHICLE}/blocks/list": {"items": [{"block_id": uid(80), "asset_id": VEHICLE, "reason_kind": "SAFETY", "valid_from": "2026-11-18T00:00:00Z", "recorded_at": AT, "note": "PRIVATE-NOTE"}], "next_cursor": "", "evaluated_at": AT},
         }
         if tail in reads:
@@ -103,6 +107,9 @@ class Synthetic:
             out = self.advance("ASSIGNED", assignee_employee_id=body["assignee_employee_id"])
             out["asset_warning"] = {"code": "ASSET_UNAVAILABLE", "availability": "RESERVED"}
             return 200, out
+        if tail == f"missions/{MISSION}/reservations/request":
+            self.booked = [{"reservation_id": uid(72), "asset_id": VEHICLE, "purpose": body["purpose"], "starts_at": self.mission["starts_at"], "ends_at": self.mission["ends_at"], "no_show_tolerance_minutes": 60, "state": "REQUESTED", "requested_at": AT}]
+            return 201, {**self.advance(self.mission["state"]), "reservation_id": uid(72)}
         if tail == f"missions/{MISSION}/cancel":
             return 200, self.advance("CANCELLED")
         return 404, {"error": {"code": "NOT_FOUND", "message": "Organization request unavailable or refused", "details": [], "trace_id": ""}}
@@ -190,6 +197,25 @@ def main():
             api.mission = {**api.mission, "state": "ACCEPTED", "revision": 4, "answer": {"response": "ACCEPT"}}
             page.locator("#mission-reload").click()
             expect(page.locator("#mission-fields")).to_contain_text("Aceita pela pessoa designada")
+            # The reservation is offered only while the window is ahead, once.
+            expect(page.locator("#mission-reserve-form")).to_be_hidden()
+            ahead = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=1)
+            api.mission = {**api.mission, "starts_at": ahead.strftime("%Y-%m-%dT%H:%M:%SZ"), "ends_at": (ahead + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+            page.locator("#mission-reload").click()
+            expect(page.locator("#mission-reserve-form")).to_be_visible()
+            page.locator("#mission-reserve-submit").click()
+            assert not any(c.endswith("/reservations/request") for c in api.calls), "a request without a purpose was sent"
+            page.locator("#reserve-purpose").fill("Entrega no cliente")
+            page.locator("#mission-reserve-submit").click()
+            expect(page.locator("#mission-status")).to_contain_text("Reserva pedida")
+            expect(page.locator("#mission-reserved")).to_contain_text("ainda não foi confirmada")
+            expect(page.locator("#mission-reserve-form")).to_be_hidden()
+            assert sum(c.endswith("/reservations/request") for c in api.calls) == 1
+            if SHOTS:
+                page.locator("#mission-detail").screenshot(path=f"{SHOTS}/mission-reserved.png")
+            api.booked[0]["state"] = "CONFIRMED"
+            page.locator("#mission-reload").click()
+            expect(page.locator("#mission-reserved")).to_contain_text("está reservado para o horário")
             # The server refuses the write: the board clears and reveals nothing.
             api.scenario[f"missions/{MISSION}/cancel"] = "forbidden"
             page.locator("#cancel-reason").fill("Cliente cancelou")

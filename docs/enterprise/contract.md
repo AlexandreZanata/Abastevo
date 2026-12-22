@@ -7771,6 +7771,20 @@ Evidence.
   `no-store`; the board displays no personal data beyond the fields the routes
   return and never sends a value it did not receive from the server as a
   reference.
+- **B-BR-EMP-840 — The board asks for the mission's reservation.** For a
+  mission in `PLANNED`, `ASSIGNED`, `ACCEPTED` or `DECLINED` with a vehicle and a
+  window that has not started, the board offers the request of B-BR-EMP-414
+  with its purpose. It says that the request holds nothing until somebody with
+  `fleet.reservation.manage` confirms it in the vehicle agenda. When the
+  agenda just read already has a requested or confirmed reservation with the
+  exact window of the mission, the board says so and offers no second request.
+  `RESERVATION_CONFLICT` re-reads the mission and its agenda and says the
+  vehicle is taken at that time; every other answer follows B-BR-EMP-473.
+- **BUC-EMP-417 — The truck of tomorrow's delivery.** Ana planned the delivery
+  of tomorrow 08:00–10:00 with FR-001 and asks for its reservation, "Entrega no
+  cliente". The mission says the reservation was asked for and is not confirmed.
+  Carlos, who manages the reservations, confirms it in the vehicle agenda, and
+  the mission then says the truck is reserved for its time.
 - **BUC-EMP-239 — Plan and hand over a mission from the panel.** A fleet
   manager opens the board, creates "Entrega sintética no cliente" with FR-001
   for tomorrow 08:00–10:00, plans destination text, reason, cost centre and
