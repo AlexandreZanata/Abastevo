@@ -935,10 +935,15 @@ export function renderLocalizedHeader(site, locale, languagePicker) {
   const appLink = sectionLink('aplicativo', chrome('footerApp'));
   const hubs = [link('/como-usar/', 'footerHowTo'), link('/guias/', 'guides'), link('/ferramentas/', 'tools'), link('/revendas/', 'revendas')];
   const portal = localizedPortalLinks(locale);
+  // B-BR-SEO-66: short labels keep every destination on one line.
+  const dealers = chrome('revendas');
+  const dealersNote = t(locale, 'chrome.linkInPortuguese', { label: '' }).trim();
   const nav = [
-    portal[0],
+    `<a href="${localeRoute(locale, 'prices')}">${esc(chrome('navPrices'))}</a>`,
     appLink,
-    ...hubs,
+    link('/como-usar/', 'navHowTo'),
+    ...hubs.slice(1, 3),
+    `<a href="/revendas/" hreflang="pt-BR">${esc(dealers)} <small>${esc(dealersNote)}</small></a>`,
   ].join('\n        ');
   const menu = [
     sectionLink('explorar', chrome('navExplore')),
@@ -963,8 +968,8 @@ export function renderLocalizedHeader(site, locale, languagePicker) {
       </nav>
       <div class="topbar-actions">
         <a class="topbar-link" href="${GITHUB_URL}" target="_blank" rel="noopener" aria-label="${esc(t(locale, 'chrome.githubLabel'))}"><img class="topbar-github-mark" src="/assets/brand/github-mark.svg" width="18" height="18" alt=""><span class="hide-sm">${esc(t(locale, 'chrome.github'))}</span></a>
-        ${link('/consultar/', 'navConsultData', { className: 'pill-light hide-sm' })}
         ${languagePicker}
+        ${link('/consultar/', 'navConsultData', { className: 'pill-light hide-sm' })}
         <details class="nav-toggle" name="landing-header">
           <summary class="nav-button" aria-label="${esc(t(locale, 'chrome.openMenu'))}"><span aria-hidden="true"></span></summary>
           <nav class="site-nav" aria-label="${esc(t(locale, 'chrome.mainNav'))}">

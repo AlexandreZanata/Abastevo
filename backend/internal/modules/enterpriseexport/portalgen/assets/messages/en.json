@@ -48,6 +48,7 @@
     "description.data": "Download station, price and summary CSVs from the ANP survey. Check the manifest, the survey period and the terms that apply to data reuse.",
     "description.insights": "See which fuels the ANP weekly price survey covers, where prices were collected and which results can be compared.",
     "description.source": "Source: ANP. Calculations and presentation by Abastevo.",
+    "nav.findStations": "Find stations",
     "nav.prices": "Prices",
     "nav.methodology": "Methodology",
     "nav.data": "Data",

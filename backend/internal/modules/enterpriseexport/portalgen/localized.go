@@ -251,6 +251,7 @@ type localizedPage struct {
 	Links             []languageLink
 	Nav               []moduleLink
 	TopNav            []moduleLink
+	HeaderCTA         *moduleLink
 	Footer            []linkModule
 	Home              string
 	IsPrice           bool

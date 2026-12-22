@@ -15,3 +15,7 @@ BUC-SEO-64. Exercise delayed scripts, a slow price response, no results and a fa
 B-BR-SEO-65. Portal headers with a configured landing must preserve the dealer link from the main site. Use the configured landing origin and disclose the Portuguese destination in other languages. Standalone exports must not depend on that route.
 
 BUC-SEO-65. Follow Consultar from the landing, then open Revendas from desktop navigation and the mobile menu. Verify localized search headers, narrow widths and the generated link graph.
+
+B-BR-SEO-66. From 64rem up, the site and portal header shows its primary destinations on a single row in Portuguese, English and Spanish, without an overflow menu or wrapped labels: prices, app, tutorials, guides, tools and dealers, then GitHub, language and the station search action. Labels stay short; a Portuguese-only destination keeps its note under the label. Below 64rem the same links live in the native disclosure menu.
+
+BUC-SEO-66. Open the home, a guide, a price page and a search page in the three languages at 1024, 1280 and 1920 px and at a phone width. Check that no label wraps, nothing overflows and the menu opens without scripting.
