@@ -1302,6 +1302,9 @@ func run() error {
 		if _, err := scheduler.Tick(ctx); err != nil {
 			return err
 		}
+		if _, err := scheduler.PurgeFinished(ctx); err != nil {
+			logger.Warn(ctx, "jobs.retention-unavailable", "finished schedule cleanup will retry")
+		}
 		select {
 		case <-ctx.Done():
 			return <-dispatchErr

@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000327. Relations: 481 granted, 7 without access.
+-- Schema version: 000330. Relations: 482 granted, 6 without access.
 -- Sequences: 7. Explicit functions: 3.
 
 BEGIN;
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000327' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000327 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000330' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000330 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -131,7 +131,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_keys TO :"runtime_ro
 GRANT SELECT, INSERT ON TABLE public.commercial_api_link_exceptions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_paid_terms TO :"runtime_role";
 GRANT SELECT ON TABLE public.commercial_api_plans TO :"runtime_role";
--- no access: public.commercial_api_reversals
+GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_reversals TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.commercial_api_stripe_events TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.commercial_api_terms_acceptances TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_usage_buckets TO :"runtime_role";
@@ -224,7 +224,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.identity_idempotency TO :"r
 GRANT SELECT, INSERT, UPDATE ON TABLE public.identity_keys TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.identity_rate_windows TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.job_dead_acknowledgements TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.job_queue TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.job_queue TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.ledger_consent TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.ledger_gaps TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.ledger_operations TO :"runtime_role";
