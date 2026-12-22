@@ -24,6 +24,7 @@ import com.anpfuel.application.usecase.forum.SubmitForumTopicUseCase
 import com.anpfuel.application.usecase.forum.ValidateForumSafeLinkUseCase
 import com.anpfuel.data.local.dao.ForumCacheDao
 import com.anpfuel.data.remote.ApiEnvironment
+import com.anpfuel.data.remote.OkHttpClientFactory
 import com.anpfuel.data.remote.PhotoProofTransport
 import com.anpfuel.data.remote.forum.ForumHttpClient
 import com.anpfuel.data.remote.forum.ForumLiveClient
@@ -35,7 +36,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Named
 import javax.inject.Singleton
-import okhttp3.OkHttpClient
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -44,14 +44,13 @@ object ForumModule {
     @Provides
     @Singleton
     fun provideForumHttpClient(
-        okHttpClient: OkHttpClient,
         @Named("apiOrigin") environment: ApiEnvironment,
         sessions: AuthSessionStore,
         auth: AuthFlow,
         proof: PhotoProofTransport,
     ): ForumHttpClient {
         return ForumHttpClient(
-            http = okHttpClient,
+            http = OkHttpClientFactory.createForApiReads(),
             baseUrl = environment.origin,
             sessions = sessions,
             auth = auth,
@@ -148,12 +147,12 @@ object ForumModule {
         return GetOwnForumCommentIdsUseCase(gateway)
     }
 
+    /** The open page reconnects by itself and waits longer each time. */
     @Provides
     @Singleton
     fun provideForumLivePort(
-        okHttpClient: OkHttpClient,
         @Named("apiOrigin") environment: ApiEnvironment,
-    ): ForumLivePort = ForumLiveClient(http = okHttpClient, baseUrl = environment.origin)
+    ): ForumLivePort = ForumLiveClient(http = OkHttpClientFactory.create(maxRetries = 0), baseUrl = environment.origin)
 
     @Provides
     fun provideGetRankedForumCommentsUseCase(gateway: ForumGateway) = GetRankedForumCommentsUseCase(gateway)

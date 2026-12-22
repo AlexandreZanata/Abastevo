@@ -28,10 +28,11 @@ import sys
 # ci.yml excludes, except contracts/openapi. The app embeds the legal texts of
 # the backend. The other workflows read the whole tree.
 UNREAD = {"ci": ("docs/", "infra/", "backend/")}
-READ = (b"backend/internal/platform/legalterms/text/",)
+# The tests of the app decode the answers that the backend records from its real process.
+READ = (b"backend/internal/platform/legalterms/text/", b"backend/cmd/api/testdata/")
 # The only paths that the iOS build and tests read: `paths` of ios.yml.
 ONLY = {"ios": (
-    "iosApp/", "contracts/testdata/", "data/src/main/assets/ibge_municipalities.json",
+    "iosApp/", "contracts/testdata/", "backend/cmd/api/testdata/", "data/src/main/assets/ibge_municipalities.json",
     "app/src/main/assets/licenses/", "app/src/main/res/font/",
     "data/samples/", "scripts/ios_sync_xcodeproj.py", "scripts/ios-test-leg.py", "scripts/ios_legal_copy.py",
     "scripts/ios_ads.py", "landing/static/termos/index.html", "landing/static/privacidade/index.html",

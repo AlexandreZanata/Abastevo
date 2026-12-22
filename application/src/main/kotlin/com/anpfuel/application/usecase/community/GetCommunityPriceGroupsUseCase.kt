@@ -7,6 +7,7 @@ import com.anpfuel.domain.repository.BackendPriceCacheRepository
 import com.anpfuel.domain.repository.BackendPriceHttpGateway
 import com.anpfuel.domain.rule.BackendPriceCacheRule
 import com.anpfuel.domain.valueobject.FuelProduct
+import kotlinx.coroutines.CancellationException
 
 /**
  * P10-T02 — Backend community/official reads with explicit offline fallback.
@@ -47,6 +48,8 @@ class GetCommunityPriceGroupsUseCase(
             val fresh = httpGateway.fetchGroups(stationId, fuelProduct)
             cache.save(fresh)
             return CommunityPriceGroupsOutcome.Fresh(fresh)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             val cached = try {
                 cache.load(stationId, fuelProduct)
