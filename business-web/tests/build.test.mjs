@@ -9,7 +9,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
-  assert.equal(checkDist(outDir),128);
+  assert.equal(checkDist(outDir),130);
   assert.ok(assets['subscriptions.js']);
   assert.ok(assets['subscriptionpanel.js']);
   assert.ok(assets['format.js']);
@@ -26,7 +26,13 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
   assert.throws(()=>checkDist(outDir),/Source leak/);
   build({outDir});fs.appendFileSync(path.join(outDir,'index.html'),'<script src="/admin/assets/secret.js"></script>');
   assert.throws(()=>checkDist(outDir),/Unmounted resource/);
+  // The site header may link out; anything else outside the mount is refused.
   build({outDir});const page=path.join(outDir,'index.html');
+  assert.match(fs.readFileSync(page,'utf8'),/<a href="\/precos\/">Preços<\/a>/);
+  for(const link of ['/admin/','https://example.org/']){
+   fs.appendFileSync(page,`<a href="${link}">x</a>`);
+   assert.throws(()=>checkDist(outDir),/Unmounted resource|Remote\/unsafe/,link);build({outDir});
+  }
   fs.writeFileSync(page,fs.readFileSync(page,'utf8').replace('id="account-key"','id="account-key" name="account-key"'));
   assert.throws(()=>checkDist(outDir),/Natively submittable credential/);
   build({outDir});fs.writeFileSync(page,fs.readFileSync(page,'utf8').replace('id="login-button" class="button-primary" type="submit" disabled>','id="login-button" class="button-primary" type="submit">'));
@@ -39,7 +45,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
    assert.ok(served.includes(from),from);fs.writeFileSync(drifted,served.replace(from,to));
    assert.throws(()=>checkDist(outDir,drifted),/Served company policy/,from);
   }
-  assert.equal(checkDist(outDir),128);
+  assert.equal(checkDist(outDir),130);
   assert.throws(()=>build({outDir:root}),/Unsafe output/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

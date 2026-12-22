@@ -6,17 +6,18 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Abastevo Empresas · Gestão de frotas</title>
-  <link rel="icon" href="/empresas/assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/empresas/assets/tokens.css">
+  <!-- FONT_HINTS -->
+  <link rel="icon" href="/empresas/assets/favicon-mono.svg" type="image/svg+xml" sizes="any" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/empresas/assets/favicon-dark.svg" type="image/svg+xml" sizes="any" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="/empresas/assets/site.css">
   <link rel="stylesheet" href="/empresas/assets/business.css">
   <script type="module" src="/empresas/assets/main.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
-  <header class="company-header">
-    <div class="brand-lockup"><img src="/empresas/assets/abastevo-logo.svg" width="40" height="40" alt=""><span>abastevo<span class="brand-divider">/</span><strong>empresas</strong></span></div>
-    <button id="logout-button" class="button-quiet" type="button" hidden>Sair da conta</button>
-  </header>
+  <div class="landing-home company-chrome">
+  <!-- SITE_HEADER -->
+  </div>
   <div class="shell-layout">
     <aside id="workspace-nav" class="workspace-nav" aria-label="Navegação da empresa" hidden>
       <p class="eyebrow">MEU PAINEL</p>
@@ -50,8 +51,9 @@
         <p class="login-note">O código é pessoal e funciona uma vez. Se ele venceu, peça outro a quem convidou você. Ainda não tem o aplicativo? Acesse abastevo.com.br.</p>
       </section>
       <section id="login-view" class="login-layout" aria-labelledby="login-title">
+        <nav class="company-crumb" aria-label="Caminho da página"><a href="/">Início</a> / <strong aria-current="page">Abastevo Empresas</strong></nav>
         <div class="welcome-copy">
-          <p class="eyebrow">GESTÃO DE FROTAS</p>
+          <p class="eyebrow">Gestão de frotas</p>
           <h1>Da saída à prestação de contas.</h1>
           <p class="welcome-description">Planeje viagens, acompanhe abastecimentos e confira os gastos da equipe em um só painel.</p>
           <ol class="welcome-steps"><li>Convide motoristas para a equipe</li><li>Organize veículos e missões</li><li>Revise despesas e abastecimentos</li></ol>
