@@ -42,6 +42,7 @@ const ACCEPTED = [
   `/v1/orgs/${org}/fueling-redemptions/list`,
 ];
 const SUPPLIERS = ['create','list','names/list',id+'/update',id+'/archive'].map(path=>'/v1/orgs/'+org+'/fleet/suppliers/'+path);
+const CONSUMPTION = ['/v1/orgs/'+org+'/intelligence/consumption/read'];
 const MAINTENANCE = ['plans/save','work-orders/review/list','work-orders/review/decide'].map(path=>'/v1/orgs/'+org+'/maintenance/'+path);
 // Near misses: unused server routes, other planes, suffixes, queries and traversal.
 const REFUSED = [
@@ -58,8 +59,8 @@ const REFUSED = [
 
 test('the transport admits exactly the management and agreements routes the panels send', async () => {
   const { api, calls } = await signedIn();
-  for (const path of [...ACCEPTED,...MAINTENANCE,...SUPPLIERS]) assert.deepEqual(await api.privatePost(path, {}), {}, path);
-  assert.deepEqual(calls, [...ACCEPTED,...MAINTENANCE,...SUPPLIERS]);
+  for (const path of [...ACCEPTED,...MAINTENANCE,...SUPPLIERS,...CONSUMPTION]) assert.deepEqual(await api.privatePost(path, {}), {}, path);
+  assert.deepEqual(calls, [...ACCEPTED,...MAINTENANCE,...SUPPLIERS,...CONSUMPTION]);
 });
 
 test('near-miss management and agreement routes are refused before any request', async () => {

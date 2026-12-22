@@ -1,17 +1,13 @@
-import { count, dateTime, distance, duration, money, product, quantity } from './format.js';
+import { consumptionRate, count, dateTime, distance, duration, money, product, quantity } from './format.js';
 
 // Fixed pt-BR copy of the evidence each detector stores (BR-FIND-002). A value
 // that is missing or of another shape is left out, never echoed.
-const RATIO = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const FLAGS: Record<string, string> = { READING_BELOW_PREVIOUS: 'menor que a anterior', IMPLAUSIBLE_RATE: 'uso acima do plausível no intervalo' };
 type Evidence = Record<string, unknown>;
 const number = (v: unknown): number | null => typeof v === 'number' && Number.isSafeInteger(v) ? v : null;
 const written = (v: unknown): string => typeof v === 'string' ? v : '';
 
-function consumption(usage: number | null, milli: number | null, seconds: boolean): string {
-  if (!usage || !milli) return '';
-  return seconds ? `${RATIO.format(milli * 3.6 / usage)} L/h` : `${RATIO.format(usage / milli)} km/L`;
-}
+const consumption = (usage: number | null, milli: number | null, hours: boolean): string => usage && milli ? consumptionRate(usage, milli, hours) : '';
 export function evidenceLine(type: string, e: Evidence): string {
   const parts: string[] = [];
   if (type === 'FT-001') {

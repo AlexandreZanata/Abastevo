@@ -56,11 +56,13 @@ JOIN LATERAL (
 LEFT JOIN org_meter_readings r ON (r.org_id,r.meter_id,r.id)=(f.org_id,f.meter_id,f.reading_id)
 LEFT JOIN org_meters m ON (m.org_id,m.id)=(f.org_id,f.meter_id)
 WHERE f.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR f.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
+ AND (COALESCE(cardinality(sqlc.arg(asset_ids)::text[]),0)=0 OR f.asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]))
  AND h.state<>'CANCELLED' AND f.product<>'ARLA_32' AND f.occurred_at<=statement_timestamp()
 UNION ALL
 SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_centavos,x.fill,x.review_state,
  x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,false,true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
 FROM org_internal_fuelings x WHERE x.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR x.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
+ AND (COALESCE(cardinality(sqlc.arg(asset_ids)::text[]),0)=0 OR x.asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]))
  AND x.product<>'ARLA_32' AND x.occurred_at<=statement_timestamp()
 ORDER BY asset_id,occurred_at,occurred_submicro,id;
 
@@ -78,3 +80,14 @@ SELECT EXISTS (
  SELECT 1 FROM org_assets a WHERE sqlc.arg(dimension)::text='ASSET'
  AND (a.org_id,a.id)=(sqlc.arg(org_id)::text::uuid,sqlc.arg(dimension_id)::text::uuid)
 )::boolean;
+
+-- name: ConsumptionVehicles :many
+-- Only vehicles with a fueling have something to show.
+SELECT a.id::text AS id,a.name,COALESCE(NULLIF(a.plate,''),a.fleet_number)::text AS identifier
+FROM org_assets a
+WHERE a.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR a.id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
+ AND (sqlc.arg(after_id)::text='' OR (a.name COLLATE "C",a.id)>(SELECT c.name COLLATE "C",c.id FROM org_assets c
+  WHERE (c.org_id,c.id)=(a.org_id,NULLIF(sqlc.arg(after_id)::text,'')::uuid)))
+ AND (sqlc.arg(asset_id)::text<>'' OR EXISTS(SELECT 1 FROM org_fuelings f WHERE (f.org_id,f.asset_id)=(a.org_id,a.id))
+  OR EXISTS(SELECT 1 FROM org_internal_fuelings x WHERE (x.org_id,x.asset_id)=(a.org_id,a.id)))
+ORDER BY a.name COLLATE "C",a.id LIMIT sqlc.arg(row_limit)::int;

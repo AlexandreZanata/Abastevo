@@ -1057,6 +1057,7 @@ sql:
       - db/migrations/000317_organization_fueling_capacity.sql
       - db/migrations/000333_organization_fueling_duplicate_decisions.sql
       - db/migrations/000337_organization_finding_detection.sql
+      - db/migrations/000347_organization_fueling_late_entry.sql
     gen:
       go:
         package: intelligence

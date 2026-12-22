@@ -10280,6 +10280,30 @@ operator path; it does not enable anything by itself.
   other permission the coverage must match. So an `OWNER` gives every company
   role, in the whole company or in one part, and an `ADMIN` gives every one
   except `OWNER` and `FINANCE`.
+- **B-BR-EMP-741 — Consumption by vehicle (BR-FUEL-025..036).** A member with
+  `kpi.dashboard.read` over the whole organization reads, for each vehicle with
+  fuelings, the consumption and the cost per kilometre or hour. A figure exists
+  only between two approved full tanks with a valid reading. It sums what
+  entered after the first one, up to and including the last one. Each fuel has
+  its own line, and a line divides sums, never averages. The period filter
+  chooses the intervals whose closing full tank lies in it.
+- **B-BR-EMP-742 — Say what is missing.** An interval that cannot be measured
+  shows one reason and no number: a fueling waiting for review, fuel that
+  entered without an approved record, a missing, doubtful or decreasing
+  reading, a changed meter, mixed fuels, a fuel the vehicle does not accept, a
+  second tank or energy source, or a method that does not cover the fuel. The
+  count of such intervals stands beside the figure. What was recorded after the
+  last full tank is shown as waiting, with the reason that will stop the next
+  interval. A vehicle that was never filled completely says so.
+- **B-BR-EMP-743 — Warn about a late fueling (BR-FUEL-022).** A fueling whose
+  signed operation first reached the server more than the limit of days after
+  it happened is stored with `LATE_ENTRY`. It keeps its real instant and its
+  place among the other fuelings. Approving it needs a note. The limit is 7
+  days, and the company may choose from 0 to 90 in the finding settings. The
+  limit in force at the receipt decides, so a later change moves no warning. A
+  request without the limit keeps the stored one. Fuelings stored before this
+  rule have no warning. In a closed month it can be stored, but its approval is
+  refused with `PERIOD_LOCKED` until the month is reopened.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10343,3 +10367,13 @@ operator path; it does not enable anything by itself.
   invites João as a driver and, after he accepts, makes him supervisor of
   Norte. Bruno, administrator, makes Carla fleet manager; when he tries to make
   her finance he is refused, and Ana does it.
+- **BUC-EMP-388 — How much does each truck consume?** Ana opens the
+  consumption of the company. Truck 12 shows 3.25 km/L and R$ 1.90 per
+  kilometre from three intervals, and one interval without enough data. She
+  opens it, sees that one fueling has no reading, and asks the driver for it.
+  When the reading or a correction is approved, the next consultation already
+  uses it.
+- **BUC-EMP-389 — The receipt found in the cab.** João finds a receipt from ten
+  days ago and records it with its real date. The fueling arrives with the late
+  warning. Ana compares it with the receipt and approves it with a note. The
+  interval that contains that day is measured again with it.
