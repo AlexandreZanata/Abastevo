@@ -117,6 +117,7 @@ Every permission used by any module is listed here. A module that needs a new ke
 | `fleet.asset.read` / `fleet.asset.manage` | Read / register and change assets |
 | `fleet.asset.assign` | Assign assets to employees |
 | `fleet.reservation.manage` | Reserve and block assets |
+| `fleet.supplier.manage` | Maintain the organization's suppliers |
 | `fleet.supplier.manage` | Maintain suppliers |
 | `meter.reading.record` / `meter.reading.correct` | Record a reading / correct or void one |
 | `trip.mission.manage` | Plan and assign missions |
@@ -197,6 +198,7 @@ Cell values: `O` allowed in the whole assigned scope; `S` allowed on own records
 | Read assets (`fleet.asset.read`) | O | O | O | O | O | O | S | S | O |
 | Assign vehicle (`fleet.asset.assign`) | O | O | O | O | — | — | — | — | — |
 | Reserve and block assets (`fleet.reservation.manage`) | O | O | O | O | — | — | — | — | — |
+| Maintain suppliers (`fleet.supplier.manage`) | O | O | O | — | O | — | — | — | — |
 | Record reading (`meter.reading.record`) | O | O | O | O | — | — | S | S | — |
 | Correct reading (`meter.reading.correct`) | O | O | O | O | — | — | — | — | — |
 | Plan missions (`trip.mission.manage`) | O | O | O | O | — | — | — | — | — |
@@ -503,3 +505,7 @@ Evidence
 The F8 lifecycle amendment (`org-permissions-v8`) adds organization-wide
 `org.lifecycle.manage` for `OWNER` with fresh company authentication. The
 other permissions and the 13 fixed roles retain the v7 definitions.
+
+The supplier amendment (`org-permissions-v9`, EDR-413) grants
+`fleet.supplier.manage` to `OWNER`, `ADMIN`, `FLEET_MANAGER` and `FINANCE` as
+`O` over the whole organization. Every other v8 cell is preserved.

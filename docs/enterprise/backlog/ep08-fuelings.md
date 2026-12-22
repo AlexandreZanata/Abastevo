@@ -14,7 +14,7 @@ The C1 fueling path uses the approved synthetic receipt scope. Consumption, refe
 - **Meta:** module FUEL · phase F3 · cut - · priority P1 · type API · size M · state TODO
 - **Objective:** Record a fueling establishment without modifying the public catalog.
 - **Rules and use cases:** BR-FUEL-011, BR-FUEL-012, BR-FUEL-013, BR-FUEL-014, BR-SRC-004, UC-FUEL-05
-- **Depends on:** EMP-FUEL-002, EMP-FLEET-009
+- **Depends on:** EMP-FUEL-002
 - **Read first:** [fueling specification](../modules/fuelings.md) §§4–12, [validation scenarios](../testing.md) and F0 decisions
 - **Scope:** in: read-only catalog link, private supplier or not-found entry · out: public station writes and device coordinates
 - **Areas:** existing: directory read ports and organization suppliers · proposed: scoped fueling place links

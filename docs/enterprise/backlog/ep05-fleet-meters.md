@@ -18,22 +18,6 @@ This epic delivers the organization's asset register (vehicles, machines, implem
 - **Risks and assumptions:** The backfill assumes assets created before this task are owned; the panel must let a manager correct that. The counterpart becomes a supplier reference only when the supplier registry exists.
 - **Done when:** The invariant test passes after random sequences of tenure changes.
 
-### EMP-FLEET-009 — Supplier registry
-- **Meta:** module FLEET · phase F3 · cut - · priority P1 · type API · size S · state TODO
-- **Objective:** Give the organization its own list of stations, workshops, lessors and other suppliers, so that fuelings, expenses, tenure and maintenance point to one record instead of free text, without touching the public catalog.
-- **Rules and use cases:** BR-FLEET-034, BR-FLEET-035, BR-SRC-004, BR-TEN-005, UC-FLEET-11
-- **Depends on:** EMP-PLAT-002, EMP-AUTH-003
-- **Read first:** [modules/fleet](../modules/fleet.md) §3, §4 (supplier rules) and §7; [04-business-rules](../business-rules.md) §2; [11-privacy-security](../privacy-security.md) §4 (BR-PRIV-005).
-- **Scope:** in: supplier table, create, edit, archive, list and read, kinds, optional CNPJ or CPF with check-digit validation through the existing kernel type, optional read-only reference to a catalog station, reference-data projection with name and kinds only · out: any write to the catalog, supplier invoices and payables (finance epic), agreements (station commerce), the panel screen SCR-FLEET-07 (no task in INDEX yet).
-- **Areas:** existing: `backend/db/migrations/`, `backend/internal/modules/kernel/`, `backend/internal/modules/directory/` (read only), `contracts/openapi/v1.yaml` · new (proposed): `backend/internal/modules/fleet/application/`, `backend/db/queries/fleet/`
-- **Steps:** 1) Migration with a partial unique index on the document among suppliers that are not archived. 2) Use cases with authorization and audit. 3) Read-only port to the station catalog for the optional reference. 4) Contract, vectors, isolation tests and a test that no catalog table is written.
-- **Deliverable:** Supplier routes and a reference-data projection for field clients.
-- **Acceptance:** AC1 a supplier with a valid alphanumeric CNPJ is accepted and one with wrong check digits is refused; AC2 a second supplier with the same document receives `SUPPLIER_DOCUMENT_TAKEN`; AC3 linking a catalog station changes no row of the catalog; AC4 the reference-data projection exposes name and kinds only; AC5 an archived supplier cannot be chosen for a new record and stays on old ones.
-- **Negative cases:** supplier identifier of another organization; a member without `fleet.supplier.manage` reading the document or contact; a station identifier that does not exist; the same CNPJ in two organizations (accepted, invisible to each other); replayed create.
-- **Validation:** V-SQL, V-ISO, V-AUTHZ, V-IDEM, V-API, V-PRIV · migration: additive table · rollback: capability flag off; table remains
-- **Risks and assumptions:** The permissions matrix has no row for `fleet.supplier.manage`; the roles assumed in the specification must be confirmed. A later merge of two catalog stations must not break the reference; it is stored as an identifier and resolved at read time.
-- **Done when:** The isolation suite passes and the catalog-untouched test passes.
-
 ### EMP-FLEET-012 — Panel: fleet list, detail and assignments
 - **Meta:** module FLEET · phase F2 · cut C1 · priority P0 · type WEB · size M · state TODO
 - **Objective:** Give managers the screens to register assets, see the fleet and assign drivers, so that the first cut can be set up without direct database work.

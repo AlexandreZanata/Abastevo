@@ -1,6 +1,7 @@
 import { type FindingDecision } from './findings.js';
 import { ApiError, type CompanyTransport } from './api.js';
 import { stockTanks } from './stock.js';
+import { supplierNames, type SupplierName } from './suppliers.js';
 import { FleetApi } from './fleet.js';
 import { isDataMode, type Authority, isUuid, record } from './model.js';
 
@@ -155,6 +156,7 @@ export interface IntelligenceSource {
   saveTank(orgId: string, payload: Record<string, unknown>): Promise<void>;
   movements(orgId:string, tank:string, signal?:AbortSignal):Promise<Record<string, unknown>>;
   recordMovement(orgId:string, payload:Record<string, unknown>, signal?:AbortSignal):Promise<Record<string, unknown>>;
+  suppliers(orgId:string, signal:AbortSignal):Promise<SupplierName[]>;
   listConsolidation(orgId: string): Promise<{ grants: ConsolidationGrantItem[] }>;
 }
 
@@ -356,6 +358,7 @@ export class IntelligenceApi implements IntelligenceSource {
     await this.api.privatePost(`/v1/orgs/${orgId}/stock/tanks/save`, payload);
   }
 
+  suppliers(orgId:string, signal:AbortSignal) { return supplierNames(this.api, orgId, signal); }
   recordMovement(orgId:string, payload:Record<string, unknown>, signal?:AbortSignal) {
     return this.api.privatePost(`/v1/orgs/${orgId}/stock/movements/record`, payload, signal);
   }

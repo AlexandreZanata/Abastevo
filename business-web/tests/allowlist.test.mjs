@@ -41,12 +41,14 @@ const ACCEPTED = [
   `/v1/orgs/${org}/fueling-authorizations/list`, `/v1/orgs/${org}/fueling-authorizations/issue`, `/v1/orgs/${org}/fueling-authorizations/${id}/cancel`,
   `/v1/orgs/${org}/fueling-redemptions/list`,
 ];
+const SUPPLIERS = ['create','list','names/list',id+'/update',id+'/archive'].map(path=>'/v1/orgs/'+org+'/fleet/suppliers/'+path);
 const MAINTENANCE = ['plans/save','work-orders/review/list','work-orders/review/decide'].map(path=>'/v1/orgs/'+org+'/maintenance/'+path);
 // Near misses: unused server routes, other planes, suffixes, queries and traversal.
 const REFUSED = [
   `/v1/orgs/${org}/intelligence/kpis/overviews`, `/v1/orgs/${org}/intelligence/findings/review/list`, `/v1/orgs/${org}/intelligence/settings/delete`,
   `/v1/orgs/${org}/audit/events/list?limit=500`, `/v1/orgs/${org}/audit/events/export`, `/v1/orgs/${org}/maintenance/plans/save/`,
   `/v1/orgs/${org}/maintenance/work-orders/review/decides`, `/v1/orgs/${org}/maintenance/work-orders/review/list?all`, `/v1/orgs/${org}/maintenance/requests/mine`, `/v1/orgs/${org}/stock/movements/list/`, `/v1/orgs/${org}/stock/movements/lists`,
+  `/v1/orgs/${org}/fleet/suppliers/${id}/delete`, `/v1/orgs/${org}/fleet/suppliers/names`, `/v1/orgs/${org}/fleet/suppliers/list/`, `/v1/orgs/${org}/fleet/suppliers/${id}`,
   `/v1/orgs/${org}/stock/tanks/list/`, `/v1/orgs/${org}/consolidation/grants/save`,
   `/v1/orgs/${org}/station-agreements/${id}/accept`, `/v1/orgs/${org}/station-agreements/not-an-identifier/read`, `/v1/orgs/${org}/station-agreements/${id}/read/x`,
   `/v1/orgs/${org}/fueling-authorizations/${id}/read`, `/v1/orgs/${org}/fueling-authorizations/${id}/redeem`, `/v1/orgs/${org}/fueling-redemptions/confirm`,
@@ -56,8 +58,8 @@ const REFUSED = [
 
 test('the transport admits exactly the management and agreements routes the panels send', async () => {
   const { api, calls } = await signedIn();
-  for (const path of [...ACCEPTED,...MAINTENANCE]) assert.deepEqual(await api.privatePost(path, {}), {}, path);
-  assert.deepEqual(calls, [...ACCEPTED,...MAINTENANCE]);
+  for (const path of [...ACCEPTED,...MAINTENANCE,...SUPPLIERS]) assert.deepEqual(await api.privatePost(path, {}), {}, path);
+  assert.deepEqual(calls, [...ACCEPTED,...MAINTENANCE,...SUPPLIERS]);
 });
 
 test('near-miss management and agreement routes are refused before any request', async () => {

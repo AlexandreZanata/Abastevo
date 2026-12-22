@@ -10130,6 +10130,26 @@ operator path; it does not enable anything by itself.
   lifecycle checks, held readings and authorization answer with it. The unit of
   the activation stays as `initial_allocation`. The unit an asset left can be
   archived; an asset out of service does not return into an archived unit.
+- **B-BR-EMP-679 — The company keeps its own suppliers.** Who holds
+  `fleet.supplier.manage` over the organization creates, changes and archives
+  them with one or more kinds and a name (UC-FLEET-11). A CNPJ or CPF is
+  optional, checked by its digits and used by one supplier in use at a time: the
+  second receives `SUPPLIER_DOCUMENT_TAKEN`. Archiving is final and frees the
+  document. Another organization can hold the same document and neither learns
+  of the other.
+- **B-BR-EMP-680 — A supplier never writes the catalog.** Only a supplier of
+  kind `STATION` names a catalog station, by identifier. Its current public name
+  is read with the list; the station row is not changed.
+- **B-BR-EMP-681 — Names for everyone, documents for who maintains.** Who holds
+  `fleet.asset.read` over the organization reads identifier, name, kinds and
+  whether it is archived. Document, contact and address need
+  `fleet.supplier.manage`. A CPF is personal data: the server returns only its
+  check digits, finds it only when typed whole, and an edit that does not send
+  the document keeps it. The audit stores no name, document or contact.
+- **B-BR-EMP-682 — A record names a supplier in use.** A work order, a stock
+  receipt, an operating cost or a payable that gains a supplier must name one of
+  the same organization that is not archived, or is refused. A record that
+  already names one keeps it after the archive and can still be worked on.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10154,3 +10174,8 @@ operator path; it does not enable anything by itself.
   to Sul from now on with the reason "harvest". The trip João started in the
   morning stays in Norte. Ana no longer opens the truck; the manager of Sul
   does. She had scheduled another truck for January and withdraws that move.
+- **BUC-EMP-367 — The workshop has a record.** Carla registers "Oficina Central"
+  with the owner's CPF; the list shows `***.***.***-25`. Ana opens a work order
+  and chooses it by name, without seeing the CPF. Bruno tries to register the
+  same CPF and is told that a supplier in use has it. A year later Carla archives
+  the workshop: the old order still names it, a new one cannot.
