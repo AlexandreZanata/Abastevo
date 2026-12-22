@@ -8,12 +8,19 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-CONDITION = "    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}"
+READY = "github.event_name != 'pull_request' || github.event.pull_request.draft == false"
+SCOPE = f"    if: ${{{{ {READY} }}}}"
+CHECKS = f"    if: ${{{{ ({READY}) && needs.scope.outputs.verified != 'true' }}}}"
+REQUIRED = f"    if: ${{{{ always() && ({READY}) }}}}"
+
+
+def jobs(workflow):
+    return dict(re.findall(r'(?ms)^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|\Z)', workflow.split('\njobs:\n', 1)[1]))
 
 
 class CadenceTests(unittest.TestCase):
     def test_backups_and_drafts_do_not_execute_jobs(self):
-        for name, job_count in (('quick', 1), ('backend', 2), ('ci', 1)):
+        for name, checks in (('quick', 'parts'), ('backend', 'integration'), ('ci', 'test')):
             workflow = (ROOT / f'.github/workflows/{name}.yml').read_text()
             with self.subTest(workflow=name):
                 push = workflow.split('  push:\n', 1)[1].split('\n  pull_request:', 1)[0]
@@ -25,9 +32,45 @@ class CadenceTests(unittest.TestCase):
                 self.assertIn('synchronize', types)
                 self.assertIn('permissions:\n  contents: read\n', workflow)
                 self.assertIn('  cancel-in-progress: true\n', workflow)
-                jobs = re.findall(r'(?m)^  [a-z]+:\n(    if: [^\n]+)', workflow.split('\njobs:\n', 1)[1])
-                self.assertEqual(len(jobs), job_count)
-                self.assertTrue(all(condition == CONDITION for condition in jobs))
+                found = jobs(workflow)
+                self.assertEqual(set(found), {'scope', checks, 'record'} | ({'quick'} if name == 'quick' else set()))
+                self.assertIn(SCOPE + '\n', found['scope'])
+                self.assertIn('    needs: scope\n' + CHECKS + '\n', found[checks])
+                # Without a condition the record is skipped unless every check passed.
+                self.assertIn(f'    needs: [{checks}]\n', found['record'])
+                self.assertNotRegex(found['record'], r'(?m)^    if:')
+                self.assertNotIn('continue-on-error', workflow)
+
+    def test_only_main_asks_for_an_earlier_result(self):
+        for name in ('quick', 'backend', 'ci'):
+            found = jobs((ROOT / f'.github/workflows/{name}.yml').read_text())
+            with self.subTest(workflow=name):
+                self.assertIn(f'run: python3 scripts/ci-verified-tree.py check --workflow {name}\n', found['scope'])
+                self.assertIn(f'run: python3 scripts/ci-verified-tree.py record --workflow {name}\n', found['record'])
+                self.assertIn('      verified: ${{ steps.tree.outputs.verified }}\n', found['scope'])
+        self.assertIn('if os.environ["GITHUB_EVENT_NAME"] == "push" else None', (ROOT / 'scripts/ci-verified-tree.py').read_text())
+
+    def test_caches_are_written_on_main_and_hold_no_test_result(self):
+        for name in ('quick', 'backend', 'ci'):
+            workflow = (ROOT / f'.github/workflows/{name}.yml').read_text()
+            with self.subTest(workflow=name):
+                self.assertIn('actions/cache/restore@', workflow)
+                self.assertNotIn('actions/cache/save@', workflow)
+                self.assertNotRegex(workflow, r'(?m)^ +cache: (true|gradle)$')
+        cache = (ROOT / '.github/workflows/ci-cache.yml').read_text()
+        self.assertNotIn('pull_request', cache.split('\njobs:\n', 1)[0])
+        for command in re.findall(r'go test [^\n]*', cache):
+            self.assertIn("-run '^$'", command)
+        self.assertIn('AbstractTestTask>().configureEach { enabled = false }', cache)
+        # Workflows with signing keys or registry access build from nothing.
+        for name in ('release-staging', 'android-play-deploy', 'android-release'):
+            self.assertNotIn('actions/cache', (ROOT / f'.github/workflows/{name}.yml').read_text())
+
+    def test_every_action_is_pinned_by_commit(self):
+        for path in [*(ROOT / '.github').rglob('*.yml')]:
+            for used in re.findall(r'(?m)^\s*(?:- )?uses: (\S+)', path.read_text()):
+                with self.subTest(path=path.name, used=used):
+                    self.assertRegex(used, r'^(\./\S+|\S+@[0-9a-f]{40})$')
 
     def test_required_ready_check_has_no_path_filter(self):
         quick = (ROOT / '.github/workflows/quick.yml').read_text()
@@ -35,7 +78,20 @@ class CadenceTests(unittest.TestCase):
         self.assertNotIn('paths:', events)
         self.assertNotIn('paths-ignore:', events)
         self.assertIn('    name: Quick verification\n', quick)
-        self.assertIn('        run: make quick-verify\n', quick)
+        found = jobs(quick)
+        self.assertIn('        run: make quick-verify PART=${{ matrix.part }}\n', found['parts'])
+        self.assertIn('    name: Quick verification\n', found['quick'])
+        self.assertIn('    needs: [scope, parts]\n' + REQUIRED + '\n', found['quick'])
+        self.assertIn('          test "$SCOPE" = success\n', found['quick'])
+        self.assertIn('          test "$PARTS" = success || { test "$PARTS" = skipped && test "$VERIFIED" = true; }\n', found['quick'])
+
+    def test_the_parts_of_the_quick_gate_are_the_whole_gate(self):
+        quick = (ROOT / '.github/workflows/quick.yml').read_text()
+        script = (ROOT / 'scripts/quick-verify.sh').read_text()
+        parts = re.search(r'(?m)^        part: \[(.*)\]$', quick).group(1).split(', ')
+        self.assertEqual(sorted(parts), sorted(set(re.findall(r'\bruns ([a-z]+)\b', script))))
+        self.assertIn(f"    all|{'|'.join(parts)}) ;;\n", script)
+        self.assertIn('PART="${PART:-all}"', script)
 
     def test_release_gate_workflows_run_on_every_main_push(self):
         # release-staging waits for quick, CI and backend on the exact main

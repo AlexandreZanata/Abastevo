@@ -1,0 +1,36 @@
+# Go tools of the gate, pinned by version. Building them took about five
+# minutes in every job. The key holds a digest of this file, so a new pin builds
+# them again; the module version inside each binary is checked either way.
+name: Pinned Go tools
+description: Restore or build sqlc, staticcheck, vacuum and govulncheck at the pinned versions.
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ~/pinned-go-tools
+        key: pinned-go-tools-${{ runner.os }}-${{ hashFiles('.github/actions/go-tools/action.yml') }}
+    - shell: bash
+      env:
+        HIT: ${{ steps.cache.outputs.cache-hit }}
+      run: |
+        export GOBIN="$HOME/pinned-go-tools"
+        # staticcheck and govulncheck cannot read export data of newer patches.
+        while read -r toolchain module package version; do
+          if [ "$HIT" != true ]; then
+            GOTOOLCHAIN="$toolchain" go install "$module$package@$version"
+          fi
+          binary="$GOBIN/$(basename "$module$package")"
+          go version -m "$binary" | awk -v module="$module" -v version="$version" \
+            '$1 == "mod" && $2 == module && $3 == version { found = 1 } END { exit !found }' || {
+            echo "ERROR: $binary is not $module@$version" >&2
+            exit 1
+          }
+        done <<'TOOLS'
+        auto github.com/sqlc-dev/sqlc /cmd/sqlc v1.31.1
+        go1.27.1 honnef.co/go/tools /cmd/staticcheck v0.8.1
+        auto github.com/daveshanley/vacuum / v0.30.6
+        go1.27.1 golang.org/x/vuln /cmd/govulncheck v1.8.0
+        TOOLS
+        echo "$GOBIN" >> "$GITHUB_PATH"

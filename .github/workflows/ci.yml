@@ -24,16 +24,63 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  scope:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    name: android scope
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      verified: ${{ steps.tree.outputs.verified }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      # On main, the same files may have passed in their pull request already.
+      - id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci-verified-tree.py check --workflow ci
+
+  test:
+    needs: scope
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.scope.outputs.verified != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
           java-version: 17
+      # Dependencies and compiled classes, filled by ci-cache.yml on main. That
+      # job runs no test, so no test result can come from the cache.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}
+          restore-keys: |
+            gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}-
+            gradle-
       - name: Test Android release versioning and publication guards
         run: python3 -m unittest discover -s scripts/android -p 'test_*.py'
       - name: Run unit tests
-        run: ./gradlew test --no-daemon --max-workers=1
+        run: ./gradlew test --no-daemon --max-workers=4
+
+  record:
+    needs: [test]
+    name: android record
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - id: tree
+        run: python3 scripts/ci-verified-tree.py record --workflow ci
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.tree.outputs.name }}
+          path: ${{ runner.temp }}/verified-tree.txt
+          retention-days: 14
+          overwrite: true

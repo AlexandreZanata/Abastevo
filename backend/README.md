@@ -110,12 +110,23 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
   `infra/compose.validation.yml` (unique project, `storage-init`) provides them.
 - The preparer binaries must not be group/world-writable (the trusted bridge
   refuses them), hence the `chmod`.
-- CI (`.github/workflows/backend.yml`) splits integration into parallel legs:
-  `organization/adapters` in 4 shards, `platform/apicontract` in 2, everything
-  else in one. Reproduce a leg with
+- `migratetest.Apply` gives a test its own migrated database by copying a
+  template that is built once per chain of migrations; it runs the real
+  migrator whenever the target is not an empty local database.
+- CI (`.github/workflows/backend.yml`) splits integration into nine parallel
+  legs: `organization/adapters` in 4 shards, `platform/apicontract` in 2 and
+  the other packages in 3, balanced by the seconds in
+  `scripts/backend-integration-weights.json`. Reproduce a leg with
   `python3 scripts/backend-integration-shard.py --package ./internal/modules/organization/adapters --shard 0 --shards 4`
-  or `--rest`. The matrix and `SHARDED` must agree
+  or `--rest --shard 0 --shards 3`. When the legs drift apart, download the
+  `integration-times-*` artifacts of a run into a directory and pass it to
+  `--record`. The matrix and `SHARDED` must agree
   (`python3 scripts/tests/test-backend-integration-shard.py`).
+- Unit tests, static checks and the vulnerability scan run once per commit, in
+  `quick.yml`; `make quick-verify PART=go` is that runner.
+- A push to main does not repeat a gate whose pull request passed on exactly
+  the same files (`scripts/ci-verified-tree.py`). `ci-cache.yml` fills the
+  build caches from main; it compiles and never stores a test result.
 - Two suites in `cmd/api` start the real process and guard the API as a whole:
   `TestEveryContractOperationAnswersAsDocumented` calls every operation of the
   contract without credentials, and `TestPublicReadsReturnTheExpectedValues`
