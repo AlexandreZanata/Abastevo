@@ -159,7 +159,7 @@ func TestReadinessMeasuresTheDatabaseNotTheRequestQueue(t *testing.T) {
 	dsn.Host = database.listener.Addr().String()
 	private, scrape := metricsAddress(t)
 	h, _ := startAPIProcess(t, dsn.String(), private)
-	h.call(h.req("GET", "/health/ready", nil), 200)
+	h.becomesReady()
 
 	// Signed requests have no room, so only they can still hold all eighteen.
 	release := stuck(t, f, "identity_challenges", 21, 18, func(int) *http.Request {

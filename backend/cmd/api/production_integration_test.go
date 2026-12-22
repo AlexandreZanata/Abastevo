@@ -58,6 +58,26 @@ type apiChallenge struct {
 	Nonce string `json:"nonce"`
 }
 
+// becomesReady waits like the probe of the cluster: a process is ready only with
+// its nearby index loaded, tries again by itself and never waits longer than 20
+// seconds for it.
+func (h apiHarness) becomesReady() {
+	h.t.Helper()
+	for deadline := time.Now().Add(25 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		resp, err := h.client.Get(h.base + "/health/ready")
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode == http.StatusOK {
+			return
+		}
+		if time.Now().After(deadline) {
+			h.t.Fatalf("still not ready: %d", resp.StatusCode)
+		}
+	}
+}
+
 func (h apiHarness) call(req *http.Request, want int) map[string]any {
 	h.t.Helper()
 	resp, err := h.client.Do(req)
@@ -262,7 +282,7 @@ func testPublicProcessIdentityAndSignedWrites(t *testing.T, development bool, co
 	if runtimeScriptMode() {
 		applyRuntimeScript(t, conn, scriptLogin)
 	}
-	h.call(h.req("GET", "/health/ready", nil), 200)
+	h.becomesReady()
 	station := "c0000000-0000-4000-8000-000000000001"
 	if _, err := conn.Exec(ctx, "INSERT INTO directory_stations(id,display_name,municipality_code,state) VALUES ($1,'Validation Station','3550308','SP')", station); err != nil {
 		t.Fatal(err)

@@ -288,7 +288,7 @@ func TestRuntimeRoleServesProductionProcessAndEnterprise(t *testing.T) {
 	// organization transaction is refused by requireSafeOrgRole.
 	t.Run("superuser login is refused by the organization role guard", func(t *testing.T) {
 		h, _ := startAPIProcess(t, ownerDSN, "ANPFUEL_ENTERPRISE_ENABLED=true")
-		h.call(h.req("GET", "/health/ready", nil), 200)
+		h.becomesReady()
 		_, session := h.accountLogin("ownerdsnprobe")
 		company := &companyClient{h: h}
 		company.post("/v1/org-access/session/login", map[string]any{"family_id": session["family_id"], "access_token": session["access_token"]}, 200)
@@ -302,7 +302,7 @@ func TestRuntimeRoleServesProductionProcessAndEnterprise(t *testing.T) {
 	})
 
 	h, env := startAPIProcess(t, runtimeDSN, "ANPFUEL_ENTERPRISE_ENABLED=true", "ANPFUEL_FORUM_ENABLED=true")
-	h.call(h.req("GET", "/health/ready", nil), 200)
+	h.becomesReady()
 
 	// Public reads already exercised by the production process tests.
 	station := "c0000000-0000-4000-8000-000000000011"
