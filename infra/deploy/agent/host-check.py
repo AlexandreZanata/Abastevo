@@ -15,12 +15,21 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
 USER_AGENT = "abastevo-host-check/1 (+https://abastevo.com.br/)"
 DAILY_BACKUP = re.compile(r"^daily-(\d{8}T\d{6}Z)$")
 WATCHED_UNIT_PREFIXES = ("abastevo-", "k3s")
+API_APP = "abastevo-temp-api"
+# A container in one of these states will not serve until somebody acts.
+STUCK_REASONS = ("CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "ErrImageNeverPull",
+                 "CreateContainerConfigError", "CreateContainerError", "InvalidImageName")
+REQUESTS_TOTAL = re.compile(r'^http_requests_total\{(.*)\} (\S+)$')  # route templates hold braces
+LABEL = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
 
 
 def env_number(name, default):
@@ -54,6 +63,15 @@ class Settings:
         self.monitoring_max_minutes = env_number("HOST_CHECK_MONITORING_MAX_AGE_MINUTES", 20)
         self.offsite_max_hours = env_number("HOST_CHECK_OFFSITE_MAX_AGE_HOURS", 72)
         self.repeat_hours = env_number("HOST_CHECK_REPEAT_HOURS", 4)
+        self.deploy_state = Path(os.environ.get("HOST_CHECK_DEPLOY_STATE", "/var/lib/abastevo-deploy"))
+        # Longer than the timer interval, so no death falls between two runs.
+        self.restart_minutes = env_number("HOST_CHECK_RESTART_WINDOW_MINUTES", 12)
+        self.unready_minutes = env_number("HOST_CHECK_UNREADY_MINUTES", 5)
+        self.min_api_errors = env_number("HOST_CHECK_MIN_API_ERRORS", 20)
+        self.max_api_error_pct = env_number("HOST_CHECK_MAX_API_ERROR_PCT", 5)
+        self.public_urls = os.environ.get("HOST_CHECK_PUBLIC_URLS", "https://abastevo.com.br/health/ready "
+                                          "https://abastevo.com.br/").split()
+        self.public_retry_seconds = env_number("HOST_CHECK_PUBLIC_RETRY_SECONDS", 20)
 
 
 def run_command(argv):
@@ -62,6 +80,61 @@ def run_command(argv):
     except (OSError, subprocess.TimeoutExpired):
         return 127, ""
     return done.returncode, done.stdout
+
+
+def pod_metrics(kubectl, namespace, pod):
+    """Read the private metrics of one pod.
+
+    The listener is on the pod's loopback on purpose; a port-forward reaches
+    it without publishing anything.
+    """
+    process = subprocess.Popen(
+        [*kubectl, "-n", namespace, "port-forward", "--address", "127.0.0.1", f"pod/{pod}", ":9090"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    # A cluster that hangs must not eat the unit's time limit: then no notice
+    # at all would leave. Ending the child ends the read below.
+    watchdog = threading.Timer(20, process.kill)
+    watchdog.start()
+    try:
+        match = re.match(r"Forwarding from 127\.0\.0\.1:(\d+) ", process.stdout.readline())
+        if not match:
+            raise RuntimeError("kubectl port-forward")
+        with urlopen(f"http://127.0.0.1:{match.group(1)}/metrics", timeout=10) as response:
+            return response.read(4 << 20).decode("utf-8", "replace")
+    finally:
+        watchdog.cancel()
+        process.terminate()
+        process.stdout.close()
+        process.wait(timeout=10)
+
+
+def http_status(url):
+    """Status of one uncached request, 0 when nothing answered."""
+    request = Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urlopen(request, timeout=15) as response:
+            return response.status
+    except HTTPError as error:
+        return error.code
+    except OSError:
+        return 0
+
+
+def request_counts(exposition):
+    """Requests and 5xx answers per route; probes are not users."""
+    total, errors = 0, {}
+    for line in exposition.splitlines():
+        match = REQUESTS_TOTAL.match(line)
+        if not match:
+            continue
+        labels, count = dict(LABEL.findall(match.group(1))), int(float(match.group(2)))
+        route = labels.get("route", "")
+        if route.startswith("/health"):
+            continue
+        total += count
+        if labels.get("class") == "5xx":
+            errors[route] = errors.get(route, 0) + count
+    return total, errors
 
 
 def parse_time(value):
@@ -79,9 +152,12 @@ class Checker:
     change notices; the detail carries the numbers of this run.
     """
 
-    def __init__(self, settings, run=run_command, now=None):
+    def __init__(self, settings, run=run_command, now=None, counters=None, metrics=None, http=http_status):
         self.s = settings
         self.run = run
+        self.metrics = metrics or (lambda pod: pod_metrics(settings.kubectl, settings.namespace, pod))
+        self.http = http
+        self.counters = dict(counters or {})
         self.now = now or datetime.now(timezone.utc)
         self.findings = []
         self.failed_checks = []
@@ -91,7 +167,8 @@ class Checker:
 
     def evaluate(self):
         for check in (self.discard, self.fstrim, self.timers, self.failed_units, self.sync_user,
-                      self.memory, self.io_pressure, self.disk, self.cronjobs, self.backup):
+                      self.memory, self.io_pressure, self.disk, self.cronjobs, self.backup,
+                      self.release, self.pods, self.api_errors, self.edge, self.public_site):
             try:
                 check()
             except Exception:  # a check that cannot run is unknown, never green
@@ -264,6 +341,112 @@ class Checker:
                          f"last verified off-host pull was {age:.1f} h ago")
 
 
+    def release(self):
+        # The agent latches a failed release and tries nothing else for it, so
+        # without this rule only the person who merged would ever notice.
+        if (self.s.deploy_state / "operator-hold.json").is_file():
+            self.add("deploy_hold", "critical", "hold",
+                     "a rollback was incomplete: every release waits for `abastevo-deploy-agent release-hold`")
+        checked = self.s.deploy_state / "checked.json"
+        if not checked.is_file():
+            return
+        rejected = json.loads(checked.read_text())
+        current = json.loads((self.s.deploy_state / "current.json").read_text())
+        rejected_at = datetime.fromtimestamp(checked.stat().st_mtime, timezone.utc)
+        # The file outlives the problem: a later success makes it history.
+        if rejected.get("status") != "rejected" or rejected["sha"] == current["sha"] \
+                or parse_time(current["applied_at"]) > rejected_at:
+            return
+        self.add("release_rejected", "critical", f"{rejected['sha']} {rejected.get('stage', '')}",
+                 f"release {rejected['sha'][:8]} was refused at stage {rejected.get('stage', 'unknown')}; "
+                 f"{current['sha'][:8]} keeps running. Fix it with a new release or `plan --recheck`")
+
+    def service_pods(self):
+        code, out = self.run([*self.s.kubectl, "-n", self.s.namespace, "get", "pods", "-o", "json"])
+        if code != 0:
+            raise RuntimeError("kubectl get pods")
+        # Job pods end by design, the evaluator's even in Error while it alerts.
+        return [p for p in json.loads(out)["items"]
+                if not any(o.get("kind") == "Job" for o in p["metadata"].get("ownerReferences") or [])]
+
+    @staticmethod
+    def ready_condition(pod):
+        return next((c for c in pod["status"].get("conditions") or [] if c["type"] == "Ready"), {})
+
+    def pods(self):
+        troubles = []
+        for pod in self.service_pods():
+            app = pod["metadata"].get("labels", {}).get("app", pod["metadata"]["name"])
+            known = len(troubles)
+            for container in pod["status"].get("containerStatuses") or []:
+                name = f"{app}/{container['name']}"
+                waiting = (container.get("state", {}).get("waiting") or {}).get("reason")
+                # The restart counter dies with the pod at the next release;
+                # the time of the last death does not depend on it.
+                died = container.get("lastState", {}).get("terminated") or {}
+                if waiting in STUCK_REASONS:
+                    troubles.append(f"{name} {waiting}")
+                elif died.get("exitCode") and died.get("finishedAt") \
+                        and hours_since(self.now, parse_time(died["finishedAt"])) * 60 <= self.s.restart_minutes:
+                    troubles.append(f"{name} {died.get('reason') or 'Error'}")
+            ready = self.ready_condition(pod)
+            if len(troubles) == known and ready.get("status") != "True" and ready.get("lastTransitionTime") \
+                    and hours_since(self.now, parse_time(ready["lastTransitionTime"])) * 60 >= self.s.unready_minutes:
+                troubles.append(f"{app} not ready")
+        if troubles:
+            shown = ", ".join(sorted(set(troubles)))
+            self.add("pod_unhealthy", "critical", shown, "containers that died or cannot serve: " + shown)
+
+    def api_errors(self):
+        serving = [p["metadata"]["name"] for p in self.service_pods()
+                   if p["metadata"].get("labels", {}).get("app") == API_APP
+                   and not p["metadata"].get("deletionTimestamp")
+                   and self.ready_condition(p).get("status") == "True"]
+        if not serving:
+            return  # pod_unhealthy and public_site_down own that case
+        pod = sorted(serving)[-1]
+        total, errors = request_counts(self.metrics(pod))
+        previous = self.counters.get("api")
+        self.counters["api"] = {"pod": pod, "at": self.now.timestamp(), "total": total, "errors": errors}
+        if previous is None:
+            return
+        # Counters start again with every pod.
+        same = previous["pod"] == pod and previous["total"] <= total
+        base_total, base_errors = (previous["total"], previous["errors"]) if same else (0, {})
+        requests = total - base_total
+        fresh = {route: count - base_errors.get(route, 0) for route, count in errors.items()}
+        failed = sum(fresh.values())
+        if failed < self.s.min_api_errors or 100 * failed < self.s.max_api_error_pct * requests:
+            return
+        severity = "critical" if 2 * failed >= requests else "warning"
+        worst = max(sorted(fresh), key=fresh.get)
+        minutes = (self.now.timestamp() - previous["at"]) / 60
+        self.add("api_errors", severity, severity,
+                 f"{failed} of {requests} API requests answered 5xx in {minutes:.0f} min, most on {worst}")
+
+    def edge(self):
+        # Shared by every site of the host and without Restart= in its unit.
+        state = self.systemd_show("caddy.service", "ActiveState").get("ActiveState")
+        if state != "active":
+            self.add("edge_down", "critical", "caddy.service", f"caddy.service is {state}")
+
+    def public_site(self):
+        # Through the public address, so DNS, Cloudflare and the certificate
+        # count too. A blip is not an outage: three attempts must fail.
+        down = []
+        for url in self.s.public_urls:
+            for attempt in range(3):
+                if attempt:
+                    time.sleep(self.s.public_retry_seconds)
+                if self.http(f"{url}?host-check={int(time.time())}") == 200:
+                    break
+            else:
+                down.append(url)
+        if down:
+            self.add("public_site_down", "critical", ",".join(down),
+                     "no healthy answer in three attempts: " + ", ".join(down))
+
+
 def ntfy_sender(settings):
     topic = settings.topic_file.read_text().strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", topic):
@@ -313,30 +496,31 @@ def load_ledger(path):
     try:
         data = json.loads(path.read_text())
     except FileNotFoundError:
-        return {}
-    rules = data.get("rules")
-    if not isinstance(rules, dict):
+        return {}, {}
+    rules, counters = data.get("rules"), data.get("counters", {})
+    if not isinstance(rules, dict) or not isinstance(counters, dict):
         raise ValueError("ledger is malformed")
-    return rules
+    return rules, counters
 
 
-def save_ledger(path, rules):
+def save_ledger(path, rules, counters):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as handle:
-        json.dump({"rules": rules}, handle, sort_keys=True)
+        json.dump({"rules": rules, "counters": counters}, handle, sort_keys=True)
         handle.flush()
         os.fsync(handle.fileno())
     os.replace(handle.name, path)
 
 
-def main(run=run_command, send=None, now=None):
+def main(run=run_command, send=None, now=None, metrics=None, http=http_status):
     settings = Settings()
     now = now or datetime.now(timezone.utc)
-    findings = Checker(settings, run=run, now=now).evaluate()
-    ledger = load_ledger(settings.state)
+    ledger, counters = load_ledger(settings.state)
+    checker = Checker(settings, run=run, now=now, counters=counters, metrics=metrics, http=http)
+    findings = checker.evaluate()
     send = send or ntfy_sender(settings)
     updated, failures = notify(ledger, findings, send, now, settings.repeat_hours)
-    save_ledger(settings.state, updated)
+    save_ledger(settings.state, updated, checker.counters)
     rules = ",".join(sorted(f["rule"] for f in findings)) or "none"
     print(f"abastevo-host-check: firing={rules} notify_failures={failures}")
     return 1 if failures else 0

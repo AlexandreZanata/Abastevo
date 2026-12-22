@@ -205,8 +205,16 @@ checks every 10 minutes what lives outside it: online `discard` on `/`,
 `fstrim.timer`, enabled timers that will never fire again, failed `abastevo-*`/`k3s*`
 units, UID 1000 for the monthly updater, available RAM, I/O pressure, free
 disk, the freshness of the registry, monitoring and daily backup CronJobs,
-the newest verified daily backup and the last off-host pull. It pushes to the same ntfy topic, so it also
+the newest verified daily backup and the last off-host pull. It also watches what
+users feel: a refused release (`release_rejected`), containers that die or cannot
+serve (`pod_unhealthy`), the share of 5xx answers since the last run
+(`api_errors`), the host's Caddy (`edge_down`) and the public site through DNS
+and Cloudflare (`public_site_down`). It pushes to the same ntfy topic, so it also
 notices when this evaluator stops (`monitoring_stale`).
+
+`api_errors` counts a 503 that the API answers to protect itself as an error.
+Refusals with 429 fall into the class `4xx` together with ordinary client
+mistakes, so the check cannot tell them apart.
 
 ## Known gaps
 - `enterprise-portal-refresh` jobs that lose the refresh lock

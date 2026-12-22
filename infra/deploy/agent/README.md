@@ -160,7 +160,8 @@ lists all environment variables and the timer commands.
 ## Host check
 
 `abastevo-host-check.timer` runs `host-check.py` as root every 10 minutes
-(read-only apart from its ledger in `/var/lib/abastevo-host-check`). It pushes
+(read-only apart from its ledger in `/var/lib/abastevo-host-check`, which also
+keeps the last API counters). It pushes
 to the operator's ntfy topic (`/etc/abastevo-monitoring/ntfy-topic`, never in
 Git) when a rule starts firing, when what fires changes (for example another
 unit fails), every 4 hours while it keeps firing, and once when it resolves.
@@ -184,6 +185,12 @@ unit fails), every 4 hours while it keeps firing, and once when it resolves.
 
 Thresholds are `HOST_CHECK_*` variables in `host-check.py` (set them in a
 service drop-in). The unit fails only when a notice could not be sent or the
+| `release_rejected` | critical | the newest release was refused and the older one keeps running (`checked.json` against `current.json`); names the stage |
+| `deploy_hold` | critical | an incomplete rollback holds every release |
+| `pod_unhealthy` | critical | a service container died with an error in the last 12 min, cannot start (`CrashLoopBackOff`, image or config errors), or its pod is not ready for 5 min; Job pods are left out |
+| `api_errors` | warning, critical from 50% | at least 20 API answers and 5% of all since the last run are 5xx (health probes left out); names the worst route. Read from the pod's private metrics through a port-forward |
+| `edge_down` | critical | the host's `caddy.service` is not active |
+| `public_site_down` | critical | `https://abastevo.com.br/` or its `/health/ready` gives no 200 in three attempts 20 s apart, through DNS and Cloudflare |
 ledger could not be written; findings themselves keep it green. Run it by
 hand with `systemctl start abastevo-host-check.service` and read
 `journalctl -u abastevo-host-check.service -n 5`.
