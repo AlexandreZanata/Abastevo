@@ -90,6 +90,17 @@ func TestSIGTERMWithdrawsReadinessBeforeClosingListener(t *testing.T) {
 	if status("/health/ready") != 200 {
 		t.Fatal("initial readiness")
 	}
+	steady := &http.Client{Timeout: 5 * time.Second}
+	t.Cleanup(steady.CloseIdleConnections)
+	before, err := steady.Get(base + "/normal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, before.Body)
+	_ = before.Body.Close()
+	if before.Close {
+		t.Fatal("a serving process must keep connections open")
+	}
 	reader, writer := io.Pipe()
 	t.Cleanup(func() { _ = writer.Close(); _ = reader.Close() })
 	uploadDone := make(chan error, 1)
@@ -123,6 +134,19 @@ func TestSIGTERMWithdrawsReadinessBeforeClosingListener(t *testing.T) {
 			t.Fatal("readiness did not withdraw")
 		}
 		time.Sleep(time.Millisecond)
+	}
+	// A proxy that keeps connections open must be told to leave, or its next
+	// request reaches this process instead of the replacement.
+	pooled := &http.Client{Timeout: 5 * time.Second}
+	t.Cleanup(pooled.CloseIdleConnections)
+	r, err := pooled.Get(base + "/normal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, r.Body)
+	_ = r.Body.Close()
+	if r.StatusCode != 200 || !r.Close {
+		t.Fatalf("draining answer: status %d, close %v", r.StatusCode, r.Close)
 	}
 	for i := 0; i < 5; i++ {
 		if status("/normal") != 200 || status("/health/live") != 200 {

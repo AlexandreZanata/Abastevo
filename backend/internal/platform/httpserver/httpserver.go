@@ -101,6 +101,11 @@ func New(opts Options, handler http.Handler) (*Server, error) {
 	// why NewRouter sets explicit handlers below).
 	srv := &Server{listener: listener, shutdown: opts.ShutdownTimeout, drainDelay: opts.ShutdownDrainDelay}
 	bounded := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A leaving process still answers, but tells the proxy to open its
+		// next connection elsewhere: a kept one would pin traffic here.
+		if srv.draining.Load() {
+			w.Header().Set("Connection", "close")
+		}
 		if srv.draining.Load() && r.URL.Path == "/health/ready" {
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Content-Type", "application/json")
