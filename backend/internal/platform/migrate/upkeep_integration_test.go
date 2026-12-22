@@ -44,3 +44,24 @@ func TestUsualWritesReachAutovacuum(t *testing.T) {
 		}
 	}
 }
+
+// Every membership is written into each index of the table, 45 000 a run.
+func TestRunMembershipHasNoRepeatedIndex(t *testing.T) {
+	conn := upToDate(t)
+	rows, err := conn.Query(t.Context(), `
+		SELECT narrow.indexrelid::regclass::text FROM pg_index AS narrow JOIN pg_index AS wide
+			ON wide.indrelid = narrow.indrelid AND wide.indexrelid <> narrow.indexrelid
+			AND wide.indkey::text LIKE narrow.indkey::text || ' %'
+		WHERE narrow.indrelid = 'registry_run_assertions'::regclass AND NOT narrow.indisunique`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repeated, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(repeated) != 0 {
+		t.Fatalf("%v only repeat the first columns of another index, %v", repeated, err)
+	}
+	var byAssertion bool
+	if err := conn.QueryRow(t.Context(), `SELECT EXISTS (SELECT FROM pg_index WHERE indexrelid = 'registry_membership_assertion_idx'::regclass AND indisvalid)`).Scan(&byAssertion); err != nil || !byAssertion {
+		t.Fatalf("no index finds the runs of an assertion: %v", err)
+	}
+}
