@@ -234,7 +234,8 @@
    "representative_route": "POST /v1/orgs/{org_id}/expenses/mine/list",
    "routes": [
     "POST /v1/orgs/{org_id}/expenses/mine/list",
-    "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/read"
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/read",
+    "POST /v1/orgs/{org_id}/reimbursements/mine/list"
    ]
   },
   {
@@ -263,14 +264,19 @@
    "status": "NOT_YET_ROUTED",
    "representative_route": "",
    "routes": [],
-   "reason": "Payable, payment and financial-period routes have not been delivered."
+   "reason": "The read-only key has no role grant. The reimbursement list requires fin.payment.record."
   },
   {
    "permission": "fin.payment.record",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Payable, payment and financial-period routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/reimbursements/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/reimbursements/list",
+    "POST /v1/orgs/{org_id}/reimbursements/{expense_id}/pay",
+    "POST /v1/orgs/{org_id}/reimbursements/{expense_id}/read",
+    "POST /v1/orgs/{org_id}/reimbursements/{expense_id}/reverse"
+   ],
+   "reason": ""
   },
   {
    "permission": "fin.period.close",

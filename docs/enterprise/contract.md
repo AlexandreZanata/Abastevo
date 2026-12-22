@@ -10054,6 +10054,30 @@ operator path; it does not enable anything by itself.
   values in plain words and leaves out what it does not recognise. A decision
   needs a written justification; the server refuses it on the member's own
   record (BR-FIND-007).
+- **B-BR-EMP-666 — A reimbursement exists because an expense was approved.**
+  Nobody creates it. An `APPROVED` direct expense or fueling whose current payer
+  is `EMPLOYEE` and whose company share is positive is one `REIMBURSEMENT`
+  payable of exactly that share (B-BR-EMP-194, 195). Its beneficiary is the
+  employee who submitted the direct expense, or the responsible employee of the
+  fueling, after merges. It never changes a cost, a budget or an indicator.
+- **B-BR-EMP-667 — Payments are recorded, not made.** A member with
+  `fin.payment.record` for the whole company, with fresh proof, records an
+  external payment: exact amount from 1 centavo to the remaining amount, day
+  (from the reporting day to today in the company's zone), means (`PIX`,
+  `TRANSFER`, `CASH`, `PAYROLL`, `OTHER`) and an optional note. The state is
+  derived: `OPEN`, `PARTIALLY_SETTLED`, `SETTLED`. The beneficiary never records
+  or reverses their own (`SELF_APPROVAL`). Writes serialize on the organization
+  and name the current revision, so two people cannot pay the same amount twice.
+  A closed accounting month does not prevent a payment: it is a cash fact.
+- **B-BR-EMP-668 — A wrong payment is reversed.** A reversal names one payment,
+  requires a reason and happens once. Both entries remain in the history. A
+  fueling voided after its payment leaves `OVERPAID`, a zero obligation and the
+  amount to recover; recording the return is a reversal.
+- **B-BR-EMP-669 — Who sees it.** The list and the history need
+  `fin.payment.record`. An employee with `exp.expense.read` sees only their own
+  reimbursements, with no name of who paid. A payment or a reversal writes one
+  audit event without the amount and sends one notice to the beneficiary's
+  active membership, with neither amount nor means.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10061,3 +10085,8 @@ operator path; it does not enable anything by itself.
   two identifiers. Within the hour Ana receives one notice, opens the finding,
   sees both records with 13 minutes between them and rejects one. The finding is
   withdrawn by the next run.
+- **BUC-EMP-363 — Reimburse a toll.** Bruno pays a R$ 32,50 toll and the expense
+  is approved. Carla, from finance, sees R$ 32,50 to reimburse, records a
+  transfer of R$ 20,00 and later R$ 12,50. Bruno sees it settled. Carla notices
+  that the second one went to another person, reverses it with a reason, and
+  R$ 12,50 is open again. The cost of the toll stays R$ 32,50 throughout.

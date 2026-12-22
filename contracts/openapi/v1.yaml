@@ -16756,6 +16756,302 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reimbursements/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReimbursementList
+      summary: List what the company owes to employees
+      description: Requires organization-wide fin.payment.record. Each approved direct expense or fueling that an employee paid is one reimbursement of its company share. By default only those with a difference between due and paid. Set history to true to include the settled ones.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseReviewListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Reimbursements ordered by expense UUID with the open total and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseReimbursementPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reimbursements/mine/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnReimbursementList
+      summary: List my reimbursements
+      description: Only reimbursements of the current member. Set history to true to include the settled ones.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseReviewListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Own reimbursements ordered by expense UUID with the open total and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseReimbursementPage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reimbursements/{expense_id}/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReimbursementRead
+      summary: Read one reimbursement and its recorded payments
+      description: Requires organization-wide fin.payment.record.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Current amounts and every recorded payment and reversal in order.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseReimbursementView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reimbursements/{expense_id}/pay:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReimbursementPay
+      summary: Record an external payment to an employee
+      description: Requires fresh proof. Records a payment that already happened elsewhere and moves no money. The amount is at most the remaining one and the day is between the reporting day and today. The beneficiary receives 409 SELF_APPROVAL. A stale revision returns 409 CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseReimbursementPayment'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002101
+              revision: 1
+              amount_centavos: '3250'
+              paid_on: '2026-11-20'
+              method: PIX
+      responses:
+        '200':
+          description: Recorded entry with the new revision, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseReimbursementEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/reimbursements/{expense_id}/reverse:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseReimbursementReverse
+      summary: Reverse a payment recorded by mistake
+      description: Requires fresh proof and a reason. Each payment is reversed at most once and both entries remain in the history.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseReimbursementReversal'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002102
+              revision: 2
+              entry_id: 7b0e2a54-0000-4000-8000-000000002101
+              reason: Paid to another person
+      responses:
+        '200':
+          description: Recorded entry with the new revision, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseReimbursementEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/expenses/review/list:
     post:
       tags:
@@ -46462,7 +46758,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 54
+          maxItems: 55
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -46521,6 +46817,7 @@ components:
             - rpt.export.run
             - import.batch.run
             - fin.period.reopen
+            - fin.payment.record
         invitation_grants:
           type: array
           uniqueItems: true
@@ -55200,6 +55497,200 @@ components:
           type: string
           pattern: '^(0|-?[1-9][0-9]*)$'
         over_committed:
+          type: boolean
+    EnterpriseReimbursementItem:
+      type: object
+      additionalProperties: false
+      required: [expense_id, source, category, asset_id, reporting_day, employee_id, employee_name, state, revision, due_centavos, paid_centavos, remaining_centavos]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        source:
+          type: string
+          enum: [DIRECT, FUELING]
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reporting_day:
+          type: string
+          format: date
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_name:
+          type: string
+          maxLength: 200
+        state:
+          type: string
+          enum: [OPEN, PARTIALLY_SETTLED, SETTLED, OVERPAID]
+          description: OVERPAID means that the expense was voided after its payment and the amount waits for its return.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+        due_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        remaining_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+    EnterpriseReimbursementPage:
+      type: object
+      additionalProperties: false
+      required: [items, open_records, open_centavos, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseReimbursementItem'
+        open_records:
+          type: integer
+          format: int64
+          minimum: 0
+        open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Exact total still owed over the whole list, not only this page.
+        next_cursor:
+          type: string
+          maxLength: 2048
+        data_mode:
+          type: string
+          enum: [SYNTHETIC, PILOT]
+    EnterpriseReimbursementView:
+      type: object
+      additionalProperties: false
+      required: [expense_id, source, category, asset_id, reporting_day, employee_id, employee_name, state, revision, due_centavos, paid_centavos, remaining_centavos, entries]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        source:
+          type: string
+          enum: [DIRECT, FUELING]
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reporting_day:
+          type: string
+          format: date
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_name:
+          type: string
+          maxLength: 200
+        state:
+          type: string
+          enum: [OPEN, PARTIALLY_SETTLED, SETTLED, OVERPAID]
+          description: OVERPAID means that the expense was voided after its payment and the amount waits for its return.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+        due_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        remaining_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        entries:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [entry_id, kind, amount_centavos, paid_on, method, note, recorded_at]
+            properties:
+              entry_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              kind:
+                type: string
+                enum: [PAYMENT, REVERSAL]
+              amount_centavos:
+                type: string
+                pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+              paid_on:
+                type: string
+                format: date
+              method:
+                type: string
+                enum: [PIX, TRANSFER, CASH, PAYROLL, OTHER]
+              note:
+                type: string
+                maxLength: 280
+              reversed_entry_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              recorded_at:
+                type: string
+                format: date-time
+    EnterpriseReimbursementPayment:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, amount_centavos, paid_on, method]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the reimbursement that the member saw.
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        paid_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, CASH, PAYROLL, OTHER]
+        note:
+          type: string
+          maxLength: 280
+    EnterpriseReimbursementReversal:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, entry_id, reason]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the reimbursement that the member saw.
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+    EnterpriseReimbursementEntryResult:
+      type: object
+      additionalProperties: false
+      required: [entry_id, revision, replayed]
+      properties:
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 2
+        replayed:
           type: boolean
     EnterpriseExpenseReviewListRequest:
       type: object

@@ -90,6 +90,7 @@ enabled_types
 end_reading
 ends_at
 engine_id
+entry_id
 entry_zone
 establishment
 establishment_id
@@ -173,6 +174,7 @@ owner_id
 owner_kind
 paid_centavos
 paid_cents
+paid_on
 parameters
 part_amount_centavos
 part_code

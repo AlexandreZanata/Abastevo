@@ -5,7 +5,8 @@ import { check, day, instant, known } from './reviewqueue.js';
 const closure = 'org.lifecycle.closure_requested';
 const market = 'data.watch.changed';
 const findings = 'find.finding.raised';
-const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir' };
+const reimbursed = 'exp.reimbursement.changed';
+const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou' };
 const localDay = (day: string) => day.split('-').reverse().join('/');
 
 // Render only registered local templates. Neither current producer issues
@@ -22,6 +23,10 @@ function notice(raw: unknown) {
     const raised = params.count;
     check(Object.keys(params).length === 1 && typeof raised === 'string' && /^[1-9]\d{0,8}$/.test(raised));
     text = raised === '1' ? 'Há 1 novo achado para conferir em Achados operacionais.' : 'Há ' + raised + ' novos achados para conferir em Achados operacionais.';
+  } else if (v.kind === reimbursed) {
+    check(Object.keys(params).length === 1 && (params.change === 'PAYMENT' || params.change === 'REVERSAL'));
+    text = params.change === 'PAYMENT' ? 'A empresa registrou um reembolso para você. Confira em Reembolsos.' :
+      'A empresa estornou o registro de um reembolso seu. Confira em Reembolsos.';
   } else {
     check(Object.keys(params).length === 3 && day(params.survey_end) && params.source === 'ANP' &&
       (params.change === 'INCREASE' || params.change === 'DECREASE'));

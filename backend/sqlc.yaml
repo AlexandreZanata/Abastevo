@@ -956,6 +956,7 @@ sql:
       - db/migrations/000172_organization_onboarding.sql
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
+      - db/migrations/000176_employee_profiles.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
@@ -968,6 +969,9 @@ sql:
       - db/migrations/000244_organization_expenses.sql
       - db/migrations/000257_organization_expense_document_links.sql
       - db/migrations/000310_organization_expense_reviews.sql
+      - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000315_organization_fueling_author.sql
+      - db/migrations/000338_organization_reimbursements.sql
     gen:
       go:
         package: expense

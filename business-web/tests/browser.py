@@ -437,9 +437,10 @@ def inbox_checks(page, context, origin, headers, org, member, other_member):
         page.locator("#notices-preferences").click()
         choices = page.locator("#notices-options")
         expect(choices).to_contain_text("Obrigatório")
-        # Both optional kinds can be muted; the closure notice cannot.
+        # The optional kinds can be muted; the closure notice cannot.
         expect(choices).to_contain_text("Achados para conferir")
-        expect(choices.locator("button")).to_have_count(2)
+        expect(choices).to_contain_text("Reembolsos de despesas que você pagou")
+        expect(choices.locator("button")).to_have_count(3)
         market = choices.locator("li").filter(has_text="Variações de preços da ANP")
         market.locator("button").click()
         expect(market).to_contain_text("Silenciado")
@@ -1416,6 +1417,60 @@ def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver
     print("PASS: maintenance schedule, due projection, independent quote return and approval, hold, release and one recognized cost")
 
 
+def reimbursement_checks(page, dsn, org, asset):
+    """An approved employee-paid expense is paid in two parts and one is reversed."""
+    expense, operation = str(uuid.uuid4()), str(uuid.uuid4())
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        member, employee, name = db.execute("""SELECT m.id::text, m.employee_id::text, e.display_name FROM org_memberships m
+            JOIN org_employee_profiles e ON (e.org_id,e.employee_id)=(m.org_id,m.employee_id)
+            WHERE m.org_id=%s AND e.display_name LIKE 'Pessoa sintética%%' ORDER BY m.id LIMIT 1""", (org,)).fetchone()
+        # The phone creates and the company approves this record elsewhere; both are covered on the server.
+        db.execute("SET LOCAL session_replication_role=replica")
+        db.execute("""INSERT INTO org_expenses(org_id,id,origin_kind,source_id,source_revision,operation_id,payload_digest,asset_id,author_membership_id,
+            author_employee_id,enrollment_id,category,paid_centavos,company_centavos,payer,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,
+            reporting_day,reporting_zone,reporting_source,review_state,revision)
+            VALUES(%s,%s,'DIRECT',%s,1,%s,'sha256:'||repeat('a',64),%s,%s,%s,%s,'TOLL',3250,3250,'EMPLOYEE',now()-interval '3 days',0,'America/Sao_Paulo',-10800,
+            (now()-interval '3 days')::date,'America/Sao_Paulo','organization','SUBMITTED',1)""",
+                   (org, expense, expense, operation, asset, member, employee, str(uuid.uuid4())))
+        db.execute("""INSERT INTO org_expense_review_entries(org_id,expense_id,sequence,revision,kind,state,reason,actor_membership_id,operation_id,category,payer,paid_centavos,company_centavos)
+            VALUES(%s,%s,3,1,'APPROVE','APPROVED','',%s,%s,'TOLL','EMPLOYEE',3250,3250)""", (org, expense, member, str(uuid.uuid4())))
+    page.locator("#reimbursements-load").click()
+    expect(page.locator("#reimbursements-total")).to_contain_text("32,50 em 1 registro.")
+    line = page.locator("#reimbursements-list li")
+    expect(line).to_contain_text(name)
+    expect(line).to_contain_text("A pagar")
+    line.locator("button").click()
+    expect(page.locator("#reimbursements-heading")).to_be_focused()
+    amount, method = page.locator("#reimbursements-amount"), page.locator("#reimbursements-method")
+    expect(amount).to_have_value("32,50")
+    def pay(value):
+        amount.fill(value)
+        page.locator("#reimbursements-day").fill(time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)))
+        method.select_option("PIX")
+        page.locator("#reimbursements-save").click()
+    pay("32,51")
+    expect(page.locator("#reimbursements-status")).to_contain_text("não pode superar")
+    pay("20,00")
+    expect(page.locator("#reimbursements-status")).to_have_text("Pagamento registrado.")
+    expect(line).to_contain_text("Pago em parte")
+    pay("12,50")
+    expect(page.locator("#reimbursements-list li")).to_have_count(0)
+    expect(page.locator("#reimbursements-facts")).to_contain_text("Falta pagar")
+    expect(page.locator("#reimbursements-pay")).to_be_hidden()
+    page.locator("#reimbursements-entry").select_option(index=2)
+    page.locator("#reimbursements-reason").fill("Pagamento feito a outra pessoa")
+    page.locator("#reimbursements-undo").click()
+    expect(page.locator("#reimbursements-status")).to_have_text("Estorno registrado.")
+    expect(page.locator("#reimbursements-entries li")).to_have_count(3)
+    expect(page.locator("#reimbursements-total")).to_contain_text("12,50 em 1 registro.")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT kind,amount_centavos FROM org_reimbursement_entries WHERE org_id=%s AND expense_id=%s ORDER BY sequence", (org, expense)).fetchall() == \
+            [("PAYMENT", 2000), ("PAYMENT", 1250), ("REVERSAL", 1250)]
+    print("PASS: reimbursement paid in two parts, one reversed with a reason, exact remaining amount")
+
+
 def finding_checks(page, dsn, org, asset):
     finding = str(uuid.uuid4())
     with psycopg.connect(dsn) as db:
@@ -2060,6 +2115,7 @@ def employee_checks(browser, origin, dsn):
         company_checks(page, dsn, other_org)
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver)
         budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
+        reimbursement_checks(page, dsn, other_org, asset)
     finally:
         reviewer.close()
     for width, height, theme in [(360, 800, "dark"), (768, 1024, "light"), (1440, 1000, "light")]:
@@ -2078,6 +2134,8 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#stock-tank")).to_be_empty()
     expect(page.locator("#stock-ledger")).to_be_empty()
     expect(page.locator("#budgets-list")).to_be_empty()
+    expect(page.locator("#reimbursements-list")).to_be_empty()
+    expect(page.locator("#reimbursements-entries")).to_be_empty()
     expect(page.locator("#budgets-target")).not_to_contain_text("SYN-01")
     expect(page.locator("#budgets-limit")).to_have_value("")
     expect(page.locator("#maintenance-list")).to_be_empty()

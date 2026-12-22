@@ -80,6 +80,7 @@ func TestChecklistRunQueueAndContentHintContractsAreExact(t *testing.T) {
 		"exp.expense.read",
 		"exp.expense.record",
 		"exp.expense.review",
+		"fin.payment.record",
 		"fin.period.close",
 		"fin.period.reopen",
 		"find.finding.read",

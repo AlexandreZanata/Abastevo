@@ -138,22 +138,6 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 
-### EMP-FIN-002 — Reimbursements for out-of-pocket expenses
-- **Meta:** module FIN · phase F3 · cut - · priority P1 · type API · size M · state TODO
-- **Objective:** Create a scoped reimbursement obligation for approved employee-paid expenses.
-- **Rules and use cases:** EDR-013, BR-REV-003, BR-REV-009, BR-MONEY-001, REQ-11.2, VAL-13
-- **Depends on:** EMP-FIN-001, EMP-EXP-002, EMP-APPR-001
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: authorized reimbursement and source link · out: external transfer or duplicating expense recognition
-- **Areas:** existing: payable domain, approved expense and review rules · proposed: reimbursement commands
-- **Steps:** Exercise employee-paid versus company-paid inputs, approval state, retry and duplicate obligations.
-- **Deliverable:** An audited reimbursement API with single-source evidence.
-- **Acceptance:** Reimbursement references the approved company amount and does not create another expense.
-- **Negative cases:** Duplicate obligation, wrong employee or organization, self-approval or pending cost reimbursed as approved.
-- **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-MONEY · migration: prove additive upgrade and recovery if persistent state changes · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-FIN-003 — Advances and settlement against expenses
 - **Meta:** module FIN · phase F3 · cut - · priority P2 · type API · size M · state TODO
 - **Objective:** Track advances and exact settlements against eligible expenses.
@@ -170,25 +154,9 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 
-### EMP-FIN-004 — Payment records and the single-cost invariant
-- **Meta:** module FIN · phase F3 · cut - · priority P1 · type DB · size M · state TODO
-- **Objective:** Record external payments once and keep the cost/settlement distinction.
-- **Rules and use cases:** EDR-013, BR-MONEY-001, BR-OFFL-004, BR-AUD-001, REQ-11.2, REQ-11.5, VAL-13
-- **Depends on:** EMP-FIN-001, EMP-EXP-002
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: scoped payment persistence and payable settlement · out: initiating provider payments or recording a second cost
-- **Areas:** existing: payable and expense stores and audited commands · proposed: payment records and idempotent settlement
-- **Steps:** Test exact amounts, partial and complete settlement, lost response and concurrent retry.
-- **Deliverable:** A durable payment record with one settlement effect per authorized operation.
-- **Acceptance:** Recording or replaying payment changes cash and obligation views only. The original cost remains once.
-- **Negative cases:** Duplicate payment, invalid total, partial failure, foreign obligation or provider settlement inferred from local recording.
-- **Validation:** V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-MONEY · migration: prove additive upgrade and recovery if persistent state changes · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-FIN-007 — Panel: payables, reimbursements and payments
 - **Meta:** module FIN · phase F3 · cut - · priority P1 · type WEB · size M · state TODO
-- **Objective:** Present payables, reimbursements and recorded payments in the company panel.
+- **Objective:** Present supplier payables beside the delivered reimbursements and their recorded payments in the company panel.
 - **Rules and use cases:** EDR-013, BR-TRUTH-001, BR-AUTH-013, BR-RPT-002, REQ-11.1
 - **Depends on:** EMP-FIN-002, EMP-FIN-004, EMP-PLAT-008
 - **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
