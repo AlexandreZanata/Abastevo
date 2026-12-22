@@ -1024,7 +1024,10 @@ sql:
       - db/migrations/000312_organization_trip_costs.sql
       - db/migrations/000315_organization_fueling_author.sql
       - db/migrations/000338_organization_reimbursements.sql
+      - db/migrations/000341_organization_suppliers.sql
+      - db/migrations/000348_organization_fueling_places.sql
       - db/migrations/000352_organization_advances.sql
+      - db/migrations/000356_organization_supplier_payables.sql
     gen:
       go:
         package: expense
