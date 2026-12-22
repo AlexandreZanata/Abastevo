@@ -7,9 +7,10 @@ final class PublishedDocumentsTests: XCTestCase {
         let documents = try XCTUnwrap(PublishedDocuments.current)
         XCTAssertEqual(documents.terms.version, TermsAcceptance.currentTerms)
         XCTAssertEqual(documents.privacy.version, TermsAcceptance.currentPrivacy)
-        XCTAssertEqual(documents.terms.blocks.filter { $0.kind == .h2 }.count, 6)
+        XCTAssertEqual(documents.terms.blocks.filter { $0.kind == .h2 }.count, 7)
         XCTAssertEqual(documents.privacy.blocks.filter { $0.kind == .h2 }.count, 14)
         XCTAssertTrue(documents.terms.blocks.contains { $0.text.contains("Piloto gratuito do Abastevo Empresas") })
+        XCTAssertTrue(documents.terms.blocks.contains { $0.text.contains("Assinatura do Abastevo Pauta") })
         XCTAssertTrue(documents.privacy.blocks.contains { $0.text.contains("Versão 1.3") })
         for article in [documents.terms, documents.privacy] {
             XCTAssertTrue(article.blocks.allSatisfy { !$0.text.isEmpty })

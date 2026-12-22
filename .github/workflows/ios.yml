@@ -125,10 +125,12 @@ jobs:
       - name: Run XCTest
         working-directory: iosApp
         run: |
+          # The longest walk takes 9 minutes on a slow runner. A test that hangs ends alone, not with the whole job.
           # shellcheck disable=SC2046 # one flag per test, none with spaces
           xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
             -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1' \
             -resultBundlePath "$RUNNER_TEMP/ios.xcresult" \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 -default-test-execution-time-allowance 900 \
             $(python3 ../scripts/ios-test-leg.py '${{ matrix.leg }}')
       - name: Export the screens visited by the UI tests
         if: ${{ !cancelled() }}
