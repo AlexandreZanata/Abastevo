@@ -169,6 +169,13 @@ func (r Refresh) Handle(ctx context.Context, job platformjobs.Job) error {
 	if !ok || !state.Valid() {
 		return r.recordNoop(refresh, now, payload, State{}, portalgen.Release{}, "awaiting-export")
 	}
+	_, err = portalgen.Recover(portalgen.RecoverOptions{RootDir: r.PortalRoot, SiteURL: r.SiteURL, OfficialOnly: r.OfficialOnly, Now: r.Now})
+	if errors.Is(err, portalgen.ErrReleaseBusy) {
+		return platformjobs.Postpone(err, refreshBusyDelay)
+	}
+	if err != nil {
+		return r.fail(ctx, refresh, now, payload, state, err)
+	}
 	current, releases, err := r.current()
 	if errors.Is(err, portalgen.ErrNoCurrentRelease) {
 		current = portalgen.Release{}

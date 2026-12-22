@@ -258,6 +258,11 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		return pruneAfterPromote(opts.Context, opts.RootDir, state)
 	}
 
+	// The replaced release needs an entry to stay the rollback target. One that
+	// cannot get it is still replaced.
+	if reconciled, err := reconcileState(opts.RootDir, state, current); err == nil {
+		state = reconciled
+	}
 	targetName := releaseName(content)
 	releasePath := filepath.Join(opts.RootDir, ReleaseDir, targetName)
 	if _, err := os.Stat(releasePath); err == nil {
@@ -360,6 +365,9 @@ func Rollback(opts RollbackOptions) (ReleaseState, error) {
 	if !exists {
 		return ReleaseState{}, ErrNoCurrentRelease
 	}
+	if reconciled, err := reconcileState(opts.RootDir, state, current); err == nil {
+		state = reconciled
+	}
 	release, ok := findRelease(state, opts.Target)
 	if !ok || release.Withdrawn {
 		return ReleaseState{}, ErrReleaseWithdrawn
@@ -412,6 +420,12 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 		return ReleaseState{}, err
 	}
 	defer unlock()
+	return withdrawLocked(opts)
+}
+
+// withdrawLocked stores the withdrawal before the pointer moves. A process
+// that dies in between leaves the marks, and Recover finishes the rest.
+func withdrawLocked(opts WithdrawOptions) (ReleaseState, error) {
 	now := opts.Now
 	if now == nil {
 		now = time.Now
@@ -427,13 +441,21 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 	if !exists {
 		return ReleaseState{}, ErrNoCurrentRelease
 	}
+	if reconciled, err := reconcileState(opts.RootDir, state, current); err == nil {
+		state = reconciled
+	}
 	withdrawnAt := now().UTC().Format(time.RFC3339)
 	reason := withdrawalPause
 	if opts.Reason == withdrawalRevoked {
 		reason = withdrawalRevoked
 	}
+	marked := false
 	for i := range state.Releases {
 		if state.Releases[i].ContentSHA256 == current {
+			marked = true
+			if state.Releases[i].Withdrawn && reason == withdrawalPause {
+				continue // A pause never softens an earlier withdrawal.
+			}
 			state.Releases[i].Withdrawn = true
 			state.Releases[i].WithdrawalReason = reason
 			// Invalid source content revokes its official identity: no
@@ -446,6 +468,9 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 				state = recordRevocation(state, state.Releases[i], reason, withdrawnAt)
 			}
 		}
+	}
+	if !marked && reason == withdrawalRevoked {
+		return ReleaseState{}, fmt.Errorf("%w: no entry to revoke", ErrReleaseState)
 	}
 	fallback := opts.Fallback
 	if fallback != "" {
@@ -473,6 +498,10 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 	if _, err := rebuildRetained(opts.RootDir, state, transitionRequired, defaultRetainKeep, defaultRetainMaxBytes, false); err != nil {
 		return ReleaseState{}, err
 	}
+	state.UpdatedAt = withdrawnAt
+	if err := writeReleaseState(opts.RootDir, state); err != nil {
+		return ReleaseState{}, err
+	}
 	if fallback != "" {
 		if err := switchCurrent(opts.RootDir, releaseName(fallback)); err != nil {
 			return ReleaseState{}, err
@@ -490,17 +519,25 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 	if err := writeReleaseState(opts.RootDir, state); err != nil {
 		return ReleaseState{}, err
 	}
-	// The pointer no longer selects withdrawn content. Purge it from the
-	// retained generation and drop older generations; a failure here is
-	// surfaced for a repair `retain`, never a served broken fallback.
-	var finalRequired []string
-	if fallback != "" {
-		finalRequired = append(finalRequired, fallback)
-	}
-	if _, err := rebuildRetained(opts.RootDir, state, finalRequired, defaultRetainKeep, defaultRetainMaxBytes, false); err != nil {
-		return ReleaseState{}, fmt.Errorf("portal release: withdrawal committed but retained purge failed; run portalrelease retain: %w", err)
+	if err := purgeWithdrawnAssets(opts.RootDir, state); err != nil {
+		return ReleaseState{}, err
 	}
 	return state, nil
+}
+
+// purgeWithdrawnAssets follows a withdrawal. The pointer no longer selects
+// withdrawn content. Purge it from the retained generation and drop older
+// generations; a failure here is surfaced for a repair `retain`, never a
+// served broken fallback.
+func purgeWithdrawnAssets(root string, state ReleaseState) error {
+	var required []string
+	if state.Current != "" {
+		required = append(required, state.Current)
+	}
+	if _, err := rebuildRetained(root, state, required, defaultRetainKeep, defaultRetainMaxBytes, false); err != nil {
+		return fmt.Errorf("portal release: withdrawal committed but retained purge failed; run portalrelease retain: %w", err)
+	}
+	return nil
 }
 
 // CurrentReleaseHeader returns the selected release metadata without rehashing

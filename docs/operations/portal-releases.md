@@ -63,6 +63,13 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
   after it wrote its receipt, so do not keep anything there under a `portal-`
   name.
 - Once `current` has moved, a run always writes `state.json` before it stops.
+- A process killed between those two steps leaves them apart. The next run
+  repairs that before anything else (`portalgen.Recover`): it rebuilds the
+  entry of the live release from its manifest, or finishes the withdrawal. It
+  refuses a release that is withdrawn, whose official identity is revoked, or
+  whose manifest does not match its hash.
+- A withdrawal writes its marks to `state.json` before the pointer moves, so a
+  kill never loses a revocation. A later pause does not soften one.
 
 ## B-BR-ESP-REL-01 — Release retention
 
@@ -182,4 +189,5 @@ The command refuses when:
 - there is no current release (after a withdrawal without fallback);
 - `current` and `state.json` disagree.
 
-Fix the pointer first; never edit `state.json` by hand.
+The next refresh repairs the second case; `portalrelease verify` shows when it
+is done. Never edit `state.json` by hand.
