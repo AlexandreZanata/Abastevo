@@ -80,6 +80,7 @@ class StationPageViewModel @Inject constructor(
     private val cityFeed: GetCityCommunityFeedUseCase,
     private val auth: AuthFlow,
     private val charging: ChargingDiscoveryRepository,
+    private val stationPin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null,
 ) : ViewModel() {
     private val identity = StationPageIdentity.parse(saved.get<String>("stationKey") ?: saved.get<String>("stationId").orEmpty())
     private val mutable = MutableStateFlow(StationPageState(fuel = saved.get<String>("fuelProduct")
@@ -128,6 +129,9 @@ class StationPageViewModel @Inject constructor(
                 catch (_: Exception) { null }
             }
             val cnpj = (identity as? StationPageIdentity.Legacy)?.cnpj
+            // B-BR-MAP-ROUTE-04: a position on the device routes before, or without, the directory.
+            val storedRoute = cnpj?.let { withContext(ioDispatcher) { stationPin?.stored(it) } }
+                ?.let { com.anpfuel.app.ui.map.MapRouteTarget.pointQuery(it) }
             val local = legacy?.stations?.firstOrNull { it.station.cnpj.digits == cnpj }
             if (request != generation) return@launch
             if (local != null) {
@@ -142,6 +146,7 @@ class StationPageViewModel @Inject constructor(
                 mutable.update { it.copy(name = local.station.displayName(), address = local.station.address,
                     brand = local.station.brand, navigationQuery = detail?.station?.navigationQuery, location = "${legacy.municipality}, ${legacy.state.abbreviation}", localDetail = detail) }
             }
+            if (storedRoute != null) mutable.update { it.copy(navigationQuery = storedRoute) }
             val canonicalRoute = identity as? StationPageIdentity.Canonical
             if (canonicalRoute != null) loadLinkedChargers(canonicalRoute.stationId, request)
             val outcome = withContext(ioDispatcher) {

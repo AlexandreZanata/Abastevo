@@ -127,7 +127,7 @@ data class StationsUiState(
 }
 
 sealed interface StationsNavigationEffect {
-    data class LaunchMaps(val navigationQuery: String) : StationsNavigationEffect
+    data class LaunchMaps(val navigationQuery: String, val stationName: String = "") : StationsNavigationEffect
 }
 
 /**
@@ -159,6 +159,7 @@ class StationsViewModel @Inject constructor(
      */
     private val sessionStore: AuthSessionStore? = null,
     private val driverEngagement: DriverEngagementStore? = null,
+    private val stationPin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null,
 ) : ViewModel() {
 
     private val savedStateHandleRef: SavedStateHandle = savedStateHandle
@@ -303,12 +304,13 @@ class StationsViewModel @Inject constructor(
                     deviceLocation = deviceLocation.coordinates,
                 )
             }.onSuccess { outcome ->
+                // The spinner stays until the position is known, so the map opens with its destination.
+                val route = (outcome as? FindNearestStationOutcome.Success)?.let {
+                    routeTo(it.station.cnpj.digits, it.navigationQuery, it.stationName)
+                }
                 _uiState.update { it.copy(isFindingNearest = false) }
                 when (outcome) {
-                    is FindNearestStationOutcome.Success ->
-                        _navigationEffects.emit(
-                            StationsNavigationEffect.LaunchMaps(outcome.navigationQuery),
-                        )
+                    is FindNearestStationOutcome.Success -> route?.let { _navigationEffects.emit(it) }
 
                     FindNearestStationOutcome.NoStationWithinRadius,
                     FindNearestStationOutcome.StationDetailMissing,
@@ -729,11 +731,15 @@ class StationsViewModel @Inject constructor(
             ) ?: return@launch
             currentCoroutineContext().ensureActive()
             val result = buildStationNavigationQueryUseCase(domain.station)
-            _navigationEffects.emit(
-                StationsNavigationEffect.LaunchMaps(result.navigationQuery),
-            )
+            _navigationEffects.emit(routeTo(cnpjDigits, result.navigationQuery, domain.station.displayName().trim()))
         }
     }
+
+    /** B-BR-MAP-ROUTE-04: the station position when known, else its address for the search. */
+    private suspend fun routeTo(cnpj: String, address: String, name: String) = StationsNavigationEffect.LaunchMaps(
+        stationPin?.invoke(cnpj)?.let { com.anpfuel.app.ui.map.MapRouteTarget.pointQuery(it) } ?: address,
+        name,
+    )
 
     fun downloadStationDetail(locale: Locale) {
         val state = _uiState.value.state ?: return

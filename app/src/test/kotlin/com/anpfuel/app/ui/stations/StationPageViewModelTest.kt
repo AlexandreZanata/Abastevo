@@ -51,9 +51,9 @@ class StationPageViewModelTest {
         every { auth.refreshSession() } returns AuthApiResult.Ok(null)
     }
     @AfterEach fun after() { Dispatchers.resetMain() }
-    private fun vm(key: String = id, fuel: String = "ETHANOL") = StationPageViewModel(
+    private fun vm(key: String = id, fuel: String = "ETHANOL", pin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null) = StationPageViewModel(
         SavedStateHandle(mapOf("stationKey" to key, "fuelProduct" to fuel)), local, resolve, detail,
-        prices, profile, cityFeed, auth, charging).also { it.ioDispatcher = dispatcher }
+        prices, profile, cityFeed, auth, charging, pin).also { it.ioDispatcher = dispatcher }
 
     @Test fun malformedRouteDoesNotReadOrInventStation() = runTest(dispatcher) {
         val vm = vm("../auth"); vm.load(Locale.US); advanceUntilIdle()
@@ -187,4 +187,16 @@ class StationPageViewModelTest {
         assertEquals(datedDetail?.station?.priceFormatted, vm.state.value.localDetail?.station?.priceFormatted)
     }
 
+    /** B-BR-MAP-ROUTE-04: "Rota e ir" never waits for the directory when the device knows the position. */
+    @Test fun aStoredPositionRoutesBeforeTheDirectoryAnswers() = runTest(dispatcher) {
+        val pin = mockk<com.anpfuel.application.usecase.directory.FindStationPinUseCase>()
+        coEvery { pin.stored("04218406000104") } returns com.anpfuel.domain.valueobject.GeoCoordinates.of(-23.55, -46.63)
+        val answer = CompletableDeferred<ServerStationDetailOutcome>()
+        coEvery { resolve("04218406000104") } coAnswers { answer.await() }
+        val vm = vm("04218406000104", pin = pin); vm.load(Locale.US); advanceUntilIdle()
+        assertNull(vm.state.value.canonical)
+        assertEquals("-23.55,-46.63", vm.state.value.navigationQuery)
+        answer.complete(ServerStationDetailOutcome.Unavailable(IOException())); advanceUntilIdle()
+        assertEquals("-23.55,-46.63", vm.state.value.navigationQuery)
+    }
 }

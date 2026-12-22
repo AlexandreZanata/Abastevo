@@ -1,6 +1,7 @@
 <resources>
     <string name="map_route_go">Rota e ir</string>
     <string name="map_route_search">Buscar destino</string>
+    <string name="map_route_unplaced">Posição exata não encontrada. Escolha o destino nos resultados ou busque outro endereço.</string>
     <string name="map_route_edit">Editar rota</string>
     <string name="map_route_locating">Buscando sua posição atual…</string>
     <string name="map_route_calculating">Calculando rota…</string>

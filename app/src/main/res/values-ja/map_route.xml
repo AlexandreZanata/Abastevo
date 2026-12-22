@@ -1,6 +1,7 @@
 <resources>
     <string name="map_route_go">ルートを作成</string>
     <string name="map_route_search">目的地を検索</string>
+    <string name="map_route_unplaced">正確な位置が見つかりません。検索結果から目的地を選ぶか、別の住所を検索してください。</string>
     <string name="map_route_edit">ルートを編集</string>
     <string name="map_route_locating">現在地を取得しています…</string>
     <string name="map_route_calculating">ルートを計算しています…</string>

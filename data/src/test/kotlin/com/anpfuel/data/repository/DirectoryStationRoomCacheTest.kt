@@ -275,4 +275,20 @@ class DirectoryStationRoomCacheTest {
         assertEquals(StationLocationQuality.UNKNOWN, degraded?.locationQuality)
         assertEquals(false, degraded?.hasPin)
     }
+
+    @Test
+    fun `a cnpj finds its station in any scope and prefers the newest record`() = runTest {
+        val newest = entity("city:map:3550308").copy(latitude = -23.56, savedAtMillis = 2_000_000L)
+        coEvery { dao.findByCnpj("04218406000104", "") } returns listOf(newest, entity("city:station-names:3550308"))
+
+        assertEquals(-23.56, DirectoryStationRoomCache(dao).loadByCnpj("04218406000104")?.latitude)
+    }
+
+    @Test
+    fun `a cnpj shared by two stations never picks one`() = runTest {
+        val other = entity().copy(stationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        coEvery { dao.findByCnpj("04218406000104", "") } returns listOf(entity(), other)
+
+        assertNull(DirectoryStationRoomCache(dao).loadByCnpj("04218406000104"))
+    }
 }

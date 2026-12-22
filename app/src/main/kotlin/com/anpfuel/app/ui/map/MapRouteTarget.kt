@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.map
 
+import com.anpfuel.domain.valueobject.GeoCoordinates
 import com.anpfuel.domain.routing.RoadAvoidance
 import com.anpfuel.domain.routing.RoutePoint
 import com.anpfuel.maps.engine.MapOverlayMarker
@@ -13,6 +14,9 @@ sealed interface MapRouteTarget {
     data class Address(val query: String) : MapRouteTarget
 
     companion object {
+        /** The query [fromStationQuery] reads back as a [Point]. */
+        fun pointQuery(point: GeoCoordinates): String = "${point.latitude},${point.longitude}"
+
         fun fromStationQuery(query: String, name: String): MapRouteTarget? {
             val value = query.trim()
             if (value.isEmpty()) return null
