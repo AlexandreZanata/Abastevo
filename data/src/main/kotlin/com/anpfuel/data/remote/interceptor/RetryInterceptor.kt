@@ -9,7 +9,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 import okhttp3.Call
 import okhttp3.Interceptor
+import okhttp3.RequestBody
 import okhttp3.Response
+import okio.BufferedSink
 
 /**
  * Repeats a read that failed for a passing reason, up to [maxRetries] more times.
@@ -18,7 +20,8 @@ import okhttp3.Response
  * phones refused together do not come back together, plus the `Retry-After` of the
  * answer. A server that asks for more than [MAX_RETRY_AFTER_SECONDS], or a wait
  * that does not fit in the call timeout, ends the attempts. A write is never
- * repeated here: its answer may have been lost after the server applied it.
+ * repeated, not even by OkHttp when a connection it used before breaks: the
+ * answer may have been lost after the server applied it.
  *
  * The wait runs on the thread of the call, which is never the main thread, and
  * stops when the call is cancelled or its thread interrupted.
@@ -34,8 +37,10 @@ class RetryInterceptor(
     }
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        val allowed = if (request.method in REPEATABLE_METHODS) maxRetries else 0
+        val asked = chain.request()
+        val isRead = asked.method in REPEATABLE_METHODS
+        val allowed = if (isRead) maxRetries else 0
+        val request = if (isRead) asked else asked.newBuilder().method(asked.method, asked.body?.let(::SentOnce)).build()
         val startedNanos = System.nanoTime()
         var retry = 0
         while (true) {
@@ -119,4 +124,12 @@ class RetryInterceptor(
          */
         val API_STATUSES = setOf(502, HttpURLConnection.HTTP_UNAVAILABLE, 504)
     }
+}
+
+/** OkHttp may still try another address before it sends the body, and never sends the body again. */
+private class SentOnce(private val body: RequestBody) : RequestBody() {
+    override fun contentType() = body.contentType()
+    override fun contentLength() = body.contentLength()
+    override fun isOneShot() = true
+    override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
 }

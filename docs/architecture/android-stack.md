@@ -202,8 +202,10 @@ dependencies {
   with a random part plus the server's `Retry-After` (more than 5 s ends the
   attempts). The ANP site gets three more attempts. The Abastevo API gets one
   (`OkHttpClientFactory.createForApiReads`), after 502, 503, 504 or a lost
-  connection, and none after 429 or 500; the other API clients repeat nothing. A
-  phone without network fails at once, so stored data shows without delay
+  connection, and none after 429 or 500; the other API clients repeat nothing. The
+  live forum conversation leaves the wait to its screen. A write is sent once, also
+  when a reused connection breaks. A phone without network fails at once, so stored
+  data shows without delay
 - A refused refresh (429, 5xx, no network) keeps data on the home, station list, city
   feed and station pages: station and price reads fall back to the last stored answer,
   the station page marks what it keeps as old and offers "try again". Station, official

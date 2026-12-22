@@ -1,7 +1,7 @@
 package com.anpfuel.data.di
 
 import com.anpfuel.data.remote.ApiEnvironment
-import com.anpfuel.data.remote.interceptor.RetryInterceptor
+import com.anpfuel.data.remote.interceptor.HttpsOnlyInterceptor
 import io.mockk.mockk
 import java.io.IOException
 import okhttp3.OkHttpClient
@@ -30,7 +30,10 @@ class ApiRetryPolicyTest {
         "helpfulness" to CommunityModule.provideCommunityHelpfulnessHttpClient(mockk(), origin),
         "intake" to IntakeModule.provideStationIntakeClient(origin),
         "feedback" to FeedbackModule.provideFeedbackHttpClient(mockk(), mockk(), origin),
+        "forum" to ForumModule.provideForumHttpClient(origin, mockk(), mockk(), mockk()),
+        "safety" to CommunitySafetyModule.provideCommunitySafetyGateway(origin, mockk(), mockk(), mockk()),
     )
+    private val live = mapOf("live" to ForumModule.provideForumLivePort(origin))
 
     @Test
     fun `a refusal by the rate limit is never repeated`() = forEachClient { name, client, server ->
@@ -64,17 +67,31 @@ class ApiRetryPolicyTest {
 
     @Test
     fun `a write whose answer was lost is never repeated`() = forEachClient { name, client, server ->
+        // OkHttp itself sends a request again when a connection that it used before breaks.
+        server.enqueue(MockResponse().setBody("ok"))
+        assertEquals(200, client.status(read(server)), name)
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
         server.enqueue(MockResponse().setBody("ok"))
         assertThrows(IOException::class.java, { client.status(write(server)) }, name)
-        assertEquals(1, server.requestCount, "$name repeated a write after a lost answer")
+        assertEquals(2, server.requestCount, "$name repeated a write after a lost answer")
     }
 
-    private fun forEachClient(check: (String, OkHttpClient, MockWebServer) -> Unit) = wired.forEach { (name, owner) ->
+    @Test
+    fun `the live conversation leaves every repetition to the screen, which waits longer each time`() =
+        forEachClient(live) { name, client, server ->
+            repeat(4) { server.enqueue(MockResponse().setResponseCode(503)) }
+            assertEquals(503, client.status(read(server)), name)
+            assertEquals(1, server.requestCount, "$name repeated a refused stream")
+        }
+
+    private fun forEachClient(
+        owners: Map<String, Any> = wired,
+        check: (String, OkHttpClient, MockWebServer) -> Unit,
+    ) = owners.forEach { (name, owner) ->
         val field = owner.javaClass.getDeclaredField("client").apply { isAccessible = true }
-        val retry = (field.get(owner) as OkHttpClient).interceptors.filterIsInstance<RetryInterceptor>().single()
-        // The production client refuses cleartext, so only its retry policy meets the local server.
-        val client = OkHttpClient.Builder().retryOnConnectionFailure(false).addInterceptor(retry).build()
+        // The client that the app uses; only its refusal of cleartext is out, because the local server has no certificate.
+        val client = (field.get(owner) as OkHttpClient).newBuilder()
+            .apply { interceptors().removeAll { it is HttpsOnlyInterceptor } }.build()
         MockWebServer().use { server ->
             server.start()
             check(name, client, server)
