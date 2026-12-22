@@ -420,3 +420,150 @@ test('B-BR-EMP-748: older servers send no approvals, and an inconsistent list is
     assert.throws(() => parseFuel({ ...approved, approvals }, id), JSON.stringify(approvals));
   }
 });
+
+const approvedFuel = () => {
+  const before = { quantity: row.quantity, paid_centavos: row.paid_centavos, revision: 1, fill: 'FULL' };
+  return { ...first, ...before, sequence: 3, state: 'APPROVED', voidable: true, amendments: [], amount_locked: false,
+    history: [...current.history, entry(3, 'APPROVE', 'APPROVED')].map(step => ({ ...step, ...before })) };
+};
+const change = (patch = {}) => ({ amendment_id: uuid(60), state: 'PENDING', sequence: 3, quantity: '108000', paid_centavos: '70092', fill: 'FULL', reason: 'O comprovante mostra 108 litros',
+  recorded_at: at, mine: false, decision_reason: '', warnings: [], similar: [], ...patch });
+const proposed = (patch = {}) => ({ ...approvedFuel(), voidable: false, amendment_pending: true, amendments: [change(patch)] });
+const amended = () => {
+  const view = approvedFuel(), after = { quantity: '108000', paid_centavos: '70092', revision: 2, fill: 'FULL' };
+  return { ...view, ...after, sequence: 4, history: [...view.history, { ...entry(4, 'AMEND', 'APPROVED', '', { SIMILAR_FUELING: 'Duas bombas' }), ...after }],
+    amendments: [change({ state: 'APPROVED', decided_at: at })] };
+};
+// A server with one approved fueling that answers each command of a proposal.
+function amending(view, answer) {
+  const sent = [];
+  const c = new FuelReviews({
+    privateContent: () => assert.fail('no private read expected'),
+    async privatePost(path, body) {
+      if (path === base + 'review/list') return { items: [{ ...row, state: 'APPROVED', sequence: 3, amendment_pending: true }], next_cursor: '', data_mode: 'SYNTHETIC' };
+      if (path === base + id + '/review/read') return view.now;
+      sent.push([path.slice((base + id + '/amendments/').length), body]);
+      return answer(body, sent.length);
+    },
+  }, () => {}, () => {});
+  c.select(authority());
+  return { c, sent };
+}
+
+test('B-BR-EMP-760: propose exact values with a reason; the approved ones stay on screen', async () => {
+  const view = { now: approvedFuel() };
+  const { c, sent } = amending(view, body => {
+    view.now = proposed({ amendment_id: body.operation_id, mine: true, quantity: body.quantity, paid_centavos: body.paid_centavos });
+    return { amendment_id: body.operation_id, amendment_state: 'PENDING', sequence: 3, state: 'APPROVED', replayed: false };
+  });
+  await c.open(id);
+  assert.equal(c.state.detail.amendable, true);
+  for (const [quantity, paid, fill, reason] of [['', '700,92', 'FULL', 'Motivo'], ['0', '700,92', 'FULL', 'Motivo'], ['1.080,5', '700,92', 'FULL', 'Motivo'], ['108,0001', '700,92', 'FULL', 'Motivo'], ['1000001', '1', 'FULL', 'Motivo'],
+    ['108', '700,921', 'FULL', 'Motivo'], ['108', '-1', 'FULL', 'Motivo'], ['108', '700,92', '', 'Motivo'], ['108', '700,92', 'FULL', ' '], ['108', '700,92', 'FULL', 'x'.repeat(281)], ['150,000', '973.50', 'FULL', 'Motivo']]) {
+    await c.proposeAmendment(quantity, paid, fill, reason);
+    assert.notEqual(c.state.message, '');
+  }
+  assert.deepEqual(sent, []);
+  await c.proposeAmendment('108', '700,92', 'FULL', 'O comprovante mostra 108 litros');
+  const [[tail, body]] = sent;
+  assert.equal(tail, 'propose');
+  assert.deepEqual({ ...body, operation_id: '' }, { schema_version: 1, operation_id: '', revision: 3, quantity: '108000', paid_centavos: '70092', fill: 'FULL', reason: 'O comprovante mostra 108 litros' });
+  assert.match(c.state.message, /continuam valendo até outra pessoa decidir/);
+  const { detail } = c.state;
+  assert.deepEqual([detail.paid, detail.version, detail.amendable, detail.voidable, detail.amendments[0].paid, detail.amendments[0].mine], ['97350', 1, false, false, '70092', true]);
+  // Neither a second proposal nor a decision over the own one leaves the page.
+  await c.proposeAmendment('109', '700,92', 'FULL', 'Motivo');
+  await c.decideAmendment('APPROVE', '');
+  assert.equal(sent.length, 1);
+});
+
+test('B-BR-EMP-764: an amount checked with the card statement does not change', async () => {
+  const view = { now: { ...approvedFuel(), amount_locked: true } };
+  const { c, sent } = amending(view, body => ({ amendment_id: body.operation_id, amendment_state: 'PENDING', sequence: 3, state: 'APPROVED', replayed: false }));
+  await c.open(id);
+  await c.proposeAmendment('150', '973,51', 'FULL', 'Motivo');
+  assert.match(c.state.message, /fatura do cartão/);
+  assert.equal(sent.length, 0);
+  await c.proposeAmendment('149,5', '973,50', 'FULL', 'Motivo');
+  assert.deepEqual([sent[0][1].quantity, sent[0][1].paid_centavos], ['149500', '97350']);
+});
+
+test('B-BR-EMP-762: another person approves with a note per warning, or refuses with a reason', async () => {
+  const view = { now: proposed({ warnings: ['OVER_CAPACITY', 'SIMILAR_FUELING'], similar: [{ fueling_id: uuid(61), revision: 1, state: 'APPROVED', occurred_at: at, quantity: '108000', paid_centavos: '70092', decided: false, reason: '' }] }) };
+  const { c, sent } = amending(view, body => {
+    if (body.decision === 'REFUSE') { view.now = { ...approvedFuel(), amendments: [change({ state: 'REFUSED', decided_at: at, decision_reason: body.reason })] }; return { amendment_id: body.amendment_id, amendment_state: 'REFUSED', sequence: 3, state: 'APPROVED', replayed: false }; }
+    view.now = amended();
+    return { amendment_id: body.amendment_id, amendment_state: 'APPROVED', sequence: 4, state: 'APPROVED', replayed: false };
+  });
+  await c.list();
+  assert.deepEqual(c.state.items.map(i => i.waiting), [true]);
+  await c.open(id);
+  assert.equal(c.state.items.length, 1);
+  await c.decideAmendment('REFUSE', '');
+  await c.decideAmendment('APPROVE', '', { OVER_CAPACITY: 'Tanque extra' });
+  await c.withdrawAmendment();
+  assert.equal(sent.length, 0);
+  const pending = view.now;
+  await c.decideAmendment('REFUSE', 'O comprovante mostra 150 litros');
+  assert.equal(sent[0][1].warning_notes, undefined);
+  assert.match(c.state.message, /recusada/);
+  assert.deepEqual([c.state.detail.paid, c.state.detail.amendments[0].decision, c.state.items.length], ['97350', 'O comprovante mostra 150 litros', 0]);
+  view.now = pending;
+  await c.open(id);
+  await c.decideAmendment('APPROVE', '', { OVER_CAPACITY: 'Tanque extra', SIMILAR_FUELING: 'Duas bombas', LATE_ENTRY: 'Nada' });
+  assert.deepEqual({ ...sent[1][1], operation_id: '' }, { schema_version: 1, operation_id: '', revision: 3, amendment_id: uuid(60), decision: 'APPROVE', reason: '', warning_notes: { OVER_CAPACITY: 'Tanque extra', SIMILAR_FUELING: 'Duas bombas' } });
+  assert.match(c.state.message, /novos valores/);
+  assert.deepEqual([c.state.detail.paid, c.state.detail.version, c.state.detail.history.at(-1).kind, c.state.detail.history.at(-1).notes.SIMILAR_FUELING], ['70092', 2, 'AMEND', 'Duas bombas']);
+});
+
+test('B-BR-EMP-762: an approval that is not the last one keeps the proposal open; the proposer may withdraw', async () => {
+  const view = { now: proposed({ approvals: { required: 2, given: [], open_to_you: true } }) };
+  const { c, sent } = amending(view, body => {
+    if (!body.decision) { view.now = { ...approvedFuel(), amendments: [change({ state: 'WITHDRAWN', decided_at: at, mine: true })] }; return { amendment_id: uuid(60), amendment_state: 'WITHDRAWN', sequence: 3, state: 'APPROVED', replayed: false }; }
+    view.now = proposed({ approvals: { required: 2, given: [{ recorded_at: at, reason: '', warning_notes: {} }], open_to_you: false } });
+    return { amendment_id: uuid(60), amendment_state: 'PENDING', approval_step: 1, sequence: 3, state: 'APPROVED', replayed: false };
+  });
+  await c.open(id);
+  await c.decideAmendment('APPROVE', '');
+  assert.match(c.state.message, /depois da aprovação de outra pessoa/);
+  assert.deepEqual([c.state.detail.version, c.state.detail.amendments[0].approvals.given.length], [1, 1]);
+  view.now = proposed({ mine: true });
+  await c.open(id);
+  await c.withdrawAmendment();
+  assert.deepEqual([sent[1][0], sent[1][1].amendment_id, sent[1][1].revision], ['withdraw', uuid(60), 3]);
+  assert.match(c.state.message, /Proposta retirada/);
+});
+
+test('B-BR-EMP-762: an answer about another proposal or another version is not a confirmation', async () => {
+  for (const wrong of [{ amendment_id: uuid(62) }, { sequence: 3 }, { sequence: 5 }, { state: 'IN_REVIEW' }, { amendment_state: 'REFUSED' }, { amendment_state: 'PENDING', sequence: 3 }, { replayed: undefined }]) {
+    const { c, sent } = amending({ now: proposed() }, () => ({ amendment_id: uuid(60), amendment_state: 'APPROVED', sequence: 4, state: 'APPROVED', replayed: false, ...wrong }));
+    await c.open(id);
+    await c.decideAmendment('APPROVE', '');
+    assert.equal(c.retryable, true, JSON.stringify(wrong));
+    await c.retry();
+    assert.equal(sent[1][1], sent[0][1], 'the retry repeats the same operation');
+  }
+});
+
+test('B-BR-EMP-765: older servers know no corrections, and inconsistent ones are refused', () => {
+  const older = approvedFuel();
+  delete older.amendments; delete older.amount_locked;
+  assert.deepEqual([parseFuel(older, id).amendable, parseFuel(older, id).voidable, parseFuel(older, id).amendments.length], [false, true, 0]);
+  assert.equal(parseFuel(amended(), id).amendments[0].state, 'APPROVED');
+  for (const broken of [{ ...proposed(), voidable: true }, { ...proposed(), amendment_pending: undefined }, { ...approvedFuel(), amendment_pending: true }, { ...approvedFuel(), amount_locked: undefined },
+    { ...current, amendment_pending: true }, { ...proposed(), amendments: [change(), change()] }, { ...proposed(), amendments: [change({ state: 'REFUSED', decided_at: at, decision_reason: 'Motivo' }), change({ amendment_id: uuid(61) })] }]) {
+    assert.throws(() => parseFuel(broken, id));
+  }
+  for (const patch of [{ sequence: 2 }, { sequence: 4 }, { state: 'OPEN' }, { quantity: '0' }, { paid_centavos: '1.5' }, { fill: 'HALF' }, { reason: '' }, { mine: 'no' }, { decided_at: at }, { warnings: ['LATE'] }, { warnings: ['LATE_ENTRY', 'LATE_ENTRY'] },
+    { warnings: ['SIMILAR_FUELING'] }, { approvals: { required: 2, given: [], open_to_you: true, }, state: 'WITHDRAWN', decided_at: at }]) {
+    assert.throws(() => parseFuel(proposed(patch), id), JSON.stringify(patch));
+  }
+  for (const patch of [{ revision: 1 }, { revision: 3 }, { receipt_document_id: receipt }, { state: 'SUBMITTED' }, { warning_notes: { OTHER: 'x' } }]) {
+    const bad = amended();
+    Object.assign(bad.history[3], patch);
+    assert.throws(() => parseFuel(bad, id), JSON.stringify(patch));
+  }
+  const early = amended();
+  early.history[2].state = 'IN_REVIEW';
+  assert.throws(() => parseFuel(early, id));
+});

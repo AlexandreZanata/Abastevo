@@ -205,11 +205,11 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 			}
 			status, replayed, err := service.VoidApproved(ctx, p.Scope, actor, p.MembershipID, id, request.OperationID,
 				app.VoidInput{ExpectedSequence: *request.Revision, Reason: request.Reason, FuelEnteredTank: *request.FuelEnteredTank})
-			if errors.Is(err, permissions.ErrPermissionDenied) || errors.Is(err, review.ErrForbidden) {
-				return nil, orgapi.MissingPermission("fuel.fueling.amend")
-			}
-			return response{ReviewStatus: status, Replayed: replayed}, mapReviewError(err)
+			return response{ReviewStatus: status, Replayed: replayed}, mapAmendError(err)
 		}); err != nil {
+		return err
+	}
+	if err := registerAmendments(owned, service, gateway, authorization); err != nil {
 		return err
 	}
 	return registerReview(owned, WriteReviewPath, gateway, authorization, true,
@@ -228,7 +228,7 @@ func registerReview[T orgapi.Request](router chi.Router, path string, gateway or
 	switch path {
 	case OwnReadPath:
 		policy = app.Policy(app.ReadAction)
-	case VoidPath:
+	case VoidPath, ProposeAmendmentPath, WithdrawAmendmentPath:
 		policy = app.VoidPolicy(write)
 	}
 	records := reviewRecords{policy: policy, queue: path == ListReviewPath}

@@ -18573,6 +18573,209 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/propose:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingAmendmentPropose
+      summary: Propose a correction of an approved fueling
+      description: >-
+        BR-AMD-001. The proposal keeps the quantity, the amount paid and the fill level that the fueling should have,
+        with a reason. The approved version stays in every total until another person approves the proposal. One
+        proposal is open at a time. The amount cannot change while a card statement line names the fueling. The
+        operation identifies the proposal. Revision is the review sequence of this fueling.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fuel.fueling.amend
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: fueling_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingAmendmentProposal'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002001
+              revision: 3
+              quantity: '108000'
+              paid_centavos: '90000'
+              fill: FULL
+              reason: The receipt shows 108 litres
+      responses:
+        '200':
+          description: The open proposal and the unchanged state of the fueling.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingAmendmentResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/decide:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingAmendmentDecide
+      summary: Approve or refuse a proposed correction
+      description: >-
+        BR-AMD-002. The approval appends the proposed values as the next approved version and needs a note for each
+        warning. A refusal needs a reason and changes nothing. Who proposed, the author and the responsible employee do
+        not decide. Where the amount needs more people, an approval that is not the last one answers PENDING with
+        approval_step. Revision is the review sequence of this fueling.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fuel.fueling.review
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: fueling_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingAmendmentDecision'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002001
+              revision: 3
+              amendment_id: 7b0e2a54-0000-4000-8000-000000002000
+              decision: APPROVE
+      responses:
+        '200':
+          description: The result of the proposal and the review sequence of the fueling.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingAmendmentResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/withdraw:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingAmendmentWithdraw
+      summary: Withdraw an own proposed correction
+      description: >-
+        Only who proposed withdraws an open proposal. The approved version stays. Revision is the review sequence of
+        this fueling.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fuel.fueling.amend
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: fueling_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingAmendmentWithdrawal'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002001
+              revision: 3
+              amendment_id: 7b0e2a54-0000-4000-8000-000000002000
+      responses:
+        '200':
+          description: The withdrawn proposal and the unchanged state of the fueling.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingAmendmentResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fuelings/{fueling_id}/place/link:
     post:
       tags:
@@ -59776,7 +59979,10 @@ components:
           minimum: 1
         state:
           type: string
-          enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED, CANCELLED]
+          enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED, CANCELLED, VOIDED]
+        amendment_pending:
+          type: boolean
+          description: Present and true for an approved fueling whose proposed correction waits for a decision. It is part of the default queue.
     EnterpriseOwnFuelingReview:
       type: object
       additionalProperties: false
@@ -59823,6 +60029,111 @@ components:
         revision: {type: integer, format: int64, minimum: 1}
         reason: {type: string, minLength: 1, maxLength: 280}
         fuel_entered_tank: {type: boolean, description: Whether the volume still counts between two full tanks.}
+    EnterpriseFuelingAmendmentProposal:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, quantity, paid_centavos, fill, reason]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1}
+        quantity: {type: string, pattern: '^([1-9][0-9]{0,8}|1000000000)$', description: Exact thousandths of the unit of the product.}
+        paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+        fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+        reason: {type: string, minLength: 1, maxLength: 280}
+    EnterpriseFuelingAmendmentDecision:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, amendment_id, decision]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1}
+        amendment_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        decision: {type: string, enum: [APPROVE, REFUSE]}
+        reason: {type: string, maxLength: 280, description: Required for a refusal.}
+        warning_notes:
+          $ref: '#/components/schemas/EnterpriseFuelingAmendmentNotes'
+    EnterpriseFuelingAmendmentWithdrawal:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, amendment_id]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1}
+        amendment_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+    EnterpriseFuelingAmendmentNotes:
+      type: object
+      additionalProperties: false
+      description: One note for each warning of the proposed values.
+      properties:
+        ARITHMETIC_MISMATCH: {type: string, maxLength: 280}
+        PRODUCT_NOT_ACCEPTED: {type: string, maxLength: 280}
+        OVER_CAPACITY: {type: string, maxLength: 280}
+        LATE_ENTRY: {type: string, maxLength: 280}
+        SIMILAR_FUELING: {type: string, maxLength: 280}
+    EnterpriseFuelingAmendmentResult:
+      type: object
+      additionalProperties: false
+      required: [amendment_id, amendment_state, sequence, state, replayed]
+      properties:
+        amendment_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        amendment_state: {type: string, enum: [PENDING, APPROVED, REFUSED, WITHDRAWN]}
+        sequence: {type: integer, format: int64, minimum: 1, description: The review sequence of the fueling after the command. Only an approval advances it.}
+        state: {type: string, enum: [APPROVED]}
+        approval_step: {type: integer, enum: [1, 2], description: Present when this approval was recorded and another person still has to approve.}
+        replayed: {type: boolean}
+    EnterpriseFuelingAmendment:
+      type: object
+      additionalProperties: false
+      required: [amendment_id, state, sequence, quantity, paid_centavos, fill, reason, recorded_at, mine, decision_reason, warnings, similar]
+      description: One proposed correction. Only an approved one changed the fueling. It names nobody.
+      properties:
+        amendment_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        state: {type: string, enum: [PENDING, APPROVED, REFUSED, WITHDRAWN]}
+        sequence: {type: integer, format: int64, minimum: 3, description: The review entry of the approved version that it corrects.}
+        quantity: {type: string, pattern: '^([1-9][0-9]{0,8}|1000000000)$'}
+        paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+        fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+        reason: {type: string, minLength: 1, maxLength: 280}
+        recorded_at: {type: string, format: date-time}
+        mine: {type: boolean, description: This member proposed it and may withdraw it while it is open.}
+        decision_reason: {type: string, maxLength: 280}
+        decided_at: {type: string, format: date-time}
+        warnings:
+          type: array
+          description: What the approver of an open proposal answers. Empty after the decision.
+          items: {type: string, enum: [ARITHMETIC_MISMATCH, PRODUCT_NOT_ACCEPTED, OVER_CAPACITY, LATE_ENTRY, SIMILAR_FUELING]}
+        similar:
+          type: array
+          maxItems: 20
+          description: Fuelings that look like the proposed values, while the proposal is open.
+          items:
+            $ref: '#/components/schemas/EnterpriseSimilarFueling'
+        approvals:
+          $ref: '#/components/schemas/EnterpriseReviewApprovals'
+    EnterpriseSimilarFueling:
+      type: object
+      additionalProperties: false
+      required: [fueling_id, revision, state, occurred_at, quantity, paid_centavos, decided, reason]
+      properties:
+        fueling_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1}
+        state: {type: string, enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED]}
+        occurred_at: {type: string, format: date-time}
+        quantity: {type: string, pattern: '^[1-9][0-9]{0,9}$'}
+        paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,12})$'}
+        decided: {type: boolean}
+        reason: {type: string, description: Empty until a reviewer keeps both.}
     EnterpriseFuelingPlaceLink:
       type: object
       additionalProperties: false
@@ -59848,7 +60159,7 @@ components:
     EnterpriseFuelingReviewView:
       type: object
       additionalProperties: false
-      required: [fueling_id, asset_id, reporting_day, product, unit, quantity, paid_centavos, sequence, state, warnings, suspected_duplicate, voidable, duplicates, history, attachments, revision, fill, reading_needs_check, place, place_linkable]
+      required: [fueling_id, asset_id, reporting_day, product, unit, quantity, paid_centavos, sequence, state, warnings, suspected_duplicate, voidable, duplicates, history, attachments, revision, fill, reading_needs_check, place, place_linkable, amendments, amount_locked]
       properties:
         approvals:
           $ref: '#/components/schemas/EnterpriseReviewApprovals'
@@ -59857,19 +60168,7 @@ components:
           maxItems: 20
           description: Similar fuelings of the same asset and product, undecided ones first. suspected_duplicate stays true while any is undecided.
           items:
-            type: object
-            additionalProperties: false
-            required: [fueling_id, revision, state, occurred_at, quantity, paid_centavos, decided, reason]
-            properties:
-              fueling_id:
-                $ref: '#/components/schemas/EnterpriseUUID'
-              revision: {type: integer, format: int64, minimum: 1}
-              state: {type: string, enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED]}
-              occurred_at: {type: string, format: date-time}
-              quantity: {type: string, pattern: '^[1-9][0-9]{0,9}$'}
-              paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,12})$'}
-              decided: {type: boolean}
-              reason: {type: string, description: Empty until a reviewer keeps both.}
+            $ref: '#/components/schemas/EnterpriseSimilarFueling'
         revision: {type: integer, format: int64, minimum: 1}
         fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
         receipt_document_id: {type: string, format: uuid}
@@ -59921,7 +60220,18 @@ components:
           type: boolean
         voidable:
           type: boolean
-          description: This member may void this approved fueling.
+          description: This member may void this approved fueling or propose a correction. False while a proposal is open.
+        amendments:
+          type: array
+          description: The proposed corrections of this fueling, the last one first. At most one is open.
+          items:
+            $ref: '#/components/schemas/EnterpriseFuelingAmendment'
+        amount_locked:
+          type: boolean
+          description: A card statement line names this fueling, so a correction cannot change the amount paid.
+        amendment_pending:
+          type: boolean
+          description: Present and true while a proposal is open.
         place:
           type: object
           additionalProperties: false
@@ -59959,7 +60269,7 @@ components:
                 enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED, CANCELLED, VOIDED]
               kind:
                 type: string
-                enum: [SUBMIT, OPEN, APPROVE, RETURN, REJECT, RESUBMIT, CANCEL, VOID]
+                enum: [SUBMIT, OPEN, APPROVE, RETURN, REJECT, RESUBMIT, CANCEL, VOID, AMEND]
               recorded_at:
                 type: string
                 format: date-time
@@ -59980,6 +60290,9 @@ components:
                     type: string
                     maxLength: 280
                   LATE_ENTRY:
+                    type: string
+                    maxLength: 280
+                  SIMILAR_FUELING:
                     type: string
                     maxLength: 280
               fuel_entered_tank:

@@ -91,7 +91,7 @@ export class ExpenseReviews extends ReceiptQueue<Item, Expense> {
     this.state.detail?.review === 'RETURNED'; }
   protected get permission() { return this.mine ? 'exp.expense.read' : 'exp.expense.review'; }
   protected get audience() { return this.mine ? 'mine' as const : 'review' as const; }
-  protected relevant(state: Review) { return this.mine ? state === 'RETURNED' : pending(state); }
+  protected relevant({ review }: { review: Review }) { return this.mine ? review === 'RETURNED' : pending(review); }
   protected refresh(_item: Item, detail: Expense): Item {
     const { attachments: _files, history: _steps, approvals: _given, ...item } = detail;
     return item;

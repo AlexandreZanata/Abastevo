@@ -7,6 +7,7 @@ agreement_id
 allow_negative
 allow_possible_duplicate
 allowed_datasets
+amendment_id
 amount_centavos
 apply_adjustment
 approval_id
@@ -218,6 +219,7 @@ products
 profile
 proposal_code
 purpose
+quantity
 quantity_milli
 quote_valid_until
 radius_m

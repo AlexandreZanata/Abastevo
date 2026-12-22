@@ -36,20 +36,25 @@ ORDER BY l.document_id;
 -- The signed fact stays SUBMITTED forever. Only its latest review entry
 -- reflects the decision. The primary key keeps the page stable as it changes.
 -- Only the fuelings within the reviewer's reach are listed (B-BR-EMP-700).
--- A trip lists only its linked fuelings (B-BR-EMP-707).
+-- A trip lists only its linked fuelings (B-BR-EMP-707). An approved fueling
+-- with an open proposal waits for a decision too (B-BR-EMP-765).
 SELECT f.id::text AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
        COALESCE(r.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
-       COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state
+       COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state,p.waits::boolean AS amendment_pending
 FROM org_fuelings f
 JOIN LATERAL (
     SELECT h.sequence,h.state,h.corrected_quantity,h.corrected_paid_centavos FROM org_fueling_review_entries h
     WHERE (h.org_id,h.fueling_id)=(f.org_id,f.id)
     ORDER BY h.sequence DESC LIMIT 1
 ) r ON true
+CROSS JOIN LATERAL (
+    SELECT EXISTS(SELECT 1 FROM org_fueling_amendments a WHERE (a.org_id,a.fueling_id,a.sequence)=(f.org_id,f.id,r.sequence)
+      AND NOT EXISTS(SELECT 1 FROM org_fueling_amendment_ends n WHERE (n.org_id,n.amendment_id)=(a.org_id,a.id))) AS waits
+) p
 LEFT JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
 WHERE f.org_id=sqlc.arg('org_id')::text::uuid
   AND (sqlc.arg('after_id')::text='' OR f.id>NULLIF(sqlc.arg('after_id')::text,'')::uuid)
-  AND (sqlc.arg('history')::boolean OR r.state IN ('SUBMITTED','IN_REVIEW'))
+  AND (sqlc.arg('history')::boolean OR r.state IN ('SUBMITTED','IN_REVIEW') OR p.waits)
   AND (sqlc.arg('trip_id')::text='' OR f.operation_id=ANY(ARRAY(SELECT l.operation_id FROM org_trip_cost_links l
        WHERE l.org_id=sqlc.arg('org_id')::text::uuid AND l.trip_id=NULLIF(sqlc.arg('trip_id')::text,'')::uuid)))
   AND (sqlc.arg(reach_all)::boolean OR f.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR f.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[])
