@@ -10,8 +10,8 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000352. Relations: 502 granted, 6 without access.
--- Sequences: 7. Explicit functions: 10.
+-- Schema version: 000357. Relations: 506 granted, 6 without access.
+-- Sequences: 7. Explicit functions: 12.
 
 BEGIN;
 SELECT pg_catalog.set_config('abastevo.runtime_role', :'runtime_role', true);
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000352' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000352 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000357' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000357 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -351,12 +351,16 @@ GRANT SELECT, INSERT ON TABLE public.org_fueling_amendment_ends TO :"runtime_rol
 GRANT SELECT, INSERT ON TABLE public.org_fueling_amendments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_change_holds TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_duplicate_decisions TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_import_lines TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_import_reversals TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_imports TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_place_links TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_review_entries TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_warnings TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fuelings TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_held_costs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_held_fuelings TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_imported_fuelings TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_incident_report_transitions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_incident_reports TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_insurance_policies TO :"runtime_role";
@@ -593,6 +597,8 @@ GRANT EXECUTE ON FUNCTION public.org_billing_vehicle_downgrade(uuid,uuid,bigint,
 GRANT EXECUTE ON FUNCTION public.org_fueling_amendment_people(uuid,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_fueling_amendment_warnings(uuid,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_fueling_amount_locked(uuid,uuid) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_import_actor(uuid,uuid,uuid,uuid,text) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_import_service(uuid,uuid,text,timestamp with time zone,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone) TO :"runtime_role";
 -- Safety net until this script is re-run after a migration: objects the
 -- owner creates later get ordinary DML (never TRUNCATE, REFERENCES, TRIGGER
@@ -633,7 +639,7 @@ BEGIN
     FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.prosecdef
      AND pg_catalog.has_function_privilege(role_name, p.oid, 'EXECUTE')
-     AND p.oid::regprocedure::text <> ALL (ARRAY['org_approval_giver(uuid,uuid)', 'org_approval_levels(uuid,bigint)', 'org_approval_people(uuid,text,uuid,bigint)', 'org_approval_standing(uuid,text,uuid,bigint,bigint,uuid)', 'org_billing_station_plan_reviews_at(uuid,timestamp with time zone)', 'org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone)', 'org_fueling_amendment_people(uuid,uuid)', 'org_fueling_amendment_warnings(uuid,uuid)', 'org_fueling_amount_locked(uuid,uuid)', 'org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone)']::text[]);
+     AND p.oid::regprocedure::text <> ALL (ARRAY['org_approval_giver(uuid,uuid)', 'org_approval_levels(uuid,bigint)', 'org_approval_people(uuid,text,uuid,bigint)', 'org_approval_standing(uuid,text,uuid,bigint,bigint,uuid)', 'org_billing_station_plan_reviews_at(uuid,timestamp with time zone)', 'org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone)', 'org_fueling_amendment_people(uuid,uuid)', 'org_fueling_amendment_warnings(uuid,uuid)', 'org_fueling_amount_locked(uuid,uuid)', 'org_fueling_import_actor(uuid,uuid,uuid,uuid,text)', 'org_fueling_import_service(uuid,uuid,text,timestamp with time zone,timestamp with time zone)', 'org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone)']::text[]);
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'runtime role can execute SECURITY DEFINER functions: %', bad;
   END IF;
