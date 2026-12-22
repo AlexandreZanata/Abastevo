@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three-step price contribution: station, photo and review. -->
+<resources>
+    <string name="capture_step_station">加油站</string>
+    <string name="capture_step_photo">拍照</string>
+    <string name="capture_step_review">核对</string>
+    <string name="capture_step_progress">第 %1$d 步，共 3 步：%2$s</string>
+    <string name="capture_which_station">你在哪个加油站？</string>
+    <string name="capture_confirm_station">是这个加油站吗？</string>
+    <string name="capture_nearest_distance">离你最近 · %1$s</string>
+    <string name="capture_other_stations">%1$s 的其他加油站</string>
+    <string name="capture_city_stations">%1$s 的加油站</string>
+    <string name="capture_more_stations">显示更多加油站</string>
+    <string name="capture_unit_liter">每升</string>
+    <string name="capture_unit_cubic">每立方米</string>
+    <string name="capture_unit_cylinder">每 13 公斤气瓶</string>
+    <string name="capture_which_fuel">这是哪种燃油？</string>
+    <string name="capture_missing_name">已读取价格，缺少名称</string>
+    <string name="capture_other_fuel">其他</string>
+    <string name="capture_ignore_price">忽略 %1$s</string>
+    <string name="capture_enlarge">放大</string>
+    <string name="capture_new_photo">重新拍照</string>
+    <string name="capture_torch_on">打开手电筒</string>
+    <string name="capture_torch_off">关闭手电筒</string>
+    <plurals name="capture_prices_in_photo">
+        <item quantity="other">照片中有 %d 个价格</item>
+    </plurals>
+    <plurals name="capture_unnamed_left">
+        <item quantity="other">%d 个没有名称的价格不会发送。</item>
+    </plurals>
+</resources>

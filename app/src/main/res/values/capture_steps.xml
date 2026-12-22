@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three-step price contribution: station, photo and review. -->
+<resources>
+    <string name="capture_step_station">Station</string>
+    <string name="capture_step_photo">Photo</string>
+    <string name="capture_step_review">Review</string>
+    <string name="capture_step_progress">Step %1$d of 3: %2$s</string>
+    <string name="capture_which_station">Which station are you at?</string>
+    <string name="capture_confirm_station">Is this the station?</string>
+    <string name="capture_nearest_distance">Closest to you · %1$s</string>
+    <string name="capture_other_stations">Other stations in %1$s</string>
+    <string name="capture_city_stations">Stations in %1$s</string>
+    <string name="capture_more_stations">Show more stations</string>
+    <string name="capture_unit_liter">per liter</string>
+    <string name="capture_unit_cubic">per m³</string>
+    <string name="capture_unit_cylinder">per 13 kg cylinder</string>
+    <string name="capture_which_fuel">Which fuel is this?</string>
+    <string name="capture_missing_name">We read the price, not the name</string>
+    <string name="capture_other_fuel">Other</string>
+    <string name="capture_ignore_price">Ignore %1$s</string>
+    <string name="capture_enlarge">Enlarge</string>
+    <string name="capture_new_photo">New photo</string>
+    <string name="capture_torch_on">Turn on flashlight</string>
+    <string name="capture_torch_off">Turn off flashlight</string>
+    <plurals name="capture_prices_in_photo">
+        <item quantity="one">%d price in the photo</item>
+        <item quantity="other">%d prices in the photo</item>
+    </plurals>
+    <plurals name="capture_unnamed_left">
+        <item quantity="one">%d price without a name will not be sent.</item>
+        <item quantity="other">%d prices without a name will not be sent.</item>
+    </plurals>
+</resources>

@@ -350,6 +350,7 @@ class RoomContributionOutboxRepositoryTest {
         repo.failDispatch("cmd-hint", 1, "n1", 1_000L, 120_000L)
         val hinted = dao.rows.getValue("cmd-hint")
         assertEquals(121_000L, hinted.nextEligibleTick)
+        assertEquals(false, repo.findOwned("cmd-hint")?.isRefused)
         // Absurd hints cap at the backoff ceiling, never overflow.
         dao.upsert(hinted.copy(state = "IN_FLIGHT", nonce = "n2"))
         repo.failDispatch("cmd-hint", 1, "n2", 1_000L, Long.MAX_VALUE)
@@ -362,6 +363,7 @@ class RoomContributionOutboxRepositoryTest {
         assertEquals(com.anpfuel.application.portable.PortableOutbox.MAX_DISPATCH_ATTEMPTS, parked.attempts)
         assertEquals(Long.MAX_VALUE, parked.nextEligibleTick)
         assertEquals("contribution.owner-or-origin-changed", parked.failureReason)
+        assertEquals(true, repo.findOwned("cmd-hint")?.isRefused)
         // A second park is a safe no-op (row left IN_FLIGHT checks).
         repo.refusePermanently("cmd-hint", 1, "contribution.owner-or-origin-changed")
         assertEquals(parked, dao.rows.getValue("cmd-hint"))

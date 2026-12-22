@@ -65,6 +65,14 @@ public struct SavedPlacesSheetView: View {
                     if inventory.places.isEmpty, inventory.legacyPlaces.isEmpty { nothingSaved }
                     ForEach(inventory.places) { place in
                         row(title: place.name, subtitle: place.note, selection: .place(place.id))
+                        #if os(iOS)
+                        if let station = place.stationId, CommunityWire.isUuid(station),
+                           let input = PersonalInboxModel.Context(viewModel), input.owner != nil {
+                            FavoriteAlertButton(host: viewModel, model: viewModel.personalInbox,
+                                                input: input, place: place, station: station)
+                                .id(input.owner?.sessionFamilyId)
+                        }
+                        #endif
                     }
                     ForEach(inventory.legacyPlaces) { place in
                         row(title: place.title, subtitle: place.subtitle, selection: .legacyPlace(place.id))

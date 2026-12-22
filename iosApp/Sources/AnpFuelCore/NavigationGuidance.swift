@@ -170,10 +170,12 @@ public struct NavigationGuidanceFix: Equatable, Sendable {
     public let accuracyMeters: Double
     public let timestamp: Date
     public let sampledAtNanos: UInt64
+    public let courseDegrees: Double?
 
     /// CLLocation supplies a wall timestamp. Convert age at ingestion, then use uptime for all deadlines.
     public init?(
-        point: EvRoutePoint, accuracyMeters: Double, timestamp: Date, receivedAt: Date, receivedUptimeNanos: UInt64
+        point: EvRoutePoint, accuracyMeters: Double, timestamp: Date, receivedAt: Date, receivedUptimeNanos: UInt64,
+        courseDegrees: Double? = nil, courseAccuracy: Double? = nil
     ) {
         guard NavigationGuidancePolicy.valid(point), accuracyMeters.isFinite,
               accuracyMeters > 0, accuracyMeters <= NavigationGuidancePolicy.maxAccuracyMeters,
@@ -187,6 +189,12 @@ public struct NavigationGuidanceFix: Equatable, Sendable {
         self.accuracyMeters = accuracyMeters
         self.timestamp = timestamp
         self.sampledAtNanos = receivedUptimeNanos - ageNanos
+        if let courseDegrees, (0..<360).contains(courseDegrees),
+           let courseAccuracy, courseAccuracy.isFinite, courseAccuracy >= 0 {
+            self.courseDegrees = courseDegrees
+        } else {
+            self.courseDegrees = nil
+        }
     }
 }
 
@@ -278,6 +286,8 @@ public struct NavigationGuidance: Sendable {
     public private(set) var state = NavigationGuidanceState.waitingForFix
     public private(set) var progress: NavigationGuidanceProgress?
     public private(set) var pendingReroute: NavigationGuidanceReroute?
+    /// A loss hides the live marker but retains the chronological fence for late callbacks.
+    public private(set) var liveFix: NavigationGuidanceFix?
     private var latestFix: NavigationGuidanceFix?
     private var latestProgressNanos: UInt64?
     private var alongMeters: Double?
@@ -304,6 +314,7 @@ public struct NavigationGuidance: Sendable {
             }
         }
         latestFix = fix
+        liveFix = fix
 
         // Match near previous progress to avoid jumping ahead across loops or nearby parallel legs.
         let movementTime = latestProgressNanos.map { Double(fix.sampledAtNanos - $0) / 1_000_000_000 } ?? 0
@@ -341,6 +352,7 @@ public struct NavigationGuidance: Sendable {
         if canArrive(fix: fix, remainingMeters: remaining) {
             arrivalFixes += 1
             if arrivalFixes >= 2 {
+                liveFix = nil
                 state = .arrived
                 progress = NavigationGuidanceProgress(remainingMeters: 0, remainingSeconds: 0,
                                                       nextManeuver: nil, distanceToManeuverMeters: nil)
@@ -357,22 +369,21 @@ public struct NavigationGuidance: Sendable {
 
     /// The host can expire a reroute or stale location even when the providers send no callbacks.
     public mutating func advance(nowNanos: UInt64) -> NavigationGuidanceUpdate {
+        if let liveFix, !NavigationGuidancePolicy.accepts(liveFix, nowNanos: nowNanos) {
+            _ = loseFix()
+        }
         if let request = pendingReroute,
            NavigationGuidancePolicy.isRerouteExpired(startedAtNanos: request.startedAtNanos, nowNanos: nowNanos) {
             pendingReroute = nil
             state = .rerouteFailed
-        } else if (state == .following || state == .offRoute), let latestFix,
-                  !NavigationGuidancePolicy.accepts(latestFix, nowNanos: nowNanos) {
-            return loseFix()
         }
         return update()
     }
 
     public mutating func retryReroute(nowNanos: UInt64) -> NavigationGuidanceUpdate {
         _ = advance(nowNanos: nowNanos)
-        guard state == .rerouteFailed, let latestFix,
-              NavigationGuidancePolicy.accepts(latestFix, nowNanos: nowNanos) else { return update() }
-        return startReroute(from: latestFix, nowNanos: nowNanos)
+        guard state == .rerouteFailed, let liveFix else { return update() }
+        return startReroute(from: liveFix, nowNanos: nowNanos)
     }
 
     public mutating func completeReroute(
@@ -386,8 +397,6 @@ public struct NavigationGuidance: Sendable {
             return update()
         }
         self.route = replacement
-        let fix = latestFix
-        latestFix = nil
         latestProgressNanos = nil
         alongMeters = nil
         progress = nil
@@ -395,7 +404,8 @@ public struct NavigationGuidance: Sendable {
         arrivalFixes = 0
         spokenManeuvers = []
         state = .waitingForFix
-        guard let fix, NavigationGuidancePolicy.accepts(fix, nowNanos: nowNanos) else { return update() }
+        guard let fix = liveFix else { return update() }
+        latestFix = nil
         return ingest(fix, nowNanos: nowNanos)
     }
 
@@ -426,6 +436,7 @@ public struct NavigationGuidance: Sendable {
     }
 
     private mutating func loseFix() -> NavigationGuidanceUpdate {
+        liveFix = nil
         offRouteFixes = 0
         arrivalFixes = 0
         if state != .rerouting && state != .rerouteFailed { state = .weakSignal }

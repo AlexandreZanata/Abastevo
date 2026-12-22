@@ -158,6 +158,46 @@ class NormalCameraContributionTest {
         assertEquals(1, sent?.count)
     }
 
+    /** On the phone a coroutine started on the main thread runs at once, before the caller's next line. */
+    @Test
+    fun `sent feedback also arrives when the main thread starts coroutines at once`() = runTest(dispatcher) {
+        val owned = mockk<GetOwnedContributionsUseCase>()
+        val vm = viewModel(enabled = true, hasPermission = true, gate = normalGate(), owned = owned)
+        prepareNormal(vm)
+        vm.authorizeCamera { }; advanceUntilIdle()
+        assertTrue(vm.acceptCameraPhoto(byteArrayOf(1), "image/jpeg", "private")); advanceUntilIdle()
+        kotlinx.coroutines.withContext(Dispatchers.Default) { kotlinx.coroutines.withTimeout(5000) { vm.processing.first { !it } } }
+        vm.setFuelAmount(FuelProduct.GASOLINE_REGULAR, "5,899")
+        // Saving to the queue leaves the main thread and comes back to it, as the real database does.
+        io.mockk.coEvery { enqueue.invokeReview(any()) } coAnswers {
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                EnqueueReviewOutcome.Queued(listOf(QueuedContribution("cmd-1", 1, "{}", false)), false)
+            }
+        }
+        io.mockk.coEvery { owned.invoke() } returns listOf(OwnedContributionStatus("cmd-1", 1, 1, ContributionState.Accepted))
+        val main = LooperLikeDispatcher()
+        Dispatchers.setMain(main)
+        vm.submitContributions()
+        main.runUntil { vm.submit.value is CaptureOcrViewModel.SubmitState.Sent }
+        assertEquals(1, (vm.submit.value as? CaptureOcrViewModel.SubmitState.Sent)?.count)
+    }
+
+    /** Runs at once on the thread that owns it and queues work coming from other threads, like Main.immediate. */
+    private class LooperLikeDispatcher : kotlinx.coroutines.CoroutineDispatcher() {
+        private val owner = Thread.currentThread()
+        private val queue = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+
+        override fun isDispatchNeeded(context: kotlin.coroutines.CoroutineContext) = Thread.currentThread() !== owner
+        override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { queue.put(block) }
+
+        fun runUntil(done: () -> Boolean) {
+            val limit = System.nanoTime() + 1_500_000_000L
+            while (!done() && System.nanoTime() < limit) {
+                queue.poll(50, java.util.concurrent.TimeUnit.MILLISECONDS)?.run()
+            }
+        }
+    }
+
     @Test
     fun `partially rejected queue surfaces partial feedback`() = runTest(dispatcher) {
         val owned = mockk<GetOwnedContributionsUseCase>()

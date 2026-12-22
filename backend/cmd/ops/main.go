@@ -36,6 +36,8 @@ func run(args []string, getenv func(string) string) error {
 		return runDirectory(args[1:], getenv)
 	case "quality":
 		return runQuality(args[1:], getenv)
+	case "pauta":
+		return runPauta(args[1:], getenv, os.Stdin, os.Stdout)
 	case "subscription":
 		return runSubscription(args[1:], getenv)
 	case "feedback":
@@ -50,6 +52,8 @@ func run(args []string, getenv func(string) string) error {
 		return runJobs(args[1:], getenv, os.Stdout)
 	case "evidence-url":
 		return runEvidenceURL(args[1:], getenv)
+	case "overview":
+		return runOverview(args[1:], getenv, os.Stdin, os.Stdout)
 	case "admin":
 		return runAdmin(args[1:], os.Stdout)
 	case "meter":
@@ -73,6 +77,9 @@ const usage = `usage:
   ops quality queue [--after <case-uuid>] [--operator <id>]
   ops quality inspect --target <review-target-uuid> [--operator <id>]
   ops quality group --station <uuid> --fuel <canonical> --day <YYYY-MM-DD> [--after <uuid>] [--operator <id>]
+  ops pauta health [--operator <id>]
+  ops pauta queue [--after <case-uuid>] [--operator <id>]
+  ops pauta match --case <case-uuid> [--operator <id>]  (private session input on stdin)
   ops subscription stats|replay [--job <uuid> --reason provider-fixed|db-fixed|key-rotated] [--operator <id>]
   ops feedback hide|show --comment <id> --case <id> [--operator <id>]
   ops feedback export --account <id> [--operator <id>]
@@ -87,7 +94,10 @@ const usage = `usage:
   ops jobs dead [--limit <n>]
   ops jobs ack-dead --reason <text> [--operator <id>] <job-uuid>...
   ops evidence-url --case <id> --evidence-id <id> [--operator <id>]
-  ops admin keygen
+  ops admin help|keygen|accounts|account|grants|grant|revoke|audit|overview|usage|affiliates
+  ops overview show [--days 30] --operator <id>
+  ops overview play-sync --month YYYYMM --bucket <play-bucket> --operator <id>
+  ops overview play-import --month YYYYMM --operator <id> (overview CSV on stdin)
   ops meter rebuild-projection --org <uuid> [--operator <id>]
   ops revendas health [--operator <id>]
   ops revendas queue [--after <case-uuid>] [--operator <id>]

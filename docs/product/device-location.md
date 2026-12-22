@@ -25,9 +25,11 @@ selection always stays available and wins.
   the editable prices. Switching stations discards the unsubmitted photo
   and starts a new capture authorization. A photo cannot be reassigned to
   another UUID. Submission always needs the driver’s explicit action.
-- Below it, "Not this station? Choose manually" clears the suggestion and
-  returns to the manual list; the picker does not suggest again during that
-  visit. A station the contributor already picked is never overridden.
+- The other stations of the city follow the suggestion, nearest first. Stations
+  returned by the same read show their straight-line distance; the rest show
+  none. Tapping one replaces the suggestion, and typing a name withdraws it.
+  The picker does not suggest again until the driver taps "Use my location".
+  A station the contributor already picked is never overridden.
 - Pre-selection is a convenience only. The submission still carries no
   location ([community-first capture](community/community-first.md)),
   proximity stays `UNKNOWN` and nothing gains trust from it.
@@ -61,7 +63,9 @@ for one new position, for at most eight seconds, before the manual list.
 
 ## B-BR-LOC-04 Privacy
 
-The fix is held in memory only for that lookup. It is never persisted, logged
+The fix is held in memory only for that lookup; the distances computed from it
+stay in memory while the contribution picker is visible and are dropped when it
+is left. It is never persisted, logged
 or sent anywhere other than the nearby read, which keeps no query logs
 (risk R02 in [security risks](../security/risks.md)). There is no background
 location. Only the resulting city is stored, exactly as a manual choice is.

@@ -547,7 +547,7 @@
 
     <!-- コミュニティキャプチャ（P10-T08 i18n） -->
     <string name="capture_disabled">コミュニティキャプチャは無効です。</string>
-    <string name="capture_permission_required">キャプチャにはカメラの許可が必要です。写真なしでも投稿を続けられます。</string>
+    <string name="capture_permission_required">価格を撮影するにはカメラを許可してください。</string>
     <string name="capture_cancelled">キャプチャはキャンセルされました。何も保存されませんでした。</string>
     <string name="source_badge_community">コミュニティ</string>
     <string name="source_badge_anp_dated">ANP • %1$s</string>
@@ -619,6 +619,10 @@
     <string name="profile_contributions_state_queued">アップロード待ち</string>
     <string name="profile_contributions_state_retrying">再送中</string>
     <string name="profile_contributions_state_cancelled">キャンセル済み・未送信</string>
+    <string name="profile_contributions_state_pending">確認中</string>
+    <string name="profile_contributions_state_accepted">コミュニティで確認済み</string>
+    <string name="profile_contributions_state_disputed">コミュニティで異議あり</string>
+    <string name="profile_contributions_state_rejected">承認されませんでした</string>
     <string name="profile_contributions_revision_attempts">版%1$d・%2$d回試行</string>
     <string name="profile_contributions_cancel">アップロードを取消</string>
     <string name="profile_expert_tools_section">詳細ツールと参考資料</string>
@@ -740,7 +744,6 @@
     <string name="suggest_cancel">提案を取消</string>
     <string name="suggest_open_action">未登録の給油所を提案</string>
     <string name="master_explore_open">価格について質問</string>
-    <string name="capture_target_label">投稿先：給油所%1$s・%2$s</string>
     <string name="capture_target_invalid">給油所の参照が無効です。戻って選び直してください。</string>
     <string name="capture_submit_failed">送信待ちに追加できませんでした（%1$s）。何も送信されていません。</string>
     <string name="station_profile_title">給油所プロフィール</string>
@@ -888,7 +891,7 @@
     <string name="profile_backup_copy">コピー</string>
     <string name="profile_backup_share">別の場所に保存</string>
     <string name="profile_backup_share_text">Abastevoアカウント\nユーザー名：%1$s\nキー：%2$s\n再ログインに必要な唯一のキーです。安全に保管してください。</string>
-    <string name="capture_screen_title">価格を撮影</string>
+    <string name="capture_screen_title">価格を報告</string>
     <string name="capture_area_title">ガソリンスタンドの範囲を確認</string>
     <string name="capture_area_nolocation">スタンドから%1$d m以内に移動し、位置情報を許可して現在のスタンドを選んでください。範囲外ではカメラは開きません。</string>
     <string name="capture_area_ok">スタンドの範囲内です（約%1$d m）。価格表示を撮影してください。</string>
@@ -905,13 +908,19 @@
     <string name="capture_live_failed">撮影できませんでした。もう一度お試しください。</string>
     <string name="capture_live_zoom_manual">%1$s · 手動</string>
     <string name="capture_fuel_invalid">値を確認してください（例：5,89）</string>
+    <string name="capture_fix_marked_price">印の付いた価格を修正してから送信してください。</string>
     <string name="capture_remove_fuel">報告から燃料を削除</string>
     <string name="capture_show_all">すべての燃料を表示</string>
     <string name="capture_send_prices">%1$d件の価格を送信</string>
     <string name="capture_sent_count">%1$d件の価格がアップロード待ちです。</string>
     <string name="capture_sent">%1$d件の価格を送信しました。ありがとうございます！</string>
     <string name="capture_back_community">コミュニティに戻る</string>
-    <string name="capture_partial">サーバーが%1$d件の価格を受信しました。残りは拒否されました（%2$s）。</string>
+    <string name="capture_partial">サーバーが%1$d件の価格を受信しました。残りは拒否されました。</string>
+    <string name="capture_refused_title">価格が拒否されました</string>
+    <string name="capture_refused_none">受け付けられた価格はありません。</string>
+    <string name="capture_refused_photo_expired">写真の送信に時間がかかりすぎました。スタンドで撮り直してください。</string>
+    <string name="capture_refused_photo_rejected">写真を使用できませんでした。価格表示板の正面から撮り直してください。</string>
+    <string name="capture_refused_check">価格表示板を確認し、必要に応じて別の写真で送り直してください。</string>
     <string name="capture_take_photo">価格を撮影</string>
     <string name="capture_photo_attached">写真を添付しました。価格と一緒に送信待ちとして保存されます。</string>
     <string name="capture_photo_refused">写真がサイズ上限を超えています（%1$s）。価格は手入力できます。</string>
@@ -986,7 +995,6 @@
     <string name="capture_conditional_warning">この写真には条件付きの価格が含まれる可能性があります。特定の支払方法、アプリ、登録を必要としない通常価格のみを報告してください。</string>
     <string name="capture_default_confirmation">通常価格であることを確認しました。</string>
     <string name="capture_recognition_unavailable">写真の読み取りまたは処理を完了できませんでした。切り抜くか、別の写真を撮ってください。価格は手動で入力できます。</string>
-    <string name="capture_retake">別の写真を撮る</string>
     <string name="account_screen_title">アカウント管理</string>
     <string name="account_guest_title">この端末にアカウントがありません</string>
     <string name="account_guest_subtitle">キーでログインするか、無料アカウントを作成してここで管理してください。</string>
@@ -998,7 +1006,7 @@
     <string name="capture_queue_background">送信は自動的に続行されます。コミュニティに戻れます。</string>
     <string name="capture_queue_retrying">送信はまだ保留中です。自動的に再試行します。コミュニティに戻れます。</string>
     <string name="capture_sent_pending_validation">サーバーが受信しました。検証はまだ進行中です。</string>
-    <string name="fuel_product_gasoline_premium_grade">プレミアムガソリン</string>
+    <string name="fuel_product_gasoline_premium_grade">Podium ガソリン</string>
 
     <!-- Community helpfulness and optional training consent -->
     <string name="community_helpful_counts">役に立った %1$d · 役に立たなかった %2$d</string>
@@ -1052,8 +1060,6 @@
     <string name="stations_summary_order">並び順: %1$s</string>
     <string name="capture_choose_city">都市を選択</string>
     <string name="capture_change_station">給油所を変更</string>
-    <string name="capture_near_you_distance">現在地の近く · %1$d m</string>
-    <string name="capture_not_this_station">この給油所ではありませんか？手動で選ぶ</string>
     <string name="capture_locating_station">現在地の給油所を探しています…</string>
     <string name="capture_location_rationale">位置情報をオンにして給油所を見つけましょう。</string>
     <string name="capture_use_my_location">現在地を使う</string>

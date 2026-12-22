@@ -31,3 +31,20 @@ func TestRewardedAdsCompleteAndInvalidConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestRewardedAdsOptionalIOSUnitDoesNotChangeAndroidActivation(t *testing.T) {
+	const android = "ca-app-pub-1234567890123456/1234567890"
+	const ios = "ca-app-pub-1234567890123456/1234567891"
+	for _, test := range []struct{ primary, optional, want string }{
+		{android, ios, ios}, {android, "", ""}, {android, android, ""}, {android, "bad", ""},
+		{android, "ca-app-pub-2234567890123456/1234567891", ""}, {"", ios, ""},
+	} {
+		cfg := loadRewardedAds(storeEnv(map[string]string{keyAdsRewardedUnit: test.primary, keyAdsIOSRewardedUnit: test.optional}))
+		if cfg.Configured != (test.primary != "") || cfg.IOSAdUnit != test.want {
+			t.Fatal("optional channel affected Android or activated the wrong iOS unit")
+		}
+		if (len(cfg.Issues) > 0) != (test.optional != "" && test.want == "") {
+			t.Fatal("missing or unexpected optional channel diagnostic")
+		}
+	}
+}

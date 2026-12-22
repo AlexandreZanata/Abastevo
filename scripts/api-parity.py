@@ -135,7 +135,7 @@ def plan(stations, week):
     """Requests built from identifiers that the reference returned."""
     ask = lambda path, **query: path + "?" + urllib.parse.urlencode(query)
     singles = ["/health/live", "/health/ready", "/v1/map/regions/br/manifest", "/v1/map/packages/none",
-               "/v1/forum/categories", "/v1/privacy/training-terms", "/v1/premium/catalog", "/v1/revendas/catalog",
+               "/v1/forum/categories", "/v1/privacy/training-terms", "/v1/premium/catalog", "/v1/revendas/catalog", "/v1/pauta/catalog",
                "/v1/quality/actions/coverage", "/v1/quality/enforcement/stations/coverage",
                ask("/v1/charging/coverage", profile="ocm-br-20261021-v1"), ask("/v1/charging/coverage", profile="pbe-2026-pdf-v1")]
     # Weather alerts come live from INMET, so only their refusal is compared.

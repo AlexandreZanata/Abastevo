@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three-step price contribution: station, photo and review. -->
+<resources>
+    <string name="capture_step_station">スタンド</string>
+    <string name="capture_step_photo">写真</string>
+    <string name="capture_step_review">確認</string>
+    <string name="capture_step_progress">ステップ %1$d/3: %2$s</string>
+    <string name="capture_which_station">どのスタンドにいますか？</string>
+    <string name="capture_confirm_station">このスタンドですか？</string>
+    <string name="capture_nearest_distance">最寄り · %1$s</string>
+    <string name="capture_other_stations">%1$s のほかのスタンド</string>
+    <string name="capture_city_stations">%1$s のスタンド</string>
+    <string name="capture_more_stations">ほかのスタンドを表示</string>
+    <string name="capture_unit_liter">1 リットルあたり</string>
+    <string name="capture_unit_cubic">1 m³ あたり</string>
+    <string name="capture_unit_cylinder">13 kg ボンベあたり</string>
+    <string name="capture_which_fuel">この燃料は何ですか？</string>
+    <string name="capture_missing_name">価格は読めましたが、名前が不明です</string>
+    <string name="capture_other_fuel">その他</string>
+    <string name="capture_ignore_price">%1$s を無視</string>
+    <string name="capture_enlarge">拡大</string>
+    <string name="capture_new_photo">撮り直す</string>
+    <string name="capture_torch_on">ライトをつける</string>
+    <string name="capture_torch_off">ライトを消す</string>
+    <plurals name="capture_prices_in_photo">
+        <item quantity="other">写真の価格: %d 件</item>
+    </plurals>
+    <plurals name="capture_unnamed_left">
+        <item quantity="other">名前のない価格 %d 件は送信されません。</item>
+    </plurals>
+</resources>

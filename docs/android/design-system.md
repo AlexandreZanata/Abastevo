@@ -109,7 +109,8 @@ outlines and indicators.
 - **Bottom bar** (`AbastevoBottomBar`): solid chrome extending under the
   gesture area, no hairline. The selected tab sits in a light pill with a
   filled icon and a bold graphite label; the others use outlined icons in
-  `contentMuted`.
+  `contentMuted`. Tab names are never cut: on a narrow phone or with large text
+  the pill gives up its side padding, then the four labels shrink together.
 - **Hero card** (`TankFillCostCard` on Explorar): at most one per screen,
   filled with `hero`, white text and a light `selected` action; no outline.
 - **Entry cards** (Comunidade): contributing a price always comes first and
@@ -135,16 +136,33 @@ outlines and indicators.
   with large fonts and offer retry for a failed local read. The weather alerts
   card has a switch, says when no city was chosen and shows severity as text
   and icon, never as color alone.
-- **Station picker** (price photo): the city sits in a white card with the
-  green pin and a "Choose city" link. Each station is a white card with an
-  outlined pump badge, the name in bold and the address. The selected station
-  has a 2dp ink outline, a black badge and an outlined "Change station" pill;
-  a station pre-selected from the device location shows "Near you · N m" above
-  it and an outlined "Not this station? Choose manually" action below it.
-  Without location, a white card with a black location badge, one short bold
-  line and a full-width filled action ("Use my location" or "Open settings")
-  sits above the search. "Choose city" is a compact outlined button.
-  Selection is never a tinted (green) fill.
+- **Price contribution** (`capture/`): three steps, named by a bar with three
+  segments under the top bar title (`ContributionSteps`). Reached segments use
+  the chrome `accent`, the others a faded `contentMuted`; every segment has a
+  numbered label. The bar is read as one phrase ("Etapa 1 de 3: Posto").
+  - *Station*: the city is a `control` pill with the green pin on the top bar.
+    With large text or on a narrow screen it moves below the title. The
+    station where the driver is, or the one picked by hand, sits in a white
+    card with a 2dp ink outline that holds the only filled button of the step.
+    A green label says why it is there ("Mais perto de você · 40 m" or "Posto
+    selecionado"). The other stations share one white card with divided rows:
+    name, street and district, green distance when known and a chevron.
+    Selection is never a tinted (green) fill. Without location, a white card
+    with a black location badge, one short bold line and a full-width filled
+    action ("Use my location" or "Open settings") takes the place of the
+    highlighted card.
+  - *Photo*: black header with the station, "Change station" below its name,
+    the light and the step bar. The 3:4 picture comes next and the white
+    shutter sits below it. On short screens the shutter overlaps the picture;
+    with the phone lying down it sits beside it.
+    Rounded corner guides turn green around a found board, with a green pill.
+  - *Review*: a card with the board thumbnail and the photo actions, then one
+    white card with a row per fuel: tinted icon, name, unit and the price in
+    `headlineSmall` ink. The whole row edits the price; the pencil becomes a
+    remove button while editing. A price without a name gets its own card with
+    a 2dp ink outline and up to three outlined pills with the likely fuels. The
+    send button stays fixed at the bottom, in place of the app's tabs, below
+    anything that still blocks it.
 - **Business card** uses a white title, muted body text and a light full-width
   action with dark text. Keep the station owner card's round badge and large
   shape. Use the standard outlined container and browser icon for the company

@@ -80,6 +80,7 @@ var notComposed = map[string]string{
 	"GET /v1/map/regions/{region}/manifest":                                                 "no offline map package is published",
 	"GET /v1/integrations/orgs/{org_id}/connections/{connection_id}/accounting/{export_id}": "no partner integration is approved",
 	"POST /v1/data/orgs/{org_id}/datasets/{dataset_key}/regional-series":                    "no company data product is on sale",
+	"POST /v1/pauta/referral":                                                               "ANPFUEL_PAUTA_AFFILIATES",
 }
 
 var pathParameter = regexp.MustCompile(`\{([a-z_]+)\}`)

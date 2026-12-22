@@ -18,7 +18,9 @@ test('privacy remains public static HTML with controller identity, actual rights
  assert.match(body,/9631-4240/);
  assert.match(body,/href="https:\/\/wa\.me\/556696314240(?:\?[^"<>]*)?"/);
  assert.match(body,/href="tel:\+556696314240"/);
- assert.match(body,/data-policy-version="2026-12-20-v1.2"/);
+ assert.match(body,/data-policy-version="2026-12-22-v1.3"/);
+ assert.match(body,/id="privacidade-pauta"/);
+ assert.match(body,/cookie de indicação/);
  assert.match(body,/id="anuncios-recompensados"/);
  assert.match(body,/AdMob/);
  assert.match(body,/não personalizados/);
@@ -26,6 +28,15 @@ test('privacy remains public static HTML with controller identity, actual rights
  for(const [,anchor] of body.matchAll(/href="#([^"]+)"/g)) assert.ok(body.includes(`id="${anchor}"`),anchor);
  assert.doesNotMatch(body,/<form\b|<iframe\b|<script\b|type="password"/);
  assert.match(html,/rel="canonical" href="https:\/\/abastevo\.com\.br\/privacidade\/"/);
+});
+
+test('published privacy policies describe aggregate counts, opt-outs and offline state estimates',()=>{
+ for (const route of ['privacidade','en/privacy','es/privacidad']) {
+  const body = main(read(route));
+  for (const topic of ['Google Play','Do Not Track','Global Privacy Control','400','IP-to-City Lite','CC BY 4.0','https://db-ip.com/']) {
+   assert.ok(body.includes(topic),route+' '+topic);
+  }
+ }
 });
 
 test('account deletion has a private outside-app route and never asks for a public issue or credentials',()=>{

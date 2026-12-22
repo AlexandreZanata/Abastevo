@@ -74,6 +74,11 @@ func (v Verify) Handle(ctx context.Context, job jobs.Job) error {
 			}
 			return err
 		}
+		if out.Write.Reused {
+			// The stored copy belongs to another submission. READY without a
+			// photo of its own would leave this one waiting forever.
+			return v.Store.RecordRejected(ctx, sess.ID, []string{evidenceapp.ReasonDuplicatePhoto})
+		}
 		id, err := v.NewID()
 		if err != nil {
 			return err

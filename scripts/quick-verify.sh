@@ -108,7 +108,8 @@ make -C "$ROOT" test-seo
 
 echo "== CI, release and source tooling =="
 for suite in test-merge-checks test-ci-cadence test-ci-verified-tree test-backend-integration-shard test-api-parity \
-    test-anp-source-census test-anp-source-canary test-enforcement-privacy; do
+    test-anp-source-census test-anp-source-canary test-enforcement-privacy test-quick-path-selection test-enterprise-protection \
+    test-ev-prepared-contract test-ev-sample-qualification test-mex04-batch-sqlite test-mex05-prefix-sqlite test-mobile-pagination-sql test-quality-outbox-sql; do
     python3 "$ROOT/scripts/tests/$suite.py"
 done
 fi

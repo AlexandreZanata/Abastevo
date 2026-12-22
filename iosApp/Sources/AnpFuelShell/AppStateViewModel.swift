@@ -133,6 +133,7 @@ public final class AppStateViewModel: ObservableObject {
     public var communityGateway: CommunityWriteClient { identity.communityGateway }
     let advancedAlerts = AdvancedAlertsModel()
     let personalInbox = PersonalInboxModel()
+    let engagement = DriverEngagementModel()
     var accountDataExportScope: AccountDataExportScope? {
         isOfflineSimulation ? nil : advancedAlertScope
     }
@@ -200,10 +201,10 @@ public final class AppStateViewModel: ObservableObject {
         self.acceptedTerms = record?.isCurrent(nowMillis: now) == true ? record : nil
         self.termsDocumentsChanged = record?.documentsChanged == true
         let continuousLocation = ActiveNavigationLocation()
-        self.navigation = NavigationCoordinator(location: continuousLocation)
         self.driverGPS = DriverGpsCoordinator(location: continuousLocation)
         let savedMapStore = SavedMapStore(directory: store.savedMapDirectory)
         self.savedMapStore = savedMapStore
+        self.navigation = NavigationCoordinator(location: continuousLocation, store: savedMapStore)
         self.tripRecording = TripRecordingCoordinator(location: continuousLocation, store: savedMapStore)
         self.municipalityCatalog = (try? MunicipalityCatalog(bundle: .main)) ?? .empty
         let loaded = store.load()
@@ -434,6 +435,7 @@ public final class AppStateViewModel: ObservableObject {
         activeSheet = nil
         selectedStation = nil
         navigation.stop()
+        navigation.refreshRecovery(in: nil)
         driverGPS.stop()
         navigationDestination = nil
         directoryRead?.cancel()
@@ -1100,9 +1102,11 @@ public final class AppStateViewModel: ObservableObject {
             switch result {
             case .ok:
                 viewModel.finishAccountDeletion(ownerId: ownerId)
-            case .err:
+            case .err(let verdict):
                 viewModel.rehydrateAuth()
-                viewModel.authStatusMessage = String(localized: "auth.delete.failed")
+                guard viewModel.currentAccountIdOrNil == ownerId else { return }
+                viewModel.authStatusMessage = verdict == "revendas_renewal"
+                    ? String(localized: "android.auth_error_revendas_renewal") : String(localized: "auth.delete.failed")
             }
         }
     }
@@ -1403,6 +1407,35 @@ public final class AppStateViewModel: ObservableObject {
         } catch {
             return .failure(AppValidationError(VehicleEditorError.storageUnavailable.message))
         }
+    }
+
+    func vehicleBackupInventory() throws -> [VehicleBackup.Car] {
+        let scope = vehicleEditorContext.scope
+        return try snapshot.vehicles.enumerated().map { index, vehicle in
+            let preference = try vehicleDetails.load(id: vehicle.id, scope: scope).preference
+            return VehicleBackup.Car(vehicle: vehicle, preference: preference, order: index)
+        }
+    }
+
+    func restoreMissingVehicle(_ car: VehicleBackup.Car, owner: AccountDataExportScope, proof: PremiumStatusWire) throws {
+        var required: Set<String> = ["cloud.sync", "cloud.restore"]
+        if snapshot.vehicles.count >= VehicleAdmissionRule.freeLimit { required.insert("vehicles.multiple") }
+        guard accountDataExportScope == owner, premiumStore.status == proof, !Task.isCancelled,
+              proof.permits(required, at: LedgerCoordinator.nowMillis()), ledger.admissionForNewVehicle() == .accept,
+              !snapshot.vehicles.contains(where: { $0.id == car.vehicle.id }) else { throw CommunityWriteError.invalidReceipt }
+        let scope = vehicleEditorContext.scope
+        let previous = try vehicleDetails.load(id: car.vehicle.id, scope: scope)
+        var next = snapshot
+        next.vehicles.insert(car.vehicle, at: min(car.order, next.vehicles.count))
+        try vehicleDetails.save(id: car.vehicle.id, scope: scope, preference: car.preference, photo: .keep)
+        do {
+            try store.saveChecked(next)
+        } catch {
+            try vehicleDetails.restore(id: car.vehicle.id, scope: scope, details: previous)
+            throw error
+        }
+        snapshot = next
+        vehicleDetailsRevision = UUID()
     }
 
     public func removeVehicles(_ vehicleIds: Set<String>) {
@@ -1713,12 +1746,16 @@ public final class AppStateViewModel: ObservableObject {
         presentedSavedMapScope = scope
         savedMapInventory = inventory
         savedMapMessage = nil
+        #if os(iOS)
+        personalInbox.forgetMissing(on: self)
+        #endif
     }
 
     private func refreshSavedMap() {
         presentedSavedMapScope = nil
         savedMapInventory = SavedMapInventory()
         savedMapMessage = nil
+        navigation.refreshRecovery(in: savedMapOwner)
         tripRecording.refresh(in: savedMapOwner)
         guard migrateSavedMapIfNeeded(), let scope = currentSavedMapScope else { return }
         do {

@@ -56,7 +56,7 @@ class CadenceTests(unittest.TestCase):
                 self.assertIn(f'run: python3 scripts/ci-verified-tree.py check --workflow {name}\n', found['scope'])
                 self.assertIn(f'run: python3 scripts/ci-verified-tree.py record --workflow {name}\n', found['record'])
                 self.assertIn('      verified: ${{ steps.tree.outputs.verified }}\n', found['scope'])
-        self.assertIn('if os.environ["GITHUB_EVENT_NAME"] == "push" else None', (ROOT / 'scripts/ci-verified-tree.py').read_text())
+        self.assertIn('REUSED_ON = {"ios": ("push", "pull_request")}\n', (ROOT / 'scripts/ci-verified-tree.py').read_text())
 
     def test_caches_are_written_on_main_and_hold_no_test_result(self):
         for name in ('quick', 'backend', 'ci'):
@@ -114,6 +114,27 @@ class CadenceTests(unittest.TestCase):
         for name in ('quick', 'ci', 'backend'):
             self.assertIn(f'.github/workflows/{name}.yml', release)
 
+
+    def test_ios_reuses_a_result_only_for_the_files_that_start_it(self):
+        workflow = (ROOT / '.github/workflows/ios.yml').read_text()
+        events, found = workflow.split('\npermissions:', 1)[0], jobs(workflow)
+        paths = [re.findall(r"(?m)^      - '(.*)'$", part) for part in events.split('\n  push:\n')]
+        self.assertEqual(paths[0], paths[1])
+        script = (ROOT / 'scripts/ci-verified-tree.py').read_text()
+        only = re.findall(r'"([^"]+)"', script.split('ONLY = {"ios": (', 1)[1].split(')}', 1)[0])
+        self.assertEqual(sorted(only), sorted(path.removesuffix('**') for path in paths[0]))
+        self.assertNotIn('*', ''.join(only))
+        self.assertEqual(set(found), {'scope', 'xcode', 'archive', 'devices', 'record'})
+        self.assertIn(SCOPE + '\n', found['scope'])
+        self.assertIn('run: python3 scripts/ci-verified-tree.py check --workflow ios\n', found['scope'])
+        for check in ('xcode', 'archive', 'devices'):
+            self.assertIn('    needs: scope\n' + CHECKS + '\n', found[check])
+        self.assertIn('    needs: [xcode, archive, devices]\n', found['record'])
+        self.assertNotRegex(found['record'], r'(?m)^    if:')
+        self.assertNotIn('continue-on-error', workflow)
+        # Five macOS jobs run at a time; a sixth would wait for one to end.
+        legs = re.search(r'(?m)^        leg: \[(.*?)\]$', workflow).group(1).split(', ')
+        self.assertLessEqual(len(legs) + 2, 5)
 
     def test_ios_legs_cover_every_test_once(self):
         workflow = (ROOT / '.github/workflows/ios.yml').read_text()

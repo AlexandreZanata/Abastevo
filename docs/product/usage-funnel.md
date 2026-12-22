@@ -1,8 +1,8 @@
 # Usage funnel from server requests
 
 The owner's daily view of how people move toward a subscription, built only
-from requests the API already answers. Nothing new leaves a phone or a
-browser: no SDK, event, identifier or header.
+from requests the API already answers. Those four steps require no new
+app event or SDK. The separate website counters are described below.
 
 ## Rules
 
@@ -53,3 +53,35 @@ conversions and cancellations in Brazil, by base plan. A trial, rewarded
 access, a restore and a verification request are not new payments. Use
 the regional bulletin station counts and survey dates as coverage checks.
 Never divide a request counter by installed devices to claim conversion.
+
+## Owner overview
+
+- B-BR-USAGE-06. One first-party, same-origin web event counts one page
+  load or Play link activation under one of five fixed page families.
+  Respect DNT and GPC for these events. No analytics cookie, page URL,
+  search term or identifier. Keep these best-effort indicators distinct
+  from visitors, app opens, installs and payments. The public event can be
+  replayed, so it never drives authorization, compensation or quotas.
+- B-BR-USAGE-07. Record only daily coarse totals for public API requests,
+  server errors, Pauta checkout attempts and edition responses. Count new
+  accounts on creation, not repeat login. Resolve state locally in memory
+  from the verified network peer, using the trusted proxy resolver. No raw
+  address, city, GPS, account link or external request enters these metrics.
+  The reduced [DB-IP Lite](https://db-ip.com/db/download/ip-to-city-lite)
+  ranges use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  Unresolved region is unknown. Pool low-volume regional totals below five
+  per indicator as other. Retain daily rows for the most recent 400 days.
+- B-BR-USAGE-08. Import only dated aggregate Play installs from the package's
+  official statistics report, with operator identity. A newer snapshot
+  replaces that date atomically. Missing dates remain unknown, even when
+  clicks exist. Play dates use the reporting calendar, not a derived BRT
+  timestamp. No credentials or report bodies in the product database.
+- BUC-USAGE-02. The owner compares acquisition, regional activity, API
+  errors, pool load, queue backlog, current survey and live Pauta terms
+  in the restricted overview or via the operator CLI. The original four
+  counters and their route rules are unchanged.
+- BUC-USAGE-03. A restricted operator loads only the aggregate package
+  overview CSV for com.abastevo. The fetch uses the configured Play service
+  identity with read-only Storage scope, a fixed Google host and a validated
+  month. Consume Daily Device Installs for each date. A denied or missing
+  report is unavailable, never an inferred zero.

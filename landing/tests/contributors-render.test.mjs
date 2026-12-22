@@ -130,6 +130,27 @@ test('compiled asset carries no unsafe DOM calls', async () => {
   assert.doesNotMatch(asset, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
 });
 
+test('contributors skeleton stops on empty, malformed and failed requests', async () => {
+  const mod = await contributorsModule();
+  for (const result of ['empty', 'invalid', 'failed']) {
+    const { doc, container } = makeDoc();
+    doc.getElementById = () => container;
+    doc.querySelector = () => ({ getAttribute: () => 'https://api.example.invalid' });
+    let loading;
+    await mod.setupContributorsList({
+      document: doc,
+      fetchFn: async () => {
+        loading = container.attrs['aria-busy'];
+        if (result === 'failed') throw new Error('offline');
+        return { ok: true, json: async () => result === 'empty' ? { items: [] } : {} };
+      },
+    });
+    assert.equal(loading, 'true');
+    assert.equal(container.attrs['aria-busy'], 'false');
+    assert.match(container.textContent, result === 'empty' ? /Nenhum/ : /indisponível/);
+  }
+});
+
 test('English contributor cards localize status and public roles', async () => {
   const mod = await contributorsModule();
   const { doc, container } = makeDoc();
@@ -149,6 +170,7 @@ test('English contributor cards localize status and public roles', async () => {
       }] }),
     }),
   });
+  assert.equal(container.attrs['aria-busy'], 'false');
   assert.deepEqual(flatten(container).filter((n) => n.textContent).map((n) => n.textContent), [
     'Bia', 'Verified GitHub: example', 'Since 2026-03', 'Project creator', 'Station review', 'Support',
   ]);

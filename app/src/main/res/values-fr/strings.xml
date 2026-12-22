@@ -547,7 +547,7 @@
 
     <!-- Capture de la communauté (P10-T08 i18n) -->
     <string name="capture_disabled">La capture communautaire est désactivée.</string>
-    <string name="capture_permission_required">L\'autorisation caméra est requise pour capturer. Vous pouvez continuer à contribuer sans photo.</string>
+    <string name="capture_permission_required">Autorisez l\'appareil photo pour photographier les prix.</string>
     <string name="capture_cancelled">Capture annulée. Rien n\'a été enregistré.</string>
     <string name="source_badge_community">Communauté</string>
     <string name="source_badge_anp_dated">ANP • %1$s</string>
@@ -619,6 +619,10 @@
     <string name="profile_contributions_state_queued">En attente de téléversement</string>
     <string name="profile_contributions_state_retrying">Nouvel essai d’envoi</string>
     <string name="profile_contributions_state_cancelled">Annulé · jamais envoyé</string>
+    <string name="profile_contributions_state_pending">En cours de vérification</string>
+    <string name="profile_contributions_state_accepted">Confirmé par la communauté</string>
+    <string name="profile_contributions_state_disputed">Contesté par la communauté</string>
+    <string name="profile_contributions_state_rejected">Non accepté</string>
     <string name="profile_contributions_revision_attempts">rév. %1$d · %2$d tentatives</string>
     <string name="profile_contributions_cancel">Annuler le téléversement</string>
     <string name="profile_expert_tools_section">Outils avancés et références</string>
@@ -740,7 +744,6 @@
     <string name="suggest_cancel">Annuler la proposition</string>
     <string name="suggest_open_action">Proposer une station manquante</string>
     <string name="master_explore_open">Interroger les prix</string>
-    <string name="capture_target_label">Publication pour la station %1$s · %2$s</string>
     <string name="capture_target_invalid">Référence de station invalide · revenez et choisissez à nouveau.</string>
     <string name="capture_submit_failed">Mise en file impossible (%1$s). Rien n’a été envoyé.</string>
     <string name="station_profile_title">Profil de la station</string>
@@ -888,7 +891,7 @@
     <string name="profile_backup_copy">Copier</string>
     <string name="profile_backup_share">Enregistrer ailleurs</string>
     <string name="profile_backup_share_text">Mon compte Abastevo\nUtilisateur : %1$s\nClé : %2$s\nConservez-la en lieu sûr : c’est le seul moyen de retrouver votre compte.</string>
-    <string name="capture_screen_title">Photographier les prix</string>
+    <string name="capture_screen_title">Signaler un prix</string>
     <string name="capture_area_title">Vérifier la zone de la station</string>
     <string name="capture_area_nolocation">Placez-vous à moins de %1$d m d’une station : autorisez la localisation et sélectionnez votre station. L’appareil photo reste fermé hors de la zone.</string>
     <string name="capture_area_ok">Vous êtes à la station (~%1$d m). Photographiez le panneau des prix.</string>
@@ -905,13 +908,19 @@
     <string name="capture_live_failed">Impossible de prendre la photo. Réessayez.</string>
     <string name="capture_live_zoom_manual">%1$s · manuel</string>
     <string name="capture_fuel_invalid">Vérifiez cette valeur (ex. 5,89)</string>
+    <string name="capture_fix_marked_price">Corrigez le prix signalé pour envoyer.</string>
     <string name="capture_remove_fuel">Retirer ce carburant du signalement</string>
     <string name="capture_show_all">Afficher tous les carburants</string>
     <string name="capture_send_prices">Envoyer %1$d prix</string>
     <string name="capture_sent_count">%1$d prix en attente d’envoi.</string>
     <string name="capture_sent">%1$d prix envoyés. Merci !</string>
     <string name="capture_back_community">Retour à la communauté</string>
-    <string name="capture_partial">%1$d prix reçus par le serveur ; les autres ont été refusés (%2$s).</string>
+    <string name="capture_partial">%1$d prix reçus par le serveur ; les autres ont été refusés.</string>
+    <string name="capture_refused_title">Prix refusés</string>
+    <string name="capture_refused_none">Aucun prix n\'a été accepté.</string>
+    <string name="capture_refused_photo_expired">La photo a mis trop de temps à être envoyée. Prenez-en une autre à la station.</string>
+    <string name="capture_refused_photo_rejected">La photo n\'a pas pu être utilisée. Prenez-en une autre face au panneau.</string>
+    <string name="capture_refused_check">Vérifiez le panneau de la station et, si besoin, renvoyez avec une autre photo.</string>
     <string name="capture_take_photo">Photographier les prix</string>
     <string name="capture_photo_attached">Photo jointe : elle accompagne le prix dans la boîte d’envoi.</string>
     <string name="capture_photo_refused">La photo dépasse la taille maximale (%1$s). Vous pouvez toujours saisir le prix.</string>
@@ -986,7 +995,6 @@
     <string name="capture_conditional_warning">Cette photo peut afficher un prix sous conditions. Indiquez uniquement le prix habituel disponible sans mode de paiement, application ou inscription imposés.</string>
     <string name="capture_default_confirmation">J’ai vérifié qu’il s’agit des prix habituels.</string>
     <string name="capture_recognition_unavailable">Impossible de terminer la lecture ou la préparation de cette photo. Essayez de la recadrer ou de prendre une autre photo. Vous pouvez saisir les prix manuellement.</string>
-    <string name="capture_retake">Prendre une autre photo</string>
     <string name="account_screen_title">Gérer le compte</string>
     <string name="account_guest_title">Aucun compte sur cet appareil</string>
     <string name="account_guest_subtitle">Connectez-vous avec votre clé ou créez un compte gratuit pour le gérer ici.</string>
@@ -998,7 +1006,7 @@
     <string name="capture_queue_background">L’envoi continue automatiquement. Vous pouvez revenir à la communauté.</string>
     <string name="capture_queue_retrying">L’envoi est toujours en attente. Nous réessaierons automatiquement ; vous pouvez revenir à la communauté.</string>
     <string name="capture_sent_pending_validation">Reçus par le serveur. La validation est toujours en cours.</string>
-    <string name="fuel_product_gasoline_premium_grade">Essence premium</string>
+    <string name="fuel_product_gasoline_premium_grade">Essence Podium</string>
 
     <!-- Community helpfulness and optional training consent -->
     <string name="community_helpful_counts">%1$d utile · %2$d pas utile</string>
@@ -1052,8 +1060,6 @@
     <string name="stations_summary_order">Tri : %1$s</string>
     <string name="capture_choose_city">Choisir une ville</string>
     <string name="capture_change_station">Changer de station</string>
-    <string name="capture_near_you_distance">Près de vous · %1$d m</string>
-    <string name="capture_not_this_station">Pas cette station ? Choisir manuellement</string>
     <string name="capture_locating_station">Recherche de la station où vous êtes…</string>
     <string name="capture_location_rationale">Activez la localisation pour trouver votre station.</string>
     <string name="capture_use_my_location">Utiliser ma position</string>

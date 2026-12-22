@@ -125,6 +125,23 @@ func TestHandleVerifiesAndPersists(t *testing.T) {
 	}
 }
 
+// B-BR-C03: the stored copy belongs to the first submission. A READY session
+// without a photo of its own can never be read or sent again.
+func TestHandleRefusesAPhotoThatIsAlreadyStored(t *testing.T) {
+	store := &fakeSessions{status: domain.StateVerifying}
+	h := testHandler(store, func(context.Context, domain.Session) (evidenceapp.Outcome, error) {
+		out := okOutcome()
+		out.Write = evidenceapp.FinalWrite{Reused: true}
+		return out, nil
+	})
+	if err := h.Handle(context.Background(), jobs.Job{ID: "j", Payload: []byte(`{"version":1,"upload_id":"s1"}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if store.verified != 0 || store.rejected != 1 || len(store.reasons) != 1 || store.reasons[0] != evidenceapp.ReasonDuplicatePhoto {
+		t.Fatalf("verified %d, rejected %d for %v", store.verified, store.rejected, store.reasons)
+	}
+}
+
 func TestHandleMapsRejectionAndTransient(t *testing.T) {
 	store := &fakeSessions{status: domain.StateVerifying}
 	rejecting := testHandler(store, func(context.Context, domain.Session) (evidenceapp.Outcome, error) {

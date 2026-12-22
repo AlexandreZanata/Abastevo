@@ -125,3 +125,91 @@ private struct LedgerMonthlyCSVFile: Transferable {
         .suggestedFileName { $0.filename }
     }
 }
+
+/// An explicit request produces a short-lived, in-memory attachment, never an automatic upload.
+@MainActor
+struct GarageMonthlyExport: View {
+    @ObservedObject var app: AppStateViewModel
+    @ObservedObject var store: PremiumStoreModel
+    let year: Int
+    let month: Int
+    @Environment(\.scenePhase) private var phase
+    @State private var attachment: Attachment?
+    @State private var request: UUID?
+    @State private var unavailable = false
+
+    private struct Attachment {
+        let owner: AccountDataExportScope
+        let status: PremiumStatusWire
+        let generated: Date
+        let zone: String
+        let file: LedgerMonthlyCSVFile
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "android.garage_name")).font(.titleMedium)
+            Text(String(localized: "android.garage_hint")).font(.footnote).foregroundStyle(.secondary)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                if let ready = attachment, valid(ready, at: max(context.date, Date())) {
+                    ShareLink(item: ready.file, preview: SharePreview(String(localized: "android.garage_name"))) {
+                        Label(String(localized: "android.garage_action"), systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.abastevoWideFilled)
+                } else {
+                    Button {
+                        unavailable = false
+                        attachment = nil
+                        request = UUID()
+                    } label: {
+                        Label(String(localized: "android.garage_action"), systemImage: "doc.text")
+                    }
+                    .buttonStyle(.abastevoWideOutlined)
+                    .disabled(request != nil)
+                }
+            }
+            if request != nil { ProgressView() }
+            if unavailable { Text(String(localized: "android.garage_unavailable")).font(.footnote) }
+        }
+        .task(id: request) { if let request { await prepare(request) } }
+        .onChange(of: app.accountDataExportScope) { _, _ in clear() }
+        .onChange(of: app.snapshot.vehicles) { _, _ in clear() }
+        .onChange(of: app.snapshot.ledgerEntries) { _, _ in clear() }
+        .onChange(of: phase) { _, next in if next == .background { clear() } }
+        .onDisappear { clear() }
+    }
+
+    private func clear() {
+        request = nil
+        unavailable = false
+        attachment = nil
+    }
+
+    private func valid(_ value: Attachment, at now: Date) -> Bool {
+        let age = now.timeIntervalSince(value.generated)
+        return app.accountDataExportScope == value.owner && store.status == value.status
+            && TimeZone.current.identifier == value.zone && age >= 0 && age <= 60
+            && value.status.permits(["professional.report"], at: Int64(now.timeIntervalSince1970 * 1_000))
+    }
+
+    private func prepare(_ token: UUID) async {
+        defer {
+            if token == request {
+                request = nil
+                unavailable = attachment == nil
+            }
+        }
+        guard let scope = app.accountDataExportScope,
+              let status = await store.verifiedAccess(["professional.report"], for: scope),
+              token == request, !Task.isCancelled, app.accountDataExportScope == scope else { return }
+        let zone = TimeZone.current.identifier
+        let records = app.snapshot.ledgerEntries
+        guard let rows = try? app.snapshot.vehicles.map({ vehicle in
+            try LedgerIndicators.monthly(vehicle: vehicle, records: records, year: year, month: month, timezone: zone)
+        }), let csv = LedgerMonthlyCSV.garage(rows, year: year, month: month, timezone: zone) else { return }
+        let file = LedgerMonthlyCSVFile(bytes: Data(csv.utf8), filename: String(format: "abastevo-%04d-%02d.csv", year, month))
+        let result = Attachment(owner: scope, status: status, generated: Date(), zone: zone, file: file)
+        guard valid(result, at: Date()) else { return }
+        attachment = result
+    }
+}

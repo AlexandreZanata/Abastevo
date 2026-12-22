@@ -98,7 +98,7 @@ type fuelWords struct {
 var fuelVocabulary = map[string]fuelWords{
 	"GASOLINE_REGULAR":       {"da", "gasolina comum", "gasolina-comum", ""},
 	"GASOLINE_ADDITIVED":     {"da", "gasolina aditivada", "gasolina-aditivada", ""},
-	"GASOLINE_PREMIUM_GRADE": {"da", "gasolina premium", "gasolina-premium", ""},
+	"GASOLINE_PREMIUM_GRADE": {"da", "gasolina Podium", "gasolina-premium", ""},
 	"ETHANOL":                {"do", "etanol hidratado", "etanol", "álcool"},
 	"DIESEL_S10":             {"do", "diesel S10", "diesel-s10", ""},
 	"DIESEL_S500":            {"do", "diesel S500", "diesel-s500", ""},

@@ -8,4 +8,5 @@
     <string name="auth_error_code_cooldown">Aguarde um pouco antes de pedir outro código.</string>
     <string name="auth_google_proof_unavailable">Para confirmar sua identidade, use uma versão do app com acesso pelo Google.</string>
     <string name="auth_error_revendas_renewal">Sua conta continua ativa. Na área da loja do Abastevo Revendas, abra Gerenciar assinatura e escolha Cancelar assinatura. Após a confirmação do agendamento, tente excluir sua conta de novo.</string>
+    <string name="auth_error_pauta_renewal">Sua conta continua ativa. Na página do Abastevo Pauta, abra Gerenciar assinatura e escolha Cancelar assinatura. Após a confirmação do agendamento, tente excluir sua conta de novo.</string>
 </resources>

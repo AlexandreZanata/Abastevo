@@ -252,8 +252,10 @@ private struct EnterpriseFuelingCapture: View {
                 Text(String(localized: "android.enterprise_fuelings_warning_arithmetic"))
             }
             if let warning = readingWarning { Text(warning.fieldTitle) }
-            Text(String(localized: "android.enterprise_fuelings_receipt_optional")).font(.titleSmall)
-            EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { current }
+            if enterprise.allowsCompanyPhotos {
+                Text(String(localized: "android.enterprise_fuelings_receipt_optional")).font(.titleSmall)
+                EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { current }
+            }
             if let errorText { Text(errorText).foregroundStyle(AbastevoTheme.errorRed) }
             Button(String(localized: "android.enterprise_fuelings_save"), action: save)
                 .buttonStyle(.abastevoWideFilled)
@@ -499,7 +501,7 @@ private struct EnterpriseFuelingDetail: View {
         ForEach(photos.filter { entry.ownsFuelingReceipt($0) }) { photo in
             Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: entry.holdsOrphanCost)).font(.bodySmall)
         }
-        if snapshot?.locked == false, entry.status != .rejected, enterprise.offersNewWork {
+        if snapshot?.locked == false, entry.status != .rejected, enterprise.allowsCompanyPhotos {
             Text(String(localized: "android.enterprise_fuelings_receipt_title")).font(.titleSmall)
             EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { writable }
             if let receipt, !preparing {

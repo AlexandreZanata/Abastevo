@@ -8,4 +8,5 @@
     <string name="auth_error_code_cooldown">Warte kurz, bevor du einen neuen Code anforderst.</string>
     <string name="auth_google_proof_unavailable">Verwende zur Bestätigung deiner Identität eine App-Version mit Google-Anmeldung.</string>
     <string name="auth_error_revendas_renewal">Dein Konto bleibt aktiv. Öffne im Shopbereich von Abastevo Revendas „Abo verwalten“ und wähle „Abo kündigen“. Sobald die Kündigung vorgemerkt ist, kannst du erneut versuchen, dein Konto zu löschen.</string>
+    <string name="auth_error_pauta_renewal">Dein Konto bleibt aktiv. Öffne auf der Seite von Abastevo Pauta „Abo verwalten“ und wähle „Abo kündigen“. Sobald die Kündigung vorgemerkt ist, kannst du erneut versuchen, dein Konto zu löschen.</string>
 </resources>

@@ -123,6 +123,7 @@ func (p AdRewardPolicy) Credit(l AdLedger, now time.Time) (time.Time, int, AdRea
 
 // AdOffer is the wire view of B-BR-ADS-07 (POST /v1/premium/ad-rewards/offer).
 type AdOffer struct {
+	IOSAdUnit     string        `json:"ios_ad_unit,omitempty"`
 	Enabled       bool          `json:"enabled"`
 	MinutesPerAd  int           `json:"minutes_per_ad"`
 	DailyLimit    int           `json:"daily_limit"`

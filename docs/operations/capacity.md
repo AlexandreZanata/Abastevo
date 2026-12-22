@@ -46,6 +46,18 @@ ALTER SYSTEM SET jit = off;
 
 `ALTER SYSTEM RESET <name>` returns to the default.
 
+## Worker memory
+
+The worker rebuilds the public station pages when their data changes. With a
+512 MiB limit that job was killed once and then read about 70 GB again from
+disk, because the page cache counts against the limit. It has 1 GiB and
+`GOMEMLIMIT=640MiB` since 2026-12-22.
+
+The deploy agent changes images only: apply a new limit with `kubectl patch`.
+The namespace quota (6 CPU, 8 GiB of limits) must hold the old and the new API
+pod together. When it does not, the new pod waits for the old one to end, and a
+release that stops the API for about 8 seconds stops it for about 16.
+
 ## Technology choices
 
 - **PostgreSQL 18, not 19.** With the same data and queries, 19 gave no gain and

@@ -455,6 +455,7 @@ public enum EvPlanStatus: String, Equatable, Sendable {
 
 public struct EvTripInput: Equatable, Sendable {
     public var origin: EvRoutePoint
+    public var waypoints: [EvRoutePoint] = []
     public var destination: EvRoutePoint
     public var departureAt: Date?
     public var battery: EvBatteryInput
@@ -464,7 +465,8 @@ public struct EvTripInput: Equatable, Sendable {
     public var maxStops: Int = 3
     public var corridorRadiusMeters: Int = 25_000
     public var maxCandidates: Int = 200
-    public var maxRouteCalls: Int = 48
+    static let defaultRouteCalls = 48
+    public var maxRouteCalls: Int = EvTripInput.defaultRouteCalls
     public var maxCandidateProbes: Int = 6
     public var maxAlternativeChecks: Int = 6
     public var failures: [EvFailure] = []
@@ -614,8 +616,9 @@ public enum EvChargingPlanRules {
 
     public static func validate(_ input: EvTripInput) -> [EvIssue] {
         var issues: [EvIssue] = []
-        let points = [input.origin, input.destination]
-        if points.contains(where: { !validPoint($0) }) || Set(points.map(\.key)).count != points.count {
+        let points = [input.origin] + input.waypoints + [input.destination]
+        if input.waypoints.count > 100 || points.contains(where: { !validPoint($0) }) ||
+            Set(points.map(\.key)).count != points.count || input.initialPoint.map({ !validPoint($0) }) == true {
             issues.append(EvIssue(.invalidRoute))
         }
         switch EvEnergyModel.usableEnergyWh(input.battery) {
@@ -826,7 +829,7 @@ public struct EvTripPlanner: Sendable {
             return emptyPlan(.invalidInput, battery: battery, coverage: .unknown, issues: issues, calls: 0, main: nil, revision: nil)
         }
         let budget = Budget(maxCalls: input.maxRouteCalls, deadline: now().addingTimeInterval(deadlineSeconds), now: now)
-        let ordered = distinct([start, input.destination])
+        let ordered = distinct([start] + input.waypoints + [input.destination])
         let mainRoad = await call(ordered, budget)
         let mainLeg = plannedLeg(start, input.destination, mainRoad, battery, input.consumption)
         if case .unavailable(let reason) = mainRoad {
@@ -835,7 +838,8 @@ public struct EvTripPlanner: Sendable {
         }
         if mainLeg.arrivalSocBp.value == nil { issues.append(EvIssue(.energyUnknown)) }
         if mainRoad.hasWarnings { issues.append(EvIssue(.roadWarning)) }
-        let geometry = mainRoad.geometry.count >= 2 ? mainRoad.geometry : ordered
+        let geometry = mainRoad.geometry
+        let waypoints = input.waypointsAlong(geometry)
         let found = candidates(geometry)
         if found.coverage != .present {
             issues.append(EvIssue(found.coverage == .missing ? .snapshotMissing : .coverageUnknown))
@@ -876,7 +880,8 @@ public struct EvTripPlanner: Sendable {
             if stops.isEmpty {
                 destinationRoad = mainRoad
             } else {
-                destinationRoad = await call(distinct([currentPoint, input.destination]), budget)
+                let remaining = waypoints.filter { $0.metres > currentAlong + 1 }.map(\.point)
+                destinationRoad = await call(distinct([currentPoint] + remaining + [input.destination]), budget)
             }
             if case .unavailable(let reason) = destinationRoad {
                 issues.append(EvIssue(failureCode(reason)))
@@ -923,11 +928,14 @@ public struct EvTripPlanner: Sendable {
                     break
                 }
                 probes += 1
-                let road = await call(distinct([currentPoint, candidate.routePoint]), budget)
+                let visiting = waypoints.filter {
+                    $0.metres > currentAlong + 1 && $0.metres < entry.projection.alongMetres - 1
+                }.map(\.point)
+                let road = await call(distinct([currentPoint] + visiting + [candidate.routePoint]), budget)
                 if case .unavailable(let reason) = road {
                     issues.append(EvIssue(failureCode(reason), candidateId: candidate.candidateId))
-                    if reason == .budgetExhausted {
-                        status = .budgetExhausted
+                    if reason == .budgetExhausted || reason == .cancelled {
+                        status = planStatus(for: reason)
                         break
                     }
                     continue
@@ -956,6 +964,10 @@ public struct EvTripPlanner: Sendable {
                     primary: candidate, primaryArrivalSoc: arrivalSoc, pool: pool, selectedSites: selectedSites,
                     input: input, battery: battery, budget: budget, issues: &issues
                 )
+                if Task.isCancelled {
+                    status = .cancelled
+                    break
+                }
                 if budget.exhausted {
                     issues.append(EvIssue(.routeBudgetExhausted, candidateId: candidate.candidateId))
                     status = .budgetExhausted
@@ -969,7 +981,7 @@ public struct EvTripPlanner: Sendable {
                     fallback = (candidate, planned, entry.projection.alongMetres, arrivalSoc, eligibility)
                 }
             }
-            if status == .budgetExhausted { break planning }
+            if status == .budgetExhausted || status == .cancelled { break planning }
             if chosen == nil, let fallback {
                 chosen = (fallback.candidate, fallback.leg, fallback.along, fallback.soc, fallback.issues, nil)
             }
@@ -1072,9 +1084,16 @@ public struct EvTripPlanner: Sendable {
     }
 
     private func call(_ points: [EvRoutePoint], _ budget: Budget) async -> EvRoadLeg {
-        if Task.isCancelled { return .unavailable(.cancelled) }
-        guard budget.consume() else { return .unavailable(.budgetExhausted) }
-        return await router.leg(points: points)
+        var roads: [EvRoadLeg] = []
+        for (from, to) in zip(points, points.dropFirst()) {
+            if Task.isCancelled { return .unavailable(.cancelled) }
+            guard budget.consume() else { return .unavailable(.budgetExhausted) }
+            let road = await router.leg(points: [from, to])
+            if Task.isCancelled { return .unavailable(.cancelled) }
+            guard case .ready = road else { return road }
+            roads.append(road)
+        }
+        return EvRoadLeg.join(roads)
     }
 
     private func distinct(_ points: [EvRoutePoint]) -> [EvRoutePoint] {

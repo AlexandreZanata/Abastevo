@@ -14,6 +14,46 @@ IOS_ROOT = ROOT / "iosApp"
 
 
 class IosAppIntegrityTests(unittest.TestCase):
+    def test_optional_ads_project_does_not_change_the_default_target(self):
+        from scripts.ios_ads import BASE, SAMPLE_APP, SAMPLE_UNIT, generate
+        import shutil
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(IOS_ROOT / BASE, root / BASE)
+            (root / "App").mkdir()
+            shutil.copyfile(IOS_ROOT / "App/Info.plist", root / "App/Info.plist")
+            for invalid in ["", SAMPLE_APP, SAMPLE_UNIT + "/x", SAMPLE_UNIT.replace("394025", "194025")]:
+                with self.assertRaises(ValueError):
+                    generate(SAMPLE_APP, invalid, root)
+            ordinary = (root / BASE / "project.pbxproj").read_bytes()
+            self.assertNotIn(b"GoogleMobileAds", ordinary)
+            self.assertNotIn(b"GADApplicationIdentifier", (root / "App/Info.plist").read_bytes())
+            variant = generate(SAMPLE_APP, SAMPLE_UNIT, root)
+            ads = (variant / "project.pbxproj").read_text()
+            self.assertEqual(ads.count("isa = XCRemoteSwiftPackageReference"), 2)
+            self.assertEqual(ads.count("kind = exactVersion"), 2)
+            self.assertIn("version = 13.13.0", ads)
+            self.assertIn("version = 3.1.0", ads)
+            self.assertEqual(ads.count("ABASTEVO_ADS"), 2)
+            info = plistlib.loads((variant / "Info.plist").read_bytes())
+            self.assertIs(info["GADDelayAppMeasurementInit"], True)
+            self.assertEqual(info["AbastevoRewardedUnit"], SAMPLE_UNIT)
+            self.assertNotIn(BASE, (variant / "xcshareddata/xcschemes/AnpFuel.xcscheme").read_text())
+            with self.assertRaises(FileExistsError):
+                generate(SAMPLE_APP, SAMPLE_UNIT, root)
+            self.assertEqual(ordinary, (root / BASE / "project.pbxproj").read_bytes())
+
+    def test_bundled_legal_articles_match_the_current_website_sources(self):
+        from scripts.ios_legal_copy import generate
+
+        asset = IOS_ROOT / "Sources/AnpFuelCore/Resources/PublishedDocuments.json"
+        self.assertEqual(asset.read_text(encoding="utf-8"), generate())
+        pbx = (IOS_ROOT / "AnpFuel.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+        self.assertIn("PublishedDocuments.json in Resources", pbx)
+        self.assertIn("Resources/PublishedDocuments.json", (IOS_ROOT / "project.yml").read_text(encoding="utf-8"))
+
     def test_city_picker_and_onboarding_share_the_android_ibge_asset(self):
         asset = ROOT / "data/src/main/assets/ibge_municipalities.json"
         rows = json.loads(asset.read_text(encoding="utf-8"))
@@ -37,7 +77,13 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertIn("finish(openPicker: true)", onboarding)
         self.assertIn("if openPicker { activeSheet = .locationPicker }", state)
         self.assertIn("case .locationPicker:", root)
-        self.assertIn("LocationPickerSheetView(viewModel: viewModel)", root)
+        self.assertIn("LocationPickerSheetView(viewModel: viewModel, linkedCity: linkedCity)", root)
+        self.assertIn("viewModel.municipalityCatalog.linkedCity(state: state, slug: slug)", root)
+        self.assertIn("query = linkedCity.name", explore)
+        self.assertIn("viewModel.selectMunicipality(city)", explore)
+        link_handler = root[root.index("private func openPublicLink"):root.index("public init(viewModel:")]
+        self.assertNotIn("selectMunicipality(", link_handler)
+        self.assertIn("viewModel.hasAcceptedTerms", root[root.index("private var readyLink"):root.index("private func openPublicLink")])
         self.assertIn("viewModel.municipalityCatalog.search(query: query, state: selectedState)", explore)
         self.assertIn("municipalityCatalog.municipality(code: code)", state)
         for source in (explore, onboarding, state):
@@ -313,6 +359,12 @@ class IosAppIntegrityTests(unittest.TestCase):
             for token in ("CLLocationManager", "requestAlwaysAuthorization", "startMonitoring", "CoreLocation"):
                 self.assertNotIn(token, text, f"{token} in {path.name}")
         self.assertRegex(views, r'Text\(\s*String\(localized:\s*"enterprise\.tracking_off"')
+        tracking = (shell / "EnterpriseTrackingView.swift").read_text(encoding="utf-8")
+        self.assertIn('Text(String(localized: "enterprise.tracking_off"))', tracking)
+        self.assertIn('EnterpriseTrackingView(enterprise:', views)
+        self.assertIn('EnterpriseTrackingView(enterprise:', (shell / "EnterpriseTripViews.swift").read_text(encoding="utf-8"))
+        self.assertIn('enterprise.readTrackingPolicy(for: company)', tracking)
+        self.assertIn('/tracking/policy/mine', company)
 
         state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")
         self.assertNotIn("joinSampleEnterprise", state)
@@ -589,7 +641,7 @@ class IosAppIntegrityTests(unittest.TestCase):
     def test_driver_gps_uses_shared_location_and_only_persists_aggregate(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")
-        self.assertIn("NavigationCoordinator(location: continuousLocation)", state)
+        self.assertIn("NavigationCoordinator(location: continuousLocation, store: savedMapStore)", state)
         self.assertIn("DriverGpsCoordinator(location: continuousLocation)", state)
         # Logout and account deletion purge the departing owner; an origin switch every owner there.
         for function, call in (
@@ -632,8 +684,13 @@ class IosAppIntegrityTests(unittest.TestCase):
             info = plistlib.load(fh)
         self.assertEqual(info["CFBundleDisplayName"], "abastevo")
         self.assertEqual(info["CFBundleDevelopmentRegion"], "en")
-        self.assertEqual(info["CFBundleShortVersionString"], "3.1.18")
-        self.assertEqual(info["CFBundleVersion"], "30118")
+        self.assertEqual(info["CFBundleShortVersionString"], "3.1.68")
+        self.assertEqual(info["CFBundleVersion"], "30168")
+        project = (IOS_ROOT / "AnpFuel.xcodeproj/project.pbxproj").read_text()
+        spec = (IOS_ROOT / "project.yml").read_text()
+        for key, field in [("MARKETING_VERSION", "CFBundleShortVersionString"), ("CURRENT_PROJECT_VERSION", "CFBundleVersion")]:
+            self.assertIn(f'{key}: "{info[field]}"', spec)
+            self.assertEqual(project.count(f"{key} = {info[field]};"), 2)
         self.assertIn("NSLocationWhenInUseUsageDescription", info)
         self.assertNotIn("NSLocationAlwaysUsageDescription", info)
         self.assertNotIn("NSLocationAlwaysAndWhenInUseUsageDescription", info)
@@ -649,6 +706,18 @@ class IosAppIntegrityTests(unittest.TestCase):
             privacy = plistlib.load(fh)
         self.assertFalse(privacy["NSPrivacyTracking"])
         self.assertEqual(privacy["NSPrivacyTrackingDomains"], [])
+        collected = privacy["NSPrivacyCollectedDataTypes"]
+        names = {item["NSPrivacyCollectedDataType"] for item in collected}
+        self.assertEqual(len(names), len(collected))
+        self.assertEqual(names, {"NSPrivacyCollectedDataType" + field for field in [
+            "Name", "EmailAddress", "UserID", "DeviceID", "CoarseLocation", "PhotosorVideos",
+            "OtherUserContent", "CustomerSupport", "PurchaseHistory", "OtherFinancialInfo",
+        ]})
+        for item in collected:
+            self.assertIs(item["NSPrivacyCollectedDataTypeTracking"], False)
+            self.assertIs(item["NSPrivacyCollectedDataTypeLinked"], True)
+            self.assertEqual(item["NSPrivacyCollectedDataTypePurposes"],
+                             ["NSPrivacyCollectedDataTypePurposeAppFunctionality"])
         reasons = {entry["NSPrivacyAccessedAPIType"]: entry["NSPrivacyAccessedAPITypeReasons"] for entry in privacy["NSPrivacyAccessedAPITypes"]}
         self.assertEqual(reasons["NSPrivacyAccessedAPICategoryUserDefaults"], ["CA92.1"])
         self.assertEqual(reasons["NSPrivacyAccessedAPICategoryFileTimestamp"], ["C617.1"])
@@ -658,6 +727,31 @@ class IosAppIntegrityTests(unittest.TestCase):
             ent = plistlib.load(fh)
         self.assertEqual(ent["com.apple.developer.applesignin"], ["Default"])
         self.assertIn("applinks:abastevo.com.br", ent["com.apple.developer.associated-domains"])
+
+    def test_map_uses_native_shared_selection_and_source_bound_pin(self):
+        shell = IOS_ROOT / "Sources/AnpFuelShell"
+        surface = (shell / "MapTabViews.swift").read_text()
+        self.assertIn("Map(position: $cameraPosition, selection: $selectedPin)", surface)
+        self.assertNotIn(".sheet(item: $selectedEvPlace)", surface)
+        self.assertIn("ChargingMapPanel(", surface)
+        self.assertIn("StationMapPanel(", surface)
+        self.assertIn("focusedPrice.source == source", surface)
+        self.assertIn("focusedPrice.fuel == viewModel.snapshot.selectedFuel", surface)
+        self.assertIn("focusedPrice.station == comparison?.id", surface)
+        self.assertIn("android.map_sheet_anp_no_tariff", surface)
+        self.assertIn("MapStationPrice.community(dossier.community[product], now: now)", surface)
+        self.assertGreaterEqual(surface.count("StationPanelTabs("), 2)
+
+    def test_navigation_and_action_icons_have_native_ios_symbols(self):
+        icons = {asset.stem.removeprefix("ic_") for asset in (IOS_ROOT / "Assets.xcassets/Icons").glob("ic_*.imageset")}
+        self.assertGreater(len(icons), 100)
+        mapping = (IOS_ROOT / "Sources/AnpFuelCore/NativeSymbol.swift").read_text()
+        names = re.findall(r'^        "([a-z_]+)": "[a-z0-9.]+",', mapping, re.M)
+        self.assertCountEqual(names, icons)
+        style = (IOS_ROOT / "Sources/AnpFuelShell/AbastevoStyle.swift").read_text()
+        self.assertIn("NativeSymbol.actions[name]", style)
+        self.assertIn("Image(systemName: symbol)", style)
+        self.assertIn('Image(decorative: "ic_fuel_"', style)
 
     def test_xcode_project_references_every_swift_and_icon_asset(self):
         pbx = (IOS_ROOT / "AnpFuel.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
@@ -798,6 +892,55 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertNotIn("savePriceContributionDraft", state)
         self.assertNotIn("saveStationCommentDraft", state)
         self.assertNotIn("saveForumTopicDraft", state)
+
+    def test_savings_actions_fill_their_visible_touch_targets(self):
+        shell = IOS_ROOT / "Sources/AnpFuelShell"
+        view = (shell / "HomeSavingsCard.swift").read_text(encoding="utf-8")
+        action = view.split("Button { simulating = true }", 1)[1].split(".foregroundStyle(.white)", 1)[0]
+        self.assertIn(".buttonStyle(.abastevoOutlinedOnHero)", action)
+        design = (shell / "DesignSystem.swift").read_text(encoding="utf-8")
+        self.assertIn("AbastevoButtonStyle(kind: .outlinedOnHero, wide: true)", design)
+        self.assertIn(".frame(maxWidth: wide ? .infinity : nil, minHeight: 48)", design)
+        self.assertIn(".contentShape(shape)", design)
+
+
+    def test_active_drive_uses_only_admitted_positions_and_test_drive_is_simulator_only(self):
+        shell = IOS_ROOT / "Sources/AnpFuelShell"
+        drive = (shell / "ActiveDriveView.swift").read_text(encoding="utf-8")
+        host = (shell / "NavigationCoordinator.swift").read_text(encoding="utf-8")
+        root = (shell / "AnpFuelApp.swift").read_text(encoding="utf-8")
+        self.assertIn("tracking.target(for: coordinator.liveFix)", drive)
+        self.assertIn("camera.positionedByUser", drive)
+        self.assertIn("liveFix = guidance?.liveFix", host)
+        for token in ("CLLocationManager", "UserAnnotation(", ".userLocation(", "UserDefaults", "URLSession"):
+            self.assertNotIn(token, drive)
+        self.assertNotIn("currentPosition = fix.coordinate", host)
+        for source, token in [(host, "func startInterfaceDrive"), (root, '"-AbastevoDriveControls"')]:
+            before, after = source.split(token)
+            self.assertIn("#if DEBUG && targetEnvironment(simulator)", before.rsplit("#endif", 1)[-1])
+            self.assertIn("InterfaceTestData.isActive", before.rsplit("#if", 1)[-1] + after.split("#endif", 1)[0])
+        self.assertNotIn("location.start", host.split("func startInterfaceDrive")[1].split("#endif", 1)[0])
+
+    def test_ev_planner_keeps_the_private_preview_and_native_road_constraints(self):
+        shell = IOS_ROOT / "Sources/AnpFuelShell"
+        route = (shell / "ActiveNavigationViews.swift").read_text(encoding="utf-8")
+        views = (shell / "EvCatalogViews.swift").read_text(encoding="utf-8")
+        router = (shell / "EvCatalogModel.swift").read_text(encoding="utf-8")
+        self.assertIn("!shownDestination.staysInApp, coordinator.phase == .preview", route)
+        self.assertIn("waypoints: coordinator.stops", route)
+        self.assertIn("roads: coordinator.roads", route)
+        self.assertIn("selectedVehicle.chargeConnector", views)
+        self.assertIn("points: [original.origin] + original.waypoints + [original.destination], roads: original.roads", views)
+        self.assertIn(".onChange(of: app.currentSavedMapScope)", views)
+        self.assertIn(".onChange(of: ev.snapshot?.sourceRevision)", views)
+        self.assertIn("guard current(id) else { return }", views.split("await planner.plan", 1)[1].split("plan = result", 1)[0])
+        self.assertNotIn("default: return code.rawValue", views)
+        self.assertIn("directions.tollPreference = roads.avoidsTolls", router)
+        self.assertIn("directions.highwayPreference = roads.avoidsMotorways", router)
+        self.assertIn("guard points.count == 2", router)
+        for marker in ["private struct InterfaceDriveRoads", "return InterfaceDriveRoads()"]:
+            before = views.split(marker)[0].rsplit("#endif", 1)[-1]
+            self.assertIn("#if DEBUG && targetEnvironment(simulator)", before)
 
     def test_map_routes_and_download_state_have_no_sample_data(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"

@@ -1,7 +1,7 @@
 import SwiftUI
 import AnpFuelCore
 
-/// Main Abastevo iPhone/iPad application shell synchronized with `main` (v3.1.18).
+/// Main Abastevo iPhone/iPad application shell.
 /// Preserves `TankFillViewModel` and `TankFillView` for P12 contract tests.
 @main
 struct AnpFuelApp: App {
@@ -12,6 +12,9 @@ struct AnpFuelApp: App {
         InterfaceTestData.installIfRequested()
         #endif
         AbastevoAppearance.install()
+        #if os(iOS)
+        AdvancedAlertNotificationPresenter.install(on: .current())
+        #endif
     }
 
     var body: some Scene {
@@ -32,6 +35,52 @@ public struct AbastevoRootView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var showsWeeks = false
+    @State private var pendingLink: PublicWebLinks.Destination?
+    @State private var linkedCity: Municipality?
+    #if os(iOS)
+    @ObservedObject private var presenter = AdvancedAlertNotificationPresenter.shared
+    private var readyReminder: String? {
+        guard pendingLink == nil, viewModel.hasAcceptedTerms, viewModel.snapshot.onboardingCompleted || viewModel.skippedSetup,
+              scenePhase == .active, !showsWeeks, viewModel.activeSheet == nil, !viewModel.isAuthWorking,
+              viewModel.navigationDestination == nil, viewModel.selectedStation == nil else { return nil }
+        return presenter.openedReminder
+    }
+    #endif
+
+    // Wait through setup, terms and active sheets. A link cannot interrupt a trip or discard an edit.
+    private var readyLink: PublicWebLinks.Destination? {
+        guard viewModel.hasAcceptedTerms, viewModel.snapshot.onboardingCompleted || viewModel.skippedSetup,
+              scenePhase == .active, !showsWeeks, viewModel.activeSheet == nil,
+              viewModel.navigationDestination == nil, viewModel.selectedStation == nil else { return nil }
+        return pendingLink
+    }
+
+    @MainActor
+    private func openPublicLink(_ link: PublicWebLinks.Destination) async {
+        guard readyLink == link else { return }
+        switch link {
+        case .city(let state, let slug):
+            linkedCity = viewModel.municipalityCatalog.linkedCity(state: state, slug: slug)
+            pendingLink = nil
+            viewModel.activeSheet = .locationPicker
+        case .station(let id):
+            let context = viewModel.officialQualityScope
+            guard !viewModel.isOfflineSimulation, viewModel.snapshot.apiEnvironment == .staging else {
+                pendingLink = nil
+                viewModel.bannerMessage = String(localized: "alerts.station_unavailable")
+                return
+            }
+            let resolved = try? await viewModel.socialReadClient().fetchStationDossier(.canonical(id))
+            guard !Task.isCancelled, readyLink == link else { return }
+            pendingLink = nil
+            guard !viewModel.isOfflineSimulation, context == viewModel.officialQualityScope,
+                  let station = resolved?.station, station.id.lowercased() == id else {
+                viewModel.bannerMessage = String(localized: "alerts.station_unavailable")
+                return
+            }
+            viewModel.selectedStation = station
+        }
+    }
 
     public init(viewModel: AppStateViewModel) {
         self.viewModel = viewModel
@@ -68,6 +117,29 @@ public struct AbastevoRootView: View {
                 }
             }
         }
+        .onOpenURL { url in
+            if let link = PublicWebLinks.destination(url) { pendingLink = link }
+        }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            if let url = activity.webpageURL, let link = PublicWebLinks.destination(url) { pendingLink = link }
+        }
+        #if os(iOS)
+        .task(id: readyReminder) {
+            guard let id = readyReminder else { return }
+            presenter.openedReminder = nil
+            pendingLink = viewModel.personalInbox.openReminder(id, on: viewModel)
+        }
+        .task(id: scenePhase == .active && viewModel.hasAcceptedTerms) {
+            guard scenePhase == .active, viewModel.hasAcceptedTerms else { return }
+            await viewModel.personalInbox.evaluateReminders(on: viewModel)
+        }
+        #endif
+        .task(id: readyLink) {
+            if let link = readyLink { await openPublicLink(link) }
+        }
+        .onChange(of: viewModel.activeSheet) { _, sheet in
+            if sheet != .locationPicker { linkedCity = nil }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 viewModel.recheckTerms()
@@ -94,6 +166,14 @@ public struct AbastevoRootView: View {
         }
         .task(id: viewModel.hasAcceptedTerms) {
             guard viewModel.hasAcceptedTerms else { return }
+            #if DEBUG && targetEnvironment(simulator)
+            let flags = ProcessInfo.processInfo.arguments
+            if InterfaceTestData.isActive, flags.contains("-AbastevoDriveControls") {
+                viewModel.navigationDestination = viewModel.navigation.startInterfaceDrive(
+                    weakSignal: flags.contains("-AbastevoDriveSignalLoss")
+                )
+            }
+            #endif
             if scenePhase == .active {
                 viewModel.trainingConsent.foregrounded()
                 viewModel.driverAccounting.foregrounded()
@@ -159,7 +239,7 @@ public struct AbastevoRootView: View {
         case .stations:
             StationsPageView(app: viewModel, anp: viewModel.anpSurvey)
         case .locationPicker:
-            LocationPickerSheetView(viewModel: viewModel)
+            LocationPickerSheetView(viewModel: viewModel, linkedCity: linkedCity)
         case .weekPicker:
             WeekPickerSheetView(viewModel: viewModel)
         case .priceHistory:
@@ -197,7 +277,7 @@ public struct AbastevoRootView: View {
             AccountManagementSheetView(viewModel: viewModel)
         case .premium:
             if viewModel.currentAccountIdOrNil == nil {
-                PremiumGuestOverview { viewModel.activeSheet = .auth }
+                PremiumGuestOverview(host: viewModel) { viewModel.activeSheet = .auth }
             } else {
                 PremiumStoreSheetView(model: viewModel.premiumStore)
             }

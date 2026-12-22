@@ -12,6 +12,9 @@ workflow reads. On main, `check` looks for it and asks GitHub who made it:
 * the digest covers the workflow file itself, so a changed check never matches.
 
 Anything else, including an unavailable API, runs every check.
+
+The iOS workflow reads few files and takes the longest, so a later push of the
+same pull request that leaves those files alone reuses the result as well.
 """
 import argparse
 import hashlib
@@ -26,7 +29,19 @@ import sys
 # other workflows read the whole tree.
 UNREAD = {"ci": ("docs/", "infra/", "backend/")}
 READ = (b"backend/internal/platform/legalterms/text/",)
-WORKFLOWS = ("quick", "ci", "backend")
+# The only paths that the iOS build and tests read: `paths` of ios.yml.
+ONLY = {"ios": (
+    "iosApp/", "contracts/testdata/", "data/src/main/assets/ibge_municipalities.json",
+    "app/src/main/assets/licenses/", "app/src/main/res/font/",
+    "data/samples/", "scripts/ios_sync_xcodeproj.py", "scripts/ios-test-leg.py", "scripts/ios_legal_copy.py",
+    "scripts/ios_ads.py", "landing/static/termos/index.html", "landing/static/privacidade/index.html",
+    "scripts/ios_flow_evidence.py", "scripts/ios_store_screens.py", "scripts/tests/test_ios_flow_evidence.py",
+    "scripts/tests/test_ios_store_screens.py", "scripts/ios_association.py", "scripts/tests/test_ios_association.py",
+    "scripts/tests/test_ios_app_integrity.py", "scripts/tests/test_ios_localization.py",
+    "scripts/ci-verified-tree.py", ".github/workflows/ios.yml",
+)}
+WORKFLOWS = ("quick", "ci", "backend", "ios")
+REUSED_ON = {"ios": ("push", "pull_request")}
 
 
 def listing():
@@ -36,12 +51,15 @@ def listing():
 def digest(workflow, tree):
     """A digest of mode, object and path of every file that the workflow reads."""
     unread = tuple(p.encode() for p in UNREAD.get(workflow, ()))
+    only = tuple(p.encode() for p in ONLY.get(workflow, ()))
     own = f".github/workflows/{workflow}.yml".encode()
     entries, seen = [], False
     for entry in filter(None, tree.split(b"\0")):
         path = entry.split(b"\t", 1)[1]
         seen = seen or path == own
         if unread and not path.startswith(READ) and (path.startswith(unread) or b"/" not in path and path.endswith(b".md")):
+            continue
+        if only and not any(path.startswith(p) if p.endswith(b"/") else path == p for p in only):
             continue
         entries.append(entry)
     if not seen:
@@ -84,7 +102,7 @@ def main(argv=None):
     name = artifact_name(args.workflow, listing())
     outputs = {"name": name}
     if args.command == "check":
-        url = verified(args.workflow, name, os.environ["GITHUB_REPOSITORY"]) if os.environ["GITHUB_EVENT_NAME"] == "push" else None
+        url = verified(args.workflow, name, os.environ["GITHUB_REPOSITORY"]) if os.environ["GITHUB_EVENT_NAME"] in REUSED_ON.get(args.workflow, ("push",)) else None
         outputs["verified"] = str(url is not None).lower()
         print(f"these files already passed in {url}" if url else "every check runs")
     else:

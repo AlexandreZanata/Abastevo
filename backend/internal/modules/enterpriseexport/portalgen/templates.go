@@ -5,7 +5,9 @@ const templates = `
   {{if not .Landing}}<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/manrope-latin-wght.a30ddcd3.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/source-sans-3-latin-wght.19143dca.woff2" crossorigin>
   <link rel="stylesheet" href="/assets/language-picker.0b779891.css">
-  <script type="module" src="/assets/language-picker.0a6803bb.js"></script>{{end}}
+  <script type="module" src="/assets/language-picker.0a6803bb.js"></script>
+  <link rel="stylesheet" href="/assets/navigation.20813bbe.css">
+  <script type="module" src="/assets/navigation.04319bdd.js"></script>{{end}}
   <link rel="icon" href="{{.Landing}}/favicon.ico?v=2">
   <link rel="icon" type="image/svg+xml" sizes="any" href="{{.Landing}}/assets/brand/favicon-dark.svg?v=2" media="(prefers-color-scheme: dark)">
   <link rel="icon" type="image/svg+xml" sizes="any" href="{{.Landing}}/assets/brand/favicon.svg?v=2" media="(prefers-color-scheme: light)">
