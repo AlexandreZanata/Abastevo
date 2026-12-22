@@ -62,6 +62,7 @@ func Journeys() []Journey {
 		{"Play subscription", playPremium},
 		{"Google account", googleAccount},
 		{"Empresas export", companyExport},
+		{"back office", backoffice},
 		{"notices", notices},
 	}
 }

@@ -59,7 +59,7 @@ func NewClient(t T, target *Target) *Client {
 
 func syntheticAddress(t T) string {
 	raw := randomBytes(t, 3)
-	return fmt.Sprintf("198.%d.%d.%d", 18+int(raw[0]&1), raw[1], 1+int(raw[2])%254)
+	return fmt.Sprintf("198.%d.%d.%d", 18+int(raw[0]&1), int(raw[1])%255, 1+int(raw[2])%254)
 }
 
 func randomBytes(t T, size int) []byte {

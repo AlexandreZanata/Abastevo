@@ -155,6 +155,7 @@ func (s *Stack) Env() []string {
 		"ANPFUEL_ENTERPRISE_ENABLED":     "true",
 		"ANPFUEL_ADMIN_KEY_SHA256":       hex.EncodeToString(adminHash[:]),
 		"ANPFUEL_ADMIN_ORIGIN":           s.AdminOrigin,
+		"ANPFUEL_ADMIN_ALLOWED_CIDRS":    fence + "0/24",
 		"ANPFUEL_GOOGLE_NATIVE_AUDIENCE": GoogleAudience,
 
 		"ANPFUEL_MAIL_MODE":          "smtp",
