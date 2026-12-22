@@ -126,7 +126,7 @@ def run():
                 assert code == 404 and b'gina n' in raw and headers["Cache-Control"] == "no-store" and not headers.get("ETag"), "Unknown company path became a cacheable success"
                 assert not headers.get("Last-Modified"), "No-store company 404 exposes Last-Modified"
             assets = tree / "empresas/assets"
-            for asset in [next(assets.glob(pattern)) for pattern in ["main.*.js", "business.*.css", "favicon.*.svg", "fonts/*.woff2"]]:
+            for asset in [next(assets.glob(pattern)) for pattern in ["main.*.js", "business.*.css", "favicon-mono.*.svg", "fonts/*.woff2"]]:
                 code, headers, _ = request("/empresas/assets/" + asset.relative_to(assets).as_posix())
                 assert code == 200 and headers["Cache-Control"] == "public, max-age=31536000, immutable", "Fingerprinted asset lost immutable caching"
             # Unhashed licence texts can change in place, so they revalidate.
