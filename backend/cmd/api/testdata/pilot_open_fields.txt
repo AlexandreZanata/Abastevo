@@ -82,6 +82,8 @@ distance_lead_m
 distance_m
 doc_date_tolerance_days
 doc_quantity_tolerance_percent
+document_number
+due_on
 duplicate_of
 duplicate_window_minutes
 duration_seconds
@@ -107,6 +109,7 @@ expected_revision
 expected_tenure_id
 expected_transfer_id
 expense_id
+expense_ids
 expense_revision
 expires_at
 expiry_day

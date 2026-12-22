@@ -116,7 +116,8 @@ func organizationOpenItems(ctx context.Context, tx pgx.Tx, org string) (app.Open
  + (SELECT count(DISTINCT a.fueling_id) FROM org_fueling_amendments a WHERE a.org_id=$1 AND org_fueling_amendment_open(a.org_id,a.fueling_id)=a.id),
  (SELECT count(*) FROM org_sync_review_items i WHERE i.org_id=$1 AND NOT EXISTS
      (SELECT 1 FROM org_sync_review_resolutions r WHERE (r.org_id,r.review_item_id)=(i.org_id,i.id))),
- (SELECT count(*) FROM org_payable_statements WHERE org_id=$1 AND state='OPEN'),
+ (SELECT count(*) FROM org_payable_statements WHERE org_id=$1 AND state='OPEN')
+ + (SELECT count(*) FROM org_payables p WHERE p.org_id=$1 AND p.owed_centavos>p.paid_centavos),
  (SELECT count(*) FROM org_billing_station_plan_reviews_at($1,statement_timestamp()) r WHERE EXISTS
      (SELECT 1 FROM org_billing_station_plan_admissions s WHERE s.org_id=$1 AND (s.station_id,s.review_revision)=(r.station_id,r.revision))),
  (SELECT count(*) FROM org_consolidation_grants WHERE org_id=$1 AND state='ACTIVE' AND valid_until>statement_timestamp())`, org).
