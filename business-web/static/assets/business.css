@@ -239,6 +239,9 @@ main { min-width:0; width:100%; }
 .mission-board .record-list > li[aria-current="true"] { border-left: 3px solid var(--link); padding-left: 12px; }
 .mission-agenda { margin-top: 24px; }
 .mission-agenda h5 { font-size: 16px; margin: 20px 0 0; }
+.receipt-frame { overflow: auto; max-height: 80vh; margin-block: 0.75rem; }
+.receipt-frame canvas { display: block; max-width: 100%; height: auto; }
+.receipt-view.is-full .receipt-frame canvas { max-width: none; }
 .ops-canvas { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
 input[type="range"] { width: 100%; margin-inline: 0; box-sizing: border-box; }
 #data-docs code { overflow-wrap: anywhere; }

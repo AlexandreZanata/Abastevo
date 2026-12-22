@@ -243,6 +243,15 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 		for _, link := range links {
 			result.Attachments = append(result.Attachments, app.ReviewAttachment{DocumentID: link.DocumentID, StorageState: link.StorageState})
 		}
+		if len(links) > 0 {
+			matches, err := queries.FuelingReceiptMatches(ctx, q.FuelingReceiptMatchesParams{OrgID: scope.OrgID().String(), FuelingID: fueling, RowLimit: reviewapp.ReceiptMatchLimit})
+			if err != nil {
+				return err
+			}
+			for _, m := range matches {
+				result.ReceiptMatches = append(result.ReceiptMatches, reviewapp.ReceiptMatch(m))
+			}
+		}
 		return s.Authority.CheckFuelingReviewTx(ctx, tx, scope, actor, member, fueling, false)
 	})
 	if err != nil {

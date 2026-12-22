@@ -9732,6 +9732,29 @@ operator path; it does not enable anything by itself.
   Mato Grosso. The week after, the official mean changes and she, not the whole company,
   gets the notice. She tries to follow CNG, which the series does not have, and the panel
   asks for another fuel. When the contract ends she stops following it.
+- **B-BR-EMP-842 — See the receipt inside the review (EMP-DOC-015).** The review of a
+  fueling and of an expense shows a stored receipt beside the declared values. Opening it
+  needs `doc.document.view_content` and uses the audited content path once per opening;
+  reading the record never does. The picture is drawn in the page without a URL and is
+  cleared when the reviewer closes it, opens another record or a version with other receipts, changes company
+  or loses the permission. A pending, quarantined or failed receipt offers no action. A file
+  the browser cannot draw says so and can still be downloaded, and the review never
+  depends on it.
+- **B-BR-EMP-843 — The same receipt on another cost (EMP-DOC-008).** The review of a
+  fueling or of an expense names the other costs of the same company that carry the same
+  receipt: one document linked to both, or another stored file with the same bytes. Only a
+  stored document counts, because the server verified its digest. Rejected, cancelled and
+  voided costs are left out. The match shows kind, day, state and amount, no vehicle and
+  no person, and opening that cost asks for its own permission. It is a signal: it blocks
+  no decision, merges nothing and says nothing about the authenticity of the receipt. The
+  author never sees it, and another company never matches.
+- **BUC-EMP-419 — The pump photo says 148 litres.** Carla reviews a fueling of 150 L. She
+  opens the receipt, enlarges it and reads 148 L. She returns the fueling with that reason.
+  Two accesses of hers are in the audit when she opens it a second time.
+- **BUC-EMP-420 — One photo, two vehicles.** A driver sends the same pump photo with a
+  fueling of the truck and, a day later, with an expense of the van. Carla opens the
+  expense and reads that a fueling of 21/12 for R$ 324,50 has the same receipt. She opens
+  it, compares both and rejects the expense with the reason.
 - **BUC-EMP-337 — Inspect an official price change in a company watch.** A permitted member creates a watch from a published baseline. A repeated evaluation or an unchanged comparison adds no notice. A later comparable observation settles its revision once. A missing sample or withdrawn source cannot publish a price change.
 
 - **B-BR-EMP-627 — Build market comparisons from an explicit admitted basis (EMP-DATA-006).** A private export names two exact prepared regional revisions and one fuel. The company proof and export and Data read permissions are independent of a Data API key. The current active Data plan admits both inputs and their current redistribution reviews must cover each revision. The service checks these facts at request, build and delivery. It reports source, coverage, method and limits. A temporal comparison uses the same geography and non-overlapping survey periods, while a geographic comparison uses the same dates. Both require the same measurement method, fuel and unit and adequate station counts. An exact difference of station means describes the sample. It has no projected savings or company-price input.

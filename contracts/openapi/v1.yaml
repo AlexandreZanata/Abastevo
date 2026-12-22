@@ -62822,6 +62822,31 @@ components:
         state:
           type: string
           enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]
+    EnterpriseReceiptMatch:
+      type: object
+      additionalProperties: false
+      description: One other cost with the same receipt. It names no vehicle and no person; opening the cost asks for
+        its own permission.
+      required: [kind, cost_id, reporting_day, state, paid_centavos, same_document]
+      properties:
+        kind:
+          type: string
+          enum: [FUELING, EXPENSE]
+        cost_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reporting_day:
+          type: string
+          pattern: '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$'
+          description: Empty while a fueling waits for its accounting day.
+        state:
+          type: string
+          enum: [SUBMITTED, IN_REVIEW, RETURNED, APPROVED]
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+        same_document:
+          type: boolean
+          description: True when one document is linked to both costs, false for another stored file with the same bytes.
     EnterpriseExpenseReviewView:
       type: object
       additionalProperties: false
@@ -62924,6 +62949,14 @@ components:
               storage_state:
                 type: string
                 enum: [UPLOADING, RECEIVED, STORED, QUARANTINED, FAILED, REPLACED, DELETED]
+        receipt_matches:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: Other costs of the same company with the same receipt, for a reviewer. Absent without a match.
+            A signal, not a refusal (B-BR-EMP-843).
+          items:
+            $ref: '#/components/schemas/EnterpriseReceiptMatch'
     EnterpriseExpenseReviewResult:
       type: object
       additionalProperties: false
@@ -63796,6 +63829,14 @@ components:
               storage_state:
                 type: string
                 enum: [UPLOADING, RECEIVED, STORED, QUARANTINED, FAILED, REPLACED, DELETED]
+        receipt_matches:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: Other costs of the same company with the same receipt, for a reviewer. Absent without a match.
+            A signal, not a refusal (B-BR-EMP-843).
+          items:
+            $ref: '#/components/schemas/EnterpriseReceiptMatch'
     EnterpriseFuelingReviewResult:
       type: object
       additionalProperties: false

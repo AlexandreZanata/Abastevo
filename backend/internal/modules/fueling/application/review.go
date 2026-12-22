@@ -208,11 +208,13 @@ type ReviewView struct {
 	Payer         string `json:"payer,omitempty"`
 	PaymentMethod string `json:"payment_method,omitempty"`
 	ReviewItem
-	History            []ReviewEntry      `json:"history"`
-	Attachments        []ReviewAttachment `json:"attachments"`
-	Duplicates         []ReviewDuplicate  `json:"duplicates"`
-	Warnings           []string           `json:"warnings"`
-	SuspectedDuplicate bool               `json:"suspected_duplicate"`
+	History     []ReviewEntry      `json:"history"`
+	Attachments []ReviewAttachment `json:"attachments"`
+	// ReceiptMatches is present while another cost carries the same receipt.
+	ReceiptMatches     []reviewapp.ReceiptMatch `json:"receipt_matches,omitempty"`
+	Duplicates         []ReviewDuplicate        `json:"duplicates"`
+	Warnings           []string                 `json:"warnings"`
+	SuspectedDuplicate bool                     `json:"suspected_duplicate"`
 	// Voidable tells the panel to offer the void and a correction to this
 	// member. An open proposal takes both away.
 	Voidable bool `json:"voidable"`

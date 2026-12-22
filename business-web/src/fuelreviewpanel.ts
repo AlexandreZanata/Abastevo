@@ -1,13 +1,13 @@
 import { type CompanyTransport, type ContentTransport } from './api.js';
 import { dateTime, money, product, quantity } from './format.js';
-import { type Decision, reviewElements } from './reviewqueue.js';
+import { type Decision, type OpenCost, reviewElements } from './reviewqueue.js';
 import { mountFuelAmendments } from './fuelamendpanel.js';
 import { mountOverrun } from './overrunpanel.js';
 import { AMENDMENT_WARNING, FILL, FUEL_STEP, type Fuel, FuelReviews, PAYER, PAYMENT, WARNING } from './fuelreviews.js';
 
 const dayLabel = (day: string): string => day ? day.split('-').reverse().join('/') : 'Data contábil pendente';
 export const STATES = { SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovado', RETURNED: 'Devolvido para correção', REJECTED: 'Rejeitado', CANCELLED: 'Cancelado', VOIDED: 'Anulado' };
-export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTransport & ContentTransport, sessionLost: (message: string) => void) {
+export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTransport & ContentTransport, sessionLost: (message: string) => void, openCost?: OpenCost) {
   const elements = reviewElements(doc, 'fuels'), { el, node, input, select, render, bind, fields, attachments, approvals } = elements;
   const controller = new FuelReviews(api, draw, sessionLost);
   const decision = select('action');
@@ -74,7 +74,7 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
       product(item.product) + ' · ' + quantity(item.quantity, item.unit) + ' · ' + money(item.paid) + ' · ' + STATES[item.review] + (item.waiting ? ' · Correção aguardando decisão' : ''),
     history ? 'Nenhum abastecimento nesta página.' : 'Nenhum abastecimento pendente nesta página. Consulte também os já analisados.');
     if (listedAt) el('stamp').prepend(history ? 'Todos os abastecimentos. ' : 'Somente pendências. ');
-    attachments(controller, browser);
+    attachments(controller, browser, openCost);
     if (!fuel) { drawAmendments(null); drawOverrun(); el('notes').replaceChildren(); el('similar').replaceChildren(); linkTo.replaceChildren(); offered = null; return; }
     el('heading').textContent = product(fuel.product) + ' · ' + money(fuel.paid) + ' · versão ' + fuel.version;
     fields([['Viagem', fuel.linked ? 'Vínculo confirmado' : 'Sem vínculo confirmado'], ['Data contábil', dayLabel(fuel.day)], ['Veículo', vehicle || 'Referência ' + fuel.asset.slice(-8)],

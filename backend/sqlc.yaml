@@ -993,6 +993,7 @@ sql:
       - db/migrations/000259_organization_f6_management_intelligence.sql
       - db/migrations/000176_employee_profiles.sql
       - db/migrations/000357_organization_fueling_imports.sql
+      - db/migrations/000366_organization_receipt_matches.sql
     gen:
       go:
         package: fueling
@@ -1036,6 +1037,7 @@ sql:
       - db/migrations/000354_organization_expense_splits.sql
       - db/migrations/000355_organization_expense_categories.sql
       - db/migrations/000356_organization_supplier_payables.sql
+      - db/migrations/000366_organization_receipt_matches.sql
     gen:
       go:
         package: expense

@@ -69,3 +69,10 @@ VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(expense_id)::text::uuid,sqlc.arg(re
 -- name: ReadExpenseDecision :one
 SELECT sequence,revision,state FROM org_expense_review_entries
 WHERE (org_id,expense_id,operation_id)=(sqlc.arg(org_id)::text::uuid,sqlc.arg(expense_id)::text::uuid,sqlc.arg(operation_id)::text::uuid);
+
+-- name: ExpenseReceiptMatches :many
+-- The caller bounds the page and learns whether more costs exist.
+SELECT m.kind::text AS kind,m.cost_id::text AS cost_id,COALESCE(m.reporting_day::text,'')::text AS reporting_day,m.state::text AS state,
+ m.paid_centavos::bigint AS paid_centavos,m.same_document::boolean AS same_document
+FROM org_receipt_matches(sqlc.arg(org_id)::text::uuid,'EXPENSE',sqlc.arg(expense_id)::text::uuid) m
+ORDER BY m.reporting_day DESC NULLS FIRST,m.kind,m.cost_id LIMIT sqlc.arg(row_limit)::int;
