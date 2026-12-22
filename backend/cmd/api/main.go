@@ -354,7 +354,17 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		cfg.PriceRankingCacheEntries, time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second)
 	communityPrices := communityread.NewReader(pool.Underlying())
 	communityhttp.FeedHandler{Read: communityPrices.Feed, Summary: communityPrices.CitySummary, Secrets: cfg.CursorSecret}.RegisterRoutes(router)
-	directoryhttp.Handler{Stations: stations, Secrets: cfg.CursorSecret}.RegisterRoutes(router)
+	directory := directoryhttp.Handler{Stations: stations, Secrets: cfg.CursorSecret}
+	if cfg.NearbyIndexEnabled {
+		index := directoryread.NewNearbyIndex(pool.Underlying())
+		indexCtx, stopIndex := context.WithCancel(context.Background())
+		defer stopIndex()
+		go index.Run(indexCtx, func(err error) {
+			logger.Warn(context.Background(), "directory.nearby-index", "nearby index not refreshed", slog.String("error", err.Error()))
+		})
+		directory.Pages = index
+	}
+	directory.RegisterRoutes(router)
 	mapdata.Handler{Store: mapdata.NewStore(rawPool), Secrets: cfg.CursorSecret}.RegisterRoutes(router)
 	if cfg.MapDistributionDir != "" {
 		keys, err := mapdist.ParsePublicKeys(cfg.MapDistributionKeys)
