@@ -42,6 +42,22 @@ enforces it.
 | Synthetic user data | vehicle "Meu carro", 50 L, gasoline, cheapest station, price-drop alert on; one fuel-log entry (40 L, R$ 250,00, 12 500 km); favourite "Posto Dallas" |
 | Output | opaque RGB PNG 1080 × 1920, then `optipng -o2 -strip all` (lossless) |
 
+### Steps that need a camera or a submission
+
+`contribute-price` 01–03 and 05–07 and `photo-review` show the real app against
+a local API, never the public service (C5). The manifest marks them
+`"synthetic": true`. Conditions that differ from the table:
+
+- API: `cmd/api` and `cmd/worker` on loopback with an empty migrated database
+  and fictional stations around the Sorriso fix ("Posto Exemplo" 40 m away). The
+  app is a debug build with `-PmapApiLocalProof=true`; the account is a
+  throwaway one of that database.
+- AVD: a Play Store image (`android-35;google_apis_playstore`). The plain
+  `google_apis` image cannot download the text reader of Google Play services.
+- Camera: `-camera-back imagefile:<board>` with a drawn board and
+  `-camera-front emulated`. Without a front camera CameraX refuses to start and
+  the app falls back to the system camera.
+
 ## Recapture procedure
 
 1. **Find what is stale.**

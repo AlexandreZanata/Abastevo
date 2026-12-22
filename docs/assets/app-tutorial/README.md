@@ -300,19 +300,19 @@ Landing pages: `/como-usar/comunidade/`, `/como-usar/denunciar-abuso/`
 
 ### Contribute a price with a photo
 
-Confirm a nearby suggestion or search by name, photograph the board, check the readings and send the reviewed prices.
+Three steps: the station suggested by location or found by name, a photo of the board inside the app and the review before sending.
 
 Landing pages: `/como-usar/fotografar-preco/`, `/como-usar/minhas-contribuicoes/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`contribute-price/01-choose-station.png`](contribute-price/01-choose-station.png) | Reporting a price starts by choosing the station, by name or nearby. _(sorriso-mt)_ |
-| 02 | [`contribute-price/02-search-station.png`](contribute-price/02-search-station.png) | The station is found by part of its name. _(sorriso-mt)_ |
-| 03 | [`contribute-price/03-station-selected.png`](contribute-price/03-station-selected.png) | With the station chosen, the photo can be taken. _(sorriso-mt)_ |
+| 01 | [`contribute-price/01-choose-station.png`](contribute-price/01-choose-station.png) | With the location on, the station where the driver is comes first, with the camera button inside it. _(sorriso-mt; signed in)_ |
+| 02 | [`contribute-price/02-search-station.png`](contribute-price/02-search-station.png) | Any other station of the city is found by part of its name. _(sorriso-mt; signed in)_ |
+| 03 | [`contribute-price/03-station-selected.png`](contribute-price/03-station-selected.png) | A station chosen by hand takes the same place, with the camera button ready. _(sorriso-mt; signed in)_ |
 | 04 | [`contribute-price/04-allow-camera.png`](contribute-price/04-allow-camera.png) | Android asks for camera permission the first time. _(sorriso-mt; Android system screen; signed in)_ |
-| 05 | [`contribute-price/05-phone-camera.png`](contribute-price/05-phone-camera.png) | Keep fuel names and prices in view. The in-app camera checks authorization again at the shutter. This frozen capture shows the emulator test scene. _(sorriso-mt; Android system screen; emulator test scene; signed in)_ |
-| 06 | [`contribute-price/06-photo-attached.png`](contribute-price/06-photo-attached.png) | Check the fuel and amount. Crop the original, use "Ler de novo" to retry recognition or choose another photo. Changing the station requires discarding the draft. _(sorriso-mt; emulator test scene; signed in)_ |
-| 07 | [`contribute-price/07-type-price-and-send.png`](contribute-price/07-type-price-and-send.png) | Use "Escolher combustível" for an unlabelled price or "Adicionar combustível" for a missing one. Check the decimal digits and standard price, then explicitly send the reviewed rows. Blank fields are omitted. _(sorriso-mt; draft, not submitted; signed in)_ **Known issue:** Send button reads "Enviar 1 preços" (plural not handled). |
+| 05 | [`contribute-price/05-phone-camera.png`](contribute-price/05-phone-camera.png) | The camera opens inside the app: point it at the price board and tap the round button. _(sorriso-mt; signed in)_ |
+| 06 | [`contribute-price/06-photo-attached.png`](contribute-price/06-photo-attached.png) | "Ampliar" shows the photo large: crop it to the prices or read it again. _(sorriso-mt; signed in)_ |
+| 07 | [`contribute-price/07-type-price-and-send.png`](contribute-price/07-type-price-and-send.png) | Tap a price to correct it, then send. Nothing is sent before this button. _(sorriso-mt; signed in)_ |
 | 08 | [`contribute-price/08-my-contributions.png`](contribute-price/08-my-contributions.png) | "Minhas contribuições" tracks sends, queue and cancellations on this device only. _(sorriso-mt; signed in)_ |
 
 ### Offline games
@@ -349,16 +349,16 @@ Landing pages: `/como-usar/alertas/`
 
 ### Review a price photo
 
-Crop the board photo and check the values before sending.
+Check the prices read from the photo, correct, name or add what is missing, then send.
 
 Landing pages: `/como-usar/revisar-precos/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`photo-review/01-photo.png`](photo-review/01-photo.png) | The review opens with the chosen station and the price board photo. |
-| 02 | [`photo-review/02-values.png`](photo-review/02-values.png) | Each fuel has its own price field to check. |
-| 03 | [`photo-review/03-send.png`](photo-review/03-send.png) | The button at the end sends the filled fields. |
-| 04 | [`photo-review/04-choose-fuel.png`](photo-review/04-choose-fuel.png) | A value read without a name asks which fuel it is. |
+| 01 | [`photo-review/01-photo.png`](photo-review/01-photo.png) | The review opens with the station, the photo and one row per fuel read. _(sorriso-mt; signed in)_ |
+| 02 | [`photo-review/02-values.png`](photo-review/02-values.png) | Tapping a price edits it; the button beside it removes the fuel. _(sorriso-mt; signed in)_ |
+| 03 | [`photo-review/03-send.png`](photo-review/03-send.png) | Below the list, a missing fuel can be added or the station changed. The button counts the prices to send. _(sorriso-mt; signed in)_ |
+| 04 | [`photo-review/04-choose-fuel.png`](photo-review/04-choose-fuel.png) | A price read without a name asks which fuel it is and stays out until answered. _(sorriso-mt; signed in)_ |
 
 ### Sending and refusals
 
