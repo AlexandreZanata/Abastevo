@@ -91,6 +91,10 @@
     <string name="profile_contributions_state_queued">Queued for upload</string>
     <string name="profile_contributions_state_retrying">Retrying send</string>
     <string name="profile_contributions_state_cancelled">Cancelled — never sent</string>
+    <string name="profile_contributions_state_pending">Under review</string>
+    <string name="profile_contributions_state_accepted">Confirmed by the community</string>
+    <string name="profile_contributions_state_disputed">Disputed by the community</string>
+    <string name="profile_contributions_state_rejected">Not accepted</string>
     <string name="profile_contributions_revision_attempts">rev %1$d · %2$d attempts</string>
     <string name="profile_contributions_cancel">Cancel upload</string>
     <string name="profile_expert_tools_section">Expert tools and references</string>

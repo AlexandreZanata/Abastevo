@@ -619,6 +619,10 @@
     <string name="profile_contributions_state_queued">В очереди на отправку</string>
     <string name="profile_contributions_state_retrying">Повторная отправка</string>
     <string name="profile_contributions_state_cancelled">Отменено · не отправлено</string>
+    <string name="profile_contributions_state_pending">На проверке</string>
+    <string name="profile_contributions_state_accepted">Подтверждено сообществом</string>
+    <string name="profile_contributions_state_disputed">Оспаривается сообществом</string>
+    <string name="profile_contributions_state_rejected">Не принято</string>
     <string name="profile_contributions_revision_attempts">рев. %1$d · попыток: %2$d</string>
     <string name="profile_contributions_cancel">Отменить отправку</string>
     <string name="profile_expert_tools_section">Расширенные инструменты и справочники</string>

@@ -619,6 +619,10 @@
     <string name="profile_contributions_state_queued">En cola de subida</string>
     <string name="profile_contributions_state_retrying">Reintentando envío</string>
     <string name="profile_contributions_state_cancelled">Cancelado · nunca enviado</string>
+    <string name="profile_contributions_state_pending">En revisión</string>
+    <string name="profile_contributions_state_accepted">Confirmado por la comunidad</string>
+    <string name="profile_contributions_state_disputed">Cuestionado por la comunidad</string>
+    <string name="profile_contributions_state_rejected">No aceptado</string>
     <string name="profile_contributions_revision_attempts">rev. %1$d · %2$d intentos</string>
     <string name="profile_contributions_cancel">Cancelar subida</string>
     <string name="profile_expert_tools_section">Herramientas avanzadas y referencias</string>
