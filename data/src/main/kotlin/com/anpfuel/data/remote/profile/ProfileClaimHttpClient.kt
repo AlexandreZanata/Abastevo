@@ -18,8 +18,16 @@ import org.json.JSONObject
 
 class ProfileHttpFailure(val status: Int) : IOException("Profile request refused ($status)")
 
-/** No automatic mutation retries/cache/logging. Server checks every account/grant. */
-class ProfileClaimHttpClient(private val client: OkHttpClient, private val baseUrl: String) : ProfileClaimGateway {
+/**
+ * No automatic mutation retries/cache/logging. Server checks every account/grant.
+ * The device signs the exact body of every request (B-BR-BO-37): a session
+ * alone neither opens a request nor sends or reads a document.
+ */
+class ProfileClaimHttpClient(
+    private val client: OkHttpClient,
+    private val baseUrl: String,
+    private val proofHeaders: suspend (path: String, body: ByteArray) -> Map<String, String>,
+) : ProfileClaimGateway {
     private fun id(value: String): String {
         require(UUID.fromString(value).toString() == value.lowercase())
         return value
@@ -29,10 +37,12 @@ class ProfileClaimHttpClient(private val client: OkHttpClient, private val baseU
         .put("family_id", session.familyId).put("access_token", session.accessToken)
 
     private suspend fun post(path: String, body: JSONObject): JSONObject = withContext(Dispatchers.IO) {
+        val bytes = body.toString().toByteArray(Charsets.UTF_8)
         val request = Request.Builder().url("${baseUrl.trimEnd('/')}$path")
             .header("Cache-Control", "no-store")
-            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
-        client.newCall(request).execute().use { response ->
+            .post(bytes.toRequestBody("application/json".toMediaType()))
+        proofHeaders(path, bytes).forEach { (name, value) -> request.header(name, value) }
+        client.newCall(request.build()).execute().use { response ->
             if (!response.isSuccessful) throw ProfileHttpFailure(response.code)
             val source = response.body?.source() ?: throw IOException("Empty profile response")
             if (source.request(64L * 1024L + 1L)) throw IOException("Profile response exceeds limit")
@@ -48,6 +58,7 @@ class ProfileClaimHttpClient(private val client: OkHttpClient, private val baseU
                 (0 until scopes.length()).map { scopes.getString(it) }.toSet(),
                 doc.getString("state"), id(doc.getString("declaration_id")),
                 doc.getString("declaration"), Instant.parse(doc.getString("expires_at")).epochSecond, doc.getString("declaration_state"),
+                doc.optString("review_message").take(500),
             )
         } catch (_: Exception) { throw IOException("Invalid claim response") }
     }
