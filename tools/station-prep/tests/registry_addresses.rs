@@ -236,3 +236,44 @@ fn matched_osm_and_named_inputs_keep_unique_current_station_denominator() {
     assert_eq!(historical["address_facts"]["source"], "anp");
     assert_eq!(historical["supersedes"], current[0]["checksum"]);
 }
+
+/// Like the names file, the address file changes with every other station.
+#[test]
+fn unchanged_address_keeps_its_checksum_when_another_station_enters() {
+    let f = Fixture::new();
+    let original = std::fs::read_to_string(f.dir.join("rfb.jsonl")).unwrap();
+    let run = |out: &str, edition: &str, raw: &str| {
+        std::fs::write(f.dir.join("rfb.jsonl"), raw).unwrap();
+        let mut p = f.pin.clone();
+        p["edition"] = json!(edition);
+        p["reference"] = json!(format!("https://example.invalid/rfb#{edition}"));
+        p["sha256"] = json!(sha(raw.as_bytes()));
+        p["bytes"] = json!(raw.len());
+        p["rows"] = json!(raw.lines().count());
+        f.descriptor(p.clone());
+        let r = f.command(out).output().unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        let row = f.read(out, "assertions.jsonl");
+        assert_eq!(
+            row["address_facts"]["provenance"]["input_sha256"],
+            p["sha256"]
+        );
+        assert_eq!(row["address_facts"]["provenance"]["edition"], edition);
+        row["checksum"].as_str().unwrap().to_string()
+    };
+    let first = run("one", "2026-10", &original);
+    let extra = original.replace("91000000000066", "91000000000147");
+    let second = run(
+        "two",
+        "2026-10 other snapshot",
+        &(original.clone() + &extra),
+    );
+    assert_eq!(first, second);
+    let moved = run("three", "2026-10", &original.replace("12A", "14"));
+    let newer = run(
+        "four",
+        "2026-10",
+        &original.replace("2026-10-01", "2026-11-01"),
+    );
+    assert!(first != moved && first != newer && moved != newer);
+}

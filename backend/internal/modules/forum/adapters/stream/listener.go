@@ -34,42 +34,54 @@ type Listener struct {
 	Resolve Resolver
 	// Report receives operational failures ("disconnected", "event_dropped").
 	Report func(event string, err error)
-	// MinBackoff and MaxBackoff bound reconnect waits.
+	// MinBackoff and MaxBackoff bound reconnect waits. A session that listened
+	// for longer than MaxBackoff ends the streak of failures.
 	MinBackoff, MaxBackoff time.Duration
+
+	after func(time.Duration) <-chan time.Time // time.After, replaced in tests
 }
 
 // Run listens until ctx ends, reconnecting with backoff. After any
 // reconnection every open stream is told to resync, because notifications
 // sent while disconnected are gone.
 func (l *Listener) Run(ctx context.Context) {
+	after := l.after
+	if after == nil {
+		after = time.After
+	}
 	backoff := l.MinBackoff
 	reconnecting := false
 	for ctx.Err() == nil {
-		err := l.session(ctx, reconnecting)
+		listened, err := l.session(ctx, reconnecting)
 		if ctx.Err() != nil {
 			return
 		}
 		reconnecting = true
 		l.Hub.ResyncAll()
 		l.report("disconnected", err)
+		if listened > l.MaxBackoff {
+			backoff = l.MinBackoff
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(backoff):
+		case <-after(backoff):
 		}
 		backoff = min(backoff*2, l.MaxBackoff)
 	}
 }
 
-func (l *Listener) session(ctx context.Context, reconnecting bool) error {
+// session reports how long it listened: zero when it never started.
+func (l *Listener) session(ctx context.Context, reconnecting bool) (time.Duration, error) {
 	conn, err := l.Connect(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer conn.Close(context.Background())
 	if _, err := conn.Exec(ctx, "LISTEN "+Channel); err != nil {
-		return err
+		return 0, err
 	}
+	started := time.Now()
 	if reconnecting {
 		// Streams opened while we were away may have missed events.
 		l.Hub.ResyncAll()
@@ -77,7 +89,7 @@ func (l *Listener) session(ctx context.Context, reconnecting bool) error {
 	for {
 		n, err := conn.WaitForNotification(ctx)
 		if err != nil {
-			return err
+			return time.Since(started), err
 		}
 		l.dispatch(ctx, n.Payload)
 	}

@@ -391,10 +391,7 @@ pub fn enrich_registry_addresses(
             components: selected.components,
             provenance,
         });
-        let mut canonical = row.clone();
-        canonical.checksum.clear();
-        canonical.supersedes = None;
-        row.checksum = sha256_hex(canonical.to_jsonl().as_bytes());
+        row.checksum = row.content_checksum();
         mapping.insert(old, row.checksum.clone());
     }
     for row in batch.accepted.iter_mut().chain(&mut batch.duplicates) {

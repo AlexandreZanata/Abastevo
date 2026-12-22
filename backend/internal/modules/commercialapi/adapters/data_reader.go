@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/domain"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -47,6 +49,9 @@ type Station struct {
 	CurrentRevision  *string        `json:"current_revision_id"`
 	CreatedAt        *string        `json:"created_at,omitempty"`
 	Attribution      string         `json:"attribution"`
+	// createdAt keeps the microseconds that CreatedAt drops: a cursor needs
+	// them, because one import creates many stations in the same second.
+	createdAt time.Time
 }
 
 type Coords struct {
@@ -103,7 +108,9 @@ type PriceGroup struct {
 }
 
 type HistoryItem struct {
-	RevisionID      string `json:"revision_id"`
+	RevisionID string `json:"revision_id"`
+	// Current is false once a correction replaced the revision of this week.
+	Current         bool   `json:"current"`
 	SurveyWeekStart string `json:"survey_week_start"`
 	SurveyWeekEnd   string `json:"survey_week_end"`
 	CollectedOn     string `json:"collected_on"`
@@ -201,24 +208,35 @@ func (r *DataReader) CheckSourceRights(ctx context.Context, sourceCode string) (
 	return status, nil
 }
 
-// LatestRevisionID returns the current published ANP revision ID used to key caches.
-func (r *DataReader) LatestRevisionID(ctx context.Context) (string, error) {
-	var id pgtype.UUID
+// CacheVersion names what every cached answer depends on: the published ANP
+// revisions and the rights of both sources. A correction of any week and a
+// withdrawal change it, so answers already cached stop at once (BR-API-013).
+func (r *DataReader) CacheVersion(ctx context.Context) (string, error) {
+	var version string
 	err := r.Pool.QueryRow(ctx, `
-		SELECT r.id
-		FROM official_current_revisions c
-		JOIN official_revisions r ON r.id = c.revision_id
-		WHERE r.status = 'published'
-		ORDER BY r.survey_end DESC, r.survey_start DESC, r.published_at DESC, r.id DESC
-		LIMIT 1
-	`).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "none", nil
-	}
+		SELECT coalesce((
+			SELECT r.id::text
+			FROM official_current_revisions c
+			JOIN official_revisions r ON r.id = c.revision_id
+			WHERE r.status = 'published'
+			ORDER BY r.survey_end DESC, r.survey_start DESC, r.published_at DESC, r.id DESC
+			LIMIT 1
+		), 'none') || coalesce((
+			SELECT max(switched_at)::text FROM official_current_revisions
+		), '') || coalesce((
+			SELECT string_agg(source_code || status, '' ORDER BY source_code)
+			FROM (
+				SELECT DISTINCT ON (source_code) source_code, status
+				FROM enterprise_data_source_reviews
+				WHERE source_code IN ('S-ESP-01', 'S-ESP-02')
+				ORDER BY source_code, recorded_at DESC, revision DESC
+			) AS latest
+		), '')
+	`).Scan(&version)
 	if err != nil {
 		return "", ErrUnavailable
 	}
-	return id.String(), nil
+	return version, nil
 }
 
 func (r *DataReader) Datasets(ctx context.Context) ([]DatasetSummary, error) {
@@ -252,9 +270,18 @@ func (r *DataReader) Datasets(ctx context.Context) ([]DatasetSummary, error) {
 	}, nil
 }
 
-func (r *DataReader) Revisions(ctx context.Context, limit int, afterID string) ([]RevisionSummary, string, error) {
+// Revisions lists the current revision of each survey week, newest first. The
+// position after is "survey_end|survey_start|id", the whole sort key: revision
+// IDs are random, so an ID alone does not say where its week stands.
+func (r *DataReader) Revisions(ctx context.Context, limit int, after string) ([]RevisionSummary, string, error) {
 	if _, err := r.CheckSourceRights(ctx, "S-ESP-02"); err != nil {
 		return nil, "", err
+	}
+	position := []string{"", "", ""}
+	if after != "" {
+		if position = strings.Split(after, "|"); len(position) != 3 {
+			return nil, "", ErrBadInput
+		}
 	}
 	rows, err := r.Pool.Query(ctx, `
 		SELECT r.id, r.survey_start, r.survey_end, r.published_at,
@@ -264,10 +291,11 @@ func (r *DataReader) Revisions(ctx context.Context, limit int, afterID string) (
 		JOIN official_revisions r ON r.id = c.revision_id
 		JOIN official_import_runs run ON run.id = r.import_run_id
 		WHERE r.status = 'published'
-		  AND ($1 = '' OR r.id::text < $1)
+		  AND ($1 = '' OR (r.survey_end, r.survey_start, r.id) <
+		       (NULLIF($1, '')::date, NULLIF($2, '')::date, NULLIF($3, '')::uuid))
 		ORDER BY r.survey_end DESC, r.survey_start DESC, r.id DESC
-		LIMIT $2
-	`, afterID, limit+1)
+		LIMIT $4
+	`, position[0], position[1], position[2], limit+1)
 	if err != nil {
 		return nil, "", ErrUnavailable
 	}
@@ -296,7 +324,8 @@ func (r *DataReader) Revisions(ctx context.Context, limit int, afterID string) (
 	next := ""
 	if len(items) > limit {
 		items = items[:limit]
-		next = items[limit-1].ID
+		last := items[limit-1]
+		next = last.SurveyEnd + "|" + last.SurveyStart + "|" + last.ID
 	}
 	return items, next, nil
 }
@@ -317,8 +346,7 @@ func scanStation(row pgx.Row, includeCreated bool, extra ...any) (Station, error
 	}
 	st.ID = id.String()
 	st.Attribution = domain.ANPAttribution
-	if legal.Valid {
-		v := legal.String
+	if v := strings.TrimSpace(kernel.PublicStationLegalName(legal.String)); v != "" {
 		st.LegalName = &v
 	}
 	if addrSrc.Valid {
@@ -337,6 +365,8 @@ func scanStation(row pgx.Row, includeCreated bool, extra ...any) (Station, error
 		v := cnpj.String
 		st.CNPJ = &v
 	}
+	// Official names of one-person companies often carry a CPF (B-BR-017).
+	st.DisplayName = kernel.PublicStationName(st.DisplayName, cnpj.String)
 	if revID.Valid {
 		v := revID.String
 		st.CurrentRevision = &v
@@ -356,7 +386,8 @@ func scanStation(row pgx.Row, includeCreated bool, extra ...any) (Station, error
 		}
 	}
 	if includeCreated && !created.IsZero() {
-		ts := created.UTC().Format(time.RFC3339)
+		st.createdAt = created.UTC()
+		ts := st.createdAt.Format(time.RFC3339)
 		st.CreatedAt = &ts
 	}
 	return st, nil
@@ -506,7 +537,8 @@ func (r *DataReader) NearbyStations(ctx context.Context, lat, lon float64, radiu
 	if len(items) > limit {
 		items = items[:limit]
 		last := items[limit-1]
-		next = fmt.Sprintf("%.6f:%s", last.DistanceM, last.ID)
+		// Every digit: a rounded distance repeats this row or skips its equals.
+		next = strconv.FormatFloat(last.DistanceM, 'f', -1, 64) + ":" + last.ID
 	}
 	return items, next, nil
 }
@@ -552,9 +584,7 @@ func (r *DataReader) StationChanges(ctx context.Context, since time.Time, state 
 	if len(items) > limit {
 		items = items[:limit]
 		last := items[limit-1]
-		if last.CreatedAt != nil {
-			next = *last.CreatedAt + "|" + last.ID
-		}
+		next = last.createdAt.Format(time.RFC3339Nano) + "|" + last.ID
 	}
 	return items, next, nil
 }
@@ -660,11 +690,14 @@ func (r *DataReader) StationHistory(ctx context.Context, stationID, fuel, fromDa
 		floorOut = &f
 	}
 	rows, err := r.Pool.Query(ctx, `
-		SELECT p.id, p.revision_id, rv.survey_start, rv.survey_end, p.collected_on,
+		SELECT p.id, p.revision_id, coalesce(c.revision_id = rv.id, false),
+		       rv.survey_start, rv.survey_end, p.collected_on,
 		       p.fuel_product, p.unit, p.amount_milli_brl, run.source_url, run.source_checksum, p.raw_price_text
 		FROM official_station_prices p
 		JOIN official_revisions rv ON rv.id = p.revision_id
 		JOIN official_import_runs run ON run.id = rv.import_run_id
+		LEFT JOIN official_current_revisions c
+		  ON c.survey_start = rv.survey_start AND c.survey_end = rv.survey_end
 		WHERE p.station_id = $1
 		  AND rv.status = 'published'
 		  AND ($2 = '' OR p.fuel_product = $2)
@@ -687,7 +720,7 @@ func (r *DataReader) StationHistory(ctx context.Context, stationID, fuel, fromDa
 		var pid, revID pgtype.UUID
 		var start, end, collected pgtype.Date
 		var it HistoryItem
-		if err := rows.Scan(&pid, &revID, &start, &end, &collected,
+		if err := rows.Scan(&pid, &revID, &it.Current, &start, &end, &collected,
 			&it.FuelProduct, &it.Unit, &it.AmountMilliBRL, &it.SourceURL, &it.SourceChecksum, &it.RawPriceText); err != nil {
 			return nil, "", nil, ErrUnavailable
 		}
@@ -924,6 +957,7 @@ func (r *DataReader) Ranking(ctx context.Context, fuel, state, municipality stri
 			return nil, ErrUnavailable
 		}
 		it.StationID = sid.String()
+		it.DisplayName = kernel.PublicStationName(it.DisplayName, "")
 		it.Currency = "BRL"
 		it.CollectedOn = col.Time.Format("2006-01-02")
 		if muni.Valid {
