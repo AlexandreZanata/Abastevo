@@ -1,6 +1,7 @@
 package application
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -100,6 +101,55 @@ func TestAddressGuessBudgetIsBoundedAndReopens(t *testing.T) {
 	clock.advance(time.Duration(start+domain.CodeGuessWindowSeconds+1-clock.NowUnix()) * time.Second)
 	if _, err := svc.RecoverKey(t.Context(), address, issue()); !errors.Is(err, domain.ErrRecoveryNoAccount) {
 		t.Fatalf("owner still refused after the window: %v", err)
+	}
+}
+
+// hungUpMail fails every delivery after during ran, as when the client that
+// asked for the code hangs up in the middle of it.
+type hungUpMail struct{ during func(code string) }
+
+func (m hungUpMail) SendCode(_ context.Context, _, code string) error {
+	m.during(code)
+	return context.Canceled
+}
+
+// A code whose delivery failed gives its place back, never the guesses it
+// took. Otherwise somebody who hangs up after five guesses starts again with
+// a new code, without a limit and without a mail to the owner.
+func TestAFailedDeliveryKeepsTheGuesses(t *testing.T) {
+	svc, clock := guessService()
+	svc.CodeGen = counterCode()
+	const address = "victim@example.invalid"
+	tested := 0
+	svc.Mail = hungUpMail{func(code string) {
+		for range domain.CodeMaxAttempts {
+			if _, err := svc.RecoverKey(t.Context(), address, "999999"); !errors.Is(err, domain.ErrCodeUnknown) {
+				t.Error(err)
+			}
+		}
+		if _, err := svc.RecoverKey(t.Context(), address, code); errors.Is(err, domain.ErrCodeAttemptsExhausted) {
+			tested += domain.CodeMaxAttempts
+		}
+	}}
+	for range 3 * domain.MaxFailedCodeChecks / domain.CodeMaxAttempts {
+		if err := svc.RequestCode(t.Context(), address); !errors.Is(err, domain.ErrMailDelivery) {
+			t.Fatal(err)
+		}
+		clock.advance(15 * time.Minute)
+	}
+	if tested > domain.MaxFailedCodeChecks || failedChecks(svc, address) != domain.MaxFailedCodeChecks {
+		t.Fatalf("%d guesses tested against undelivered codes, %d counted, budget %d", tested, failedChecks(svc, address), domain.MaxFailedCodeChecks)
+	}
+	// The undelivered codes are dead, and one without a guess leaves nothing.
+	clock.advance(domain.CodeGuessWindowSeconds * time.Second)
+	before := len(svc.Store.(*MemStore).codes)
+	var undelivered string
+	svc.Mail = hungUpMail{func(code string) { undelivered = code }}
+	if err := svc.RequestCode(t.Context(), address); !errors.Is(err, domain.ErrMailDelivery) {
+		t.Fatal(err)
+	}
+	if _, err := svc.RecoverKey(t.Context(), address, undelivered); !errors.Is(err, domain.ErrCodeUnknown) || len(svc.Store.(*MemStore).codes) != before {
+		t.Fatalf("undelivered code = %v, %d rows, want %d", err, len(svc.Store.(*MemStore).codes), before)
 	}
 }
 

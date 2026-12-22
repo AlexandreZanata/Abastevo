@@ -345,11 +345,17 @@ DELETE FROM account_session_families
 WHERE issued_at < @before;
 
 -- SEC01-D quota rollback: compensate one issued code when downstream
--- delivery fails, so failed sends consume no budget rows.
+-- delivery fails, so failed sends consume no budget rows. A code that took a
+-- guess meanwhile stays as a dead row: the client can cause the failure by
+-- hanging up, and the guess budget of the address must not forget it.
 
 -- name: DeleteCodeByID :execrows
 DELETE FROM account_email_codes
-WHERE id = @id;
+WHERE id = @id AND attempts = 0;
+
+-- name: KillGuessedCode :exec
+UPDATE account_email_codes SET consumed_at = COALESCE(consumed_at, issued_at)
+WHERE id = @id AND attempts > 0;
 
 -- SEC04-B durable erasure intents: recorded in the DeleteAccount
 -- transaction before bindings drop, so revocation and intent are

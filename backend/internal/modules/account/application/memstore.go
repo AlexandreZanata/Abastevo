@@ -299,7 +299,12 @@ func (m *MemStore) DeleteCode(_ context.Context, id string) error {
 	kept := m.codes[:0]
 	for _, rec := range m.codes {
 		if rec.ID == id {
-			continue
+			if rec.Attempts == 0 {
+				continue
+			}
+			if rec.ConsumedAt == 0 {
+				rec.ConsumedAt = rec.IssuedAt
+			}
 		}
 		kept = append(kept, rec)
 	}

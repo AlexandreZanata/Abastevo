@@ -194,11 +194,13 @@ func (q *Queries) DeleteBinding(ctx context.Context, arg DeleteBindingParams) er
 const deleteCodeByID = `-- name: DeleteCodeByID :execrows
 
 DELETE FROM account_email_codes
-WHERE id = $1
+WHERE id = $1 AND attempts = 0
 `
 
 // SEC01-D quota rollback: compensate one issued code when downstream
-// delivery fails, so failed sends consume no budget rows.
+// delivery fails, so failed sends consume no budget rows. A code that took a
+// guess meanwhile stays as a dead row: the client can cause the failure by
+// hanging up, and the guess budget of the address must not forget it.
 func (q *Queries) DeleteCodeByID(ctx context.Context, id pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteCodeByID, id)
 	if err != nil {
@@ -763,6 +765,16 @@ func (q *Queries) InsertRefreshHistory(ctx context.Context, arg InsertRefreshHis
 		arg.RefreshHash,
 		arg.RotatedAt,
 	)
+	return err
+}
+
+const killGuessedCode = `-- name: KillGuessedCode :exec
+UPDATE account_email_codes SET consumed_at = COALESCE(consumed_at, issued_at)
+WHERE id = $1 AND attempts > 0
+`
+
+func (q *Queries) KillGuessedCode(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, killGuessedCode, id)
 	return err
 }
 

@@ -213,14 +213,20 @@ func (s *PGStore) PurgeExpiredFamilies(ctx context.Context, beforeUnix int64) (i
 }
 
 // DeleteCode compensates one issued code by ID (SEC01-D quota
-// rollback). Unknown IDs converge no-op.
+// rollback). A code that took a guess stays as a dead row, so the guess
+// budget keeps the count. Unknown IDs converge no-op.
 func (s *PGStore) DeleteCode(ctx context.Context, id string) error {
 	uid, err := mustUUID(id)
 	if err != nil {
 		return nil
 	}
-	_, err = account.New(s.pool).DeleteCodeByID(ctx, uid)
-	return err
+	q := account.New(s.pool)
+	// Attempts only grow, and the delete waits for a guess in progress, so
+	// a row that survives it has a guess.
+	if deleted, err := q.DeleteCodeByID(ctx, uid); err != nil || deleted > 0 {
+		return err
+	}
+	return q.KillGuessedCode(ctx, uid)
 }
 
 // TryIssueCode atomically admits one code issuance (SEC01-C): global

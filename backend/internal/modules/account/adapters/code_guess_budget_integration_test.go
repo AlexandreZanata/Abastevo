@@ -3,6 +3,7 @@
 package adapters
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -106,5 +107,57 @@ func TestPGParallelGuessesStopAtTheAddressBudget(t *testing.T) {
 	pgRequest(t, svc, address)
 	if _, err := svc.RecoverKey(ctx, address, latest()); err != nil {
 		t.Fatalf("owner refused after the window: %v", err)
+	}
+}
+
+type hungUpMail struct{ during func() }
+
+func (m hungUpMail) SendCode(context.Context, string, string) error {
+	m.during()
+	return context.Canceled
+}
+
+// Hanging up while the mail goes out does not give the guesses back, and a
+// guess that runs beside the clean-up is counted too (B-BR-A02).
+func TestPGAFailedDeliveryKeepsTheGuesses(t *testing.T) {
+	svc, clock, _ := freshService(t)
+	ctx := t.Context()
+	const address = "hung-up@example.invalid"
+	pool := svc.Store.(*PGStore).pool
+	rows := func() (total, live, failed int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE consumed_at IS NULL), COALESCE(sum(attempts), 0)::int
+			FROM account_email_codes WHERE address_hash = $1`, domain.AddressHash(address)).Scan(&total, &live, &failed); err != nil {
+			t.Fatal(err)
+		}
+		return total, live, failed
+	}
+	var late sync.WaitGroup
+	svc.Mail = hungUpMail{func() {
+		for range 3 {
+			_, _ = svc.RecoverKey(ctx, address, "999999")
+		}
+		for range 4 {
+			late.Go(func() { _, _ = svc.RecoverKey(ctx, address, "999999") })
+		}
+	}}
+	for range 12 {
+		if err := svc.RequestCode(ctx, address); !errors.Is(err, domain.ErrMailDelivery) {
+			t.Fatal(err)
+		}
+		late.Wait()
+		clock.advance(15 * time.Minute)
+	}
+	if _, live, failed := rows(); live != 0 || failed < domain.MaxFailedCodeChecks {
+		t.Fatalf("after 12 undelivered codes: %d live, %d failed checks counted, budget %d", live, failed, domain.MaxFailedCodeChecks)
+	}
+	// Nobody guessed: the failure still leaves no row and spends no budget.
+	before, _, _ := rows()
+	svc.Mail = hungUpMail{func() {}}
+	if err := svc.RequestCode(ctx, address); !errors.Is(err, domain.ErrMailDelivery) {
+		t.Fatal(err)
+	}
+	if after, _, _ := rows(); after != before {
+		t.Fatalf("an unguessed code left a row: %d -> %d", before, after)
 	}
 }

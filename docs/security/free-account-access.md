@@ -247,8 +247,9 @@ never to make a failing test pass. Executable mirror:
 - Guess budget (A02): a wrong guess costs an attempt on every live code of
   the address, so five open codes give five guesses, not twenty-five. All
   codes issued in the last 6 hours share at most 30 failed checks (one
-  guess against three live codes is three). An account has one recovery
-  address, so the bound is the same per account. When it is spent, right
+  guess against three live codes is three). A code whose mail failed keeps
+  its count too, so hanging up during delivery buys no guesses. An account has
+  one recovery address, so the bound is the same per account. When it is spent, right
   and wrong codes get the same `account.code-unknown` and nothing more is
   counted: a stranger can hold up email recovery for at most 6 hours after
   the last counted guess, while the account key, provider sign-in and open
