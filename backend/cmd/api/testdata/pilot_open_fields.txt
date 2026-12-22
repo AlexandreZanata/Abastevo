@@ -104,6 +104,8 @@ expected_end
 expected_revision
 expected_tenure_id
 expected_transfer_id
+expense_id
+expense_revision
 expires_at
 expiry_day
 family_id
@@ -118,6 +120,7 @@ fuel
 fuel_entered_tank
 fuel_product
 fueling_id
+given_on
 grant_id
 grants
 handover_digest
@@ -236,6 +239,7 @@ report_kind
 request_id
 responsible_context
 retention_days
+returned_on
 review_digest
 reviewed
 revision

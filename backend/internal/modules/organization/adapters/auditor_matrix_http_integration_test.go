@@ -232,6 +232,7 @@ var auditorTemplateParam = regexp.MustCompile(`\{[a-z_]+\}`)
 // auditorPositiveRoutes is the independent literal of the routes the
 // documented AUDITOR column grants at this head (B-BR-EMP-247).
 var auditorPositiveRoutes = []string{
+	"/v1/orgs/{org_id}/advances/mine/list",
 	"/v1/orgs/{org_id}/audit/events/list",
 	"/v1/orgs/{org_id}/checklists/assets/{asset_id}/applicable",
 	"/v1/orgs/{org_id}/checklists/assets/{asset_id}/runs/{run_id}/read",
@@ -356,6 +357,9 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	// returns only this membership's records. No signed receipt exists here.
 	if mine := call("/v1/orgs/{org_id}/expenses/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
 		t.Fatal("auditor has a foreign expense")
+	}
+	if mine := call("/v1/orgs/{org_id}/advances/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
+		t.Fatal("auditor has a foreign advance")
 	}
 	if mine := call("/v1/orgs/{org_id}/reimbursements/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
 		t.Fatal("auditor has a foreign reimbursement")
@@ -541,7 +545,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 275 || positive != 49 || denied != 226 {
+	if len(routes) != 282 || positive != 50 || denied != 232 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 
