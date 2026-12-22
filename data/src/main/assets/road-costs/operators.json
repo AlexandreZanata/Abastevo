@@ -1,0 +1,31 @@
+{
+ "format": "abastevo.road-operators-v1",
+ "generated_on": "2026-11-08",
+ "operators": [
+  {
+   "id": "epr-iguacu",
+   "name": "EPR Iguaçu",
+   "roads": [
+    "BR-277"
+   ],
+   "ufs": [
+    "PR"
+   ],
+   "phone": "0800 277 0163",
+   "whatsapp": null,
+   "site": null,
+   "free_flow": true,
+   "payment_url": null,
+   "source_url": null,
+   "checked_on": "2026-11-09"
+  }
+ ],
+ "bases": [],
+ "emergency": [
+  {
+   "name": "Polícia Rodoviária Federal",
+   "number": "191"
+  }
+ ],
+ "free_flow_due_days": 30
+}
