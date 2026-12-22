@@ -26,8 +26,13 @@ type fakeSweepStore struct {
 	health      IntakeHealth
 	healthErr   error
 	liveUploads map[string]bool
+	unused      int64
 	// overdueOriginals scripts the SEC05-A originals audit.
 	overdueOriginals []domain.SessionRef
+}
+
+func (f *fakeSweepStore) ReleaseUnusedReservations(context.Context, time.Time, int) (int64, error) {
+	return f.unused, nil
 }
 
 func (f *fakeSweepStore) ExpireIdleSessions(_ context.Context, _ time.Time, batch int) ([]domain.SessionRef, error) {

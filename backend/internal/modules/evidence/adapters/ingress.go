@@ -45,10 +45,15 @@ func (s *Store) ClaimUpload(ctx context.Context, id, nonce string, now time.Time
 		return domain.Session{}, false, err
 	}
 	if s.intakeConfigured {
+		// An earlier attempt already counts as a stored copy.
+		newCopies := int64(1)
+		if err == nil {
+			newCopies = 0
+		}
 		if err := q.LockIntakeAdmission(ctx); err != nil {
 			return domain.Session{}, false, errors.Join(application.ErrEnforcementUnhealthy, err)
 		}
-		if err := s.requireIntake(ctx, q, 0); err != nil {
+		if err := s.requireIntake(ctx, q, newCopies); err != nil {
 			return domain.Session{}, false, err
 		}
 	}

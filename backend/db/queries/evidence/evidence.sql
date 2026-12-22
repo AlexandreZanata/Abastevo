@@ -106,6 +106,28 @@ WHERE s.id IN (
 )
 RETURNING s.id, s.quarantine_key;
 
+-- A reservation that never started a transfer has no bytes: every byte path
+-- records its transfer first (ClaimUploadTransfer) and needs an ISSUED row.
+-- Expiry closes that admission; the confirmation below is a separate statement
+-- so its fresh snapshot sees a transfer admitted just before the expiry.
+-- name: ExpireUnusedReservations :many
+UPDATE evidence_sessions AS s
+SET status = 'EXPIRED', updated_at = now()
+WHERE s.status = 'ISSUED' AND s.id IN (
+    SELECT inner_s.id FROM evidence_sessions AS inner_s
+    WHERE inner_s.status = 'ISSUED' AND inner_s.quarantine_deleted_at IS NULL
+      AND (inner_s.expires_at <= @now OR inner_s.created_at <= @cleanup_cutoff)
+      AND NOT EXISTS (SELECT 1 FROM evidence_upload_transfers t WHERE t.session_id = inner_s.id)
+    ORDER BY inner_s.created_at ASC, inner_s.id ASC
+    LIMIT @batch
+)
+RETURNING s.id;
+
+-- name: ConfirmUnusedReservations :execrows
+UPDATE evidence_sessions AS s SET quarantine_deleted_at = now()
+WHERE s.id = ANY(@ids::uuid[]) AND s.status = 'EXPIRED' AND s.quarantine_deleted_at IS NULL
+ AND NOT EXISTS (SELECT 1 FROM evidence_upload_transfers t WHERE t.session_id = s.id);
+
 -- name: ListStuckVerifying :many
 SELECT id, quarantine_key, created_at FROM evidence_sessions
 WHERE status = 'VERIFYING' AND created_at <= @cutoff
@@ -422,27 +444,37 @@ ON CONFLICT(singleton) DO UPDATE
 SET epoch=evidence_sweep_observation.epoch+1,started_at=now(),finished_at=NULL,healthy=false
 RETURNING epoch;
 
+-- A failed pass clears last_success_at: it is the success that still authorizes
+-- intake, not a history field.
 -- name: FinishSweepObservation :execrows
 UPDATE evidence_sweep_observation
 SET finished_at=now(),healthy= @healthy,
- last_success_at=CASE WHEN @healthy::boolean THEN now() ELSE last_success_at END
+ last_success_at=CASE WHEN @healthy::boolean THEN now() END
 WHERE singleton AND epoch= @epoch AND finished_at IS NULL
  AND (NOT @healthy::boolean OR started_at > now()-interval '1 minute');
 
--- Running, failed and missing attempts stay closed until a fenced success.
+-- Failed and missing passes stay closed until a fenced success. While a pass
+-- runs, the healthy pass before it still answers, for three minutes at most.
+-- The caller may have waited for the admission lock, so its transaction time
+-- can be older than the pass: compare with the time of this statement.
 -- name: IntakeObservationHealthy :one
-SELECT healthy AND finished_at IS NOT NULL AND finished_at >= started_at
- AND last_success_at > now()-interval '3 minutes'
- AND last_success_at <= now() AND started_at <= now()
- AND started_at > now()-interval '3 minutes' AS healthy
+SELECT ((healthy AND finished_at >= started_at) OR finished_at IS NULL)
+ AND last_success_at > statement_timestamp()-interval '3 minutes'
+ AND last_success_at <= statement_timestamp() AND started_at <= statement_timestamp()
+ AND started_at > statement_timestamp()-interval '3 minutes' AS healthy
 FROM evidence_sweep_observation WHERE singleton;
 
--- Each ordered distinct branch is capped before the cross-branch count;
+-- Stored copies: sessions whose original or sanitized bytes may still exist.
+-- A reservation that never started a transfer has none. Each ordered distinct
+-- branch is capped before the cross-branch count;
 -- duplicate keys/session never hide additional pending photo sessions.
 -- name: CountPendingPhotoSessions :one
 WITH originals AS MATERIALIZED (
- SELECT id FROM evidence_sessions WHERE quarantine_deleted_at IS NULL
- ORDER BY created_at,id LIMIT @scan_limit
+ SELECT s.id FROM evidence_sessions s
+ LEFT JOIN evidence_upload_transfers t ON t.session_id = s.id
+ WHERE s.quarantine_deleted_at IS NULL
+  AND (s.status IN ('VERIFYING','READY','REJECTED') OR t.session_id IS NOT NULL)
+ ORDER BY s.created_at,s.id LIMIT @scan_limit
 ), finals AS MATERIALIZED (
  SELECT DISTINCT session_id AS id FROM evidence_final_outputs WHERE state != 'PURGED'
  ORDER BY session_id LIMIT @scan_limit
@@ -453,3 +485,27 @@ WITH originals AS MATERIALIZED (
 SELECT count(DISTINCT pending.id) FROM (
  SELECT id FROM originals UNION ALL SELECT id FROM finals UNION ALL SELECT id FROM legacy
 ) pending;
+
+-- Photos in progress: a live transfer, a received photo whose completion is
+-- still expected, or a verification whose job may still run. Older rows are no
+-- longer work; they only count as stored copies.
+-- name: CountPhotosInProgress :one
+SELECT count(*) FROM (
+ SELECT s.id FROM evidence_sessions s
+ LEFT JOIN evidence_upload_transfers t ON t.session_id = s.id
+ WHERE s.status IN ('ISSUED','VERIFYING') AND s.expires_at > now()
+  AND ((s.status = 'VERIFYING' AND s.updated_at > now()-interval '1 hour')
+   OR (s.status = 'ISSUED' AND (t.lease_until > now() OR t.received_at > now()-interval '10 minutes')))
+ LIMIT @scan_limit
+) in_progress;
+
+-- One contributor's places: open reservations plus stored copies. Copies live
+-- less than a day, so the owner index bounds this scan.
+-- name: CountContributorPhotoPlaces :one
+SELECT count(*) FROM evidence_sessions s
+LEFT JOIN evidence_upload_transfers t ON t.session_id = s.id
+WHERE s.contributor_ref = @contributor_ref AND s.created_at > now()-interval '25 hours'
+ AND ((s.status = 'ISSUED' AND s.expires_at > now())
+  OR (s.quarantine_deleted_at IS NULL AND (s.status IN ('VERIFYING','READY','REJECTED') OR t.session_id IS NOT NULL))
+  OR EXISTS(SELECT 1 FROM evidence_final_outputs f WHERE f.session_id = s.id AND f.state != 'PURGED')
+  OR EXISTS(SELECT 1 FROM evidence_objects o WHERE o.session_id = s.id AND o.final_deleted_at IS NULL));

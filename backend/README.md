@@ -171,8 +171,10 @@ unsafe combinations; staging and production require an explicit DSN.
 - Private storage: `ANPFUEL_R2_{ENDPOINT,BUCKET,REGION,ACCESS_KEY_ID,SECRET_ACCESS_KEY}`
   (all or nothing; unset disables upload issuance; HTTPS when enterprise is on),
   `ANPFUEL_DEV_STORAGE_SERVICE`, `ANPFUEL_DEV_PHOTO_PREVIEW_UNTIL`,
-  `ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS` (default 0 = intake closed; same value
-  on every replica), `ANPFUEL_TRAINING_TERMS_DIGEST`.
+  `ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS` (stored photos waiting for deletion;
+  default 0 = intake closed, 1–2000 = 2000, at most 3840; same value on every
+  replica; [intake limits](../docs/security/retention.md#photo-intake-limits)),
+  `ANPFUEL_TRAINING_TERMS_DIGEST`.
 - Admin API (`/v1/admin/*` mounts only with key hash and origin):
   `ANPFUEL_ADMIN_KEY_SHA256`, `ANPFUEL_ADMIN_KEY_SHA256_NEXT` (rotation),
   `ANPFUEL_ADMIN_ORIGIN`, `ANPFUEL_ADMIN_ALLOWED_CIDRS`.
