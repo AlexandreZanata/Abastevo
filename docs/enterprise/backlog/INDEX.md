@@ -9,7 +9,7 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 |---|---|
 | F0 | 7 |
 | F1 | 10 |
-| F2 | 12 |
+| F2 | 7 |
 | F3 | 34 |
 | F4 | 1 |
 | F5 | 0 |
@@ -37,6 +37,6 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 | EP15 — Station commerce and agreements | [ep15-station-commerce.md](ep15-station-commerce.md) | 9 |
 | EP16 — Subscriptions, entitlements and public products | [ep16-subscriptions.md](ep16-subscriptions.md) | 12 |
 | EP17 — Abastevo Data | [ep17-data.md](ep17-data.md) | 5 |
-| EP18 — Imports, notifications and integrations | [ep18-imports-notifications-integrations.md](ep18-imports-notifications-integrations.md) | 15 |
+| EP18 — Imports, notifications and integrations | [ep18-imports-notifications-integrations.md](ep18-imports-notifications-integrations.md) | 10 |
 | EP19 — Internal administration and support | [ep19-back-office.md](ep19-back-office.md) | 4 |
 | EP20 — Release gates and validation | [ep20-release.md](ep20-release.md) | 7 |

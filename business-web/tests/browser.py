@@ -1493,6 +1493,60 @@ def tenure_checks(page, dsn, org, vehicle):
     print("PASS: rented vehicle needs its owner, then is bought, and the first period stays")
 
 
+def import_checks(page, dsn, org):
+    """UC-IMPORT-01: a pasted sheet is checked on the page, confirmed once, and each line answers for itself."""
+    def field(key):
+        return page.locator("#imports-" + key)
+
+    def rows(db, query):
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        return db.execute(query, (org,)).fetchall()
+
+    field("kind").select_option("VEHICLES")
+    unit = capture_panel_response(page, "/units/list", lambda: (field("text").fill(
+        "Nome;Frota;Categoria;Combustível;Tanque;Hodômetro\n"
+        "Caminhão importado;IMP-1;Pesados;Diesel S10;1.200;125.300,5\n"
+        "Carro sem tanque;IMP-2;Leves;;;\n"
+        "Repetido;IMP-1;Leves;;;\n"), field("read").click()), 200)["items"][0]
+    expect(field("status")).to_contain_text("2 linhas prontas e 1 com problema")
+    expect(field("problems-list")).to_contain_text("Linha 4 · Repetido")
+    expect(field("problems-list")).to_contain_text("frota repetida na linha 2")
+    field("unit").select_option(unit["id"])
+    expect(field("waiting-list").locator("li").first).to_contain_text(unit["name"])
+    if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        page.locator("#imports-panel").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "imports-preview.png"))
+    with psycopg.connect(dsn) as db:
+        assert rows(db, "SELECT count(*) FROM org_assets WHERE org_id=%s AND fleet_number LIKE 'IMP-%%'") == [(0,)]
+    field("save").click()
+    expect(field("status")).to_contain_text("2 linhas cadastradas, 1 para completar", timeout=30000)
+    expect(field("results-list")).to_contain_text("Ativa e pronta para uso")
+    expect(field("results-list")).to_contain_text("falta o tanque e a leitura do medidor")
+    expect(field("save")).to_be_hidden()
+    if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        page.locator("#imports-panel").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "imports-result.png"))
+    # The same sheet again creates nothing: the identifiers are taken.
+    field("other").click()
+    field("kind").select_option("VEHICLES")
+    field("file").set_input_files({"name": "frota.csv", "mimeType": "text/csv", "buffer": "Nome;Frota;Categoria\nCaminhão importado;IMP-1;Pesados\n".encode("windows-1252")})
+    field("read").click()
+    expect(field("waiting-list")).to_contain_text("Caminhão importado")
+    field("save").click()
+    expect(field("results-list")).to_contain_text("Já existe")
+    field("other").click()
+    field("kind").select_option("EMPLOYEES")
+    field("text").fill("nome\tmatrícula\tcargo\nPessoa Importada\tIMP-77\tMotorista\nOutra Pessoa\tIMP-77\t\nTerceira Pessoa\tIMP-78\t")
+    field("read").click()
+    expect(field("status")).to_contain_text("2 linhas prontas e 1 com problema")
+    field("save").click()
+    expect(field("status")).to_contain_text("2 linhas cadastradas", timeout=30000)
+    with psycopg.connect(dsn) as db:
+        assert rows(db, "SELECT fleet_number,state FROM org_assets WHERE org_id=%s AND fleet_number LIKE 'IMP-%%' ORDER BY fleet_number") == [("IMP-1", "ACTIVE"), ("IMP-2", "DRAFT")]
+        assert rows(db, "SELECT registration_number FROM org_employee_profiles WHERE org_id=%s AND registration_number LIKE 'IMP-%%' ORDER BY 1") == [("IMP-77",), ("IMP-78",)]
+    field("other").click()
+    expect(field("review")).to_be_hidden()
+    print("PASS: pasted and uploaded sheets are checked, confirmed and answered line by line")
+
+
 def company_checks(page, dsn, org):
     """UC-ORG-02/08/09 and EMP-GPS: documents, trip location rule, transfer, archive and reopen, on the actual API."""
     name = page.locator("#selected-company").inner_text()
@@ -2357,6 +2411,7 @@ def employee_checks(browser, origin, dsn):
         company_checks(page, dsn, other_org)
         supplier = supplier_checks(page, dsn, other_org)
         tenure_checks(page, dsn, other_org, "Caminhão sintético")
+        import_checks(page, dsn, other_org)
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver, supplier)
         budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
         reimbursement_checks(page, dsn, other_org, asset)

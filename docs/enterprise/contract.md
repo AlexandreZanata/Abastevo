@@ -10165,6 +10165,31 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-685 — Who sees the asset sees how it is held.** The history needs
   `fleet.asset.read` over the asset and shows the supplier's name and the
   contract reference, never a document or a contact. The audit stores neither.
+- **B-BR-EMP-695 — A sheet is read on the member's computer.** The panel reads a
+  CSV file or pasted cells of at most 1 MB, 500 rows and 40 columns
+  (BR-IMPORT-001, UC-IMPORT-01). The file is never sent and nothing of it is
+  stored in the browser. The columns are proposed from their titles and the
+  member may change them; a column that is not chosen is not read further.
+- **B-BR-EMP-696 — The preview changes nothing.** Every row shows what would be
+  recorded or what to correct: a missing required cell, an unknown unit, type or
+  fuel, an amount or reading that cannot be read exactly, an identifier repeated
+  in the sheet. Rows with a problem are never applied. A PILOT company is not
+  offered contact, plate or serial number columns and they are ignored.
+- **B-BR-EMP-697 — Each confirmed row is its owning command.** After one explicit
+  confirmation the panel sends each row through the command of its own screen,
+  so permission, scope, plan, duplicates and audit are the same as by hand. An
+  import never accepts a possible duplicate employee, issues an invitation or
+  changes an existing record. A vehicle is a draft first; with unit, tank and
+  opening reading it is activated when the member asked for it, otherwise it
+  stays a draft that says what is missing.
+- **B-BR-EMP-698 — Each row answers for itself.** The result is recorded,
+  recorded and incomplete, already there, refused or not confirmed. A row
+  without an answer stops the import and is repeated with the same operation
+  identity, so it never becomes two records. A refused company access, an expired
+  proof, a change of company or the member's own stop ends it and keeps what was
+  recorded. The correction file has the row number, the result and the reason,
+  not the row. There is no batch undo: a draft is discarded and a record is
+  closed in its own screen.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10199,3 +10224,9 @@ operator path; it does not enable anything by itself.
   company buys it and she records it as owned. The list shows the rent from June
   to December and the ownership since then. Bruno, who still had the old screen
   open, tries to record a lease and is told that the record changed.
+- **BUC-EMP-371 — The fleet sheet.** Ana copies 80 rows from her spreadsheet and
+  pastes them. 77 are ready, two repeat a fleet number and one names a unit that
+  does not exist. She confirms. The connection drops at row 30; she continues and
+  no vehicle appears twice. At the end 70 are active, six are drafts that wait
+  for the odometer, one plate belonged to a vehicle already registered, and the
+  correction file lists what is left.
