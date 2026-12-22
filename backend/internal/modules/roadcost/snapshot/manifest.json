@@ -4,7 +4,7 @@
     "cities": 5538,
     "distributors": 103,
     "graph": {
-      "edges": 163133,
+      "edges": 163125,
       "raw_edges": 1799765,
       "raw_vertices": 1011373,
       "reduced_edges": 1077140,
@@ -45,17 +45,17 @@
         "1506401 Santa Cruz do Arari/PA",
         "1507706 São Sebastião da Boa Vista/PA"
       ],
-      "tolls_attached": 524,
+      "tolls_attached": 523,
       "tolls_off_network": [],
-      "vertices": 90265
+      "vertices": 90262
     },
     "motor_oil_brands": 1046,
     "operators": 96,
     "tolls": {
-      "antt_added": 18,
+      "antt_added": 17,
       "antt_by_distance": 51,
       "antt_inactive": 18,
-      "antt_matched": 191,
+      "antt_matched": 194,
       "antt_off_road": [
         "autopista-planalto-sul CORREIA PINTO",
         "epr-parana Free Flow Marialva_",
@@ -63,17 +63,15 @@
         "epr-litoral-pioneiro P07 QUATIGUÁ"
       ],
       "antt_repeated": [
-        "antt-autopista-planalto-sul-santa-cecilia",
-        "antt-via-brasil-p3-trairao",
         "antt-via-campo-pe01-floresta-free-flow",
         "antt-via-campo-pe02-floresta-free-flow"
       ],
       "antt_rows": 289,
       "by_status": {
         "COMMUNITY": 223,
-        "OFFICIAL": 201,
+        "OFFICIAL": 199,
         "UNCONFIRMED": 84,
-        "UNKNOWN": 16
+        "UNKNOWN": 17
       },
       "ended_operator": 33,
       "nodes": 1116,
@@ -137,12 +135,12 @@
       "sha256": "f8e2f94971f557a8a3643e6e3fc7e9a622800012f2d378c3088f998818caba6b"
     },
     "road-graph.bin": {
-      "bytes": 1662162,
-      "sha256": "d243b0d92a371207b7289793cf0501a8ce10c025cf9062dce93df0b7aceb3de6"
+      "bytes": 1662029,
+      "sha256": "b93454aa3cc9a5453fa42b849ed8b2e954562dcf0ec76ce6565d27e733ee1b1d"
     },
     "tolls.json": {
-      "bytes": 238702,
-      "sha256": "bced03389dfa92a0a1e5acb1f6985ebf5a750740de3ef611c59755476fcd5f9c"
+      "bytes": 238202,
+      "sha256": "616ef4ae16bd5e4ee6cbe7ccf89a2dfec2e31cc462b5fb0690261f04903eff69"
     },
     "vehicles.json": {
       "bytes": 350412,
