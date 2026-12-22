@@ -2190,6 +2190,165 @@ paths:
                 profile_pending: false
                 merged_into: ''
                 data_mode: SYNTHETIC
+  /v1/orgs/{org_id}/employees/{employee_id}/driver-profile/change:
+    post:
+      tags:
+      - enterprise-identity
+      operationId: enterpriseDriverProfileChange
+      summary: Change an employee's licence facts
+      description: EMP-IDN-014. States the licence categories and the last valid day of one employee, both optional, and
+        nothing else; there is no licence number or image. Both keys are required and empty means not informed; two empty
+        facts remove what is stored. Facts are accepted only while the organization's licence control is on
+        (CONTROL_DISABLED otherwise) and for an employee who is not terminated or merged; removal needs neither. The
+        answer carries the eligibility of the sent facts, so a day already passed is saved and answered EXPIRED. A stale
+        expected_revision is CONFLICT. It blocks no trip, assignment or access. Dedicated company cookie, exact HTTPS
+        Origin/Host and CSRF are required, with fresh idn.employee.manage. Exactly one audit event commits with the
+        effect and carries no category or day; an identical retry applies nothing again and any other reuse is
+        OPERATION_ID_REUSED. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: idn.employee.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: employee_id
+        in: path
+        required: true
+        description: Scoped employee identity; foreign and missing identifiers have the same refusal.
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseDriverProfileRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000009901
+              licence_categories:
+              - B
+              - D
+              licence_expiry_day: '2028-05-31'
+              expected_revision: 0
+      responses:
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '200':
+          description: Private committed acknowledgement.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseDriverProfileAcknowledgement'
+              example:
+                employee_id: 7b0e2a54-0000-4000-8000-000000000a01
+                eligibility: ELIGIBLE
+                evaluated_day: '2026-12-22'
+                time_zone: America/Sao_Paulo
+                replayed: false
+                data_mode: SYNTHETIC
+  /v1/orgs/{org_id}/employees/{employee_id}/driver-profile/read:
+    post:
+      tags:
+      - enterprise-identity
+      operationId: enterpriseDriverProfileRead
+      summary: Read an employee's licence facts and eligibility
+      description: EMP-IDN-014. The current licence facts of one employee and the eligibility derived from them now.
+        ELIGIBLE needs at least one category and a last valid day that has not passed; EXPIRED is a last valid day before
+        evaluated_day; anything missing is NOT_INFORMED and is never read as eligible. evaluated_day is the server's
+        local day in time_zone, the zone of the employee's home unit or of the organization without one. While the
+        licence control is off the facts are withheld, eligibility is NOT_INFORMED and recorded says whether something
+        is still stored. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required, with current
+        idn.employee.read. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: idn.employee.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: employee_id
+        in: path
+        required: true
+        description: Scoped employee identity; foreign and missing identifiers have the same refusal.
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseDriverProfileReadRequest'
+            example: {}
+      responses:
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '200':
+          description: Private current driver profile.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseDriverProfile'
+              example:
+                employee_id: 7b0e2a54-0000-4000-8000-000000000a01
+                control_enabled: true
+                recorded: true
+                licence_categories:
+                - B
+                - D
+                licence_expiry_day: '2028-05-31'
+                eligibility: ELIGIBLE
+                evaluated_day: '2026-12-22'
+                time_zone: America/Sao_Paulo
+                revision: 1
+                data_mode: SYNTHETIC
   /v1/orgs/{org_id}/employees/list:
     post:
       tags:
@@ -46960,6 +47119,177 @@ components:
         profile_pending: false
         merged_into: ''
         data_mode: SYNTHETIC
+    EnterpriseLicenceCategory:
+      type: string
+      enum:
+      - A
+      - ACC
+      - B
+      - C
+      - D
+      - E
+      description: Brazilian licence category. None implies another here.
+    EnterpriseDriverEligibility:
+      type: string
+      enum:
+      - ELIGIBLE
+      - EXPIRED
+      - NOT_INFORMED
+      description: Derived when asked and never stored. It gates nothing.
+    EnterpriseDriverProfileRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        schema_version:
+          type: integer
+          enum:
+          - 1
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        licence_categories:
+          type: array
+          maxItems: 6
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/EnterpriseLicenceCategory'
+        licence_expiry_day:
+          type: string
+          maxLength: 10
+          description: Last valid calendar day as YYYY-MM-DD; an empty text when it is not informed.
+        expected_revision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The revision the person saw, zero when there was no profile.
+      required:
+      - schema_version
+      - operation_id
+      - licence_categories
+      - licence_expiry_day
+      - expected_revision
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000009901
+        licence_categories:
+        - B
+        - D
+        licence_expiry_day: '2028-05-31'
+        expected_revision: 0
+      description: Both licence facts of the path employee (EMP-IDN-014). Two empty facts remove the stored ones.
+    EnterpriseDriverProfileReadRequest:
+      type: object
+      description: Read one scoped employee; no credentials or authority are accepted in the body.
+      additionalProperties: false
+      properties: {}
+      required: []
+      example: {}
+    EnterpriseDriverProfileAcknowledgement:
+      type: object
+      additionalProperties: false
+      properties:
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        eligibility:
+          $ref: '#/components/schemas/EnterpriseDriverEligibility'
+        evaluated_day:
+          type: string
+          format: date
+          description: Local calendar day that decided the eligibility.
+        time_zone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Zone of the home unit, or of the organization without one.
+        replayed:
+          type: boolean
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+          - PILOT
+      required:
+      - employee_id
+      - eligibility
+      - evaluated_day
+      - time_zone
+      - replayed
+      - data_mode
+      example:
+        employee_id: 7b0e2a54-0000-4000-8000-000000000a01
+        eligibility: ELIGIBLE
+        evaluated_day: '2026-12-22'
+        time_zone: America/Sao_Paulo
+        replayed: false
+        data_mode: SYNTHETIC
+      description: Committed change with the eligibility of the sent facts on the current local day.
+    EnterpriseDriverProfile:
+      type: object
+      additionalProperties: false
+      properties:
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        control_enabled:
+          type: boolean
+          description: Whether the organization uses the licence control. Off by default.
+        recorded:
+          type: boolean
+          description: Whether a licence fact is stored, also while the control is off.
+        licence_categories:
+          type: array
+          maxItems: 6
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/EnterpriseLicenceCategory'
+        licence_expiry_day:
+          type: string
+          maxLength: 10
+          description: Last valid calendar day as YYYY-MM-DD; an empty text when it is not informed.
+        eligibility:
+          $ref: '#/components/schemas/EnterpriseDriverEligibility'
+        evaluated_day:
+          type: string
+          format: date
+          description: Local calendar day that decided the eligibility.
+        time_zone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Zone of the home unit, or of the organization without one.
+        revision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Zero when no profile was ever recorded.
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+          - PILOT
+      required:
+      - employee_id
+      - control_enabled
+      - recorded
+      - licence_categories
+      - licence_expiry_day
+      - eligibility
+      - evaluated_day
+      - time_zone
+      - revision
+      - data_mode
+      example:
+        employee_id: 7b0e2a54-0000-4000-8000-000000000a01
+        control_enabled: true
+        recorded: true
+        licence_categories:
+        - B
+        - D
+        licence_expiry_day: '2028-05-31'
+        eligibility: ELIGIBLE
+        evaluated_day: '2026-12-22'
+        time_zone: America/Sao_Paulo
+        revision: 1
+        data_mode: SYNTHETIC
+      description: Current licence facts of one employee, withheld while the control is off.
     EnterpriseEmployeePage:
       type: object
       description: Bounded scoped UUID keyset page of employee views. Match pages require management authority

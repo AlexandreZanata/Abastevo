@@ -280,6 +280,7 @@ func matrixPrivateState(t *testing.T, fx deviceFixtureState) string {
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_support_operator_grants x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_role_assignments x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,employee_id) FROM org_employee_profiles x),
+	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,employee_id) FROM org_driver_profiles x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,revision) FROM org_settings_versions x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,transfer_id) FROM org_ownership_transfers x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_asset_categories x),

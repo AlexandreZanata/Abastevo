@@ -10194,6 +10194,32 @@ operator path; it does not enable anything by itself.
   inside its own row security scope, one after the other, in one read-only
   transaction. No function, table, policy or privilege was added for it. The
   pilot approval stays the only way to approve (B-BR-EMP-648).
+- **B-BR-EMP-690 — A driver profile is two optional facts.** Who holds
+  `idn.employee.manage` states, for one employee, the licence categories (A,
+  ACC, B, C, D, E) and the last valid day (UC-IDN-15). Nothing else exists: a
+  licence number, an image or a remark is refused as an unknown field. Either
+  fact may stay empty. No category is read as another one.
+- **B-BR-EMP-691 — Only while the company uses the licence control.** The facts
+  are accepted while `DRIVER_LICENCE_CONTROL` (B-BR-EMP-577) is on; it is off by
+  default and a company in a pilot can neither turn it on nor send a licence
+  fact. Off, a fact is `CONTROL_DISABLED`; a read withholds what is stored, says
+  that something is stored, and it can still be removed.
+- **B-BR-EMP-692 — Unknown is never eligible.** Eligibility is computed at each
+  read and never stored: a last valid day before today is `EXPIRED`; at least
+  one category with a last valid day of today or later is `ELIGIBLE`; anything
+  else is `NOT_INFORMED`. Today is the server's calendar day at the employee's
+  home unit, or in the organization's time zone without one, and the answer
+  names the day and the zone.
+- **B-BR-EMP-693 — A change names what was seen, and a removal removes.** The
+  revision travels with the command, zero when there was no profile, and a stale
+  one is `CONFLICT`. Only the current facts are stored. Two empty facts remove
+  them, also after the employee left or was merged, when nothing new is
+  accepted. The audit says who changed or removed the profile and when, never a
+  category or a day.
+- **B-BR-EMP-694 — It informs and gates nothing.** Who reads the
+  employee record (`idn.employee.read`) reads the profile. A day already
+  passed is saved and answered `EXPIRED`. No trip, assignment, reservation or
+  access is refused because of it.
 - **B-BR-EMP-695 — A sheet is read on the member's computer.** The panel reads a
   CSV file or pasted cells of at most 1 MB, 500 rows and 40 columns
   (BR-IMPORT-001, UC-IMPORT-01). The file is never sent and nothing of it is
@@ -10246,6 +10272,14 @@ operator path; it does not enable anything by itself.
   name, serial number, fleet number or plate, up to 80 characters, together
   with the state and kind filters. Case and accents never matter and
   separators do not matter in an identifier. The search never widens the reach.
+- **B-BR-EMP-740 — Every company role can be given.** The containment of
+  BR-AUTH-007 compares each permission of the granted role with the grantor's.
+  For `maint.request.create` and `doc.document.attach` an own-records
+  permission of the grantor contains the wider one: they only add a request or
+  a document and read, decide or change nothing of somebody else. For every
+  other permission the coverage must match. So an `OWNER` gives every company
+  role, in the whole company or in one part, and an `ADMIN` gives every one
+  except `OWNER` and `FINANCE`.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10288,6 +10322,12 @@ operator path; it does not enable anything by itself.
   told that the company changed and sees it suspended. The next day Carla writes
   that the terms were accepted and reactivates it. Rui, who may only read, never
   sees the buttons.
+- **BUC-EMP-370 — A licence that expired yesterday.** Ana turns the licence
+  control on and opens João's record: "CNH não informada". She records
+  categories B and D, valid until 31/05/2028, and the record says that it is
+  valid. For Bruno she types a day that has passed; it is saved with the warning
+  that it expired, and his trip of the day goes on. When João leaves, Ana removes
+  his licence data; the audit keeps that she did, not what it was.
 - **BUC-EMP-371 — The fleet sheet.** Ana copies 80 rows from her spreadsheet and
   pastes them. 77 are ready, two repeat a fleet number and one names a unit that
   does not exist. She confirms. The connection drops at row 30; she continues and
@@ -10299,3 +10339,7 @@ operator path; it does not enable anything by itself.
   plate, and reviews the fuelings recorded in Norte. A truck that moved to Sul
   last week left his fleet list, but the trip it made in Norte before that stays
   in his review queue. Ana, who manages the company, sees both.
+- **BUC-EMP-387 — The branch gets its supervisor.** Ana owns the company. She
+  invites João as a driver and, after he accepts, makes him supervisor of
+  Norte. Bruno, administrator, makes Carla fleet manager; when he tries to make
+  her finance he is refused, and Ana does it.

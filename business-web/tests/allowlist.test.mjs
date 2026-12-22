@@ -99,3 +99,13 @@ test('every IntelligenceApi and AgreementsApi call reaches the server through th
   assert.equal(calls.length, 21);
   assert.deepEqual([...calls].sort(), [...ACCEPTED].sort());
 });
+
+test('B-BR-EMP-690: the driver profile is read and changed, and nothing near it', async () => {
+  const { api, calls } = await signedIn(), profile = `/v1/orgs/${org}/employees/${id}/driver-profile`;
+  for (const tail of ['/read', '/change']) assert.deepEqual(await api.privatePost(profile + tail, {}), {});
+  for (const tail of ['', '/', '/delete', '/photo', '/read/', '/change?all', '/list']) {
+    await assert.rejects(api.privatePost(profile + tail, {}), e => e.kind === 'denied', tail);
+  }
+  await assert.rejects(api.privatePost(`/v1/orgs/${org}/employees/driver-profile/read`, {}), e => e.kind === 'denied');
+  assert.deepEqual(calls, [profile + '/read', profile + '/change']);
+});

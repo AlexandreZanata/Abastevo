@@ -191,7 +191,7 @@ export class CompanyApi implements SessionPort {
   async privatePost(path: string, body: unknown, signal?: AbortSignal): Promise<Record<string, unknown>> {
     if (!/^\/v1\/org-access\/(?:contexts\/(?:list|read)|organizations\/(?:create|setups\/list))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:organization\/activate|settings\/(?:read|change|history|revision\/read|responsibility-members\/list))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:employees\/(?:list|create|matches|[0-9a-f-]{36}\/(?:read|change|complete|rehire|merge\/(?:preview|confirm)))|invitations\/(?:list|issue|[0-9a-f-]{36}\/(?:read|resend|revoke|confirm|reject|acceptance\/read)))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:employees\/(?:list|create|matches|[0-9a-f-]{36}\/(?:read|change|complete|rehire|driver-profile\/(?:read|change)|merge\/(?:preview|confirm)))|invitations\/(?:list|issue|[0-9a-f-]{36}\/(?:read|resend|revoke|confirm|reject|acceptance\/read)))$/.test(path) &&
         // Company closure, ownership, declared documents and the trip location rule.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:lifecycle\/(?:open-items|change)|ownership-transfer\/(?:propose|read|accept|cancel)|tracking\/policy\/(?:read|change))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/legal-entities\/(?:create|list|[0-9a-f-]{36}\/(?:read|identifier\/read|withdraw|establishments\/(?:create|list|[0-9a-f-]{36}\/change)))$/.test(path) &&

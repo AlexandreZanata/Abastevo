@@ -4,8 +4,9 @@
 // by account; this package neither provisions them nor issues sessions.
 //
 // Descriptive employee profiles have their own revisions (IDN-002), separate
-// from identity lifecycle and membership periods. Licence contents/eligibility
-// remain IDN-014/F2. Conditions are facts resolved by trusted commands under
+// from identity lifecycle and membership periods. An optional driver profile
+// (IDN-014) holds licence categories and a last valid day; eligibility is
+// computed from them and gates nothing. Conditions are facts resolved by trusted commands under
 // current authority, never client permission claims. Persistence composes RLS,
 // uniqueness, audit and existing last-owner/access lifecycle guards explicitly;
 // editing a profile never provisions or transitions access.

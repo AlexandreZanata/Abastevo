@@ -58,22 +58,6 @@ C1 uses invitations for existing accounts. Managed corporate activation and its 
 - **Risks and assumptions:** Unsent work on a lost device is handled under the documented policy and not claimed recovered.
 - **Done when:** Recovery and old-device denial pass through the normal entry points.
 
-### EMP-IDN-014 — Driver profile: licence category, expiry and eligibility
-- **Meta:** module IDN · phase F2 · cut - · priority P1 · type API · size S · state TODO
-- **Objective:** Derive driver eligibility from the approved minimal profile.
-- **Rules and use cases:** BR-IDN-003, BR-IDN-040, BR-IDN-041, BR-PRIV-005, BR-TIME-004, UC-IDN-15
-- **Depends on:** EMP-IDN-002
-- **Read first:** [identity specification](../modules/identity.md) §§4–5, [privacy and security](../privacy-security.md) §§4 and 10
-- **Scope:** in: licence categories, expiry and derived status · out: live lookup or deciding which trip requires a licence
-- **Areas:** existing: employee register and time rules · proposed: optional driver profile and eligibility read
-- **Steps:** Pin the local-date boundary and unknown values. Exercise masking, scope and disabled document fields.
-- **Deliverable:** An optional profile API and deterministic eligibility result.
-- **Acceptance:** Eligibility derives from the unit-local date and stored expiry. Unspecified status remains visible.
-- **Negative cases:** Foreign profile, unapproved licence photo or identifier, defaulting unknown to eligible or using the wrong day.
-- **Validation:** V-API, V-SQL, V-DOM, V-AUTHZ, V-ISO, V-PRIV · migration: additive optional profile · rollback: disable access and preserve authorized records
-- **Risks and assumptions:** Real document collection requires its reviewed purpose and retention policy.
-- **Done when:** Expiry, optional fields and negative access pass using synthetic fixtures.
-
 ### EMP-AUTH-007 — Temporary delegation and substitutes
 - **Meta:** module AUTH · phase F3 · cut - · priority P1 · type API · size S · state TODO
 - **Objective:** Enable time-bounded delegation without expanding the delegator's rights.

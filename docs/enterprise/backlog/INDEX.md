@@ -9,7 +9,7 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 |---|---|
 | F0 | 7 |
 | F1 | 9 |
-| F2 | 5 |
+| F2 | 4 |
 | F3 | 34 |
 | F4 | 1 |
 | F5 | 0 |
@@ -22,7 +22,7 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 | EP00 — Governance, decisions and discovery | [ep00-governance.md](ep00-governance.md) | 7 |
 | EP01 — Platform foundations and privacy | [ep01-platform.md](ep01-platform.md) | 1 |
 | EP02 — Organizations | [ep02-organizations.md](ep02-organizations.md) | 2 |
-| EP03 — Identity, employee accounts and authorization | [ep03-identity-access.md](ep03-identity-access.md) | 5 |
+| EP03 — Identity, employee accounts and authorization | [ep03-identity-access.md](ep03-identity-access.md) | 4 |
 | EP04 — Offline synchronization | [ep04-sync.md](ep04-sync.md) | 2 |
 | EP05 — Fleet, assets and meters | [ep05-fleet-meters.md](ep05-fleet-meters.md) | 0 |
 | EP06 — Operations, trips and logbook | [ep06-trips.md](ep06-trips.md) | 1 |

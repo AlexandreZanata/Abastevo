@@ -457,6 +457,10 @@ func Register(router chi.Router, o Options) error {
 	if err := memberweb.RegisterEmployees(router, memberapp.EmployeeService{Enabled: true, Repository: employees, NewID: jobs.NewUUIDv4}, cookies, gateway, employeeAuthorization, roots, employees); err != nil {
 		return err
 	}
+	// EMP-IDN-014 licence categories, last valid day and the derived answer.
+	if err := memberweb.RegisterDriverProfiles(router, memberapp.DriverProfileService{Enabled: true, Repository: employees}, cookies, gateway, employeeAuthorization, employees); err != nil {
+		return err
+	}
 
 	secretFactory, err := member.InvitationSecretFactory(o.CursorSecret)
 	if err != nil {

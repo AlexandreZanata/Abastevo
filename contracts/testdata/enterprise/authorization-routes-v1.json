@@ -493,6 +493,7 @@
     "POST /v1/orgs/{org_id}/employees/matches",
     "POST /v1/orgs/{org_id}/employees/{employee_id}/change",
     "POST /v1/orgs/{org_id}/employees/{employee_id}/complete",
+    "POST /v1/orgs/{org_id}/employees/{employee_id}/driver-profile/change",
     "POST /v1/orgs/{org_id}/employees/{employee_id}/merge/confirm",
     "POST /v1/orgs/{org_id}/employees/{employee_id}/merge/preview",
     "POST /v1/orgs/{org_id}/employees/{employee_id}/resolution/read"
@@ -505,6 +506,7 @@
    "representative_route": "POST /v1/orgs/{org_id}/employees/list",
    "routes": [
     "POST /v1/orgs/{org_id}/employees/list",
+    "POST /v1/orgs/{org_id}/employees/{employee_id}/driver-profile/read",
     "POST /v1/orgs/{org_id}/employees/{employee_id}/read"
    ],
    "reason": ""
