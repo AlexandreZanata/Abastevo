@@ -22,7 +22,7 @@ def jobs(workflow):
 
 class CadenceTests(unittest.TestCase):
     def test_backups_and_drafts_do_not_execute_jobs(self):
-        for name, checks in (('quick', 'parts'), ('backend', 'integration'), ('ci', 'test')):
+        for name, checks in (('quick', ['parts']), ('backend', ['integration']), ('ci', ['test', 'size'])):
             workflow = (ROOT / f'.github/workflows/{name}.yml').read_text()
             with self.subTest(workflow=name):
                 push = workflow.split('  push:\n', 1)[1].split('\n  pull_request:', 1)[0]
@@ -35,13 +35,19 @@ class CadenceTests(unittest.TestCase):
                 self.assertIn('permissions:\n  contents: read\n', workflow)
                 self.assertIn('  cancel-in-progress: true\n', workflow)
                 found = jobs(workflow)
-                self.assertEqual(set(found), {'scope', checks, 'record'} | ({'quick'} if name == 'quick' else set()))
+                self.assertEqual(set(found), {'scope', *checks, 'record'} | ({'quick'} if name == 'quick' else set()))
                 self.assertIn(SCOPE + '\n', found['scope'])
-                self.assertIn('    needs: scope\n' + CHECKS + '\n', found[checks])
+                for check in checks:
+                    self.assertIn('    needs: scope\n' + CHECKS + '\n', found[check])
                 # Without a condition the record is skipped unless every check passed.
-                self.assertIn(f'    needs: [{checks}]\n', found['record'])
+                self.assertIn(f'    needs: [{", ".join(checks)}]\n', found['record'])
                 self.assertNotRegex(found['record'], r'(?m)^    if:')
                 self.assertNotIn('continue-on-error', workflow)
+
+    def test_the_release_build_is_checked_before_the_merge_without_a_secret(self):
+        size = jobs((ROOT / '.github/workflows/ci.yml').read_text())['size']
+        self.assertIn('./gradlew :app:assembleRelease :app:verifyReleaseApkSize ', size)
+        self.assertNotIn('secrets.', size)
 
     def test_only_main_asks_for_an_earlier_result(self):
         for name in ('quick', 'backend', 'ci'):
