@@ -547,3 +547,62 @@ func TestEachReadReportsItsOutcomeOnce(t *testing.T) {
 		t.Fatalf("outcomes: %v", seen)
 	}
 }
+
+// slowPhone stops receiving in the middle of its answer.
+type slowPhone struct {
+	*httptest.ResponseRecorder
+	started, resume chan struct{}
+	once            *sync.Once
+}
+
+func (p slowPhone) Write(b []byte) (int, error) {
+	p.once.Do(func() { close(p.started); <-p.resume })
+	return p.ResponseRecorder.Write(b)
+}
+
+// The answer is ready before the reader who fetched it has received it, so
+// nobody else waits for that reader's network, also when the kept answer has
+// expired in the meantime or when it is too large to be kept.
+func TestNobodyWaitsForTheNetworkOfTheLeadingReader(t *testing.T) {
+	for name, size := range map[string]int{"kept": 2, "streamed": maxEntryBytes + 1} {
+		t.Run(name, func(t *testing.T) {
+			var seconds, calls atomic.Int64
+			now := func() time.Time { return time.Unix(1_800_000_000+seconds.Load(), 0) }
+			c := New(1<<20, time.Minute, func(string) Rule { return Rule{Lifetime: 5 * time.Second} }, now)
+			fetched := make(chan struct{})
+			handler := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if calls.Add(1) == 1 {
+					<-fetched
+				}
+				httpapi.WriteJSON(w, r, http.StatusOK, "no-store", make([]byte, size))
+			}))
+			read := func() (int, error) {
+				ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+				defer cancel()
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/a", nil))
+				return w.Body.Len(), ctx.Err()
+			}
+			phone := slowPhone{httptest.NewRecorder(), make(chan struct{}), make(chan struct{}), &sync.Once{}}
+			var leading sync.WaitGroup
+			leading.Go(func() { handler.ServeHTTP(phone, httptest.NewRequest(http.MethodGet, "/v1/a", nil)) })
+			defer func() { close(phone.resume); leading.Wait() }()
+			for calls.Load() == 0 {
+				time.Sleep(time.Millisecond)
+			}
+			waiting := make(chan error, 1)
+			go func() { _, err := read(); waiting <- err }()
+			time.Sleep(20 * time.Millisecond)
+			close(fetched)
+			<-phone.started
+			if err := <-waiting; err != nil {
+				t.Fatal("a waiting reader got no answer")
+			}
+			seconds.Add(6)
+			before := calls.Load()
+			if got, err := read(); err != nil || got != size || calls.Load() != before+1 {
+				t.Fatalf("after the lifetime: %d bytes, %d new calls, %v", got, calls.Load()-before, err)
+			}
+		})
+	}
+}

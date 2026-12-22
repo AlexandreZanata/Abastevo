@@ -88,6 +88,7 @@ type flight struct {
 	ctx     context.Context
 	cancel  context.CancelFunc
 	done    chan struct{}
+	settled sync.Once
 	readers int
 	writes  uint64
 	// One of these is set before done closes; none after a panic.
@@ -219,15 +220,23 @@ func (c *Cache) lead(w http.ResponseWriter, r *http.Request, next http.Handler, 
 	stop := context.AfterFunc(r.Context(), func() { c.leave(shared) })
 	defer func() {
 		stop()
+		c.settle(key, shared)
+		shared.cancel()
+	}()
+	c.fill(w, r.WithContext(shared.ctx), next, key, rule, shared)
+}
+
+// settle tells the readers who wait how the read ended. From here on nobody
+// joins it: the leading reader may still take long to receive the answer.
+func (c *Cache) settle(key string, shared *flight) {
+	shared.settled.Do(func() {
 		c.mu.Lock()
 		if c.inflight[key] == shared {
 			delete(c.inflight, key)
 		}
 		c.mu.Unlock()
 		close(shared.done)
-		shared.cancel()
-	}()
-	c.fill(w, r.WithContext(shared.ctx), next, key, rule, shared)
+	})
 }
 
 func (c *Cache) leave(shared *flight) {
@@ -283,17 +292,19 @@ func (c *Cache) remove(element *list.Element) {
 // nil, receives the outcome for the readers who wait.
 func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, key string, rule Rule, shared *flight) {
 	if shared == nil {
-		shared = &flight{}
+		shared = &flight{done: make(chan struct{})}
 	}
 	c.mu.Lock()
 	started, writes := c.now(), c.writes
 	c.mu.Unlock()
 	full := r.Clone(r.Context())
 	full.Header.Del("If-None-Match")
-	rec := &recorder{ResponseWriter: w, header: http.Header{}}
+	rec := &recorder{ResponseWriter: w, header: http.Header{}, streams: func() {
+		shared.private = true
+		c.settle(key, shared)
+	}}
 	next.ServeHTTP(rec, full)
 	if rec.passthrough {
-		shared.private = true
 		return
 	}
 	if rec.status == 0 {
@@ -318,6 +329,7 @@ func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, 
 	} else if shared.failure = failed(rec); shared.failure == nil {
 		shared.private = true
 	}
+	c.settle(key, shared)
 	copyHeader(w.Header(), rec.header)
 	if rec.status == http.StatusOK && isPublic(rec.header) && matches(r, rec.header) {
 		w.WriteHeader(http.StatusNotModified)
@@ -485,6 +497,7 @@ type recorder struct {
 	body        bytes.Buffer
 	status      int
 	passthrough bool
+	streams     func() // called once, before a larger response streams
 }
 
 func (r *recorder) Header() http.Header {
@@ -512,6 +525,7 @@ func (r *recorder) Write(p []byte) (int, error) {
 		return r.body.Write(p)
 	}
 	r.passthrough = true
+	r.streams()
 	copyHeader(r.ResponseWriter.Header(), r.header)
 	r.ResponseWriter.WriteHeader(r.status)
 	if _, err := r.ResponseWriter.Write(r.body.Bytes()); err != nil {
