@@ -70,17 +70,17 @@ Production signs with `crypto/rand`; test-only determinism never ships.
 
 ## Registration kept by the client
 
-A client registers a key once for each server origin and keeps the contributor
-id with the key's fingerprint, outside app backups. Every process start reuses
-that record, because a repeated registration spends the quota that people behind
-one address share. The record is a hint, never proof. When the server refuses it
-(401 on a signed request, or `account.key-proof-denied` on the binding), the
-client registers the key again and signs the refused request once more. The record
-stays until the server accepts the new registration: when that fails, the caller
-gets the first refusal. An outage or a 429 keeps the record, and so does a 401
-after the server accepted the key in the same process. A new key, another account
-or another origin has its own record. Android: `DeviceRegistrationStore` and
-`PhotoProofTransport`; iOS: `SignedRequestTransport`.
+A client registers a key once for each server origin and keeps the contributor id
+with the key's fingerprint, outside app backups. Every process start reuses that
+record, because the server accepts only a few registrations an hour. The record
+is a hint, never proof. When the server refuses it (401 on a signed request, or
+`account.key-proof-denied` on the binding), the client registers the key again
+and signs the refused request once more. The record stays until the server
+accepts the new registration: when that fails, the caller gets the first refusal.
+An outage or a 429 keeps the record, and so does a 401 after the server accepted
+the key in the same process. A new key, another account or another origin has its
+own record. Android: `DeviceRegistrationStore` and `PhotoProofTransport`; iOS:
+`SignedRequestTransport`.
 
 ## HTTP registration and rotation binding
 
