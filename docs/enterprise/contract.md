@@ -10165,6 +10165,32 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-685 — Who sees the asset sees how it is held.** The history needs
   `fleet.asset.read` over the asset and shows the supplier's name and the
   contract reference, never a document or a contact. The audit stores neither.
+- **B-BR-EMP-690 — A driver profile is two optional facts.** Who holds
+  `idn.employee.manage` states, for one employee, the licence categories (A,
+  ACC, B, C, D, E) and the last valid day (UC-IDN-15). Nothing else exists: a
+  licence number, an image or a remark is refused as an unknown field. Either
+  fact may stay empty. No category is read as another one.
+- **B-BR-EMP-691 — Only while the company uses the licence control.** The facts
+  are accepted while `DRIVER_LICENCE_CONTROL` (B-BR-EMP-577) is on; it is off by
+  default and a company in a pilot can neither turn it on nor send a licence
+  fact. Off, a fact is `CONTROL_DISABLED`; a read withholds what is stored, says
+  that something is stored, and it can still be removed.
+- **B-BR-EMP-692 — Unknown is never eligible.** Eligibility is computed at each
+  read and never stored: a last valid day before today is `EXPIRED`; at least
+  one category with a last valid day of today or later is `ELIGIBLE`; anything
+  else is `NOT_INFORMED`. Today is the server's calendar day at the employee's
+  home unit, or in the organization's time zone without one, and the answer
+  names the day and the zone.
+- **B-BR-EMP-693 — A change names what was seen, and a removal removes.** The
+  revision travels with the command, zero when there was no profile, and a stale
+  one is `CONFLICT`. Only the current facts are stored. Two empty facts remove
+  them, also after the employee left or was merged, when nothing new is
+  accepted. The audit says who changed or removed the profile and when, never a
+  category or a day.
+- **B-BR-EMP-694 — It informs and gates nothing.** Who reads the
+  employee record (`idn.employee.read`) reads the profile. A day already
+  passed is saved and answered `EXPIRED`. No trip, assignment, reservation or
+  access is refused because of it.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10199,3 +10225,9 @@ operator path; it does not enable anything by itself.
   company buys it and she records it as owned. The list shows the rent from June
   to December and the ownership since then. Bruno, who still had the old screen
   open, tries to record a lease and is told that the record changed.
+- **BUC-EMP-370 — A licence that expired yesterday.** Ana turns the licence
+  control on and opens João's record: "CNH não informada". She records
+  categories B and D, valid until 31/05/2028, and the record says that it is
+  valid. For Bruno she types a day that has passed; it is saved with the warning
+  that it expired, and his trip of the day goes on. When João leaves, Ana removes
+  his licence data; the audit keeps that she did, not what it was.
