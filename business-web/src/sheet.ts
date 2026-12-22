@@ -33,7 +33,7 @@ export interface Place { id: string; name: string; code: string }
 export interface Row { line: number; title: string; facts: string[]; problem: string; body: Record<string, unknown> | null; reading: string }
 export type Mapping = Record<string, number>;
 
-const PRODUCTS: Record<string, string> = {
+export const PRODUCTS: Record<string, string> = {
   'diesel s10': 'DIESEL_S10', 'diesel s-10': 'DIESEL_S10', s10: 'DIESEL_S10', 'diesel s500': 'DIESEL_S500', 'diesel s-500': 'DIESEL_S500', s500: 'DIESEL_S500',
   gasolina: 'GASOLINE_REGULAR', 'gasolina comum': 'GASOLINE_REGULAR', 'gasolina aditivada': 'GASOLINE_ADDITIVED', 'gasolina podium': 'GASOLINE_PREMIUM_GRADE', podium: 'GASOLINE_PREMIUM_GRADE',
   etanol: 'ETHANOL', alcool: 'ETHANOL',
@@ -84,9 +84,10 @@ export function parseSheet(text: string): Sheet {
   if (filled.length < 2) throw new Error('A planilha precisa de uma linha de títulos e pelo menos uma linha de dados.');
   return { header: filled[0].cells, rows: filled.slice(1) };
 }
-export function guess(kind: Kind, header: string[], pilot: boolean): Mapping {
+export const guess = (kind: Kind, header: string[], pilot: boolean): Mapping => match(fieldsOf(kind, pilot), header);
+export function match(fields: Field[], header: string[]): Mapping {
   const titles = header.map(plain), taken = new Set<number>(), found: Mapping = {};
-  for (const field of fieldsOf(kind, pilot)) {
+  for (const field of fields) {
     const at = field.names.concat(plain(field.title)).map(name => titles.findIndex((t, i) => t === name && !taken.has(i))).find(i => i >= 0) ?? -1;
     found[field.key] = at;
     if (at >= 0) taken.add(at);
@@ -96,7 +97,7 @@ export function guess(kind: Kind, header: string[], pilot: boolean): Mapping {
 export const fieldsOf = (kind: Kind, pilot: boolean): Field[] => FIELDS[kind].filter(f => !pilot || !f.private);
 
 // "1.200" and "125.300,5" are Brazilian thousands; "80.5" is a decimal.
-const amount = (v: string): string => /^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(v) ? v.replaceAll('.', '') : v;
+export const amount = (v: string): string => /^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(v) ? v.replaceAll('.', '') : v;
 const bytes = (v: string) => new TextEncoder().encode(v).length;
 const code = (v: string) => v.replace(/[ -]/g, '').toUpperCase();
 
