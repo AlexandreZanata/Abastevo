@@ -42,19 +42,20 @@ class DigestTests(unittest.TestCase):
     def test_android_ignores_only_what_its_pull_request_filter_ignores(self):
         for path in ('backend/go.mod', 'docs/README.md', 'README.md', 'infra/new.yml'):
             self.assertEqual(verified.digest('ci', tree()), verified.digest('ci', tree(files={path: 'changed'})), path)
-        for path in ('app/build.gradle.kts', 'contracts/openapi/v1.yaml', 'app/README.md', '.github/workflows/ci.yml', 'backend/internal/platform/legalterms/text/terms.txt'):
+        for path in ('app/build.gradle.kts', 'contracts/openapi/v1.yaml', 'app/README.md', '.github/workflows/ci.yml', 'backend/internal/platform/legalterms/text/terms.txt', 'backend/cmd/api/testdata/reads.json'):
             self.assertNotEqual(verified.digest('ci', tree()), verified.digest('ci', tree(files={path: 'changed'})), path)
         ignored = (ROOT / '.github/workflows/ci.yml').read_text().split('    paths-ignore:\n', 1)[1].split('\npermissions:', 1)[0]
         for prefix in verified.UNREAD['ci']:
             self.assertIn(f'      - {prefix}**\n', ignored)
 
     def test_android_tests_read_nothing_that_the_digest_leaves_out(self):
-        unread = re.compile(r'"(?:\.\./)*(?:docs|infra|backend)/')
+        read = tuple(p.decode().rstrip('/') for p in verified.READ)
+        unread = re.compile(r'"(?:\.\./)*(?!(?:%s)/)(?:docs|infra|backend)/' % '|'.join(map(re.escape, read)))
+        self.assertRegex('"../backend/cmd/api/main.go"', unread)
         for source in ROOT.glob('*/src/test/**/*.kt'):
             self.assertNotRegex(source.read_text(), unread, source)
         for source in (ROOT / 'scripts/android').glob('test_*.py'):
             self.assertNotRegex(source.read_text(), unread, source)
-        read = tuple(p.decode().rstrip('/') for p in verified.READ)
         for build in [ROOT / 'build.gradle.kts', *ROOT.glob('*/build.gradle.kts')]:
             code = re.sub(r'(?m)(^|\s)//.*$', '', build.read_text())
             for path in re.findall(r'(?:docs|infra|backend)/[^"\s]*', code):
@@ -63,7 +64,7 @@ class DigestTests(unittest.TestCase):
     def test_ios_counts_only_the_files_that_its_build_and_tests_read(self):
         for path in ('backend/go.mod', 'docs/README.md', 'app/build.gradle.kts', 'contracts/openapi/v1.yaml', 'scripts/ios_adsx.py', '.github/workflows/ci.yml'):
             self.assertEqual(verified.digest('ios', tree()), verified.digest('ios', tree(files={path: 'changed'})), path)
-        for path in ('iosApp/App/Info.plist', 'iosApp/New.swift', 'contracts/testdata/anp/a.json', 'scripts/ios_ads.py', '.github/workflows/ios.yml', 'scripts/ci-verified-tree.py'):
+        for path in ('iosApp/App/Info.plist', 'iosApp/New.swift', 'contracts/testdata/anp/a.json', 'backend/cmd/api/testdata/reads.json', 'scripts/ios_ads.py', '.github/workflows/ios.yml', 'scripts/ci-verified-tree.py'):
             self.assertNotEqual(verified.digest('ios', tree()), verified.digest('ios', tree(files={path: 'changed'})), path)
         project = (ROOT / 'iosApp/AnpFuel.xcodeproj/project.pbxproj').read_text()
         for path in set(re.findall(r'path = "?\.\./([^;"]+)', project)):
