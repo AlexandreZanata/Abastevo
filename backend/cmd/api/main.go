@@ -303,7 +303,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
-	checks := []health.Check{{Name: "db", Fn: probes.Ping}, {Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, probes.Underlying()) }}}
+	checks := databaseChecks(probes.Ping, func(ctx context.Context) (migrate.Database, error) {
+		return schemaChecker.Inspect(ctx, probes.Underlying())
+	})
 	var nearby *directoryread.NearbyIndex
 	if cfg.NearbyIndexEnabled {
 		nearby = directoryread.NewNearbyIndex(pool.Underlying())
@@ -337,6 +339,23 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return 0
 		}
 		return 1
+	}); err != nil {
+		return err
+	}
+	replication := func() (recovery, age float64) {
+		ctx, cancel := scrapeCtx()
+		defer cancel()
+		return replicationMetrics(migrate.ReadDatabase(ctx, probes.Underlying()))
+	}
+	if _, err := metricsReg.GaugeFunc("database_in_recovery", "Database role: 1 standby, 0 primary.", func() float64 {
+		recovery, _ := replication()
+		return recovery
+	}); err != nil {
+		return err
+	}
+	if _, err := metricsReg.GaugeFunc("replica_replay_age_seconds", "Age of the last transaction a standby applied; 0 on a primary.", func() float64 {
+		_, age := replication()
+		return age
 	}); err != nil {
 		return err
 	}

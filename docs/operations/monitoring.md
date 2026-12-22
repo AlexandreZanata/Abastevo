@@ -19,6 +19,7 @@ http_refused_total{cause,kind}
 public_cache_reads_total{outcome}
 db_up db_pool_acquired db_pool_idle db_pool_max
 db_pool_waits_total db_pool_wait_seconds_total db_pool_canceled_waits_total
+database_in_recovery replica_replay_age_seconds
 jobs_queued jobs_dead jobs_oldest_queued_seconds
 metrics_dropped_total
 ```
@@ -35,6 +36,12 @@ metrics_dropped_total
 - `db_pool_waits_total` also counts a request that opened a new connection
   itself, so a few after a quiet time are normal; a growing
   `db_pool_wait_seconds_total` means that requests queue for the database.
+- `database_in_recovery` is `1` when the database of this process is a standby
+  and `0` when it is a primary. `replica_replay_age_seconds` is the age of the
+  last transaction the standby applied, `0` on a primary. Past 600 seconds the
+  process is [not ready](../backend/api.md) and logs `health.not_ready` with
+  `check=replication`: the replication is broken, or the primary has been away
+  that long.
 - Gauges report `NaN` (unknown) when a scrape-time read fails, never
   a stale value.
 - `jobs_dead` counts dead jobs whose current death has no operator
