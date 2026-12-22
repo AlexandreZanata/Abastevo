@@ -42,7 +42,8 @@
 
 # How long the CDN in front may answer alone; browsers never see this header.
 # Only a success carries it, and only the public landing and portal import it.
-# It has no effect until a cache rule at the CDN makes the route eligible.
+# Pages need a cache rule at the CDN first. The CSV downloads do not: the CDN
+# stores that file type by itself, so the header can act on them at once.
 (edge_ttl) {
 	header {
 		Cloudflare-CDN-Cache-Control {args[0]}

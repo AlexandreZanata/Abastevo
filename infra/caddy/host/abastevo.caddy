@@ -45,11 +45,11 @@
 }
 
 # A restarting pod delays a read instead of failing it. Six seconds plus one for
-# the last dial stay under the shortest client timeout (10 s in the Android app,
-# 20 s in the iOS app). A write still fails at once and the client sends it
-# again: its body is gone after the first attempt, and request_buffers does not
-# help (Caddy 2.10.2 released the buffer before the retry read it: 99 of 160
-# held writes failed).
+# the last dial stay under the client timeouts (10 s in the Android app, 15 s in
+# the iOS app; its map entrance lookup gives up after 1 s and works without an
+# answer). A write still fails at once and the client sends it again: its body is
+# gone after the first attempt, and request_buffers does not help (Caddy 2.10.2
+# released the buffer before the retry read it: 99 of 160 held writes failed).
 (abastevo_hold) {
 	lb_try_duration 6s
 	lb_try_interval 250ms

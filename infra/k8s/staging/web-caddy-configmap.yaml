@@ -27,8 +27,9 @@ data:
     \n\t\tX-Content-Type-Options nosniff\n\t\tX-Frame-Options DENY\n\t\tPermissions-Policy\
     \ \"camera=(), microphone=(), geolocation=()\"\n\t\t-Server\n\t}\n}\n\n# How long\
     \ the CDN in front may answer alone; browsers never see this header.\n# Only a\
-    \ success carries it, and only the public landing and portal import it.\n# It\
-    \ has no effect until a cache rule at the CDN makes the route eligible.\n(edge_ttl)\
+    \ success carries it, and only the public landing and portal import it.\n# Pages\
+    \ need a cache rule at the CDN first. The CSV downloads do not: the CDN\n# stores\
+    \ that file type by itself, so the header can act on them at once.\n(edge_ttl)\
     \ {\n\theader {\n\t\tCloudflare-CDN-Cache-Control {args[0]}\n\t\tmatch {\n\t\t\
     \tstatus 200 304\n\t\t}\n\t}\n}\n\n:8080 {\n\t@companySecurity path /empresas/*\n\
     \t@ordinarySecurity not path /empresas/*\n\t# gzip only: zstd encoders hold large\

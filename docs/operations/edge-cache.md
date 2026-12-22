@@ -72,8 +72,12 @@ see it.
 | `/v1/stations*` (never `nearby`), `/v1/quality/*`, `/v1/charging/*` that the API marks public for one minute, without `lat`/`lon` | 1 min, stale for 10 min when the origin fails |
 
 Nothing private carries it: `/revendas/?p=…` (a shared proposal), `/empresas/`,
-`/admin/`, `/developers/`, errors and the admin host. A moderated price can stay
-visible for about a minute longer than with the in-process cache alone.
+`/admin/`, `/developers/`, errors and the admin host.
+
+Once the API rule below exists, an answer can be a minute older than the API's
+own. A moderated price stays visible that much longer, and a person who has just
+sent a price, a promotion or a charging report may not see it in the next read:
+the API cache obeys `no-cache` in a request, Cloudflare does not.
 
 ## Key policy
 
@@ -85,8 +89,9 @@ visible for about a minute longer than with the in-process cache alone.
 
 ## CDN rules
 
-Without a cache rule Cloudflare stores only static file types; every page and
-API answer reaches the VPS (`cf-cache-status: DYNAMIC`). **No rule exists yet.**
+Without a cache rule Cloudflare stores only static file types, the CSV downloads
+of the portal among them; every page and API answer reaches the VPS
+(`cf-cache-status: DYNAMIC`). **No rule exists yet.**
 The account owner creates them, in this order, after the web tier, the host edge
 and the deploy agent of this repository are installed:
 
