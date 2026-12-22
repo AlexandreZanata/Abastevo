@@ -52,6 +52,8 @@ func Journeys() []Journey {
 		{"commercial API", commercialAPI},
 		{"Revendas", revendas},
 		{"Pauta", pauta},
+		{"e-mail account", emailAccount},
+		{"key account", keyAccount},
 	}
 }
 
