@@ -10764,6 +10764,61 @@ operator path; it does not enable anything by itself.
   `expense.submit` carries only the fixed one, and no answer of the review or of
   the author's app has a new field. The company category is read and set through
   its own routes.
+- **B-BR-EMP-820 — A payable is what the company still owes a supplier.** Who
+  holds `fin.payment.record` for the whole company says that 1 to 100 expenses
+  are owed to one supplier in use. Each one is `APPROVED`, was paid by the
+  company, came from a direct record or a fueling, and costs more than zero. The
+  number of the invoice (one line, up to 60 characters) and the due day (from
+  2000 to 2099) are optional. Abastevo pays nobody and tells no supplier.
+- **B-BR-EMP-821 — What is owed is the sum of what the expenses cost now.** The
+  amount of each one is its current approved company amount, the one that enters
+  the totals. Nobody types it and it is not stored. The command names the sum
+  the person saw, and another sum is `CONFLICT`. An expense is in at most one
+  payable that is not cancelled (`CONFLICT`). The supplier, the expenses, the
+  number and the due day do not change after the record.
+- **B-BR-EMP-822 — A payable is never a cost.** Recording, paying, reversing and
+  cancelling change no expense, total, budget, indicator or export of costs. The
+  cost exists because the expense was approved, with or without a payable.
+- **B-BR-EMP-823 — The linked supplier is proposed, not imposed.** For a fueling
+  linked to a supplier in use (B-BR-EMP-744) that one is proposed. Another one is
+  accepted, because the place, the issuer of the document and the supplier with
+  the contract are separate roles (BR-FUEL-011); the line keeps showing the
+  linked one while it differs. The payment method the driver declared is shown
+  and decides nothing.
+- **B-BR-EMP-824 — A payment to a supplier is recorded, not made.** It has an
+  exact amount from 1 centavo to what remains, a day from the oldest expense of
+  the payable to today in the company's zone, a means (`PIX`, `TRANSFER`,
+  `BANK_SLIP`, `CARD`, `CASH`, `OTHER`) and an optional note. Several payments
+  can settle one payable. A wrong one is reversed once, with a reason, and both
+  stay in the history.
+- **B-BR-EMP-825 — The state is derived.** `OPEN` (nothing paid),
+  `PARTIALLY_SETTLED`, `SETTLED` (nothing remains), `OVERPAID` (more was paid
+  than is owed) or `CANCELLED`. It is overdue when something remains and the due
+  day is before today. A payable that owes nothing and was never paid is
+  `SETTLED` with two zeros, and the panel says that nothing is owed, not that it
+  was paid.
+- **B-BR-EMP-826 — The cost changed after the record.** The rule of the
+  reimbursements holds (B-BR-EMP-668): what is owed follows the current amount
+  of each expense, and an expense that is no longer approved owes zero. What was
+  paid above it is `OVERPAID` until a person reverses it. A higher amount opens
+  the difference. Nothing moves by itself.
+- **B-BR-EMP-827 — Cancel a payable that has no payment.** It needs a reason and
+  that no payment stands: none was recorded or all were reversed (`CONFLICT`).
+  A cancelled payable owes zero, receives nothing more and stays in the history.
+  Its expenses can enter another one.
+- **B-BR-EMP-828 — Payables are changed by commands.** Each one needs fresh proof
+  and carries an operation identity: the same one again returns the same answer,
+  another content is `OPERATION_ID_REUSED`. Writes serialize on the
+  organization, and a stale revision is `CONFLICT`. A closed accounting month
+  does not prevent them: they are cash facts. A suspended company records none.
+  The database repeats every limit. A supplier is nobody's own record, so the
+  author of an expense is not refused; a delegation is named in the trail.
+- **B-BR-EMP-829 — Who sees the payables.** Only who holds `fin.payment.record`
+  for the whole company: an auditor does not. The list goes by due day, with
+  what is open, what is overdue and what each supplier has open. It names the
+  supplier and shows no CPF or CNPJ. A command writes one audit event without
+  amount, number or text. Nobody is notified: a supplier is not a member. The
+  closing of the company counts each payable with something to pay as open.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10953,3 +11008,18 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-410 — Another name for the same thing.** Ana renames "Lavagem" to
   "Lavagem completa" and later retires it. The expenses of last month still say
   "Lavagem". The list of Carla no longer offers it.
+- **BUC-EMP-411 — The invoice of the month.** The trucks fuel on account at the
+  Posto da Serra. On day 1 Carla, from finance, opens the approved expenses
+  without a payable, chooses the three of that station, R$ 812,40, R$ 640,00 and
+  R$ 97,35, and sees the station proposed. She records R$ 1.549,75, invoice
+  4512, due on day 10. On day 9 she records R$ 1.000,00 by bank slip, and
+  R$ 549,75 remains. On day 11 it reads overdue, until she records the rest.
+  The fuel cost of the month is R$ 1.549,75 the whole time.
+- **BUC-EMP-412 — The invoice had a fueling of another company.** After the
+  payment Ana voids the fueling of R$ 97,35. The payable now owes R$ 1.452,40
+  and reads R$ 97,35 paid above it. The station returns the money. Carla
+  reverses the last payment with a reason and records the right amount.
+- **BUC-EMP-413 — The wrong supplier.** Carla records a repair for another
+  workshop. She cancels the payable with a reason, and the repair appears again
+  among the expenses without one. For a payable already paid the same button is
+  refused until she reverses the payment.

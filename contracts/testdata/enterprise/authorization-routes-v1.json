@@ -276,7 +276,7 @@
    "status": "NOT_YET_ROUTED",
    "representative_route": "",
    "routes": [],
-   "reason": "The read-only key has no role grant. The reimbursement list requires fin.payment.record."
+   "reason": "The read-only key has no role grant. The reimbursement, advance and payable lists require fin.payment.record."
   },
   {
    "permission": "fin.payment.record",
@@ -289,6 +289,13 @@
     "POST /v1/orgs/{org_id}/advances/{advance_id}/return",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/reverse",
     "POST /v1/orgs/{org_id}/advances/{advance_id}/settle",
+    "POST /v1/orgs/{org_id}/payables/create",
+    "POST /v1/orgs/{org_id}/payables/expenses/list",
+    "POST /v1/orgs/{org_id}/payables/list",
+    "POST /v1/orgs/{org_id}/payables/{payable_id}/cancel",
+    "POST /v1/orgs/{org_id}/payables/{payable_id}/pay",
+    "POST /v1/orgs/{org_id}/payables/{payable_id}/read",
+    "POST /v1/orgs/{org_id}/payables/{payable_id}/reverse",
     "POST /v1/orgs/{org_id}/reimbursements/list",
     "POST /v1/orgs/{org_id}/reimbursements/{expense_id}/pay",
     "POST /v1/orgs/{org_id}/reimbursements/{expense_id}/read",

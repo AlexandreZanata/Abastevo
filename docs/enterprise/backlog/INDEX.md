@@ -10,7 +10,7 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 | F0 | 6 |
 | F1 | 8 |
 | F2 | 3 |
-| F3 | 19 |
+| F3 | 18 |
 | F4 | 1 |
 | F5 | 0 |
 | F6 | 0 |
@@ -29,7 +29,7 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 | EP07 — Tracking, routes and navigation | [ep07-gps-navigation.md](ep07-gps-navigation.md) | 0 |
 | EP08 — Fuelings and consumption | [ep08-fuelings.md](ep08-fuelings.md) | 2 |
 | EP09 — Receipts, fiscal documents and attachments | [ep09-documents.md](ep09-documents.md) | 8 |
-| EP10 — Expenses, approvals, budgets and operational finance | [ep10-expenses-finance.md](ep10-expenses-finance.md) | 4 |
+| EP10 — Expenses, approvals, budgets and operational finance | [ep10-expenses-finance.md](ep10-expenses-finance.md) | 3 |
 | EP11 — Maintenance, checklists and complementary fleet controls | [ep11-maintenance.md](ep11-maintenance.md) | 0 |
 | EP12 — Internal fuel stock | [ep12-fuel-stock.md](ep12-fuel-stock.md) | 0 |
 | EP13 — Intelligence, findings and reports | [ep13-intelligence.md](ep13-intelligence.md) | 0 |

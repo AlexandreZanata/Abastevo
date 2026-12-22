@@ -26,22 +26,6 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 
-### EMP-FIN-007 — Panel: payables, reimbursements and payments
-- **Meta:** module FIN · phase F3 · cut - · priority P1 · type WEB · size M · state TODO
-- **Objective:** Present supplier payables beside the delivered reimbursements and their recorded payments in the company panel.
-- **Rules and use cases:** EDR-013, BR-TRUTH-001, BR-AUTH-013, BR-RPT-002, REQ-11.1
-- **Depends on:** EMP-FIN-002, EMP-FIN-004, EMP-PLAT-008
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: scoped lists and authorized settlement actions · out: real payment initiation and duplicating expense totals
-- **Areas:** existing: /empresas/ scaffold and financial record APIs · proposed: finance screens
-- **Steps:** Verify scope, clear pending and settled states, permission denial and exact amount display.
-- **Deliverable:** Accessible company settlement views.
-- **Acceptance:** The member can distinguish an obligation, recognized expense and recorded payment.
-- **Negative cases:** Foreign account data, apparent payment execution, rounded base amount or stale state shown as settled.
-- **Validation:** V-WEB, V-AUTHZ, V-ISO, V-MONEY, V-PRIV · migration: none in this task · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-BUDG-003 — Reservations: pre-authorisation, release and expiry
 - **Meta:** module BUDG · phase F3 · cut - · priority P1 · type API · size M · state TODO
 - **Objective:** Reserve capacity before authorization and release it exactly once.

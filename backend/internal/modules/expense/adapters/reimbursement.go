@@ -61,7 +61,7 @@ type reimbursementNotices interface {
 
 // ReimbursementStore reads what approved employee-paid expenses still owe and
 // appends the payments a person recorded, and keeps the advances that paid some
-// of them. It never moves money.
+// of them and what the company owes its suppliers. It never moves money.
 type ReimbursementStore struct {
 	Pool      *pgxpool.Pool
 	Authority ReimbursementAuthority

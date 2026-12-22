@@ -147,7 +147,7 @@ Every permission used by any module is listed here. A module that needs a new ke
 | `appr.policy.manage` | Maintain approval policies |
 | `budg.budget.read` / `budg.budget.manage` | Read / maintain budgets and holds |
 | `fin.payable.read` | Read payables and payments |
-| `fin.payment.record` | Record payments, reimbursements and advances |
+| `fin.payment.record` | Record payments, reimbursements, advances and supplier payables |
 | `fin.period.close` / `fin.period.reopen` | Lock / reopen a period. Until a period read key exists, `fin.period.close` also gates period list and read (EDR-149); period grants must cover the whole organization. |
 | `maint.request.create` | Ask for maintenance |
 | `maint.workorder.manage` / `maint.workorder.review` | Run / approve work orders |

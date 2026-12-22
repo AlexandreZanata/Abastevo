@@ -18154,6 +18154,428 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableList
+      summary: List what the company owes to suppliers
+      description: Requires organization-wide fin.payment.record. By default only the payables where something remains or too much was paid, by due day. Set history to true for every payable, newest first. The totals follow the supplier filter and never the page.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayableListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Payables with the open and the overdue totals and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayablePage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/expenses/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableExpenseList
+      summary: List the approved company-paid expenses without a payable
+      description: Requires organization-wide fin.payment.record. Newest day first. The supplier is the one that the fueling is linked to and is only a proposal. The payment method is what the driver declared.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayableExpenseListRequest'
+            example:
+              on_account: true
+              limit: 50
+      responses:
+        '200':
+          description: Expenses that can enter a payable and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableExpensePage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/create:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableCreate
+      summary: Record that approved expenses are owed to a supplier
+      description: Requires fresh proof. Moves no money and adds no cost. The amount is the sum of the expenses that the member saw. Another current sum or an expense of another payable returns 409 CONFLICT. An expense that is not approved, was paid by an employee or costs nothing returns 422.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayableRecord'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002301
+              supplier_id: 7b0e2a54-0000-4000-8000-000000002302
+              document_number: NF 4512
+              due_on: '2027-01-10'
+              expense_ids:
+              - 7b0e2a54-0000-4000-8000-000000002303
+              - 7b0e2a54-0000-4000-8000-000000002304
+              amount_centavos: '145240'
+      responses:
+        '200':
+          description: The new payable, whose identifier is the operation, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/{payable_id}/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableRead
+      summary: Read one payable with its expenses and its history
+      description: Requires organization-wide fin.payment.record. Each expense has the amount that it costs now.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: payable_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Exact balance, every expense and every entry in order.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/{payable_id}/pay:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayablePay
+      summary: Record a payment that was made to the supplier
+      description: Requires fresh proof. Records money that was already paid and moves none. The amount is at most what remains. The day goes from the oldest expense to today. A stale revision or a cancelled payable returns 409 CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: payable_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayablePayment'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002305
+              revision: 1
+              amount_centavos: '100000'
+              paid_on: '2027-01-09'
+              method: BANK_SLIP
+      responses:
+        '200':
+          description: The recorded payment or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/{payable_id}/reverse:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableReverse
+      summary: Reverse one recorded payment to the supplier
+      description: Requires fresh proof and a reason. A payment is reversed once and both entries stay in the history.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: payable_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayableReversal'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002306
+              revision: 2
+              entry_id: 7b0e2a54-0000-4000-8000-000000002305
+              reason: Typed twice
+      responses:
+        '200':
+          description: The reversal or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/payables/{payable_id}/cancel:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterprisePayableCancel
+      summary: Cancel a payable without a payment
+      description: Requires fresh proof and a reason. While a payment stands it returns 409 CONFLICT. The expenses can then enter another payable.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: payable_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterprisePayableCancellation'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002307
+              revision: 1
+              reason: Another workshop did the repair
+      responses:
+        '200':
+          description: The cancellation or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterprisePayableEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/reimbursements/list:
     post:
       tags:
@@ -60813,6 +61235,405 @@ components:
       required: [advance_id, entry_id, revision, replayed]
       properties:
         advance_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+        replayed:
+          type: boolean
+    EnterprisePayableItem:
+      type: object
+      additionalProperties: false
+      required: [payable_id, supplier_id, supplier_name, document_number, due_on, overdue, state, revision, expenses, owed_centavos, paid_centavos, remaining_centavos, supplier_open_centavos]
+      properties:
+        payable_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        supplier_name:
+          type: string
+          maxLength: 200
+        document_number:
+          type: string
+          maxLength: 60
+          description: Number of the invoice. Empty when none was given.
+        due_on:
+          type: string
+          pattern: '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$'
+          description: Due day. Empty when none was given.
+        overdue:
+          type: boolean
+          description: Something remains and the due day is before today in the zone of the company.
+        state:
+          type: string
+          enum: [OPEN, PARTIALLY_SETTLED, SETTLED, OVERPAID, CANCELLED]
+          description: Derived from the amounts. SETTLED has nothing left to pay, also when nothing is owed any more. OVERPAID has more paid than owed because an expense changed afterwards.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Number of recorded entries.
+        expenses:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100
+        owed_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Exact sum of what the expenses cost now. Zero when cancelled.
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Recorded payments minus their reversals.
+        remaining_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Owed minus paid, never below zero.
+        supplier_open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: What remains in every payable of this supplier.
+    EnterprisePayablePage:
+      type: object
+      additionalProperties: false
+      required: [items, open_records, open_centavos, overdue_records, overdue_centavos, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterprisePayableItem'
+        open_records:
+          type: integer
+          format: int64
+          minimum: 0
+        open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Exact total still to pay, not only this page.
+        overdue_records:
+          type: integer
+          format: int64
+          minimum: 0
+        overdue_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: The part of the open total whose due day passed.
+        next_cursor:
+          type: string
+          maxLength: 2048
+        data_mode:
+          type: string
+          enum: [SYNTHETIC, PILOT]
+    EnterprisePayableListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        cursor:
+          type: string
+          maxLength: 2048
+        history:
+          type: boolean
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+    EnterprisePayableExpenseListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        cursor:
+          type: string
+          maxLength: 2048
+        supplier_id:
+          allOf:
+          - $ref: '#/components/schemas/EnterpriseUUID'
+          description: Only the fuelings linked to this supplier.
+        on_account:
+          type: boolean
+          description: Only the fuelings declared as bought on the account of the supplier.
+    EnterprisePayableExpense:
+      type: object
+      additionalProperties: false
+      required: [expense_id, source, category, asset_id, reporting_day, amount_centavos]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        source:
+          type: string
+          enum: [DIRECT, FUELING]
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reporting_day:
+          type: string
+          format: date
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        payment_method:
+          type: string
+          enum: [CASH, PIX, DEBIT_CARD, CREDIT_CARD, FUEL_CARD, SUPPLIER_ACCOUNT, AGREEMENT_VOUCHER, INTERNAL_STOCK, OTHER]
+          description: Declared with the fueling. Absent in a direct expense.
+        supplier_id:
+          allOf:
+          - $ref: '#/components/schemas/EnterpriseUUID'
+          description: Supplier in use that the fueling is linked to. Only a proposal.
+        supplier_name:
+          type: string
+          maxLength: 200
+    EnterprisePayableExpensePage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterprisePayableExpense'
+        next_cursor:
+          type: string
+          maxLength: 2048
+        data_mode:
+          type: string
+          enum: [SYNTHETIC, PILOT]
+    EnterprisePayableLine:
+      type: object
+      additionalProperties: false
+      required: [expense_id, source, category, asset_id, reporting_day, amount_centavos]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        source:
+          type: string
+          enum: [DIRECT, FUELING]
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+        asset_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reporting_day:
+          type: string
+          format: date
+        amount_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+          description: What the expense costs now. Zero when it is no longer approved.
+        payment_method:
+          type: string
+          enum: [CASH, PIX, DEBIT_CARD, CREDIT_CARD, FUEL_CARD, SUPPLIER_ACCOUNT, AGREEMENT_VOUCHER, INTERNAL_STOCK, OTHER]
+          description: Declared with the fueling. Absent in a direct expense.
+        linked_supplier_name:
+          type: string
+          maxLength: 200
+          description: Supplier that the fueling is linked to, only while it is not the one of the payable.
+    EnterprisePayableEntry:
+      type: object
+      additionalProperties: false
+      required: [entry_id, kind, note, recorded_at]
+      properties:
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        kind:
+          type: string
+          enum: [RECORDED, PAYMENT, REVERSAL, CANCELLATION]
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+          description: Only in a payment and its reversal.
+        paid_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, BANK_SLIP, CARD, CASH, OTHER]
+        note:
+          type: string
+          maxLength: 280
+        reversed_entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        recorded_at:
+          type: string
+          format: date-time
+    EnterprisePayableView:
+      type: object
+      additionalProperties: false
+      required: [payable_id, supplier_id, supplier_name, document_number, due_on, overdue, state, revision, expenses, owed_centavos, paid_centavos, remaining_centavos, supplier_open_centavos, lines, entries]
+      properties:
+        payable_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        supplier_name:
+          type: string
+          maxLength: 200
+        document_number:
+          type: string
+          maxLength: 60
+          description: Number of the invoice. Empty when none was given.
+        due_on:
+          type: string
+          pattern: '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$'
+          description: Due day. Empty when none was given.
+        overdue:
+          type: boolean
+          description: Something remains and the due day is before today in the zone of the company.
+        state:
+          type: string
+          enum: [OPEN, PARTIALLY_SETTLED, SETTLED, OVERPAID, CANCELLED]
+          description: Derived from the amounts. SETTLED has nothing left to pay, also when nothing is owed any more. OVERPAID has more paid than owed because an expense changed afterwards.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Number of recorded entries.
+        expenses:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100
+        owed_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Exact sum of what the expenses cost now. Zero when cancelled.
+        paid_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Recorded payments minus their reversals.
+        remaining_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Owed minus paid, never below zero.
+        supplier_open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: What remains in every payable of this supplier.
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterprisePayableLine'
+        entries:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/EnterprisePayableEntry'
+    EnterprisePayableRecord:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, supplier_id, expense_ids, amount_centavos]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        document_number:
+          type: string
+          maxLength: 60
+        due_on:
+          type: string
+          format: date
+        expense_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/EnterpriseUUID'
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+          description: Sum of the expenses that the member saw.
+    EnterprisePayablePayment:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, amount_centavos, paid_on, method]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the payable that the member saw.
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        paid_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, BANK_SLIP, CARD, CASH, OTHER]
+        note:
+          type: string
+          maxLength: 280
+    EnterprisePayableReversal:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, entry_id, reason]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the payable that the member saw.
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+    EnterprisePayableCancellation:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, reason]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the payable that the member saw.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+    EnterprisePayableEntryResult:
+      type: object
+      additionalProperties: false
+      required: [payable_id, entry_id, revision, replayed]
+      properties:
+        payable_id:
           $ref: '#/components/schemas/EnterpriseUUID'
         entry_id:
           $ref: '#/components/schemas/EnterpriseUUID'
