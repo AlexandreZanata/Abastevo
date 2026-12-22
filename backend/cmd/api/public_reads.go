@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 )
 
@@ -13,15 +14,29 @@ import (
 // or a new price reaches readers almost as fast as without the cache.
 const publicCacheTTL = 15 * time.Second
 
+// youngAnswer is the age that a reader who asks for a new representation still
+// takes. Installed apps ask for one every time they open these screens.
+const youngAnswer = 5 * time.Second
+
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
 // A nearby request holds the reader's position, so not even its URL may be
-// kept in memory.
-func sharedPublicRead(path string) bool {
-	if path == "/v1/stations/nearby" {
-		return false
+// kept in memory. Young answers are for screens whose data comes from imports
+// or from a station owner; a price or a charging report that a person has just
+// sent stays out.
+func sharedPublicRead(path string) publiccache.Rule {
+	switch {
+	case path == "/v1/stations/nearby":
+		return publiccache.Rule{}
+	case strings.HasPrefix(path, "/v1/quality/"):
+		return publiccache.Rule{Shared: true, Young: youngAnswer}
+	case strings.HasPrefix(path, "/v1/stations/"):
+		_, part, _ := strings.Cut(strings.TrimPrefix(path, "/v1/stations/"), "/")
+		if part == "" || part == "profile" {
+			return publiccache.Rule{Shared: true, Young: youngAnswer}
+		}
+		return publiccache.Rule{Shared: true}
 	}
-	return path == "/v1/stations" || strings.HasPrefix(path, "/v1/stations/") ||
-		strings.HasPrefix(path, "/v1/quality/") || strings.HasPrefix(path, "/v1/charging/")
+	return publiccache.Rule{Shared: path == "/v1/stations" || strings.HasPrefix(path, "/v1/charging/")}
 }
 
 // costlyPublicRead selects anonymous reads that scan, sort or measure many

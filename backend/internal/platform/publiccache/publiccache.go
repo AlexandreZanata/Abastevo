@@ -34,6 +34,17 @@ const (
 	maxKeyBytes   = 1 << 10
 )
 
+// Rule says how the answers of one path may be shared. The zero Rule shares
+// nothing.
+type Rule struct {
+	// Shared keeps answers that the origin marks public.
+	Shared bool
+	// Young lets a reader who asks for a new representation, as installed apps
+	// always do, take an answer of at most this age, or the running read. Such
+	// a reader never gets an answer from before this process's last write.
+	Young time.Duration
+}
+
 // Cache retains public responses within a byte budget.
 type Cache struct {
 	mu       sync.Mutex
@@ -43,8 +54,10 @@ type Cache struct {
 	bytes    int
 	maxBytes int
 	maxTTL   time.Duration
-	allow    func(path string) bool
+	rule     func(path string) Rule
 	now      func() time.Time
+	// writes counts the changes this process has accepted.
+	writes uint64
 }
 
 type entry struct {
@@ -54,6 +67,7 @@ type entry struct {
 	body    []byte
 	stored  time.Time
 	expires time.Time
+	writes  uint64
 }
 
 func (e *entry) size() int { return len(e.body) + len(e.key) + entryOverhead }
@@ -65,6 +79,7 @@ type flight struct {
 	cancel  context.CancelFunc
 	done    chan struct{}
 	readers int
+	writes  uint64
 	// One of these is set before done closes; none after a panic.
 	entry   *entry
 	failure *failure
@@ -79,34 +94,46 @@ type failure struct {
 }
 
 // New bounds the cache. maxBytes <= 0 disables it. maxTTL caps the origin's
-// max-age and allow selects the paths that may be shared.
-func New(maxBytes int, maxTTL time.Duration, allow func(path string) bool, now func() time.Time) *Cache {
+// max-age and rule selects the paths that may be shared.
+func New(maxBytes int, maxTTL time.Duration, rule func(path string) Rule, now func() time.Time) *Cache {
 	if now == nil {
 		now = time.Now
 	}
 	return &Cache{
 		entries: map[string]*list.Element{}, order: list.New(), inflight: map[string]*flight{},
-		maxBytes: maxBytes, maxTTL: maxTTL, allow: allow, now: now,
+		maxBytes: maxBytes, maxTTL: maxTTL, rule: rule, now: now,
 	}
 }
 
 // Middleware answers fresh shared reads from memory.
 func (c *Cache) Middleware(next http.Handler) http.Handler {
-	if c == nil || c.maxBytes <= 0 || c.maxTTL <= 0 || c.allow == nil {
+	if c == nil || c.maxBytes <= 0 || c.maxTTL <= 0 || c.rule == nil {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		key := r.URL.RequestURI()
-		if r.Method != http.MethodGet || len(key) > maxKeyBytes || !c.allow(r.URL.Path) || !neutral(r.Header) {
+		switch r.Method {
+		case http.MethodGet:
+		case http.MethodHead, http.MethodOptions:
+			next.ServeHTTP(w, r)
+			return
+		default:
+			c.write(w, r, next)
+			return
+		}
+		key, rule := r.URL.RequestURI(), c.rule(r.URL.Path)
+		if len(key) > maxKeyBytes || !rule.Shared || !neutral(r.Header) {
 			next.ServeHTTP(w, r)
 			return
 		}
+		young := time.Duration(0)
 		if refresh(r.Header) {
-			c.fill(w, r, next, key, nil)
-			return
+			if young = rule.Young; young <= 0 {
+				c.fill(w, r, next, key, nil)
+				return
+			}
 		}
 		for {
-			hit, shared, lead := c.lookup(r, key)
+			hit, shared, lead := c.lookup(r, key, young)
 			if hit != nil {
 				c.replay(w, r, hit)
 				return
@@ -140,17 +167,20 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-func (c *Cache) lookup(r *http.Request, key string) (hit *entry, shared *flight, lead bool) {
+// lookup finds a kept or running answer, or makes the caller lead a new read.
+// young > 0 is a reader who wants nothing older than that or than the last
+// write.
+func (c *Cache) lookup(r *http.Request, key string, young time.Duration) (hit *entry, shared *flight, lead bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if hit := c.fresh(key); hit != nil {
+	if hit := c.fresh(key); hit != nil && (young <= 0 || hit.writes == c.writes && c.now().Sub(hit.stored) <= young) {
 		return hit, nil, false
 	}
-	if running, ok := c.inflight[key]; ok && running.ctx.Err() == nil {
+	if running, ok := c.inflight[key]; ok && running.ctx.Err() == nil && (young <= 0 || running.writes == c.writes) {
 		running.readers++
 		return nil, running, false
 	}
-	shared = &flight{done: make(chan struct{}), readers: 1}
+	shared = &flight{done: make(chan struct{}), readers: 1, writes: c.writes}
 	ctx := context.WithoutCancel(r.Context())
 	if deadline, ok := r.Context().Deadline(); ok {
 		shared.ctx, shared.cancel = context.WithDeadline(ctx, deadline)
@@ -204,6 +234,9 @@ func (c *Cache) put(e *entry) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if old, ok := c.entries[e.key]; ok {
+		if old.Value.(*entry).stored.After(e.stored) {
+			return
+		}
 		c.remove(old)
 	}
 	if e.size() > c.maxBytes {
@@ -230,7 +263,9 @@ func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, 
 	if shared == nil {
 		shared = &flight{}
 	}
-	started := c.now()
+	c.mu.Lock()
+	started, writes := c.now(), c.writes
+	c.mu.Unlock()
 	full := r.Clone(r.Context())
 	full.Header.Del("If-None-Match")
 	rec := &recorder{ResponseWriter: w, header: http.Header{}}
@@ -255,7 +290,7 @@ func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		}
 		shared.entry = &entry{
 			key: key, pattern: pattern, header: rec.header.Clone(), body: bytes.Clone(rec.body.Bytes()),
-			stored: started, expires: started.Add(ttl),
+			stored: started, expires: started.Add(ttl), writes: writes,
 		}
 		c.put(shared.entry)
 	} else if shared.failure = failed(rec); shared.failure == nil {
@@ -269,6 +304,54 @@ func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, 
 	w.WriteHeader(rec.status)
 	_, _ = w.Write(rec.body.Bytes())
 }
+
+// write runs a request that may change what readers see. The change counts
+// before the first byte of its answer leaves, so the writer's next read
+// cannot be older.
+func (c *Cache) write(w http.ResponseWriter, r *http.Request, next http.Handler) {
+	writer := &changeRecorder{ResponseWriter: w, changed: c.changed}
+	defer func() {
+		if !writer.refused {
+			c.changed()
+		}
+	}()
+	next.ServeHTTP(writer, r)
+}
+
+func (c *Cache) changed() {
+	c.mu.Lock()
+	c.writes++
+	c.mu.Unlock()
+}
+
+// changeRecorder reports the answer of a write unless the request was refused
+// (4xx). A 5xx may follow a committed change, so it counts.
+type changeRecorder struct {
+	http.ResponseWriter
+	changed func()
+	started bool
+	refused bool
+}
+
+func (w *changeRecorder) WriteHeader(status int) {
+	if !w.started && status >= http.StatusOK {
+		w.started = true
+		if w.refused = status >= http.StatusBadRequest && status < http.StatusInternalServerError; !w.refused {
+			w.changed()
+		}
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *changeRecorder) Write(p []byte) (int, error) {
+	if !w.started {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+// Unwrap keeps http.ResponseController working behind the recorder.
+func (w *changeRecorder) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // failed reads the error of an answer that every waiting reader would get too.
 // Refusals of one client (4xx) are not among them.

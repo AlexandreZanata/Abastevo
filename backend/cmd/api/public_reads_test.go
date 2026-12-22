@@ -13,8 +13,19 @@ func TestSharedReadsNeverIncludePositionsOrStreams(t *testing.T) {
 		"/v1/quality/enforcement/stations": true, "/v1/stations/nearby": false, "/v1/forum/posts/x/stream": false,
 		"/v1/organizations/x": false, "/v1/community/feed": false, "/v1/data/stations": false, "/health/ready": false,
 	} {
-		if sharedPublicRead(path) != want {
+		if sharedPublicRead(path).Shared != want {
 			t.Errorf("%s shared=%v", path, !want)
+		}
+	}
+	station := "/v1/stations/4a20a34c-f487-4d26-be84-73e8145175e5"
+	for path, want := range map[string]bool{
+		station: true, station + "/profile": true, "/v1/quality/summary": true, "/v1/quality/actions/x": true,
+		"/v1/stations": false, "/v1/stations/nearby": false, station + "/prices": false, station + "/official-prices": false,
+		station + "/announced-prices": false, station + "/promotions": false, "/v1/stations/by-cnpj/1": false,
+		"/v1/charging/observations/history": false, "/v1/charging/places/x": false,
+	} {
+		if got := sharedPublicRead(path).Young > 0; got != want {
+			t.Errorf("%s answers a refreshing reader from memory: %v", path, got)
 		}
 	}
 }

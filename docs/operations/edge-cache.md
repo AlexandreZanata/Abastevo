@@ -57,8 +57,14 @@ stations and city lists stay cheap even when the edge does not cache.
 - Only `/v1/stations*` (never `nearby`), `/v1/quality/*` and `/v1/charging/*`
   responses marked `public` with a positive `max-age` are kept.
 - A request with any header outside a neutral allowlist (signature, session,
-  `Origin`, `Range`, unknown names) or with `no-cache`/`max-age=0` always
-  reaches storage.
+  `Origin`, `Range`, unknown names) always reaches storage.
+- A reader who asks for a new representation (`no-cache`, `no-store`,
+  `max-age=0`) reaches storage too, except on `/v1/stations/{id}`,
+  `/v1/stations/{id}/profile` and `/v1/quality/*`. Installed apps send that
+  header each time they open these screens, so there it joins the running read
+  or takes an answer of at most 5 s. Any write that this process accepts ends
+  those answers at once. Prices, promotions and charging reports stay out: a
+  person who has just sent one must see it.
 - Identical concurrent misses run once. The reader who runs it may leave while
   others wait; the query ends early only when nobody wants the answer. A
   failure (`5xx`) goes to all who waited for it, so it is not repeated once per

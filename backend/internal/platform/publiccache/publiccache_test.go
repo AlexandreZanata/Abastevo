@@ -27,13 +27,19 @@ type fixture struct {
 	header  map[string]string
 	body    func(call int64) string
 	hold    chan struct{}
+	rule    Rule
 }
 
 func newFixture(t *testing.T, maxBytes int) *fixture {
 	t.Helper()
-	f := &fixture{now: time.Unix(1_800_000_000, 0), control: "public, max-age=60", status: http.StatusOK,
+	f := &fixture{rule: Rule{Shared: true}, now: time.Unix(1_800_000_000, 0), control: "public, max-age=60", status: http.StatusOK,
 		body: func(call int64) string { return fmt.Sprintf(`{"call":%d}`, call) }}
-	f.cache = New(maxBytes, 15*time.Second, func(p string) bool { return strings.HasPrefix(p, "/v1/stations") }, func() time.Time { return f.now })
+	f.cache = New(maxBytes, 15*time.Second, func(p string) Rule {
+		if strings.HasPrefix(p, "/v1/stations") {
+			return f.rule
+		}
+		return Rule{}
+	}, func() time.Time { return f.now })
 	f.router = chi.NewRouter()
 	f.router.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -53,6 +59,7 @@ func newFixture(t *testing.T, maxBytes int) *fixture {
 	}
 	f.router.Get("/v1/stations/{id}", handler)
 	f.router.Get("/v1/private", handler)
+	f.router.Post("/v1/changes", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(f.status) })
 	return f
 }
 
@@ -114,6 +121,92 @@ func TestIdentifiedOrRefreshingReadersReachTheOrigin(t *testing.T) {
 		if w := f.get("/v1/stations/a", header); f.calls.Load() != 2 || w.Header().Get("Age") != "" {
 			t.Fatalf("%v was answered from the shared cache", header)
 		}
+	}
+}
+
+// Installed apps send no-cache on every read of a screen; on routes with a
+// Young rule they share an answer of a few seconds.
+func TestARefreshingReaderTakesAYoungAnswer(t *testing.T) {
+	for _, header := range []map[string]string{{"Cache-Control": "no-cache"}, {"Cache-Control": "no-store"}, {"Cache-Control": "max-age=0"}, {"Pragma": "no-cache"}} {
+		f := newFixture(t, 1<<20)
+		f.rule.Young = 5 * time.Second
+		for range 100 {
+			f.get("/v1/stations/a", header)
+		}
+		if f.calls.Load() != 1 {
+			t.Fatalf("%v: 100 reads of one screen cost %d origin calls", header, f.calls.Load())
+		}
+		f.now = f.now.Add(5 * time.Second)
+		if w := f.get("/v1/stations/a", header); f.calls.Load() != 1 || w.Header().Get("Age") != "5" || w.Header().Get("Cache-Control") != "public, max-age=60" {
+			t.Fatalf("calls=%d %v", f.calls.Load(), w.Header())
+		}
+		f.now = f.now.Add(time.Second)
+		if f.get("/v1/stations/a", header); f.calls.Load() != 2 {
+			t.Fatal("a refreshing reader got an answer older than the rule")
+		}
+		if f.get("/v1/stations/a", map[string]string{"Cookie": "a=b", "Cache-Control": "no-cache"}); f.calls.Load() != 3 {
+			t.Fatal("an identified reader was answered from memory")
+		}
+	}
+}
+
+func TestARefreshingReaderNeverMissesAWrite(t *testing.T) {
+	app := map[string]string{"Cache-Control": "no-cache"}
+	for status, dropped := range map[int]bool{200: true, 201: true, 204: true, 303: true, 500: true, 400: false, 401: false, 429: false} {
+		f := newFixture(t, 1<<20)
+		f.rule.Young = 5 * time.Second
+		f.get("/v1/stations/a", app)
+		f.status = status
+		f.router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/v1/changes", nil))
+		f.status = http.StatusOK
+		f.get("/v1/stations/a", app)
+		if got := f.calls.Load() == 2; got != dropped {
+			t.Fatalf("a write that answered %d dropped the young answers: %v", status, got)
+		}
+	}
+}
+
+func TestAReadFromBeforeAWriteIsNotJoined(t *testing.T) {
+	c := New(1<<20, time.Minute, func(string) Rule { return Rule{Shared: true, Young: 5 * time.Second} }, nil)
+	var calls atomic.Int64
+	hold := make(chan struct{})
+	handler := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
+			return
+		}
+		call := calls.Add(1)
+		<-hold
+		httpapi.WriteJSON(w, r, http.StatusOK, "public, max-age=60", []byte(fmt.Sprint(call)))
+	}))
+	read := func(into chan string) {
+		r := httptest.NewRequest(http.MethodGet, "/v1/a", nil)
+		r.Header.Set("Cache-Control", "no-cache")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		into <- w.Body.String()
+	}
+	started := func(want int64) {
+		t.Helper()
+		for deadline := time.Now().Add(3 * time.Second); calls.Load() != want; time.Sleep(time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("origin calls: %d, want %d", calls.Load(), want)
+			}
+		}
+	}
+	before, after := make(chan string, 1), make(chan string, 1)
+	go read(before)
+	started(1)
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/v1/changes", nil))
+	go read(after)
+	started(2)
+	close(hold)
+	if a, b := <-before, <-after; a != "1" || b != "2" {
+		t.Fatalf("reads around a write got %q and %q", a, b)
+	}
+	again := make(chan string, 1)
+	if read(again); <-again != "2" || calls.Load() != 2 {
+		t.Fatal("the older read replaced the newer answer")
 	}
 }
 
@@ -193,7 +286,7 @@ func TestConcurrentMissesRunOnce(t *testing.T) {
 }
 
 func TestAFailedLeaderDoesNotStrandFollowers(t *testing.T) {
-	c := New(1<<20, time.Minute, func(string) bool { return true }, nil)
+	c := New(1<<20, time.Minute, func(string) Rule { return Rule{Shared: true} }, nil)
 	var calls atomic.Int64
 	entered, crash := make(chan struct{}), make(chan struct{})
 	handler := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -229,7 +322,7 @@ func TestAFailedLeaderDoesNotStrandFollowers(t *testing.T) {
 // TestALeavingLeaderKeepsTheSharedFill cancels the reader who runs the shared
 // miss while many others wait for it.
 func TestALeavingLeaderKeepsTheSharedFill(t *testing.T) {
-	c := New(1<<20, time.Minute, func(string) bool { return true }, nil)
+	c := New(1<<20, time.Minute, func(string) Rule { return Rule{Shared: true} }, nil)
 	var calls atomic.Int64
 	entered, answer := make(chan struct{}, 64), make(chan struct{})
 	handler := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -269,7 +362,7 @@ func TestALeavingLeaderKeepsTheSharedFill(t *testing.T) {
 }
 
 func TestAFillNobodyWaitsForEndsWithItsReader(t *testing.T) {
-	c := New(1<<20, time.Minute, func(string) bool { return true }, nil)
+	c := New(1<<20, time.Minute, func(string) Rule { return Rule{Shared: true} }, nil)
 	entered, ended := make(chan struct{}, 2), make(chan struct{}, 2)
 	var calls atomic.Int64
 	handler := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -304,7 +397,7 @@ func TestAFillNobodyWaitsForEndsWithItsReader(t *testing.T) {
 }
 
 func TestFollowersShareAFailureInsteadOfRepeatingIt(t *testing.T) {
-	c := New(1<<20, time.Minute, func(string) bool { return true }, nil)
+	c := New(1<<20, time.Minute, func(string) Rule { return Rule{Shared: true} }, nil)
 	var calls atomic.Int64
 	entered, fail := make(chan struct{}, 64), make(chan struct{})
 	handler := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -342,7 +435,7 @@ func TestFollowersShareAFailureInsteadOfRepeatingIt(t *testing.T) {
 }
 
 func TestASilentTimeoutIsNotAnEmptySuccess(t *testing.T) {
-	c := New(1<<20, time.Minute, func(string) bool { return true }, nil)
+	c := New(1<<20, time.Minute, func(string) Rule { return Rule{Shared: true} }, nil)
 	handler := c.Middleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
