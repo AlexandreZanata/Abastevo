@@ -537,6 +537,17 @@ fun AnpNavGraph(
                 onOpenWork = { vehicleId -> navController.navigate(Routes.driverWork(vehicleId)) },
                 onOpenPremium = { navController.navigate(Routes.PREMIUM) { launchSingleTop = true } },
                 onSignIn = { navController.navigate(Routes.AUTH) },
+                onOpenTripCalculator = { navController.navigate(Routes.tripCalculator(fromRoute = false)) },
+            )
+        }
+        composable(
+            route = Routes.TRIP_CALCULATOR,
+            arguments = listOf(navArgument("fromRoute") { type = NavType.BoolType; defaultValue = false }),
+        ) {
+            com.anpfuel.app.ui.roadcost.TripCalculatorScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenPremium = { navController.navigate(Routes.PREMIUM) { launchSingleTop = true } },
+                onSignIn = { navController.navigate(Routes.AUTH) },
             )
         }
         composable(
@@ -852,5 +863,11 @@ private fun MapDestination(
             sheet = sheet,
             planner = hiltViewModel(),
             saved = hiltViewModel(),
+            routeTolls = hiltViewModel(),
+            onOpenTripCalculator = { navController.navigate(Routes.tripCalculator(fromRoute = true)) },
+            onAddTollExpense = { vehicleId, centavos ->
+                navController.navigate(Routes.vehicleTollExpense(vehicleId, centavos))
+            },
+            onAddVehicle = { navController.navigate(Routes.VEHICLES) },
         )
 }

@@ -10,6 +10,10 @@ Date: 2026-10-26. B-BR-DRV-01/20. Freeze before behavior.
 - The hub exposes only existing real destinations: vehicle form/list, ledger
   entries and monthly indicators/export. No driver function is fabricated.
 
+- "Calculadora de viagem" is always listed, also without a vehicle. The
+  screen itself explains the Premium access
+  ([trip calculator](../../android/premium-area.md#trip-calculator)).
+
 ## Access states and retained data
 
 - The hub derives state from the signed session and server-derived Premium
