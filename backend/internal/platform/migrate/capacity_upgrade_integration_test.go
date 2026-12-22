@@ -83,8 +83,10 @@ func TestCapacityUpgradeKeepsStationsAndJobs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	upgrade := 0
 	for _, name := range files {
-		if name >= "000328" && name < "000333" {
+		if name >= "000328" {
+			upgrade++
 			continue
 		}
 		data, err := fs.ReadFile(dbmigrations.Files, name)
@@ -125,7 +127,7 @@ func TestCapacityUpgradeKeepsStationsAndJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	applied, err := Apply(ctx, dsn, dbmigrations.Files)
-	if err != nil || len(applied) != 5 || applied[0] != "000328" || applied[4] != "000332" {
+	if err != nil || len(applied) != upgrade || applied[0] != "000328" {
 		t.Fatalf("upgrade %v %v", applied, err)
 	}
 	var index string

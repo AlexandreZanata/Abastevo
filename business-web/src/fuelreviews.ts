@@ -38,6 +38,21 @@ function row(raw: unknown) {
   return { id: v.fueling_id, asset: v.asset_id, day: v.reporting_day, product: v.product, unit: v.unit, quantity: v.quantity, paid: v.paid_centavos,
     review: v.state, revision: v.sequence };
 }
+// Servers before this field return no list; the suspicion still blocks approval.
+function similar(raw: unknown, id: string, unit: string) {
+  if (raw === undefined) return [];
+  check(Array.isArray(raw) && raw.length <= 20);
+  const pairs = raw.map(value => {
+    const p = record(value);
+    check(isUuid(p.fueling_id) && p.fueling_id !== id && positive(p.revision) && instant(p.occurred_at) && known(STATES, p.state) && p.state !== 'DRAFT' &&
+      amount(p.quantity, 1_000_000_000) && p.quantity !== '0' && amount(p.paid_centavos, 1_000_000_000_000) &&
+      typeof p.decided === 'boolean' && (p.decided ? validReason(p.reason) : p.reason === ''));
+    return { id: p.fueling_id, version: p.revision, at: p.occurred_at, quantity: p.quantity, unit, paid: p.paid_centavos, review: p.state,
+      decided: p.decided, reason: p.reason };
+  });
+  check(new Set(pairs.map(p => p.id)).size === pairs.length);
+  return pairs;
+}
 export function parseFuel(raw: unknown, id: string) {
   const v = record(raw), item = row(v);
   check(item.id === id && typeof v.suspected_duplicate === 'boolean' && Array.isArray(v.history) && v.history.length === item.revision &&
@@ -89,7 +104,9 @@ export function parseFuel(raw: unknown, id: string) {
   check((v.payer === undefined) === (v.payment_method === undefined) && (v.payer === undefined || known(PAYER, v.payer)) &&
     (v.payment_method === undefined || known(PAYMENT, v.payment_method)));
   const payment = known(PAYER, v.payer) && known(PAYMENT, v.payment_method) ? { payer: v.payer, method: v.payment_method } : null;
-  return { ...item, ...latest, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
+  const duplicates = similar(v.duplicates, id, item.unit);
+  check(v.suspected_duplicate || duplicates.every(p => p.decided));
+  return { ...item, ...latest, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
 }
 export type Fuel = ReturnType<typeof parseFuel>;
 type Item = ReturnType<typeof row>;
@@ -114,7 +131,7 @@ export class FuelReviews extends ReceiptQueue<Item, Fuel> {
       fields.fuel_entered_tank = tank;
     }
     if (decision === 'APPROVE') {
-      if (detail.duplicate) { this.show({ message: 'Verifique a possível duplicidade antes de aprovar.' }); return; }
+      if (detail.duplicate) { this.show({ message: 'Decida sobre os abastecimentos parecidos antes de aprovar.' }); return; }
       if (detail.warnings.some(code => !validReason(notes[code]))) {
         this.show({ message: 'Justifique cada alerta em uma linha de até 280 caracteres.' }); return;
       }
@@ -122,5 +139,13 @@ export class FuelReviews extends ReceiptQueue<Item, Fuel> {
     }
     await this.send('review/decide', fields, ack => ack.sequence === detail.revision + 1 && ack.state === RESULT[decision],
       decision === 'OPEN' ? 'Análise iniciada. Confira os dados antes de decidir.' : 'Decisão registrada no servidor.');
+  }
+  // B-BR-EMP-651. Keeps both records; each one is still reviewed on its own.
+  async keepBoth(other: string, reason: string): Promise<void> {
+    const { detail } = this.state, pair = detail?.duplicates.find(p => p.id === other && !p.decided);
+    if (this.locked || !detail || !pair) return;
+    if (!validReason(reason)) { this.show({ message: 'Informe o motivo em uma linha de até 280 caracteres.' }); return; }
+    await this.send('review/keep-both', { other_fueling_id: other, other_revision: pair.version, reason },
+      ack => ack.sequence === detail.revision && ack.state === detail.review, 'Os dois abastecimentos foram mantidos como válidos.');
   }
 }

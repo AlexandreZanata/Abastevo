@@ -58,22 +58,6 @@ The C1 fueling path uses the approved synthetic receipt scope. Consumption, refe
 - **Risks and assumptions:** The owning specification supplies business rules. Keep scope, synthetic C1 evidence and the applicable phase gates explicit.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 
-### EMP-FUEL-006 — Suspected duplicate versus technical retry
-- **Meta:** module FUEL · phase F3 · cut - · priority P1 · type DOM · size S · state TODO
-- **Objective:** Distinguish a technical resend from two recorded fuelings that look alike.
-- **Rules and use cases:** BR-FUEL-018, BR-FUEL-019, BR-FUEL-020, BR-OFFL-004, UC-FUEL-07
-- **Depends on:** EMP-FUEL-002
-- **Read first:** [fueling specification](../modules/fuelings.md) §§4–12, [validation scenarios](../testing.md) and F0 decisions
-- **Scope:** in: deterministic suspicion and review prerequisites · out: automatic merge, rejection or financial finding
-- **Areas:** existing: scoped intake receipts and accepted fueling facts · proposed: duplicate signal rules
-- **Steps:** Pin same-operation replay, time-window boundaries, independent records and review outcomes with synthetic vectors.
-- **Deliverable:** A pure duplicate-suspicion decision and regression vectors.
-- **Acceptance:** An identical resend creates no suspicion. Matching independent records stay visible and require a decision before approval when flagged.
-- **Negative cases:** Resend creates another fact, different organization compared, one record silently merged, or suspicion treated as proof of duplicate payment.
-- **Validation:** V-DOM, V-IDEM, V-MONEY · migration: none in this task · rollback: close the new admission or projection path and preserve approved records, revisions and private data
-- **Risks and assumptions:** The owning specification supplies business rules. Keep scope, synthetic C1 evidence and the applicable phase gates explicit.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-FUEL-007 — Consumption engine: full-to-full intervals with partial fuelings
 - **Meta:** module FUEL · phase F3 · cut - · priority P1 · type DOM · size L · state TODO
 - **Objective:** Compute supported full-to-full intervals from approved fuel and meter evidence.

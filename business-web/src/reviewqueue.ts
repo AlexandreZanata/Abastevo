@@ -152,7 +152,7 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
       if (!signal.aborted) this.show({ phase: 'ready', items, detail, vehicle, driver, message });
     });
   }
-  protected async send(tail: 'review/decide' | 'amendments/propose' | 'mine/resubmit', fields: Json, validAck: (raw: Json) => boolean, success: string): Promise<void> {
+  protected async send(tail: 'review/decide' | 'review/keep-both' | 'amendments/propose' | 'mine/resubmit', fields: Json, validAck: (raw: Json) => boolean, success: string): Promise<void> {
     const { detail } = this.state;
     if (this.locked || !detail) return;
     const body = Object.freeze({ schema_version: 1, operation_id: crypto.randomUUID(), revision: detail.revision, ...fields });

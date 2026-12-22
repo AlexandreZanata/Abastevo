@@ -170,7 +170,12 @@ The context hint controls visibility only.
   quantity in thousandths, paid centavos, recorded warnings, suspected
   duplicate flag, decision history, and linked document IDs and storage
   states. Opening receipt content still requires a separate audited request
-  under `doc.document.view_content`. A document link grants no access.
+  under `doc.document.view_content`. A document link grants no access. It also
+  lists the similar fuelings and whether each pair was decided (B-BR-EMP-651).
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/keep-both` requires
+  fresh proof and records that this fueling and one similar fueling are both
+  real. The command carries the current review sequence, the other fueling, the
+  revision of it that the reviewer saw and a reason. It changes neither record.
 - `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide` requires
   fresh proof. An independent reviewer opens a submitted record and uses
   the current review sequence as the command revision. Approval requires

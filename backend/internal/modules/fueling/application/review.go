@@ -94,8 +94,35 @@ type ReviewView struct {
 	ReviewItem
 	History            []ReviewEntry      `json:"history"`
 	Attachments        []ReviewAttachment `json:"attachments"`
+	Duplicates         []ReviewDuplicate  `json:"duplicates"`
 	Warnings           []string           `json:"warnings"`
 	SuspectedDuplicate bool               `json:"suspected_duplicate"`
+}
+
+// DuplicateLimit bounds the similar fuelings one record shows. A suspicion
+// beyond it stays pending and appears once the earlier ones are decided.
+const DuplicateLimit = 20
+
+// ReviewDuplicate is another fueling of the same asset that looks alike.
+// Reason is empty while nobody decided that both are valid.
+type ReviewDuplicate struct {
+	FuelingID    string       `json:"fueling_id"`
+	Revision     int64        `json:"revision"`
+	State        review.State `json:"state"`
+	OccurredAt   string       `json:"occurred_at"`
+	Quantity     int64        `json:"quantity,string"`
+	PaidCentavos int64        `json:"paid_centavos,string"`
+	Decided      bool         `json:"decided"`
+	Reason       string       `json:"reason"`
+}
+
+// DuplicateInput keeps both fuelings (BR-FUEL-020). It holds for the two
+// revisions the reviewer compared.
+type DuplicateInput struct {
+	ExpectedSequence int64  `json:"sequence"`
+	OtherID          string `json:"other_fueling_id"`
+	OtherRevision    int64  `json:"other_revision"`
+	Reason           string `json:"reason"`
 }
 
 type OwnFuelingValues struct {
@@ -122,6 +149,32 @@ type ReviewService interface {
 	ListReviews(context.Context, kernel.OrgScope, organization.CompanyActor, string, ReviewFilter) (ReviewPage, error)
 	ReadReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, string) (ReviewView, error)
 	WriteReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, string, ReviewInput) (ReviewStatus, bool, error)
+	KeepBoth(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, string, DuplicateInput) (ReviewStatus, bool, error)
+}
+
+// CheckKeepBoth accepts one undecided suspicion of the record the reviewer
+// read. It approves neither fueling.
+func CheckKeepBoth(view ReviewView, opened, other review.Facts, input DuplicateInput) error {
+	if input.ExpectedSequence < 1 || input.OtherRevision < 1 || input.OtherID == "" || input.OtherID == view.FuelingID {
+		return review.ErrInvalid
+	}
+	if !fleet.ValidReason(input.Reason) {
+		return review.ErrReasonRequired
+	}
+	for _, facts := range []review.Facts{opened, other} {
+		if err := facts.Independent(); err != nil {
+			return err
+		}
+	}
+	if input.ExpectedSequence != view.Sequence {
+		return review.ErrConflict
+	}
+	for _, pair := range view.Duplicates {
+		if pair.FuelingID == input.OtherID && pair.Revision == input.OtherRevision && !pair.Decided {
+			return nil
+		}
+	}
+	return review.ErrConflict
 }
 
 func ApplyReview(history []review.Entry, facts review.Facts, warnings []string, suspectedDuplicate bool, input ReviewInput) (review.Entry, error) {

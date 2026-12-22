@@ -29,6 +29,7 @@ const (
 	ListReviewPath  = "/v1/orgs/{org_id}/fuelings/review/list"
 	ReadReviewPath  = "/v1/orgs/{org_id}/fuelings/{fueling_id}/review/read"
 	WriteReviewPath = "/v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide"
+	KeepBothPath    = "/v1/orgs/{org_id}/fuelings/{fueling_id}/review/keep-both"
 )
 
 type ownRequest struct {
@@ -64,6 +65,13 @@ type decisionRequest struct {
 	Reason          string            `json:"reason,omitempty"`
 	WarningNotes    map[string]string `json:"warning_notes,omitempty"`
 	FuelEnteredTank *bool             `json:"fuel_entered_tank,omitempty"`
+}
+
+type keepBothRequest struct {
+	orgapi.Command
+	OtherID       string `json:"other_fueling_id"`
+	OtherRevision int64  `json:"other_revision"`
+	Reason        string `json:"reason"`
 }
 
 type listRequest struct {
@@ -164,6 +172,14 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, _ reviewRequest) (any, error) {
 			view, err := service.ReadReview(ctx, p.Scope, actor, p.MembershipID, id)
 			return view, mapReviewError(err)
+		}); err != nil {
+		return err
+	}
+	if err := registerReview(owned, KeepBothPath, gateway, authorization, true,
+		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, request keepBothRequest) (any, error) {
+			status, replayed, err := service.KeepBoth(ctx, p.Scope, actor, p.MembershipID, id, request.OperationID,
+				app.DuplicateInput{ExpectedSequence: *request.Revision, OtherID: request.OtherID, OtherRevision: request.OtherRevision, Reason: request.Reason})
+			return response{ReviewStatus: status, Replayed: replayed}, mapReviewError(err)
 		}); err != nil {
 		return err
 	}

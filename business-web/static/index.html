@@ -67,6 +67,7 @@
             <button id="login-button" class="button-primary" type="submit" disabled>Entrar no painel</button>
           </form>
           <p class="login-note">Sua chave é pessoal. Nunca a envie a outra pessoa.</p>
+          <details class="login-note"><summary>Entro com o Google e não tenho chave</summary><p>No aplicativo, adicione um e-mail de recuperação no perfil. Depois saia da conta, toque em “Perdi minha chave” e confirme o código recebido. A chave aparece uma vez: guarde-a e cole-a aqui. Seus outros aparelhos precisarão entrar de novo.</p></details>
           <a id="request-pilot" class="button-quiet" href="/empresas/criar/">Solicitar piloto gratuito</a>
         </div>
       </section>
@@ -557,6 +558,11 @@
             <h4 id="fuels-attachments-title">Comprovantes</h4>
             <ul id="fuels-attachments" class="record-list" aria-labelledby="fuels-attachments-title"></ul>
             <p id="fuels-content-help" class="field-help"></p>
+            <section id="fuels-similar-section" aria-labelledby="fuels-similar-title" hidden>
+              <h4 id="fuels-similar-title">Abastecimentos parecidos do mesmo veículo</h4>
+              <p class="field-help">Mesmo produto, com horário próximo e quantidade ou valor igual. Se um deles é repetido, devolva ou rejeite esse registro. Se os dois aconteceram, mantenha os dois.</p>
+              <ul id="fuels-similar" class="record-list" aria-labelledby="fuels-similar-title"></ul>
+            </section>
             <h4 id="fuels-history-title">Histórico do abastecimento</h4>
             <ol id="fuels-history" class="record-list" aria-labelledby="fuels-history-title"></ol>
             <button id="fuels-begin" class="button-primary" type="button" hidden>Iniciar análise</button>

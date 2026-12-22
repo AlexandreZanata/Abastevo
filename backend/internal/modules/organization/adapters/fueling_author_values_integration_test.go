@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/csv"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -14,9 +15,12 @@ import (
 	accountpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
 	exportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/enterprisesuite"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // B-BR-EMP-635, BUC-EMP-346. Fifty litres returned and corrected to 48 reach
@@ -111,10 +115,89 @@ func TestCorrectedFuelingReachesEveryReaderOnceAndOnlyFromItsAuthor(t *testing.T
 	// corrected values, and the author's cancellation clears it.
 	twin := purchase(x.declaredNow(t), "48000", "31152", "184340000")
 	decide(id, "OPEN", "", 4, 200, "")
-	if view := post("/fuelings/"+id+"/review/read", map[string]any{}, 200, ""); view["suspected_duplicate"] != true || view["quantity"] != "48000" || len(view["warnings"].([]any)) != 0 {
+	view := post("/fuelings/"+id+"/review/read", map[string]any{}, 200, "")
+	if view["suspected_duplicate"] != true || view["quantity"] != "48000" || len(view["warnings"].([]any)) != 0 {
 		t.Fatal("corrected values did not reach the duplicate and arithmetic checks")
 	}
 	decide(id, "APPROVE", "", 5, 409, "CONFLICT")
+	// B-BR-EMP-651: the reviewer keeps both, bound to the versions compared.
+	pairs := view["duplicates"].([]any)
+	if len(pairs) != 1 {
+		t.Fatal("similar fueling not listed", pairs)
+	}
+	if pair := pairs[0].(map[string]any); pair["fueling_id"] != twin || pair["revision"] != float64(1) || pair["quantity"] != "48000" ||
+		pair["paid_centavos"] != "31152" || pair["state"] != "SUBMITTED" || pair["decided"] != false || pair["reason"] != "" {
+		t.Fatal("similar fueling differs", pair)
+	}
+	keep := func(id, other, operation, reason string, sequence, revision, status int, code string) map[string]any {
+		t.Helper()
+		return post("/fuelings/"+id+"/review/keep-both", map[string]any{"schema_version": 1, "operation_id": operation, "revision": sequence,
+			"other_fueling_id": other, "other_revision": revision, "reason": reason}, status, code)
+	}
+	both := onboardingID(t)
+	keep(id, twin, onboardingID(t), "", 5, 1, 422, "VALIDATION_FAILED")
+	keep(id, id, onboardingID(t), "Two trips", 5, 1, 422, "VALIDATION_FAILED")
+	keep(id, onboardingID(t), onboardingID(t), "Two trips", 5, 1, 404, "NOT_FOUND")
+	keep(id, twin, onboardingID(t), "Two trips", 4, 1, 409, "CONFLICT")
+	keep(id, twin, onboardingID(t), "Two trips", 5, 2, 409, "CONFLICT")
+	if result := keep(id, twin, both, "Two trips on the same day", 5, 1, 200, ""); result["sequence"] != float64(5) || result["state"] != "IN_REVIEW" || result["replayed"] != false {
+		t.Fatal("decision changed the record", result)
+	}
+	if result := keep(id, twin, both, "Two trips on the same day", 5, 1, 200, ""); result["replayed"] != true {
+		t.Fatal("retry repeated the decision", result)
+	}
+	keep(id, twin, both, "Another reason", 5, 1, 409, "OPERATION_ID_REUSED")
+	keep(twin, id, onboardingID(t), "Decided from the other side", 1, 2, 409, "CONFLICT")
+	// The database refuses a decision outside the audited command, and keeps
+	// the recorded one.
+	for _, statement := range []string{
+		`INSERT INTO org_fueling_duplicate_decisions SELECT org_id,fueling_id,other_id,revision+1,other_revision+1,opened_id,opened_sequence,gen_random_uuid(),actor_membership_id,reason FROM org_fueling_duplicate_decisions`,
+		`UPDATE org_fueling_duplicate_decisions SET reason='Rewritten'`, `DELETE FROM org_fueling_duplicate_decisions`,
+	} {
+		err := database.WithOrgTx(t.Context(), fx.f.Runtime, fx.scope, func(tx pgx.Tx) error {
+			_, err := tx.Exec(t.Context(), statement)
+			return err
+		})
+		var refused *pgconn.PgError
+		if !errors.As(err, &refused) || refused.Code != "23514" && refused.Code != "42501" {
+			t.Fatal("unaudited decision accepted", statement, err)
+		}
+	}
+	var visible int
+	if err := database.WithOrgTx(t.Context(), fx.f.Runtime, outside.scope, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT count(*) FROM org_fueling_duplicate_decisions`).Scan(&visible)
+	}); err != nil || visible != 0 {
+		t.Fatal("another company sees the decision", visible, err)
+	}
+	for from, to := range map[string]string{id: twin, twin: id} {
+		view := post("/fuelings/"+from+"/review/read", map[string]any{}, 200, "")
+		pair := view["duplicates"].([]any)[0].(map[string]any)
+		if view["suspected_duplicate"] != false || pair["fueling_id"] != to || pair["decided"] != true || pair["reason"] != "Two trips on the same day" {
+			t.Fatal("decision does not cover both records", view)
+		}
+	}
+	// Two more similar purchases: one approved with its pair, and one whose
+	// correction raises the suspicion again.
+	third := purchase(x.declaredNow(t), "48000", "31152", "184350000")
+	if view := post("/fuelings/"+id+"/review/read", map[string]any{}, 200, ""); view["suspected_duplicate"] != true || len(view["duplicates"].([]any)) != 2 {
+		t.Fatal("a new similar fueling was covered by the old decision", view)
+	}
+	decide(third, "OPEN", "", 1, 200, "")
+	keep(third, id, onboardingID(t), "Third trip", 2, 2, 200, "")
+	keep(third, twin, onboardingID(t), "Third trip", 2, 1, 200, "")
+	decide(third, "RETURN", "Synthetic receipt shows another amount", 2, 200, "")
+	if ack := signed.dispatch(t, change(fx, d.source.EnrollmentID, "fueling.correct", third, 1, map[string]any{"quantity": "48000", "paid_total": "31153", "fill": "PARTIAL", "receipt_document_id": nil}), 200); ack.Result() != protocol.Accepted {
+		t.Fatal("third correction refused", ack.Result(), ack.Code())
+	}
+	if view := post("/fuelings/"+id+"/review/read", map[string]any{}, 200, ""); view["suspected_duplicate"] != true {
+		t.Fatal("a corrected fueling kept the decision of its earlier version")
+	}
+	if ack := signed.dispatch(t, change(fx, d.source.EnrollmentID, "fueling.cancel", third, 2, map[string]any{"reason": "Synthetic repeated entry"}), 200); ack.Result() != protocol.Accepted {
+		t.Fatal("third cancellation refused", ack.Result(), ack.Code())
+	}
+	if view := post("/fuelings/"+id+"/review/read", map[string]any{}, 200, ""); view["suspected_duplicate"] != false {
+		t.Fatal("cancelled fueling still blocks the approval")
+	}
 	if ack := signed.dispatch(t, change(fx, d.source.EnrollmentID, "fueling.cancel", twin, 1, map[string]any{"reason": "Synthetic repeated entry"}), 200); ack.Result() != protocol.Accepted {
 		t.Fatal("cancellation refused", ack.Result(), ack.Code())
 	}
@@ -174,9 +257,9 @@ func TestCorrectedFuelingReachesEveryReaderOnceAndOnlyFromItsAuthor(t *testing.T
 		}
 	}
 	var once bool
-	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM org_expenses WHERE org_id=$1)=2
+	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM org_expenses WHERE org_id=$1)=3
  AND (SELECT count(*) FROM org_expenses WHERE org_id=$1 AND fueling_id=$2 AND paid_centavos=32450)=1
- AND (SELECT count(*) FROM org_fuelings WHERE org_id=$1)=2
+ AND (SELECT count(*) FROM org_fuelings WHERE org_id=$1)=3
  AND (SELECT count(*) FROM org_fueling_review_entries WHERE org_id=$1 AND fueling_id=$2)=6
  AND NOT EXISTS (SELECT 1 FROM org_fuelings WHERE org_id=$3)
  AND NOT EXISTS (SELECT 1 FROM org_sync_operations WHERE org_id=$3)`, org, id, outside.scope.OrgID().String()).Scan(&once); err != nil || !once {

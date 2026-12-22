@@ -9961,3 +9961,13 @@ operator path; it does not enable anything by itself.
 - **BUC-EMP-356 — Keep the positions of an accident.** A company places a hold on
   one trip. The positions of its other trips are deleted on time and those of the
   held trip stay. When the company releases the hold, the next run deletes them.
+- **B-BR-EMP-651 — Decide on similar fuelings (BR-FUEL-020).** The review of a
+  fueling lists up to 20 similar ones of the same asset and product, undecided
+  first, with time, quantity, amount and state. A reviewer who covers both
+  records, wrote neither and drove neither keeps both with a reason. The decision
+  covers the two versions compared, so a correction of either one raises the
+  suspicion again. It approves nothing: each fueling keeps its own review.
+  Returning, rejecting or cancelling one of them also ends the suspicion.
+- **BUC-EMP-357 — Approve two real fuelings of one day.** Ana fuels the same truck
+  twice in one day with the same quantity and amount. The manager opens the first
+  one, sees the second beside it, records why both are real and approves each.

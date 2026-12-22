@@ -196,7 +196,7 @@ func (c Case) Apply(cmd Command, facts Facts) (Case, error) {
 	if cmd.Kind.Role() == RoleAuthor && !facts.Actor.shares(facts.Author) {
 		return Case{}, ErrForbidden
 	}
-	if cmd.Kind.Role() == RoleReviewer && (facts.Actor.shares(facts.Author) || facts.Beneficiary != nil && facts.Actor.shares(*facts.Beneficiary)) {
+	if cmd.Kind.Role() == RoleReviewer && !facts.independent() {
 		return Case{}, ErrSelfApproval
 	}
 	if cmd.Revision != c.revision {
@@ -292,6 +292,24 @@ func reasonShape(raw string) (says bool, ok bool) {
 		n++
 	}
 	return says, n <= MaxReasonScalars
+}
+
+func (f Facts) independent() bool {
+	return !f.Actor.shares(f.Author) && (f.Beneficiary == nil || !f.Actor.shares(*f.Beneficiary))
+}
+
+// Independent applies BR-REV-003 to a reviewer's decision outside the
+// lifecycle of one record.
+func (f Facts) Independent() error {
+	switch {
+	case !f.valid():
+		return ErrInvalid
+	case !f.Permitted:
+		return ErrForbidden
+	case !f.independent():
+		return ErrSelfApproval
+	}
+	return nil
 }
 
 func (f Facts) valid() bool {
