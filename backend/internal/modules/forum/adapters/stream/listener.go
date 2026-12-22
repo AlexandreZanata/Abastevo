@@ -3,13 +3,19 @@ package stream
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Channel is the PostgreSQL notification channel written by migration 000164.
 const Channel = "forum_events"
+
+// standbyCheck is how often a standby is asked whether it is the primary now.
+// It costs one refused statement on a connection that stays open.
+const standbyCheck = 10 * time.Second
 
 // Notification is the payload of one committed public change.
 type Notification struct {
@@ -32,23 +38,23 @@ type Listener struct {
 	Connect func(ctx context.Context) (*pgx.Conn, error)
 	Hub     *Hub
 	Resolve Resolver
-	// Report receives operational failures ("disconnected", "event_dropped").
+	// Report receives operational failures ("disconnected", "event_dropped")
+	// and, once each, that the database is a standby ("standby") and that a
+	// former standby delivers events ("listening").
 	Report func(event string, err error)
 	// MinBackoff and MaxBackoff bound reconnect waits. A session that listened
 	// for longer than MaxBackoff ends the streak of failures.
 	MinBackoff, MaxBackoff time.Duration
 
 	after func(time.Duration) <-chan time.Time // time.After, replaced in tests
+
+	standby bool // the last LISTEN was refused by a standby
 }
 
 // Run listens until ctx ends, reconnecting with backoff. After any
 // reconnection every open stream is told to resync, because notifications
 // sent while disconnected are gone.
 func (l *Listener) Run(ctx context.Context) {
-	after := l.after
-	if after == nil {
-		after = time.After
-	}
 	backoff := l.MinBackoff
 	reconnecting := false
 	for ctx.Err() == nil {
@@ -62,12 +68,44 @@ func (l *Listener) Run(ctx context.Context) {
 		if listened > l.MaxBackoff {
 			backoff = l.MinBackoff
 		}
-		select {
-		case <-ctx.Done():
+		if !l.pause(ctx, backoff) {
 			return
-		case <-after(backoff):
 		}
 		backoff = min(backoff*2, l.MaxBackoff)
+	}
+}
+
+// pause reports whether the context is still live after the wait.
+func (l *Listener) pause(ctx context.Context, wait time.Duration) bool {
+	after := l.after
+	if after == nil {
+		after = time.After
+	}
+	select {
+	case <-ctx.Done():
+		return false
+	case <-after(wait):
+		return true
+	}
+}
+
+// listen subscribes the connection. A standby refuses that until it is
+// promoted, which keeps its connections: it is asked again, quietly.
+func (l *Listener) listen(ctx context.Context, conn *pgx.Conn) error {
+	for {
+		_, err := conn.Exec(ctx, "LISTEN "+Channel)
+		var answer *pgconn.PgError
+		const readOnly = "25006" // read_only_sql_transaction
+		if !errors.As(err, &answer) || answer.Code != readOnly {
+			return err
+		}
+		if !l.standby {
+			l.standby = true
+			l.report("standby", err)
+		}
+		if !l.pause(ctx, standbyCheck) {
+			return ctx.Err()
+		}
 	}
 }
 
@@ -78,11 +116,16 @@ func (l *Listener) session(ctx context.Context, reconnecting bool) (time.Duratio
 		return 0, err
 	}
 	defer conn.Close(context.Background())
-	if _, err := conn.Exec(ctx, "LISTEN "+Channel); err != nil {
+	if err := l.listen(ctx, conn); err != nil {
 		return 0, err
 	}
 	started := time.Now()
-	if reconnecting {
+	promoted := l.standby
+	if promoted {
+		l.standby = false
+		l.report("listening", nil)
+	}
+	if reconnecting || promoted {
 		// Streams opened while we were away may have missed events.
 		l.Hub.ResyncAll()
 	}

@@ -1239,11 +1239,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			Hub:     forumHub,
 			Resolve: forumhttp.NewStreamResolver(forumStore),
 			Report: func(event string, err error) {
-				detail := ""
-				if err != nil {
-					detail = err.Error()
+				if err == nil {
+					logger.Info(context.Background(), "forum.stream", "forum stream "+event)
+					return
 				}
-				logger.Warn(context.Background(), "forum.stream", "forum stream "+event, slog.String("error", detail))
+				logger.Warn(context.Background(), "forum.stream", "forum stream "+event, slog.String("error", err.Error()))
 			},
 			MinBackoff: time.Second,
 			MaxBackoff: 30 * time.Second,
