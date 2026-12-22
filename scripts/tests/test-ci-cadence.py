@@ -5,6 +5,8 @@ installation. Validate workflow YAML independently when its shape changes.
 """
 from pathlib import Path
 import re
+import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -105,6 +107,26 @@ class CadenceTests(unittest.TestCase):
         release = (ROOT / '.github/workflows/release-staging.yml').read_text()
         for name in ('quick', 'ci', 'backend'):
             self.assertIn(f'.github/workflows/{name}.yml', release)
+
+
+    def test_ios_legs_cover_every_test_once(self):
+        workflow = (ROOT / '.github/workflows/ios.yml').read_text()
+        legs = re.search(r'(?m)^        leg: \[(.*?)\]$', workflow).group(1).split(', ')
+        listed = {}
+        for leg in legs:
+            flags = subprocess.run([sys.executable, str(ROOT / 'scripts/ios-test-leg.py'), leg], check=True, capture_output=True, text=True).stdout.split()
+            listed[leg] = flags
+        rest = [flag.removeprefix('-skip-testing:') for flag in listed.pop('rest')]
+        chosen = [flag.removeprefix('-only-testing:') for flags in listed.values() for flag in flags]
+        self.assertTrue(all(listed.values()))
+        # Every test a leg names runs there alone, and "rest" skips exactly those.
+        self.assertEqual(len(chosen), len(set(chosen)))
+        self.assertEqual(sorted(rest), sorted(chosen))
+        for name in chosen:
+            target, suite, test = name.split('/')
+            source = (ROOT / f'iosApp/Tests/{target}/{suite}.swift').read_text()
+            self.assertIn(f'    func {test}() throws {{\n', source)
+        self.assertIn('      fail-fast: false\n', workflow)
 
 
 if __name__ == '__main__':
