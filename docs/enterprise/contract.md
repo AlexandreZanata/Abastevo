@@ -10486,6 +10486,53 @@ operator path; it does not enable anything by itself.
   and notes, and whether this member may give the next one. It does not name
   who approved. After the decision, the earlier approvals stay in the history.
   A cost that one person decides shows nothing new.
+- **B-BR-EMP-780 — What the company still owes me.** A member with
+  `exp.expense.read` reads in the app their own reimbursements: the total that
+  the company still owes over the whole list and, for each approved cost paid
+  out of pocket, the type, the day, the amount owed, the amount already paid and
+  the rest. The state follows from two exact amounts, and an answer whose state,
+  rest or amounts do not agree is refused whole. So is an answer that names
+  another employee record than the one of this company context. The app shows
+  the moment of the consultation, keeps nothing of it on the device and clears
+  it on a change of company, account or session. Without a connection it keeps
+  the consultation that is on the screen, with its time, or shows none. The
+  route gives the paid total of each cost. The separate payments, with date and
+  means, belong to who holds `fin.payment.record`.
+- **B-BR-EMP-781 — Say who acts next.** Under each decision of an own trip,
+  fueling or expense the app says who has to act: the company while it is
+  submitted or under review, the author after a return, nobody after a refusal,
+  and only the company after an approval. A receipt of delivery says that the
+  company received the record, and never that it decided.
+- **B-BR-EMP-782 — Complete a returned trip.** While the current decision of an
+  own finished trip is a return, the author may add a note before sending it
+  back (B-BR-EMP-363). The note is declared at the instant of the finish, which
+  the form says, because the server keeps an event after the finish for review.
+  It is one signed `trip.event.record` and works like any other entry. The trip
+  is sent back only when every entry of its logbook has a final receipt,
+  otherwise the note would arrive after the new revision and wait for a review.
+  Readings, times and the vehicle of a trip are corrected by the company, and
+  the screen says so.
+- **B-BR-EMP-783 — Ask before leaving with unsent company work.** When the
+  person leaves the account, the app first counts the records and photos of every
+  company of this account that this device has not delivered. With any, it shows
+  the count and the size and offers to send now, to keep them on this device or
+  to stay. Leaving never deletes them. They stay sealed to the same account,
+  server and company, are read by nobody else, and are sent after the same
+  account enters again and opens the company. The question says that uninstalling
+  the app or erasing the phone loses them. Company data that cannot be read at
+  that moment is announced as not checked and never counted as zero. A person
+  without company data sees no question.
+- **B-BR-EMP-784 — A running trip comes first.** With a trip in progress on this
+  device, leaving the account asks the driver to pause or finish it. A paused
+  trip does not prevent leaving.
+- **B-BR-EMP-785 — What waits in each company.** The choice of context shows, for
+  each company, how many records of this device were not sent yet. The number
+  comes from the company's own sealed store and changes nothing in it.
+- **B-BR-EMP-786 — Two sets of stores.** Personal code reads no company store and
+  company code reads no personal store: vehicles, garage, fuelings, price
+  contributions, favourites and alerts. A test refuses such a dependency in
+  either direction. The few shared pieces, as the entry to company mode, the
+  account session, the connection state and the photo reader, are named in it.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10600,3 +10647,18 @@ operator path; it does not enable anything by itself.
   pending, and Bruno cannot approve again. Carla, from finance, reads Bruno's
   approval, approves too, and only then the cost counts. A fueling of R$ 700,00
   still needs one person.
+- **BUC-EMP-401 — When do I get my toll back?** Bruno paid a R$ 32,50 toll and a
+  R$ 18,00 parking. He opens his reimbursements and reads that the company still
+  owes him R$ 30,50: R$ 12,50 of the toll, of which R$ 20,00 was paid, and the
+  whole parking. He loses the signal and still reads it, with the time of the
+  consultation. He changes to the other company and sees none of it.
+- **BUC-EMP-402 — The returned trip.** Ana returns João's trip: "Informe por que
+  ficou parado". João reads the reason and that the next step is his, writes a
+  note and sends it. While the note is on its way the app does not send the trip
+  back. After the receipt he sends it, and the app says that the company decides
+  now. The final reading is also wrong: the screen tells him to ask the company.
+- **BUC-EMP-403 — One phone, two drivers.** João finishes his shift without a
+  signal and leaves the account. The app says that 3 records were not sent, and
+  he keeps them on the phone. Bruno enters with his account and sees nothing of
+  João, in the list or in the count. The next day João enters, opens the company
+  and the 3 records are sent once, in his name.
