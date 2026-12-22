@@ -140,6 +140,9 @@ func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusBadRequest, "admin.invalid")
 	case errors.Is(err, admindomain.ErrUnauthorized), errors.Is(err, admindomain.ErrDenied):
 		writeError(w, r, http.StatusUnauthorized, "admin.denied")
+	case errors.Is(err, admindomain.ErrForbidden):
+		// The permission was withdrawn while the request ran.
+		writeError(w, r, http.StatusForbidden, "admin.forbidden")
 	default:
 		writeError(w, r, http.StatusServiceUnavailable, "staff.unavailable")
 	}

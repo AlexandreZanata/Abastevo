@@ -503,6 +503,16 @@ func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		errors.Is(err, domain.ErrInvalidLandingRoute),
 		errors.Is(err, domain.ErrInvalidCursor):
 		writeError(w, r, http.StatusBadRequest, "forum.invalid")
+	case errors.Is(err, admindomain.ErrConflict):
+		// Idempotency-Key reused with a different body (ADM-12).
+		writeError(w, r, http.StatusConflict, "admin.conflict")
+	case errors.Is(err, admindomain.ErrInvalid):
+		writeError(w, r, http.StatusBadRequest, "admin.invalid")
+	case errors.Is(err, admindomain.ErrUnauthorized), errors.Is(err, admindomain.ErrDenied):
+		writeError(w, r, http.StatusUnauthorized, "admin.denied")
+	case errors.Is(err, admindomain.ErrForbidden):
+		// The permission was withdrawn while the request ran.
+		writeError(w, r, http.StatusForbidden, "admin.forbidden")
 	default:
 		writeError(w, r, http.StatusServiceUnavailable, "forum.unavailable")
 	}
