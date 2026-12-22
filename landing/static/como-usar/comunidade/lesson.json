@@ -9,16 +9,16 @@
       "stepId": "tu10-s1",
       "navTitlePtBr": "Abrir a Comunidade",
       "image": "/assets/app/community-01-community-tab-720w.webp",
-      "imageSha256": "480a5ac4aeddcc0ad970ededc90c9e6a8be405ea47f679f67a51c20c80322b1c",
+      "imageSha256": "6bd3bd8b77ac7d34110f0219165243759cf2a5ba1fc5aaa95845bf4b0d01ae6c",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Aba Comunidade",
       "prerequisite": "App aberto com cidade escolhida.",
-      "instructionPtBr": "Toque em \"Comunidade\" na barra inferior. A aba reúne \"Colaborar com preço\", o \"Fórum Abastevo\" e os \"Preços da comunidade\".",
+      "instructionPtBr": "Toque em \"Comunidade\" na barra inferior. A aba reúne \"Informar preço\", o \"Fórum Abastevo\" e os \"Preços da comunidade\".",
       "controlLabelPtBr": "Comunidade",
       "expectedPtBr": "Ler a aba não exige conta. Para avaliar, comentar e votar é preciso uma conta gratuita.",
       "recoveryPtBr": "O botão de atualizar ao lado de \"Preços da comunidade\" recarrega a lista.",
-      "altPtBr": "Aba “Comunidade” em Sorriso, MT, com o cartão “Motoristas ajudando motoristas” e o botão “Colaborar com preço”, a entrada “Fórum Abastevo” e a seção “Preços da comunidade”.",
+      "altPtBr": "Aba “Comunidade” em Sorriso, MT, com o cartão “Viu o preço na bomba?” e o botão “Informar preço”, o “Fórum Abastevo”, o ranking e a seção “Preços da comunidade”.",
       "target": {
         "x": 276,
         "y": 1688,
@@ -32,7 +32,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-21",
       "privacyReviewed": true,
       "demoOnly": false
     },

@@ -1,0 +1,189 @@
+{
+  "lessonId": "TU31",
+  "slug": "mapa-offline-e-navegacao",
+  "titlePtBr": "Baixar o mapa e navegar sem internet",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu31-s1",
+      "navTitlePtBr": "Baixe o mapa da região",
+      "image": "/assets/app/map-offline-01-download-suggestion-720w.webp",
+      "imageSha256": "cef0eee6eadcadfd875e3b14227077b9e70664f0804b6cb34e0fb770e54bdbca",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Baixe o mapa da região",
+      "prerequisite": "Cidade escolhida e internet para baixar.",
+      "instructionPtBr": "Na aba \"Mapa\", toque em \"Baixar\" no aviso \"Baixar mapa de Mato Grosso\".",
+      "controlLabelPtBr": "Baixar",
+      "expectedPtBr": "Abre \"Downloads\", com o tamanho do pacote.",
+      "recoveryPtBr": "O botão \"Baixar\" no rodapé do mapa abre a mesma tela. \"Agora não\" só fecha o aviso.",
+      "altPtBr": "Mapa de Sorriso com o aviso para baixar o mapa de Mato Grosso e o botão “Baixar”.",
+      "target": {
+        "x": 752,
+        "y": 552,
+        "width": 262,
+        "height": 144
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapDownloadsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/NativeRouteSheet.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu31-s2",
+      "navTitlePtBr": "Acompanhe o download",
+      "image": "/assets/app/map-offline-02-download-progress-720w.webp",
+      "imageSha256": "bf5d43e841b3a8a3a262e2289793ce321adcabd6eb37546a866d5463c2de8943",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Acompanhe o download",
+      "prerequisite": "Cidade escolhida e internet para baixar.",
+      "instructionPtBr": "Veja o progresso de cada pacote. Com \"Somente Wi-Fi\", o download espera uma rede Wi-Fi.",
+      "controlLabelPtBr": "Somente Wi-Fi",
+      "expectedPtBr": "O total avança até concluir os três pacotes.",
+      "recoveryPtBr": "Se aparecer \"Falhou\", confira a conexão e baixe de novo.",
+      "altPtBr": "Tela “Downloads” com o progresso total e de cada pacote.",
+      "target": {
+        "x": 34,
+        "y": 1042,
+        "width": 1012,
+        "height": 300
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapDownloadsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/NativeRouteSheet.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu31-s3",
+      "navTitlePtBr": "Confira o pacote ativo",
+      "image": "/assets/app/map-offline-03-offline-pack-active-720w.webp",
+      "imageSha256": "e5864398c069c027ed09af40a716070bba8c79158bd8360c96d61002cd4dee50",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Confira o pacote ativo",
+      "prerequisite": "Cidade escolhida e internet para baixar.",
+      "instructionPtBr": "Quando terminar, a região aparece como ativa. Toque em \"OK\".",
+      "controlLabelPtBr": "OK",
+      "expectedPtBr": "O mapa e as rotas dessa região funcionam sem internet.",
+      "recoveryPtBr": "Use \"Verificar atualizações\" de vez em quando.",
+      "altPtBr": "Tela “Downloads” com o mapa de Mato Grosso ativo.",
+      "target": {
+        "x": 36,
+        "y": 998,
+        "width": 1008,
+        "height": 135
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapDownloadsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/NativeRouteSheet.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu31-s4",
+      "navTitlePtBr": "Trace a rota",
+      "image": "/assets/app/map-05-route-preview-720w.webp",
+      "imageSha256": "45720215b64d406f4dd66040cd4a3d05877ce2f53bbb2618d99f3296aaed9eea",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Trace a rota",
+      "prerequisite": "Cidade escolhida e internet para baixar.",
+      "instructionPtBr": "Toque em um posto no mapa e em \"Como chegar\".",
+      "controlLabelPtBr": "Iniciar navegação",
+      "expectedPtBr": "Aparecem a distância, o tempo e a linha do trajeto.",
+      "recoveryPtBr": "Com \"Faltam mapas offline para esta rota. Conecte-se para baixá-los.\", baixe a região primeiro. O destino é aproximado: confira a entrada do posto.",
+      "altPtBr": "Prévia da rota com tempo, distância e o botão “Iniciar navegação”.",
+      "target": {
+        "x": 64,
+        "y": 1180,
+        "width": 950,
+        "height": 144
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapDownloadsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/NativeRouteSheet.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu31-s5",
+      "navTitlePtBr": "Veja as manobras",
+      "image": "/assets/app/map-06-route-maneuvers-720w.webp",
+      "imageSha256": "8b0b0d733a9e3a9502c5857e623fc4e1c6135ccc9b1d7a4246bbf6420d6a207c",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Veja as manobras",
+      "prerequisite": "Cidade escolhida e internet para baixar.",
+      "instructionPtBr": "Toque em \"Manobras\" para ler todas as curvas antes de sair.",
+      "controlLabelPtBr": "Manobras",
+      "expectedPtBr": "A lista segue a ordem do trajeto.",
+      "recoveryPtBr": "\"Editar rota\" permite mudar origem, destino e paradas.",
+      "altPtBr": "Prévia da rota com a lista de manobras aberta, curva por curva.",
+      "target": {
+        "x": 420,
+        "y": 1104,
+        "width": 256,
+        "height": 112
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapDownloadsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/NativeRouteSheet.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu31-s6",
+      "navTitlePtBr": "Inicie a navegação",
+      "image": "/assets/app/map-07-turn-by-turn-navigation-720w.webp",
+      "imageSha256": "2407da5bcf55a8b784a3687364d8e6f7f7fb0cde0a6d23d002d1267e2dd30c9c",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Inicie a navegação",
+      "prerequisite": "Cidade escolhida e internet para baixar.",
+      "instructionPtBr": "Toque em \"Iniciar navegação\". Para encerrar, \"Parar navegação\".",
+      "controlLabelPtBr": "Parar navegação",
+      "expectedPtBr": "A próxima curva aparece no topo, com voz e acompanhamento da posição.",
+      "recoveryPtBr": "É preciso localização precisa e GPS ligado. Siga sempre a sinalização e não use o telefone dirigindo.",
+      "altPtBr": "Navegação curva a curva com a próxima instrução e o botão “Parar navegação”.",
+      "target": {
+        "x": 54,
+        "y": 1680,
+        "width": 970,
+        "height": 144
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapDownloadsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/NativeRouteSheet.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

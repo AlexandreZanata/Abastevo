@@ -1,0 +1,189 @@
+{
+  "lessonId": "TU03",
+  "slug": "explorar",
+  "titlePtBr": "Entender Explorar",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu03-s1",
+      "navTitlePtBr": "Reconheça o topo",
+      "image": "/assets/app/fuel-prices-01-anp-average-cards-720w.webp",
+      "imageSha256": "fbd09d1312a6dcba81b00a2d4c63801037b6feea64220dfb75eeab3f9f259d2d",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Reconheça o topo",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Toque em \"Explorar\" na barra inferior. No topo ficam o sino de \"Notificações\", o perfil, a cidade e a semana da pesquisa.",
+      "controlLabelPtBr": "Cidade e semana",
+      "expectedPtBr": "Tocar na cidade abre a escolha de cidade; tocar na semana abre \"Semana de pesquisa\".",
+      "recoveryPtBr": "Sem cidade escolhida, use \"Escolher minha cidade\".",
+      "altPtBr": "Tela Explorar com o topo, a cidade, a semana da pesquisa e os cartões de preço médio por combustível.",
+      "target": {
+        "x": 40,
+        "y": 262,
+        "width": 1000,
+        "height": 145
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu03-s2",
+      "navTitlePtBr": "Veja o tanque e a economia",
+      "image": "/assets/app/vehicles-05-tank-fill-cost-720w.webp",
+      "imageSha256": "d8ba365690a6efec8bdf6c9599c29566f85af3721486a8a7821824b0ccc1c306",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Veja o tanque e a economia",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Com um veículo salvo, o cartão \"Custo para encher o tanque\" aparece primeiro, e \"Ir até o posto\" abre a rota. Quando há dados, outro cartão mostra quanto o menor preço fica abaixo da média.",
+      "controlLabelPtBr": "Custo para encher o tanque",
+      "expectedPtBr": "\"Ver postos\" abre a lista e \"Simular\" mostra se o desvio compensa.",
+      "recoveryPtBr": "Sem veículo, o app convida você a contribuir com um preço.",
+      "altPtBr": "Explorar com o custo para encher o tanque no posto mais barato e a diferença entre o menor preço e a média.",
+      "target": {
+        "x": 34,
+        "y": 414,
+        "width": 1012,
+        "height": 628
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu03-s3",
+      "navTitlePtBr": "Escolha a fonte",
+      "image": "/assets/app/fuel-prices-06-community-prices-720w.webp",
+      "imageSha256": "2df48c755613f41f42fe1752095f4b909c06490257797b2b5a89124a90b283b9",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Escolha a fonte",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Use \"ANP\" ou \"Comunidade\". \"ANP\" é a pesquisa semanal oficial; \"Comunidade\" são preços recentes enviados por motoristas.",
+      "controlLabelPtBr": "Comunidade",
+      "expectedPtBr": "As duas fontes ficam sempre separadas.",
+      "recoveryPtBr": "Sem envios recentes aparece \"Sem preços comunitários atuais\" com \"Colaborar com preço\".",
+      "altPtBr": "Explorar com o seletor em “Comunidade” e o aviso de que não há preços comunitários atuais.",
+      "target": {
+        "x": 528,
+        "y": 568,
+        "width": 518,
+        "height": 144
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu03-s4",
+      "navTitlePtBr": "Ordene os cartões",
+      "image": "/assets/app/fuel-prices-04-sort-prices-720w.webp",
+      "imageSha256": "2637eb3a37075a606c8b29d0b83a1e0592c96e6336a9d3f0cc4c4f1814a38b62",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Ordene os cartões",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Em \"Preços na sua cidade\", toque em \"Filtros\" e escolha \"Média de preço\", \"Menor preço\" ou \"Maior preço\".",
+      "controlLabelPtBr": "Filtros",
+      "expectedPtBr": "Cada cartão passa a mostrar o valor escolhido.",
+      "recoveryPtBr": "Volte para \"Média de preço\" para ver a média da pesquisa.",
+      "altPtBr": "Painel “Ordenar preços” com as opções de média, menor e maior preço.",
+      "target": {
+        "x": 100,
+        "y": 962,
+        "width": 460,
+        "height": 116
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu03-s5",
+      "navTitlePtBr": "Abra um combustível",
+      "image": "/assets/app/fuel-prices-02-more-fuels-720w.webp",
+      "imageSha256": "7e9903eb7134fbdace9d0dbb3a1b0d7f0da0260cd50d99e81e8b7c65a3e821f6",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra um combustível",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Role para ver todos os combustíveis e toque em um cartão para abrir os postos pesquisados para ele.",
+      "controlLabelPtBr": "Cartão do combustível",
+      "expectedPtBr": "A tela \"Postos\" abre já no combustível escolhido.",
+      "recoveryPtBr": "Se a cidade não teve pesquisa na semana, o app avisa; troque a semana ou a cidade.",
+      "altPtBr": "Cartões de diesel, GNV e GLP na tela Explorar.",
+      "target": {
+        "x": 36,
+        "y": 828,
+        "width": 1008,
+        "height": 302
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu03-s6",
+      "navTitlePtBr": "Use os atalhos",
+      "image": "/assets/app/fuel-prices-03-home-shortcuts-720w.webp",
+      "imageSha256": "9c215c4204724f695a4a32df13b6f8495b2e6956006084a935badbe61dd91fb2",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Use os atalhos",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "No fim da lista, use \"Ver no mapa\" ou os atalhos \"Localização\", \"Histórico\", \"Postos\", \"Veículos\" e \"Configurações\".",
+      "controlLabelPtBr": "Ver no mapa",
+      "expectedPtBr": "Cada atalho abre a tela com o mesmo nome.",
+      "recoveryPtBr": "Com dados antigos ou erro, toque em \"Sincronizar agora\". Sem internet aparece \"Offline — exibindo dados em cache.\".",
+      "altPtBr": "Fim da tela Explorar com “Ver no mapa” e os atalhos.",
+      "target": {
+        "x": 32,
+        "y": 1178,
+        "width": 1014,
+        "height": 166
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

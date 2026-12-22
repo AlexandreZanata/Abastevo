@@ -12,7 +12,11 @@ const visible = (html) => html.replace(/<\/(p|h2|h3|summary|li)>/g, ' ').replace
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const root = path.resolve(__dirname, '..');
-const CHAPTERS = ['escolher-cidade', 'precos-do-posto', 'comunidade', 'conta-e-privacidade', 'fotografar-preco', 'denunciar-abuso', 'veiculos', 'precos-anp', 'semanas-anp', 'historico', 'postos', 'minhas-contribuicoes', 'perfil-do-posto', 'configuracoes', 'offline-e-recuperacao', 'ajuda-e-regras'];
+// Every authored chapter: a folder under static/como-usar with its lesson data.
+const CHAPTERS = fs.readdirSync(path.join(root, 'static', 'como-usar'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(root, 'static', 'como-usar', entry.name, 'lesson.json')))
+  .map((entry) => entry.name)
+  .sort();
 
 test('driver chapters render full text, true overlays and working prev/next', () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-chapters-'));
@@ -143,7 +147,10 @@ test('every chapter is the same reader: all steps listed, linked and readable wi
       assert.doesNotMatch(page, /<li class="lesson-step"[^>]* hidden/);
       // Capture dates and data source are kept at the end; lesson codes are not shown.
       const about = page.match(/<section class="lesson-about">[\s\S]*?<\/section>/)[0];
-      assert.match(about, /dados públicos da ANP/);
+      // Real captures cite the public data; rendered examples say they are fictitious.
+      const images = lesson.steps.filter((step) => !step.textOnly);
+      assert.equal(/dados públicos da ANP/.test(about), images.some((step) => !step.demoOnly), `${slug} data source`);
+      if (images.some((step) => step.demoOnly)) assert.match(about, /fictício/, `${slug} labels examples`);
       assert.equal(/Captura de /.test(about), lesson.steps.some((step) => !step.textOnly), `${slug} capture dates`);
       assert.doesNotMatch(page.match(/<article[\s\S]*<\/article>/)[0], /\bTU\d\d\b|lesson-availability/, slug);
       // Only actions carry bold names; screen titles stay regular.

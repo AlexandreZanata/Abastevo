@@ -6,30 +6,46 @@ import { readerLabels, renderReader } from './reader.mjs';
 
 const SOURCE_ROOT = '/como-usar/';
 const CHAPTERS = {
+  TU01: 'primeiros-passos',
   TU02: 'escolher-cidade',
+  TU03: 'explorar',
+  TU04: 'buscar',
   TU05: 'precos-anp',
   TU06: 'semanas-anp',
   TU07: 'historico',
   TU08: 'postos',
   TU09: 'precos-do-posto',
   TU10: 'comunidade',
+  TU11: 'criar-conta',
+  TU12: 'chave-e-backup',
   TU13: 'conta-e-privacidade',
   TU14: 'fotografar-preco',
+  TU15: 'revisar-precos',
+  TU16: 'envio-e-fila',
   TU17: 'minhas-contribuicoes',
+  TU19: 'confirmar-ou-contestar',
+  TU20: 'utilidade-da-contribuicao',
   TU21: 'denunciar-abuso',
+  TU22: 'sugerir-posto',
   TU23: 'perfil-do-posto',
   TU26: 'veiculos',
+  TU27: 'alertas',
   TU28: 'configuracoes',
   TU29: 'offline-e-recuperacao',
   TU30: 'ajuda-e-regras',
+  TU31: 'mapa-offline-e-navegacao',
+  TU32: 'central-do-motorista',
+  TU33: 'recarga-eletrica',
+  TU34: 'premium',
+  TU35: 'jogos',
 };
 // The subjects of the hub, in order. The anchors are public links.
 const HELP_ICON = '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.6.300-1 .8-1 1.500v.4M12 17h.010"/>';
 const JOURNEYS = [
-  { id: 'jornada-motorista', start: 1, end: 9, icon: '<path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11Z"/><circle cx="12" cy="10" r="2.500"/>' },
-  { id: 'jornada-comunidade', start: 10, end: 21, icon: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 5.200a3.500 3.500 0 0 1 0 5.600M17.500 14.400a6 6 0 0 1 4 5.600"/>' },
-  { id: 'jornada-representante', start: 22, end: 28, icon: TOOL_ICONS['encher-o-tanque'] },
-  { id: 'jornada-ajuda', start: 29, end: 30, icon: HELP_ICON },
+  { id: 'jornada-motorista', numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9], icon: '<path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11Z"/><circle cx="12" cy="10" r="2.500"/>' },
+  { id: 'jornada-comunidade', numbers: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 34], icon: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 5.200a3.500 3.500 0 0 1 0 5.600M17.500 14.400a6 6 0 0 1 4 5.600"/>' },
+  { id: 'jornada-representante', numbers: [22, 23, 24, 25, 26, 27, 28, 32, 33], icon: TOOL_ICONS['encher-o-tanque'] },
+  { id: 'jornada-ajuda', numbers: [29, 30, 31, 35], icon: HELP_ICON },
 ];
 const ARROW_ICON = '<path d="M5 12h14M13 6l6 6-6 6"/>';
 const HUB_FIELDS = ['heading', 'lead', 'intro', 'sourcesTitle', 'sources', 'subjects', 'close', 'search', 'searchClear', 'upcoming', 'empty', 'results', 'tutorialCount', 'tutorialCountOne', 'stepCount', 'stepCountOne'];
@@ -52,7 +68,7 @@ export function loadTutorials(root, locale) {
   const entryBase = { locale: locale.code, lastmod, chrome: 'locale', indexable: true };
   const fail = (message) => { throw new Error(`Tutorial ${locale.code}: ${message}`); };
   if (!hasTextFields(hub, ['title', 'description', ...HUB_FIELDS])) fail('incomplete tutorial hub copy');
-  if (!hasTextFields(common, ['available', 'planned', 'soon', 'all', 'step', 'expected', 'recovery', 'noCapture', 'originalCapture', 'previous', 'next', 'index', 'navigation', 'explore', 'guides', 'tools', 'home', 'github', 'context', 'stepCount', 'describedCount', 'portuguese', 'metaLabel', 'translationNote'])) fail('incomplete common tutorial copy');
+  if (!hasTextFields(common, ['available', 'planned', 'all', 'step', 'expected', 'recovery', 'noCapture', 'originalCapture', 'previous', 'next', 'index', 'navigation', 'explore', 'guides', 'tools', 'home', 'github', 'context', 'stepCount', 'describedCount', 'portuguese', 'metaLabel', 'translationNote'])) fail('incomplete common tutorial copy');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(lastmod)) fail('missing publication date');
   if (!Array.isArray(hub.journeys) || hub.journeys.length !== JOURNEYS.length ||
       hub.journeys.some((journey) => !hasTextFields(journey, ['title']))) fail('incomplete tutorial journeys');
@@ -113,13 +129,13 @@ function message(pattern, values) {
 }
 
 /**
- * Groups the thirty chapters by subject. `lookup` answers with the published
+ * Groups the chapters by subject. `lookup` answers with the published
  * tutorial of a chapter, or null while it is only announced.
  */
 function hubTopics(journeys, common, pending, lookup, fail) {
-  return JOURNEYS.map(({ id, start, end, icon: topicIcon }, index) => {
+  return JOURNEYS.map(({ id, numbers, icon: topicIcon }, index) => {
     const topic = { id, icon: topicIcon, title: journeys[index].title, tutorials: [], upcoming: [] };
-    for (let number = start; number <= end; number += 1) {
+    for (const number of numbers) {
       const lessonId = `TU${String(number).padStart(2, '0')}`;
       const tutorial = lookup(lessonId);
       if (tutorial) {
@@ -127,7 +143,7 @@ function hubTopics(journeys, common, pending, lookup, fail) {
         continue;
       }
       if (!hasTextFields(pending[lessonId], ['title'])) fail(`${lessonId}: incomplete planned chapter copy`);
-      topic.upcoming.push({ id: lessonId, title: pending[lessonId].title, status: common[lessonId === 'TU11' ? 'soon' : 'planned'] });
+      topic.upcoming.push({ id: lessonId, title: pending[lessonId].title, status: common.planned });
     }
     return topic;
   });

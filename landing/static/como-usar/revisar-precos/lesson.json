@@ -1,0 +1,174 @@
+{
+  "lessonId": "TU15",
+  "slug": "revisar-precos",
+  "titlePtBr": "Recortar e revisar valores",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu15-s1",
+      "navTitlePtBr": "Comece pela foto",
+      "image": "/assets/app/photo-review-01-photo-720w.webp",
+      "imageSha256": "5847264e513fc3a0066a14ed268adf1e23b28c93b8d10c313bc02844ae57acdb",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Comece pela foto",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Depois de escolher o posto, tocar em \"Fotografar preço\" e tirar a foto, o app abre a revisão. Nada é enviado até você tocar em \"Enviar\".",
+      "controlLabelPtBr": "Fotografar preço",
+      "expectedPtBr": "A foto aparece com o posto escolhido acima.",
+      "recoveryPtBr": "\"Trocar posto\" descarta a foto e os preços editados: será preciso fotografar de novo.",
+      "altPtBr": "Revisão com o posto, o botão “Trocar posto” e a foto da placa numa moldura. Exemplo ilustrativo com posto e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 42,
+        "y": 723,
+        "width": 996,
+        "height": 747
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu15-s2",
+      "navTitlePtBr": "Recorte a placa",
+      "image": "/assets/app/photo-review-01-photo-720w.webp",
+      "imageSha256": "5847264e513fc3a0066a14ed268adf1e23b28c93b8d10c313bc02844ae57acdb",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Recorte a placa",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Amplie e arraste a foto com os dedos dentro da moldura e toque em \"Recortar na moldura\".",
+      "controlLabelPtBr": "Recortar na moldura",
+      "expectedPtBr": "O app lê os preços no recorte.",
+      "recoveryPtBr": "Dois toques desfazem o zoom. \"Ler de novo\" lê a foto original outra vez.",
+      "altPtBr": "Foto da placa de preços dentro da moldura de recorte. Exemplo ilustrativo com posto e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 42,
+        "y": 1490,
+        "width": 996,
+        "height": 126
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu15-s3",
+      "navTitlePtBr": "Confira cada valor",
+      "image": "/assets/app/photo-review-02-values-720w.webp",
+      "imageSha256": "3cdfac465930c6ce606a5cedb559b3245a1d7ca7affa18c36e04d3d7388cfc00",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Confira cada valor",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Em \"Confira os preços\", corrija o campo de cada combustível. Campo em branco não é enviado.",
+      "controlLabelPtBr": "Confira os preços",
+      "expectedPtBr": "Cada linha mostra o combustível, o valor e a unidade.",
+      "recoveryPtBr": "Se nada for lido, recorte mais perto da placa ou digite o valor.",
+      "altPtBr": "Lista de combustíveis com o preço de cada um para conferir. Exemplo ilustrativo com posto e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 42,
+        "y": 1225,
+        "width": 975,
+        "height": 585
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu15-s4",
+      "navTitlePtBr": "Ajuste os combustíveis",
+      "image": "/assets/app/photo-review-04-choose-fuel-720w.webp",
+      "imageSha256": "1ad83782366cfe93ff3a297ea9641d85efbd095cf244d09179cbfa6006f6f523",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Ajuste os combustíveis",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Use \"Adicionar combustível\" para o que faltou e o ✕ para remover. Um valor lido sem nome pede \"Escolher combustível\".",
+      "controlLabelPtBr": "Escolher combustível",
+      "expectedPtBr": "Só os combustíveis com valor entram no envio.",
+      "recoveryPtBr": "Se um valor não for de combustível, descarte-o no ✕.",
+      "altPtBr": "Painel “Escolher combustível” para um valor lido sem nome. Exemplo ilustrativo com posto e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 40,
+        "y": 1190,
+        "width": 1000,
+        "height": 600
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu15-s5",
+      "navTitlePtBr": "Confirme o preço padrão",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "Passo descrito em texto: o aviso só aparece quando a foto mostra uma condição de preço.",
+      "state": "Confirme o preço padrão",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Se aparecer o aviso de preço com restrições, informe apenas o preço disponível sem forma de pagamento, aplicativo ou cadastro e marque \"Conferi que estes são os preços padrão.\".",
+      "controlLabelPtBr": "Conferi que estes são os preços padrão.",
+      "expectedPtBr": "Qualquer edição desmarca a caixa, para você conferir de novo.",
+      "recoveryPtBr": "Se o preço só vale com aplicativo ou cadastro, não o envie como preço padrão.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu15-s6",
+      "navTitlePtBr": "Envie",
+      "image": "/assets/app/photo-review-03-send-720w.webp",
+      "imageSha256": "e718fe48fdf37d49aa0cab15cc9515edae2109b08050a6a0185ab5b0957f745d",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Envie",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Toque em \"Enviar 3 preços\". O número acompanha os campos preenchidos.",
+      "controlLabelPtBr": "Enviar 3 preços",
+      "expectedPtBr": "O app salva os preços e começa o envio.",
+      "recoveryPtBr": "O botão só funciona com foto anexada e ao menos um preço. A foto precisa ser enviada em até 24 horas.",
+      "altPtBr": "Fim da revisão com o botão “Enviar 3 preços”. Exemplo ilustrativo com posto e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 42,
+        "y": 1691,
+        "width": 996,
+        "height": 125
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    }
+  ]
+}

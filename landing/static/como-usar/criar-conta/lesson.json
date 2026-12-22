@@ -1,0 +1,118 @@
+{
+  "lessonId": "TU11",
+  "slug": "criar-conta",
+  "titlePtBr": "Criar uma conta gratuita",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu11-s1",
+      "navTitlePtBr": "Abra o cadastro",
+      "image": "/assets/app/account-01-guest-profile-720w.webp",
+      "imageSha256": "8cf315987810b7c33643089f0e9587cd0a80baa07b405d8ac328603fe8ecb77d",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra o cadastro",
+      "prerequisite": "App aberto, sem conta.",
+      "instructionPtBr": "Toque em \"Perfil\" e depois em \"Entrar ou criar conta gratuita\".",
+      "controlLabelPtBr": "Entrar ou criar conta gratuita",
+      "expectedPtBr": "Abre \"Conta gratuita\". Consultar preços continua funcionando sem conta.",
+      "recoveryPtBr": "O mesmo caminho está em \"Configurações\", na entrada \"Conta\".",
+      "altPtBr": "Perfil de visitante com o botão “Entrar ou criar conta gratuita”.",
+      "target": {
+        "x": 74,
+        "y": 568,
+        "width": 930,
+        "height": 144
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AuthScreen.kt"
+      ],
+      "capturedAt": "2026-12-14",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu11-s2",
+      "navTitlePtBr": "Escolha como entrar",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura no aplicativo.",
+      "state": "Escolha como entrar",
+      "prerequisite": "App aberto, sem conta.",
+      "instructionPtBr": "Toque em \"Criar conta por e-mail\" ou, quando aparecer, em \"Continuar com o Google\".",
+      "controlLabelPtBr": "Criar conta por e-mail",
+      "expectedPtBr": "Por e-mail, a tela \"Criar conta\" pede \"Nome público\" e \"E-mail\".",
+      "recoveryPtBr": "Se você já tem uma chave, entre primeiro em \"Entrar com a chave\".",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AuthScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu11-s3",
+      "navTitlePtBr": "Preencha nome e e-mail",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura no aplicativo.",
+      "state": "Preencha nome e e-mail",
+      "prerequisite": "App aberto, sem conta.",
+      "instructionPtBr": "Digite o \"Nome público\", que aparece no fórum e nos comentários, e o \"E-mail\", que fica privado. Depois toque em \"Enviar código\".",
+      "controlLabelPtBr": "Enviar código",
+      "expectedPtBr": "Abre \"Verifique seu e-mail\".",
+      "recoveryPtBr": "O nome precisa de 2 a 40 caracteres, com ao menos duas letras e até quatro dígitos, e não pode ser um nome reservado.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AuthScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu11-s4",
+      "navTitlePtBr": "Confirme o código",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura no aplicativo.",
+      "state": "Confirme o código",
+      "prerequisite": "App aberto, sem conta.",
+      "instructionPtBr": "Digite o \"Código de 6 dígitos\" que chegou no e-mail e toque em \"Verificar código\".",
+      "controlLabelPtBr": "Verificar código",
+      "expectedPtBr": "Aparece \"Sua conta está pronta\".",
+      "recoveryPtBr": "O código vale 10 minutos. Depois de \"Código errado, tente de novo\" ou \"Código expirado, peça outro\", use \"Reenviar código\".",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AuthScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu11-s5",
+      "navTitlePtBr": "Guarde sua chave",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura no aplicativo.",
+      "state": "Guarde sua chave",
+      "prerequisite": "App aberto, sem conta.",
+      "instructionPtBr": "Copie ou exporte a chave mostrada para um lugar privado e toque em \"Continuar para o abastevo\".",
+      "controlLabelPtBr": "Continuar para o abastevo",
+      "expectedPtBr": "Você volta à tela de onde veio, já conectado.",
+      "recoveryPtBr": "Se perder a chave, use \"Perdi minha chave\" com o e-mail cadastrado.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AuthScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

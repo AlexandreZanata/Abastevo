@@ -30,9 +30,9 @@ test('both tutorial hubs and all steps are available in their languages without 
         : 'Traducción y revisión con IA. Prevalece el original en portugués.';
       assert.ok(index.includes(review), `translation review on ${hub}`);
       assert.ok(index.includes(`<html lang="${code}">`));
-      assert.equal(new Set([...index.matchAll(/ data-chapter="(TU\d\d)"/g)].map(([, id]) => id)).size, 30);
+      assert.equal(new Set([...index.matchAll(/ data-chapter="(TU\d\d)"/g)].map(([, id]) => id)).size, 35);
       assert.equal([...index.matchAll(/<li data-tutorial /g)].length, sourceChapters.length);
-      assert.equal([...index.matchAll(/<span class="next-status">/g)].length, 30 - sourceChapters.length);
+      assert.equal([...index.matchAll(/<span class="next-status">/g)].length, 35 - sourceChapters.length);
       assert.ok(sitemap.includes(`<loc>${origin}${hub}</loc>`));
       let count = 0;
       for (const source of sourceChapters) {
@@ -74,8 +74,8 @@ test('both tutorial hubs and all steps are available in their languages without 
         assert.ok([...navigation.matchAll(/href="([^"]+)"/g)].every(([, target]) => target.startsWith(hub)));
         count += steps.length;
       }
-      assert.equal(sourceChapters.length, 16);
-      assert.equal(count, 90);
+      assert.equal(sourceChapters.length, 32);
+      assert.equal(count, 167);
     }
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });

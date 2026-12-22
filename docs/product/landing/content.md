@@ -38,7 +38,7 @@ pt-BR strings, so a changed app screen points at the page or field to update.
 | `/termos/` | Community terms | Yes / Yes | Reporting/moderation rules from the moderation policy |
 | `/guias/` + 3 evergreen guides | Education (P26) | Yes / Yes | Retained unchanged by the redesign |
 | `/como-usar/` | Tutorial hub: one list per subject with step counts, search, upcoming chapters | Yes / Yes | New in redesign (LR15); crawlable links, no placeholders |
-| `/como-usar/<slug>/` | 30 chapters, one per TU01–TU30 slug frozen in the tutorial catalog | Yes / Yes | New in redesign (LR16–LR24); read one step at a time (all steps without JavaScript), step list beside, one capture per step; pending chapters show a factual note, never invented screens |
+| `/como-usar/<slug>/` | One chapter per catalog slug. TU01–TU35; TU18, TU24 and TU25 stay listed as planned until the app exposes them | Yes / Yes | Slugs are frozen; read one step at a time (all steps without JavaScript), step list beside, one capture or a written explanation per step. Screens that only exist after a server write are real app components rendered with a fictitious station and prices, labelled as such |
 | `/billing/checkout/return/` and `/billing/checkout/cancel/` | Stripe return and recovery instructions | No / No | Static guidance only. Neither page reads a session identifier, confirms a payment or changes access. |
 | `/404.html` | Real 404 | No / No | Short message with links to home and repository |
 

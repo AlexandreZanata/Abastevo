@@ -1,5 +1,5 @@
 {
-  "lastmod": "2026-12-14",
+  "lastmod": "2026-12-21",
   "common": {
     "reader": {
       "steps": "Steps",
@@ -73,49 +73,9 @@
     ]
   },
   "pending": {
-    "TU01": {
-      "title": "Getting started",
-      "summary": "Initial sync and choosing a city."
-    },
-    "TU03": {
-      "title": "Understand Explore",
-      "summary": "Fuel cards and theme controls."
-    },
-    "TU04": {
-      "title": "Search cities and stations",
-      "summary": "The search entry has yet to be observed on the device."
-    },
-    "TU11": {
-      "title": "Create a free account",
-      "summary": "The sign-up screen was verified. Android blocks screenshots of this screen."
-    },
-    "TU12": {
-      "title": "Sign in with your key and keep a backup",
-      "summary": "Android blocks screenshots of account key screens with FLAG_SECURE."
-    },
-    "TU15": {
-      "title": "Crop a photo and check the readings",
-      "summary": "Requires a synthetic price board image created for testing."
-    },
-    "TU16": {
-      "title": "Understand submissions and the queue",
-      "summary": "Queue states require test submissions in a disposable environment."
-    },
     "TU18": {
       "title": "Rate, comment and reply",
       "summary": "Requires an account. Captures are taken without sending a submission."
-    },
-    "TU19": {
-      "title": "Confirm or dispute a price",
-      "summary": "Requires an account. Captures are taken without submitting a vote."
-    },
-    "TU20": {
-      "title": "Mark a contribution as helpful or not helpful",
-      "summary": "The source tutorial lists Android implementation as pending."
-    },
-    "TU22": {
-      "title": "Suggest a missing station",
-      "summary": "The option was not observed in the screens reached during testing."
     },
     "TU24": {
       "title": "Request station representation",
@@ -124,13 +84,66 @@
     "TU25": {
       "title": "Manage authorized information",
       "summary": "The option has yet to be observed. Approved scope is pending."
-    },
-    "TU27": {
-      "title": "Local notifications",
-      "summary": "The switch was observed off. Operating system permission remains pending."
     }
   },
   "chapters": {
+    "TU01": {
+      "slug": "first-steps",
+      "title": "First steps",
+      "description": "Start using Abastevo: accept the terms, see the introduction, choose your city and download the first ANP survey.",
+      "summary": "Terms, introduction, city and first survey.",
+      "related": {
+        "/como-usar/escolher-cidade/": "Choose a city",
+        "/como-usar/explorar/": "Understand the Explore screen",
+        "/termos/": "Terms of use and moderation",
+        "/privacidade/": "Privacy policy",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu01-s1": {
+          "title": "Read before you start",
+          "instruction": "The first launch shows “Before you start”. If you like, tap “Read the Terms of Use” or “Read the Privacy Policy”; both open in the browser.",
+          "expected": "Nothing opens until you accept.",
+          "recovery": "“I do not accept · leave the app” closes the app without saving anything.",
+          "visual": "Terms screen with links to the Terms of Use and Privacy Policy, the acceptance box and the continue button."
+        },
+        "tu01-s2": {
+          "title": "Accept the terms",
+          "instruction": "Check the box that says you accept the Terms of Use and have read the Privacy Policy, then tap “Accept and continue”.",
+          "expected": "The button works only after you check the box. Step 1 of 5 appears next.",
+          "recovery": "If the app says it could not record the acceptance, tap “Accept and continue” again.",
+          "visual": "Terms screen with the box checked and the continue button enabled."
+        },
+        "tu01-s3": {
+          "title": "Choose how to start",
+          "instruction": "On the welcome screen, tap “Check local prices” to go straight to your city, or “Take a tour” to see the introduction.",
+          "expected": "Checking prices is free and needs no account.",
+          "recovery": "“Skip” jumps to the last page of the introduction; choosing the city still comes after it.",
+          "visual": "Welcome screen with the buttons to check prices and to see the introduction."
+        },
+        "tu01-s4": {
+          "title": "Take the tour",
+          "instruction": "In the introduction, use “Next” and “Back”. It explains offline use, contributions and vehicles.",
+          "expected": "On the last page, “Get started” or “Skip for now” ends the tour.",
+          "recovery": "Everything the tour shows stays available afterwards.",
+          "visual": "Offline use page of the introduction with the back and next buttons."
+        },
+        "tu01-s5": {
+          "title": "Set your city",
+          "instruction": "Under “Where do you fill up?”, tap “Choose my city” or “Use my location”. The latest ANP survey starts downloading right away.",
+          "expected": "The survey card says “Prices ready on this device” when the download ends.",
+          "recovery": "“Skip for now” opens the app without a city; you can choose it later in “Explore”.",
+          "visual": "City step with the ANP survey card and the buttons to choose the city or use your location."
+        },
+        "tu01-s6": {
+          "title": "Change the week if you want",
+          "instruction": "Before choosing the city, tap “Choose another week” to use an earlier survey. An older week asks you to confirm the download.",
+          "expected": "The chosen week appears on the survey card.",
+          "recovery": "Without internet the app cannot reach the ANP; reconnect and tap “Try again”.",
+          "visual": "List of ANP survey weeks to pick an earlier one."
+        }
+      }
+    },
     "TU02": {
       "slug": "choose-city",
       "title": "Choose a city",
@@ -184,6 +197,118 @@
           "expected": "Prices, stations and the map now use the selected city. The example shows São Paulo, SP, for November 8–14, 2026.",
           "recovery": "The city is saved on the device for the next time you open the app.",
           "visual": "Home screen with SÃO PAULO, SP, November 8–14, 2026, the ANP and Community selector, and “Prices in your city”."
+        }
+      }
+    },
+    "TU03": {
+      "slug": "explore-screen",
+      "title": "Understand the Explore screen",
+      "description": "Read the Abastevo Explore screen: city, survey week, official ANP and community prices, filters and shortcuts.",
+      "summary": "City, week, price sources and shortcuts.",
+      "related": {
+        "/como-usar/precos-anp/": "Check the ANP price table",
+        "/como-usar/buscar/": "Search cities and stations",
+        "/como-usar/semanas-anp/": "Switch or download a survey week",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu03-s1": {
+          "title": "Read the top bar",
+          "instruction": "Tap “Explore” in the bottom bar. At the top are the notifications bell, your profile, the city and the survey week.",
+          "expected": "Tapping the city opens the city picker; tapping the week opens the week list.",
+          "recovery": "With no city yet, use “Choose my city”.",
+          "visual": "Explore screen with the header, city, survey week and average price cards per fuel."
+        },
+        "tu03-s2": {
+          "title": "Check the tank and savings cards",
+          "instruction": "With a saved vehicle, the tank-fill cost card comes first and “Go to station” opens the route. When there is data, another card shows how far the lowest price is below the average.",
+          "expected": "“Find stations” opens the list and “Compare” tells whether the detour is worth it.",
+          "recovery": "Without a vehicle, the app invites you to contribute a price.",
+          "visual": "Explore with the tank-fill cost at the cheapest station and the gap between the lowest and average price."
+        },
+        "tu03-s3": {
+          "title": "Pick the source",
+          "instruction": "Use “ANP” or “Community”. ANP is the official weekly survey; community prices are recent submissions from drivers.",
+          "expected": "The two sources are always kept apart.",
+          "recovery": "With no recent submissions the app says so and offers to contribute a price.",
+          "visual": "Explore switched to community prices, saying there are no current ones."
+        },
+        "tu03-s4": {
+          "title": "Sort the cards",
+          "instruction": "Under “Prices in your city”, tap “Filters” and choose average, lowest or highest price.",
+          "expected": "Each card then shows the value you chose.",
+          "recovery": "Switch back to average to see the survey average.",
+          "visual": "Sort panel with average, lowest and highest price options."
+        },
+        "tu03-s5": {
+          "title": "Open a fuel",
+          "instruction": "Scroll to see every fuel and tap a card to open the stations surveyed for it.",
+          "expected": "The station list opens with that fuel selected.",
+          "recovery": "If the city had no survey that week, the app says so; change the week or the city.",
+          "visual": "Diesel, natural gas and LPG cards on the Explore screen."
+        },
+        "tu03-s6": {
+          "title": "Use the shortcuts",
+          "instruction": "At the end of the list, use “View on map” or the location, history, stations, vehicles and settings shortcuts.",
+          "expected": "Each shortcut opens the matching screen.",
+          "recovery": "With old data or an error, tap “Sync now”. Offline, the app shows saved data and says so.",
+          "visual": "End of the Explore screen with the map button and shortcuts."
+        }
+      }
+    },
+    "TU04": {
+      "slug": "search-cities-and-stations",
+      "title": "Search cities and stations",
+      "description": "Find a city by name or state in the Abastevo app, then find a station by name, from the city list or directly on the map.",
+      "summary": "Search by name, state, station list and map.",
+      "related": {
+        "/como-usar/escolher-cidade/": "Choose a city",
+        "/como-usar/postos/": "Find a station and navigate to it",
+        "/como-usar/explorar/": "Understand the Explore screen",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu04-s1": {
+          "title": "Open the city search",
+          "instruction": "Tap the city name at the top of “Explore” or the location shortcut.",
+          "expected": "The location picker opens with the search field and the state list.",
+          "recovery": "“Use current location” tries to detect the city; if it fails, pick it by hand.",
+          "visual": "Location picker with the search field and the list of states."
+        },
+        "tu04-s2": {
+          "title": "Type the name",
+          "instruction": "In the search field, type at least 2 letters and tap the city.",
+          "expected": "The choice is done at once. If no week is downloaded for the city, the week panel opens.",
+          "recovery": "If nothing is found, check the spelling or browse by state.",
+          "visual": "Search with part of a name typed and the results below."
+        },
+        "tu04-s3": {
+          "title": "Or browse by state",
+          "instruction": "Tap the state and, in the city list, use “Search municipality”.",
+          "expected": "Tapping the city finishes the choice.",
+          "recovery": "If the state has no city with prices that week, the app says so and you can pick another.",
+          "visual": "City list of a state with the municipality search field."
+        },
+        "tu04-s4": {
+          "title": "Open the station list",
+          "instruction": "In “Explore”, tap the stations shortcut or a fuel card.",
+          "expected": "The station list shows the chosen fuel, cheapest first.",
+          "recovery": "If it asks to download station prices, do that before searching.",
+          "visual": "Station list with the fuel selector and the name search field."
+        },
+        "tu04-s5": {
+          "title": "Search by name",
+          "instruction": "In “Search by station name”, type part of the name.",
+          "expected": "Only matching stations stay in the list.",
+          "recovery": "If none match, clear the search or change the fuel.",
+          "visual": "Station list filtered by the typed text."
+        },
+        "tu04-s6": {
+          "title": "Search on the map",
+          "instruction": "In the “Map” tab, tap “Search stations…”, type at least 2 letters and confirm.",
+          "expected": "A single match opens the route; several open a station chooser.",
+          "recovery": "The map search covers the current city; if nothing is found, change the city.",
+          "visual": "Map with the city stations and the search field on top."
         }
       }
     },
@@ -453,10 +578,10 @@
       "steps": {
         "tu10-s1": {
           "title": "Community",
-          "instruction": "Tap “Community” in the bottom bar. The tab brings together “Contribute price”, “Abastevo Forum” and “Community prices”.",
+          "instruction": "Tap “Community” in the bottom bar. The tab brings together the report price button, “Abastevo Forum” and “Community prices”.",
           "expected": "Anyone can browse. Ratings, comments and votes require a free account.",
           "recovery": "Use the refresh button next to “Community prices” to reload the list.",
-          "visual": "Community in Sorriso, MT, with the drivers-helping-drivers card, contribution button, forum entry and community prices section."
+          "visual": "Community in Sorriso, MT, with the report price card, forum entry, contribution ranking and community prices section."
         },
         "tu10-s2": {
           "title": "Most recent",
@@ -509,6 +634,112 @@
         }
       }
     },
+    "TU11": {
+      "slug": "create-free-account",
+      "title": "Create a free account",
+      "description": "Create the free Abastevo account by email or with Google, confirm the code, pick a public name and keep your account key safe.",
+      "summary": "Sign up by email or Google, with a public name.",
+      "related": {
+        "/como-usar/chave-e-backup/": "Sign in with your key and back it up",
+        "/como-usar/conta-e-privacidade/": "Account, privacy and deletion",
+        "/termos/": "Terms of use and moderation",
+        "/privacidade/": "Privacy policy",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu11-s1": {
+          "title": "Open the sign-up",
+          "instruction": "Tap “Profile” and then “Sign in or create free account”.",
+          "expected": "The free account screen opens. Checking prices keeps working without an account.",
+          "recovery": "The same entry is in the settings, under account.",
+          "visual": "Guest profile with the sign in or create free account button."
+        },
+        "tu11-s2": {
+          "title": "Choose how to sign up",
+          "instruction": "Tap “Create account with email” or, when offered, “Continue with Google”.",
+          "expected": "By email, the next screen asks for a public name and an email.",
+          "recovery": "If you already have a key, sign in with “Sign in with key” first.",
+          "visual": "The app blocks screenshots on account screens."
+        },
+        "tu11-s3": {
+          "title": "Fill in name and email",
+          "instruction": "Type the public name, shown in the forum and comments, and the email, which stays private. Then tap “Send code”.",
+          "expected": "The screen asks you to check your email.",
+          "recovery": "The name needs 2 to 40 characters, at least two letters, at most four digits, and cannot be reserved.",
+          "visual": "The app blocks screenshots on account screens."
+        },
+        "tu11-s4": {
+          "title": "Confirm the code",
+          "instruction": "Type the 6-digit code from the email and tap “Verify code”.",
+          "expected": "The app says your account is ready.",
+          "recovery": "The code lasts 10 minutes. If it is wrong or expired, request a new one with “Resend code”.",
+          "visual": "The app blocks screenshots on account screens."
+        },
+        "tu11-s5": {
+          "title": "Keep your key",
+          "instruction": "Copy or export the key shown to a private place and tap “Continue to abastevo”.",
+          "expected": "You return to where you were, now signed in.",
+          "recovery": "If you lose the key, use “I lost my key” with your email.",
+          "visual": "The app blocks screenshots on account screens."
+        }
+      }
+    },
+    "TU12": {
+      "slug": "sign-in-with-key",
+      "title": "Sign in with your key and back it up",
+      "description": "Sign in to Abastevo with your account key, back the key up, recover access by email and link your Google account to the profile.",
+      "summary": "Key sign-in, backup, recovery and Google.",
+      "related": {
+        "/como-usar/criar-conta/": "Create a free account",
+        "/como-usar/conta-e-privacidade/": "Account, privacy and deletion",
+        "/excluir-conta/": "Delete your account and data",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu12-s1": {
+          "title": "Open key sign-in",
+          "instruction": "In “Profile”, tap “Sign in or create free account” and then “Sign in with key”.",
+          "expected": "The welcome back screen opens.",
+          "recovery": "Google users can tap “Continue with Google” on the same screen when offered.",
+          "visual": "Guest profile with the sign in button."
+        },
+        "tu12-s2": {
+          "title": "Paste the key",
+          "instruction": "Paste the key into “Account key” and tap “Sign in with key”.",
+          "expected": "You return to the previous screen, signed in.",
+          "recovery": "If the key is wrong, copy the whole key again, without spaces.",
+          "visual": "The app blocks screenshots on account screens."
+        },
+        "tu12-s3": {
+          "title": "Find your key",
+          "instruction": "In “Profile”, tap “Manage account”. The account key card shows the key hidden.",
+          "expected": "The eye icon asks you to unlock the phone and the key hides again after 60 seconds.",
+          "recovery": "Without a screen lock, set one up in Android before showing or exporting the key.",
+          "visual": "The app blocks screenshots on account screens."
+        },
+        "tu12-s4": {
+          "title": "Back it up",
+          "instruction": "Tap “Copy key” or “Export key”, read the warning and tap “Continue”.",
+          "expected": "A copied key leaves the clipboard after a minute; an exported key becomes a file only you should keep.",
+          "recovery": "Never send the key to anyone: whoever has it can use your account.",
+          "visual": "The app blocks screenshots on account screens."
+        },
+        "tu12-s5": {
+          "title": "Recover access",
+          "instruction": "If you lose the key, tap “I lost my key”, give your email and then the code you receive.",
+          "expected": "You get a new key; the old one stops working and other devices are signed out.",
+          "recovery": "If no account uses that email, check the address.",
+          "visual": "The app blocks screenshots on account screens."
+        },
+        "tu12-s6": {
+          "title": "Prepare recovery",
+          "instruction": "In “Manage account”, add or change the recovery email and, if you like, use “Link Google”.",
+          "expected": "The app asks you to sign in again before changing access.",
+          "recovery": "Signing out of all devices ends the sessions and erases that account’s local data, including the send queue.",
+          "visual": "The app blocks screenshots on account screens."
+        }
+      }
+    },
     "TU13": {
       "slug": "account-privacy-and-deletion",
       "title": "Account, privacy and deletion",
@@ -552,10 +783,10 @@
         },
         "tu13-s5": {
           "title": "Signed in",
-          "instruction": "After creating the account, “Profile” shows “Signed in” and the active free account status.",
+          "instruction": "After creating the account, open “Profile” and tap “Manage account”. The screen shows “Signed in” and the active free account status.",
           "expected": "You can now comment in the forum and submit prices. Paid features never affect ranking or trust.",
           "recovery": "The account stays on the device until you sign out or delete it.",
-          "visual": "Signed-in profile showing an active free account, Premium plan and benefits, Driver hub and private reports."
+          "visual": "Account screens are protected from screenshots so account keys never appear in images."
         },
         "tu13-s6": {
           "title": "Privacy",
@@ -584,62 +815,169 @@
       "slug": "photograph-a-price",
       "title": "Photograph a fuel price",
       "description": "Contribute a fuel price in Abastevo by choosing the station, photographing the posted prices, checking the reading and sending it for verification.",
-      "summary": "7 steps, 3 described without screenshots, for choosing a station, taking a photo and submitting prices.",
+      "summary": "Choose the station, take the photo and send.",
       "related": {
+        "/como-usar/revisar-precos/": "Crop and review the values",
+        "/como-usar/envio-e-fila/": "Understand sending and the queue",
         "/guias/direitos-do-consumidor-no-posto/": "Consumer rights at the station",
-        "/como-usar/minhas-contribuicoes/": "Track your contributions",
+        "/como-usar/minhas-contribuicoes/": "My contributions",
         "/como-usar/": "All tutorials",
         "/guias/": "Educational guides"
       },
       "steps": {
         "tu14-s1": {
-          "title": "Choose a city",
-          "instruction": "In “Community”, tap “Contribute price”. “Take price photo” first asks you to pick a station. Check the city, use “Choose city” to change it and review the list.",
-          "expected": "The app lists city stations with their public addresses.",
-          "recovery": "If asked to sign in, create a free account from “Profile”. Viewing prices stays free of account requirements.",
-          "visual": "“Pick the station for this price” in Sorriso, MT, with city picker, station name and the station list."
+          "title": "Start the contribution",
+          "instruction": "In the “Community” tab, tap the report price button. On the photo screen, pick the station by name or nearby.",
+          "expected": "The list shows the city stations with their public address.",
+          "recovery": "For another city, use the choose city button. To search around you, allow your location.",
+          "visual": "Photo price screen with search by name, nearby, the location request, the city and the station list."
         },
         "tu14-s2": {
-          "title": "Station name",
-          "instruction": "Find the station in “Station name” and select the correct result.",
-          "expected": "The list shows matching stations only.",
-          "recovery": "If you cannot find it, check the selected city.",
-          "visual": "The search dallas yields one station with a public address in Sorriso, MT."
+          "title": "Choose the station",
+          "instruction": "Tap search by name, type part of the name and tap the right station.",
+          "expected": "Only matching stations stay in the list.",
+          "recovery": "Not there? Check the city.",
+          "visual": "Station chooser with search by name selected, typed text and one matching station."
         },
         "tu14-s3": {
-          "title": "Take price photo",
-          "instruction": "Tap “Take price photo” after selecting the station. Use “Change station” if you chose the wrong one.",
-          "expected": "The device camera opens.",
-          "recovery": "Check the station name first. The photo is attributed to the selected station.",
-          "visual": "Selected station highlighted, with “Change station” and “Take price photo”."
+          "title": "Tap to photograph",
+          "instruction": "With the station chosen, tap the photograph price button. Change the station if it is wrong.",
+          "expected": "With a connection, the camera opens.",
+          "recovery": "If the app asks you to check the station and connection, check your internet and try again.",
+          "visual": "Photo screen with the selected station, the photograph button and the change station option."
         },
         "tu14-s4": {
           "title": "Camera permission",
           "instruction": "The first time, Android asks whether the app can take photos. Select “While using the app” or “Only this time”.",
           "expected": "After you grant permission, the camera opens.",
-          "recovery": "If you choose “Don't allow”, you can still contribute a price without a photo.",
-          "visual": "Android permission prompt for photos and videos with the two allow choices and “Don't allow”."
+          "recovery": "Without a photo nothing is sent. If you chose “Don’t allow”, enable the camera in Android settings and try again.",
+          "visual": "Android permission prompt for photos and videos with the two allow choices and “Don’t allow”."
         },
         "tu14-s5": {
-          "title": "Device camera",
-          "instruction": "When the camera opens, photograph only the price board, straight on and with the figures legible. Keep people and license plates out of the photo.",
-          "expected": "The photo appears attached on “Take price photo”.",
-          "recovery": "If it is blurry or cut off, choose “Take another photo”.",
-          "visual": "The emulator camera shows a test scene. It has no actual price board."
+          "title": "Photograph the price board",
+          "instruction": "The camera opens inside the app. Point it at the board and tap the shutter. Avoid people and licence plates.",
+          "expected": "The photo returns to the review.",
+          "recovery": "If the photo fails, try again. You can also take another one later.",
+          "visual": "The emulator camera shows a test scene, not a real price board."
         },
         "tu14-s6": {
-          "title": "Crop to frame",
-          "instruction": "With the photo attached, use “Crop to frame” to focus on the prices or “Read this photo again” to repeat the reading.",
-          "expected": "The attachment notice says the photo will go to the outbox with your price. The app tries to read the values.",
-          "recovery": "If the app cannot read the photo, enter the prices manually.",
-          "visual": "The emulator only provides a test scene, so there is no actual price board photo for this step."
+          "title": "Crop to the prices",
+          "instruction": "In the review, crop to the frame to focus on the prices or read the photo again.",
+          "expected": "The app reads the photo and fills what it can.",
+          "recovery": "If nothing is read, crop closer or add a fuel and type the value.",
+          "visual": "Review with the station, the change station button and the board photo in a frame. Illustrative example with a fictitious station and prices; nothing was sent."
         },
         "tu14-s7": {
-          "title": "Add a fuel",
-          "instruction": "Check the values the app read, or tap “Add a fuel” and enter the price for each fuel in the photo. Then tap the submit button.",
-          "expected": "Blank fuel entries are skipped. The submission goes to community verification and appears under “My contributions”.",
-          "recovery": "If submission fails, the app tells you and sends nothing. Try again.",
-          "visual": "In the documented Portuguese build, the submit button incorrectly uses the plural for a single price. This step remains text-only until that screen can be captured after correction."
+          "title": "Review and send",
+          "instruction": "Check the values or add a missing fuel. Then tap the send button, which shows how many prices go.",
+          "expected": "Empty fields are not sent. The submission shows up in your contributions.",
+          "recovery": "If the connection drops after saving, the prices stay queued and are retried.",
+          "visual": "End of the review with the send 3 prices button. Illustrative example with a fictitious station and prices; nothing was sent."
+        }
+      }
+    },
+    "TU15": {
+      "slug": "review-photo-prices",
+      "title": "Crop and review the values",
+      "description": "Crop the price board photo in Abastevo, check every fuel the app read and correct the values before you send the prices.",
+      "summary": "Crop the photo and check each fuel.",
+      "related": {
+        "/como-usar/fotografar-preco/": "Photograph a fuel price",
+        "/como-usar/envio-e-fila/": "Understand sending and the queue",
+        "/termos/": "Terms of use and moderation",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu15-s1": {
+          "title": "Start from the photo",
+          "instruction": "After choosing the station and taking the photo, the app opens the review. Nothing is sent until you tap the send button.",
+          "expected": "The photo appears below the chosen station.",
+          "recovery": "Changing the station discards the photo and edited prices; you have to take it again.",
+          "visual": "Review with the station, the change station button and the board photo in a frame. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu15-s2": {
+          "title": "Crop the board",
+          "instruction": "Pinch and drag the photo inside the frame and tap “Crop to frame”.",
+          "expected": "The app reads the prices in the cropped area.",
+          "recovery": "A double tap resets the zoom. “Read again” reads the original photo again.",
+          "visual": "Price board photo inside the crop frame. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu15-s3": {
+          "title": "Check every value",
+          "instruction": "Under “Check the prices”, fix each fuel field. An empty field is not sent.",
+          "expected": "Each row shows the fuel, the value and the unit.",
+          "recovery": "If nothing is read, crop closer to the board or type the value.",
+          "visual": "Fuel list with each price to check. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu15-s4": {
+          "title": "Adjust the fuels",
+          "instruction": "Use “Add a fuel” for a missing one and ✕ to remove. A value read without a name asks you to choose the fuel.",
+          "expected": "Only fuels with a value are sent.",
+          "recovery": "If a number is not a fuel price, discard it with ✕.",
+          "visual": "Choose fuel panel for a value read without a name. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu15-s5": {
+          "title": "Confirm the standard price",
+          "instruction": "If the restricted price warning appears, report only the price anyone gets, with no payment method, app or sign-up, and check the confirmation box.",
+          "expected": "Any edit unchecks the box so you verify again.",
+          "recovery": "Do not send an app-only or members-only price as the standard one.",
+          "visual": "Described in words: the warning only appears when the photo shows a price condition."
+        },
+        "tu15-s6": {
+          "title": "Send",
+          "instruction": "Tap the send button. Its number follows the filled fields.",
+          "expected": "The app saves the prices and starts sending.",
+          "recovery": "The button needs an attached photo and at least one price. The photo must be sent within 24 hours.",
+          "visual": "End of the review with the send 3 prices button. Illustrative example with a fictitious station and prices; nothing was sent."
+        }
+      }
+    },
+    "TU16": {
+      "slug": "sending-and-queue",
+      "title": "Understand sending and the queue",
+      "description": "What happens after you send prices in Abastevo: the send queue, receipt by the server, refusal, follow-up and cancellation.",
+      "summary": "Queue, receipt, refusal and cancellation.",
+      "related": {
+        "/como-usar/revisar-precos/": "Crop and review the values",
+        "/como-usar/minhas-contribuicoes/": "My contributions",
+        "/como-usar/offline-e-recuperacao/": "Offline maps and recovery",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu16-s1": {
+          "title": "Wait for the save",
+          "instruction": "After sending, the app says it is saving the reviewed prices and then that they were saved. Tap to go back to the community.",
+          "expected": "Sending continues on its own.",
+          "recovery": "If the connection drops after saving, the prices stay queued and are retried automatically.",
+          "visual": "Saved prices notice with the number queued. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu16-s2": {
+          "title": "Confirm the receipt",
+          "instruction": "If you stay on the screen, the app says the prices were sent.",
+          "expected": "Received by the server is not the same as validated.",
+          "recovery": "Do not send the same photo again; follow it under your contributions.",
+          "visual": "Prices sent notice saying validation is in progress. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu16-s3": {
+          "title": "Understand a refusal",
+          "instruction": "When the app says some prices were refused, the others were received by the server.",
+          "expected": "The reason appears as a code, for example an expired photo.",
+          "recovery": "Take a new photo and review the refused values.",
+          "visual": "Some prices refused notice with the received count and the reason. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu16-s4": {
+          "title": "Follow your submissions",
+          "instruction": "Tap “Profile” and then “My contributions”.",
+          "expected": "The list exists only on this phone. The totals show what is queued and what was cancelled.",
+          "recovery": "If it fails to load, tap “Try again”.",
+          "visual": "My contributions screen with no submissions yet on this phone."
+        },
+        "tu16-s5": {
+          "title": "Cancel what has not left",
+          "instruction": "On a queued item, tap ✕ to cancel the submission.",
+          "expected": "The item is marked cancelled and never sent, with no confirmation.",
+          "recovery": "Only what the server has not received can be cancelled. There is no retry button: the queue retries by itself.",
+          "visual": "Described in words: no price was sent to make this tutorial."
         }
       }
     },
@@ -668,6 +1006,83 @@
           "expected": "“Take price photo” opens so you can choose a station.",
           "recovery": "After submitting, return here to see the item in the list.",
           "visual": "My contributions showing two buttons to start a price submission."
+        }
+      }
+    },
+    "TU19": {
+      "slug": "confirm-or-report-price",
+      "title": "Confirm or dispute a price",
+      "description": "Confirm a community price in Abastevo when it matches the pump, or report what is wrong with it and pick the right reason.",
+      "summary": "Seal to confirm and flag to report.",
+      "related": {
+        "/como-usar/utilidade-da-contribuicao/": "Helpful or not helpful",
+        "/como-usar/comunidade/": "Use the Community tab",
+        "/como-usar/denunciar-abuso/": "Report abuse",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu19-s1": {
+          "title": "Find the price",
+          "instruction": "Tap “Community”, choose the order and the fuel. The price card has a row of actions.",
+          "expected": "Actions only appear when there is a community price.",
+          "recovery": "With no recent price, the app invites you to report one.",
+          "visual": "Community price card with the icon row to rate, confirm and report. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu19-s2": {
+          "title": "Confirm the price",
+          "instruction": "If the price matches what you saw, tap the seal icon. It is a single tap and cannot be undone.",
+          "expected": "The seal fills and the app says the action was received.",
+          "recovery": "You need a free account. You cannot confirm your own submission, and a price accepts confirmations for up to 48 hours.",
+          "visual": "Card with the confirmation seal filled and the action received notice. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu19-s3": {
+          "title": "Report a problem",
+          "instruction": "Tap the flag icon and choose the reason, such as price changed or wrong station.",
+          "expected": "Your choice is sent at once and the flag fills.",
+          "recovery": "The back button closes without sending. Other reasons cover fuel, price condition, photo and other problems.",
+          "visual": "Report dialog listing the reasons. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu19-s4": {
+          "title": "Without an account, sign in first",
+          "instruction": "A card asks you to sign in with a free account before voting.",
+          "expected": "Checking prices stays anonymous.",
+          "recovery": "If an action fails, the app says it was not recorded and offers to try again.",
+          "visual": "Price card asking for a free account to vote. Illustrative example with a fictitious station and prices; nothing was sent."
+        }
+      }
+    },
+    "TU20": {
+      "slug": "helpful-or-not",
+      "title": "Helpful or not helpful",
+      "description": "Mark a community price as helpful or not helpful in Abastevo, change or withdraw your vote and understand what the vote means.",
+      "summary": "Helpful and not helpful thumbs.",
+      "related": {
+        "/como-usar/confirmar-ou-contestar/": "Confirm or dispute a price",
+        "/como-usar/comunidade/": "Use the Community tab",
+        "/como-usar/criar-conta/": "Create a free account",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu20-s1": {
+          "title": "Vote with the thumb",
+          "instruction": "On the price card, tap thumb up (helpful) or thumb down (not helpful).",
+          "expected": "The icon fills and the count updates.",
+          "recovery": "You need a free account.",
+          "visual": "Price card with the helpful and not helpful thumbs. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu20-s2": {
+          "title": "Change or remove it",
+          "instruction": "Tap the filled thumb again to remove the vote, or the other one to switch.",
+          "expected": "The count follows; there is no confirmation message.",
+          "recovery": "If the app says it was not recorded, try again.",
+          "visual": "Card with the thumb up filled and the updated count. Illustrative example with a fictitious station and prices; nothing was sent."
+        },
+        "tu20-s3": {
+          "title": "Know what the vote means",
+          "instruction": "The helpful vote rates the contribution. To say the price is right or wrong, confirm it or report it.",
+          "expected": "On your own submission you only see the counts.",
+          "recovery": "A note about counts under review means a check is in progress.",
+          "visual": "An explanation step with no screen of its own."
         }
       }
     },
@@ -710,6 +1125,48 @@
           "expected": "Any active account can report abuse. Moderators review each case. If you disagree with the decision, a new report with a new reason opens a new case for review.",
           "recovery": "For the full rules outside the app, read this website's Terms of Use and moderation rules.",
           "visual": "Help and community rules with the “Contribute well”, “Community rules” and “Report and appeal” cards."
+        }
+      }
+    },
+    "TU22": {
+      "slug": "suggest-missing-station",
+      "title": "Suggest a missing station",
+      "description": "Report a station missing from your city list in Abastevo: where the button is, what to fill in and how to follow up.",
+      "summary": "Suggestion form and follow-up.",
+      "related": {
+        "/como-usar/postos/": "Find a station and navigate to it",
+        "/como-usar/perfil-do-posto/": "View a station profile",
+        "/como-usar/criar-conta/": "Create a free account",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu22-s1": {
+          "title": "Open the station list",
+          "instruction": "In “Explore”, tap the stations shortcut and scroll to the end of the list.",
+          "expected": "After the community directory comes “Suggest missing station”.",
+          "recovery": "The button is not shown in every city: it depends on the server directory.",
+          "visual": "Station list with the surveyed stations."
+        },
+        "tu22-s2": {
+          "title": "Open the form",
+          "instruction": "Sign in under “Profile” and tap “Suggest missing station”.",
+          "expected": "The suggestion form opens.",
+          "recovery": "Without an account the form opens, but sending asks you to sign in.",
+          "visual": "Suggestion form with name, city code, state and company number fields."
+        },
+        "tu22-s3": {
+          "title": "Fill in the details",
+          "instruction": "Enter the station name, the 7-digit IBGE city code, the state and, if you have it, the company number (CNPJ).",
+          "expected": "Check everything before sending.",
+          "recovery": "If the fields are rejected, review the city code, state and CNPJ.",
+          "visual": "Fields of the station suggestion form."
+        },
+        "tu22-s4": {
+          "title": "Send and follow up",
+          "instruction": "Tap “Send suggestion”. “My suggestions” shows the state of each one and lets you cancel it.",
+          "expected": "The app confirms it was received and stays private until review.",
+          "recovery": "There is a daily limit. To fix an existing station, use “Suggest a correction” on its page.",
+          "visual": "Described in words: no suggestion was sent to make this tutorial."
         }
       }
     },
@@ -829,6 +1286,55 @@
           "expected": "The example shows “R$ 250.00 • 40 L” with a “Local” badge.",
           "recovery": "Record the odometer reading so you can calculate fuel economy between fill-ups.",
           "visual": "Vehicle entries showing a R$ 250.00 and 40 L refuel with the Local badge."
+        }
+      }
+    },
+    "TU27": {
+      "slug": "price-alerts",
+      "title": "Local price alerts",
+      "description": "Turn on Abastevo price alerts: the Android permission, the vehicle price alert, reminders and when the notices arrive.",
+      "summary": "Permission, vehicle alert and reminders.",
+      "related": {
+        "/como-usar/veiculos/": "Vehicles and tank fill cost",
+        "/como-usar/configuracoes/": "Settings",
+        "/como-usar/explorar/": "Understand the Explore screen",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu27-s1": {
+          "title": "Open notifications",
+          "instruction": "Tap the bell at the top of “Explore”.",
+          "expected": "The notifications screen opens with the price alerts card.",
+          "recovery": "Alerts stay listed there even without the phone permission.",
+          "visual": "Notifications screen with the price alert card and the enable button."
+        },
+        "tu27-s2": {
+          "title": "Allow the alerts",
+          "instruction": "Tap “Enable notifications” and accept the Android prompt.",
+          "expected": "The app says price alerts are on.",
+          "recovery": "If you denied it before, tap “Open Android settings” and then notifications.",
+          "visual": "Price alert card with the enable notifications button."
+        },
+        "tu27-s3": {
+          "title": "Alert for your vehicle",
+          "instruction": "In “Profile”, open your vehicles, add one, choose the fuel and switch on “Notify when price drops”.",
+          "expected": "The alert follows the cheapest station or a specific one.",
+          "recovery": "Fully electric cars have no such switch.",
+          "visual": "Vehicle form with fuel, price reference and the alert switch on."
+        },
+        "tu27-s4": {
+          "title": "Set reminders",
+          "instruction": "In notifications, tap “My reminders”, check what you want and tap “Save reminders”.",
+          "expected": "There is a monthly spending reminder and a notice for when ethanol pays off, using your km per litre.",
+          "recovery": "This panel does not ask for the Android permission: allow alerts first.",
+          "visual": "Reminders panel with the monthly reminder and the ethanol notice."
+        },
+        "tu27-s5": {
+          "title": "Know when they arrive",
+          "instruction": "Alerts are evaluated after each weekly sync; they are not real time.",
+          "expected": "The city drop notice compares the new week with the previous one, so the first import only sets the baseline.",
+          "recovery": "If they take long, check the sync and Wi-Fi rules in the settings.",
+          "visual": "An explanation step with no screen of its own."
         }
       }
     },
@@ -983,6 +1489,223 @@
           "expected": "Any active account can report abuse. Reports never remove content automatically. Moderators review each case.",
           "recovery": "If you disagree with a decision, submit another report with a new reason to open a new case for review.",
           "visual": "Report and appeal highlighted below Contribute well and Community rules."
+        }
+      }
+    },
+    "TU31": {
+      "slug": "offline-map-and-navigation",
+      "title": "Download the map and navigate offline",
+      "description": "Download the offline map in Abastevo, plan a route to a station, review the turns and navigate step by step without internet.",
+      "summary": "Offline package, route, turns and navigation.",
+      "related": {
+        "/como-usar/postos/": "Find a station and navigate to it",
+        "/como-usar/offline-e-recuperacao/": "Offline maps and recovery",
+        "/como-usar/configuracoes/": "Settings",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu31-s1": {
+          "title": "Download your region",
+          "instruction": "In the “Map” tab, tap “Download” on the card offering the state map.",
+          "expected": "The downloads screen opens with the package size.",
+          "recovery": "The download button at the bottom of the map opens the same screen.",
+          "visual": "Sorriso map with the card offering to download the state map."
+        },
+        "tu31-s2": {
+          "title": "Follow the download",
+          "instruction": "Watch the progress of each package. With Wi-Fi only, the download waits for a Wi-Fi network.",
+          "expected": "The total advances until all packages finish.",
+          "recovery": "If it fails, check the connection and download again.",
+          "visual": "Downloads screen with total and per package progress."
+        },
+        "tu31-s3": {
+          "title": "Check the active package",
+          "instruction": "When it ends, the region is listed as active. Tap “OK”.",
+          "expected": "Map and routes for that region work offline.",
+          "recovery": "Use the check for updates button now and then.",
+          "visual": "Downloads screen with the state map active."
+        },
+        "tu31-s4": {
+          "title": "Plan the route",
+          "instruction": "Tap a station on the map and then the directions button.",
+          "expected": "Distance, time and the route line appear.",
+          "recovery": "If offline maps are missing, download the region first. The destination is approximate: check the entrance.",
+          "visual": "Route preview with time, distance and the start navigation button."
+        },
+        "tu31-s5": {
+          "title": "Review the turns",
+          "instruction": "Tap “Directions” to read every turn before you leave.",
+          "expected": "The list follows the route order.",
+          "recovery": "Edit the route to change origin, destination and stops.",
+          "visual": "List of route turns."
+        },
+        "tu31-s6": {
+          "title": "Start navigating",
+          "instruction": "Tap the start navigation button. To end, tap stop.",
+          "expected": "The next turn is shown on top, with voice and position tracking.",
+          "recovery": "Precise location and GPS are needed. Follow road signs and do not handle the phone while driving.",
+          "visual": "Turn-by-turn navigation with the next instruction and the stop button."
+        }
+      }
+    },
+    "TU32": {
+      "slug": "driver-hub",
+      "title": "Driver hub",
+      "description": "Use the Abastevo driver hub to track shifts and earnings, log fill-ups and expenses and follow the monthly summary on your phone.",
+      "summary": "Shifts, earnings, fill-ups and expenses.",
+      "related": {
+        "/como-usar/veiculos/": "Vehicles and tank fill cost",
+        "/como-usar/premium/": "Understand Premium",
+        "/como-usar/configuracoes/": "Settings",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu32-s1": {
+          "title": "Open the hub",
+          "instruction": "Tap “Profile” and then the driver hub.",
+          "expected": "The vehicle in use, quick entries and work tracking appear.",
+          "recovery": "Without a vehicle, the hub asks you to add one first.",
+          "visual": "Driver hub with the vehicle in use and quick entry shortcuts."
+        },
+        "tu32-s2": {
+          "title": "Log shift and earnings",
+          "instruction": "In shift and earnings, enter the start odometer and tap start. Record the platform and the day’s net amount.",
+          "expected": "The shift stays active until you end it.",
+          "recovery": "The start button needs the odometer filled in.",
+          "visual": "Described in words: the shift screen is still being adjusted in the app."
+        },
+        "tu32-s3": {
+          "title": "Log expenses",
+          "instruction": "In the vehicle log, choose fill-up or expense.",
+          "expected": "Entries stay on this phone.",
+          "recovery": "The km per litre figure is optional and improves estimates.",
+          "visual": "Vehicle log with fill-up and expense buttons."
+        },
+        "tu32-s4": {
+          "title": "Record a fill-up",
+          "instruction": "Enter litres, whether the tank was filled or partial, the total paid and the odometer, then save.",
+          "expected": "The entry joins the list with date and time.",
+          "recovery": "If you do not know how full the tank was, choose unknown.",
+          "visual": "New entry form with litres, total and odometer."
+        },
+        "tu32-s5": {
+          "title": "Follow the result",
+          "instruction": "Back on the list you see the entry. The monthly view holds the month’s figures.",
+          "expected": "Totals help compare what came in and what went out.",
+          "recovery": "Resetting the segment restarts the consumption calculation.",
+          "visual": "Entry list with one recorded fill-up."
+        }
+      }
+    },
+    "TU33": {
+      "slug": "ev-charging",
+      "title": "Charge an electric car",
+      "description": "Find EV chargers on the Abastevo map, open the details of a charging point, get a route to it and contribute what you saw.",
+      "summary": "Chargers on the map, details and contributing.",
+      "related": {
+        "/como-usar/mapa-offline-e-navegacao/": "Download the map and navigate offline",
+        "/como-usar/veiculos/": "Vehicles and tank fill cost",
+        "/como-usar/postos/": "Find a station and navigate to it",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu33-s1": {
+          "title": "Show the chargers",
+          "instruction": "In the “Map” tab, open filters, keep charging selected under service and apply.",
+          "expected": "Chargers show up with their own icon next to stations.",
+          "recovery": "You can filter by connector. Coverage comes from open sources and is partial.",
+          "visual": "Filters panel with price source, charging service and connectors."
+        },
+        "tu33-s2": {
+          "title": "Open a charger",
+          "instruction": "Tap the charging icon on the map.",
+          "expected": "The sheet says the ANP has no electricity tariffs and offers route, profile and contribute.",
+          "recovery": "Check the tariff and availability on site before relying on it.",
+          "visual": "Charger sheet with the tariff notice and route, profile and contribute buttons."
+        },
+        "tu33-s3": {
+          "title": "Contribute and plan",
+          "instruction": "Use contribute to report the charger. With a saved electric vehicle, search for charging points and add one that is missing.",
+          "expected": "Your report helps the next driver.",
+          "recovery": "Contributing needs a free account. Report only what you saw.",
+          "visual": "Described in words: nothing was sent to make this tutorial."
+        }
+      }
+    },
+    "TU34": {
+      "slug": "premium-plan",
+      "title": "Understand Premium",
+      "description": "How Abastevo Premium works: what guests see, the Google Play subscription, managing the plan and restoring a past purchase.",
+      "summary": "Plan, subscription, managing and restoring.",
+      "related": {
+        "/como-usar/central-do-motorista/": "Driver hub",
+        "/como-usar/veiculos/": "Vehicles and tank fill cost",
+        "/termos/": "Terms of use and moderation",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu34-s1": {
+          "title": "Open Premium",
+          "instruction": "Tap “Profile” and then the Premium card.",
+          "expected": "Without an account the screen asks you to sign in. Your data stays accessible.",
+          "recovery": "Checking prices, contributing and participating never depend on payment.",
+          "visual": "Premium screen for guests, asking to sign in before showing the plan."
+        },
+        "tu34-s2": {
+          "title": "Subscribe if you want",
+          "instruction": "Sign in and choose the plan. The purchase goes through Google Play, which shows price and terms before you confirm.",
+          "expected": "The first vehicle is free; Premium tracks up to 3 vehicles on this phone.",
+          "recovery": "If plans are unavailable, try later.",
+          "visual": "Described in words: the price comes from Google Play and is not reproduced here."
+        },
+        "tu34-s3": {
+          "title": "Manage or restore",
+          "instruction": "With your account signed in, manage or cancel the subscription in Google Play, and restore the purchase when you change phones.",
+          "expected": "The app confirms each subscription found on your account.",
+          "recovery": "Cancelling happens in Google Play; uninstalling the app does not cancel.",
+          "visual": "Described in words: these options need a signed-in account."
+        }
+      }
+    },
+    "TU35": {
+      "slug": "offline-games",
+      "title": "Play offline games",
+      "description": "Open and play the Fuel Flight and Fuel Run games in Abastevo, adjust sound and motion on screen and follow your best score.",
+      "summary": "Fuel Flight and Fuel Run, no account or internet.",
+      "related": {
+        "/como-usar/offline-e-recuperacao/": "Offline maps and recovery",
+        "/como-usar/configuracoes/": "Settings",
+        "/como-usar/ajuda-e-regras/": "Help and community rules",
+        "/como-usar/": "All tutorials"
+      },
+      "steps": {
+        "tu35-s1": {
+          "title": "Open the games",
+          "instruction": "Tap “Profile” and then “Games”.",
+          "expected": "They work offline without an account; records stay on this phone.",
+          "recovery": "Play only while stopped, never while driving.",
+          "visual": "Games screen with Fuel Flight and the local record."
+        },
+        "tu35-s2": {
+          "title": "Choose and adjust",
+          "instruction": "Pick Fuel Run or Fuel Flight. Adjust sound, scenery motion and battery saving.",
+          "expected": "The options apply to the games on this phone.",
+          "recovery": "Battery saving lowers the frame rate.",
+          "visual": "Fuel Run with sound, motion and battery options."
+        },
+        "tu35-s3": {
+          "title": "Read how to play",
+          "instruction": "Read the explanation and tap start.",
+          "expected": "In Fuel Flight, touch the track to rise and release to fall.",
+          "recovery": "You can pick another game. Leaving the screen discards the match.",
+          "visual": "How to play panel with the start button."
+        },
+        "tu35-s4": {
+          "title": "See the result",
+          "instruction": "At the end you see your score and record. Restart begins another match.",
+          "expected": "Your personal record is kept on the phone.",
+          "recovery": "Each match lasts up to 3 minutes.",
+          "visual": "Match over panel with score and local record."
         }
       }
     }

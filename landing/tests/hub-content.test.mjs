@@ -11,14 +11,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const root = path.resolve(__dirname, '..');
 
-test('tutorial hub covers all 30 chapters with journeys and no dead links', () => {
+test('tutorial hub covers all 35 chapters with journeys and no dead links', () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-hub-'));
   try {
     build({ projectRoot: root, outDir });
     const hubHtml = fs.readFileSync(path.join(outDir, 'como-usar', 'index.html'), 'utf8');
 
-    // 1. All 30 chapter IDs present exactly once.
-    for (let n = 1; n <= 30; n++) {
+    // 1. All 35 chapter IDs present exactly once.
+    for (let n = 1; n <= 35; n++) {
       const id = `TU${String(n).padStart(2, '0')}`;
       const occurrences = hubHtml.match(new RegExp(id, 'g')) || [];
       assert.equal(occurrences.length, 1, `${id} must appear exactly once`);
@@ -79,7 +79,7 @@ test('tutorial hub covers all 30 chapters with journeys and no dead links', () =
     // 4b. A published chapter is one whole-row link showing the step count of
     // its own lesson data; an announced one has no link and says why.
     const published = [...hubHtml.matchAll(/<li data-tutorial data-chapter="(TU\d\d)"[^>]*>([\s\S]*?)<\/li>/g)];
-    assert.equal(published.length, 16);
+    assert.equal(published.length, 32);
     for (const [, id, body] of published) {
       assert.equal((body.match(/<a /g) || []).length, 1, `${id} has exactly one link`);
       const [, slug] = body.match(/^<a class="tutorial-row" href="\/como-usar\/([a-z-]+)\/">/) || [];
@@ -88,10 +88,10 @@ test('tutorial hub covers all 30 chapters with journeys and no dead links', () =
       assert.ok(body.includes(`<span class="tutorial-steps">${lesson.steps.length} passos</span>`), `${id} step count`);
     }
     const upcoming = [...hubHtml.matchAll(/<li data-chapter="(TU\d\d)">([\s\S]*?)<\/li>/g)];
-    assert.equal(upcoming.length, 14);
+    assert.equal(upcoming.length, 3);
     for (const [, id, body] of upcoming) {
       assert.doesNotMatch(body, /<a /, `${id} must not be a link`);
-      assert.match(body, /<span class="next-status">(Em breve|Planejado)<\/span>$/);
+      assert.match(body, /<span class="next-status">Planejado<\/span>$/);
     }
     assert.doesNotMatch(hubHtml, /<details class="next-tutorials" open/);
 
@@ -108,7 +108,6 @@ test('tutorial hub covers all 30 chapters with journeys and no dead links', () =
     assert.doesNotMatch(visible, /TU\d\d|FLAG_SECURE|CS01/);
 
     // 5. Availability vocabulary and destinations preserved.
-    assert.match(hubHtml, /Em breve/);
     assert.match(hubHtml, /Planejado/);
     assert.match(hubHtml, /href="\/guias\/"/);
     assert.match(hubHtml, /href="\/privacidade\/"[^>]*>Privacidade<\/a>/);

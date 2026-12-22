@@ -1,0 +1,129 @@
+{
+  "lessonId": "TU19",
+  "slug": "confirmar-ou-contestar",
+  "titlePtBr": "Confirmar ou contestar um preço",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu19-s1",
+      "navTitlePtBr": "Ache o preço",
+      "image": "/assets/app/price-actions-01-actions-720w.webp",
+      "imageSha256": "6015301a339697f57cb8ff32c366d2f7d3172b282ae1e442d0f050fefe27f481",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Ache o preço",
+      "prerequisite": "Cidade escolhida; conta gratuita para agir.",
+      "instructionPtBr": "Toque em \"Comunidade\", escolha a ordem e o combustível. No cartão do preço fica a linha de ações.",
+      "controlLabelPtBr": "Comunidade",
+      "expectedPtBr": "As ações aparecem só quando há um preço da comunidade.",
+      "recoveryPtBr": "Sem preços recentes, o app convida você a informar um.",
+      "altPtBr": "Cartão de um preço da comunidade com a linha de ícones para avaliar, confirmar e denunciar. Exemplo ilustrativo com posto e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 42,
+        "y": 412,
+        "width": 996,
+        "height": 580
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt",
+        "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu19-s2",
+      "navTitlePtBr": "Confirme o preço",
+      "image": "/assets/app/price-actions-02-confirmed-720w.webp",
+      "imageSha256": "d3209f7b566e45809621a8d01de0e946d1cb0dab5486390ac8a979a13f405315",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Confirme o preço",
+      "prerequisite": "Cidade escolhida; conta gratuita para agir.",
+      "instructionPtBr": "Se o preço bate com o que você viu, toque no selo (\"Confirmar este preço\"). É um toque só e não há como desfazer.",
+      "controlLabelPtBr": "Confirmar este preço",
+      "expectedPtBr": "O selo fica preenchido e aparece \"Ação recebida pelo serviço da comunidade.\".",
+      "recoveryPtBr": "É preciso uma conta gratuita. Não dá para confirmar o próprio envio, e o preço aceita confirmações por até 48 horas.",
+      "altPtBr": "Cartão com o selo de confirmação preenchido e o aviso de ação recebida. Exemplo ilustrativo com posto e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 316,
+        "y": 847,
+        "width": 110,
+        "height": 110
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt",
+        "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu19-s3",
+      "navTitlePtBr": "Aponte um problema",
+      "image": "/assets/app/price-actions-03-report-720w.webp",
+      "imageSha256": "a370d0643de1c9c87f549bd7880bc8b4e623b3904cada7cdc1189dc240ea59d6",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Aponte um problema",
+      "prerequisite": "Cidade escolhida; conta gratuita para agir.",
+      "instructionPtBr": "Toque na bandeira (\"Denunciar\") e escolha o motivo, como \"O preço mudou\" ou \"Posto incorreto\".",
+      "controlLabelPtBr": "Denunciar",
+      "expectedPtBr": "A escolha é enviada na hora e a bandeira fica preenchida.",
+      "recoveryPtBr": "\"Voltar\" fecha sem enviar. Os outros motivos são combustível, condição de preço, foto e \"Outro problema\".",
+      "altPtBr": "Janela “Denunciar” com os motivos: preço mudou, posto, combustível, condição, foto ou outro problema. Exemplo ilustrativo com posto e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 225,
+        "y": 570,
+        "width": 630,
+        "height": 760
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt",
+        "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu19-s4",
+      "navTitlePtBr": "Sem conta, entre primeiro",
+      "image": "/assets/app/price-actions-05-guest-720w.webp",
+      "imageSha256": "dca15c91edd1362ce5eeae306e93fcea28a37e5eb337c04f9c63d28e1b2905e9",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Sem conta, entre primeiro",
+      "prerequisite": "Cidade escolhida; conta gratuita para agir.",
+      "instructionPtBr": "O cartão \"Entre em uma conta gratuita para votar\" tem o botão \"Entrar com conta gratuita\".",
+      "controlLabelPtBr": "Entrar com conta gratuita",
+      "expectedPtBr": "Consultar os preços continua anônimo.",
+      "recoveryPtBr": "Se a ação falhar, o app mostra \"Não registrado\" e o botão \"Tentar novamente\".",
+      "altPtBr": "Cartão de preço pedindo uma conta gratuita para votar. Exemplo ilustrativo com posto e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 126,
+        "y": 1147,
+        "width": 828,
+        "height": 126
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt",
+        "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    }
+  ]
+}
