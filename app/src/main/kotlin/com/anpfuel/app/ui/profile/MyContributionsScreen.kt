@@ -231,8 +231,8 @@ internal fun ContributionLedgerRow(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                // Cancelling is an icon, like the community actions (B-BR-C07).
-                if (item.state != null) {
+                // Cancelling is an icon, like the community actions, and only while it still works (B-BR-C07).
+                if (item.canCancel) {
                     IconButton(onClick = onCancel, modifier = Modifier.size(40.dp)) {
                         Icon(
                             Icons.Outlined.Close,

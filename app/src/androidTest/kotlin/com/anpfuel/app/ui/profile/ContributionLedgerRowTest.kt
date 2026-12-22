@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -34,7 +35,7 @@ class ContributionLedgerRowTest {
         compose.setContent {
             AnpFuelTheme(darkTheme = false) {
                 ContributionLedgerRow(
-                    OwnedContributionStatus("cmd-1", 1, 2, ContributionState.Queued(retryable = true), fuelProduct = FuelProduct.GASOLINE_REGULAR),
+                    OwnedContributionStatus("cmd-1", 1, 2, ContributionState.Queued(retryable = true), fuelProduct = FuelProduct.GASOLINE_REGULAR, canCancel = true),
                     onCancel = { cancels++ },
                 )
             }
@@ -57,6 +58,23 @@ class ContributionLedgerRowTest {
         }
         compose.onNodeWithText(context.getString(R.string.profile_contributions_state_cancelled)).assertIsDisplayed()
         compose.onNodeWithContentDescription(context.getString(R.string.profile_contributions_cancel)).assertDoesNotExist()
+    }
+
+    @Test fun aContributionThatCannotBeCancelledOffersNoCancel() {
+        val beyondCancel = listOf(
+            OwnedContributionStatus("cmd-9", 1, 1, ContributionState.Pending),
+            OwnedContributionStatus("cmd-10", 1, 1, ContributionState.Accepted),
+            OwnedContributionStatus("cmd-11", 1, 1, ContributionState.Disputed),
+            OwnedContributionStatus("cmd-12", 1, 1, ContributionState.Rejected, "contribution.rejected"),
+            // Leased by the sender right now: still "queued" for the driver, but a cancel would be refused.
+            OwnedContributionStatus("cmd-13", 1, 1, ContributionState.Queued(retryable = false)),
+        )
+        compose.setContent {
+            AnpFuelTheme(darkTheme = false) {
+                Column { beyondCancel.forEach { ContributionLedgerRow(it, onCancel = {}) } }
+            }
+        }
+        compose.onAllNodesWithContentDescription(context.getString(R.string.profile_contributions_cancel)).assertCountEquals(0)
     }
 
     @Test fun everyOutcomeIsReadableAndNoInternalNameIsShown() {
