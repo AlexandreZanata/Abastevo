@@ -98,6 +98,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Build the native app and start the simulator
         working-directory: iosApp
+        env:
+          LEG: ${{ matrix.leg }}
         run: |
           xcodebuild -version
           # A cold simulator needs minutes to start. It does that while the app compiles for a generic simulator,
@@ -110,13 +112,16 @@ jobs:
               [ -n "$device" ] && break
               sleep 10
             done
-            # Its first map can block an app for a minute: let Apple's own app take that wait.
-            xcrun simctl bootstatus "$device" -b > /dev/null && xcrun simctl launch "$device" com.apple.Maps
-          ) || true &
+            xcrun simctl bootstatus "$device" -b | while read -r line; do echo "$(date -u +%T) $line"; done
+            # Its first map can block an app for a minute: let Apple's own app take that wait. The company
+            # walks open their first map long after the start, so they do not wait.
+            [ "$LEG" = company ] || xcrun simctl launch "$device" com.apple.Maps
+            echo "$(date -u +%T) ready"
+          ) > "$RUNNER_TEMP/simulator.log" 2>&1 &
           xcodebuild build-for-testing -project AnpFuel.xcodeproj -scheme AnpFuel \
             -destination 'generic/platform=iOS Simulator' \
             ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
-          wait
+          [ "$LEG" = company ] || wait
       - name: Run XCTest
         working-directory: iosApp
         run: |
@@ -128,6 +133,8 @@ jobs:
       - name: Export the screens visited by the UI tests
         if: ${{ !cancelled() }}
         run: |
+          # When the simulator was ready, to see what a slow run waited for.
+          cat "$RUNNER_TEMP/simulator.log" || true
           test -d "$RUNNER_TEMP/ios.xcresult" || exit 0
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ios.xcresult" --output-path "$RUNNER_TEMP/screens"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -184,7 +191,8 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1' \
             -only-testing:AnpFuelCoreTests/AdRewardTests \
             -derivedDataPath "$RUNNER_TEMP/ads-derived" \
-            -resultBundlePath "$RUNNER_TEMP/rewards.xcresult" CODE_SIGNING_ALLOWED=NO
+            -resultBundlePath "$RUNNER_TEMP/rewards.xcresult" \
+            ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
           app="$RUNNER_TEMP/ads-derived/Build/Products/Debug-iphonesimulator/AnpFuel.app"
           test -x "$app/AnpFuel"
           test "$(plutil -extract GADDelayAppMeasurementInit raw "$app/Info.plist")" = true
@@ -216,7 +224,8 @@ jobs:
           done
           device=$(python3 - "$RUNNER_TEMP/devices.json" <<'PY'
           import json, sys
-          devices = json.load(open(sys.argv[1]))["devices"]
+          # iOS 26.4 first: the runtime of this Xcode, and one runtime for both devices starts faster than two.
+          devices = dict(sorted(json.load(open(sys.argv[1]))["devices"].items(), key=lambda item: not item[0].endswith(".iOS-26-4")))
           matches = [device["udid"] for runtime, rows in devices.items() for device in rows
                      if ".iOS-26-" in runtime and device["name"].startswith(("iPad Pro 13-inch", "iPad Air 13-inch"))]
           if not matches:
@@ -225,12 +234,11 @@ jobs:
           PY
           )
           echo "IPAD=$device" >> "$GITHUB_ENV"
-          # As above: the iPad starts while the app compiles.
-          { xcrun simctl bootstatus "$device" -b > /dev/null || true; } &
+          # The iPad starts while the app compiles; the tests wait for what is left of it.
+          xcrun simctl boot "$device" || true
           xcodebuild build-for-testing -project AnpFuel.xcodeproj -scheme AnpFuel \
             -destination 'generic/platform=iOS Simulator' \
             ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
-          wait
       - name: Verify iPad price flow and capture 13-inch screens
         working-directory: iosApp
         run: |
@@ -246,16 +254,18 @@ jobs:
           device=$(python3 - "$RUNNER_TEMP/devices.json" <<'PY'
           import json, sys
           devices = json.load(open(sys.argv[1]))["devices"]
-          phones = {item["name"]: item["udid"] for os, rows in devices.items() if ".iOS-26-" in os for item in rows}
-          for name in ("iPhone SE (3rd generation)", "iPhone 17e", "iPhone 16e", "iPhone 15", "iPhone 14"):
-              if name in phones:
-                  print(name, file=sys.stderr)
-                  print(phones[name])
-                  break
-          else:
+          names = ("iPhone SE (3rd generation)", "iPhone 17e", "iPhone 16e", "iPhone 15", "iPhone 14")
+          # The runtime of the iPad comes first: starting a second one takes minutes.
+          systems = sorted((os for os in devices if ".iOS-26-" in os), key=lambda os: not os.endswith(".iOS-26-4"))
+          found = [(item["name"], item["udid"]) for os in systems for name in names for item in devices[os] if item["name"] == name]
+          if not found:
               sys.exit("No compact iPhone simulator available for iOS 26")
+          print(found[0][0], file=sys.stderr)
+          print(found[0][1])
           PY
           )
+          # Two running simulators do not fit in the memory of the runner.
+          xcrun simctl shutdown "$IPAD" || true
           xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
             -destination "platform=iOS Simulator,id=$device" \
             -only-testing:AnpFuelUITests/FirstLaunchUITests/testSavingsWithAccessibilityType \

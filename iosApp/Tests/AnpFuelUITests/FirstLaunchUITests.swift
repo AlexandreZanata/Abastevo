@@ -815,7 +815,7 @@ final class FirstLaunchUITests: XCTestCase {
             let button = tabButton(tab, in: app)
             if button.exists, button.isHittable { return }
             let back = app.navigationBars.buttons.element(boundBy: 0)
-            guard back.waitForExistence(timeout: 5) else { return }
+            guard appears(back, within: 5) else { return }
             back.tap()
         }
     }
@@ -826,18 +826,19 @@ final class FirstLaunchUITests: XCTestCase {
     private func page(_ name: String, tab: String, _ path: [String], in app: XCUIApplication, parts: Int = 1) {
         returnToTabs(tab, in: app)
         let start = tabButton(tab, in: app)
-        XCTAssertTrue(start.waitForExistence(timeout: 10), name)
+        XCTAssertTrue(appears(start, within: 10), name)
         start.tap()
-        _ = app.navigationBars.firstMatch.waitForNonExistence(timeout: 3)
+        let old = app.navigationBars.firstMatch
+        if old.exists { _ = old.waitForNonExistence(timeout: 3) }
         // An alert that was already on the screen took the tap.
-        if dismissSystemAlert() { start.tap() }
+        if dismissSystemAlert(within: 0) { start.tap() }
         for key in path {
             // A path step is a copy key, or the name of something invented. "*" finds it inside a longer label,
             // as in a forum card, which starts with the author.
             let inside = key.hasPrefix("*")
             let title = inside ? String(key.dropFirst()) : key.contains(".") ? text(key) : key
             let button = app.buttons.matching(NSPredicate(format: inside ? "label CONTAINS %@" : "label BEGINSWITH %@", title)).firstMatch
-            _ = button.waitForExistence(timeout: 5)
+            _ = appears(button, within: 5)
             scroll(to: button, tries: 8) { app.swipeUp() }
             // A slow simulator draws the row after the page has scrolled past it.
             scroll(to: button, tries: 8) { app.swipeDown() }
@@ -1048,6 +1049,13 @@ final class FirstLaunchUITests: XCTestCase {
         }
     }
 
+    /// `waitForExistence` first looks after a full second, even for something that is already on the screen. A tap
+    /// returns when the app is idle again, so a look right away finds the new page.
+    @MainActor
+    private func appears(_ element: XCUIElement, within timeout: TimeInterval) -> Bool {
+        element.exists || (timeout > 0 && element.waitForExistence(timeout: timeout))
+    }
+
     /// Every check reads the whole screen from the app, up to half a second on a full page, so it stops at the
     /// first yes. `for … where` would go on asking until the last try.
     @MainActor
@@ -1068,9 +1076,9 @@ final class FirstLaunchUITests: XCTestCase {
     /// A permission prompt belongs to the system; the app must keep working when it is declined.
     @MainActor
     @discardableResult
-    private func dismissSystemAlert() -> Bool {
+    private func dismissSystemAlert(within timeout: TimeInterval = 2) -> Bool {
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        guard alert.waitForExistence(timeout: 2) else { return false }
+        guard appears(alert, within: timeout) else { return false }
         alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
         return true
     }

@@ -11,8 +11,12 @@ import sys
 
 WALKS = "AnpFuelUITests/FirstLaunchUITests/"
 LEGS = {
-    "company": ("testCompanyTripPagesForVisualReview", "testCompanyCostPagesForVisualReview", "testCompanyRecordPagesForVisualReview"),
+    "company": (
+        "testCompanyTripPagesForVisualReview", "testCompanyCostPagesForVisualReview", "testCompanyRecordPagesForVisualReview",
+        "testEveryTabOpensWithAccessibilityTextInTheDarkTheme",
+    ),
     "inner": (
+        "testFirstRunReachesEveryTabInPortuguese",
         "testInnerPagesForVisualReview", "testInnerProfilePagesForVisualReview", "testInnerMapPagesForVisualReview",
         "testMainScreensWithPricesForVisualReview",
     ),
