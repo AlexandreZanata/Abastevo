@@ -211,7 +211,9 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, msg = http.StatusServiceUnavailable, "account.provider-unavailable", "provider sign-in unavailable"
 	case "provider-proof-malformed", "session-purpose-invalid":
 		status, code, msg = http.StatusBadRequest, "account.bad-body", "malformed account request"
-	case "ok":
+	case "ok", "invalid-value":
+		// A failure no rule names is ours, not the caller's: answering 401 here
+		// made clients drop a valid session and its saved key.
 		status, code, msg = http.StatusServiceUnavailable, "account.unavailable", "account service unavailable"
 	}
 	if retryAfter != "" {
@@ -609,12 +611,6 @@ func (h Handler) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		// The proof was valid: an unregistered failure (trigger, commit,
-		// billing provider) is an outage, never a reason to sign out.
-		if domain.VerdictCode(err) == "invalid-value" {
-			httpapi.WriteError(w, r, http.StatusServiceUnavailable, "account.unavailable", "account service unavailable", nil)
-			return
-		}
 		fail(w, r, err)
 		return
 	}

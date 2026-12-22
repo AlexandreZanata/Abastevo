@@ -66,16 +66,6 @@ func emailLoginRetired(w http.ResponseWriter, r *http.Request) {
 	fail(w, r, domain.ErrEmailLoginRetired)
 }
 
-func failProfile(w http.ResponseWriter, r *http.Request, err error) {
-	// Unclassified adapter failures use the service-unavailable response
-	// without exposing database details or pretending the proof was invalid.
-	if domain.VerdictCode(err) == "invalid-value" {
-		fail(w, r, nil)
-		return
-	}
-	fail(w, r, err)
-}
-
 func (h Handler) signUp(w http.ResponseWriter, r *http.Request) {
 	var dto struct {
 		emailProofJSON
@@ -91,7 +81,7 @@ func (h Handler) signUp(w http.ResponseWriter, r *http.Request) {
 	}
 	got, err := h.Service.SignUp(r.Context(), dto.Name, dto.Email, dto.Code)
 	if err != nil {
-		failProfile(w, r, err)
+		fail(w, r, err)
 		return
 	}
 	if h.Created != nil {
@@ -111,7 +101,7 @@ func (h Handler) recoverKey(w http.ResponseWriter, r *http.Request) {
 	}
 	got, err := h.Service.RecoverKey(r.Context(), dto.Email, dto.Code)
 	if err != nil {
-		failProfile(w, r, err)
+		fail(w, r, err)
 		return
 	}
 	write(w, r, http.StatusOK, map[string]any{
@@ -128,7 +118,7 @@ func (h Handler) profile(w http.ResponseWriter, r *http.Request) {
 	}
 	got, err := h.Service.Profile(r.Context(), dto.FamilyID, dto.AccessToken)
 	if err != nil {
-		failProfile(w, r, err)
+		fail(w, r, err)
 		return
 	}
 	write(w, r, http.StatusOK, profileJSONOf(got))
@@ -145,7 +135,7 @@ func (h Handler) updateName(w http.ResponseWriter, r *http.Request) {
 	}
 	got, err := h.Service.UpdateName(r.Context(), dto.FamilyID, dto.AccessToken, dto.Name)
 	if err != nil {
-		failProfile(w, r, err)
+		fail(w, r, err)
 		return
 	}
 	write(w, r, http.StatusOK, profileJSONOf(got))
@@ -162,7 +152,7 @@ func (h Handler) setRecoveryEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	got, err := h.Service.SetRecoveryEmail(r.Context(), dto.FamilyID, dto.AccessToken, dto.Email, dto.Code)
 	if err != nil {
-		failProfile(w, r, err)
+		fail(w, r, err)
 		return
 	}
 	write(w, r, http.StatusOK, profileJSONOf(got))

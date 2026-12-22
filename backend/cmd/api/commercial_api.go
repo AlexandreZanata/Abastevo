@@ -100,7 +100,7 @@ func registerCommercialAPI(r chi.Router, pool *pgxpool.Pool, cfg config.Config, 
 		PortalOrigin:      c.PortalOrigin,
 		FreeSignupEnabled: c.FreeSignupEnabled,
 		Limiter:           adapters.NewTokenBucket(8192, time.Now),
-		Validate:          accounts.ValidateAccess,
+		Validate:          sessionOwner(accounts.ValidateAccess),
 		Logout: func(ctx context.Context, family string) error {
 			return accounts.Store.RevokeFamily(ctx, family, time.Now().Unix())
 		},
