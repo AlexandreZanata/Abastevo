@@ -41,6 +41,14 @@ const (
 // this exact canonical host.
 const OwnedHost = "abastevo.com.br"
 
+// Photo intake bounds (docs/security/retention.md). The minimum keeps the
+// service open to everybody at no more than 6 GB of private copies; the maximum
+// is what the cleanup can still delete before the 24 h deadline.
+const (
+	MinEvidencePendingPhotos = 2000
+	MaxEvidencePendingPhotos = 3840
+)
+
 // Environment variable names.
 const (
 	keyEnv                = "ANPFUEL_ENV"
@@ -235,7 +243,8 @@ type Config struct {
 	GlobalQuotaChallenge int
 	GlobalQuotaRegister  int
 	GlobalQuotaWrite     int
-	// Zero keeps photo intake closed pending a measured resource budget.
+	// EvidenceMaxPendingPhotos bounds the photos whose copies wait for their
+	// scheduled deletion. Zero keeps photo intake closed.
 	EvidenceMaxPendingPhotos int
 	// Enterprise export is a private, bounded candidate builder. It is off by
 	// default and requires an absolute private workspace root when enabled.
@@ -829,8 +838,15 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	cfg.GoogleSignIn = google
 	if raw, _ := getenv(keyEvidenceMaxPending); raw != "" {
 		n, err := strconv.Atoi(raw)
-		if err != nil || n < 0 || n > 100 {
-			return Config{}, fmt.Errorf("%s must be 0..100 pending photos", keyEvidenceMaxPending)
+		if err != nil || n < 0 || n > MaxEvidencePendingPhotos {
+			return Config{}, fmt.Errorf("%s must be 0..%d pending photos", keyEvidenceMaxPending, MaxEvidencePendingPhotos)
+		}
+		// Zero closes intake. A smaller positive value counts as the minimum:
+		// a release never changes the environment of a running deployment,
+		// and older ones carry a value from before stored copies had their
+		// own bound.
+		if n > 0 {
+			n = max(n, MinEvidencePendingPhotos)
 		}
 		cfg.EvidenceMaxPendingPhotos = n
 	}

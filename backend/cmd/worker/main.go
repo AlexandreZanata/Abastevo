@@ -175,6 +175,11 @@ func run() error {
 	fetcher := source.NewFetcher(source.DefaultAllowlist())
 	queue := jobs.NewQueue(raw)
 	httpClient := &http.Client{Timeout: time.Minute}
+	if cfg.R2 != nil {
+		if err := evidencestorage.UseInternalEndpoint(cfg.R2.Endpoint, cfg.R2.InternalEndpoint); err != nil {
+			return err
+		}
+	}
 	storageCreds := func() evidencestorage.Credentials {
 		if cfg.R2 == nil {
 			return evidencestorage.Credentials{}

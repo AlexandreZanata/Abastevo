@@ -106,8 +106,15 @@ func TestUploadGatewayBoundedConcurrencyAndReplay(t *testing.T) {
 		return session, false, nil
 	}
 	g.Finish = func(context.Context, string, string, bool, int64) error { return nil }
-	started, release, done := make(chan struct{}, 4), make(chan struct{}), make(chan int, 4)
-	g.Put = func(context.Context, string, string, []byte) error { started <- struct{}{}; <-release; return nil }
+	started, release, done := make(chan struct{}, readingPlaces), make(chan struct{}), make(chan int, readingPlaces)
+	var storing, peak atomic.Int32
+	g.Put = func(context.Context, string, string, []byte) error {
+		peak.Store(max(peak.Load(), storing.Add(1)))
+		defer storing.Add(-1)
+		started <- struct{}{}
+		<-release
+		return nil
+	}
 	target, _, _, err := g.Authorize(context.Background(), session)
 	if err != nil {
 		t.Fatal(err)
@@ -119,26 +126,37 @@ func TestUploadGatewayBoundedConcurrencyAndReplay(t *testing.T) {
 		g.ServeHTTP(w, req)
 		return w.Code
 	}
-	for i := 0; i < 4; i++ {
+	for i := 0; i < readingPlaces; i++ {
 		go func() { done <- send() }()
 	}
-	for i := 0; i < 4; i++ {
-		select {
-		case <-started:
-		case <-time.After(5 * time.Second):
+	deadline := time.Now().Add(5 * time.Second)
+	for len(started) < storingPlaces || claims.Load() < readingPlaces {
+		if time.Now().After(deadline) {
 			close(release)
-			t.Fatal("transfer failed to start")
+			t.Fatalf("%d transfers read and %d stored at once", claims.Load(), len(started))
 		}
+		time.Sleep(time.Millisecond)
 	}
+	arrived := time.Now()
 	code := send()
+	waited := time.Since(arrived)
+	if len(started) != storingPlaces {
+		t.Errorf("%d transfers entered storage, limit %d", len(started), storingPlaces)
+	}
 	close(release)
-	for i := 0; i < 4; i++ {
+	for i := 0; i < readingPlaces; i++ {
 		if code := <-done; code != 204 {
 			t.Errorf("admitted transfer=%d", code)
 		}
 	}
-	if code != 503 || claims.Load() != 4 {
+	if code != 503 || claims.Load() != readingPlaces {
 		t.Fatalf("overloaded request reached DB: code=%d claims=%d", code, claims.Load())
+	}
+	if waited < placeWait || waited > placeWait+2*time.Second {
+		t.Errorf("refused after %s, want about %s", waited, placeWait)
+	}
+	if peak.Load() > storingPlaces {
+		t.Errorf("%d storage writes at once, limit %d", peak.Load(), storingPlaces)
 	}
 	g.Claim = func(context.Context, string, string, time.Time) (domain.Session, bool, error) {
 		return session, true, nil

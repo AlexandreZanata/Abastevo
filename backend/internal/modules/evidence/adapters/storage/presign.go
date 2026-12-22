@@ -178,36 +178,53 @@ func presign(method string, in PresignInput, cred Credentials) (string, time.Tim
 	}
 	now = now.UTC()
 
-	amzDate := now.Format("20060102T150405Z")
-	dateStamp := now.Format("20060102")
-	credentialScope := dateStamp + "/" + region + "/s3/aws4_request"
-	var signedHeaders, canonicalHeaders string
+	signedHeaders, contentType := signedHost, ""
 	switch method {
 	case httpMethodPut:
-		signedHeaders = "content-type;host"
-		canonicalHeaders = "content-type:" + strings.TrimSpace(in.ContentType) + "\n" + "host:" + endpoint.Host + "\n"
+		signedHeaders, contentType = signedContentTypeHost, in.ContentType
 	case httpMethodGet, httpMethodDelete, "HEAD":
-		signedHeaders = "host"
-		canonicalHeaders = "host:" + endpoint.Host + "\n"
 	default:
 		return "", time.Time{}, errors.New("storage: unsupported presign method")
 	}
 
+	amzDate := now.Format(amzDateLayout)
 	canonicalURI := "/" + in.Bucket + "/" + encodeKey(in.Key)
 	query := map[string]string{
-		"X-Amz-Algorithm":     "AWS4-HMAC-SHA256",
-		"X-Amz-Credential":    cred.AccessKeyID + "/" + credentialScope,
+		"X-Amz-Algorithm":     signingAlgorithm,
+		"X-Amz-Credential":    cred.AccessKeyID + "/" + credentialScope(amzDate, region),
 		"X-Amz-Date":          amzDate,
 		"X-Amz-Expires":       fmt.Sprintf("%d", int64(ttl/time.Second)),
 		"X-Amz-SignedHeaders": signedHeaders,
 	}
-	canonicalQuery := canonicalQueryString(query)
-	payloadHash := sha256.Sum256([]byte(method + "\n" + canonicalURI + "\n" + canonicalQuery + "\n" + canonicalHeaders + "\n" + signedHeaders + "\nUNSIGNED-PAYLOAD"))
-	stringToSign := "AWS4-HMAC-SHA256\n" + amzDate + "\n" + credentialScope + "\n" + hex.EncodeToString(payloadHash[:])
-	signature := hex.EncodeToString(sign(deriveSigningKey(cred.SecretAccessKey, dateStamp, region), stringToSign))
+	signature := querySignature(method, endpoint.Host, canonicalURI, contentType, query, region, cred)
 
-	rawURL := strings.TrimSuffix(endpoint.String(), "/") + canonicalURI + "?" + canonicalQuery + "&X-Amz-Signature=" + signature
+	rawURL := strings.TrimSuffix(endpoint.String(), "/") + canonicalURI + "?" + canonicalQueryString(query) + "&X-Amz-Signature=" + signature
 	return rawURL, now.Add(ttl), nil
+}
+
+const (
+	amzDateLayout         = "20060102T150405Z"
+	signingAlgorithm      = "AWS4-HMAC-SHA256"
+	signedHost            = "host"
+	signedContentTypeHost = "content-type;host"
+)
+
+func credentialScope(amzDate, region string) string {
+	return amzDate[:len("20060102")] + "/" + region + "/s3/aws4_request"
+}
+
+// querySignature is the SigV4 core shared by minting and verification. The
+// query holds every signed parameter; X-Amz-SignedHeaders decides whether the
+// content type is covered.
+func querySignature(method, host, canonicalURI, contentType string, query map[string]string, region string, cred Credentials) string {
+	signedHeaders, amzDate := query["X-Amz-SignedHeaders"], query["X-Amz-Date"]
+	canonicalHeaders := "host:" + host + "\n"
+	if signedHeaders == signedContentTypeHost {
+		canonicalHeaders = "content-type:" + strings.TrimSpace(contentType) + "\n" + canonicalHeaders
+	}
+	request := sha256.Sum256([]byte(method + "\n" + canonicalURI + "\n" + canonicalQueryString(query) + "\n" + canonicalHeaders + "\n" + signedHeaders + "\nUNSIGNED-PAYLOAD"))
+	stringToSign := signingAlgorithm + "\n" + amzDate + "\n" + credentialScope(amzDate, region) + "\n" + hex.EncodeToString(request[:])
+	return hex.EncodeToString(sign(deriveSigningKey(cred.SecretAccessKey, amzDate[:len("20060102")], region), stringToSign))
 }
 
 // parseEndpoint accepts https anywhere and http for loopback only, so a

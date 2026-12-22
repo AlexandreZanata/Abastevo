@@ -18,13 +18,30 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 )
 
+// Limits of one transfer, all counted from its arrival. The phone gives up
+// after 20 s, so the work ends there; the answer still has time to leave, and
+// both end before application.UploadLease lets a retry claim the session.
+const (
+	// readingPlaces bounds the photos in memory: at most 32 x 3 MiB. They are
+	// many and cheap, because a phone with a weak signal holds one for long.
+	readingPlaces = 32
+	// storingPlaces bounds hashing and storage writes.
+	storingPlaces = 4
+	placeWait     = 2 * time.Second
+	readLimit     = 15 * time.Second
+	transferLimit = 20 * time.Second
+	releaseLimit  = 3 * time.Second
+	answerLimit   = transferLimit + releaseLimit + 2*time.Second
+)
+
 // UploadGateway enforces bytes before any storage PUT. Its bearer capability is
 // scoped to one reservation and five minutes; no storage credential leaves API.
 type UploadGateway struct {
 	secret   []byte
 	origin   string
 	now      func() time.Time
-	slots    chan struct{}
+	slots    chan struct{} // reading places, held until the bytes leave memory
+	storing  chan struct{}
 	NewNonce func() (string, error)
 	Claim    func(context.Context, string, string, time.Time) (domain.Session, bool, error)
 	Finish   func(context.Context, string, string, bool, int64) error
@@ -32,7 +49,7 @@ type UploadGateway struct {
 }
 
 func NewUploadGateway(secret []byte, origin string, now func() time.Time) *UploadGateway {
-	return &UploadGateway{secret: append([]byte{}, secret...), origin: strings.TrimRight(origin, "/"), now: now, slots: make(chan struct{}, 4), NewNonce: func() (string, error) {
+	return &UploadGateway{secret: append([]byte{}, secret...), origin: strings.TrimRight(origin, "/"), now: now, slots: make(chan struct{}, readingPlaces), storing: make(chan struct{}, storingPlaces), NewNonce: func() (string, error) {
 		var b [16]byte
 		_, err := rand.Read(b[:])
 		return hex.EncodeToString(b[:]), err
@@ -57,6 +74,16 @@ func (g *UploadGateway) Authorize(_ context.Context, s domain.Session) (string, 
 	q := url.Values{"expires": {stamp}, "token": {hex.EncodeToString(g.mac(s.ID, stamp))}}
 	u.RawQuery = q.Encode()
 	return u.String(), map[string]string{"Content-Type": s.MIME}, expiry, nil
+}
+
+// takePlace waits for a place until ctx ends.
+func takePlace(ctx context.Context, places chan struct{}) bool {
+	select {
+	case places <- struct{}{}:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 func minTime(a, b time.Time) time.Time {
@@ -93,16 +120,22 @@ func (g *UploadGateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(503, "storage-unavailable")
 		return
 	}
-	select {
-	case g.slots <- struct{}{}:
-		defer func() { <-g.slots }()
-	default:
+	overloaded := func() {
 		w.Header().Set("Retry-After", "2")
 		refuse(503, "overloaded")
+	}
+	// The server's own write deadline is shorter than a slow transfer.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(answerLimit))
+	ctx, cancel := context.WithTimeout(r.Context(), transferLimit)
+	defer cancel()
+	wait, stopWaiting := context.WithTimeout(ctx, placeWait)
+	admitted := takePlace(wait, g.slots)
+	stopWaiting()
+	if !admitted {
+		overloaded()
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
-	defer cancel()
+	defer func() { <-g.slots }()
 	nonce, err := g.NewNonce()
 	if err != nil {
 		refuse(503, "storage-unavailable")
@@ -126,7 +159,7 @@ func (g *UploadGateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	completed := replayed
 	defer func() {
 		if !completed {
-			cleanup, done := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			cleanup, done := context.WithTimeout(context.WithoutCancel(ctx), releaseLimit)
 			defer done()
 			_ = g.Finish(cleanup, id, nonce, false, 0)
 		}
@@ -143,16 +176,25 @@ func (g *UploadGateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(15 * time.Second))
-	raw, err := io.ReadAll(io.LimitReader(r.Body, session.DeclaredBytes+1))
-	if int64(len(raw)) > session.DeclaredBytes {
-		refuse(413, "upload-size")
-		return
-	}
-	if err != nil || int64(len(raw)) != session.DeclaredBytes {
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(readLimit))
+	raw := make([]byte, session.DeclaredBytes)
+	if _, err = io.ReadFull(r.Body, raw); err != nil {
 		refuse(422, "upload-size")
 		return
 	}
+	if n, err := io.ReadFull(r.Body, make([]byte, 1)); n != 0 {
+		refuse(413, "upload-size")
+		return
+	} else if !errors.Is(err, io.EOF) {
+		refuse(422, "upload-size")
+		return
+	}
+	// The bytes are here: wait as long as the transfer may take.
+	if !takePlace(ctx, g.storing) {
+		overloaded()
+		return
+	}
+	defer func() { <-g.storing }()
 	digest := sha256.Sum256(raw)
 	if !strings.EqualFold(hex.EncodeToString(digest[:]), session.ClaimedSHA256) {
 		refuse(422, "upload-hash")

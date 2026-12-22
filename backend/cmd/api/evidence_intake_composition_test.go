@@ -23,3 +23,16 @@ func TestProductionEvidenceUsesGatedStoreForReservationsAndBytes(t *testing.T) {
 		}
 	}
 }
+
+// Both processes move private bytes, so both must honour the internal route.
+func TestBothProcessesUseTheInternalStorageRoute(t *testing.T) {
+	for _, path := range []string{"main.go", "../worker/main.go"} {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), "evidencestorage.UseInternalEndpoint(cfg.R2.Endpoint, cfg.R2.InternalEndpoint)") {
+			t.Errorf("%s ignores ANPFUEL_R2_INTERNAL_ENDPOINT", path)
+		}
+	}
+}
