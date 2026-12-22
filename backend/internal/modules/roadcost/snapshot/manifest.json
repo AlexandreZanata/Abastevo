@@ -1,0 +1,356 @@
+{
+  "counts": {
+    "bases": 396,
+    "cities": 5538,
+    "distributors": 103,
+    "graph": {
+      "edges": 163133,
+      "raw_edges": 1799765,
+      "raw_vertices": 1011373,
+      "reduced_edges": 1077140,
+      "reduced_vertices": 555601,
+      "seats": 5571,
+      "seats_without_road": [
+        "1200328 Jordão/AC",
+        "1200351 Marechal Thaumaturgo/AC",
+        "1200393 Porto Walter/AC",
+        "1200435 Santa Rosa do Purus/AC",
+        "1300060 Amaturá/AM",
+        "1300086 Anamã/AM",
+        "1300508 Barreirinha/AM",
+        "1300631 Beruri/AM",
+        "1300904 Canutama/AM",
+        "1301803 Ipixuna/AM",
+        "1301951 Itamarati/AM",
+        "1302108 Japurá/AM",
+        "1302207 Juruá/AM",
+        "1302306 Jutaí/AM",
+        "1302801 Maraã/AM",
+        "1302900 Maués/AM",
+        "1303502 Pauini/AM",
+        "1303957 São Sebastião do Uatumã/AM",
+        "1304104 Tapauá/AM",
+        "1304302 Urucará/AM",
+        "1304401 Urucurituba/AM",
+        "1500305 Afuá/PA",
+        "1500701 Anajás/PA",
+        "1501006 Aveiro/PA",
+        "1501105 Bagre/PA",
+        "1502509 Chaves/PA",
+        "1502806 Curralinho/PA",
+        "1503101 Gurupá/PA",
+        "1504505 Melgaço/PA",
+        "1505205 Oeiras do Pará/PA",
+        "1505908 Porto de Moz/PA",
+        "1506401 Santa Cruz do Arari/PA",
+        "1507706 São Sebastião da Boa Vista/PA"
+      ],
+      "tolls_attached": 524,
+      "tolls_off_network": [],
+      "vertices": 90265
+    },
+    "motor_oil_brands": 1046,
+    "operators": 96,
+    "tolls": {
+      "antt_added": 18,
+      "antt_by_distance": 51,
+      "antt_inactive": 18,
+      "antt_matched": 191,
+      "antt_off_road": [
+        "autopista-planalto-sul CORREIA PINTO",
+        "epr-parana Free Flow Marialva_",
+        "epr-parana Free Flow Marialva - Decrescente_",
+        "epr-litoral-pioneiro P07 QUATIGUÁ"
+      ],
+      "antt_repeated": [
+        "antt-autopista-planalto-sul-santa-cecilia",
+        "antt-via-brasil-p3-trairao",
+        "antt-via-campo-pe01-floresta-free-flow",
+        "antt-via-campo-pe02-floresta-free-flow"
+      ],
+      "antt_rows": 289,
+      "by_status": {
+        "COMMUNITY": 223,
+        "OFFICIAL": 201,
+        "UNCONFIRMED": 84,
+        "UNKNOWN": 16
+      },
+      "ended_operator": 33,
+      "nodes": 1116,
+      "not_charging": 9,
+      "not_road_toll": 8,
+      "official_differs_from_osm": [
+        "ecovias-ponte Ponte Rio Niterói: ANTT 690 (2026-12-03), OSM 660 (2026-03-18)",
+        "motiva-parana Witmarsum: ANTT 1270 (2026-12-04), OSM 1200 (2025-07-11)",
+        "via-araucaria Imbituva: ANTT 1130 (2026-08-28), OSM 1180 (2026-08-28)",
+        "motiva-parana Tibagi: ANTT 1350 (2026-12-04), OSM 1280 (2025-07-11)",
+        "way-262 Florestal: ANTT 1100 (2026-10-09), OSM 1030 (2026-03-26)",
+        "epr-litoral-pioneiro Sengés: ANTT 820 (2026-11-06), OSM 770 (2025-08-28)",
+        "motiva-parana Sertaneja: ANTT 1240 (2026-12-04), OSM 1180 (2026-06-28)",
+        "ecovias-cerrado Monte Alegre de Minas: ANTT 690 (2026-11-05), OSM 590 (2024-11-30)",
+        "way-262 Luz: ANTT 1120 (2026-10-09), OSM 1040 (2026-03-26)",
+        "via-cristais Curvelo: ANTT 1250 (2026-08-28), OSM 1170 (2025-04-07)",
+        "way-262 Perdizes: ANTT 1110 (2026-10-09), OSM 1030 (2026-03-26)",
+        "way-262 Campos Altos: ANTT 1070 (2026-10-09), OSM 1000 (2026-03-26)",
+        "motiva-parana Mauá da Serra / Ortigueira: ANTT 1350 (2026-12-04), OSM 1280 (2026-04-29)",
+        "motiva-parana Imbaú: ANTT 1350 (2026-12-04), OSM 1280 (2025-07-11)",
+        "ecovias-cerrado Aparecida do Rio Doce: ANTT 690 (2026-11-05), OSM 590 (2023-06-21)",
+        "ecovias-cerrado Santa Vitória: ANTT 690 (2026-11-05), OSM 590 (2024-11-30)",
+        "ecovias-cerrado Paranaiguara: ANTT 690 (2026-11-05), OSM 590 (2024-11-30)",
+        "ecovias-cerrado Ituiutaba: ANTT 690 (2026-11-05), OSM 590 (2024-11-30)",
+        "ecovias-cerrado Uberlândia: ANTT 690 (2026-11-05), OSM 590 (2024-11-30)",
+        "ecovias-cerrado Jataí: ANTT 690 (2026-11-05), OSM 590 (2024-11-30)",
+        "epr-iguacu Vitorino: ANTT 1160 (2026-11-06), OSM 1140 (2026-11-08)"
+      ],
+      "outside_brazil": 0,
+      "price_conflicts": 4,
+      "tariffs_without_plaza": [
+        "concebra: P3 P4 P5 P6 P7 P8 P9 P10 P11",
+        "ecovias-minas-goias: P1 P2 P3 P4 P5 P6",
+        "ecovias-das-gerais: P1 P2 P3 P4 P5 P6 P7 P8 P9",
+        "riosp: P5",
+        "epr-litoral-pioneiro: P7",
+        "epr-parana: P6"
+      ],
+      "unidentified": 22,
+      "without_way": 7
+    },
+    "vehicle_rows_refused": 17,
+    "vehicle_rows_repeated": 16,
+    "vehicles": 1073
+  },
+  "files": {
+    "energy.json": {
+      "bytes": 20196,
+      "sha256": "7bbb7761765ce57f0338613f4ff6ffb85c6388e40fa9af710c3f17b6ef0bb183"
+    },
+    "freight-floor.json": {
+      "bytes": 11150,
+      "sha256": "80ad03465bd1b144ae9def9ab57f1c670999737d5f84f6e45aba1159097b64b6"
+    },
+    "motor-oils.json": {
+      "bytes": 173466,
+      "sha256": "51efc58024359aa877b2300fa5bcada84fd4bfe3540c8121c7b4eb3e37854480"
+    },
+    "operators.json": {
+      "bytes": 78958,
+      "sha256": "f8e2f94971f557a8a3643e6e3fc7e9a622800012f2d378c3088f998818caba6b"
+    },
+    "road-graph.bin": {
+      "bytes": 1662162,
+      "sha256": "d243b0d92a371207b7289793cf0501a8ce10c025cf9062dce93df0b7aceb3de6"
+    },
+    "tolls.json": {
+      "bytes": 238702,
+      "sha256": "bced03389dfa92a0a1e5acb1f6985ebf5a750740de3ef611c59755476fcd5f9c"
+    },
+    "vehicles.json": {
+      "bytes": 350412,
+      "sha256": "3e63761c8bae0dbd651ca03a17e1fc9681191111248f6ec9294d8e0e6c837aac"
+    }
+  },
+  "format": "abastevo.road-costs-manifest-v1",
+  "generated_on": "2026-12-21",
+  "inputs": {
+    "aneel_b1.json": {
+      "bytes": 862666,
+      "sha256": "f36dcd55bd247eddb9787320c105b50a9c26246bc4d30c81723d7b50abc06532"
+    },
+    "aneel_flag_values.csv": {
+      "bytes": 1968,
+      "sha256": "a470305069a3b2571cfe1b41c11ef638ad0cd1bcabeeae955a20d670bf375cfa"
+    },
+    "aneel_flags.csv": {
+      "bytes": 6540,
+      "sha256": "168e190f6ae8345ce7634ba70f6c2ea72e8ab9b7b08b0868ba84de5829cb36bb"
+    },
+    "anp_pml.csv": {
+      "bytes": 3535004,
+      "sha256": "506a80a3f801da50215affe345e05994c989dc22c6fc8406ac541e909aaa563a"
+    },
+    "antt_buildings.csv": {
+      "bytes": 49854,
+      "sha256": "aeb64e1881e35b308ae014fae676952b2d4bd11cf7a8bf30ae0bfe25b94630e5"
+    },
+    "antt_concessions.json": {
+      "bytes": 128440,
+      "sha256": "8b9fc5406f4de50b425f15aaf0afe353bfeb96f3af96f8dc449eff1de3b44c28"
+    },
+    "antt_plazas.csv": {
+      "bytes": 35384,
+      "sha256": "e551d99f3e64fa53f1fa8542915bae1990a50602c0c4eaadee99d6878caa0489"
+    },
+    "emergency.csv": {
+      "bytes": 1459,
+      "sha256": "b959781ec13409d716bc80e7d38beb4290347865db6008eea22cf819388069aa"
+    },
+    "ff_operators.csv": {
+      "bytes": 11203,
+      "sha256": "4e030851bb507cf4725682621ee37fd22bfae54fbec2663785fba79d727c3e15"
+    },
+    "freight_act.html": {
+      "bytes": 112511,
+      "sha256": "a064013cd322ed4136d933b7c545b1d79af0dc9852988a9a5a6670121921d8e9"
+    },
+    "help_numbers.csv": {
+      "bytes": 9886,
+      "sha256": "b8e9e695cea81d2f04264729e9102fc3f72b5ddc1a8dd1a3e7f82507aa03ec12"
+    },
+    "ibge_boundaries.geojson": {
+      "bytes": 3998504,
+      "sha256": "5491bd548fe381cd388ba81c9edfbf4cf2749891e2fd32c1079ac71f7aba1c10"
+    },
+    "ibge_municipalities.json": {
+      "bytes": 2372053,
+      "sha256": "28df854e73f8664a78049fed4bd0ca281047cb69dff73ae7e3660812938feb98"
+    },
+    "pbev_2026.txt": {
+      "bytes": 628667,
+      "sha256": "87fbf473fe5a10e42edfcb34fff26084d4a6c896dba4ce8dc90ddef134871c18"
+    },
+    "run.json": {
+      "bytes": 932,
+      "sha256": "690e83a9398efd394186f5816030757f6e5b70dd62217d66f138cfae6f5f4359"
+    },
+    "tariffs/Transbrasiliana.html": {
+      "bytes": 221426,
+      "sha256": "4a77028248f074f9ad41043cca6c13fdc100a696cd98a964e94c594faca9f445"
+    },
+    "tariffs/autopista-fluminense.html": {
+      "bytes": 197879,
+      "sha256": "b0af808f7fbfbba251dfbe0b11678433e889dd6036732c0de287fb0a9969fa1d"
+    },
+    "tariffs/autopista-litoral-sul.html": {
+      "bytes": 223761,
+      "sha256": "25e5ecc3ac75b6f0fcea038da8f278976a92901937e396aec1243e256188a4d3"
+    },
+    "tariffs/autopista-planalto-sul.html": {
+      "bytes": 225063,
+      "sha256": "af842a81dd18e368302112c010582eb5ec3897f11c309b29eb0827c1925ec526"
+    },
+    "tariffs/ccr-rio-sp.html": {
+      "bytes": 207734,
+      "sha256": "197b0da72dd74ff711814b67ba98d2544c3ba353ad35c5ff718dc8d742444919"
+    },
+    "tariffs/ccr-viacosteira.html": {
+      "bytes": 224073,
+      "sha256": "172cbc206df451ad57090da7757722c7f52461436803cee120cc4c62775f8f06"
+    },
+    "tariffs/concebra.html": {
+      "bytes": 283379,
+      "sha256": "edbb85e451f7bd267d92bfa0c8d2d0409d1a6d6afcce6d9bfaa9827907ff1cec"
+    },
+    "tariffs/eco050.html": {
+      "bytes": 251004,
+      "sha256": "adfbee40e5b6f23a4f50f90c1d199844455015eab5694d9431e68afc080de2c5"
+    },
+    "tariffs/ecoponte.html": {
+      "bytes": 219961,
+      "sha256": "86932aa8af37181280d365558c86e71acd1f3480f93779b087e7ce7bb637d0b4"
+    },
+    "tariffs/ecoriominas.html": {
+      "bytes": 203608,
+      "sha256": "95bdd3fda4c2a8a9e783d35de594c8b744abeec673acd9d08570873139674ac4"
+    },
+    "tariffs/ecovias-araguaia.html": {
+      "bytes": 203309,
+      "sha256": "09acf7e554ab7a32f397c261e1bb2090b96ac63cbd01efae7be25790abfcc07d"
+    },
+    "tariffs/ecovias-capixaba.html": {
+      "bytes": 199078,
+      "sha256": "05aa6a6852f12598a5a07915e6bd615b56186d02302dfd892aa0be00a1562800"
+    },
+    "tariffs/ecovias-das-gerais.html": {
+      "bytes": 200897,
+      "sha256": "f3e13d697c5a7081329954989145d3f18a1a60eace958c72c324c61c480dd779"
+    },
+    "tariffs/ecovias-do-cerrado.html": {
+      "bytes": 197015,
+      "sha256": "ae2da2f874bac6299f87afec84e8ac049b5933342586738d26e535461e9fe940"
+    },
+    "tariffs/elovias.html": {
+      "bytes": 198435,
+      "sha256": "2d5104ac554ea8b42a4984579f153ca765c243e35ed539f1a9dab4f1a58c1060"
+    },
+    "tariffs/epr-iguacu.html": {
+      "bytes": 301011,
+      "sha256": "7f8e8a001ebc1a4ea76ef590d5fef08abbedde5c846017c3753cb14c4c420db9"
+    },
+    "tariffs/epr-litoral-pioneiro.html": {
+      "bytes": 263049,
+      "sha256": "7dd77cd19d29bef4209f6564c8eecd07b32c4be17a547e02689a17bdba038131"
+    },
+    "tariffs/epr-parana.html": {
+      "bytes": 197573,
+      "sha256": "cbb95b24aef67539389c36409adf8debf882df2d34f7278180544d352fa3b88c"
+    },
+    "tariffs/epr-regis.html": {
+      "bytes": 224711,
+      "sha256": "e85f2b4a439e8a88d80c21c7bfdb71876309f20214db01ea9a44b02cfdc2ed81"
+    },
+    "tariffs/epr-via-mineira.html": {
+      "bytes": 244885,
+      "sha256": "e387dc4963bcb26418fc5552bc2559ac6d8e3613c007c90678afda81e9f11ea9"
+    },
+    "tariffs/motiva-minas-sp.html": {
+      "bytes": 233900,
+      "sha256": "cae59cd63339b1ef8c0cf47b77bfc7dfca80191d1ff6e8ed2cacf5c78ffcd5e1"
+    },
+    "tariffs/motiva-pantanal.html": {
+      "bytes": 281293,
+      "sha256": "1630f539261a1a2e2aa3b7d11a22c616e02de04724c1d1aa949fd2ee6dfe3fa5"
+    },
+    "tariffs/nova-364.html": {
+      "bytes": 201412,
+      "sha256": "4b815c381035bb764093664940d0f2c0157a5071aa20ecc2e47a8c10e58cbc38"
+    },
+    "tariffs/nova-381.html": {
+      "bytes": 246742,
+      "sha256": "afee1a6bf0ba6f9f71302c3d4d09008aa044b2daf04be93f2327f7c94c46f28b"
+    },
+    "tariffs/pr-vias.html": {
+      "bytes": 261878,
+      "sha256": "e71afd2ef5b0c52ab913b4947617dced791425ffa6df5cf59a0345a7e9e68daa"
+    },
+    "tariffs/rota-agro.html": {
+      "bytes": 200913,
+      "sha256": "d89fac5a055ba07ca8bf62fa9daab9aa3a2a561d4a9c184ecd5084d87653f312"
+    },
+    "tariffs/rota-do-oeste.html": {
+      "bytes": 267295,
+      "sha256": "deb9f2d85da83dc0ffa5c8fbb34da4eda0f09927a5f546f18fa6661d8f6bf084"
+    },
+    "tariffs/rota-sertaneja.html": {
+      "bytes": 200901,
+      "sha256": "ff8d2e9ae481f7135ab4710a1cd99c643d1748a5ca263d32fd1f9f4db1dbcb7d"
+    },
+    "tariffs/rota-verde-goias.html": {
+      "bytes": 202958,
+      "sha256": "1a7a795d3b71e440e1f6317a1ea4c5d1acd51f3c8a40fba707cfa3774b7d3f9d"
+    },
+    "tariffs/via-araucaria.html": {
+      "bytes": 249258,
+      "sha256": "c81198828a42dcbf94186221929323218ece631cbe8fefb350e88d20da073509"
+    },
+    "tariffs/via-brasil.html": {
+      "bytes": 242802,
+      "sha256": "b4900be5586e71aa0b1be3735458b06eddaabda132a3c9b4ad5c61c759f00545"
+    },
+    "tariffs/via-cristais.html": {
+      "bytes": 258255,
+      "sha256": "b40f363af3c774aad430ccf58f6e22ff1149474eaee31f0a4826f8a2e3d42051"
+    },
+    "tariffs/viasul.html": {
+      "bytes": 230252,
+      "sha256": "924f919cb8fb94f4a277a0924ed65f3b987174baa3ea6e1cb34f24c2a5d4695c"
+    },
+    "tariffs/way-262.html": {
+      "bytes": 251853,
+      "sha256": "00b13a83129217284d285252245608542c0c6252f4463eefdfdb6704522cdcc0"
+    }
+  },
+  "openstreetmap": {
+    "sha256": "ed9f7a881c4b9a238657db776def91ff5490394ed5886b44a6efe64c6e30698d",
+    "snapshot": "brazil-261221"
+  }
+}
