@@ -28,7 +28,7 @@ scheduled deletion never stop new ones:
 | Limit | Value | Counts |
 |---|---|---|
 | Stored photos | `ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS`: 0 closes intake, 1–2000 mean 2000, at most 3840 | Sessions whose original or sanitized copy may still exist (at most 3 MiB per copy, about 6 GB at 2000) |
-| Photos in progress | 256 | Transfers under way, received photos waiting for their completion (10 min) and running verifications (1 h) |
+| Photos in progress | 256 | Transfers under way, received photos waiting for their completion (10 min) and their running verifications (1 h) |
 | One contributor | 20 places, never more than a quarter of the stored-photo limit | Open reservations plus stored photos; the daily allowance of 10 reservations also applies |
 
 A reservation takes no shared place until its first byte is admitted, and one

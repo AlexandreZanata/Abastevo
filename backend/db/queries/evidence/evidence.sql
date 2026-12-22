@@ -488,13 +488,17 @@ SELECT count(DISTINCT pending.id) FROM (
 
 -- Photos in progress: a live transfer, a received photo whose completion is
 -- still expected, or a verification whose job may still run. Older rows are no
--- longer work; they only count as stored copies.
+-- longer work; they only count as stored copies. A session completed without a
+-- received photo is no work either, or a few contributors could close intake
+-- without sending a byte. LIMIT 1 keeps the lookup on the transfer key: a plain
+-- join may start from the history of all transfers.
 -- name: CountPhotosInProgress :one
 SELECT count(*) FROM (
  SELECT s.id FROM evidence_sessions s
- LEFT JOIN evidence_upload_transfers t ON t.session_id = s.id
+ CROSS JOIN LATERAL (SELECT u.lease_until, u.received_at FROM evidence_upload_transfers u
+  WHERE u.session_id = s.id LIMIT 1) t
  WHERE s.status IN ('ISSUED','VERIFYING') AND s.expires_at > now()
-  AND ((s.status = 'VERIFYING' AND s.updated_at > now()-interval '1 hour')
+  AND ((s.status = 'VERIFYING' AND t.received_at IS NOT NULL AND s.updated_at > now()-interval '1 hour')
    OR (s.status = 'ISSUED' AND (t.lease_until > now() OR t.received_at > now()-interval '10 minutes')))
  LIMIT @scan_limit
 ) in_progress;

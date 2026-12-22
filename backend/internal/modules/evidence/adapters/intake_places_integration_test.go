@@ -83,6 +83,33 @@ func TestReservationWithoutBytesHoldsNoSharedPlace(t *testing.T) {
 	}
 }
 
+// Completion needs no received photo, so it must not turn an empty reservation
+// into work: 26 contributors at their daily allowance would close intake for an
+// hour without sending a byte.
+func TestCompletionWithoutBytesHoldsNoWorkPlace(t *testing.T) {
+	_, pool := freshStore(t)
+	s := NewIntakeStore(pool, config.MinEvidencePendingPhotos)
+	ctx := context.Background()
+	recordHealthySweep(t, s)
+	var queued [][]byte
+	for i := 0; i < maxPhotosInProgress; i++ {
+		sess := contributorSession(t, fmt.Sprint("empty-", i/application.MaxReservesPerDay))
+		if _, _, err := s.ReserveSession(ctx, sess, openBudget()); err != nil {
+			t.Fatalf("reservation %d: %v", i+1, err)
+		}
+		if err := s.CompleteSession(ctx, sess.ID, enqueueStub(&queued)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sess := contributorSession(t, "real-photo")
+	if _, _, err := s.ReserveSession(ctx, sess, openBudget()); err != nil {
+		t.Fatal("completions without a photo refused the next reservation:", err)
+	}
+	if _, _, err := s.ClaimUpload(ctx, sess.ID, "real-photo", time.Now()); err != nil {
+		t.Fatal("completions without a photo refused the next upload:", err)
+	}
+}
+
 func TestOneContributorCannotTakeEveryPlace(t *testing.T) {
 	_, pool := freshStore(t)
 	s := NewIntakeStore(pool, 40)
