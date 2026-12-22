@@ -203,11 +203,12 @@ else
         bash scripts/check-mobile.sh --static-only
     fi
     # Bounded landing selection (P25-T02): landing-area changes run the
-    # static build, check and tests.
+    # static build, check and tests. The road pages are built from the
+    # road-cost snapshot, so a new edition of it selects the landing too.
     LANDING_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            landing/*)
+            landing/*|backend/internal/modules/roadcost/snapshot/*)
                 LANDING_CHANGED=1
                 break
                 ;;
