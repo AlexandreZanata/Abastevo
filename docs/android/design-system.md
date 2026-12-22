@@ -132,7 +132,9 @@ outlines and indicators.
   Weekly notices open a scrollable bottom sheet. Show the city, survey
   dates, local averages and units together. Distinguish a decrease from the
   current average with a labelled amount. Keep the close action reachable
-  with large fonts and offer retry for a failed local read.
+  with large fonts and offer retry for a failed local read. The weather alerts
+  card has a switch, says when no city was chosen and shows severity as text
+  and icon, never as color alone.
 - **Station picker** (price photo): the city sits in a white card with the
   green pin and a "Choose city" link. Each station is a white card with an
   outlined pump badge, the name in bold and the address. The selected station

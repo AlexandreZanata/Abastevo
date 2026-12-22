@@ -49,6 +49,14 @@ not preselect a vehicle from the Home carousel.
   switch, sign-out or a new sign-in session clears the previous choice.
   A stale tap must never open a different vehicle in its place.
 
+## Trip calculator and toll expense
+
+- `trip-calculator?fromRoute=` opens from the driver hub (between cities) and
+  from the route card (the route on the map). The address carries only where
+  the plan comes from. If the process died, the calculator opens on cities.
+- `vehicle-entries/{vehicleId}?action=toll&centavos=` opens the expense form
+  with a bounded amount. An amount out of range is ignored.
+
 ## Scope and validation
 
 Presentation navigation only: no domain/auth/storage/backend/dependency change. Reuse the existing Navigation Compose controller and bottom bar. Stop saving/restoring child back stacks for bottom-bar actions; keep single-top navigation and the existing graph start anchor.

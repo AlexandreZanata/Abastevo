@@ -73,6 +73,26 @@ impossible.
   Profile selected; tapping Profile still opens the base page with
   `navigateToTabBase` and no child restore.
 
+## Trip calculator
+
+`ui/roadcost/TripCalculatorScreen.kt` is the Premium part of
+[road costs](../product/road-costs.md) (B-BR-ROAD-05 and 12). It opens only
+with a current server grant that has `professional.report`, the same one as
+the monthly report, and checks it again before each calculation. Without it
+the screen explains the calculator, quotes Play's price when there is one and
+opens Premium. Toll layer, route total, free-flow notice and help numbers stay
+free.
+
+- Two sources: the route on the map, or two cities through
+  `GET /v1/road-costs/trip`, which receives only the two municipality codes. A
+  round trip asks for the way back instead of doubling the tolls.
+- Consumption and price are typed. An empty form is filled from a vehicle with
+  a saved consumption and the ANP price in its city, and says so. A caller can
+  pass a `TripConsumption`; it never replaces what the person typed.
+- The last plan (cities, vehicle class and typed values) stays in the private
+  `road_costs` preferences. A route from the map is never saved.
+- Refill stops assume leaving with a full tank, and the label says it.
+
 ## State and navigation coverage
 
 - JVM PremiumViewModel/cache tests: signed-out no private call, active render,

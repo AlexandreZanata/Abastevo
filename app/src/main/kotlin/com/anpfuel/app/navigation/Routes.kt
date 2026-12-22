@@ -41,7 +41,7 @@ object Routes {
     const val PRIVACY = "privacy"
     const val VEHICLES = "vehicles"
     const val VEHICLE_ENTRIES = "vehicle-entries/{vehicleId}"
-    const val VEHICLE_ENTRIES_ACTION = "vehicle-entries/{vehicleId}?action={action}"
+    const val VEHICLE_ENTRIES_ACTION = "vehicle-entries/{vehicleId}?action={action}&centavos={centavos}"
 
     fun vehicleEntries(vehicleId: String): String {
         require(java.util.UUID.fromString(vehicleId).toString() == vehicleId)
@@ -60,6 +60,23 @@ object Routes {
         require(action == "refuel" || action == "charge")
         return "vehicle-entries/$vehicleId?action=$action"
     }
+
+    /** Opens the expense form with a toll amount; the person still saves it. */
+    fun vehicleTollExpense(vehicleId: String, centavos: Long): String {
+        require(java.util.UUID.fromString(vehicleId).toString() == vehicleId)
+        require(centavos in 1..MAX_TOLL_EXPENSE_CENTAVOS)
+        return "vehicle-entries/$vehicleId?action=toll&centavos=$centavos"
+    }
+
+    /** The prefilled amount of a route, or null when it is missing or out of range. */
+    fun tollExpenseCentavos(action: String, centavos: String): Long? =
+        centavos.toLongOrNull()?.takeIf { action == "toll" && it in 1..MAX_TOLL_EXPENSE_CENTAVOS }
+
+    private const val MAX_TOLL_EXPENSE_CENTAVOS = 10_000_000L
+
+    /** Carries only where the plan comes from; the route itself stays in memory. */
+    const val TRIP_CALCULATOR = "trip-calculator?fromRoute={fromRoute}"
+    fun tripCalculator(fromRoute: Boolean): String = "trip-calculator?fromRoute=$fromRoute"
 
     const val CHARGING_EXPLORE = "charging-explore/{vehicleId}"
     const val CHARGING_COMMUNITY = "charging-community/{placeId}"

@@ -1,0 +1,13 @@
+{
+ "generated_on": "2026-12-21",
+ "freight_act": "Portaria SUROC 22/2026",
+ "freight_act_date": "2026-09-28",
+ "freight_effective_from": "2026-09-30",
+ "freight_url": "https://anttlegis.antt.gov.br/action/ActionDatalegis.php?acao=abrirTextoAto&tipo=POR&numeroAto=00000022&seqAto=000&valorAno=2026&orgao=SUROC/ANTT/MT&cod_modulo=623&cod_menu=9230",
+ "economy_edition": "2026",
+ "economy_url": "https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular",
+ "energy_url": "https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica",
+ "motor_oil_url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/o-programa-de-monitoramento-dos-lubrificantes-pml",
+ "osm_snapshot": "brazil-261221",
+ "osm_sha256": "ed9f7a881c4b9a238657db776def91ff5490394ed5886b44a6efe64c6e30698d"
+}

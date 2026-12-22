@@ -1,13 +1,15 @@
 ---
 title: Calculadora de custo de viagem de carro
 headline: Calculadora de custo de viagem
-description: Estime quanto vai gastar de combustível numa viagem de carro: distância, consumo, preço do litro, ida e volta, pedágios e divisão do custo entre as pessoas.
+description: Calcule quanto custa a viagem de carro: busque a distância e os pedágios entre as cidades, some o combustível e divida o total entre as pessoas.
 summary: Quanto custa a viagem em combustível e pedágio, com divisão entre passageiros.
 slug: custo-de-viagem
 primaryQuery: calculadora custo de viagem
 datePublished: 2026-11-14
-dateModified: 2026-11-17
+dateModified: 2026-12-21
 related:
+  - /pedagios/
+  - /free-flow/
   - /guias/como-economizar-combustivel/
   - /guias/como-calcular-consumo-medio/
   - /guias/precos-diferentes-entre-cidades/
@@ -23,6 +25,10 @@ litros = distância ÷ consumo (km/l)
 custo do combustível = litros × preço do litro
 custo total = custo do combustível + pedágios
 ```
+
+Em **Buscar distância e pedágios**, escolha as cidades e o veículo. A distância e a soma dos pedágios entram sozinhas na conta, e você pode mudar os dois valores. Se a busca não responder, digite tudo à mão: o cálculo é o mesmo.
+
+A soma dos pedágios considera o sentido da rota. Na ida e volta, cada sentido é buscado separado, porque há praça que cobra só de um lado. Pedágio sem preço publicado aparece na lista e fica fora da soma, com aviso. Veja os valores e as fontes em [pedágios do Brasil](/pedagios/).
 
 Marcando **ida e volta**, a distância é dobrada. Os pedágios entram como você informar: some todas as praças do trajeto que vai percorrer (ida, volta ou as duas). Para dividir a conta, o total é dividido pelo número de pessoas.
 

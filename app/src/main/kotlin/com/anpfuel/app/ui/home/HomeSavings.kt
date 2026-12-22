@@ -72,6 +72,7 @@ import com.anpfuel.domain.rule.EthanolParityPosition
 import com.anpfuel.domain.share.PublicWebLinks
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.SurveyWeek
+import com.anpfuel.domain.vehicleeconomy.ParityPrices
 import java.util.Locale
 
 /** Formatted view of [CitySavingsRule] for the displayed city and week. */
@@ -86,6 +87,8 @@ data class HomeSavingsUiModel(
     val ethanolPosition: EthanolParityPosition? = null,
     val lowestInput: String = "",
     val averageInput: String = "",
+    /** Same averages as [ethanolPercent], for a car with its own consumption. */
+    val parityPrices: ParityPrices? = null,
 )
 
 internal object HomeSavingsUiMapper {
@@ -103,6 +106,7 @@ internal object HomeSavingsUiMapper {
             weekLabel = SurveyWeekFormatter.formatRangeCompact(week, locale),
             ethanolPercent = parity?.let { wholePercent(it.ratioTenths, it.position) },
             ethanolPosition = parity?.position,
+            parityPrices = CitySavingsRule.parityPrices(prices),
         )
     }
 

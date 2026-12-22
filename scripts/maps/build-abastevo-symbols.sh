@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reproducible Abastevo symbol-atlas build (offline, no network, no new tools).
 #
-# Adds the Abastevo station art (maps/style/symbols/*.svg, from
+# Adds the Abastevo station and toll art (maps/style/symbols/*.svg, from
 # docs/assets/map-icons) to the pinned CoMaps default light/dark symbol sets and
 # regenerates every density atlas with the pinned skin_generator_tool, exactly
 # as tools/unix/generate_symbols.sh does (same sizes, no optipng, which the
@@ -73,8 +73,10 @@ for theme in dark light; do
   build_skin "$theme" xxxhdpi 64
 done
 for sdf in "$OUT"/symbols/*/*/symbols.sdf; do
-  for name in abastevo-station-fuel abastevo-station-ev abastevo-station-fuel-selected abastevo-station-ev-selected; do
-    grep -q "name=\"$name\"" "$sdf" || { echo "station art $name missing in $sdf" >&2; exit 1; }
+  for name in abastevo-station-fuel abastevo-station-ev abastevo-toll-plaza abastevo-toll-free-flow; do
+    for art in "$name" "$name-selected"; do
+      grep -q "name=\"$art\"" "$sdf" || { echo "map art $art missing in $sdf" >&2; exit 1; }
+    done
   done
 done
 echo "build-abastevo-symbols: wrote $(ls "$OUT"/symbols/*/*/symbols.sdf | wc -l) atlases to $OUT/symbols"

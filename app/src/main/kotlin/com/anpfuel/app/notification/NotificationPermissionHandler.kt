@@ -66,13 +66,17 @@ class NotificationPermissionHandler @Inject constructor(
     @Volatile
     private var requestRecorded = false
 
-    internal fun weeklyAlertAccess(launchContext: Context): WeeklyAlertAccess = try {
+    internal fun weeklyAlertAccess(launchContext: Context): WeeklyAlertAccess =
+        alertAccess(launchContext, PriceDropNotificationChannel.CHANNEL_ID)
+
+    /** What still keeps alerts of [channelId] from reaching the Android shade. */
+    internal fun alertAccess(launchContext: Context, channelId: String): WeeklyAlertAccess = try {
         val permission = hasPostNotificationsPermission()
         // Another feature (vehicle, map) can receive a denial before the inbox is opened.
         val deniedElsewhere = Build.VERSION.SDK_INT >= 33 && !permission &&
             launchContext.activity()?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
         val manager = context.getSystemService(NotificationManager::class.java)
-        val channel = manager?.getNotificationChannel(PriceDropNotificationChannel.CHANNEL_ID)
+        val channel = manager?.getNotificationChannel(channelId)
         val group = channel?.group
         WeeklyAlertAccess.resolve(
             sdk = Build.VERSION.SDK_INT,
@@ -102,11 +106,18 @@ class NotificationPermissionHandler @Inject constructor(
         }
     }
 
-    internal fun openWeeklyAlertSettings(launchContext: Context, access: WeeklyAlertAccess): Boolean {
+    internal fun openWeeklyAlertSettings(launchContext: Context, access: WeeklyAlertAccess): Boolean =
+        openAlertSettings(launchContext, access, PriceDropNotificationChannel.CHANNEL_ID)
+
+    internal fun openAlertSettings(launchContext: Context, access: WeeklyAlertAccess, channelId: String): Boolean {
         if (access == WeeklyAlertAccess.REQUEST_PERMISSION) return false
         // Android stores the channel label across app updates, even if no new alert has arrived.
         try {
-            PriceDropNotificationChannel.register(launchContext)
+            if (channelId == WeatherAlertChannel.ID) {
+                WeatherAlertChannel.register(launchContext)
+            } else {
+                PriceDropNotificationChannel.register(launchContext)
+            }
         } catch (_: RuntimeException) {
             // A vendor restriction on channel updates must not prevent opening settings.
         }
@@ -117,7 +128,7 @@ class NotificationPermissionHandler @Inject constructor(
                 } else {
                     putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                     if (action == Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS) {
-                        putExtra(Settings.EXTRA_CHANNEL_ID, PriceDropNotificationChannel.CHANNEL_ID)
+                        putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
                     }
                 }
                 if (launchContext !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

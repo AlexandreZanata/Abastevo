@@ -12,6 +12,7 @@
   let salesEnabled = false;
   let freeSignupEnabled = false;
   let currentWorkspace = null;
+  let shownFreight = false;
 
   function statusBanner(msg, kind = 'info') {
     const el = byId('console-banner');
@@ -53,6 +54,7 @@
   }
 
   function renderSignedOut() {
+    document.dispatchEvent(new CustomEvent('abastevo:signed-out'));
     show('panel-auth', true);
     show('panel-onboarding', false);
     show('panel-workspace', false);
@@ -111,6 +113,10 @@
     renderKeys((keysRes && keysRes.keys) || []);
     renderUsage(usage);
     renderBilling(billing);
+    if (location.hash === '#frete' && !shownFreight) {
+      shownFreight = true;
+      byId('frete')?.scrollIntoView();
+    }
   }
 
   function renderKeys(keys) {
@@ -333,6 +339,11 @@
     session = null;
     renderSignedOut();
     statusBanner('Sessão encerrada.', 'info');
+  });
+
+  // A calculation in the freight panel used part of the monthly quota.
+  document.addEventListener('abastevo:usage-changed', async () => {
+    try { renderUsage(await devPost('usage/read')); } catch { /* the next refresh shows it */ }
   });
 
   loadCatalogAndTerms();

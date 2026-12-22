@@ -41,6 +41,7 @@ pub mod registry;
 pub mod registry_addresses;
 pub mod registry_names;
 pub mod replay;
+pub mod road;
 pub mod sanction;
 pub mod sanction_anp;
 pub mod sanction_history;

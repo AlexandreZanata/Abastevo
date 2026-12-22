@@ -5,9 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseFrontMatter, renderMarkdown } from './markdown.mjs';
-import { isPortalRoute, portalRouteLabel, TOOL_FORMS } from './data.mjs';
+import { isPortalRoute, portalRouteLabel, TOOL_ORDER } from './data.mjs';
 import { loadLocales, localeRoute, PORTAL_SECTIONS } from './i18n.mjs';
 import { loadTutorials } from './tutorials.mjs';
+import { defaultRoadsDir, loadRoadData } from './road-data.mjs';
+import { addRoadPages, OPEN_DATA_DIR, ROAD_DATASETS } from './road-routes.mjs';
 
 export class ContentError extends Error {}
 
@@ -52,6 +54,10 @@ const SCHEMAS = {
     required: ['title', 'description', 'slug', 'datePublished', 'dateModified'],
     optional: ['headline', 'summary', 'schemaType', 'primaryQuery'],
   },
+  road: {
+    required: ['title', 'description', 'slug', 'dataset', 'datePublished', 'dateModified', 'related'],
+    optional: ['headline', 'summary', 'primaryQuery'],
+  },
 };
 
 /**
@@ -84,7 +90,7 @@ export function loadMessages(root, code, dir = path.join(root, 'content', 'i18n'
     errors.push('dateFormat must be a string with {day}, {month} and {year}');
   }
   if (!Array.isArray(data.months) || data.months.length !== 12 || data.months.some((month) => typeof month !== 'string')) errors.push('months must list 12 names');
-  for (const key of ['home', 'categories', 'chrome', 'tools']) {
+  for (const key of ['home', 'categories', 'chrome', 'tools', 'roads']) {
     if (!data[key] || typeof data[key] !== 'object' || Array.isArray(data[key])) errors.push(`${key} must be an object`);
   }
   if (data.home && (!data.home.hero || typeof data.home.hero !== 'object' || Array.isArray(data.home.hero))) {
@@ -139,7 +145,8 @@ export function validateFrontMatter(kind, data, where, ctx = {}) {
     if (!Array.isArray(data.tags) || data.tags.length < 1 || data.tags.length > 8) errors.push(`${where}: tags must list 1 to 8 entries`);
     else for (const tag of data.tags) if (!TAG_RE.test(tag)) errors.push(`${where}: invalid tag "${tag}"`);
   }
-  if (kind === 'tool' && !Object.hasOwn(TOOL_FORMS, ctx.toolSlug || data.slug)) errors.push(`${where}: no calculator form for "${data.slug}"`);
+  if (kind === 'tool' && !TOOL_ORDER.includes(ctx.toolSlug || data.slug)) errors.push(`${where}: no calculator form for "${data.slug}"`);
+  if (kind === 'road' && !ROAD_DATASETS.includes(data.dataset)) errors.push(`${where}: unknown dataset "${data.dataset}"`);
   if (kind === 'page' && data.schemaType !== undefined && !['AboutPage', 'WebPage'].includes(data.schemaType)) {
     errors.push(`${where}: schemaType must be AboutPage or WebPage`);
   }
@@ -336,6 +343,13 @@ export function loadSite(root, options = {}) {
   const guides = parse('guide', 'guias');
   const tools = parse('tool', 'ferramentas');
   const pages = parse('page', 'paginas');
+  const roadPages = parse('road', 'estradas');
+  let roads;
+  try {
+    roads = loadRoadData(options.roadsDir || defaultRoadsDir(root));
+  } catch (err) {
+    throw new ContentError(err.message);
+  }
 
   for (const g of guides) {
     if (categorySlugs.has(g.data.slug)) errors.push(`${g.where}: slug collides with category "${g.data.slug}"`);
@@ -394,6 +408,20 @@ export function loadSite(root, options = {}) {
     });
   }
 
+  for (const { data, body, where } of roadPages) {
+    add({
+      ...data,
+      route: `/${data.slug}/`,
+      kind: 'road',
+      headline: data.headline || data.title,
+      summary: data.summary || data.description,
+      lastmod: [data.dateModified, roads.generatedOn].sort().at(-1),
+      body,
+      sources: extractSources(body),
+      where,
+    });
+  }
+
   const allGuides = [...registry.values()].filter((e) => e.kind === 'guide' || e.kind === 'html-guide');
   const maxDate = (entries) => entries.map((e) => e.lastmod).filter(Boolean).sort().at(-1);
   for (const category of categories) {
@@ -419,13 +447,13 @@ export function loadSite(root, options = {}) {
   // but never added to the registry, so they cannot reach dist/.
   const translationsDir = path.resolve(root, options.translationsDir || path.join('content', 'translations'));
   const translationFields = ['translationOf', 'sourceRevision', 'translationStatus', 'reviewedBy', 'reviewedAt'];
-  const sourceKinds = { guide: ['guide', 'html-guide'], tool: ['tool'], page: ['page'] };
+  const sourceKinds = { guide: ['guide', 'html-guide'], tool: ['tool'], page: ['page'], road: ['road'] };
   const pairs = new Set();
   for (const locale of locales) {
     if (locale.enabled) {
       for (const entry of loadTutorials(root, locale)) add(entry);
     }
-    for (const [dirName, kind] of [['guias', 'guide'], ['ferramentas', 'tool'], ['paginas', 'page'], ['legais', 'page']]) {
+    for (const [dirName, kind] of [['guias', 'guide'], ['ferramentas', 'tool'], ['paginas', 'page'], ['legais', 'page'], ['estradas', 'road']]) {
       const legal = dirName === 'legais';
       for (const { file, expectedSlug } of readMarkdownDir(path.join(translationsDir, locale.code, dirName))) {
         const where = path.relative(root, file);
@@ -439,6 +467,7 @@ export function loadSite(root, options = {}) {
         const data = parsed.data;
         const base = Object.fromEntries(Object.entries(data).filter(([key]) => !translationFields.includes(key)));
         const source = typeof data.translationOf === 'string' ? registry.get(data.translationOf) : null;
+        if (kind === 'road' && source?.dataset) base.dataset = source.dataset;
         const problems = validateFrontMatter(kind, base, where, {
           categories: categorySlugs,
           expectedSlug,
@@ -482,7 +511,7 @@ export function loadSite(root, options = {}) {
           continue;
         }
         pairs.add(pair);
-        const route = localeRoute(locale, kind, data.slug);
+        const route = localeRoute(locale, kind === 'road' ? 'page' : kind, data.slug);
         const sourceDate = source.dateModified || source.lastmod;
         add({
           route,
@@ -504,7 +533,8 @@ export function loadSite(root, options = {}) {
           related: data.related,
           datePublished: data.datePublished,
           dateModified: data.dateModified,
-          lastmod: data.dateModified,
+          dataset: source.dataset,
+          lastmod: kind === 'road' ? [data.dateModified, roads.generatedOn].sort().at(-1) : data.dateModified,
           body: parsed.body,
           sources: extractSources(parsed.body),
           formSlug: kind === 'tool' ? source.slug : undefined,
@@ -515,6 +545,9 @@ export function loadSite(root, options = {}) {
       }
     }
   }
+
+  // Toll pages by state and consumption pages by brand, one per area in the data.
+  addRoadPages({ registry, roads, locales, add, checkText: (where, field, value, bounds) => checkText(errors, where, field, value, bounds) });
 
   // Locale hubs exist only for enabled locales with an emitted entry.
   for (const locale of locales.filter((entry) => entry.enabled && entry.code !== defaultLocale.code)) {
@@ -677,7 +710,7 @@ export function loadSite(root, options = {}) {
     const entry = registry.get(route);
     if (!entry || (entry.kind !== 'guide' && entry.kind !== 'html-guide')) errors.push(`manifest popularGuides: ${route} is not a guide`);
   }
-  for (const slug of Object.keys(TOOL_FORMS)) {
+  for (const slug of TOOL_ORDER) {
     if (!registry.has(`/ferramentas/${slug}/`)) errors.push(`calculator "${slug}" has no content/ferramentas/${slug}.md`);
   }
 
@@ -724,7 +757,9 @@ export function loadSite(root, options = {}) {
     registry,
     routeLabel: (route) => resolveRouteLabel(registry, route, locales),
     guides: allGuides.sort((a, b) => a.route.localeCompare(b.route)),
-    tools: toolEntries.sort((a, b) => Object.keys(TOOL_FORMS).indexOf(a.slug) - Object.keys(TOOL_FORMS).indexOf(b.slug)),
+    tools: toolEntries.sort((a, b) => TOOL_ORDER.indexOf(a.slug) - TOOL_ORDER.indexOf(b.slug)),
+    roads,
+    roadPages: ROAD_DATASETS.map((dataset) => [...registry.values()].find((entry) => entry.kind === 'road' && !entry.locale && entry.dataset === dataset)).filter(Boolean),
     popularGuides: (manifest.popularGuides || []).map((route) => registry.get(route)),
     locales,
     localeByCode,
@@ -816,9 +851,11 @@ export function renderLlmsLinks(site, origin) {
   for (const guide of site.guides) lines.push(`- Guia: ${guide.title}: ${origin}${guide.route}`);
   lines.push(`- Ferramentas (calculadoras): ${origin}/ferramentas/`);
   for (const tool of site.tools) lines.push(`- Ferramenta: ${tool.title}: ${origin}${tool.route}`);
+  for (const page of site.roadPages) lines.push(`- Estrada e carro: ${page.title}: ${origin}${page.route}`);
+  if (site.roadPages.length > 0) lines.push(`- Dados abertos de pedágios (ODbL 1.0): ${origin}/${OPEN_DATA_DIR}/abastevo-pedagios.json`);
   for (const locale of site.locales.filter((entry) => entry.enabled && entry.code !== site.defaultLocale.code)) {
     const entries = [...site.registry.values()]
-      .filter((entry) => entry.locale === locale.code)
+      .filter((entry) => entry.locale === locale.code && entry.kind !== 'road-area')
       .sort((a, b) => a.route.localeCompare(b.route));
     if (entries.length === 0) continue;
     lines.push('', `## ${locale.messages.languageName} (${locale.code})`);

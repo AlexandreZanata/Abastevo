@@ -32,7 +32,7 @@ Four technical constraints in the current codebase shaped this decision:
 
 3. **Data source boundary for MVP.**
    - Commercial API v1 serves **official ANP-attributed facts and Abastevo-derived aggregates only** (`S-ESP-01`, `S-ESP-02`), requiring `Fonte: ANP`, the ANP source URL, survey period/reference date and checksum provenance on every payload.
-   - Community observations, `S-ESP-03` (enforcement), `S-ESP-05` (PMQC), OCM/EV and unreviewed OSM-derived address fields are excluded until their respective rights gates close. Every `WITHDRAWN` rights review blocks serving affected digests immediately.
+   - Community observations, `S-ESP-03` (enforcement), `S-ESP-05` (PMQC), OCM/EV and unreviewed OSM-derived address fields are excluded until their respective rights gates close. Every `WITHDRAWN` rights review blocks serving affected digests immediately. Road-cost data follows [031](031-road-cost-data-and-calculation-pricing.md).
 
 4. **Lock-free read metering and caching.**
    - API keys are validated through a bounded, short-TTL in-memory cache (≤ 30 s, immediately invalidated locally on revoke/rotation/suspension, fail-closed on DB outage) plus `ip_allowlist` CIDR verification for Business/Scale keys.

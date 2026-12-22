@@ -5,10 +5,10 @@ slug: ethanol-or-gasoline-calculator
 datePublished: 2026-11-17
 dateModified: 2026-11-17
 translationOf: /ferramentas/etanol-ou-gasolina/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-21
 translationStatus: reviewed
 reviewedBy: Test Reviewer
-reviewedAt: 2026-11-17
+reviewedAt: 2026-12-21
 related:
   - /en/guides/ethanol-or-gasoline/
   - /precos/

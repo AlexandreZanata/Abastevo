@@ -6,16 +6,17 @@ summary: "Compara los precios del surtidor con la regla del 70 % o con el consum
 slug: calculadora-etanol-o-gasolina
 primaryQuery: "calculadora etanol o gasolina"
 datePublished: 2026-11-17
-dateModified: 2026-11-21
+dateModified: 2026-12-21
 translationOf: /ferramentas/etanol-ou-gasolina/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-21
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-21
 related:
   - /es/guias/etanol-o-gasolina/
   - /es/guias/calcular-consumo-medio/
   - /es/guias/gasolina-regular-o-con-aditivos/
+  - /es/consumo-de-autos/
   - /es/precios/
 ---
 
@@ -40,6 +41,9 @@ combustibles, usa la relación entre los consumos (km/l con etanol ÷ km/l con
 gasolina), que es más precisa para ese vehículo. Mira cómo medirlo en la guía
 [cómo calcular el consumo medio](/guias/como-calcular-consumo-medio/) (en
 portugués).
+
+¿No lo mediste? Elige la versión exacta en el campo “Tu auto”: la calculadora usa los valores de la tabla del Inmetro. También están
+en la página de [consumo de los autos](/es/consumo-de-autos/).
 
 ## Ejemplo resuelto
 

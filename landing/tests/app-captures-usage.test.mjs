@@ -91,7 +91,8 @@ test('pages reference only shipped derivatives, with 9:16 boxes, and none is lef
 test('every guide and calculator explains how to do it in the app, with real captures', () => builtPages((pages) => {
   const site = loadSite(root);
   const guides = site.guides.map((guide) => [guide.outputRel, 'Como fazer no aplicativo']);
-  const tools = site.tools.map((tool) => [tool.outputRel, 'No aplicativo']);
+  // The freight calculator exists only on the site, so it shows no app steps.
+  const tools = site.tools.filter((tool) => tool.slug !== 'calculadora-de-frete').map((tool) => [tool.outputRel, 'No aplicativo']);
   assert.equal(guides.length, 13);
   assert.equal(tools.length, 5);
   for (const [rel, heading] of [...guides, ...tools]) {
