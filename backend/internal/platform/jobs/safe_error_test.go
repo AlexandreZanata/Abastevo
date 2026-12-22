@@ -13,7 +13,7 @@ func TestSafeErrorKeepsTheCauseAndDropsWhatIdentifies(t *testing.T) {
 		{"plain", "enterprise portal refresh: another refresh holds the lock", "enterprise portal refresh: another refresh holds the lock"},
 		{"sqlstate", "ERROR: relation \"stations\" does not exist (SQLSTATE 42P01)", "ERROR: relation \"stations\" does not exist (SQLSTATE 42P01)"},
 		{"signed url", "get https://media.example.invalid/q/a?X-Amz-Signature=abc: 403 Forbidden", "get [url] 403 Forbidden"},
-		{"connection", "failed to connect to `user=synthetic database=fuel`: 10.42.0.7:5432 (db): dial error", "failed to connect to `user=[redacted] database=[redacted] 10.42.0.7:5432 (db): dial error"},
+		{"connection", "failed to connect to `user=synthetic database=fuel`: 192.0.2.7:5432 (db): dial error", "failed to connect to `user=[redacted] database=[redacted] 192.0.2.7:5432 (db): dial error"},
 		{"email", "no account for person@example.invalid", "no account for [email]"},
 		{"uuid", "station d6c74c23-63db-4c24-a2e5-408cb23bad21 is unknown", "station [id] is unknown"},
 		{"cpf", "row 12345678909 and 123.456.789-09 refused", "row [number] and [number] refused"},
@@ -23,7 +23,7 @@ func TestSafeErrorKeepsTheCauseAndDropsWhatIdentifies(t *testing.T) {
 		{"lines", "first\nsecond\tthird\x00", "first second third"},
 	} {
 		if tc.name == "connection" {
-			tc.want = strings.ReplaceAll(tc.want, "10.42.0.7:5432", "[ip]")
+			tc.want = strings.ReplaceAll(tc.want, "192.0.2.7:5432", "[ip]")
 		}
 		var err error
 		if tc.in != "" {

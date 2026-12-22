@@ -86,8 +86,9 @@ week yet: it schedules the sync within 30 minutes.
 
 - **Send failed** (Google unavailable, quota, key revoked): the worker writes a
   `jobs.finished` line with `"job_type":"anp-week-notice"`, `"result":"retry"`
-  and the error. The row goes back to `pending` and the job retries. A rejected key (`ErrRejected`) keeps failing until the key or role
-  is fixed. Delete the key variable to stop the checks.
+  and the error. The row goes back to `pending` and the job retries. A rejected
+  key (`ErrRejected`) keeps failing until the key or role is fixed. Delete the
+  key variable to stop the checks.
 - **Worker died mid-send:** a `sending` row older than 10 minutes is claimed
   again. A device may get the same week twice and ignores the second.
 - **Key rotation:** create the new key, repeat step 5, then delete the old
