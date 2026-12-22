@@ -4,6 +4,7 @@ package read
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"reflect"
@@ -102,4 +103,19 @@ func TestMunicipalityRankingQueriesMatchTheNationalOnes(t *testing.T) {
 			}
 		})
 	}
+	t.Run("whole country", func(t *testing.T) {
+		for _, fuel := range []string{"GASOLINE_REGULAR", "ETHANOL", "DIESEL_S10"} {
+			a, e1 := national.RankingSourceStations(ctx, official.RankingSourceStationsParams{RevisionID: revision})
+			b, e2 := scoped.rankingSourceStations(ctx, official.RankingSourceStationsParams{RevisionID: revision})
+			observations := official.RankingSourceObservationsParams{RevisionID: revision, FuelProduct: fuel, Unit: "L"}
+			c, e3 := national.RankingSourceObservations(ctx, observations)
+			d, e4 := scoped.rankingSourceObservations(ctx, observations)
+			if err := errors.Join(e1, e2, e3, e4); err != nil {
+				t.Fatal(err)
+			}
+			if a == 0 || a != b || c != d {
+				t.Fatalf("%s: stations %d and %d, observations %d and %d", fuel, a, b, c, d)
+			}
+		}
+	})
 }

@@ -236,6 +236,27 @@ func (q *Queries) RankingSourceObservations(ctx context.Context, arg RankingSour
 	return source_observations, err
 }
 
+const rankingSourceObservationsAll = `-- name: RankingSourceObservationsAll :one
+SELECT COUNT(*)::bigint AS source_observations
+FROM official_station_prices
+WHERE revision_id = $1::uuid
+    AND fuel_product = $2::text
+    AND unit = $3::text
+`
+
+type RankingSourceObservationsAllParams struct {
+	RevisionID  pgtype.UUID `json:"revision_id"`
+	FuelProduct string      `json:"fuel_product"`
+	Unit        string      `json:"unit"`
+}
+
+func (q *Queries) RankingSourceObservationsAll(ctx context.Context, arg RankingSourceObservationsAllParams) (int64, error) {
+	row := q.db.QueryRow(ctx, rankingSourceObservationsAll, arg.RevisionID, arg.FuelProduct, arg.Unit)
+	var source_observations int64
+	err := row.Scan(&source_observations)
+	return source_observations, err
+}
+
 const rankingSourceObservationsIn = `-- name: RankingSourceObservationsIn :one
 SELECT COUNT(*)::bigint AS source_observations
 FROM directory_stations AS d
@@ -287,6 +308,21 @@ type RankingSourceStationsParams struct {
 // independent of the requested product (coverage denominator).
 func (q *Queries) RankingSourceStations(ctx context.Context, arg RankingSourceStationsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, rankingSourceStations, arg.RevisionID, arg.Uf, arg.MunicipalityCode)
+	var source_stations int64
+	err := row.Scan(&source_stations)
+	return source_stations, err
+}
+
+const rankingSourceStationsAll = `-- name: RankingSourceStationsAll :one
+SELECT COUNT(DISTINCT station_id)::bigint AS source_stations
+FROM official_station_prices
+WHERE revision_id = $1::uuid
+`
+
+// The two counts above for the whole country. Every price belongs to a station,
+// so nothing is joined.
+func (q *Queries) RankingSourceStationsAll(ctx context.Context, revisionID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, rankingSourceStationsAll, revisionID)
 	var source_stations int64
 	err := row.Scan(&source_stations)
 	return source_stations, err
