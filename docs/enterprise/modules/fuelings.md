@@ -204,8 +204,9 @@ The context hint controls visibility only.
   history. An approval that is not the last one answers `approval_step`.
 - `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/withdraw` requires
   `fuel.fueling.amend` and fresh proof, from who proposed. The review view lists
-  every proposal under `amendments` and tells through `amendable` and
-  `amount_locked` what this member may propose.
+  every proposal under `amendments`. `voidable` tells whether this member may
+  propose a correction or void, and is false while a proposal is open;
+  `amount_locked` tells that a card statement line holds the amount.
 
 The decision transaction checks the financial period for the linked
 expense's stored reporting day. A closed month returns `409 PERIOD_LOCKED`.
@@ -519,4 +520,4 @@ Dependencies: [fleet](fleet.md) (assets, tanks, meters, readings, suppliers); [t
 
 Risks: drivers marking "full" when the tank was not full (the figure shows its anchors, and outliers are a finding in [intelligence](intelligence.md)); many intervals in `INSUFFICIENT_DATA` at the start (the reason says what to record next); the stricter reading rule discards spans that a looser method would compute (accepted, to stay equal to the existing method); hour-based intervals are new and have no existing vectors (EMP-FUEL-007 adds them before any screen uses them); extending the engine must not change the frozen personal vectors.
 
-Phase: cut C1 for recording and single-level review (tasks EMP-FUEL-001, 002, 003, 011, 012), pulled forward from F3 so that the first flow is complete. F3 for the rest of the record and the consumption engine. F6 for several tanks, flex, CNG, electricity and trip allocation, because they need trips with closed readings and add rules that the pilot does not need to prove the method. Microtasks: EMP-FUEL-001 to EMP-FUEL-015.
+Phase: cut C1 for recording and single-level review (tasks EMP-FUEL-001, 002, 003, 011, 012), pulled forward from F3 so that the first flow is complete. F3 for the rest of the record and the consumption engine. F6 for several tanks, flex, CNG, electricity and trip allocation, because they need trips with closed readings and add rules that the pilot does not need to prove the method. Microtasks: EMP-FUEL-001 to EMP-FUEL-014.
