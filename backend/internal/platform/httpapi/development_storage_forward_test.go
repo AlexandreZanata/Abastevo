@@ -21,7 +21,8 @@ func TestPrivateStorageForwardingPreservesSignedHostPathAndQuery(t *testing.T) {
 	}))
 	defer upstream.Close()
 	target, _ := url.Parse(upstream.URL)
-	proxy := httptest.NewServer(developmentStorageProxy("abastevo-dev-photos", target))
+	// Forwarding only: development_storage_signature_test.go owns signatures.
+	proxy := httptest.NewServer(developmentStorageProxy("abastevo-dev-photos", target, func(*http.Request) error { return nil }))
 	defer proxy.Close()
 	r, _ := http.NewRequest(http.MethodPut, proxy.URL+signedPath, nil)
 	r.Host = "public.example.invalid"

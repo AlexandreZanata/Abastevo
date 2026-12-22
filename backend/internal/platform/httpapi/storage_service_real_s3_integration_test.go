@@ -24,9 +24,9 @@ func TestPrivateStorageServiceForwardingRealS3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proxy := httptest.NewServer(developmentStorageProxy("abastevo-dev-photos", u))
-	t.Cleanup(proxy.Close)
 	cred := storage.Credentials{AccessKeyID: testMinioUser, SecretAccessKey: testMinioPass}
+	proxy := httptest.NewServer(developmentStorageProxy("abastevo-dev-photos", u, verifyWith(cred)))
+	t.Cleanup(proxy.Close)
 	in := storage.PresignInput{Endpoint: proxy.URL, Bucket: "abastevo-dev-photos", Key: "q/rollout-fixture", Namespace: "q/", ContentType: "image/jpeg", MaxBytes: 1024, TTL: time.Minute, Region: "us-east-1", Now: time.Now()}
 	client := &http.Client{Timeout: 5 * time.Second}
 	do := func(method, raw string, body []byte) (int, []byte) {
