@@ -10642,7 +10642,8 @@ operator path; it does not enable anything by itself.
   the chosen columns and the SHA-256 of what was read, never the file, its name or
   another column. The columns are vehicle, day, time, fuel, litres, total paid, full
   tank, reading, supplier name and note. There is no column for a driver, a CPF or a
-  card. In a PILOT company the vehicle is found by the fleet number only.
+  card, and a line whose supplier name or note holds a number in the shape of a CPF
+  is refused. In a PILOT company the vehicle is found by the fleet number only.
 - **B-BR-EMP-832 — The vehicle and its life.** The vehicle is found by plate or fleet
   number among those of the company. A day before its acquisition or after its
   disposal, when they are recorded, is refused, and an archived vehicle still
