@@ -400,7 +400,8 @@
     "POST /v1/orgs/{org_id}/fleet/suppliers/create",
     "POST /v1/orgs/{org_id}/fleet/suppliers/list",
     "POST /v1/orgs/{org_id}/fleet/suppliers/{supplier_id}/archive",
-    "POST /v1/orgs/{org_id}/fleet/suppliers/{supplier_id}/update"
+    "POST /v1/orgs/{org_id}/fleet/suppliers/{supplier_id}/update",
+    "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/place/link"
    ],
    "reason": ""
   },

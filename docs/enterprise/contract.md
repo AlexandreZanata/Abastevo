@@ -10369,6 +10369,20 @@ operator path; it does not enable anything by itself.
   request without the limit keeps the stored one. Fuelings stored before this
   rule have no warning. In a closed month it can be stored, but its approval is
   refused with `PERIOD_LOCKED` until the month is reopened.
+- **B-BR-EMP-744 — Link a fueling to a supplier (BR-FUEL-011..014, UC-FUEL-05).**
+  Whoever maintains the suppliers for the whole organization may say which
+  supplier in use is the place of a stored fueling, change it, or remove the
+  link. The text the driver typed, the amounts, the review state, the document
+  issuer and the public catalog never change. So the link is open in every
+  review state and in a closed month, and needs no reason. The person sends the
+  link they saw. If another person changed it first, nothing is stored and the
+  answer is a conflict. An archived or unknown supplier, and the supplier that is
+  already linked, are refused.
+- **B-BR-EMP-745 — Keep every link.** Each change is one more row with its
+  author, instant and audit event. The last one is in effect, and no row is
+  changed or deleted. A supplier archived later stays named on the fueling. A
+  reviewer who does not maintain suppliers sees the typed text and the linked
+  name, and gets no way to change them.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10456,3 +10470,8 @@ operator path; it does not enable anything by itself.
   days ago and records it with its real date. The fueling arrives with the late
   warning. Ana compares it with the receipt and approves it with a note. The
   interval that contains that day is measured again with it.
+- **BUC-EMP-390 — The station by the road.** João types "Posto da serra". Ana
+  registers that station as a supplier and links the fueling to it. Her form
+  still shows "Posto da serra" as João wrote it, with the supplier beside it. A
+  week later she sees that it was another branch and changes the link. Both links
+  stay in the history.

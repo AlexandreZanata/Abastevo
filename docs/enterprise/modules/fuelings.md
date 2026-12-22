@@ -19,7 +19,8 @@ The first operational cut contains only what a pilot needs to see a fueling trav
 | Single-level review: open, approve, return, reject, cancel | **Cut C1** | EMP-FUEL-003 |
 | App: record a fueling offline with receipt photo and meter reading, mark ready to send | **Cut C1** | EMP-FUEL-011 |
 | Panel: list, detail, review with the receipt viewer of [documents](documents.md) | **Cut C1** | EMP-FUEL-012 |
-| Link to a catalog station, an organization supplier or "not found"; contracted supplier | F3 | EMP-FUEL-004 |
+| Link of a stored fueling to an organization supplier, or to its catalog station through that supplier | F3 | Delivered in the panel (EDR-430) |
+| Choice of the supplier or station in the app; contracted supplier | F3 | EMP-FUEL-004 |
 | Capacity tolerance and product compatibility warnings | F3 | Delivered (EDR-404) |
 | Suspected duplicates | F3 | EMP-FUEL-006 |
 | Consumption by vehicle for distance and hours, derived on each read; late entries | F3 | Delivered (EDR-428, EDR-429) |
@@ -133,7 +134,7 @@ Price reference:
 
 **UC-FUEL-04 — Cancel before approval.** Actor: the author. Preconditions: `SUBMITTED` or `RETURNED` on the server, or a draft on the device. Main flow: cancel with an optional reason. Alternatives: already `IN_REVIEW` or decided → refused with `FUELING_NOT_CANCELLABLE`. Result: `CANCELLED`; the reading it carried stays in [fleet](fleet.md) and is marked there for a check.
 
-**UC-FUEL-05 — Record where the supplier is not found.** Actor: as UC-FUEL-01 or a manager in the panel. Main flow: search the place → nothing fits → choose "não encontrei o local" and type a name → continue. Later a member with `fuel.fueling.read` and `fleet.supplier.manage` may link the fueling to an organization supplier or to a catalog station. Alternatives: fueling from an internal tank → chosen from the tank list, no public place at all. Result: a complete fueling with no public station; the catalog is unchanged (BR-FUEL-013).
+**UC-FUEL-05 — Record where the supplier is not found.** Actor: as UC-FUEL-01 or a manager in the panel. Main flow: search the place → nothing fits → choose "não encontrei o local" and type a name → continue. Later a member with `fleet.supplier.manage` over the organization may link the fueling to an organization supplier, which may name its catalog station (B-BR-EMP-744). Alternatives: fueling from an internal tank → chosen from the tank list, no public place at all. Result: a complete fueling with no public station; the catalog is unchanged (BR-FUEL-013).
 
 **UC-FUEL-06 — Enter a retroactive fueling.** Actor: the employee, or a member whose `fuel.fueling.record` scope covers the asset, in the app or the panel. Main flow: record the fueling with its real date, time and the reading taken then → the server places it in the asset's sequence → intervals from that point follow it. Alternatives: reading not between its neighbours → the fleet module marks it `SUSPECT` and the span becomes `INSUFFICIENT_DATA`; received after the late limit → warning `LATE_ENTRY`; reporting day locked → accepted for review with `PERIOD_LOCKED`. Result: the history is complete and the next read of the affected figures includes it.
 
@@ -251,7 +252,7 @@ Consumption interval (derived):
 | Open the receipt content | `doc.document.view_content` | Separate permission, audited (BR-AUTH-011) |
 | Approve, return, reject; decide a duplicate suspicion; resolve a fueling held by sync | `fuel.fueling.review` | Never on a record the member authored, is responsible for or paid (BR-REV-003) |
 | Amend, void, declare a gap | `fuel.fueling.amend` | A record in a locked period also needs an authorized reopening (`fin.period.reopen`, [expenses-finance](expenses-finance.md)) |
-| Link a fueling to an organization supplier | `fuel.fueling.read` and `fleet.supplier.manage` | — |
+| Link a fueling to an organization supplier | `fleet.supplier.manage` over the organization | — |
 
 Which role holds each key is the matrix in [07-permissions](../permissions.md) §7.3. The capability of the organization's plan is checked on every write; a capability turned off keeps reads and exports ([09-architecture](../architecture.md) §10).
 

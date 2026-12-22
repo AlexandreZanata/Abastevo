@@ -175,7 +175,10 @@ type ReviewView struct {
 	Warnings           []string           `json:"warnings"`
 	SuspectedDuplicate bool               `json:"suspected_duplicate"`
 	// Voidable tells the panel to offer the void to this member.
-	Voidable bool `json:"voidable"`
+	Voidable bool  `json:"voidable"`
+	Place    Place `json:"place"`
+	// PlaceLinkable tells the panel to offer the supplier link to this member.
+	PlaceLinkable bool `json:"place_linkable"`
 }
 
 // DuplicateLimit bounds the similar fuelings one record shows. A suspicion

@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000347.
+-- Schema version: 000348.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -272,6 +272,7 @@ GRANT SELECT, INSERT ON TABLE public.org_fuel_tank_reconciliations TO :"runtime_
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_fuel_tanks TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_change_holds TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_duplicate_decisions TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_place_links TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_review_entries TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_warnings TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fuelings TO :"runtime_role";

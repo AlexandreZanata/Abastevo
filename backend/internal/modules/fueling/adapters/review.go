@@ -45,6 +45,7 @@ func ReviewAuditDefinitions() []audit.Definition {
 		{Action: reviewAction(review.Reject), TargetType: reviewTarget},
 		{Action: bothValidAction, TargetType: reviewTarget},
 		{Action: reviewAction(app.Void), TargetType: reviewTarget},
+		{Action: placeLinkedAction, TargetType: placeTarget},
 	}
 }
 
@@ -55,6 +56,7 @@ type ReviewAuthority interface {
 	// fuelings the reviewer may see (B-BR-EMP-700).
 	FuelingReviewReachTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string) (permissions.Reach, error)
 	CheckFuelingVoidTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, string, bool) error
+	CheckFuelingPlaceTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, bool) error
 }
 
 type ReviewStore struct {
@@ -202,6 +204,15 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 			case !errors.Is(err, permissions.ErrPermissionDenied):
 				return err
 			}
+		}
+		if result.Place, err = readPlace(ctx, queries, scope.OrgID().String(), fueling); err != nil {
+			return err
+		}
+		switch err := s.Authority.CheckFuelingPlaceTx(ctx, tx, scope, actor, member, false); {
+		case err == nil:
+			result.PlaceLinkable = true
+		case !errors.Is(err, permissions.ErrPermissionDenied):
+			return err
 		}
 		result.Attachments = make([]app.ReviewAttachment, 0, len(links))
 		for _, link := range links {

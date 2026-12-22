@@ -945,6 +945,8 @@ sql:
       - db/migrations/000315_organization_fueling_author.sql
       - db/migrations/000333_organization_fueling_duplicate_decisions.sql
       - db/migrations/000334_organization_fueling_void.sql
+      - db/migrations/000341_organization_suppliers.sql
+      - db/migrations/000348_organization_fueling_places.sql
     gen:
       go:
         package: fueling

@@ -54,6 +54,33 @@ func (g FuelingReviewAuthority) CheckFuelingVoidTx(ctx context.Context, tx pgx.T
 	return g.check(ctx, tx, scope, actor, member, target, fuel.VoidPolicy(write), nil)
 }
 
+// CheckFuelingPlaceTx proves the right to maintain the suppliers over the whole
+// organization, which is what linking a fueling to one needs (EDR-430).
+func (g FuelingReviewAuthority) CheckFuelingPlaceTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
+	actor organization.CompanyActor, member string, write bool,
+) error {
+	if tx == nil || g.Memberships == nil || g.Roles == nil || g.Capabilities == nil || actor.Validate() != nil || legalIdentity(scope, member) != nil {
+		return fuel.ErrUnavailable
+	}
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities}
+	if err := guard.check(ctx, tx, scope, actor, member, scope.OrgID().String(), fuel.PlacePolicy(write)); err != nil || !write {
+		return err
+	}
+	return activeCompany(ctx, tx, scope)
+}
+
+// activeCompany refuses a change while the setup is not finished.
+func activeCompany(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope) error {
+	var state string
+	if err := tx.QueryRow(ctx, `SELECT state FROM organizations WHERE org_id=$1`, scope.OrgID().String()).Scan(&state); err != nil {
+		return err
+	}
+	if state != "ACTIVE" {
+		return access.ErrSetupIncomplete
+	}
+	return nil
+}
+
 func (g FuelingReviewAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
 	actor organization.CompanyActor, member, target string, policy access.Policy, reach *permissions.Reach,
 ) error {
@@ -67,13 +94,7 @@ func (g FuelingReviewAuthority) check(ctx context.Context, tx pgx.Tx, scope kern
 		return err
 	}
 	if policy.Effect.Write() {
-		var state string
-		if err := tx.QueryRow(ctx, `SELECT state FROM organizations WHERE org_id=$1`, scope.OrgID().String()).Scan(&state); err != nil {
-			return err
-		}
-		if state != "ACTIVE" {
-			return access.ErrSetupIncomplete
-		}
+		return activeCompany(ctx, tx, scope)
 	}
 	return nil
 }

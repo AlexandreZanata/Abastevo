@@ -143,6 +143,7 @@ limit_centavos
 line
 lines
 link_id
+link_revision
 load
 map_data_version
 max_centavos

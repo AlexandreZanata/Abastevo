@@ -636,6 +636,10 @@ func Register(router chi.Router, o Options) error {
 	if err := fuelweb.RegisterReview(router, fuelingReviews, cookies, gateway, fuelingAuthorization); err != nil {
 		return err
 	}
+	// EMP-FUEL-004 the supplier where a fueling happened.
+	if err := fuelweb.RegisterPlace(router, fuelingReviews, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}); err != nil {
+		return err
+	}
 	// EMP-GPS-012 (EDR-281/282): recorded tracks only under gps.track.read
 	// through the trip's stored structure; every page is recorded in the
 	// PRIV-005 access log before it is served.

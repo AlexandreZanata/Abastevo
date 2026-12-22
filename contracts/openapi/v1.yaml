@@ -18269,6 +18269,73 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fuelings/{fueling_id}/place/link:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingPlaceLink
+      summary: Link a fueling to a supplier
+      description: >-
+        EMP-FUEL-004. The company says which of its suppliers in use is the place the driver typed. An empty supplier
+        removes the link. The typed text, the amounts, the review state and the public catalog never change, so the
+        link is open in every review state and in a closed month. Each change is kept. link_revision is the one the
+        review detail showed, 0 for a fueling never linked.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.supplier.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: fueling_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingPlaceLink'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002001
+              link_revision: 0
+              supplier_id: 7b0e2a54-0000-4000-8000-000000009701
+      responses:
+        '200':
+          description: The revision of the link in effect.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingPlaceLinked'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/subscriptions/plan/read:
     post:
       tags:
@@ -58783,10 +58850,32 @@ components:
         revision: {type: integer, format: int64, minimum: 1}
         reason: {type: string, minLength: 1, maxLength: 280}
         fuel_entered_tank: {type: boolean, description: Whether the volume still counts between two full tanks.}
+    EnterpriseFuelingPlaceLink:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, link_revision, supplier_id]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        link_revision: {type: integer, format: int64, minimum: 0}
+        supplier_id:
+          type: string
+          pattern: '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$'
+          description: A supplier in use of this organization, or empty to remove the link.
+    EnterpriseFuelingPlaceLinked:
+      type: object
+      additionalProperties: false
+      required: [fueling_id, link_revision, replayed]
+      properties:
+        fueling_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        link_revision: {type: integer, format: int64, minimum: 1}
+        replayed: {type: boolean}
     EnterpriseFuelingReviewView:
       type: object
       additionalProperties: false
-      required: [fueling_id, asset_id, reporting_day, product, unit, quantity, paid_centavos, sequence, state, warnings, suspected_duplicate, voidable, duplicates, history, attachments, revision, fill, reading_needs_check]
+      required: [fueling_id, asset_id, reporting_day, product, unit, quantity, paid_centavos, sequence, state, warnings, suspected_duplicate, voidable, duplicates, history, attachments, revision, fill, reading_needs_check, place, place_linkable]
       properties:
         duplicates:
           type: array
@@ -58858,6 +58947,20 @@ components:
         voidable:
           type: boolean
           description: This member may void this approved fueling.
+        place:
+          type: object
+          additionalProperties: false
+          required: [typed_name, link_revision]
+          description: Where the fueling happened. The linked supplier never replaces the text the driver typed.
+          properties:
+            typed_name: {type: string, description: Empty when the driver typed no place.}
+            link_revision: {type: integer, format: int64, minimum: 0}
+            supplier_id:
+              $ref: '#/components/schemas/EnterpriseUUID'
+            supplier_name: {type: string, maxLength: 120}
+        place_linkable:
+          type: boolean
+          description: This member may link this fueling to a supplier.
         history:
           type: array
           minItems: 1

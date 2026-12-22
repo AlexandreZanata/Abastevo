@@ -89,6 +89,15 @@ test('B-BR-EMP-653: the void of an approved fueling is admitted, and nothing nea
   assert.deepEqual(calls, [record + '/void']);
 });
 
+test('B-BR-EMP-744: the link of a fueling to a supplier is admitted, and nothing near it', async () => {
+  const { api, calls } = await signedIn(), record = `/v1/orgs/${org}/fuelings/${id}`;
+  assert.deepEqual(await api.privatePost(record + '/place/link', {}), {});
+  for (const tail of ['/place', '/place/link/', '/place/unlink', '/place/read', '/review/place/link']) {
+    await assert.rejects(api.privatePost(record + tail, {}), e => e.kind === 'denied', tail);
+  }
+  assert.deepEqual(calls, [record + '/place/link']);
+});
+
 test('every IntelligenceApi and AgreementsApi call reaches the server through the allowlist', async () => {
   const { api, calls } = await signedIn(true);
   const intel = new IntelligenceApi(api), agreements = new AgreementsApi(api);

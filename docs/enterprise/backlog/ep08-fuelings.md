@@ -10,14 +10,14 @@ sequencing decision.
 
 The C1 fueling path uses the approved synthetic receipt scope. Consumption, reference comparisons, amendments and other later work keep their indexed dependencies.
 
-### EMP-FUEL-004 — Supplier linkage: canonical station, organization supplier or not found
+### EMP-FUEL-004 — Choose the supplier or station while recording a fueling
 - **Meta:** module FUEL · phase F3 · cut - · priority P1 · type API · size M · state TODO
-- **Objective:** Record a fueling establishment without modifying the public catalog.
+- **Objective:** Let the driver choose a private supplier or a catalog station offline. Linking a stored fueling in the panel is delivered (B-BR-EMP-744..745).
 - **Rules and use cases:** BR-FUEL-011, BR-FUEL-012, BR-FUEL-013, BR-FUEL-014, BR-SRC-004, UC-FUEL-05
 - **Depends on:** EMP-FUEL-002
 - **Read first:** [fueling specification](../modules/fuelings.md) §§4–12, [validation scenarios](../testing.md) and F0 decisions
-- **Scope:** in: read-only catalog link, private supplier or not-found entry · out: public station writes and device coordinates
-- **Areas:** existing: directory read ports and organization suppliers · proposed: scoped fueling place links
+- **Scope:** in: supplier names on the device, intake of a chosen place, contracted supplier · out: public station writes and device coordinates
+- **Areas:** existing: directory read ports, organization suppliers and fueling place links · proposed: place kinds in the signed fueling and the names in the device references
 - **Steps:** Verify authorized catalog reference, private supplier and typed fallback independently of issuer and contract roles.
 - **Deliverable:** Scoped supplier linkage with a complete no-match path.
 - **Acceptance:** A fueling can be complete without a public station. Linking changes only the fueling record.

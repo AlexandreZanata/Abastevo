@@ -311,3 +311,61 @@ test('JRN-08: the reviewer sees who paid; an older answer without it stays reada
     assert.throws(() => parseFuel({ ...first, ...broken }, id));
   }
 });
+
+test('B-BR-EMP-744: link the place the driver typed to a supplier in use, and remove the link', async () => {
+  const north = uuid(40), shop = uuid(41), old = uuid(42), sent = [], asked = [];
+  let place = { typed_name: 'Posto da serra', link_revision: 0 };
+  const names = [{ supplier_id: shop, name: 'Oficina Alfa', kinds: ['WORKSHOP'], archived: false }, { supplier_id: old, name: 'Posto Antigo', kinds: ['STATION'], archived: true },
+    { supplier_id: north, name: 'Posto Norte', kinds: ['STATION'], archived: false }];
+  const make = permissions => {
+    const c = new FuelReviews({
+      privateContent: () => assert.fail('no private read expected'),
+      async privatePost(path, body) {
+        if (path === base + id + '/review/read') return { ...first, place, place_linkable: true };
+        if (path === '/v1/orgs/' + org + '/fleet/suppliers/names/list') { asked.push(body); return { items: names, next_cursor: '', data_mode: 'SYNTHETIC' }; }
+        if (path.includes('/fleet/assets/')) return { id: uuid(7), name: 'Caminhão' };
+        assert.equal(path, base + id + '/place/link');
+        sent.push(body);
+        place = { typed_name: place.typed_name, link_revision: place.link_revision + 1, ...(body.supplier_id && { supplier_id: body.supplier_id, supplier_name: 'Posto Norte' }) };
+        return { fueling_id: id, link_revision: place.link_revision, replayed: false };
+      }
+    }, () => {}, () => {});
+    c.select(authority(permissions));
+    return c;
+  };
+  const c = make(['fuel.fueling.review', 'fleet.asset.read']);
+  await c.open(id);
+  assert.equal(asked.length, 0);
+  await c.linkPlace(north);
+  assert.equal(sent.length, 0, 'a supplier nobody listed');
+  await c.chooseSupplier();
+  assert.deepEqual(c.suppliers.map(v => v.id), [north, shop], 'stations first, archived ones out');
+  await c.linkPlace(old);
+  await c.linkPlace('');
+  assert.equal(sent.length, 0);
+  await c.linkPlace(north);
+  assert.deepEqual({ ...sent[0], operation_id: '' }, { schema_version: 1, operation_id: '', link_revision: 0, supplier_id: north });
+  assert.deepEqual(c.state.detail.place, { typed: 'Posto da serra', revision: 1, supplier: north, name: 'Posto Norte', linkable: true });
+  assert.equal(c.state.message, 'Local ligado ao fornecedor.');
+  await c.linkPlace(north);
+  assert.equal(sent.length, 1);
+  await c.linkPlace('');
+  assert.deepEqual([sent[1].link_revision, sent[1].supplier_id, c.state.detail.place.supplier], [1, '', '']);
+  c.clear();
+  assert.equal(c.suppliers, null, 'names leave with the company');
+  const reviewer = make(['fuel.fueling.review']);
+  await reviewer.open(id);
+  assert.equal(reviewer.linkable, false);
+  await reviewer.chooseSupplier();
+  assert.equal(asked.length, 1);
+});
+
+test('B-BR-EMP-744: an older server has no place, and an inconsistent place is refused', () => {
+  assert.equal(parseFuel(first, id).place, null);
+  const at = (place, place_linkable = false) => parseFuel({ ...first, place, place_linkable }, id);
+  assert.equal(at({ typed_name: '', link_revision: 0 }).place.linkable, false);
+  for (const bad of [{ typed_name: '', link_revision: -1 }, { link_revision: 0 }, { typed_name: '', link_revision: 0, supplier_id: uuid(40), supplier_name: 'A' },
+    { typed_name: '', link_revision: 1, supplier_id: uuid(40) }, { typed_name: '', link_revision: 1, supplier_name: 'A' }, { typed_name: '', link_revision: 1, supplier_id: 'x', supplier_name: 'A' }]) assert.throws(() => at(bad));
+  assert.throws(() => at({ typed_name: '', link_revision: 0 }, 'yes'));
+  assert.throws(() => parseFuel({ ...first, place_linkable: true }, id));
+});
