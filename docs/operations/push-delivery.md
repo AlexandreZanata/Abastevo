@@ -50,8 +50,13 @@ devices decide the alert. The server stores no device data. Table
 
 ## Check it
 
-- Worker startup log: `push_configured=true` in the config line, and no
-  `push.config_issue` warning.
+- The worker starts with one `worker.started` line that says
+  `"push_configured":true`, and writes no `push.config_issue` warning:
+
+  ```sh
+  kubectl -n abastevo-temp logs deploy/abastevo-temp-api -c worker | grep -E 'worker\.started|push\.config_issue'
+  ```
+
 - After the first 15-minute check, the newest published week has a row with
   state `baseline`. Nothing is sent for a week that was already out before
   setup.
@@ -79,9 +84,9 @@ week yet: it schedules the sync within 30 minutes.
 
 ## Failures
 
-- **Send failed** (Google unavailable, quota, key revoked): the job error is
-  in the worker log, the row goes back to `pending`, and the next check
-  retries. A rejected key (`ErrRejected`) keeps failing until the key or role
+- **Send failed** (Google unavailable, quota, key revoked): the worker writes a
+  `jobs.finished` line with `"job_type":"anp-week-notice"`, `"result":"retry"`
+  and the error. The row goes back to `pending` and the job retries. A rejected key (`ErrRejected`) keeps failing until the key or role
   is fixed. Delete the key variable to stop the checks.
 - **Worker died mid-send:** a `sending` row older than 10 minutes is claimed
   again. A device may get the same week twice and ignores the second.

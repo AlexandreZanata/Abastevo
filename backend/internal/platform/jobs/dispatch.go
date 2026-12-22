@@ -104,25 +104,36 @@ func (d *Dispatcher) RunOnce(ctx context.Context) (bool, error) {
 		}
 		return false, err
 	}
+	started := time.Now()
+	end, err := d.run(ctx, job)
+	if errors.Is(err, ErrStaleLease) {
+		return true, nil // Logged by settle; the new owner reports the job.
+	}
+	d.report(ctx, job, end, time.Since(started))
+	return true, err
+}
+
+// run handles one claimed job and stores how it ended.
+func (d *Dispatcher) run(ctx context.Context, job Job) (outcome, error) {
 	handler, ok := d.Handlers[job.Kind]
 	if !ok {
-		return true, d.fail(ctx, job, 0, "unknown kind: "+job.Kind)
+		return d.fail(ctx, job, 0, "unknown kind: "+job.Kind)
 	}
 	var envelope struct {
 		Version int `json:"version"`
 	}
 	if err := json.Unmarshal(job.Payload, &envelope); err != nil || envelope.Version != handler.Version() {
-		return true, d.fail(ctx, job, 0, fmt.Sprintf("unsupported payload version for %s", job.Kind))
+		return d.fail(ctx, job, 0, fmt.Sprintf("unsupported payload version for %s", job.Kind))
 	}
 	handling, release := d.keepLease(ctx, job)
 	handlerErr := d.handle(handling, handler, job)
 	release()
 	if handlerErr != nil {
 		if ctx.Err() != nil {
-			return true, d.postpone(ctx, job, 0, "worker shutdown: "+handlerErr.Error())
+			return d.postpone(ctx, job, 0, "worker shutdown: "+handlerErr.Error())
 		}
 		if delay, ok := Postponed(handlerErr); ok {
-			return true, d.postpone(ctx, job, delay, handlerErr.Error())
+			return d.postpone(ctx, job, delay, handlerErr.Error())
 		}
 		delay := d.retryDelay()
 		if backoff, ok := handler.(Backoff); ok {
@@ -130,9 +141,9 @@ func (d *Dispatcher) RunOnce(ctx context.Context) (bool, error) {
 				delay = own
 			}
 		}
-		return true, d.fail(ctx, job, delay, handlerErr.Error())
+		return d.fail(ctx, job, delay, handlerErr.Error())
 	}
-	return true, d.settle(ctx, job, func(ctx context.Context) error {
+	return d.settle(ctx, job, outcome{result: resultDone}, func(ctx context.Context) error {
 		return d.Queue.Complete(ctx, job.ID, job.LeaseToken)
 	})
 }
@@ -199,15 +210,20 @@ func (d *Dispatcher) keepLease(ctx context.Context, job Job) (handling context.C
 	}
 }
 
-func (d *Dispatcher) fail(ctx context.Context, job Job, delay time.Duration, reason string) error {
-	return d.settle(ctx, job, func(ctx context.Context) error {
-		_, err := d.Queue.Fail(ctx, job.ID, job.LeaseToken, delay, reason)
+func (d *Dispatcher) fail(ctx context.Context, job Job, delay time.Duration, reason string) (outcome, error) {
+	var status string
+	end, err := d.settle(ctx, job, outcome{result: resultRetry, retryIn: delay, cause: reason}, func(ctx context.Context) (err error) {
+		status, err = d.Queue.Fail(ctx, job.ID, job.LeaseToken, delay, reason)
 		return err
 	})
+	if err == nil && status == "dead" {
+		end.result, end.retryIn = resultDead, 0
+	}
+	return end, err
 }
 
-func (d *Dispatcher) postpone(ctx context.Context, job Job, delay time.Duration, reason string) error {
-	return d.settle(ctx, job, func(ctx context.Context) error {
+func (d *Dispatcher) postpone(ctx context.Context, job Job, delay time.Duration, reason string) (outcome, error) {
+	return d.settle(ctx, job, outcome{result: resultPostponed, retryIn: delay, cause: reason}, func(ctx context.Context) error {
 		return d.Queue.Postpone(ctx, job.ID, job.LeaseToken, delay, reason)
 	})
 }
@@ -220,7 +236,7 @@ const settleTimeout = 5 * time.Second
 // effect already completed or interrupted. While the database is away the
 // outcome is retried for one lease, because losing it repeats the effect. A
 // superseded lease is not a failure of this process: the job has a new owner.
-func (d *Dispatcher) settle(ctx context.Context, job Job, store func(context.Context) error) error {
+func (d *Dispatcher) settle(ctx context.Context, job Job, end outcome, store func(context.Context) error) (outcome, error) {
 	deadline := time.Now().Add(d.leaseTTL())
 	var backoff OutageBackoff
 	for {
@@ -228,15 +244,15 @@ func (d *Dispatcher) settle(ctx context.Context, job Job, store func(context.Con
 		err := store(attempt)
 		cancel()
 		if err == nil {
-			return nil
+			return end, nil
 		}
 		if errors.Is(err, ErrStaleLease) {
 			d.warn(ctx, "jobs.lease-superseded", "another worker owns this job; its outcome here is dropped",
 				slog.String("job_type", job.Kind), slog.String("job_id", job.ID))
-			return nil
+			return end, err
 		}
 		if time.Now().After(deadline) || !pause(ctx, backoff.Next()) {
-			return err
+			return outcome{result: resultUnstored, cause: end.cause}, err
 		}
 	}
 }

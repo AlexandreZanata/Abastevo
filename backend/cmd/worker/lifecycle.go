@@ -19,6 +19,12 @@ import (
 // schemaCheckTimeout bounds one start check against a silent server.
 const schemaCheckTimeout = 10 * time.Second
 
+// logStarted is the one line that says a worker is running and with which
+// optional sender. The runbooks look for it.
+func logStarted(ctx context.Context, logger *telemetry.Logger, pushConfigured bool) {
+	logger.Info(ctx, "worker.started", "worker started", slog.Bool("push_configured", pushConfigured))
+}
+
 // waitForSchema blocks until the database answers the schema check. An
 // unreachable database is retried until the process is signaled; a schema
 // verdict is final and refuses to run work.

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -66,6 +67,8 @@ type Build struct {
 	// out of the snapshot (B-BR-SEO-08).
 	ForumEditorial func(tx pgx.Tx) forumapp.EditorialExportReader
 	AfterBuild     func(ctx context.Context, state State) error
+	// Log receives problems that do not fail the build; nil keeps it silent.
+	Log platformjobs.Logger
 }
 
 func (Build) Kind() string { return BuildKind }
@@ -158,7 +161,10 @@ func (b Build) Handle(ctx context.Context, job platformjobs.Job) error {
 	}
 	state, hasState := LoadState(b.Root)
 	// A folder that cannot be removed costs disk space, not the export.
-	_ = CleanStale(b.Root, state.CandidateDir, staleCandidateAge, now)
+	if err := CleanStale(b.Root, state.CandidateDir, staleCandidateAge, now); err != nil && b.Log != nil {
+		b.Log.Warn(ctx, "export.cleanup-failed", "old exports stay on disk; the next build tries again",
+			slog.String("error", platformjobs.SafeError(err)))
+	}
 
 	tx, err := b.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {

@@ -205,6 +205,17 @@ the schema is not the one it was built for.
   job while this one still ran it, for example after a database outage longer
   than a lease. The handler is cancelled, its late outcome is dropped and the
   new owner decides.
+- **Job results.** Every job end is one `jobs.finished` line: `job_type`,
+  `job_id`, `attempt`, `max_attempts`, `duration_ms`, `result` and, if it
+  failed, `error` and `retry_in`. Results: `done`, `retry`, `dead`,
+  `postponed` (not a failure, the attempt was given back) and `unstored` (the
+  database was away, so the effect may repeat). Scheduled jobs that succeed in
+  less than 30 seconds are not logged.
+- **Portal refresh.** `portal.refresh.started` names the cause (`export`,
+  `official`, `serving`, `design` or `no-live-release`), and one
+  `portal.refresh.phase` line gives the duration of each of `generate`,
+  `verify`, `link`, `switch`, `prune` and `cleanup`. A run that has nothing to
+  do, or waits for the quiet hours, writes nothing.
 - Error texts in the log are one bounded line; links, addresses, identifiers
   and long numbers are replaced (`jobs.SafeError`). The full text stays in
   `job_queue.last_error`.

@@ -48,6 +48,10 @@ func (s *Scheduler) PurgeFinished(ctx context.Context) (int64, error) {
 	})
 }
 
+// scheduleKeyPrefix starts the dedupe key of every scheduled run. The purge
+// of finished runs matches it too.
+const scheduleKeyPrefix = "schedule:"
+
 // Scheduler ticks schedules into the queue.
 type Scheduler struct {
 	pool      *pgxpool.Pool
@@ -123,7 +127,7 @@ func (s *Scheduler) Tick(ctx context.Context) (int, error) {
 		if err != nil {
 			return handled, err
 		}
-		dedupe := "schedule:" + sch.Name + ":" + period
+		dedupe := scheduleKeyPrefix + sch.Name + ":" + period
 		if _, err := Enqueue(ctx, s.pool, sch.Kind, raw, dedupe, 3, time.Time{}); err != nil {
 			return handled, err
 		}

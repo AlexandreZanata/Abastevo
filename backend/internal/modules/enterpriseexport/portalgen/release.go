@@ -132,6 +132,9 @@ type PromoteOptions struct {
 	// checked between the pointer switch and the state write. A stop during
 	// the cleanup that follows reports ErrReleasePrune: the release is live.
 	Context context.Context
+	// Phase receives the duration of each finished part: verify, link, switch
+	// and prune.
+	Phase func(name string, took time.Duration)
 }
 
 type RollbackOptions struct {
@@ -187,10 +190,12 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		now = time.Now
 	}
 
+	phase := phaseTimer(opts.Phase)
 	verified, portalManifest, scanned, err := verifyOne(opts.ArtifactDir, VerifyOptions{SiteURL: opts.SiteURL, OfficialOnly: opts.OfficialOnly, Context: opts.Context})
 	if err != nil {
 		return ReleaseState{}, fmt.Errorf("%w: %w", ErrReleaseCandidate, err)
 	}
+	phase("verify")
 	content := verified.ContentSHA256
 	releaseMeta := releaseMetadata(portalManifest)
 	current, currentExists, err := readCurrent(opts.RootDir)
@@ -313,6 +318,7 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		return ReleaseState{}, err
 	}
 
+	phase("link")
 	transitionRequired := []string{content}
 	if current != "" && current != content {
 		transitionRequired = append(transitionRequired, current)
@@ -336,9 +342,23 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 	if err := writeReleaseState(opts.RootDir, state); err != nil {
 		return ReleaseState{}, err
 	}
+	phase("switch")
 	// The new release is live. Releases that can no longer be served or
 	// rolled back to leave the disk now (B-BR-ESP-REL-01).
-	return pruneAfterPromote(opts.Context, opts.RootDir, state)
+	state, err = pruneAfterPromote(opts.Context, opts.RootDir, state)
+	phase("prune")
+	return state, err
+}
+
+// phaseTimer returns a function that reports the time since its last call.
+func phaseTimer(report func(string, time.Duration)) func(string) {
+	last := time.Now()
+	return func(name string) {
+		if report != nil {
+			report(name, time.Since(last))
+		}
+		last = time.Now()
+	}
 }
 
 func Rollback(opts RollbackOptions) (ReleaseState, error) {

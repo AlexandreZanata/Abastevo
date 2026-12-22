@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -73,5 +74,20 @@ func TestScheduleRoundRetriesAFailedTick(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "jobs.schedule-unavailable") {
 		t.Fatalf("the failure was not logged: %q", out.String())
+	}
+}
+
+// push-delivery.md tells the operator to look for exactly this line.
+func TestStartLineNamesThePushState(t *testing.T) {
+	for _, configured := range []bool{true, false} {
+		logger, out := testLogger(t)
+		logStarted(context.Background(), logger, configured)
+		var record map[string]any
+		if err := json.Unmarshal(out.Bytes(), &record); err != nil {
+			t.Fatal(err)
+		}
+		if record["code"] != "worker.started" || record["push_configured"] != configured {
+			t.Fatalf("start line = %v", record)
+		}
 	}
 }

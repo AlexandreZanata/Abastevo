@@ -1049,6 +1049,7 @@ func run() error {
 				return enterprisejobs.NewQualityOfficialProvider(qualityread.NewExportReader(tx))
 			},
 			ForumEditorial: forumEditorialTx,
+			Log:            logger,
 		}
 		handlers[enterprisejobs.ReconcileKind] = enterprisejobs.Reconcile{
 			Pool: raw, Root: cfg.EnterpriseExportRoot,
@@ -1069,6 +1070,7 @@ func run() error {
 				Status:           qualitySourceStatus(raw),
 				LockWait:         enterprisejobs.RefreshLockWait,
 				QuietHours:       enterprisejobs.PortalQuietHours,
+				Log:              logger,
 			}
 		}
 	}
@@ -1295,6 +1297,7 @@ func run() error {
 	if err := scheduler.Validate(); err != nil {
 		return err
 	}
+	logStarted(ctx, logger, weekNoticeSchedule.Enabled)
 	dispatchErr := make(chan error, 1)
 	dispatchStopped := make(chan struct{})
 	defer func() { stop(); <-dispatchStopped }()

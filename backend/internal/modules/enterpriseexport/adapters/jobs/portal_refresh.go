@@ -116,12 +116,15 @@ type Refresh struct {
 	// QuietHours are the hours for a refresh that brings no new data. The zero
 	// value never makes one wait.
 	QuietHours QuietHours
-	Now        func() time.Time
-	Status     func(context.Context) (SourceStatus, error)
-	Generate   func(portalgen.Options) (portalgen.Result, error)
-	Promote    func(portalgen.PromoteOptions) (portalgen.ReleaseState, error)
-	Current    func(root, siteURL string, officialOnly bool) (portalgen.Release, portalgen.ReleaseState, error)
-	Withdraw   func(portalgen.WithdrawOptions) (portalgen.ReleaseState, error)
+	// Log receives the cause and the phases of a run; nil keeps it silent.
+	Log platformjobs.Logger
+
+	Now      func() time.Time
+	Status   func(context.Context) (SourceStatus, error)
+	Generate func(portalgen.Options) (portalgen.Result, error)
+	Promote  func(portalgen.PromoteOptions) (portalgen.ReleaseState, error)
+	Current  func(root, siteURL string, officialOnly bool) (portalgen.Release, portalgen.ReleaseState, error)
+	Withdraw func(portalgen.WithdrawOptions) (portalgen.ReleaseState, error)
 }
 
 func (Refresh) Kind() string { return RefreshKind }
@@ -169,12 +172,15 @@ func (r Refresh) Handle(ctx context.Context, job platformjobs.Job) error {
 	if !ok || !state.Valid() {
 		return r.recordNoop(refresh, now, payload, State{}, portalgen.Release{}, "awaiting-export")
 	}
-	_, err = portalgen.Recover(portalgen.RecoverOptions{RootDir: r.PortalRoot, SiteURL: r.SiteURL, OfficialOnly: r.OfficialOnly, Now: r.Now})
+	repaired, err := portalgen.Recover(portalgen.RecoverOptions{RootDir: r.PortalRoot, SiteURL: r.SiteURL, OfficialOnly: r.OfficialOnly, Now: r.Now})
 	if errors.Is(err, portalgen.ErrReleaseBusy) {
 		return platformjobs.Postpone(err, refreshBusyDelay)
 	}
 	if err != nil {
 		return r.fail(ctx, refresh, now, payload, state, err)
+	}
+	if repaired && r.Log != nil {
+		r.Log.Warn(ctx, "portal.refresh.state-repaired", "the last change of the live release was interrupted; its state is repaired")
 	}
 	current, releases, err := r.current()
 	if errors.Is(err, portalgen.ErrNoCurrentRelease) {
@@ -223,7 +229,7 @@ func (r Refresh) Handle(ctx context.Context, job platformjobs.Job) error {
 	live := current.ContentSHA256 != "" && releaseInputs(current).sameInputs(inputs)
 	if !live && refresh.provesInputs(inputs, state, current) {
 		live = true
-		_ = portalgen.RecordInputs(r.PortalRoot, current.ContentSHA256, inputs.release(servingKey))
+		r.recordInputs(ctx, current.ContentSHA256, inputs.release(servingKey))
 	}
 	if live {
 		refresh.GenerationKey = generationKey
@@ -231,7 +237,7 @@ func (r Refresh) Handle(ctx context.Context, job platformjobs.Job) error {
 			return err
 		}
 		clearRefreshRequest(r.PortalRoot)
-		_ = cleanRefreshCandidates(ctx, r.PortalRoot, "")
+		r.cleanCandidates(ctx, "")
 		return nil
 	}
 	if refresh.LastOutcome == "failed" && refresh.FailedBudget != "" &&
@@ -240,11 +246,11 @@ func (r Refresh) Handle(ctx context.Context, job platformjobs.Job) error {
 		// Same snapshot, same budgets: regenerating would fail identically.
 		return r.fail(ctx, refresh, now, payload, state, &portalgen.BudgetError{Msg: refresh.LastError})
 	}
-	if !r.QuietHours.open(now) && sameDataAndServing(current, inputs, servingKey) && !refreshRequested(r.PortalRoot) {
-		if _, _, finished := reusableCandidate(r.PortalRoot, inputs); !finished {
-			return r.recordNoop(refresh, now, payload, state, current, "deferred")
-		}
+	_, _, finished := reusableCandidate(r.PortalRoot, inputs)
+	if !finished && !r.QuietHours.open(now) && sameDataAndServing(current, inputs, servingKey) && !refreshRequested(r.PortalRoot) {
+		return r.recordNoop(refresh, now, payload, state, current, "deferred")
 	}
+	r.logStart(ctx, current, inputs, servingKey, finished)
 	keep, err := r.publish(ctx, refreshRun{
 		refresh: refresh, now: now, payload: payload, state: state, status: status,
 		options: genOpts, inputs: inputs, servingKey: servingKey,
@@ -254,8 +260,22 @@ func (r Refresh) Handle(ctx context.Context, job platformjobs.Job) error {
 	}
 	// Leftovers go after the receipt: removing them takes minutes, and the
 	// release must not wait for that. A shutdown leaves them to the next run.
-	_ = cleanRefreshCandidates(ctx, r.PortalRoot, keep)
+	started := r.now()
+	r.cleanCandidates(ctx, keep)
+	if ctx.Err() == nil {
+		r.logPhase(ctx, "cleanup", r.now().Sub(started))
+	}
 	return err
+}
+
+func (r Refresh) cleanCandidates(ctx context.Context, keep string) {
+	r.logIgnored(ctx, "portal.refresh.cleanup-failed", "old portal builds stay on disk; the next run tries again",
+		cleanRefreshCandidates(ctx, r.PortalRoot, keep))
+}
+
+func (r Refresh) recordInputs(ctx context.Context, content string, inputs portalgen.ReleaseInputs) {
+	r.logIgnored(ctx, "portal.refresh.inputs-unrecorded", "the inputs of the live release are not stored; the next run tries again",
+		portalgen.RecordInputs(r.PortalRoot, content, inputs))
 }
 
 // refreshRun is one run that has to change the live release.
@@ -279,7 +299,7 @@ func (r Refresh) publish(ctx context.Context, run refreshRun) (string, error) {
 		if !errors.Is(err, portalgen.ErrReleaseCandidate) || ctx.Err() != nil {
 			return r.settleCandidate(ctx, run, candidate, err)
 		}
-		// Damaged on disk since it was built. Build it again now.
+		r.logIgnored(ctx, "portal.refresh.build-damaged", "the finished build is not usable; it is built again", err)
 		_ = dropCandidate(ctx, candidate)
 	}
 	candidate, err := refreshCandidateDir(r.PortalRoot, run.now)
@@ -293,6 +313,7 @@ func (r Refresh) publish(ctx context.Context, run refreshRun) (string, error) {
 		return r.settleCandidate(ctx, run, candidate, err)
 	}
 	built := r.now()
+	r.logPhase(ctx, "generate", built.Sub(started))
 	record := run.inputs
 	record.ContentSHA256 = generated.ContentSHA256
 	record.BuiltAt = built.UTC().Format(time.RFC3339)
@@ -340,7 +361,7 @@ func (r Refresh) promoteCandidate(ctx context.Context, run refreshRun, candidate
 	refresh.GenerationKey = record.GenerationKey
 	fillRefreshSource(&refresh, run.state.Official, run.status)
 	if current.ContentSHA256 == record.ContentSHA256 {
-		_ = portalgen.RecordInputs(r.PortalRoot, current.ContentSHA256, record.release(run.servingKey))
+		r.recordInputs(ctx, current.ContentSHA256, record.release(run.servingKey))
 		refresh.LastOutcome = "noop"
 		refresh.ReleasedAt = current.PromotedAt
 		return writeRefreshState(r.PortalRoot, refresh)
@@ -349,10 +370,12 @@ func (r Refresh) promoteCandidate(ctx context.Context, run refreshRun, candidate
 		ArtifactDir: candidate, RootDir: r.PortalRoot, SiteURL: r.SiteURL,
 		Fence: true, ExpectedCurrent: current.ContentSHA256, OfficialOnly: r.OfficialOnly,
 		Inputs: record.release(run.servingKey), Context: ctx,
+		Phase: func(name string, took time.Duration) { r.logPhase(ctx, name, took) },
 	})
 	// A failed cleanup of older releases leaves the new release live; it is
 	// recorded on the receipt and retried by the next promotion.
 	if errors.Is(err, portalgen.ErrReleasePrune) && promoted.Current == record.ContentSHA256 {
+		r.logIgnored(ctx, "portal.refresh.prune-failed", "older releases stay on disk; the next promotion tries again", err)
 		refresh.LastError = truncateRefreshError(err.Error())
 		err = nil
 	}
