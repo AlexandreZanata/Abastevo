@@ -10,6 +10,7 @@ never merged into one value.
 | Component | Code | Role |
 |-----------|------|------|
 | Android app | `app`, `application`, `domain`, `data`, `maps/engine` | Browse official prices offline, map and routing, vehicles, community and forum, enterprise driver features. |
+| iOS app | `iosApp` | The same public and enterprise journeys on SwiftUI and MapKit ([parity](../../iosApp/PARITY.md)). Not on the App Store yet. |
 | API | `backend/cmd/api` | Public anonymous reads, signed writes, private owner reads, admin and enterprise endpoints. |
 | Worker | `backend/cmd/worker` | Durable PostgreSQL job queue: ingestion, projections, notifications, media cleanup, portal generation. |
 | Batch tools | `backend/cmd/station-*`, `map-*`, `portal*`, `charging-catalog`, `migrate`, `ops` | Station registry sync and load, map packages, static portal build/verify/release, migrations, operator commands. |
@@ -19,6 +20,7 @@ never merged into one value.
 | Landing and portal | `landing`, `backend/internal/modules/enterpriseexport/portalgen` | Static site and SEO portal (`/precos`, `/postos`, `/forum`, sitemaps) at abastevo.com.br. |
 | Admin web | `admin-web` | Staff console (moderation, tiers, contributors). |
 | Business web | `business-web` | Abastevo Empresas web app for companies. |
+| Developer web | `developer-web` | Portal, reference and console of the commercial data API. |
 
 ## Main flows
 
@@ -44,8 +46,9 @@ behind host Caddy and Cloudflare, serving `abastevo.com.br`, `api.` and
 `admin.`. A merge to `main` triggers CI; when all workflows pass,
 `release-staging` publishes a signed manifest with image digests and the
 landing bundle. The deploy agent on the VPS verifies the signature, backs up,
-migrates, rolls out and smoke-tests. Android builds are signed by
-`android-release` and published as GitHub prereleases. See
+migrates, rolls out and smoke-tests. `android-play-deploy` sends each app
+version to Google Play, and `android-release` publishes the same version as a
+GitHub prerelease under another package name. See
 [operations](../operations/).
 
 ## Where to read next

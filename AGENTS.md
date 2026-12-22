@@ -1,7 +1,7 @@
 # Agent guide
 
 Abastevo is an open-source fuel-price community for Brazil: an Android app,
-a Go backend, a static public landing/portal and two internal web apps. This
+a Go backend, a static public landing/portal, two private web panels and an API portal. This
 file is the entry point for coding agents. Read it fully, then only the docs
 the task needs ([docs/README.md](docs/README.md) is the index).
 
@@ -18,11 +18,12 @@ the task needs ([docs/README.md](docs/README.md) is the index).
 | `contracts/` | OpenAPI and shared cross-language vectors (Go/Kotlin) under `testdata/`. |
 | `landing/` | Static public site and SEO portal (TypeScript build, pt-BR content in `content/`). |
 | `admin-web/`, `business-web/` | Internal admin console and company web app (TypeScript). |
+| `developer-web/` | Static portal of the commercial data API, built from its OpenAPI contract. |
 | `tools/station-prep/` | Rust preparers for official station/quality/EV source files. |
 | `infra/` | Compose for local dev/validation, k8s staging manifests, Caddy, deploy agent. |
 | `scripts/` | CI gates, release helpers, asset generators and their tests. |
 | `release/` | Android release channel, signing certificate and bundled third-party notices. |
-| `iosApp/` | Archived iOS app. Do not work on it unless explicitly asked. |
+| `iosApp/` | Native iOS app, not on the App Store yet. Work on it only when asked; [CI builds and tests it](.github/workflows/ios.yml). |
 | `docs/` | Architecture, product rules, operations runbooks, decisions. |
 
 ## Architecture rules

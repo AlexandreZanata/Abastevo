@@ -5,7 +5,10 @@ Audit date: 2026-11-15. Audited source: `origin/main` `93f3a88d` (tree equal to
 were read on 2026-11-15 from the sources listed in [Sources](#sources). Recheck
 them at submission time; Play policy changes often.
 
-**Overall verdict: NOT READY for a production Play submission.** The store
+The app is on Google Play (`com.abastevo`). This is the audit made before the
+first submission, kept as the checklist of requirements.
+
+**Verdict on the audit date: NOT READY for a production Play submission.** The store
 listing assets, privacy/deletion URLs, 16 KB alignment, the API 36 target and
 (since the 2026-11-15 follow-up, item 2.5) user-generated-content reporting and
 blocking are in place in source. Two items still block a first submission: a

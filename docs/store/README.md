@@ -6,7 +6,7 @@ App Store release.
 | Path | Contents |
 |---|---|
 | [PLAY_STORE_READINESS.md](play-readiness.md) | Play requirements checklist with verdicts (valid / fixed / blocking / to confirm) and sources |
-| APPLE_APP_STORE_ASSETS.md | App Store Connect screenshot, preview and icon specs (iOS is archived) |
+| APPLE_APP_STORE_ASSETS.md | App Store Connect screenshot, preview and icon specs (the iOS app is not published yet) |
 | [../play-store-listing.md](play-store-listing.md) | Listing text (pt-BR default, en-US), metadata, alt text, graphics map |
 | `screenshots/raw/` | Unedited emulator captures, opaque RGB PNG |
 | `cards/` | The photographic pt-BR phone and tablet kit, and the earlier HTML templates |
