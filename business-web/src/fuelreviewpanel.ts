@@ -4,7 +4,7 @@ import { type Decision, reviewElements } from './reviewqueue.js';
 import { FILL, FUEL_STEP, type Fuel, FuelReviews, PAYER, PAYMENT, WARNING } from './fuelreviews.js';
 
 const dayLabel = (day: string): string => day ? day.split('-').reverse().join('/') : 'Data contábil pendente';
-const STATES = { SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovado', RETURNED: 'Devolvido para correção', REJECTED: 'Rejeitado', CANCELLED: 'Cancelado', VOIDED: 'Anulado' };
+export const STATES = { SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovado', RETURNED: 'Devolvido para correção', REJECTED: 'Rejeitado', CANCELLED: 'Cancelado', VOIDED: 'Anulado' };
 export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTransport & ContentTransport, sessionLost: (message: string) => void) {
   const { el, node, input, select, render, bind, fields, attachments } = reviewElements(doc, 'fuels');
   const controller = new FuelReviews(api, draw, sessionLost);

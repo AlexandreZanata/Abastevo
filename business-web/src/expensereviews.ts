@@ -2,6 +2,8 @@ import { type Authority, isUuid, record, may } from './model.js';
 import { check, day, instant, known, parseReceipts, pending, positive, ReceiptQueue, RESULT, REVIEW, type Review, STEP, validReason } from './reviewqueue.js';
 
 export const CATEGORIES = { FINE: 'Multa', INSURANCE: 'Seguro', LEASE: 'Locação', MAINTENANCE: 'Manutenção', OTHER: 'Outra despesa', PARKING: 'Estacionamento', TOLL: 'Pedágio' };
+// The states an expense can be listed by (B-BR-EMP-708).
+export const LISTED = { SUBMITTED: REVIEW.SUBMITTED, IN_REVIEW: REVIEW.IN_REVIEW, RETURNED: REVIEW.RETURNED, APPROVED: REVIEW.APPROVED, REJECTED: REVIEW.REJECTED };
 export const PAYERS = { COMPANY: 'Empresa', EMPLOYEE: 'Funcionário' };
 const amount = (v: unknown): v is string => typeof v === 'string' && /^(0|[1-9]\d{0,12})$/.test(v) && Number(v) <= 1_000_000_000_000;
 
@@ -22,7 +24,7 @@ type Values = ReturnType<typeof amounts>;
 function equal(a: Values, b: Values) {
   return a.paid === b.paid && a.company === b.company && a.payer === b.payer && a.category === b.category;
 }
-function row(raw: unknown) {
+export function expenseRow(raw: unknown) {
   const v = record(raw);
   check(isUuid(v.expense_id) && isUuid(v.asset_id) && day(v.reporting_day) && positive(v.sequence) && positive(v.revision) &&
     v.sequence >= v.revision && known(REVIEW, v.state) && v.state !== 'DRAFT');
@@ -30,7 +32,7 @@ function row(raw: unknown) {
   return { id: v.expense_id, asset: v.asset_id, day: v.reporting_day, revision: v.sequence, version: v.revision, review: v.state, ...amounts(v) };
 }
 export function parseExpense(raw: unknown, id: string) {
-  const v = record(raw), item = row(v);
+  const v = record(raw), item = expenseRow(v);
   check(id === item.id && Array.isArray(v.history) && v.history.length === item.revision);
   let previous: Values | null = null, version = 1, state: Review = 'DRAFT';
   const history = v.history.map((raw, index) => {
@@ -54,14 +56,18 @@ export function parseExpense(raw: unknown, id: string) {
   check(v.linked_to_trip === undefined || typeof v.linked_to_trip === 'boolean');
   return { ...item, linked: v.linked_to_trip === true, history, attachments: parseReceipts(v.attachments) };
 }
-type Item = ReturnType<typeof row>;
+type Item = ReturnType<typeof expenseRow>;
 type Expense = ReturnType<typeof parseExpense>;
 export class ExpenseReviews extends ReceiptQueue<Item, Expense> {
   protected readonly resource = 'expenses';
-  protected parseRow = row;
+  protected parseRow = expenseRow;
   protected parseDetail = parseExpense;
   #mine = false;
+  #wanted: Review | '' = '';
   get mine() { return this.#mine; }
+  // One state of the company history; empty lists every state.
+  get wanted() { return this.#wanted; }
+  protected get narrowed() { return this.#wanted ? { state: this.#wanted } : {}; }
   get canReview() { return may(this.state.authority, 'exp.expense.review'); }
   get canReadOwn() { return this.state.authority?.permissions?.includes('exp.expense.read') === true; }
   get canCorrect() { return this.mine && this.canReadOwn && this.state.authority?.permissions?.includes('exp.expense.record') === true &&
@@ -74,17 +80,25 @@ export class ExpenseReviews extends ReceiptQueue<Item, Expense> {
     return item;
   }
   select(authority?: Authority) {
+    this.#wanted = '';
     this.#mine = !may(authority, 'exp.expense.review') && authority?.permissions?.includes('exp.expense.read') === true;
     super.select(authority);
   }
-  async switchTo(mine: boolean, history: boolean) {
-    if (this.locked || (mine ? !this.canReadOwn : !this.canReview)) return;
+  async switchTo(mine: boolean, history: boolean, wanted = '') {
+    if (this.locked || (mine ? !this.canReadOwn : !this.canReview) || wanted && (mine || !history || !known(LISTED, wanted))) return;
     if (this.mine !== mine) {
       // Never carry an organization-wide cursor, selection or retry into the author's own-record view.
       this.#mine = mine;
       super.select(this.state.authority!);
     }
+    this.#wanted = wanted as Review | '';
     await this.list(false, history);
+  }
+  // Another section opens one company expense by its identifier.
+  async review(id: string) {
+    if (this.locked || !this.canReview) return;
+    if (this.mine) { this.#mine = false; super.select(this.state.authority!); }
+    await this.open(id);
   }
   async decide(decision: keyof typeof RESULT, reason: string) {
     const { detail } = this.state;

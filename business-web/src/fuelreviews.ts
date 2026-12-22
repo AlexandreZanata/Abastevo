@@ -29,7 +29,7 @@ type Values = ReturnType<typeof values>;
 function equal(a: Values, b: Values) {
   return a.version === b.version && a.quantity === b.quantity && a.paid === b.paid && a.fill === b.fill && a.document === b.document;
 }
-function row(raw: unknown) {
+export function fuelRow(raw: unknown) {
   const v = record(raw);
   check(isUuid(v.fueling_id) && isUuid(v.asset_id) && (v.reporting_day === '' || day(v.reporting_day)) && known(UNITS, v.product) &&
     typeof v.unit === 'string' && v.unit === UNITS[v.product] && amount(v.quantity, 1_000_000_000) && v.quantity !== '0' &&
@@ -54,7 +54,7 @@ function similar(raw: unknown, id: string, unit: string) {
   return pairs;
 }
 export function parseFuel(raw: unknown, id: string) {
-  const v = record(raw), item = row(v);
+  const v = record(raw), item = fuelRow(v);
   check(item.id === id && typeof v.suspected_duplicate === 'boolean' && Array.isArray(v.history) && v.history.length === item.revision &&
     Array.isArray(v.warnings));
   const warnings = v.warnings.map(code => { check(known(WARNING, code)); return code; });
@@ -114,12 +114,12 @@ export function parseFuel(raw: unknown, id: string) {
   return { ...item, ...latest, voidable: v.voidable === true, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
 }
 export type Fuel = ReturnType<typeof parseFuel>;
-type Item = ReturnType<typeof row>;
+type Item = ReturnType<typeof fuelRow>;
 
 export class FuelReviews extends ReceiptQueue<Item, Fuel> {
   protected readonly permission = 'fuel.fueling.review';
   protected readonly resource = 'fuelings';
-  protected parseRow = row;
+  protected parseRow = fuelRow;
   protected parseDetail = parseFuel;
   protected refresh(item: Item, detail: Fuel): Item {
     return { ...super.refresh(item, detail), quantity: detail.quantity, paid: detail.paid };

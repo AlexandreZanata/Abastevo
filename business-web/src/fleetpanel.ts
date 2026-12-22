@@ -385,5 +385,5 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       reason:input('reason').value,until:instant(input('until').value)});
   };
   el('mission').onclick = () => { if (current) plan(current.id); };
-  return {select:selectCompany,clear};
+  return {select:selectCompany,clear,held};
 }
