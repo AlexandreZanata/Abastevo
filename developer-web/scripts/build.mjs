@@ -548,6 +548,19 @@ write(
       <h1>Changelog</h1>
       <p class="muted">Formato baseado em <a href="https://keepachangelog.com/pt-BR/1.1.0/">Keep a Changelog 1.1.0</a> e SemVer.</p>
       <div class="card">
+        <h2>[1.2.0] — 2026-12-22</h2>
+        <h3>Adicionado</h3>
+        <ul>
+          <li>Histórico de preços: cada linha traz <code>current</code>. Uma semana corrigida mantém as linhas das revisões anteriores com <code>current: false</code>; use as linhas <code>current: true</code>.</li>
+        </ul>
+        <h3>Corrigido</h3>
+        <ul>
+          <li>Paginação de <code>/v1/data/stations/changes</code>, <code>/v1/data/stations/nearby</code> e <code>/v1/data/revisions</code>: seguir <code>next_cursor</code> até o fim entrega cada linha uma única vez. Cursores emitidos antes desta versão respondem <code>400 api.invalid_parameter</code>; recomece a lista sem cursor.</li>
+          <li>Os valores de <code>location_quality</code> que a API já respondia agora constam no contrato: <code>anp-reported</code>, <code>address-point</code> e <code>osm-mapped</code>.</li>
+          <li>Nomes de postos seguem a mesma regra de privacidade das páginas públicas.</li>
+        </ul>
+      </div>
+      <div class="card">
         <h2>[1.1.0] — 2026-12-21</h2>
         <h3>Adicionado</h3>
         <ul>
