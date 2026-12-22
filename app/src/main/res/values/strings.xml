@@ -809,9 +809,8 @@
     <string name="capture_disabled">Community capture is disabled.</string>
     <string name="capture_permission_required">Camera permission is required for capture. You can keep contributing without a photo.</string>
     <string name="capture_cancelled">Capture cancelled. Nothing was saved.</string>
-    <string name="capture_target_label">Posting to station %1$s · %2$s</string>
     <string name="capture_target_invalid">Invalid station reference — go back and pick the station again.</string>
-    <string name="capture_screen_title">Take price photo</string>
+    <string name="capture_screen_title">Report price</string>
     <string name="capture_area_title">Station area check</string>
     <string name="capture_area_nolocation">Stand within %1$d m of a station: allow location and pick the station you are at. The camera stays closed outside the station area.</string>
     <string name="capture_area_ok">You are at the station (~%1$d m) — photograph the price board.</string>
@@ -1042,7 +1041,6 @@
     <string name="capture_conditional_warning">This photo may show a restricted price. Report only the default price available without a special payment method, app or membership.</string>
     <string name="capture_default_confirmation">I checked that these are the default prices.</string>
     <string name="capture_recognition_unavailable">Could not finish reading or preparing this photo. Try cropping or taking another photo. You can enter the prices manually.</string>
-    <string name="capture_retake">Take another photo</string>
     <string name="capture_saving">Saving reviewed prices…</string>
     <string name="capture_retry_guidance">Check the photo, station and account; take another photo if needed.</string>
     <string name="fuel_product_gasoline_premium_grade">Podium gasoline</string>
@@ -1071,8 +1069,6 @@
     <string name="stations_summary_order">Order: %1$s</string>
     <string name="capture_choose_city">Choose city</string>
     <string name="capture_change_station">Change station</string>
-    <string name="capture_near_you_distance">Near you · %1$d m</string>
-    <string name="capture_not_this_station">Not this station? Choose manually</string>
     <string name="capture_locating_station">Finding the station you\'re at…</string>
     <string name="capture_location_rationale">Turn on location to find your station.</string>
     <string name="capture_use_my_location">Use my location</string>

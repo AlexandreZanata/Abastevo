@@ -740,7 +740,6 @@
     <string name="suggest_cancel">提案を取消</string>
     <string name="suggest_open_action">未登録の給油所を提案</string>
     <string name="master_explore_open">価格について質問</string>
-    <string name="capture_target_label">投稿先：給油所%1$s・%2$s</string>
     <string name="capture_target_invalid">給油所の参照が無効です。戻って選び直してください。</string>
     <string name="capture_submit_failed">送信待ちに追加できませんでした（%1$s）。何も送信されていません。</string>
     <string name="station_profile_title">給油所プロフィール</string>
@@ -888,7 +887,7 @@
     <string name="profile_backup_copy">コピー</string>
     <string name="profile_backup_share">別の場所に保存</string>
     <string name="profile_backup_share_text">Abastevoアカウント\nユーザー名：%1$s\nキー：%2$s\n再ログインに必要な唯一のキーです。安全に保管してください。</string>
-    <string name="capture_screen_title">価格を撮影</string>
+    <string name="capture_screen_title">価格を報告</string>
     <string name="capture_area_title">ガソリンスタンドの範囲を確認</string>
     <string name="capture_area_nolocation">スタンドから%1$d m以内に移動し、位置情報を許可して現在のスタンドを選んでください。範囲外ではカメラは開きません。</string>
     <string name="capture_area_ok">スタンドの範囲内です（約%1$d m）。価格表示を撮影してください。</string>
@@ -986,7 +985,6 @@
     <string name="capture_conditional_warning">この写真には条件付きの価格が含まれる可能性があります。特定の支払方法、アプリ、登録を必要としない通常価格のみを報告してください。</string>
     <string name="capture_default_confirmation">通常価格であることを確認しました。</string>
     <string name="capture_recognition_unavailable">写真の読み取りまたは処理を完了できませんでした。切り抜くか、別の写真を撮ってください。価格は手動で入力できます。</string>
-    <string name="capture_retake">別の写真を撮る</string>
     <string name="account_screen_title">アカウント管理</string>
     <string name="account_guest_title">この端末にアカウントがありません</string>
     <string name="account_guest_subtitle">キーでログインするか、無料アカウントを作成してここで管理してください。</string>
@@ -1052,8 +1050,6 @@
     <string name="stations_summary_order">並び順: %1$s</string>
     <string name="capture_choose_city">都市を選択</string>
     <string name="capture_change_station">給油所を変更</string>
-    <string name="capture_near_you_distance">現在地の近く · %1$d m</string>
-    <string name="capture_not_this_station">この給油所ではありませんか？手動で選ぶ</string>
     <string name="capture_locating_station">現在地の給油所を探しています…</string>
     <string name="capture_location_rationale">位置情報をオンにして給油所を見つけましょう。</string>
     <string name="capture_use_my_location">現在地を使う</string>

@@ -740,7 +740,6 @@
     <string name="suggest_cancel">取消建议</string>
     <string name="suggest_open_action">建议添加缺失的加油站</string>
     <string name="master_explore_open">询问价格</string>
-    <string name="capture_target_label">发布至加油站%1$s · %2$s</string>
     <string name="capture_target_invalid">加油站标识无效，请返回并重新选择。</string>
     <string name="capture_submit_failed">无法加入队列（%1$s），尚未发送任何内容。</string>
     <string name="station_profile_title">加油站资料</string>
@@ -888,7 +887,7 @@
     <string name="profile_backup_copy">复制</string>
     <string name="profile_backup_share">保存到其他位置</string>
     <string name="profile_backup_share_text">我的Abastevo账户\n用户名：%1$s\n密钥：%2$s\n请妥善保管，这是重新登录的唯一方式。</string>
-    <string name="capture_screen_title">拍摄价格照片</string>
+    <string name="capture_screen_title">上报价格</string>
     <string name="capture_area_title">检查加油站区域</string>
     <string name="capture_area_nolocation">请位于加油站%1$d米以内，允许定位并选择当前加油站。区域外无法打开相机。</string>
     <string name="capture_area_ok">你已在加油站区域内（约%1$d米），请拍摄价格牌。</string>
@@ -986,7 +985,6 @@
     <string name="capture_conditional_warning">此照片可能显示有条件的价格。请仅报告不要求特定付款方式、应用或注册的普通价格。</string>
     <string name="capture_default_confirmation">我已确认这些是普通价格。</string>
     <string name="capture_recognition_unavailable">无法完成此照片的识别或处理。请尝试裁剪或拍摄另一张照片。您可以手动输入价格。</string>
-    <string name="capture_retake">拍摄另一张照片</string>
     <string name="account_screen_title">管理账户</string>
     <string name="account_guest_title">此设备上没有账户</string>
     <string name="account_guest_subtitle">使用您的密钥登录或创建免费账户，即可在此管理。</string>
@@ -1052,8 +1050,6 @@
     <string name="stations_summary_order">排序：%1$s</string>
     <string name="capture_choose_city">选择城市</string>
     <string name="capture_change_station">更换加油站</string>
-    <string name="capture_near_you_distance">在你附近 · %1$d 米</string>
-    <string name="capture_not_this_station">不是这个加油站？手动选择</string>
     <string name="capture_locating_station">正在查找你所在的加油站…</string>
     <string name="capture_location_rationale">开启位置信息,找到你所在的加油站。</string>
     <string name="capture_use_my_location">使用我的位置</string>

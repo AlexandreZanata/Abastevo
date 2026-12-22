@@ -1,77 +1,84 @@
 package com.anpfuel.app.capture
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.LocalGasStation
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.mapper.DistanceFormatter
 import com.anpfuel.app.ui.accessibility.liveRegionSemantics
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
+import com.anpfuel.app.ui.map.stationDisplayText
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.domain.discovery.ServerStation
-import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
+/** Rows shown before "Show more stations". */
+private const val FIRST_STATIONS = 6
+
+/**
+ * Step 1: the station where the driver is comes first with the camera button inside it;
+ * the other stations of the city follow in one list, nearest first when a fix exists.
+ */
 @Composable
 internal fun NominalStationPicker(
     viewModel: CaptureOcrViewModel,
     onCamera: () -> Unit,
-    onChooseCity: () -> Unit,
     onUseMyLocation: () -> Unit,
+    scroll: ScrollState,
 ) {
     val city by viewModel.stationCity.collectAsStateWithLifecycle()
     val query by viewModel.stationQuery.collectAsStateWithLifecycle()
@@ -81,104 +88,126 @@ internal fun NominalStationPicker(
     val failed by viewModel.stationSearchFailed.collectAsStateWithLifecycle()
     val busy by viewModel.gateBusy.collectAsStateWithLifecycle()
     val assist by viewModel.locationAssist.collectAsStateWithLifecycle()
+    val around by viewModel.stationsAround.collectAsStateWithLifecycle()
+    val target by viewModel.target.collectAsStateWithLifecycle()
     val current = selected
-    var choosing by rememberSaveable { mutableStateOf(false) }
-    var near by rememberSaveable { mutableStateOf(false) }
-    val open: (Boolean) -> Unit = { nearby ->
-        near = nearby
-        choosing = true
-        viewModel.compareStations(nearby)
-        if (nearby && !viewModel.hasLocationPermission()) onUseMyLocation()
-    }
-    val close: () -> Unit = {
-        choosing = false
-        if (current != null) viewModel.enterManualMode()
-        else if (near) {
-            viewModel.compareStations(false)
-            if (viewModel.hasLocationPermission()) viewModel.resumeLocationAssist()
-        }
-    }
+    // Opened from a station page or the map: that station only, until the driver changes it.
+    val bound = target != null
+    val typing = query.isNotBlank()
+    var showAll by rememberSaveable(city?.code) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val choices = (assist as? StationLocationAssist.Choices)?.nearby.orEmpty()
+    val distances = (around + choices).associate { it.station.stationId to it.distanceMeters }
     val select: (String) -> Unit = { id ->
         viewModel.selectStation(id)
-        if (viewModel.selectedNominalStation.value?.stationId == id) choosing = false
+        if (viewModel.selectedNominalStation.value?.stationId == id) {
+            focus.clearFocus()
+            if (typing) viewModel.browseStations("")
+            scope.launch { scroll.animateScrollTo(0) }
+        }
     }
-    val chooseCity: () -> Unit = {
-        choosing = false
-        viewModel.changeNominalStation()
-        onChooseCity()
+    Text(
+        stringResource(if (bound) R.string.capture_confirm_station else R.string.capture_which_station),
+        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+        modifier = Modifier.semantics { heading() },
+    )
+    if (!bound) StationSearchField(query, enabled = city != null && !busy, onQuery = viewModel::browseStations)
+    if (typing && !bound) {
+        SearchStatus(loading, failed, stations.isEmpty(), query) { viewModel.browseStations(query) }
+        StationGroup(stations, distances, current?.stationId, enabled = !busy, onChoose = select)
+        return
     }
-    val cityName = city?.let { "${it.name} · ${it.state.abbreviation}" }
-    val distances = (assist as? StationLocationAssist.Choices)?.nearby.orEmpty()
-        .associate { it.station.stationId to it.distanceMeters }
+    if (bound && current == null) {
+        // The station passed by another screen is still loading, or could not be read.
+        SearchStatus(loading = !failed, failed = failed, empty = false, query = query, retry = viewModel::loadStationSearch)
+    }
     if (current != null) {
         val suggested = (assist as? StationLocationAssist.Suggested)?.takeIf { it.stationId == current.stationId }
-        StationSummary(current, suggested?.distanceMeters, busy, onCamera, { open(false) })
+        StationSummary(
+            station = current,
+            distance = suggested?.distanceMeters ?: distances[current.stationId],
+            nearest = suggested != null,
+            busy = busy,
+            onCamera = onCamera,
+            // The top bar already names the city, unless the station is elsewhere.
+            withCity = bound || current.municipalityCode != city?.code,
+        )
     } else {
-        Text(stringResource(R.string.capture_choose_title), style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-        StationActions(onName = { open(false) }, onNear = { open(true) })
-        LocationAssistNotice(assist, !busy, onUseMyLocation)
-        CityAction(cityName, chooseCity)
-        SearchStatus(loading, failed, stations.isEmpty() && city != null, query) { viewModel.searchStations(query) }
-        stations.take(4).forEach { station ->
-            StationChoice(station, distances[station.stationId], onChoose = select)
+        LocationAssistNotice(assist, !busy, onUseMyLocation) {
+            viewModel.resumeLocationAssist()
+            if (!viewModel.hasLocationPermission()) onUseMyLocation()
         }
-        if (stations.size > 4) {
-            OutlinedButton({ open(false) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.capture_all_stations)) }
+        if (choices.isNotEmpty()) {
+            StationSectionTitle(stringResource(R.string.capture_around))
+            StationGroup(choices.map { it.station }, distances, withCity = true, enabled = !busy, onChoose = select)
         }
     }
-    if (choosing) {
-        ContributionSheet(stringResource(R.string.capture_choose_title), close) {
-            LazyColumn(
-                Modifier.fillMaxWidth().fillMaxHeight(0.91f).testTag("station-results"),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 20.dp),
-            ) {
-                item {
-                    StationActions({ open(false) }, { open(true) }, near)
-                }
-                if (near) {
-                    item {
-                        LocationAssistNotice(assist, true, onUseMyLocation)
-                        if (assist is StationLocationAssist.Choices) {
-                            Text(stringResource(R.string.capture_gps_live), style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                } else {
-                    item {
-                        CityAction(cityName, chooseCity)
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = viewModel::filterComparison,
-                            placeholder = { Text(stringResource(R.string.capture_search_hint)) },
-                            leadingIcon = { Icon(Icons.Default.Search, null) },
-                            trailingIcon = if (query.isNotEmpty()) {
-                                { IconButton(onClick = { viewModel.filterComparison("") }) {
-                                    Icon(Icons.Default.Close, stringResource(R.string.forum_filter_clear))
-                                } }
-                            } else null,
-                            singleLine = true,
-                            shape = RoundedCornerShape(24.dp),
-                            enabled = city != null,
-                            modifier = Modifier.fillMaxWidth().testTag("station-query"),
-                        )
-                    }
-                    item {
-                        SearchStatus(loading, failed, stations.isEmpty() && city != null, query) {
-                            viewModel.filterComparison(query)
-                        }
-                    }
-                }
-                val visible = if (near) stations.filter { it.stationId in distances } else stations
-                items(visible, key = { it.stationId }) { station ->
-                    StationChoice(station, distances[station.stationId], current?.stationId == station.stationId, select)
-                }
-            }
+    val shownAbove = choices.takeIf { current == null }.orEmpty().map { it.station.stationId } + listOfNotNull(current?.stationId)
+    val others = if (bound) emptyList() else stations.filter { it.stationId !in shownAbove }
+    if (!bound) {
+        if (others.isNotEmpty()) {
+            StationSectionTitle(
+                stringResource(
+                    if (shownAbove.isEmpty()) R.string.capture_city_stations else R.string.capture_other_stations,
+                    stationDisplayText(city?.name.orEmpty()),
+                ),
+            )
+        }
+        val pending = loading || assist == StationLocationAssist.Locating
+        SearchStatus(loading, failed, others.isEmpty() && shownAbove.isEmpty() && !pending && city != null, query) {
+            viewModel.browseStations(query)
+        }
+        StationGroup(if (showAll) others else others.take(FIRST_STATIONS), distances, enabled = !busy, onChoose = select)
+        if (!showAll && others.size > FIRST_STATIONS) {
+            OutlinedButton({ showAll = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.capture_more_stations)) }
         }
     }
+    if ((current != null || bound) && others.isEmpty() && !loading) {
+        OutlinedButton(
+            onClick = { viewModel.changeNominalStation(); viewModel.loadStationSearch() },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth().testTag("change-station"),
+        ) { Text(stringResource(R.string.capture_change_station)) }
+        Text(stringResource(R.string.capture_photo_tip), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (distances.isNotEmpty() && assist != StationLocationAssist.Dismissed) {
+        Text(stringResource(R.string.capture_gps_live), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun StationSearchField(query: String, enabled: Boolean, onQuery: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQuery,
+        placeholder = { Text(stringResource(R.string.capture_search_hint)) },
+        leadingIcon = { Icon(Icons.Default.Search, null, tint = colors.onSurface) },
+        trailingIcon = if (query.isNotEmpty()) {
+            { IconButton(onClick = { onQuery("") }) { Icon(Icons.Default.Close, stringResource(R.string.forum_filter_clear)) } }
+        } else null,
+        singleLine = true,
+        shape = CircleShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = colors.surfaceContainerLow,
+            unfocusedContainerColor = colors.surfaceContainerLow,
+            disabledContainerColor = colors.surfaceContainerLow,
+        ),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().testTag("station-query"),
+    )
+}
+
+@Composable
+private fun StationSectionTitle(text: String) {
+    Text(text, Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -197,164 +226,142 @@ private fun SearchStatus(loading: Boolean, failed: Boolean, empty: Boolean, quer
 }
 
 @Composable
-internal fun StationActions(onName: () -> Unit, onNear: () -> Unit, nearby: Boolean? = null) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(false, true).forEach { near ->
-            val label = stringResource(if (near) R.string.capture_around else R.string.capture_by_name)
-            val action = if (near) onNear else onName
-            val active = nearby == near
-            val colors = MaterialTheme.colorScheme
-            Surface(
-                onClick = action,
-                shape = RoundedCornerShape(16.dp),
-                color = if (active) colors.primary else colors.surfaceContainerLow,
-                contentColor = if (active) colors.onPrimary else colors.onSurface,
-                border = if (active) null else BorderStroke(1.dp, colors.outlineVariant),
-                modifier = Modifier.weight(1f).fillMaxHeight().semantics { selected = active }.testTag(if (near) "by-gps" else "by-name"),
-            ) {
-                Column(
-                    Modifier.padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(if (near) Icons.Default.MyLocation else Icons.Default.Search, null,
-                        tint = if (active) colors.onPrimary else colors.secondary)
-                    Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-                }
-            }
-        }
-    }
-}
+private fun distanceText(meters: Double): String =
+    DistanceFormatter.format(meters, LocalConfiguration.current.locales[0])
 
-@Composable
-internal fun CityAction(cityName: String?, onChooseCity: () -> Unit) {
-    val stacked = LocalDensity.current.fontScale >= 1.3f || LocalConfiguration.current.screenWidthDp < 350
-    val label: @Composable (Modifier) -> Unit = { modifier ->
-        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.LocationOn, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
-            Text(cityName.orEmpty(), Modifier.padding(horizontal = 6.dp), style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold)
-        }
-    }
-    val change: @Composable (Modifier) -> Unit = { modifier ->
-        OutlinedButton(onChooseCity, modifier, contentPadding = PaddingValues(horizontal = 12.dp)) {
-            Text(stringResource(R.string.capture_choose_city), textAlign = TextAlign.Center)
-        }
-    }
-    if (stacked) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            label(Modifier.fillMaxWidth())
-            change(Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            label(Modifier.weight(1f))
-            change(Modifier)
-        }
-    }
-}
-
+/** The chosen station: a 2dp ink outline, where it is and the one action of this step. */
 @Composable
 internal fun StationSummary(
     station: ServerStation,
     distance: Double?,
+    nearest: Boolean,
     busy: Boolean,
     onCamera: () -> Unit,
-    onChange: () -> Unit,
+    withCity: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     var expanded by rememberSaveable(station.stationId) { mutableStateOf(false) }
     val details = listOfNotNull(station.secondaryLegalName, station.cnpjNormalized?.let { "CNPJ $it" })
-    Column(Modifier.fillMaxWidth().testTag("station-summary"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Surface(
-            shape = AnpContainerDefaults.containerShape(), color = colors.surfaceContainerLow,
-            border = AnpContainerDefaults.borderStroke(colors.surfaceContainerLow), modifier = Modifier.fillMaxWidth(),
+    val place = distance?.let { distanceText(it) }
+    val label = if (nearest && place != null) stringResource(R.string.capture_nearest_distance, place)
+        else listOfNotNull(stringResource(R.string.capture_station_ready), place).joinToString(" · ")
+    Surface(
+        shape = AnpContainerDefaults.containerShape(),
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(2.dp, colors.primary),
+        modifier = Modifier.fillMaxWidth().testTag("station-summary"),
+    ) {
+        // The information button brings its own 48dp row; without it the text needs the full margin.
+        Column(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = if (details.isEmpty()) 16.dp else 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PumpBadge()
-                    Text(
-                        text = if (distance != null) stringResource(R.string.capture_near_you_distance, distance.roundToInt())
-                            else stringResource(R.string.capture_station_ready),
-                        color = colors.secondary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                    )
-                }
-                Text(station.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() }.liveRegionSemantics())
-                Text(station.shortAddress(), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
-                if (details.isNotEmpty()) {
-                    if (expanded) Text(details.joinToString("\n"), style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                        Text(stringResource(R.string.capture_station_details))
-                        Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(if (nearest) Icons.Default.MyLocation else Icons.Default.CheckCircle, null,
+                        Modifier.size(18.dp), tint = colors.secondary)
+                    Text(label, Modifier.weight(1f), color = colors.secondary, style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold)
+                    if (details.isNotEmpty()) {
+                        IconButton(onClick = { expanded = !expanded }, modifier = Modifier.offset(x = 12.dp)) {
+                            Icon(Icons.Outlined.Info, stringResource(R.string.capture_station_details),
+                                Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+                        }
                     }
                 }
+                Text(stationDisplayText(station.displayName), style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = if (details.isEmpty()) 8.dp else 0.dp).semantics { heading() }.liveRegionSemantics())
+                Text(station.pickerAddress(withCity), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant)
+            }
+            if (expanded) Text(details.joinToString("\n"), style = MaterialTheme.typography.bodySmall)
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Button(onCamera, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("capture-photo"), enabled = !busy) {
+                Icon(Icons.Default.PhotoCamera, null, Modifier.padding(end = 10.dp))
+                Text(stringResource(R.string.capture_take_photo))
             }
         }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Button(onCamera, Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("capture-photo"), enabled = !busy) {
-            Icon(Icons.Default.PhotoCamera, null, Modifier.padding(end = 10.dp))
-            Text(stringResource(R.string.capture_take_photo))
-        }
-        OutlinedButton(onChange, Modifier.fillMaxWidth(), enabled = !busy) {
-            Icon(Icons.Default.Search, null, Modifier.padding(end = 10.dp))
-            Text(stringResource(R.string.capture_change_station))
-        }
-        Text(stringResource(R.string.capture_photo_tip), style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
-        if (distance != null) Text(stringResource(R.string.capture_gps_live), style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant)
     }
 }
 
+/**
+ * Street, number and district, enough inside one city. [withCity] adds the municipality and state,
+ * for the chosen station and for candidates that may sit across a city border.
+ */
 @Composable
-internal fun ServerStation.shortAddress(): String {
-    val line = addressLine.ifBlank { stringResource(R.string.station_missing_address) }
-    val region = state?.takeUnless { line.endsWith("/$it", ignoreCase = true) }
+internal fun ServerStation.pickerAddress(withCity: Boolean = false): String {
+    if (addressLine.isBlank()) {
+        return listOfNotNull(secondaryLegalName, state, cnpjNormalized).joinToString(" · ")
+            .ifBlank { stringResource(R.string.station_missing_address) }
+    }
+    if (!withCity) return displayAddress.ifBlank { stationDisplayText(addressLine) }
+    val line = stationDisplayText(addressLine).replace(" – ", " · ")
+    val region = state?.takeUnless { addressLine.endsWith("/$it", ignoreCase = true) }
     return listOfNotNull(line, region).joinToString(" · ")
 }
 
+/** Stations as one white card with divided rows: name, address, distance when known. */
 @Composable
-private fun ServerStation.comparisonAddress(): String = if (addressLine.isNotBlank() && !addressLine.endsWith("/$state")) {
-    listOfNotNull(shortAddress(), secondaryLegalName ?: cnpjNormalized).joinToString(" · ")
-} else addressLine.ifBlank {
-    listOfNotNull(secondaryLegalName, state, cnpjNormalized).joinToString(" · ").ifBlank {
-        stringResource(R.string.station_missing_address)
+internal fun StationGroup(
+    stations: List<ServerStation>,
+    distances: Map<String, Double>,
+    currentId: String? = null,
+    withCity: Boolean = false,
+    enabled: Boolean = true,
+    onChoose: (String) -> Unit,
+) {
+    if (stations.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = AnpContainerDefaults.containerShape(),
+        color = colors.surfaceContainerLow,
+        border = AnpContainerDefaults.borderStroke(colors.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth().testTag("station-results"),
+    ) {
+        Column {
+            stations.forEachIndexed { index, station ->
+                if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+                StationRow(station, distances[station.stationId], station.stationId == currentId, withCity, enabled, onChoose)
+            }
+        }
     }
 }
 
 @Composable
-private fun PumpBadge() {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(40.dp)) {
-        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.LocalGasStation, null, Modifier.size(22.dp)) }
-    }
-}
-
-@Composable
-internal fun StationChoice(
+private fun StationRow(
     station: ServerStation,
     distance: Double?,
-    current: Boolean = false,
+    current: Boolean,
+    withCity: Boolean,
+    enabled: Boolean,
     onChoose: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val stacked = contributionStacked()
+    val away: @Composable () -> Unit = {
+        if (distance != null) {
+            Text(distanceText(distance), color = colors.secondary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        }
+    }
     Surface(
         onClick = { onChoose(station.stationId) },
-        shape = AnpContainerDefaults.containerShape(),
+        enabled = enabled,
         color = colors.surfaceContainerLow,
-        border = if (current) BorderStroke(2.dp, colors.primary) else AnpContainerDefaults.borderStroke(colors.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth().semantics { selected = current },
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PumpBadge()
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (distance != null) Text(stringResource(R.string.capture_near_you_distance, distance.roundToInt()),
-                    color = colors.secondary, style = MaterialTheme.typography.labelLarge)
-                Text(station.displayName, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Text(station.comparisonAddress(), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Row(
+            Modifier.heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(stationDisplayText(station.displayName), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Text(station.pickerAddress(withCity), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                    maxLines = if (stacked || withCity) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                if (stacked) away()
             }
+            if (!stacked) away()
             Icon(if (current) Icons.Default.CheckCircle else Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
         }
     }
@@ -382,7 +389,12 @@ internal fun ContributionSheet(title: String, onClose: () -> Unit, content: @Com
 
 /** Location help while no station is selected: progress, permission offer or an honest miss. */
 @Composable
-private fun LocationAssistNotice(assist: StationLocationAssist, enabled: Boolean, onUseMyLocation: () -> Unit) {
+private fun LocationAssistNotice(
+    assist: StationLocationAssist,
+    enabled: Boolean,
+    onUseMyLocation: () -> Unit,
+    onReturnToLocation: () -> Unit,
+) {
     when (assist) {
         StationLocationAssist.Locating -> Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -420,8 +432,12 @@ private fun LocationAssistNotice(assist: StationLocationAssist, enabled: Boolean
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // After a typed search or a rejected station, going back to the location is the driver's move.
+        StationLocationAssist.Dismissed -> OutlinedButton(onReturnToLocation, Modifier.fillMaxWidth(), enabled = enabled) {
+            Icon(Icons.Default.MyLocation, null, Modifier.padding(end = 8.dp).size(20.dp))
+            Text(stringResource(R.string.capture_use_my_location))
+        }
         StationLocationAssist.Idle,
-        StationLocationAssist.Dismissed,
         is StationLocationAssist.Suggested,
         -> Unit
     }

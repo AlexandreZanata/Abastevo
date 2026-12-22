@@ -740,7 +740,6 @@
     <string name="suggest_cancel">Annuler la proposition</string>
     <string name="suggest_open_action">Proposer une station manquante</string>
     <string name="master_explore_open">Interroger les prix</string>
-    <string name="capture_target_label">Publication pour la station %1$s · %2$s</string>
     <string name="capture_target_invalid">Référence de station invalide · revenez et choisissez à nouveau.</string>
     <string name="capture_submit_failed">Mise en file impossible (%1$s). Rien n’a été envoyé.</string>
     <string name="station_profile_title">Profil de la station</string>
@@ -888,7 +887,7 @@
     <string name="profile_backup_copy">Copier</string>
     <string name="profile_backup_share">Enregistrer ailleurs</string>
     <string name="profile_backup_share_text">Mon compte Abastevo\nUtilisateur : %1$s\nClé : %2$s\nConservez-la en lieu sûr : c’est le seul moyen de retrouver votre compte.</string>
-    <string name="capture_screen_title">Photographier les prix</string>
+    <string name="capture_screen_title">Signaler un prix</string>
     <string name="capture_area_title">Vérifier la zone de la station</string>
     <string name="capture_area_nolocation">Placez-vous à moins de %1$d m d’une station : autorisez la localisation et sélectionnez votre station. L’appareil photo reste fermé hors de la zone.</string>
     <string name="capture_area_ok">Vous êtes à la station (~%1$d m). Photographiez le panneau des prix.</string>
@@ -986,7 +985,6 @@
     <string name="capture_conditional_warning">Cette photo peut afficher un prix sous conditions. Indiquez uniquement le prix habituel disponible sans mode de paiement, application ou inscription imposés.</string>
     <string name="capture_default_confirmation">J’ai vérifié qu’il s’agit des prix habituels.</string>
     <string name="capture_recognition_unavailable">Impossible de terminer la lecture ou la préparation de cette photo. Essayez de la recadrer ou de prendre une autre photo. Vous pouvez saisir les prix manuellement.</string>
-    <string name="capture_retake">Prendre une autre photo</string>
     <string name="account_screen_title">Gérer le compte</string>
     <string name="account_guest_title">Aucun compte sur cet appareil</string>
     <string name="account_guest_subtitle">Connectez-vous avec votre clé ou créez un compte gratuit pour le gérer ici.</string>
@@ -1052,8 +1050,6 @@
     <string name="stations_summary_order">Tri : %1$s</string>
     <string name="capture_choose_city">Choisir une ville</string>
     <string name="capture_change_station">Changer de station</string>
-    <string name="capture_near_you_distance">Près de vous · %1$d m</string>
-    <string name="capture_not_this_station">Pas cette station ? Choisir manuellement</string>
     <string name="capture_locating_station">Recherche de la station où vous êtes…</string>
     <string name="capture_location_rationale">Activez la localisation pour trouver votre station.</string>
     <string name="capture_use_my_location">Utiliser ma position</string>

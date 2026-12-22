@@ -145,13 +145,15 @@ fun AnpNavGraph(
     val mapLocationDenied = stringResource(R.string.map_host_location_denied)
     val mapGpsOff = stringResource(R.string.map_host_gps_off)
     val mapWaitingFix = stringResource(R.string.map_host_waiting_fix)
+    // The review of a price photo keeps its own send button at the bottom.
+    var reviewingPrices by remember { mutableStateOf(false) }
     val tabRoutes = setOf(Routes.HOME, Routes.COMMUNITY, Routes.MAP, Routes.PROFILE)
 
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (currentRoute != Routes.ENTERPRISE_CONTEXT && (!isMapRoute || !guidance.active)) {
+            if (currentRoute != Routes.ENTERPRISE_CONTEXT && !reviewingPrices && (!isMapRoute || !guidance.active)) {
                 AbastevoBottomBar(
                     currentRoute = currentRoute,
                     onNavigateToTab = navController::navigateToTabBase,
@@ -725,7 +727,12 @@ fun AnpNavGraph(
             )
         }
         composable(Routes.CAPTURE) {
-            CaptureScreen(onNavigateBack = { navController.popBackStack() }, onReturnCommunity = returnToCommunity, onChooseCity = { navController.navigate(Routes.LOCATION) })
+            CaptureScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onReturnCommunity = returnToCommunity,
+                onChooseCity = { navController.navigate(Routes.LOCATION) },
+                onReviewing = { reviewingPrices = it },
+            )
         }
         composable(Routes.SUGGEST) {
             com.anpfuel.app.ui.suggest.SuggestStationScreen(
@@ -749,6 +756,7 @@ fun AnpNavGraph(
         ) { entry ->
             CaptureScreen(
                 onChooseCity = { navController.navigate(Routes.LOCATION) },
+                onReviewing = { reviewingPrices = it },
                 onReturnCommunity = returnToCommunity,
                 onNavigateBack = { navController.popBackStack() },
                 stationId = entry.arguments?.getString("stationId")?.takeIf { it.isNotEmpty() },

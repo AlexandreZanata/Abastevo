@@ -2105,7 +2105,8 @@
             "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt"
           ],
           "context": {
             "city": "sorriso-mt",
