@@ -41,6 +41,8 @@
     <string name="road_class_commercial">Caminhão ou ônibus, %1$d eixos</string>
     <string name="road_fuel">Combustível: %1$s</string>
     <string name="road_fuel_basis">%1$s, %2$s. %3$s a %4$s, preço da ANP em %5$s, %6$s.</string>
+    <string name="road_consumption_city">%1$s na cidade</string>
+    <string name="road_consumption_highway">%1$s na estrada</string>
     <string name="road_trip_sum">Combustível e pedágios: %1$s</string>
     <string name="road_private">Calculado neste aparelho. Seu caminho não é enviado a ninguém.</string>
     <string name="road_add_expense">Lançar despesa</string>

@@ -41,6 +41,8 @@
     <string name="road_class_commercial">卡车或客车，%1$d 轴</string>
     <string name="road_fuel">燃油：%1$s</string>
     <string name="road_fuel_basis">%1$s，%2$s。%3$s %4$s，ANP 价格（%5$s，%6$s）。</string>
+    <string name="road_consumption_city">市区 %1$s</string>
+    <string name="road_consumption_highway">公路 %1$s</string>
     <string name="road_trip_sum">燃油和通行费：%1$s</string>
     <string name="road_private">在本设备上计算，路线不会发送给任何人。</string>
     <string name="road_add_expense">记入支出</string>

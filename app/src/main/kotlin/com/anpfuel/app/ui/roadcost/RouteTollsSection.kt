@@ -37,6 +37,7 @@ import com.anpfuel.app.mapper.SurveyWeekFormatter
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
 import com.anpfuel.app.ui.theme.AbastevoSpacing
+import com.anpfuel.application.usecase.roadcost.RouteFuelBasis
 import com.anpfuel.application.usecase.roadcost.RouteFuelEstimate
 import com.anpfuel.domain.roadcost.RoadOperatorDirectory
 import com.anpfuel.domain.roadcost.RouteTollSummary
@@ -45,6 +46,7 @@ import com.anpfuel.domain.roadcost.TollKind
 import com.anpfuel.domain.roadcost.TollPriceStatus
 import com.anpfuel.domain.roadcost.TollVehicleClass
 import com.anpfuel.domain.valueobject.FuelProduct
+import java.util.Locale
 
 /** What the route section can do; opening the ledger never saves by itself. */
 data class RouteTollsActions(
@@ -233,6 +235,17 @@ internal fun RouteTollSummary.freeFlowOperators(directory: RoadOperatorDirectory
     .mapNotNull { directory?.operatorOf(it.toll) }
     .distinctBy { it.id }
 
+/** Says which of the car's two published values was used; a measured one stands alone. */
+@Composable
+private fun consumptionText(fuel: RouteFuelEstimate, locale: Locale): String {
+    val value = "${localNumber(fuel.kmPerLitre, locale)} km/${if (fuel.fuelProduct == FuelProduct.CNG) "m³" else "L"}"
+    return when (fuel.basis) {
+        RouteFuelBasis.MEASURED -> value
+        RouteFuelBasis.CITY -> stringResource(R.string.road_consumption_city, value)
+        RouteFuelBasis.HIGHWAY -> stringResource(R.string.road_consumption_highway, value)
+    }
+}
+
 @Composable
 private fun RouteFuel(fuel: RouteFuelEstimate, tollCentavos: Long) {
     val locale = LocalConfiguration.current.locales[0]
@@ -245,7 +258,7 @@ private fun RouteFuel(fuel: RouteFuelEstimate, tollCentavos: Long) {
         stringResource(
             R.string.road_fuel_basis,
             fuel.vehicleName,
-            "${localNumber(fuel.kmPerLitre, locale)} km/${if (fuel.fuelProduct == FuelProduct.CNG) "m³" else "L"}",
+            consumptionText(fuel, locale),
             stringResource(FuelProductI18n.toStringRes(fuel.fuelProduct)),
             PriceFormatter.formatAmount(fuel.unitPrice, locale).orEmpty(),
             fuel.municipality,

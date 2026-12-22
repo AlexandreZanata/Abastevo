@@ -7,6 +7,7 @@ import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.premium.GetPremiumStatusUseCase
 import com.anpfuel.application.usecase.premium.LoadPublicStorePlansUseCase
 import com.anpfuel.application.usecase.roadcost.EstimateRouteFuelUseCase
+import com.anpfuel.application.usecase.roadcost.RouteFuelBasis
 import com.anpfuel.application.usecase.roadcost.RouteFuelEstimate
 import com.anpfuel.application.usecase.roadcost.RouteTolls
 import com.anpfuel.domain.portable.PortableAuth
@@ -22,7 +23,6 @@ import com.anpfuel.domain.roadcost.RoadOperatorDirectory
 import com.anpfuel.domain.roadcost.RoadTrip
 import com.anpfuel.domain.roadcost.TollCatalog
 import com.anpfuel.domain.roadcost.TollVehicleClass
-import com.anpfuel.domain.roadcost.TripConsumption
 import com.anpfuel.domain.roadcost.TripEnergy
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.PriceAmount
@@ -222,13 +222,21 @@ class TripCalculatorViewModelTest {
     }
 
     @Test
-    fun `a consumption from the caller never replaces what was typed`() = runTest(dispatcher) {
+    fun `the car's city and highway values start the form but never replace typing`() = runTest(dispatcher) {
+        coEvery { fuel(any()) } returns RouteFuelEstimate(
+            vehicleName = "Virtus", fuelProduct = FuelProduct.GASOLINE_REGULAR, kmPerLitre = "14.7",
+            unitPrice = PriceAmount.of("6.20"), municipality = "Curitiba",
+            surveyWeek = SurveyWeek.fromIsoDates("2026-06-07", "2026-06-13"), centavos = 1,
+            basis = RouteFuelBasis.HIGHWAY, cityKmPerLitre = "12.1", highwayKmPerLitre = "14.7",
+        )
         val vm = viewModel()
-        vm.prefill(TripConsumption(TripEnergy.DIESEL, 82, 105))
-        assertEquals("8,2" to "10,5", vm.ui.value.plan.let { it.cityConsumption to it.highwayConsumption })
-        assertEquals(TripEnergy.DIESEL, vm.ui.value.plan.energy)
+        vm.refreshAccess()
+        advanceUntilIdle()
+        assertEquals("12,1" to "14,7", vm.ui.value.plan.let { it.cityConsumption to it.highwayConsumption })
 
-        vm.prefill(TripConsumption(TripEnergy.GASOLINE, 10, 10))
-        assertEquals("8,2", vm.ui.value.plan.cityConsumption)
+        vm.edit { it.copy(cityConsumption = "9") }
+        vm.refreshAccess()
+        advanceUntilIdle()
+        assertEquals("9", vm.ui.value.plan.cityConsumption)
     }
 }

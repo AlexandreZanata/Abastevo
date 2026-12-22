@@ -41,6 +41,8 @@
     <string name="road_class_commercial">Грузовик или автобус, осей: %1$d</string>
     <string name="road_fuel">Топливо: %1$s</string>
     <string name="road_fuel_basis">%1$s, %2$s. %3$s по %4$s, цена ANP в городе %5$s, %6$s.</string>
+    <string name="road_consumption_city">%1$s в городе</string>
+    <string name="road_consumption_highway">%1$s на трассе</string>
     <string name="road_trip_sum">Топливо и платные участки: %1$s</string>
     <string name="road_private">Рассчитано на устройстве. Маршрут никому не отправляется.</string>
     <string name="road_add_expense">Добавить в расходы</string>

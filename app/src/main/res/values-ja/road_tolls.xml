@@ -41,6 +41,8 @@
     <string name="road_class_commercial">トラック・バス（%1$d軸）</string>
     <string name="road_fuel">燃料：%1$s</string>
     <string name="road_fuel_basis">%1$s、%2$s。%3$s %4$s、ANP 価格（%5$s、%6$s）。</string>
+    <string name="road_consumption_city">市街地 %1$s</string>
+    <string name="road_consumption_highway">郊外 %1$s</string>
     <string name="road_trip_sum">燃料と通行料金：%1$s</string>
     <string name="road_private">この端末で計算しています。ルートは送信されません。</string>
     <string name="road_add_expense">支出に追加</string>

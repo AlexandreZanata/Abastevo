@@ -21,7 +21,6 @@ import com.anpfuel.domain.roadcost.RoadCostRepository
 import com.anpfuel.domain.roadcost.RoadOperatorDirectory
 import com.anpfuel.domain.roadcost.RouteTollSummary
 import com.anpfuel.domain.roadcost.TollChargeRule
-import com.anpfuel.domain.roadcost.TripConsumption
 import com.anpfuel.domain.roadcost.TripCostCalculator
 import com.anpfuel.domain.roadcost.TripCostInput
 import com.anpfuel.domain.roadcost.TripCostResult
@@ -202,19 +201,6 @@ class TripCalculatorViewModel @Inject constructor(
         }
     }
 
-    /** Consumption known by the caller, such as the vehicle's own; it never replaces what was typed. */
-    fun prefill(consumption: TripConsumption?) {
-        if (consumption == null || state.value.plan.hasConsumption) return
-        edit {
-            it.copy(
-                energy = consumption.energy,
-                cityConsumption = tenthsText(consumption.cityTenths),
-                highwayConsumption = tenthsText(consumption.highwayTenths),
-                price = it.price.takeIf { _ -> it.energy == consumption.energy }.orEmpty(),
-            )
-        }
-    }
-
     private suspend fun prefillFromVehicle() {
         if (state.value.plan.hasConsumption || state.value.plan.price.isNotBlank()) return
         val fuel = quietly { estimateFuel(REFERENCE_METERS) } ?: return
@@ -222,12 +208,11 @@ class TripCalculatorViewModel @Inject constructor(
         state.update {
             // The person may have started typing while the vehicle was being read.
             if (it.plan.hasConsumption || it.plan.price.isNotBlank()) return@update it
-            val consumption = plainText(BigDecimal(fuel.kmPerLitre))
             it.copy(
                 plan = it.plan.copy(
                     energy = energy,
-                    cityConsumption = consumption,
-                    highwayConsumption = consumption,
+                    cityConsumption = plainText(BigDecimal(fuel.cityKmPerLitre)),
+                    highwayConsumption = plainText(BigDecimal(fuel.highwayKmPerLitre)),
                     price = fuel.unitPrice.value.toPlainString().replace('.', ','),
                 ),
                 prefilledFrom = fuel,
@@ -358,8 +343,6 @@ class TripCalculatorViewModel @Inject constructor(
 
     private val TripPlan.hasConsumption: Boolean
         get() = cityConsumption.isNotBlank() || highwayConsumption.isNotBlank()
-
-    private fun tenthsText(tenths: Int): String = plainText(BigDecimal.valueOf(tenths.toLong(), 1))
 
     private fun plainText(value: BigDecimal): String = value.stripTrailingZeros().toPlainString().replace('.', ',')
 

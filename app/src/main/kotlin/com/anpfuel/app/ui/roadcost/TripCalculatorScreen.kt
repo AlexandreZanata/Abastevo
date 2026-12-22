@@ -63,28 +63,22 @@ import com.anpfuel.app.ui.premium.premiumTeaserLine
 import com.anpfuel.app.ui.theme.AbastevoSpacing
 import com.anpfuel.application.port.TripPlan
 import com.anpfuel.domain.roadcost.RoadCity
-import com.anpfuel.domain.roadcost.TripConsumption
 import com.anpfuel.domain.roadcost.TripEnergy
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.util.Locale
 
-/**
- * B-BR-ROAD-05: "Calculadora de viagem". [consumption] is an optional prefill for
- * callers that know the vehicle's consumption; what the person typed always wins.
- */
+/** B-BR-ROAD-05: "Calculadora de viagem". */
 @Composable
 fun TripCalculatorScreen(
     onNavigateBack: () -> Unit,
     onOpenPremium: () -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
-    consumption: TripConsumption? = null,
     viewModel: TripCalculatorViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshAccess() }
-    LaunchedEffect(consumption) { viewModel.prefill(consumption) }
     TripCalculatorContent(
         ui = ui,
         actions = TripCalculatorActions(

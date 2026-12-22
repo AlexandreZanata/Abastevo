@@ -89,6 +89,12 @@ explicit percentage chosen by the person, zero by default; the app does not
 invent a correction. The result shows cost per kilometre, per person, refuel
 stops for the tank, and the share of each part.
 
+The route card on the map shows the energy when it knows the car's consumption
+and the ANP price of the person's city. The consumption the person measured
+wins. Otherwise it uses the car's registered value: city up to 30 km of route,
+highway beyond, and says which one. When only one of them is known, it answers
+for both. The calculator starts from the same car, with both values.
+
 ## B-BR-ROAD-06 Freight floor (piso mínimo)
 
 - Coefficients are the ones of Annex II of ANTT Resolution 5.867/2020 in force
