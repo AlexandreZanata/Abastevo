@@ -10,7 +10,7 @@
       },
       {
         "kind": "p",
-        "text": "Última atualização: Dezembro de 2026 · Versão 1.2",
+        "text": "Última atualização: Dezembro de 2026 · Versão 1.3",
         "links": []
       },
       {
@@ -216,11 +216,59 @@
         "kind": "p",
         "text": "Antes da aprovação, use apenas dados de demonstração. Depois, use códigos internos para identificar a equipe e a frota. Convide apenas pessoas autorizadas, revise as permissões e retire o acesso de quem sair da equipe. Não envie documentos pessoais, dados sensíveis, fotos nem localização de colaboradores.",
         "links": []
+      },
+      {
+        "kind": "h2",
+        "text": "7. Assinatura do Abastevo Pauta",
+        "links": []
+      },
+      {
+        "kind": "p",
+        "text": "A prévia e a consulta de preços são gratuitas. Ao concluir a compra do Abastevo Pauta na Stripe, você autoriza a cobrança de R$ 49,90 no cartão na contratação e a cada mês, até cancelar. A assinatura pertence à conta usada para iniciar a compra. Guarde a chave dessa conta. O Pauta e o Premium do aplicativo são assinaturas distintas.",
+        "links": [
+          {
+            "title": "Abastevo Pauta",
+            "offset": 71,
+            "url": "https://abastevo.com.br/pauta/"
+          }
+        ]
+      },
+      {
+        "kind": "p",
+        "text": "Após a confirmação do pagamento, gere arte, nota, legenda e roteiro para uma marca e até duas cidades por período mensal. A primeira edição fixa a marca. Cada nova cidade confirmada ocupa uma vaga até o fim do período pago. Você pode gerar outras versões para essas cidades. Confira a cobertura antes de comprar. A amostra semanal da ANP varia, e uma cidade pode ficar sem dados. Revise o material antes de publicar e preserve a fonte, o período e os créditos. Use apenas marcas que possa utilizar.",
+        "links": []
+      },
+      {
+        "kind": "p",
+        "text": "Para cancelar, entre em sua conta no Pauta, escolha “Gerenciar assinatura” e confirme o cancelamento no portal da Stripe. O cancelamento interrompe a próxima renovação e mantém o acesso até o fim do período pago. Cancelar a assinatura e excluir a conta são ações separadas. Antes de solicitar a exclusão, interrompa a renovação e aguarde a confirmação da Stripe.",
+        "links": [
+          {
+            "title": "sua conta no Pauta",
+            "offset": 24,
+            "url": "https://abastevo.com.br/pauta/#conta"
+          }
+        ]
+      },
+      {
+        "kind": "p",
+        "text": "Para dúvidas sobre cobranças, solicitações de cancelamento ou reembolso e exercício dos seus direitos, fale com a operadora ZAFLAS INOVA SIMPLES (I.S.) pelo +55 (66) 9631-4240. Não compartilhe sua chave de acesso ou dados do cartão. Seus direitos previstos na legislação aplicável permanecem assegurados.",
+        "links": [
+          {
+            "title": "ZAFLAS INOVA SIMPLES (I.S.)",
+            "offset": 124,
+            "url": "https://abastevo.com.br/privacidade/#controlador"
+          },
+          {
+            "title": "+55 (66) 9631-4240",
+            "offset": 157,
+            "url": "tel:+556696314240"
+          }
+        ]
       }
     ]
   },
   "privacy": {
-    "version": "1.2",
+    "version": "1.3",
     "website": "https://abastevo.com.br/privacidade/",
     "blocks": [
       {
@@ -240,7 +288,7 @@
       },
       {
         "kind": "p",
-        "text": "Versão 1.2 · Atualizada em 20 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
+        "text": "Versão 1.3 · Atualizada em 22 de dezembro de 2026 · Aplicativo Android: com.abastevo (Play Store) / com.anpfuel.app (GitHub).",
         "links": []
       },
       {
@@ -396,6 +444,17 @@
       {
         "kind": "dd",
         "text": "Para cobrar e administrar o plano, a Stripe recebe as informações de contato e pagamento que você fornece no checkout e uma referência da compra. Vinculamos a assinatura à conta e mantemos situação, períodos, valores e comprovantes de cobrança com identificadores em forma de resumo criptográfico para conciliação, prevenção de fraude e retenção de registros financeiros. O comparador não solicita dados do cartão.",
+        "links": []
+      },
+      {
+        "kind": "dt",
+        "text": "Abastevo Pauta",
+        "links": [],
+        "anchor": "https://abastevo.com.br/privacidade/#privacidade-pauta"
+      },
+      {
+        "kind": "dd",
+        "text": "A prévia pública não exige conta. Para gerar edições, vinculamos a marca e as cidades escolhidas à conta que assinou. A Stripe recebe uma referência de compra e os dados de contato e pagamento que você fornece no ambiente dela. Não há cookie de indicação automático. Caso a opção esteja disponível, você pode digitar um código na compra ou autorizar um cookie de indicação por 30 dias e apagá-lo no painel. Isso pode gerar comissão para o parceiro sem mudar o preço.",
         "links": []
       },
       {
@@ -637,8 +696,29 @@
       },
       {
         "kind": "p",
-        "text": "O site não usa cookies publicitários nem scripts de rastreamento de terceiros. A área da loja usa a API do Abastevo para autenticação, assinatura e propostas. A busca pública de preços usa páginas e arquivos estáticos. Isso não impede o processamento dos dados de conexão explicado nesta política nem transforma os SDKs do aplicativo em componentes sem coleta.",
+        "text": "O site não usa cookies publicitários nem scripts de rastreamento de terceiros. A área da loja usa a API do Abastevo para autenticação, assinatura e propostas. No Pauta, o editor consulta o servidor para autenticar a conta, conferir o acesso, iniciar o pagamento e preparar edições. A busca pública de preços usa páginas e arquivos estáticos. Isso não impede o processamento dos dados de conexão explicado nesta política nem transforma os SDKs do aplicativo em componentes sem coleta.",
         "links": []
+      },
+      {
+        "kind": "p",
+        "text": "Medição de uso. Para entender o uso do site, contamos visitas a páginas públicas e cliques para o Google Play. O navegador envia ao Abastevo apenas o tipo de evento e a categoria da página, sem cookies, endereço da página, termos de busca ou identificador de visitante. Se o navegador sinalizar Do Not Track ou Global Privacy Control, não enviamos esses eventos.",
+        "links": []
+      },
+      {
+        "kind": "p",
+        "text": "Quando disponível, estimamos o estado brasileiro (UF) pelo IP da conexão, inclusive nas contagens de criação de contas e de operações da API. Usamos uma cópia local da base IP-to-City Lite da DB-IP, reduzida à UF sob licença CC BY 4.0. A estimativa pode falhar. Não usamos GPS para esse cálculo nem enviamos dados à DB-IP. Guardamos os totais diários por até 400 dias, sem registrar o IP nessas métricas.",
+        "links": [
+          {
+            "title": "DB-IP",
+            "offset": 192,
+            "url": "https://db-ip.com/"
+          },
+          {
+            "title": "CC BY 4.0",
+            "offset": 225,
+            "url": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        ]
       },
       {
         "kind": "h2",
@@ -715,6 +795,16 @@
       {
         "kind": "dd",
         "text": "Dados necessários à execução, conciliação, cancelamento, reembolso e obrigações fiscais ou defesa de direitos seguem os prazos legais aplicáveis a cada registro. A exclusão de uma conta não elimina uma obrigação legal de conservação; o motivo e o prazo ou critério devem ser informados. O processador também pode ter obrigações próprias, descritas na política apresentada na contratação.",
+        "links": []
+      },
+      {
+        "kind": "dt",
+        "text": "Abastevo Pauta",
+        "links": []
+      },
+      {
+        "kind": "dd",
+        "text": "Mantemos a marca e as cidades selecionadas até você fazer uma nova seleção em outro período ou excluir a conta. Não guardamos os textos e artes gerados. Conservamos os registros financeiros necessários, incluindo resumos criptográficos dos comprovantes de cobrança, pelos critérios de contratações e pagamentos descritos acima.",
         "links": []
       },
       {

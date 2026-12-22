@@ -227,7 +227,7 @@ public final class IosLocalStore {
 /// B-BR-TA01..06. Change both identifiers with the published documents and Android PublishedLegalDocuments.
 public struct TermsAcceptance: Equatable, Sendable {
     public static let currentTerms = "2026-12"
-    public static let currentPrivacy = "1.2"
+    public static let currentPrivacy = "1.3"
     public let termsVersion: String
     public let privacyVersion: String
     public let acceptedAtMillis: Int64
