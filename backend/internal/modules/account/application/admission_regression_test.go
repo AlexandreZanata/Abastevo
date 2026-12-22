@@ -40,7 +40,7 @@ func TestDistinctKeyUsernamesUnbounded(t *testing.T) {
 		}
 	}
 	if _, err := svc.CreateKeyAccount(ctx, "flooduseroverflow"); !errors.Is(err, domain.ErrAggregateExhausted) {
-		t.Fatalf("101st distinct username must refuse aggregate-exhausted, got %v", err)
+		t.Fatalf("one username beyond the ceiling must refuse aggregate-exhausted, got %v", err)
 	}
 	// A malformed username still refuses as invalid, not aggregate.
 	if _, err := svc.CreateKeyAccount(ctx, "ab"); !errors.Is(err, domain.ErrUsernameInvalid) {

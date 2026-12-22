@@ -45,9 +45,15 @@ const (
 	MaxAggregateCodesPerHour           = 200
 	MinAggregateCodesPerHour           = 20
 	MaxConfiguredAggregateCodesPerHour = 2000
-	// MaxKeyAccountsPerHour caps anonymous key-account creations
-	// across all usernames per rolling hour.
-	MaxKeyAccountsPerHour = 100
+	// MaxKeyAccountsPerHour is the default rolling-hour cap of anonymous
+	// key-account creations for the whole country, and deployments can choose
+	// another one in the allowed range. The per-client allowance below stops
+	// one attacker; this ceiling bounds what many networks do together, about
+	// 24,000 small rows a day. It stays far above a campaign, because at the
+	// ceiling nobody can sign up with an email or a username.
+	MaxKeyAccountsPerHour           = 1000
+	MinKeyAccountsPerHour           = 100
+	MaxConfiguredKeyAccountsPerHour = 10000
 	// MaxKeyAccountsPerClientPerHour caps account-creating requests
 	// (legacy username and email sign-up) from one client per clock hour:
 	// one IPv4 address or one IPv6 /64, with four times as much for a whole
@@ -55,7 +61,9 @@ const (
 	// creation work, so a refusal never touches MaxKeyAccountsPerHour.
 	// Five covers a household or a carrier NAT address at launch volume.
 	// The client window is a clock hour and the shared budgets roll, so
-	// around a full hour one client counts twice in them.
+	// around a full hour one client counts twice in them. Draining the
+	// default 1,000 creations takes at least 100 IPv4 addresses or 25 IPv6
+	// /48 networks.
 	MaxKeyAccountsPerClientPerHour = 5
 	// MaxCodesPerClientPerHour caps email code requests from one client in
 	// the same way, spent before the per-address and aggregate mail

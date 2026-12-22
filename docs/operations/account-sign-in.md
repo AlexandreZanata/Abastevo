@@ -60,6 +60,12 @@ provider permissions limited to the verification purpose.
 | `ANPFUEL_SMTP_FROM` | One authorized mailbox, such as `codes@example.invalid` in configuration examples. |
 | `ANPFUEL_SMTP_FROM_NAME` | Optional display name of up to 80 characters, with no controls. The envelope sender stays the authorized mailbox. |
 | `ANPFUEL_MAIL_MAX_CODES_PER_HOUR` | Default `200`, range `20`–`2000`. |
+| `ANPFUEL_ACCOUNT_MAX_CREATIONS_PER_HOUR` | Default `1000`, range `100`–`10000`: accounts created with an email or a username in the whole country. |
+
+An email sign-up spends one mailed code and one creation, so with the default
+mail budget the mail closes first, at 200 an hour. Before a campaign, raise it
+within the hourly and daily quota of the provider. The warning
+`account.budget_refused` says which budget is exhausted.
 
 Each client (one IPv4 address or one IPv6 /64) may request 10 codes, make 5
 account-creating requests and try 20 key recoveries per clock hour before

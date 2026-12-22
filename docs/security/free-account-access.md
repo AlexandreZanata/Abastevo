@@ -122,10 +122,10 @@ BUC-A01 signup/login, A02 link/unlink and recovery, A03 logout/revoke, A04 right
 
 ## Per-client admission
 
-The national budgets (100 account creations and the configured mail budget
-per rolling hour) are shared by everyone, and the creation routes need no
-proof. Without a per-client bound one client could exhaust sign-up or mail
-for the whole country every hour, and send that mail to third parties.
+The national budgets (1,000 account creations by default and the configured
+mail budget per rolling hour) are shared by everyone, and the creation routes
+need no proof. Without a per-client bound one client could exhaust sign-up or
+mail for the whole country every hour, and send that mail to third parties.
 
 - Each client may make 5 account-creating requests per clock hour, shared
   by `POST /v1/accounts/keys` and `/v1/accounts/keys/signup`, 10 email code
@@ -148,14 +148,24 @@ for the whole country every hour, and send that mail to third parties.
   request fails closed with 503 `account.unavailable`.
 - Why these numbers: ten codes cover one person's full per-address resend
   budget (5) plus a recovery. Five creations cover a household or a carrier
-  NAT address at launch volume, when the whole country shares 100 creations
-  per hour. The client window is a clock hour while the national budgets
-  roll, so around a full hour one client counts twice. Draining a default
-  national budget therefore takes at least 10 IPv4 addresses, or 3 IPv6 /48
-  networks. This makes the attack visible and expensive, not impossible.
+  NAT address at launch volume. The client window is a clock hour while the
+  national budgets roll, so around a full hour one client counts twice.
+  Draining the default mail budget therefore takes at least 10 IPv4
+  addresses or 3 IPv6 /48 networks, and the creation budget 100 addresses or
+  25 networks. This makes the attack visible and expensive, not impossible.
   Values change only with a new threat analysis
   (`MaxKeyAccountsPerClientPerHour`, `MaxCodesPerClientPerHour`,
   `MaxRecoveriesPerClientPerHour` in the account policy).
+- The creation budget is a ceiling on harm, not a target: at 1,000 an hour a
+  coordinated flood stores about 24,000 small rows a day, while real people
+  of a campaign still sign up. The former 100 closed sign-up for everybody at
+  the hundredth person. `ANPFUEL_ACCOUNT_MAX_CREATIONS_PER_HOUR` accepts 100
+  to 10,000 and any other value stops the start. First sign-in with a
+  provider does not use this budget.
+- Every refusal by a national budget is a warning `account.budget_refused`
+  and adds to `account_budget_refusals_total{budget="accounts"|"email_codes"}`
+  on the private metrics listener. The person reads only "try later", or the
+  usual 202 for a code, so alert on any increase.
 - The client address comes from the trusted-proxy resolver used by the
   identity quotas: forwarding headers count only from peers listed in
   `ANPFUEL_TRUSTED_PROXIES`, and only the address the trusted proxy
@@ -242,8 +252,8 @@ never to make a failing test pass. Executable mirror:
   the time per day for one address.
 - Per-client admission (A01/A02): 5 account-creating, 10 code and 20
   recovery requests per client (IPv4 address or IPv6 /64, four times that
-  per IPv6 /48) per clock hour, spent before the national budgets of 100
-  creations and 200 codes (default) per rolling hour.
+  per IPv6 /48) per clock hour, spent before the national budgets of 1,000
+  creations and 200 codes (defaults) per rolling hour.
 - Sessions (A04): access TTL 900s, rotating refresh families, absolute
   30-day ceiling; refresh reuse revokes the whole family.
 - Session budget (A04): at most 10 live families per account; a new login

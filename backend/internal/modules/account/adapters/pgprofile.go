@@ -25,7 +25,7 @@ func lockRecoveryAddress(ctx context.Context, tx pgx.Tx, addressHash string) err
 	return err
 }
 
-func admitKeyAccount(ctx context.Context, tx pgx.Tx, q *account.Queries, now int64) error {
+func (s *PGStore) admitKeyAccount(ctx context.Context, tx pgx.Tx, q *account.Queries, now int64) error {
 	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(810002)"); err != nil {
 		return err
 	}
@@ -36,7 +36,12 @@ func admitKeyAccount(ctx context.Context, tx pgx.Tx, q *account.Queries, now int
 	if err != nil {
 		return err
 	}
-	if n >= domain.MaxKeyAccountsPerHour {
+	limit := s.MaxAccountsPerHour
+	if limit <= 0 {
+		limit = domain.MaxKeyAccountsPerHour
+	}
+	if n >= int64(limit) {
+		s.budgetRefused(ctx, BudgetAccounts)
 		return domain.ErrAggregateExhausted
 	}
 	return nil
@@ -115,7 +120,7 @@ func (s *PGStore) SignUpWithCode(ctx context.Context, proof application.EmailPro
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	if err := admitKeyAccount(ctx, tx, q, proof.Now); err != nil {
+	if err := s.admitKeyAccount(ctx, tx, q, proof.Now); err != nil {
 		return err
 	}
 	if err := q.InsertNamedAccount(ctx, account.InsertNamedAccountParams{

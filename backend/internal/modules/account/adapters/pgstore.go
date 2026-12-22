@@ -21,6 +21,25 @@ import (
 type PGStore struct {
 	pool            *pgxpool.Pool
 	maxCodesPerHour int
+	// MaxAccountsPerHour is the deployment's validated creation ceiling for
+	// the whole country. Zero means the policy default.
+	MaxAccountsPerHour int
+	// OnBudgetRefused hears every refusal by a budget that the whole country
+	// shares. Nobody can sign up or get a code by mail then, and the person
+	// only sees "try later", so the operator must hear it.
+	OnBudgetRefused func(ctx context.Context, budget string)
+}
+
+// Budgets that the whole country shares.
+const (
+	BudgetAccounts   = "accounts"
+	BudgetEmailCodes = "email_codes"
+)
+
+func (s *PGStore) budgetRefused(ctx context.Context, budget string) {
+	if s.OnBudgetRefused != nil {
+		s.OnBudgetRefused(ctx, budget)
+	}
 }
 
 // NewPGStore wires the owned generated queries to a pool.
@@ -240,6 +259,7 @@ func (s *PGStore) TryIssueCode(ctx context.Context, rec domain.EmailCode, nowUni
 	if n, err := q.CountAllCodesSince(ctx, stamp(nowUnix-3600)); err != nil {
 		return false, err
 	} else if int(n) >= s.maxCodesPerHour {
+		s.budgetRefused(ctx, BudgetEmailCodes)
 		return false, nil
 	}
 	if latest, err := q.LatestCode(ctx, rec.AddressHash); err == nil {
@@ -276,7 +296,7 @@ func (s *PGStore) TryCreateKeyAccount(ctx context.Context, acc domain.Account, c
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := account.New(tx)
-	if err := admitKeyAccount(ctx, tx, q, nowUnix); err != nil {
+	if err := s.admitKeyAccount(ctx, tx, q, nowUnix); err != nil {
 		return err
 	}
 	if err := q.InsertAccount(ctx, account.InsertAccountParams{
