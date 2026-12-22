@@ -28,6 +28,7 @@ test('developer-web builds cleanly with strict CSP hygiene and OpenAPI parity', 
     'assets/reference.js',
     'assets/playground.js',
     'assets/console.js',
+    'assets/freight-panel.js',
   ];
   for (const rel of required) {
     assert.ok(fs.existsSync(path.join(DIST, rel)), `missing built artifact: ${rel}`);
