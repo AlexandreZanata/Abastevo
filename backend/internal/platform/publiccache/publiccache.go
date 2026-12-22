@@ -83,31 +83,29 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 			c.fill(w, r, next, key)
 			return
 		}
-		for {
-			hit, wait, lead := c.lookup(key)
-			if hit != nil {
-				c.replay(w, r, hit)
-				return
-			}
-			if lead {
-				defer c.release(key)
-				c.fill(w, r, next, key)
-				return
-			}
-			select {
-			case <-wait:
-			case <-r.Context().Done():
-				return
-			}
-			// The leader finished. Its response may have been unshareable, so
-			// a follower without a fresh entry runs the handler itself.
-			if hit := c.get(key); hit != nil {
-				c.replay(w, r, hit)
-				return
-			}
-			next.ServeHTTP(w, r)
+		hit, wait, lead := c.lookup(key)
+		if hit != nil {
+			c.replay(w, r, hit)
 			return
 		}
+		if lead {
+			defer c.release(key)
+			c.fill(w, r, next, key)
+			return
+		}
+		select {
+		case <-wait:
+		case <-r.Context().Done():
+			return
+		}
+		// The leader finished. Its response may have been unshareable, so
+		// a follower without a fresh entry runs the handler itself.
+		if hit = c.get(key); hit != nil {
+			c.replay(w, r, hit)
+			return
+		}
+		next.ServeHTTP(w, r)
+		return
 	})
 }
 
