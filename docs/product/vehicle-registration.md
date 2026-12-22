@@ -115,3 +115,24 @@ A selected photo is decoded within bounded dimensions and re-encoded as a local 
 Registering a vehicle in the cloud vehicles dataset for driver accounting requires a tank capacity in 10 mL steps. The app refuses another value before any request, explains it, and never rounds.
 
 A per-vehicle weekly ANP price-drop alert requires explicit opt-in and uses the current and previous admitted survey weeks for the vehicle's fuel. The app requests notification permission through that opt-in and deduplicates notices by vehicle and week. Configured efficiency stays labeled as an estimate. Device acceptance covers local photo handling and notification delivery.
+
+## Fuel economy of a registered vehicle (Android)
+
+Rule: [B-BR-ROAD-07](road-costs.md). The vehicle form has an optional
+consumption section, free for every vehicle and never required to save.
+
+- The person searches the Inmetro table by brand, model or version and picks
+  the exact row, or types the values: km/l in the city and on the highway for
+  ethanol, gasoline or diesel, and kWh/100 km for BEV and PHEV. Only the fields
+  the propulsion and fuel can use are shown. The search lists only rows of that
+  propulsion and fuel, says when it has none and never suggests a similar one.
+- Values have one decimal place and a stated range. An impossible value stops
+  the save with the reason next to the field; it is never rounded or dropped.
+- A picked row keeps its name and edition. Retyping a published value makes the
+  numbers the person's own and removes that name. A PHEV's kWh/100 km is always
+  typed, because the table's energy figure mixes both carriers.
+- Changing the propulsion or fuel removes the values the vehicle can no longer
+  use. Rows saved by older versions simply have no consumption.
+- The numbers stay on the device. The cloud vehicles dataset has no such field
+  and refuses unknown ones, so they are not uploaded, and a cloud restore on a
+  new device starts without them.
