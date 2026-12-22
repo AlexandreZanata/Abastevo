@@ -20,6 +20,19 @@ const (
 type ApprovalSource struct {
 	Kind, ID                   string
 	Revision, Sequence, Amount int64
+	// Approved is the lower amount that this approval accepts, 0 in full. The
+	// limits always judge Amount, which is what was submitted (B-BR-EMP-752).
+	Approved int64
+}
+
+// KeepsLowest answers whether this approval keeps the lowest amount that an
+// earlier one gave, or lowers it. 0 means that nobody gave less than Amount.
+func (s ApprovalSource) KeepsLowest(lowest int64) bool {
+	approved := s.Approved
+	if approved == 0 {
+		approved = s.Amount
+	}
+	return lowest == 0 || approved <= lowest
 }
 
 // Approvals is what a reviewer sees of the approvals of one version. Required
@@ -35,6 +48,8 @@ type ApprovalStep struct {
 	RecordedAt   string            `json:"recorded_at"`
 	Reason       string            `json:"reason"`
 	WarningNotes map[string]string `json:"warning_notes"`
+	// Approved is the company amount of an expense, when less than submitted.
+	Approved string `json:"approved_company_centavos,omitempty"`
 }
 
 // StepResult answers one approval that was not the last.

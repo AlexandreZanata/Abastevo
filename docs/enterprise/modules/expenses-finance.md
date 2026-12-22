@@ -82,7 +82,9 @@ organization, membership and scope on every request, including retries.
   it. Return and rejection require a reason. Only approval recognizes the
   current company amount in this review. No payment is initiated. Where the
   company share needs more people, an approval that is not the last one
-  answers `IN_REVIEW` with `approval_step` (B-BR-EMP-747).
+  answers `IN_REVIEW` with `approval_step` (B-BR-EMP-747). An approval may
+  carry `approved_company_centavos`, a lower company amount with a reason,
+  which alone becomes the cost (B-BR-EMP-750..753).
 - `/approvals/policy/read` and `/approvals/policy/save` require
   `org.settings.manage` and hold the amounts from which a fueling or an
   expense needs a second and a third person (B-BR-EMP-746).
@@ -91,6 +93,11 @@ organization, membership and scope on every request, including retries.
   shows returned items. Both lists accept `history: true` for all states
   and a cursor bound to the account, membership, organization, filters,
   route and page size.
+- Every answer keeps the submitted share in `company_centavos`. The lists,
+  the detail and the approval in its history add `approved_company_centavos`
+  only when less was approved, and `approvals.given` shows the amount of each
+  earlier approval. `/{expense_id}/mine/read` adds it only when the request
+  has `include_approved_amount: true` (B-BR-EMP-754).
 - `/{expense_id}/mine/resubmit` requires `exp.expense.record` and the
   original author. Only a returned expense can be resubmitted. The author
   supplies the corrected category, payer, total and company share in exact
@@ -130,7 +137,7 @@ Accepted source changes feed the expense projection and review component through
 
 ## 10. Data, formulas and examples
 
-Money is integer centavos. A fueling costing 97 350 creates one expense of 97 350. A matching reimbursement and payment leave cost at 97 350. For limit 500 000 with 450 000 used or held, 50 000 remains. Two concurrent holds of 30 000 cannot both activate. A split uses largest remainder so its centavos sum exactly to the source.
+Money is integer centavos. An expense of 74 200 approved for 70 000 costs 70 000: the budget, the reimbursement, the indicators and the exports use 70 000, and the other 4 200 are not a company cost. A fueling costing 97 350 creates one expense of 97 350. A matching reimbursement and payment leave cost at 97 350. For limit 500 000 with 450 000 used or held, 50 000 remains. Two concurrent holds of 30 000 cannot both activate. A split uses largest remainder so its centavos sum exactly to the source.
 
 ## 11. Screens
 
@@ -138,7 +145,7 @@ Money is integer centavos. A fueling costing 97 350 creates one expense of 97 35
 |---|---|---|---|---|---|
 | SCR-EXP-01 | APP | Record a scoped expense | Permitted member | Amount, category, private attachment and send state | Durable offline save, exact input, five shared states |
 | SCR-APPR-02 | PANEL | See what waits for the member's decision | Member with any review permission | Count of each queue, link to its section (B-BR-EMP-709) | Only permitted queues, no invented total, a failed queue never shown as empty |
-| SCR-APPR-01 | PANEL | Review the current submission | Scoped reviewer | Revision, reasons, levels and decision | No self-approval, stale conflict, accessible keyboard actions |
+| SCR-APPR-01 | PANEL | Review the current submission | Scoped reviewer | Revision, reasons, levels, approved amount and decision | No self-approval, stale conflict, accessible keyboard actions |
 | SCR-FIN-01 | PANEL | Distinguish cost and settlement | Finance member | Payables, payments and exact remaining amount | No provider-success claim, current scope and explicit errors |
 | SCR-BUDG-01 | PANEL | Manage budget basis | Budget manager | Limit, held, consumed and remaining | Calculated balance cannot be edited, scope and period visible |
 

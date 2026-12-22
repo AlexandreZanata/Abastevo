@@ -10486,6 +10486,41 @@ operator path; it does not enable anything by itself.
   and notes, and whether this member may give the next one. It does not name
   who approved. After the decision, the earlier approvals stay in the history.
   A cost that one person decides shows nothing new.
+- **B-BR-EMP-750 — Approve a lower company amount (BR-REV-009, BR-MONEY-001).**
+  Whoever approves an expense may say how much of the company share the company
+  accepts: whole centavos, more than zero and at most the submitted share. An
+  amount below the submitted one needs a reason. An approval without an amount
+  is an approval in full. Only an approval carries an amount. A fueling, the
+  expense that comes from it and a trip have none: their amount is approved as
+  it is or returned.
+- **B-BR-EMP-751 — The approved amount is the cost, once.** It alone enters the
+  approved costs, the budget lines, the reimbursement owed, the period figures,
+  the indicators and the exports. The total paid and the share that the author
+  submitted never change and stay readable in every version. The difference is
+  never a cost of the company. While the review is open, the pending figures
+  use the submitted share. A budget line that cannot hold the submitted share
+  but can hold the approved one accepts the approval.
+- **B-BR-EMP-752 — Several approvals never raise the amount.** The limits of
+  B-BR-EMP-746 judge the submitted share, so a lower amount never saves the
+  second person. Each approval keeps its own amount. A later one may keep the
+  lowest amount already given or lower it, and the last one counts. An approval
+  in full, or above the lowest one, after somebody gave less is `CONFLICT` and
+  changes nothing: that person has not seen the current amount. Every approval
+  below the submitted share has its own reason. A corrected version starts
+  again without the earlier amounts.
+- **B-BR-EMP-753 — The database holds the amount.** It refuses an amount that is
+  zero, above the submitted share, without a reason or above the lowest one
+  given by an earlier approval, and it counts the people by the submitted
+  share. An application image that does not know the amount approves in full,
+  as before, and cannot raise what somebody lowered.
+- **B-BR-EMP-754 — Say what was approved.** A reviewer sees the amount and the
+  reason of each approval already given. After the decision, the reviewer and
+  the author see the submitted share, the approved amount and the reason. The
+  author sees no name and no earlier step. In every answer `company_centavos`
+  stays the submitted share, and `approved_company_centavos` appears only when
+  less was approved. The installed apps refuse an answer with a field they do
+  not know, so the read of the author's own expense brings it only to who asks
+  with `include_approved_amount`.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10600,3 +10635,16 @@ operator path; it does not enable anything by itself.
   pending, and Bruno cannot approve again. Carla, from finance, reads Bruno's
   approval, approves too, and only then the cost counts. A fueling of R$ 700,00
   still needs one person.
+- **BUC-EMP-392 — Part of a parking receipt.** Bruno pays R$ 60,10 of parking and
+  asks for all of it. Carla, from finance, sees that two hours were private. She
+  approves R$ 40,00 and writes why. The budget of the branch loses R$ 40,00, and
+  R$ 40,00 is what Carla sees to reimburse. The receipt still says R$ 60,10.
+- **BUC-EMP-393 — Two people and one lower amount.** An expense of R$ 742,00 needs
+  two people. Fábio approves R$ 700,00 with a reason. Diego had opened it before
+  and approves all of it: he is told that the record changed, and sees Fábio's
+  amount and reason. He approves R$ 700,00 and says why. Only then R$ 700,00
+  counts, and the other R$ 42,00 never does.
+- **BUC-EMP-394 — Bruno reads the answer.** Bruno opens "Minhas despesas" and sees
+  what he sent, R$ 60,10, what the company approved, R$ 40,00, and Carla's
+  reason, without her name. His app of last month still opens the same expense
+  and shows it as approved, with the reason.

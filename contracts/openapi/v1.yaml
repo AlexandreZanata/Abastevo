@@ -17952,7 +17952,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseExpenseReviewDecide
       summary: Review a submitted direct expense
-      description: Requires fresh independent proof. Open the current submission before deciding it. Return and rejection require a reason. A closed period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. Where the company amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company.
+      description: Requires fresh independent proof. Open the current submission before deciding it. Return and rejection require a reason. A closed period returns 409 PERIOD_LOCKED. An approval above a configured budget line returns 409 BUDGET_EXCEEDED. Where the company amount needs more people, an approval that is not the last one answers IN_REVIEW with approval_step and the sequence does not change; the next one comes from another person who reviews the whole company. approved_company_centavos accepts part of the submitted share. An approval in full, or above the lowest amount already given, returns 409 CONFLICT.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -18096,6 +18096,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
+              properties:
+                include_approved_amount:
+                  type: boolean
+                  default: false
+                  description: Include approved_company_centavos where the approval accepted less than the submitted share. Without it the answer keeps the fields that the installed apps know.
       responses:
         '200':
           description: Server-confirmed direct expense revision, review sequence and state.
@@ -58940,6 +58945,10 @@ components:
         reason:
           type: string
           maxLength: 280
+        approved_company_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+          description: Only with APPROVE. The part of the submitted company share that the company accepts, up to all of it. Less than the share needs a reason. Without it the approval is in full (B-BR-EMP-750).
     EnterpriseExpenseCorrection:
       type: object
       additionalProperties: false
@@ -59461,6 +59470,10 @@ components:
         company_centavos:
           type: string
           pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        approved_company_centavos:
+          type: string
+          pattern: '^[1-9][0-9]{0,11}$'
+          description: Present only when the approval accepted less than company_centavos, which stays the submitted share. This amount alone is the cost (B-BR-EMP-751).
         sequence:
           type: integer
           format: int64
@@ -59502,6 +59515,10 @@ components:
         company_centavos:
           type: string
           pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        approved_company_centavos:
+          type: string
+          pattern: '^[1-9][0-9]{0,11}$'
+          description: Present only when the approval accepted less than company_centavos, which stays the submitted share. This amount alone is the cost. The author receives it only by asking with include_approved_amount (B-BR-EMP-754).
         sequence:
           type: integer
           format: int64
@@ -59543,6 +59560,10 @@ components:
               company_centavos:
                 type: string
                 pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+              approved_company_centavos:
+                type: string
+                pattern: '^[1-9][0-9]{0,11}$'
+                description: Only in an APPROVE entry that accepted less than the submitted share.
               sequence:
                 type: integer
                 format: int64
@@ -59640,6 +59661,7 @@ components:
             properties:
               recorded_at: {type: string, format: date-time}
               reason: {type: string, maxLength: 280}
+              approved_company_centavos: {type: string, pattern: '^[1-9][0-9]{0,11}$', description: The company amount that this person accepted of an expense. Absent for all of the submitted share and for a fueling.}
               warning_notes:
                 type: object
                 additionalProperties: {type: string, maxLength: 280}

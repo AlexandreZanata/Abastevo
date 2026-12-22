@@ -868,6 +868,7 @@ sql:
       - db/migrations/000172_organization_onboarding.sql
       - db/migrations/000203_finance_periods.sql
       - db/migrations/000349_organization_approval_levels.sql
+      - db/migrations/000350_organization_partial_approval.sql
     gen:
       go:
         package: review

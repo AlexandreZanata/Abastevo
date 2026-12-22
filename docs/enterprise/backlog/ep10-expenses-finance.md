@@ -10,22 +10,6 @@ sequencing decision.
 
 The [expense and finance specification](../modules/expenses-finance.md) records the recovered design. This recovery preserves the approved and documented one-cost rule, scoped review, synthetic fixtures and the separation of accounting records from actual payment.
 
-### EMP-APPR-004 — Partial approval and the return-for-correction loop
-- **Meta:** module APPR · phase F3 · cut - · priority P1 · type DOM · size S · state TODO
-- **Objective:** Preserve returned revisions and bound partial company approval to the submitted amount.
-- **Rules and use cases:** BR-REV-005, BR-REV-007, BR-REV-008, BR-REV-009, BR-MONEY-001, REQ-11.4, VAL-25
-- **Depends on:** EMP-APPR-002
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: return, correction, resubmit and allowed partial amount · out: modifying old evidence or settling the payable
-- **Areas:** existing: review state and exact amounts · proposed: correction and partial decision rules
-- **Steps:** Pin revision rollover, stale approval, partial amount and each required level.
-- **Deliverable:** Pure review extensions and exact-amount vectors.
-- **Acceptance:** Resubmission has a new revision and the approved company amount alone enters approved costs.
-- **Negative cases:** Stale approval applied, partial amount exceeds submission, pending amount counted or original revision removed.
-- **Validation:** V-DOM, V-MONEY, V-IDEM · migration: none in this task · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-APPR-007 — App: my submissions and returned items
 - **Meta:** module APPR · phase F3 · cut - · priority P1 · type APP · size S · state TODO
 - **Objective:** Show a member their own submissions, returned reasons and pending corrections.
@@ -34,7 +18,7 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
 - **Scope:** in: Android submissions and correction entry with accurate state · out: offline approval or other members' data
 - **Areas:** existing: app sync status and review outcome feed · proposed: own-submissions UI
-- **Steps:** Exercise returned, resubmitted, offline and stale-revision flows in the original context.
+- **Steps:** Exercise returned, resubmitted, offline and stale-revision flows in the original context. Ask the own expense with `include_approved_amount` and show the approved amount beside the submitted share (B-BR-EMP-754).
 - **Deliverable:** A scoped Android submissions and correction view.
 - **Acceptance:** The member sees the original reason and current revision. Durable pending work is not shown as accepted early.
 - **Negative cases:** Foreign record, correction retagged, missing reason or terminal decision inferred from transport success.

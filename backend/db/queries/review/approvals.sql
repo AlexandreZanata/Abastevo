@@ -13,7 +13,10 @@ VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(revision)::bigint,NULLIF(sqlc.arg(s
 SELECT revision FROM org_approval_policies WHERE org_id=sqlc.arg(org_id)::text::uuid AND operation_id=sqlc.arg(operation_id)::text::uuid;
 
 -- name: ApprovalStanding :one
-SELECT required::integer AS required,given::integer AS given,mine::boolean AS mine
+-- The lowest amount is 0 while every approval of this version is in full.
+SELECT required::integer AS required,given::integer AS given,mine::boolean AS mine,
+ (SELECT COALESCE(min(s.approved_centavos),0) FROM org_approval_steps s
+  WHERE (s.org_id,s.source_kind,s.source_id,s.revision)=(sqlc.arg(org_id)::text::uuid,sqlc.arg(source_kind)::text,sqlc.arg(source_id)::text::uuid,sqlc.arg(revision)::bigint))::bigint AS lowest
 FROM org_approval_standing(sqlc.arg(org_id)::text::uuid,sqlc.arg(source_kind)::text,sqlc.arg(source_id)::text::uuid,sqlc.arg(revision)::bigint,sqlc.arg(amount)::bigint,sqlc.arg(member)::text::uuid);
 
 -- name: EarlierApprovers :many
@@ -24,12 +27,12 @@ SELECT p.person::text AS person FROM(SELECT DISTINCT s.org_id,s.source_kind,s.so
 CROSS JOIN LATERAL org_approval_people(v.org_id,v.source_kind,v.source_id,v.revision) p(person);
 
 -- name: ApprovalSteps :many
-SELECT recorded_at,reason,warning_notes FROM org_approval_steps
+SELECT recorded_at,reason,warning_notes,COALESCE(approved_centavos::text,'')::text AS approved_centavos FROM org_approval_steps
 WHERE (org_id,source_kind,source_id,revision)=(sqlc.arg(org_id)::text::uuid,sqlc.arg(source_kind)::text,sqlc.arg(source_id)::text::uuid,sqlc.arg(revision)::bigint) ORDER BY step;
 
 -- name: RecordApprovalStep :exec
-INSERT INTO org_approval_steps(org_id,source_kind,source_id,revision,sequence,step,reason,warning_notes,actor_membership_id,operation_id)
-VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(source_kind)::text,sqlc.arg(source_id)::text::uuid,sqlc.arg(revision)::bigint,sqlc.arg(review_sequence)::bigint,sqlc.arg(step)::integer,sqlc.arg(reason)::text,sqlc.arg(warning_notes)::jsonb,
+INSERT INTO org_approval_steps(org_id,source_kind,source_id,revision,sequence,step,reason,warning_notes,approved_centavos,actor_membership_id,operation_id)
+VALUES(sqlc.arg(org_id)::text::uuid,sqlc.arg(source_kind)::text,sqlc.arg(source_id)::text::uuid,sqlc.arg(revision)::bigint,sqlc.arg(review_sequence)::bigint,sqlc.arg(step)::integer,sqlc.arg(reason)::text,sqlc.arg(warning_notes)::jsonb,NULLIF(sqlc.arg(approved_centavos)::bigint,0),
  sqlc.arg(member)::text::uuid,sqlc.arg(operation_id)::text::uuid);
 
 -- name: ApprovalStepByOperation :one
