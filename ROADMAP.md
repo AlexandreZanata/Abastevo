@@ -180,4 +180,4 @@ The organic growth and multilingual items follow
 
 ## Repository hygiene
 
-- **EV prepared-contract test.** `scripts/tests/test-ev-prepared-contract.py` fails with `KeyError: 'provider_license_sha256'` against its sample fixture and no CI job runs it: fix the fixture or the test, then wire it into a gate.
+- **EV licence hash.** In `contracts/ev/preparation-profiles-v1.json` the `provider_license_sha256` of provider 57 lost 17 characters (SHA-256 of `CC0` is `cd754a95…3944`, 64 long). Fixing it changes the profile hash that prepared batches bind to: do it with the next profile version.
