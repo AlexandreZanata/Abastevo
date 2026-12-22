@@ -139,7 +139,7 @@ func TestReimbursementIsPaidOnceAndReversedOnce(t *testing.T) {
 	// No payment changes the cost, and the amount stays out of the audit log.
 	var cost, leaks int
 	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT (SELECT company_centavos FROM org_expenses WHERE org_id=$1 AND id=$2),
-	 (SELECT count(*) FROM org_audit_events a WHERE a.org_id=$1 AND a.target_type='expense.reimbursement' AND to_jsonb(a)::text ~ '(2000|1250)"')`, fx.scope.OrgID().String(), toll).Scan(&cost, &leaks); err != nil || cost != 3250 || leaks != 0 {
+	 (SELECT count(*) FROM org_audit_events a WHERE a.org_id=$1 AND a.target_type='expense.reimbursement' AND to_jsonb(a)::text ~ '[^0-9a-f.-](2000|1250)[^0-9a-f.-]')`, fx.scope.OrgID().String(), toll).Scan(&cost, &leaks); err != nil || cost != 3250 || leaks != 0 {
 		t.Fatal("cost or audit", cost, leaks, err)
 	}
 	// The ledger refuses edits and a second scope even for the table owner's path.

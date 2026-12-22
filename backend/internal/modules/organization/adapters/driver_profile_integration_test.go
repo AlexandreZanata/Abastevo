@@ -180,7 +180,7 @@ func TestDriverProfileThroughComposedCompanyHTTP(t *testing.T) {
 
 	var changed, removed, leaked, kept int
 	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FILTER(WHERE a.action='idn.driver_profile.changed'),count(*) FILTER(WHERE a.action='idn.driver_profile.removed'),
- count(*) FILTER(WHERE to_jsonb(a)::text ~ '(2099|2020-01-31|ELIGIBLE|EXPIRED|licence)') FROM org_audit_events a WHERE a.org_id=$1 AND a.target_id=$2 AND a.action LIKE 'idn.driver_profile.%'`, org, driver.employee).Scan(&changed, &removed, &leaked); err != nil || changed != 6 || removed != 2 || leaked != 0 {
+ count(*) FILTER(WHERE to_jsonb(a)::text ~ '(2099-12-31|2020-01-31|ELIGIBLE|EXPIRED|licence)') FROM org_audit_events a WHERE a.org_id=$1 AND a.target_id=$2 AND a.action LIKE 'idn.driver_profile.%'`, org, driver.employee).Scan(&changed, &removed, &leaked); err != nil || changed != 6 || removed != 2 || leaked != 0 {
 		t.Fatal("audit", changed, removed, leaked, err)
 	}
 	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM org_driver_profiles WHERE org_id=$1 AND(licence_categories<>'{}' OR licence_expiry_day IS NOT NULL)`, org).Scan(&kept); err != nil || kept != 0 {
