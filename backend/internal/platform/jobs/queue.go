@@ -233,7 +233,7 @@ func (q *Queue) Fail(ctx context.Context, id string, token int64, retryDelay tim
 		ID:         uid,
 		LeaseToken: token,
 		RetryDelay: fmt.Sprintf("%d microseconds", retryDelay.Microseconds()),
-		LastError:  reason,
+		LastError:  storableText(reason),
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -242,6 +242,13 @@ func (q *Queue) Fail(ctx context.Context, id string, token int64, retryDelay tim
 		return "", err
 	}
 	return status, nil
+}
+
+// storableText drops what a PostgreSQL text column refuses. An error text can
+// quote raw bytes, and a refused reason would leave the job leased and
+// repeated forever.
+func storableText(text string) string {
+	return strings.ToValidUTF8(strings.ReplaceAll(text, "\x00", ""), "\uFFFD")
 }
 
 // ReplayDead requeues a DEAD job with an audited reason and a fresh budget.

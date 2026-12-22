@@ -150,18 +150,20 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	_ = logger
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.DefaultOptions())
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 	raw := pool.Underlying()
-	startup, cancelStartup := context.WithTimeout(context.Background(), 10*time.Second)
-	err = migrate.Check(startup, raw, dbmigrations.Files)
-	cancelStartup()
+	schema, err := migrate.NewChecker(dbmigrations.Files)
 	if err != nil {
-		return errors.New("worker: database schema is not compatible")
+		return errors.New("worker: embedded migrations are not usable")
+	}
+	if err := waitForSchema(ctx, logger, func(ctx context.Context) error { return schema.Check(ctx, raw) }); err != nil {
+		return err
 	}
 
 	directoryRepo := directoryadapters.NewRepository(raw)
@@ -1194,6 +1196,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	for _, dispatcher := range dispatchers {
+		dispatcher.Log = logger
+	}
 	scheduler := jobs.NewScheduler(raw, []jobs.Schedule{
 		weekNoticeSchedule,
 		{
@@ -1292,8 +1297,9 @@ func run() error {
 			Build: func(string) map[string]any { return map[string]any{"version": 1} },
 		},
 	})
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	if err := scheduler.Validate(); err != nil {
+		return err
+	}
 	dispatchErr := make(chan error, 1)
 	dispatchStopped := make(chan struct{})
 	defer func() { stop(); <-dispatchStopped }()
@@ -1307,9 +1313,7 @@ func run() error {
 	}()
 	rateWindows := identityadapters.NewLimiter(raw, identitydomain.QuotaPolicy{})
 	photoStore := drivers.Store{Pool: raw, Photos: driverphotos.Storage{Config: cfg.R2}}
-	ticker := time.NewTicker(time.Minute)
-	defer ticker.Stop()
-	for {
+	maintain := func(ctx context.Context) {
 		cleanup, cancelCleanup := context.WithTimeout(ctx, 5*time.Second)
 		if err := photoStore.Sweep(cleanup); err != nil {
 			logger.Warn(ctx, "driver-profile.cleanup-unavailable", "profile photo cleanup will retry")
@@ -1323,21 +1327,16 @@ func run() error {
 		if err := premiumStore.CleanupReceipts(ctx); err != nil {
 			logger.Warn(ctx, "subscription.cleanup-unavailable", "bounded cleanup unavailable")
 		}
-		if _, err := scheduler.Tick(ctx); err != nil {
-			return err
-		}
 		if _, err := scheduler.PurgeFinished(ctx); err != nil {
 			logger.Warn(ctx, "jobs.retention-unavailable", "finished schedule cleanup will retry")
 		}
 		if _, err := rateWindows.Cleanup(ctx); err != nil {
 			logger.Warn(ctx, "identity.rate-windows-unavailable", "expired rate window cleanup will retry")
 		}
-		select {
-		case <-ctx.Done():
-			return <-dispatchErr
-		case err := <-dispatchErr:
-			return err
-		case <-ticker.C:
-		}
 	}
+	tick := func(ctx context.Context) error {
+		_, err := scheduler.Tick(ctx)
+		return err
+	}
+	return runSchedules(ctx, logger, time.Minute, maintain, tick, dispatchErr)
 }

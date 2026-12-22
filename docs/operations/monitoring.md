@@ -171,6 +171,27 @@ Operate:
   `org_platform_index`, re-apply the role script before re-pinning the image;
   `eval_failed` names a missing grant.
 
+## Worker process
+
+The api and the worker are two containers of one pod with one replica, so a
+worker that exits also takes the public API out of the Service. The worker
+therefore exits only on a signal, on a configuration that cannot work, or when
+the schema is not the one it was built for.
+
+- **Database away.** The start check, the claim, the outcome of a job and the
+  schedules are retried after 1 s, doubling to 30 s. Log codes:
+  `worker.database-unreachable`, `jobs.queue-unavailable`,
+  `jobs.schedule-unavailable`. Work continues by itself when the database
+  answers again.
+- **Schema too old or modified.** The worker refuses to start with
+  `database schema is not compatible`. Run the migrations; do not restart it.
+- **Lease superseded** (`jobs.lease-superseded`). Another worker claimed the
+  job while this one still ran it. The late outcome is dropped and the new
+  owner decides.
+- Error texts in the log are one bounded line; links, addresses, identifiers
+  and long numbers are replaced (`jobs.SafeError`). The full text stays in
+  `job_queue.last_error`.
+
 ## Dead-job review
 
 A dead job parks after its attempts; it is never deleted or auto-replayed.

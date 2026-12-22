@@ -55,6 +55,18 @@ func NewScheduler(pool *pgxpool.Pool, schedules []Schedule) *Scheduler {
 	return &Scheduler{pool: pool, schedules: schedules, now: time.Now}
 }
 
+// Validate refuses a schedule set that can never run correctly. The worker
+// calls it once at start, so that a later Tick can fail only because the
+// database is away.
+func (s *Scheduler) Validate() error {
+	for _, sch := range s.schedules {
+		if sch.Enabled && sch.Interval >= finishedScheduleRetention {
+			return fmt.Errorf("jobs: schedule %s outlives the retention of finished runs", sch.Name)
+		}
+	}
+	return nil
+}
+
 // Period formats the bucket for an interval at a time.
 func Period(interval time.Duration, at time.Time) string {
 	if interval <= 0 {
