@@ -184,9 +184,11 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, member.EmployeeMergeAuditDefinitions()...)
 	definitions = append(definitions, member.DeviceAuditDefinitions()...)
 	definitions = append(definitions, accesspg.RoleAuditDefinitions()...)
+	definitions = append(definitions, accesspg.DelegationAuditDefinitions()...)
 	definitions = append(definitions, orgpg.OwnershipTransferAuditDefinitions()...)
 	definitions = append(definitions, syncpg.AuditDefinitions()...)
 	definitions = append(definitions, reviewpg.PeriodAuditDefinitions()...)
+	definitions = append(definitions, reviewpg.ApprovalPolicyAuditDefinitions()...)
 	definitions = append(definitions, maintpg.ChecklistAuditDefinitions()...)
 	definitions = append(definitions, maintpg.IncidentAuditDefinitions()...)
 	definitions = append(definitions, maintpg.RunAuditDefinitions()...)
@@ -195,6 +197,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, expensepg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, expensepg.ReimbursementAuditDefinitions()...)
 	definitions = append(definitions, budgetpg.LineAudit)
+	definitions = append(definitions, fleetpg.SupplierAuditDefinitions()...)
 	definitions = append(definitions, supportpg.Definitions()...)
 	definitions = append(definitions, trippg.ClosureAuditDefinitions()...)
 	definitions = append(definitions, trippg.HandoverAuditDefinitions()...)
@@ -241,6 +244,7 @@ func Register(router chi.Router, o Options) error {
 		{Class: "org.legal", Permissions: []string{"org.legal_entity.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic declarations only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "org.structure", Permissions: []string{"org.structure.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic structure only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "fleet.asset", Permissions: []string{"fleet.asset.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic fleet configuration inherits identity v1 write 200/hour on each current organization/account/web-or-device axis; production measurement and cleanup remain required."},
+		{Class: "fleet.supplier", Permissions: []string{"fleet.supplier.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Supplier registry writes inherit the identity v1 write allowance on all three axes."},
 		{Class: "fleet.assignment", Permissions: []string{"fleet.asset.assign"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic driver assignments inherit identity v1 write 200/hour on each current organization/account/web axis (a command names at most 100 employees); production measurement and cleanup remain required."},
 		{Class: "fleet.reservation", Permissions: []string{"fleet.reservation.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic reservations and blocks inherit identity v1 write 200/hour on each current organization/account/web axis; production measurement and cleanup remain required."},
 		{Class: "check.template", Permissions: []string{"check.template.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic checklist template and policy commands inherit identity v1 write 200/hour on each current organization/account/web axis; production measurement and cleanup remain required."},
@@ -250,6 +254,7 @@ func Register(router chi.Router, o Options) error {
 		{Class: "idn.membership", Permissions: []string{"idn.membership.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic membership lifecycle uses identity v1 write200/hour on every axis; production measurement remains required."},
 		{Class: "idn.employee", Permissions: []string{"idn.employee.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic employee register only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "idn.device", Permissions: []string{"idn.credential.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic scoped device enrollment and revocation inherit identity v1 write200/hour on every axis; current source membership precedes admission and production measurement remains required."},
+		{Class: "auth.delegation", Permissions: []string{"auth.delegation.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Temporary delegation of an own role inherits the identity v1 write allowance on every axis."},
 		{Class: "auth.role", Permissions: []string{"auth.role.assign"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic role management only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "trip.mission", Permissions: []string{"trip.mission.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic mission create, assign and cancel commands inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
 		{Class: "trip.close", Permissions: []string{"trip.trip.close_for_other"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic supervisor trip closures and handovers (EMP-TRIP-012) inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
@@ -386,6 +391,15 @@ func Register(router chi.Router, o Options) error {
 	if err := fleetweb.RegisterAssetTransfers(router, fleetapp.TransferService{Enabled: true, Repository: assets}, cookies, gateway, assetAuthorization); err != nil {
 		return err
 	}
+	// EMP-FLEET-004 how each asset is held, from whom and until when.
+	if err := fleetweb.RegisterAssetTenures(router, fleetapp.TenureService{Enabled: true, Repository: assets}, cookies, gateway, assetAuthorization); err != nil {
+		return err
+	}
+	// EMP-FLEET-009 the organization's own suppliers.
+	suppliers := fleetpg.SupplierStore{Pool: o.Pool, Audit: auditStore, Authority: orgpg.SupplierAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
+	if err := fleetweb.RegisterSuppliers(router, suppliers, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}); err != nil {
+		return err
+	}
 	// EMP-FLEET-007 reservations, blocks and the availability read.
 	if err := fleetweb.RegisterAssetReservations(router, fleetapp.ReservationService{Enabled: true, Repository: assets, NewID: jobs.NewUUIDv4}, cookies, gateway, assetAuthorization); err != nil {
 		return err
@@ -444,6 +458,10 @@ func Register(router chi.Router, o Options) error {
 	employees := &member.EmployeeStore{Pool: o.Pool, Authority: &orgpg.EmployeeAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags}, Audit: auditStore}
 	employeeAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: memberweb.EmployeeRecords{}, Now: time.Now}
 	if err := memberweb.RegisterEmployees(router, memberapp.EmployeeService{Enabled: true, Repository: employees, NewID: jobs.NewUUIDv4}, cookies, gateway, employeeAuthorization, roots, employees); err != nil {
+		return err
+	}
+	// EMP-IDN-014 licence categories, last valid day and the derived answer.
+	if err := memberweb.RegisterDriverProfiles(router, memberapp.DriverProfileService{Enabled: true, Repository: employees}, cookies, gateway, employeeAuthorization, employees); err != nil {
 		return err
 	}
 
@@ -526,7 +544,13 @@ func Register(router chi.Router, o Options) error {
 		return err
 	}
 
-	periods := &reviewpg.PeriodStore{Pool: o.Pool, Authority: &orgpg.PeriodAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags}, Audit: auditStore}
+	periodAuthority := &orgpg.PeriodAuthority{Memberships: store.Memberships, Roles: roles, Capabilities: flags}
+	periods := &reviewpg.PeriodStore{Pool: o.Pool, Authority: periodAuthority, Audit: auditStore}
+	// EMP-APPR-002 the amounts from which a cost needs another approval.
+	approvalLimits := reviewpg.PolicyStore{Pool: o.Pool, Authority: periodAuthority, Audit: auditStore}
+	if err := reviewweb.RegisterApprovalPolicy(router, approvalLimits, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}); err != nil {
+		return err
+	}
 	periodAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: reviewweb.PeriodRecords{}, Now: time.Now}
 	if err := reviewweb.RegisterPeriods(router, reviewapp.PeriodService{Enabled: true, Repository: periods, NewID: jobs.NewUUIDv4}, cookies, gateway, periodAuthorization); err != nil {
 		return err
@@ -543,6 +567,13 @@ func Register(router chi.Router, o Options) error {
 	tripReviews := &trippg.ReviewStore{Pool: o.Pool, Authority: tripReviewAuthority, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Amenders: tripReviewAuthority, Readings: meters}
 	tripReviewAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: tripweb.ReviewRecords{}, Structure: tripStructure, Now: time.Now}
 	if err := tripweb.RegisterReview(router, tripapp.ReviewService{Enabled: true, Repository: tripReviews, NewID: jobs.NewUUIDv4}, cookies, gateway, tripReviewAuthorization); err != nil {
+		return err
+	}
+	// EMP-TRIP-006 (EDR-419): the list of every trip and one trip's timeline
+	// under trip.trip.read through the same trip structure.
+	tripRecords := &trippg.RecordsStore{Pool: o.Pool, Authority: tripReviewAuthority, Reports: incidents}
+	tripRecordsAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: tripweb.TripRecords{}, Structure: tripStructure, Now: time.Now}
+	if err := tripweb.RegisterRecords(router, tripapp.RecordsService{Enabled: true, Repository: tripRecords}, cookies, gateway, tripRecordsAuthorization); err != nil {
 		return err
 	}
 	// EMP-TRIP-014 (EDR-259): the supervisor closure and the open-trip list
@@ -601,17 +632,21 @@ func Register(router chi.Router, o Options) error {
 	}
 	expenseStructure := &orgpg.ResourceStructure{Kind: orgpg.ExpenseReviewStructure, Pool: o.Pool}
 	costLinks := trippg.CostLinks{Store: &trippg.Store{}}
-	expenseReviews := expensepg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{},
+	expenseReviews := expensepg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{},
 		Authority: orgpg.ExpenseReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: expenseStructure}}
 	expenseAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: expenseStructure, Now: time.Now}
 	if err := expenseweb.RegisterReview(router, expenseReviews, cookies, gateway, expenseAuthorization); err != nil {
 		return err
 	}
 	fuelingStructure := &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: o.Pool}
-	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{},
+	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{},
 		Authority: orgpg.FuelingReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: fuelingStructure}}
 	fuelingAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: fuelingStructure, Now: time.Now}
 	if err := fuelweb.RegisterReview(router, fuelingReviews, cookies, gateway, fuelingAuthorization); err != nil {
+		return err
+	}
+	// EMP-FUEL-004 the supplier where a fueling happened.
+	if err := fuelweb.RegisterPlace(router, fuelingReviews, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}); err != nil {
 		return err
 	}
 	// EMP-GPS-012 (EDR-281/282): recorded tracks only under gps.track.read
@@ -688,6 +723,12 @@ func Register(router chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
+	// B-BR-EMP-720..728: temporary delegation of an own role.
+	delegationStore := &accesspg.DelegationStore{Pool: o.Pool, Audit: auditStore, Notices: noticeStore, Authority: &orgpg.DelegationAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Settings: settings}}
+	delegationAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: accessweb.DelegationRecords{}, Now: time.Now}
+	if err := accessweb.RegisterDelegations(router, access.DelegationService{Enabled: true, Repository: delegationStore}, cookies, gateway, delegationAuthorization); err != nil {
+		return err
+	}
 	// B-BR-EMP-666..669: payments of approved employee-paid expenses.
 	reimbursed := expensepg.ReimbursementStore{Pool: o.Pool, Audit: auditStore, Notices: noticeStore, Authority: orgpg.ReimbursementAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
 	if err := expenseweb.RegisterReimbursements(router, reimbursed, cookies, gateway, budgetAuthorization); err != nil {
@@ -729,7 +770,7 @@ func Register(router chi.Router, o Options) error {
 // registerNotices mounts the four own-inbox routes (EMP-NOTIF-001). Their
 // writes use a dedicated route-class admission, not a catalog permission.
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
-	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind())
+	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), accesspg.DelegationNoticeKind())
 	if o.BillingEnabled {
 		definitions = append(definitions, datapg.WatchNoticeKind())
 	}

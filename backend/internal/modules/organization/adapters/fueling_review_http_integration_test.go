@@ -84,7 +84,10 @@ func TestFuelingReviewQueueAndDecisionsThroughCompanyHTTP(t *testing.T) {
 		"schema_version": 1, "operation_id": onboardingID(t), "target": map[string]any{"kind": "FUELING", "id": id},
 	}, 201, "", "")
 	call(driver, queue, empty, 403, "FORBIDDEN", "fuel.fueling.review")
-	call(unit, queue, empty, 403, "FORBIDDEN", "fuel.fueling.review")
+	// B-BR-EMP-700: both fuelings happened in the manager's unit.
+	if mine := call(unit, queue, empty, 200, "", "")["items"].([]any); len(mine) != 2 {
+		t.Fatal("the unit manager's queue", mine)
+	}
 	call(owner, queue, map[string]any{"limit": 101}, 400, "MALFORMED", "")
 	call(owner, queue, map[string]any{"org_id": org}, 400, "MALFORMED", "")
 	first := call(owner, queue, map[string]any{"limit": 1}, 200, "", "")

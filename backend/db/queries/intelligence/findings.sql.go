@@ -12,13 +12,23 @@ import (
 )
 
 const FindingResponsibles = `-- name: FindingResponsibles :many
+WITH held AS (
+ SELECT r.org_id,r.id,r.membership_id FROM org_role_assignments r
+ JOIN org_memberships m ON (m.org_id,m.id)=(r.org_id,r.membership_id) AND m.state='ACTIVE'
+ JOIN accounts a ON a.id=m.account_id AND a.status='active'
+ WHERE r.org_id=$1::text::uuid AND r.role=ANY($2::text[]) AND r.scope_type='ORG' AND r.scope_target=r.org_id AND r.ended_at IS NULL
+  AND r.valid_from<=statement_timestamp() AND (r.valid_to IS NULL OR r.valid_to>statement_timestamp())
+),people(membership_id,received) AS (
+ SELECT membership_id,false FROM held
+ UNION ALL SELECT g.delegate_membership_id,true FROM held h
+ JOIN org_delegations g ON (g.org_id,g.source_assignment_id,g.delegator_membership_id)=(h.org_id,h.id,h.membership_id) AND g.ended_at IS NULL
+ WHERE g.role=ANY($2::text[]) AND g.scope_type='ORG' AND g.valid_from<=statement_timestamp() AND g.valid_to>statement_timestamp()
+)
 SELECT m.id::text AS membership_id,m.account_id::text AS account_id FROM org_memberships m
 JOIN accounts a ON a.id=m.account_id AND a.status='active'
+JOIN (SELECT membership_id,bool_and(received) AS received FROM people GROUP BY membership_id) p ON p.membership_id=m.id
 WHERE m.org_id=$1::text::uuid AND m.state='ACTIVE'
- AND EXISTS (SELECT 1 FROM org_role_assignments r WHERE (r.org_id,r.membership_id)=(m.org_id,m.id) AND r.role=ANY($2::text[])
-  AND r.scope_type='ORG' AND r.scope_target=m.org_id AND r.ended_at IS NULL
-  AND r.valid_from<=statement_timestamp() AND (r.valid_to IS NULL OR r.valid_to>statement_timestamp()))
-ORDER BY m.id
+ORDER BY p.received,m.id
 `
 
 type FindingResponsiblesParams struct {
@@ -31,6 +41,8 @@ type FindingResponsiblesRow struct {
 	AccountID    string `json:"account_id"`
 }
 
+// Who decides findings of the whole company: by a role held now, or by one
+// that somebody who holds it passed on (B-BR-EMP-729). The holders come first.
 func (q *Queries) FindingResponsibles(ctx context.Context, arg FindingResponsiblesParams) ([]FindingResponsiblesRow, error) {
 	rows, err := q.db.Query(ctx, FindingResponsibles, arg.OrgID, arg.Roles)
 	if err != nil {
@@ -80,7 +92,7 @@ func (q *Queries) FindingRules(ctx context.Context, orgID string) (FindingRulesR
 
 const FindingSettings = `-- name: FindingSettings :one
 SELECT duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,
- doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,revision,
+ doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,late_entry_days,reference_source,revision,
  ARRAY(SELECT jsonb_array_elements_text(enabled_types_json))::text[] AS enabled
 FROM org_finding_settings WHERE org_id=$1::text::uuid
 `
@@ -94,6 +106,7 @@ type FindingSettingsRow struct {
 	DocDateToleranceDays        int32    `json:"doc_date_tolerance_days"`
 	PriceThresholdPercent       int32    `json:"price_threshold_percent"`
 	PriceMinDiffCents           int64    `json:"price_min_diff_cents"`
+	LateEntryDays               int32    `json:"late_entry_days"`
 	ReferenceSource             string   `json:"reference_source"`
 	Revision                    int64    `json:"revision"`
 	Enabled                     []string `json:"enabled"`
@@ -111,6 +124,7 @@ func (q *Queries) FindingSettings(ctx context.Context, orgID string) (FindingSet
 		&i.DocDateToleranceDays,
 		&i.PriceThresholdPercent,
 		&i.PriceMinDiffCents,
+		&i.LateEntryDays,
 		&i.ReferenceSource,
 		&i.Revision,
 		&i.Enabled,

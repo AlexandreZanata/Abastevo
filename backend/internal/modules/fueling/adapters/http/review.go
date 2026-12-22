@@ -84,7 +84,8 @@ type voidRequest struct {
 
 type listRequest struct {
 	orgapi.Page
-	History bool `json:"history,omitempty"`
+	History bool   `json:"history,omitempty"`
+	TripID  string `json:"trip_id,omitempty"`
 }
 
 func (listRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -109,7 +110,7 @@ func (r reviewRecords) Resolve(ctx context.Context, scope kernel.OrgScope, subje
 	if !audit.ValidID(id) {
 		return permissions.ResourceFacts{}, access.ErrNotFound
 	}
-	return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: id}, nil
+	return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: id, Collection: r.queue}, nil
 }
 
 func (r reviewRecords) Check(ctx context.Context, scope kernel.OrgScope, subject access.Subject, policy access.Policy, facts permissions.ResourceFacts, rules []permissions.Rule) error {
@@ -140,12 +141,18 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 			if err != nil {
 				return nil, orgapi.Malformed
 			}
+			if input.TripID != "" && !audit.ValidID(input.TripID) {
+				return nil, orgapi.Malformed
+			}
 			binding := fmt.Sprintf("fueling.review-queue.v1:%d:%t", page.Limit, input.History)
+			if input.TripID != "" {
+				binding += ":" + input.TripID
+			}
 			after, err := gateway.OpenCursor(p, ListReviewPath, binding, page.Cursor)
 			if err != nil || after != "" && !audit.ValidID(after) {
 				return nil, orgapi.Malformed
 			}
-			result, err := service.ListReviews(ctx, p.Scope, actor, p.MembershipID, app.ReviewFilter{AfterID: after, Limit: page.Limit, History: input.History})
+			result, err := service.ListReviews(ctx, p.Scope, actor, p.MembershipID, app.ReviewFilter{AfterID: after, Limit: page.Limit, History: input.History, TripID: input.TripID})
 			if err != nil {
 				return nil, mapReviewError(err)
 			}

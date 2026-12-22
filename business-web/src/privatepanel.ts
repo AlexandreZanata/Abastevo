@@ -1,5 +1,5 @@
 import { ApiError, type CompanyTransport } from './api.js';
-import { type Authority, isUuid, validOrganization } from './model.js';
+import { type Authority, isUuid, may, validOrganization } from './model.js';
 
 interface Context {
   authority: Authority | null; busy: boolean; message: string;
@@ -21,7 +21,9 @@ export abstract class CompanyPanel<T extends object> {
   get retryable(): boolean { return !!this.#retry; }
   get locked(): boolean { return !this.state.authority || this.state.busy || this.retryable; }
   get active(): boolean { return !!this.state.authority && (this.state.authority.organization.state ?? 'ACTIVE') === 'ACTIVE'; }
-  has(key: string): boolean { return !!this.state.authority?.permissions?.includes(key); }
+  // Held for the whole company or for a part of it; `whole` is for what no part allows.
+  has(key: string): boolean { return may(this.state.authority, key); }
+  whole(key: string): boolean { return !!this.state.authority?.permissions?.includes(key); }
   protected message(value: string): void { this.state.message = value; this.render(this.state); }
   clear(): void {
     this.#scope.abort(); this.#scope = new AbortController(); this.#retry = null;
@@ -30,7 +32,7 @@ export abstract class CompanyPanel<T extends object> {
   select(authority?: Authority): void {
     this.clear();
     if (authority && isUuid(authority.accountId) && validOrganization(authority.organization) &&
-        this.access.some(key => authority.permissions?.includes(key))) {
+        this.access.some(key => may(authority, key))) {
       this.state.authority = authority; this.render(this.state);
     }
   }

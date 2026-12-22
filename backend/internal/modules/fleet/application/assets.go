@@ -19,6 +19,7 @@ import (
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -71,6 +72,9 @@ const (
 // these source-owned actions, never a caller-selected permission or fake SELF.
 type FleetAuthority interface {
 	CheckFleetTx(context.Context, pgx.Tx, kernel.OrgScope, FleetActor, string, string, FleetAction) error
+	// FleetReachTx proves the read of the asset list and returns which assets
+	// the member may see (B-BR-EMP-700).
+	FleetReachTx(context.Context, pgx.Tx, kernel.OrgScope, FleetActor, string) (permissions.Reach, error)
 }
 
 func Policy(write bool) access.Policy {
@@ -254,11 +258,31 @@ type AssetFilter struct {
 	AfterID string
 	State   fleet.State
 	Kind    fleet.Kind
-	Limit   int
+	// Search is a part of the name, serial number, fleet number or plate; it
+	// ignores case and accents and, in an identifier, separators.
+	Search string
+	Limit  int
+}
+
+// SearchLimit bounds the typed search of the asset list.
+const SearchLimit = 80
+
+var searchFold = strings.NewReplacer("á", "a", "à", "a", "â", "a", "ã", "a", "ä", "a", "é", "e", "è", "e", "ê", "e", "ë", "e", "í", "i", "ì", "i", "î", "i", "ï", "i",
+	"ó", "o", "ò", "o", "ô", "o", "õ", "o", "ö", "o", "ú", "u", "ù", "u", "û", "u", "ü", "u", "ç", "c", "ñ", "n")
+
+// SearchTerms returns the folded text compared with names and serial numbers
+// and the identifier key compared with fleet numbers and plates.
+func (f AssetFilter) SearchTerms() (text, key string) {
+	text = strings.TrimSpace(f.Search)
+	key = strings.ToUpper(strings.NewReplacer(" ", "", "-", "").Replace(text))
+	return searchFold.Replace(strings.ToLower(text)), key
 }
 
 func (f AssetFilter) Validate() error {
 	if f.Limit < 1 || f.Limit > 100 || f.AfterID != "" && !canonicalID(f.AfterID) {
+		return fleet.ErrInvalid
+	}
+	if !utf8.ValidString(f.Search) || utf8.RuneCountInString(f.Search) > SearchLimit || strings.ContainsFunc(f.Search, unicode.IsControl) {
 		return fleet.ErrInvalid
 	}
 	if f.State != "" {

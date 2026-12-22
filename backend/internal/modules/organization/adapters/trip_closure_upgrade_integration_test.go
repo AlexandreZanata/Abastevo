@@ -149,6 +149,7 @@ func TestTripClosurePopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T
 	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 235 rehearsal", err)
 	}
+	f.GrantAuthorityRead(t)
 	// The pre-existing trips under the upgraded schema and guards.
 	tripClosureGrant(t, f)
 	tripHandoverGrant(t, f)

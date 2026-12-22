@@ -72,6 +72,8 @@ type AssignmentSnapshot struct {
 	ValidFrom, ValidTo, EndedAt  time.Time
 	Reason                       string
 	Revision                     int64
+	// Delegation is set only on a grant another member passed (EMP-AUTH-007).
+	Delegation DelegationOrigin
 }
 type Assignment struct {
 	privateAssignment
@@ -112,6 +114,9 @@ func RehydrateAssignment(scope kernel.OrgScope, v AssignmentSnapshot) (Assignmen
 		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return Assignment{}, ErrAssignmentInvalid
 		}
+	}
+	if v.Delegation != (DelegationOrigin{}) && !validDelegated(v) {
+		return Assignment{}, ErrAssignmentInvalid
 	}
 	v.ValidFrom = v.ValidFrom.UTC()
 	if !v.ValidTo.IsZero() {

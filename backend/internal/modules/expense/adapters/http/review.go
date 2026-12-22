@@ -49,6 +49,8 @@ func (r reviewRecords) Resolve(ctx context.Context, scope kernel.OrgScope, subje
 		if !audit.ValidID(facts.ID) {
 			return permissions.ResourceFacts{}, access.ErrNotFound
 		}
+	} else {
+		facts.Collection = true
 	}
 	return facts, nil
 }
@@ -76,6 +78,8 @@ func (r *readRequest) UnmarshalJSON(raw []byte) error {
 type listRequest struct {
 	orgapi.Page
 	History json.RawMessage `json:"history,omitempty"`
+	State   review.State    `json:"state,omitempty"`
+	TripID  string          `json:"trip_id,omitempty"`
 }
 
 func (listRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -129,12 +133,23 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 					return nil, orgapi.Malformed
 				}
 				history := string(input.History) == "true"
+				if route.action.Own() && (input.State != "" || input.TripID != "") || input.TripID != "" && !audit.ValidID(input.TripID) {
+					return nil, orgapi.Malformed
+				}
+				switch input.State {
+				case "", review.Submitted, review.InReview, review.Returned, review.Approved, review.Rejected:
+				default:
+					return nil, orgapi.Malformed
+				}
 				binding := fmt.Sprintf("expense.review.v1:%d:%t", page.Limit, history)
+				if input.State != "" || input.TripID != "" {
+					binding += fmt.Sprintf(":%s:%s", input.State, input.TripID)
+				}
 				after, err := gateway.OpenCursor(p, route.list, binding, page.Cursor)
 				if err != nil || after != "" && !audit.ValidID(after) {
 					return nil, orgapi.Malformed
 				}
-				response, err := service.ListReviews(ctx, p.Scope, actor, p.MembershipID, route.action, app.ReviewFilter{AfterID: after, Limit: page.Limit, History: history})
+				response, err := service.ListReviews(ctx, p.Scope, actor, p.MembershipID, route.action, app.ReviewFilter{AfterID: after, Limit: page.Limit, History: history, State: input.State, TripID: input.TripID})
 				if err != nil {
 					return nil, mapError(err, route.action)
 				}

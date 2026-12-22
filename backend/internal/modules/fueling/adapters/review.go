@@ -10,6 +10,7 @@ import (
 	"time"
 
 	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fueling"
@@ -44,13 +45,21 @@ func ReviewAuditDefinitions() []audit.Definition {
 		{Action: reviewAction(review.Reject), TargetType: reviewTarget},
 		{Action: bothValidAction, TargetType: reviewTarget},
 		{Action: reviewAction(app.Void), TargetType: reviewTarget},
+		{Action: placeLinkedAction, TargetType: placeTarget},
 	}
 }
 
 type ReviewAuthority interface {
 	CheckOwnFuelingTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string) error
 	CheckFuelingReviewTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, string, bool) error
+	// FuelingReviewReachTx proves the read of the queue and returns which
+	// fuelings the reviewer may see (B-BR-EMP-700).
+	FuelingReviewReachTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string) (permissions.Reach, error)
+	// LaterFuelingApprovalTx answers whether the member may approve after the
+	// given people (B-BR-EMP-747).
+	LaterFuelingApprovalTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling string, people []string) (bool, error)
 	CheckFuelingVoidTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, string, bool) error
+	CheckFuelingPlaceTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, bool) error
 }
 
 type ReviewStore struct {
@@ -59,6 +68,7 @@ type ReviewStore struct {
 	Authority ReviewAuthority
 	Audit     auditing.TransactionRunner
 	Periods   reviewapp.PeriodGate
+	Levels    reviewapp.ApprovalLevels
 }
 
 func (s ReviewStore) validate(scope kernel.OrgScope, actor organization.CompanyActor, member, fueling string) error {
@@ -71,44 +81,46 @@ func (s ReviewStore) validate(scope kernel.OrgScope, actor organization.CompanyA
 	return nil
 }
 
-// ListReviews proves organization-wide authority on the root, never on
-// an asset or unit picked by the caller. Detail reads keep their own scope.
+// ListReviews lists only what the reviewer's own grants reach, never an asset
+// or unit picked by the caller. Detail reads keep their own scope.
 func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member string, filter app.ReviewFilter) (app.ReviewPage, error) {
 	org := scope.OrgID().String()
 	if err := s.validate(scope, actor, member, org); err != nil {
 		return app.ReviewPage{}, err
 	}
-	if filter.Limit < 1 || filter.Limit > 100 || filter.AfterID != "" && !audit.ValidID(filter.AfterID) {
+	if filter.Limit < 1 || filter.Limit > 100 || filter.AfterID != "" && !audit.ValidID(filter.AfterID) || filter.TripID != "" && !audit.ValidID(filter.TripID) {
 		return app.ReviewPage{}, review.ErrInvalid
 	}
 	var page app.ReviewPage
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		if err := s.Authority.CheckFuelingReviewTx(ctx, tx, scope, actor, member, org, false); err != nil {
-			return err
-		}
-		rows, err := q.New(tx).FuelingReviewQueue(ctx, q.FuelingReviewQueueParams{
-			OrgID: org, AfterID: filter.AfterID, History: filter.History, RowLimit: int32(filter.Limit + 1),
-		})
-		if err != nil {
-			return err
-		}
-		page.Items = make([]app.ReviewItem, 0, min(len(rows), filter.Limit))
-		for i, row := range rows {
-			if i == filter.Limit {
-				page.NextID = page.Items[i-1].FuelingID
-				break
-			}
-			state, err := app.ParseState(row.State)
-			if err != nil {
-				return app.ErrUnavailable
-			}
-			page.Items = append(page.Items, app.ReviewItem{
-				ReviewStatus: app.ReviewStatus{Sequence: row.Sequence, State: state},
-				FuelingID:    row.FuelingID, AssetID: row.AssetID, ReportingDay: row.ReportingDay, Product: row.Product, Unit: row.Unit,
-				Quantity: row.Quantity, PaidCentavos: row.PaidCentavos,
+		return access.WithinReach(func() (permissions.Reach, error) {
+			return s.Authority.FuelingReviewReachTx(ctx, tx, scope, actor, member)
+		}, func(reach permissions.Reach) error {
+			rows, err := q.New(tx).FuelingReviewQueue(ctx, q.FuelingReviewQueueParams{
+				OrgID: org, AfterID: filter.AfterID, History: filter.History, TripID: filter.TripID,
+				ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, ReachTeams: reach.Teams, RowLimit: int32(filter.Limit + 1),
 			})
-		}
-		return s.Authority.CheckFuelingReviewTx(ctx, tx, scope, actor, member, org, false)
+			if err != nil {
+				return err
+			}
+			page.Items = make([]app.ReviewItem, 0, min(len(rows), filter.Limit))
+			for i, row := range rows {
+				if i == filter.Limit {
+					page.NextID = page.Items[i-1].FuelingID
+					break
+				}
+				state, err := app.ParseState(row.State)
+				if err != nil {
+					return app.ErrUnavailable
+				}
+				page.Items = append(page.Items, app.ReviewItem{
+					ReviewStatus: app.ReviewStatus{Sequence: row.Sequence, State: state},
+					FuelingID:    row.FuelingID, AssetID: row.AssetID, ReportingDay: row.ReportingDay, Product: row.Product, Unit: row.Unit,
+					Quantity: row.Quantity, PaidCentavos: row.PaidCentavos,
+				})
+			}
+			return nil
+		})
 	})
 	if err != nil {
 		return app.ReviewPage{}, err
@@ -197,6 +209,22 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 				return err
 			}
 		}
+		if s.Levels != nil {
+			source := reviewapp.ApprovalSource{Kind: reviewapp.FuelingApproval, ID: fueling, Revision: result.RevisionEvidence.Revision, Sequence: result.Sequence, Amount: result.PaidCentavos}
+			pending := result.State == review.Submitted || result.State == review.InReview
+			if result.Approvals, err = s.Levels.ReadTx(ctx, tx, scope, source, member, pending, s.later(ctx, tx, scope, actor, member, fueling)); err != nil {
+				return err
+			}
+		}
+		if result.Place, err = readPlace(ctx, queries, scope.OrgID().String(), fueling); err != nil {
+			return err
+		}
+		switch err := s.Authority.CheckFuelingPlaceTx(ctx, tx, scope, actor, member, false); {
+		case err == nil:
+			result.PlaceLinkable = true
+		case !errors.Is(err, permissions.ErrPermissionDenied):
+			return err
+		}
 		result.Attachments = make([]app.ReviewAttachment, 0, len(links))
 		for _, link := range links {
 			result.Attachments = append(result.Attachments, app.ReviewAttachment{DocumentID: link.DocumentID, StorageState: link.StorageState})
@@ -235,14 +263,25 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 		if err := s.Authority.CheckFuelingReviewTx(ctx, tx, scope, actor, member, fueling, true); err != nil {
 			return err
 		}
-		var err error
+		allowed, err := true, error(nil)
+		if s.Levels != nil && input.Kind == review.Approve {
+			source := reviewapp.ApprovalSource{Kind: reviewapp.FuelingApproval, ID: fueling, Sequence: input.ExpectedSequence}
+			if allowed, err = s.Levels.AllowedTx(ctx, tx, scope, source, s.later(ctx, tx, scope, actor, member, fueling)); err != nil {
+				return err
+			}
+		}
 		replayed, err = s.Audit.RecordChangeTx(ctx, tx, scope, event, func(ctx context.Context, tx pgx.Tx) error {
-			return s.applyFuelingReview(ctx, tx, scope, member, fueling, operation, actor.AccountID, input)
+			return s.applyFuelingReview(ctx, tx, scope, actor, member, fueling, operation, input, allowed)
 		})
 		if err != nil {
 			return err
 		}
 		row, err := q.New(tx).ReadFuelingDecision(ctx, q.ReadFuelingDecisionParams{OrgID: org, FuelingID: fueling, OperationID: operation})
+		if errors.Is(err, pgx.ErrNoRows) && s.Levels != nil && input.Kind == review.Approve {
+			step, err := s.Levels.StepTx(ctx, tx, scope, reviewapp.ApprovalSource{Kind: reviewapp.FuelingApproval, ID: fueling}, operation)
+			status = app.ReviewStatus{Sequence: step.Sequence, State: review.InReview, ApprovalStep: step.Step}
+			return err
+		}
 		if err != nil {
 			return err
 		}
@@ -502,9 +541,16 @@ func (s ReviewStore) KeepBoth(ctx context.Context, scope kernel.OrgScope, actor 
 	return status, replayed, nil
 }
 
-func (s ReviewStore) applyFuelingReview(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, member, fueling, operation, account string, input app.ReviewInput) error {
+// later proves the right to approve after somebody else (B-BR-EMP-747).
+func (s ReviewStore) later(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling string) reviewapp.LaterApproval {
+	return func(people []string) (bool, error) {
+		return s.Authority.LaterFuelingApprovalTx(ctx, tx, scope, actor, member, fueling, people)
+	}
+}
+
+func (s ReviewStore) applyFuelingReview(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling, operation string, input app.ReviewInput, allowed bool) error {
 	queries, org := q.New(tx), scope.OrgID().String()
-	facts, err := reviewFacts(ctx, queries, org, fueling, member, account)
+	facts, err := reviewFacts(ctx, queries, org, fueling, member, actor.AccountID)
 	if err != nil {
 		return err
 	}
@@ -534,6 +580,12 @@ func (s ReviewStore) applyFuelingReview(ctx context.Context, tx pgx.Tx, scope ke
 		notes, err = json.Marshal(input.WarningNotes)
 		if err != nil {
 			return app.ErrUnavailable
+		}
+	}
+	if entry.Kind == review.Approve && s.Levels != nil {
+		source := reviewapp.ApprovalSource{Kind: reviewapp.FuelingApproval, ID: fueling, Revision: entry.Revision, Sequence: view.Sequence, Amount: view.PaidCentavos}
+		if last, err := s.Levels.ApproveTx(ctx, tx, scope, source, member, operation, entry.Reason, notes, allowed); err != nil || !last {
+			return err
 		}
 	}
 	var entered pgtype.Bool

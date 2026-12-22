@@ -99,7 +99,7 @@ class ChargingObservationHttpClientTest {
     @Test fun `cancellation aborts the active request`() = runTest {
         MockWebServer().use { server ->
             server.enqueue(
-                MockResponse().setBody("""{"items":[]}""").setBodyDelay(5, TimeUnit.SECONDS),
+                MockResponse().setBody("""{"items":[]}""").setBodyDelay(2, TimeUnit.SECONDS),
             )
             val api = client(server)
             val result = runBlocking {

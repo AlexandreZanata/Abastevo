@@ -7,7 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	"github.com/jackc/pgx/v5/pgconn"
+	"strconv"
 	"strings"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/expense"
@@ -40,6 +43,12 @@ func ReviewAuditDefinitions() []audit.Definition {
 
 type ReviewAuthority interface {
 	CheckExpenseReviewTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, string, app.ReviewAction) error
+	// ExpenseReviewReachTx proves the read of the queue and returns which
+	// direct costs the reviewer may see (B-BR-EMP-700).
+	ExpenseReviewReachTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string) (permissions.Reach, error)
+	// LaterExpenseApprovalTx answers whether the member may approve after the
+	// given people (B-BR-EMP-747).
+	LaterExpenseApprovalTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, id string, people []string) (bool, error)
 }
 
 type ReviewStore struct {
@@ -48,16 +57,24 @@ type ReviewStore struct {
 	Authority ReviewAuthority
 	Audit     auditing.TransactionRunner
 	Periods   reviewapp.PeriodGate
+	Levels    reviewapp.ApprovalLevels
 }
 
-// Own endpoints first prove the member's own selector. The source query
-// also demands exact authorship, including before an idempotent replay.
-func (s ReviewStore) transaction(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, target string, action app.ReviewAction, run func(pgx.Tx, *q.Queries) error) error {
+func (s ReviewStore) ready(scope kernel.OrgScope, actor organization.CompanyActor, member, target string, action app.ReviewAction) error {
 	if s.Pool == nil || s.Authority == nil || s.Audit == nil || s.Periods == nil || app.ReviewPolicy(action).Permission == "" {
 		return app.ErrUnavailable
 	}
 	if scope.Validate() != nil || actor.Validate() != nil || !audit.ValidID(member) || !audit.ValidID(target) {
 		return app.ErrNotFound
+	}
+	return nil
+}
+
+// Own endpoints first prove the member's own selector. The source query
+// also demands exact authorship, including before an idempotent replay.
+func (s ReviewStore) transaction(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, target string, action app.ReviewAction, run func(pgx.Tx, *q.Queries) error) error {
+	if err := s.ready(scope, actor, member, target, action); err != nil {
+		return err
 	}
 	if action.Own() {
 		target = member
@@ -78,13 +95,20 @@ func (s ReviewStore) transaction(ctx context.Context, scope kernel.OrgScope, act
 }
 
 func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member string, action app.ReviewAction, filter app.ReviewFilter) (app.ReviewPage, error) {
-	if action.Write() || filter.Limit < 1 || filter.Limit > 100 || filter.AfterID != "" && !audit.ValidID(filter.AfterID) {
+	if action.Write() || filter.Limit < 1 || filter.Limit > 100 || filter.AfterID != "" && !audit.ValidID(filter.AfterID) ||
+		action.Own() && (filter.State != "" || filter.TripID != "") || filter.TripID != "" && !audit.ValidID(filter.TripID) {
 		return app.ReviewPage{}, review.ErrInvalid
+	}
+	if filter.State != "" {
+		if _, err := review.ParseState(string(filter.State)); err != nil {
+			return app.ReviewPage{}, review.ErrInvalid
+		}
 	}
 	org := scope.OrgID().String()
 	var page app.ReviewPage
-	err := s.transaction(ctx, scope, actor, member, org, action, func(_ pgx.Tx, queries *q.Queries) error {
-		rows, err := queries.ExpenseReviewQueue(ctx, q.ExpenseReviewQueueParams{OrgID: org, AfterID: filter.AfterID, Mine: action.Own(), Member: member, History: filter.History, RowLimit: int32(filter.Limit + 1)})
+	list := func(queries *q.Queries, reach permissions.Reach) error {
+		rows, err := queries.ExpenseReviewQueue(ctx, q.ExpenseReviewQueueParams{OrgID: org, AfterID: filter.AfterID, Mine: action.Own(), Member: member, History: filter.History, State: string(filter.State), TripID: filter.TripID,
+			ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, ReachTeams: reach.Teams, RowLimit: int32(filter.Limit + 1)})
 		if err != nil {
 			return err
 		}
@@ -105,7 +129,21 @@ func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, act
 			})
 		}
 		return nil
-	})
+	}
+	var err error
+	if action.Own() {
+		// The author's own costs: the exact authorship filter is the scope.
+		err = s.transaction(ctx, scope, actor, member, org, action, func(_ pgx.Tx, queries *q.Queries) error {
+			return list(queries, permissions.Reach{All: true})
+		})
+	} else if err = s.ready(scope, actor, member, org, action); err == nil {
+		err = database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
+			return access.WithinReach(func() (permissions.Reach, error) {
+				return s.Authority.ExpenseReviewReachTx(ctx, tx, scope, actor, member)
+			},
+				func(reach permissions.Reach) error { return list(q.New(tx), reach) })
+		})
+	}
 	if err != nil {
 		return app.ReviewPage{}, err
 	}
@@ -180,6 +218,16 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 				return err
 			}
 		}
+		if s.Levels != nil && !action.Own() {
+			levels, err := approvalSource(id, head.ReviewStatus, head.Amounts)
+			if err != nil {
+				return err
+			}
+			pending := head.State == review.Submitted || head.State == review.InReview
+			if view.Approvals, err = s.Levels.ReadTx(ctx, tx, scope, levels, member, pending, s.later(ctx, tx, scope, actor, member, id)); err != nil {
+				return err
+			}
+		}
 		links, err := queries.ExpenseReviewAttachments(ctx, q.ExpenseReviewAttachmentsParams{OrgID: org, ExpenseID: id})
 		if err != nil {
 			return err
@@ -194,6 +242,23 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 		return app.ReviewView{}, err
 	}
 	return view, nil
+}
+
+// approvalSource is the company amount of one version: what the company would
+// pay is what its limits judge.
+func approvalSource(id string, status app.ReviewStatus, amounts app.Amounts) (reviewapp.ApprovalSource, error) {
+	company, err := strconv.ParseInt(amounts.Company, 10, 64)
+	if err != nil {
+		return reviewapp.ApprovalSource{}, app.ErrUnavailable
+	}
+	return reviewapp.ApprovalSource{Kind: reviewapp.ExpenseApproval, ID: id, Revision: status.Revision, Sequence: status.Sequence, Amount: company}, nil
+}
+
+// later proves the right to approve after somebody else (B-BR-EMP-747).
+func (s ReviewStore) later(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, id string) reviewapp.LaterApproval {
+	return func(people []string) (bool, error) {
+		return s.Authority.LaterExpenseApprovalTx(ctx, tx, scope, actor, member, id, people)
+	}
 }
 
 func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member string, action app.ReviewAction, id, operation string, input app.ReviewInput) (app.ReviewStatus, bool, error) {
@@ -213,6 +278,13 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 		source, err := reviewSource(ctx, queries, scope, actor, member, id, action)
 		if err != nil {
 			return err
+		}
+		allowed := true
+		if s.Levels != nil && input.Decision == review.Approve {
+			levels := reviewapp.ApprovalSource{Kind: reviewapp.ExpenseApproval, ID: id, Sequence: input.ExpectedSequence}
+			if allowed, err = s.Levels.AllowedTx(ctx, tx, scope, levels, s.later(ctx, tx, scope, actor, member, id)); err != nil {
+				return err
+			}
 		}
 		replayed, err = s.Audit.RecordChangeTx(ctx, tx, scope, event, func(ctx context.Context, tx pgx.Tx) error {
 			history, err := reviewHistory(ctx, queries, org, id, source)
@@ -234,6 +306,16 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 			if !period.Writable() {
 				return app.ErrPeriodLocked
 			}
+			if entry.Kind == review.Approve && s.Levels != nil {
+				levels, err := approvalSource(id, entry.ReviewStatus, entry.Amounts)
+				if err != nil {
+					return err
+				}
+				levels.Sequence = input.ExpectedSequence
+				if last, err := s.Levels.ApproveTx(ctx, tx, scope, levels, member, operation, entry.Reason, []byte("{}"), allowed); err != nil || !last {
+					return err
+				}
+			}
 			return queries.InsertExpenseReview(ctx, q.InsertExpenseReviewParams{
 				OrgID: org, ExpenseID: id, ReviewSequence: entry.Sequence, Revision: entry.Revision, Kind: string(entry.Kind), State: string(entry.State), Reason: entry.Reason, Member: member, OperationID: operation,
 				Category: entry.Category, Payer: entry.Payer, PaidCentavos: entry.Paid, CompanyCentavos: entry.Company,
@@ -243,6 +325,11 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 			return err
 		}
 		row, err := queries.ReadExpenseDecision(ctx, q.ReadExpenseDecisionParams{OrgID: org, ExpenseID: id, OperationID: operation})
+		if errors.Is(err, pgx.ErrNoRows) && s.Levels != nil && input.Decision == review.Approve {
+			step, err := s.Levels.StepTx(ctx, tx, scope, reviewapp.ApprovalSource{Kind: reviewapp.ExpenseApproval, ID: id}, operation)
+			result = app.ReviewStatus{Sequence: step.Sequence, Revision: step.Revision, State: review.InReview, ApprovalStep: step.Step}
+			return err
+		}
 		if err != nil {
 			return err
 		}

@@ -17,7 +17,20 @@ FROM org_assets a JOIN org_asset_categories c ON(c.org_id, c.id)=(a.org_id, a.ca
 WHERE a.org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND a.id= CAST(sqlc.arg(id)::text AS UUID);
 
 -- name: ListAssetIDs :many
-SELECT CAST(id AS text) AS id FROM org_assets WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND(sqlc.arg(after_id)::text='' OR id>CAST(NULLIF(sqlc.arg(after_id)::text, '') AS UUID)) AND((sqlc.arg(state)::text='' AND state<>'ARCHIVED') OR state= sqlc.arg(state)::text) AND(sqlc.arg(kind)::text='' OR kind= sqlc.arg(kind)::text) ORDER BY id LIMIT sqlc.arg(row_limit)::int;
+-- The reach (B-BR-EMP-700) repeats the facts that decide the read of one
+-- asset: the asset itself and its unit and cost centre at this instant.
+-- The search ignores case, accents and, in an identifier, the separators
+-- (B-BR-EMP-702).
+SELECT a.id::text AS id FROM org_assets a
+LEFT JOIN org_asset_unit_periods u ON u.org_id=a.org_id AND u.asset_id=a.id AND u.valid_from<=statement_timestamp() AND(u.valid_to IS NULL OR statement_timestamp()<u.valid_to)
+LEFT JOIN org_asset_cost_centre_periods c ON c.org_id=a.org_id AND c.asset_id=a.id AND c.valid_from<=statement_timestamp() AND(c.valid_to IS NULL OR statement_timestamp()<c.valid_to)
+WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND(sqlc.arg(after_id)::text='' OR a.id>CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid))
+ AND(sqlc.arg(state)::text='' AND a.state<>'ARCHIVED' OR a.state=sqlc.arg(state)::text) AND(sqlc.arg(kind)::text='' OR a.kind=sqlc.arg(kind)::text)
+ AND(sqlc.arg(reach_all)::boolean OR a.id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]) OR u.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR u.unit_id IS NOT NULL AND c.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[]))
+ AND(sqlc.arg(search)::text='' OR strpos(translate(lower(a.name),'áàâãäéèêëíìîïóòôõöúùûüçñ','aaaaaeeeeiiiiooooouuuucn'),sqlc.arg(search)::text)>0
+  OR strpos(lower(a.serial_number),sqlc.arg(search)::text)>0
+  OR sqlc.arg(search_key)::text<>'' AND(strpos(a.fleet_key,sqlc.arg(search_key)::text)>0 OR strpos(a.plate_key,sqlc.arg(search_key)::text)>0))
+ORDER BY a.id LIMIT sqlc.arg(row_limit)::int;
 
 -- name: InsertAsset :exec
 INSERT INTO org_assets(org_id, id, kind, category_id, name, fleet_number, plate, serial_number, fleet_key, plate_key, usage_basis, state, revision, unit_id)

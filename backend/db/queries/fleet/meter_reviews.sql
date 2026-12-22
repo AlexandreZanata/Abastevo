@@ -33,7 +33,8 @@ LEFT JOIN org_sync_review_resolutions z ON(z.org_id,z.review_item_id)=(i.org_id,
 WHERE i.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND i.id=CAST(sqlc.arg(id)::text AS uuid) AND i.operation_type='meter.reading.record' AND i.operation_schema=1;
 
 -- name: ListMeterReviewIDs :many
--- Uses the same elapsed review-expiry-v1 deadline as ReadMeterReview.
+-- Uses the same elapsed review-expiry-v1 deadline as ReadMeterReview, within
+-- the reviewer's reach over the stored held reading (B-BR-EMP-700).
 SELECT i.id::text AS id FROM org_sync_review_items i
 JOIN org_sync_acknowledgements a ON(a.org_id,a.operation_id,a.review_item_id,a.review_proof_version)=(i.org_id,i.operation_id,i.id,i.proof_version)
 JOIN org_meter_held_readings h ON(h.org_id,h.review_item_id)=(i.org_id,i.id)
@@ -41,6 +42,9 @@ LEFT JOIN org_sync_review_resolutions z ON(z.org_id,z.review_item_id)=(i.org_id,
 WHERE i.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND i.operation_type='meter.reading.record' AND i.operation_schema=1
 AND(sqlc.arg(after_id)::text='' OR i.id>CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid))
 AND(sqlc.arg(state)::text='' OR CASE WHEN z.outcome='ACCEPTED' THEN 'RESOLVED_ACCEPTED' WHEN z.outcome='REFUSED' THEN 'RESOLVED_REFUSED' WHEN a.received_at+make_interval(secs=>i.expiry_days::int*86400)<=sqlc.arg(at)::timestamptz THEN 'EXPIRED_UNRESOLVED' ELSE 'OPEN' END=sqlc.arg(state)::text)
+AND(sqlc.arg(reach_all)::boolean OR h.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR h.asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[])
+  OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=i.org_id AND l.team_id=ANY(sqlc.arg(reach_teams)::text[]::uuid[]) AND l.employee_id IN(i.author_employee_id)
+   AND l.started_at<=a.received_at AND(l.ended_at IS NULL OR l.ended_at>a.received_at)))
 ORDER BY i.id LIMIT sqlc.arg(row_limit)::int;
 
 -- name: LockMeterReview :one

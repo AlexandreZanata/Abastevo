@@ -48,9 +48,12 @@ SELECT id::text,unit_id::text,COALESCE(asset_id::text,'')::text AS asset_id,titl
 FROM org_trip_missions WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND id=CAST(sqlc.arg(id)::text AS uuid);
 
 -- name: ListMissions :many
+-- Only the missions within the member's reach, by the unit and the asset the
+-- mission names (B-BR-EMP-700).
 SELECT id::text,unit_id::text,COALESCE(asset_id::text,'')::text AS asset_id,title,starts_at,ends_at,state,revision,COALESCE(assignee_employee_id::text,'')::text AS assignee_employee_id,
  COALESCE(assignee_membership_id::text,'')::text AS assignee_membership_id,COALESCE(answer,'')::text AS answer,answer_reason,created_at,updated_at
 FROM org_trip_missions WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND(sqlc.arg(after_id)::text='' OR id>CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid))
+ AND(sqlc.arg(reach_all)::boolean OR unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]))
 ORDER BY id LIMIT sqlc.arg(page_limit)::integer;
 
 -- name: ListOwnMissions :many

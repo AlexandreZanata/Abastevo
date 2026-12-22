@@ -20,6 +20,15 @@ REVIEW_PATH = BASE + "sync/reviews/meter-readings/"
 DECLINE = "O veículo foi retirado de operação"
 
 
+def neighbours(rows):
+    """The closest valid reading on each side, as the server states it."""
+    valid = [row for row in rows if row["state"] == "VALID"]
+    near = lambda row: row and {key: row[key] for key in ("id", "value", "occurred_at")}
+    order = lambda row: (row["occurred_at"], row["value"])
+    return [dict(row, previous_valid=near(max((v for v in valid if order(v) < order(row)), key=order, default=None)),
+                 next_valid=near(min((v for v in valid if order(v) > order(row)), key=order, default=None))) for row in rows]
+
+
 def page(items):
     return 200, dict(**DATA, items=items, next_cursor="", evaluated_at=AT)
 
@@ -47,6 +56,7 @@ class MeterApi(Reviews):
                                    kind="ODOMETER", value="53110000", occurred_at=AT, entry_zone="UTC", device_offset_seconds=0,
                                    origin="STANDALONE", method="TYPED"))
         self.installed = None
+        self.raced = False
 
     def answer(self, path, body, csrf):
         self.calls.append(path)
@@ -96,11 +106,14 @@ class MeterApi(Reviews):
         if path == METER_PATH + "latest":
             return 200, self.meter
         if path == METER_PATH + "readings/list":
-            return page([row for row in self.rows if not body.get("state") or body["state"] == row["state"]])
+            return page([row for row in neighbours(self.rows) if not body.get("state") or body["state"] == row["state"]])
         if path == METER_PATH + "readings/suspect/list":
-            return page([dict(row, previous_reading_id=ANCHOR, next_reading_id=None) for row in self.rows if row["state"] == "SUSPECT"])
+            return page([dict(row, previous_reading_id=ANCHOR, next_reading_id=None) for row in neighbours(self.rows) if row["state"] == "SUSPECT"])
         if path == METER_PATH + f"readings/{ITEM}/decide":
             assert body["decision"] == "SUPERSEDE" and body["value"] == "53100005"
+            if not self.raced:
+                self.raced = True
+                return 409, dict(error=dict(code="CONFLICT", message="Changed.", details=[], request_id="r"))
             assert body["revision"] == 1 and body["kind"] == "ODOMETER" and body["reason"] == REASON
             assert body["operation_id"] not in self.operations
             self.operations.add(body["operation_id"])
@@ -129,24 +142,37 @@ def exercise(browser, origin, screenshots):
     surface.locator("#meters-filter").select_option("QUEUE")
     expect(surface.locator("#meters-list > li")).to_have_count(1)
     expect(surface.locator("#meters-list")).to_contain_text("Abaixo da leitura anterior")
-    surface.locator("#meters-list summary").click()
-    expect(surface.locator("#meters-list")).to_contain_text(ANCHOR)
     surface.locator("#meters-list button").click()
     expect(surface.locator("#meters-action")).to_be_focused()
     expect(surface.locator('#meters-action option[value="CONFIRM"]')).to_have_count(0)
     surface.locator("#meters-action").select_option("SUPERSEDE")
+    expect(surface.locator("#meters-neighbours")).to_contain_text("Válida anterior: 53.000 km")
+    expect(surface.locator("#meters-neighbours")).to_contain_text("Não há leitura válida seguinte")
+    surface.locator("#meters-value").fill("52000")
+    expect(surface.locator("#meters-effect")).to_contain_text("abaixo da leitura anterior")
     surface.locator("#meters-value").fill("53100,005")
+    expect(surface.locator("#meters-effect")).to_contain_text("100,005 km desde a anterior")
     surface.locator("#meters-apply").click()
     expect(surface.locator("#meters-reason")).to_be_focused()
     assert not api.operations
     surface.locator("#meters-reason").fill(REASON)
     viewport_checks(surface, "meters", screenshots)
     surface.locator("#meters-apply").click()
+    # Another member was faster: the row is read again and nothing typed is lost.
+    expect(surface.locator("#meters-status")).to_contain_text("O registro mudou")
+    expect(surface.locator("#meters-reason")).to_have_value(REASON)
+    expect(surface.locator("#meters-value")).to_have_value("53100,005")
+    surface.locator("#meters-apply").click()
     expect(surface.locator("#meters-list")).to_contain_text("Nenhuma leitura")
     expect(surface.locator("#meters-heading")).to_contain_text("53.100,005 km")
     surface.locator("#meters-filter").select_option("VOIDED")
     expect(surface.locator("#meters-list")).to_contain_text(REASON)
+    expect(surface.locator("#meters-list s")).to_have_count(1)
+    expect(surface.locator("#meters-list")).to_contain_text("A leitura que a substituiu está em outra página ou filtro")
     expect(surface.locator("#meters-list button")).to_have_count(0)
+    surface.locator("#meters-filter").select_option("")
+    surface.get_by_role("button", name="Ver a leitura que a substituiu").click()
+    expect(surface.locator("#meters-reading-" + REPLACEMENT)).to_be_focused()
     assert len(api.operations) == 1
     surface.locator("#meters-boundary summary").click()
     surface.locator("#meters-kind").select_option("RESET")

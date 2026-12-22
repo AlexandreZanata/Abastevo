@@ -74,8 +74,11 @@ WHERE l.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND l.target_kind='INCIDENT'
 ORDER BY l.document_id;
 
 -- name: ListIncidentReports :many
+-- Only the reports within the member's reach over the stored report
+-- (B-BR-EMP-700).
 SELECT id::text AS id FROM org_incident_reports
 WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND(sqlc.arg(after_id)::text='' OR id>CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid))
+ AND(sqlc.arg(reach_all)::boolean OR unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[]) OR asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]))
 ORDER BY id LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ListOwnIncidentReports :many

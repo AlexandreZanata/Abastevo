@@ -1,10 +1,12 @@
-import { isUuid, record } from './model.js';
-import { check, day, instant, known, positive, RESULT, REVIEW, ReceiptQueue, STEP, validReason, parseReceipts } from './reviewqueue.js';
+import { isUuid, may, record } from './model.js';
+import { supplierNames, type SupplierName } from './suppliers.js';
+import { check, day, decided, instant, known, parseApprovals, partialAck, positive, RESULT, REVIEW, ReceiptQueue, STEP, validReason, parseReceipts } from './reviewqueue.js';
 
 export const WARNING = {
   ARITHMETIC_MISMATCH: 'O total informado diverge do cálculo pela quantidade e pelo preço unitário',
   PRODUCT_NOT_ACCEPTED: 'O produto não consta entre os aceitos pelo veículo',
   OVER_CAPACITY: 'A quantidade passa da capacidade do tanque do veículo, já com a tolerância',
+  LATE_ENTRY: 'O registro chegou muitos dias depois do abastecimento',
 };
 const UNITS = { DIESEL_S10: 'L', DIESEL_S500: 'L', ETHANOL: 'L', GASOLINE_REGULAR: 'L', GASOLINE_ADDITIVED: 'L', GASOLINE_PREMIUM_GRADE: 'L',
   ARLA_32: 'L', CNG: 'M3', ELECTRICITY: 'KWH' };
@@ -29,7 +31,7 @@ type Values = ReturnType<typeof values>;
 function equal(a: Values, b: Values) {
   return a.version === b.version && a.quantity === b.quantity && a.paid === b.paid && a.fill === b.fill && a.document === b.document;
 }
-function row(raw: unknown) {
+export function fuelRow(raw: unknown) {
   const v = record(raw);
   check(isUuid(v.fueling_id) && isUuid(v.asset_id) && (v.reporting_day === '' || day(v.reporting_day)) && known(UNITS, v.product) &&
     typeof v.unit === 'string' && v.unit === UNITS[v.product] && amount(v.quantity, 1_000_000_000) && v.quantity !== '0' &&
@@ -54,7 +56,7 @@ function similar(raw: unknown, id: string, unit: string) {
   return pairs;
 }
 export function parseFuel(raw: unknown, id: string) {
-  const v = record(raw), item = row(v);
+  const v = record(raw), item = fuelRow(v);
   check(item.id === id && typeof v.suspected_duplicate === 'boolean' && Array.isArray(v.history) && v.history.length === item.revision &&
     Array.isArray(v.warnings));
   const warnings = v.warnings.map(code => { check(known(WARNING, code)); return code; });
@@ -111,16 +113,47 @@ export function parseFuel(raw: unknown, id: string) {
   const payment = known(PAYER, v.payer) && known(PAYMENT, v.payment_method) ? { payer: v.payer, method: v.payment_method } : null;
   const duplicates = similar(v.duplicates, id, item.unit);
   check(v.suspected_duplicate || duplicates.every(p => p.decided));
-  return { ...item, ...latest, voidable: v.voidable === true, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
+  return { ...item, ...latest, approvals: parseApprovals(v.approvals, item.review, WARNING), place: place(v.place, v.place_linkable), voidable: v.voidable === true, duplicates, payment, linked: v.linked_to_trip === true, history, warnings, duplicate: v.suspected_duplicate, attachments };
+}
+// Servers before this field say nothing about the place.
+function place(raw: unknown, linkable: unknown) {
+  if (raw === undefined) { check(linkable === undefined); return null; }
+  const v = record(raw);
+  const revision = v.link_revision === 0 ? 0 : v.link_revision;
+  check(typeof v.typed_name === 'string' && v.typed_name.length <= 8192 && typeof linkable === 'boolean' && (revision === 0 || positive(revision)) &&
+    (v.supplier_id === undefined ? v.supplier_name === undefined : revision !== 0 && isUuid(v.supplier_id) && typeof v.supplier_name === 'string' && v.supplier_name !== '' && v.supplier_name.length <= 240));
+  return { typed: v.typed_name, revision, supplier: typeof v.supplier_id === 'string' ? v.supplier_id : '',
+    name: typeof v.supplier_name === 'string' ? v.supplier_name : '', linkable };
 }
 export type Fuel = ReturnType<typeof parseFuel>;
-type Item = ReturnType<typeof row>;
+type Item = ReturnType<typeof fuelRow>;
 
 export class FuelReviews extends ReceiptQueue<Item, Fuel> {
   protected readonly permission = 'fuel.fueling.review';
   protected readonly resource = 'fuelings';
-  protected parseRow = row;
+  protected parseRow = fuelRow;
   protected parseDetail = parseFuel;
+  // The names are read only when the person asks to choose one.
+  suppliers: SupplierName[] | null = null;
+  clear(): void { this.suppliers = null; super.clear(); }
+  get linkable(): boolean { return this.state.detail?.place?.linkable === true && may(this.state.authority, 'fleet.asset.read'); }
+  async chooseSupplier(): Promise<void> {
+    if (this.locked || !this.linkable) return;
+    await this.run(async (org, signal) => {
+      const names = (await supplierNames(this.api, org, signal)).filter(v => !v.archived);
+      if (signal.aborted) return;
+      const other = (v: SupplierName) => Number(!v.kinds.includes('STATION'));
+      this.suppliers = names.sort((a, b) => other(a) - other(b));
+      this.show({ phase: 'ready', message: names.length ? '' : 'Nenhum fornecedor em uso. Cadastre um na seção de fornecedores.' });
+    });
+  }
+  async linkPlace(supplier: string): Promise<void> {
+    const { detail } = this.state, at = detail?.place;
+    if (this.locked || !this.linkable || !at || supplier === at.supplier) return;
+    if (supplier && !this.suppliers?.some(v => v.id === supplier)) return;
+    await this.send('place/link', { link_revision: at.revision, supplier_id: supplier }, ack => ack.fueling_id === detail.id && ack.link_revision === at.revision + 1,
+      supplier ? 'Local ligado ao fornecedor.' : 'Ligação removida. O histórico continua guardado.');
+  }
   protected refresh(item: Item, detail: Fuel): Item {
     return { ...super.refresh(item, detail), quantity: detail.quantity, paid: detail.paid };
   }
@@ -142,8 +175,8 @@ export class FuelReviews extends ReceiptQueue<Item, Fuel> {
       }
       fields.warning_notes = Object.fromEntries(detail.warnings.map(code => [code, notes[code]]));
     }
-    await this.send('review/decide', fields, ack => ack.sequence === detail.revision + 1 && ack.state === RESULT[decision],
-      decision === 'OPEN' ? 'Análise iniciada. Confira os dados antes de decidir.' : 'Decisão registrada no servidor.');
+    await this.send('review/decide', fields, ack => ack.sequence === detail.revision + 1 && ack.state === RESULT[decision] || decision === 'APPROVE' && partialAck(ack, detail.revision),
+      decision === 'OPEN' ? 'Análise iniciada. Confira os dados antes de decidir.' : decided);
   }
   // B-BR-EMP-651. Keeps both records; each one is still reviewed on its own.
   async keepBoth(other: string, reason: string): Promise<void> {

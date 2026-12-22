@@ -2,11 +2,12 @@ import {ApiError, type CompanyTransport} from './api.js';
 import {EmployeeAccessApi, type Employee, type Page} from './employees.js';
 import {FleetApi, FleetCommands, STATES, KINDS, PERIODS, ROLES, thousandths, nextStep, meterOf,
   type Asset, type Assignment, type Unit, type Action} from './fleet.js';
-import {PRODUCTS, dateTime, instant, product, quantity} from './format.js';
+import {AVAILABILITY, PRODUCTS, dateTime, instant, product, quantity} from './format.js';
 import {mountHeldReadings} from './heldpanel.js';
 import {mountMeterPanel} from './meterpanel.js';
 import {baseValue} from './meters.js';
-import {type Authority} from './model.js';
+import {MissionBoardApi} from './missions.js';
+import {may, partial, type Authority} from './model.js';
 
 async function directory<T>(read:(cursor:string)=>Promise<Page<T>>, signal:AbortSignal) {
   const items:T[] = [];
@@ -45,12 +46,12 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   };
   const held = mountHeldReadings(doc,browser,api,lost);
   const history = mountMeterPanel(doc,browser,api,lost,(id,message)=>open(id,false,message));
-  const source = new FleetApi(api), commands = new FleetCommands(source), employees = new EmployeeAccessApi(api);
+  const source = new FleetApi(api), commands = new FleetCommands(source), board = new MissionBoardApi(api), employees = new EmployeeAccessApi(api);
   const root = el('panel'), controls = el<HTMLFieldSetElement>('controls');
-  const can = (p:string) => Boolean(authority?.permissions?.includes(p));
+  const can = (p:string) => may(authority,p), whole = (p:string) => can(p) && !partial(authority,p);
   let authority:Authority|undefined, scope = new AbortController(), busy = false;
   let assets:Asset[] = [], units:Unit[] = [], people:Employee[] = [], current:Asset|undefined, editing:Asset|undefined;
-  let keepTanks = false, cursor = '', filter = '', retryRead:(()=>Promise<void>)|undefined;
+  let keepTanks = false, cursor = '', filter = '', sought = '', retryRead:(()=>Promise<void>)|undefined;
   const labels = ['GASOLINE_REGULAR','GASOLINE_ADDITIVED','GASOLINE_PREMIUM_GRADE','ETHANOL','DIESEL_S10','DIESEL_S500'];
   for (const key of labels) select('product').append(option(key,PRODUCTS[key]));
   const status = (message:string) => { el('status').textContent = message; };
@@ -71,7 +72,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     history.clear(); held.clear();
     scope.abort(); scope = new AbortController(); commands.select('');
     authority = undefined; busy = false; current = editing = undefined; retryRead = undefined;
-    assets = []; units = []; people = []; cursor = filter = '';
+    assets = []; units = []; people = []; cursor = filter = sought = '';
     for (const f of root.querySelectorAll('form')) f.reset();
     resetFields(); input('search').value = '';
     for (const id of ['list','fields','driver','unit','assigned','heading','next']) el(id).replaceChildren();
@@ -118,6 +119,12 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       } else if (problem.kind === 'conflict') {
         status('Outra alteração foi registrada. Consulte o veículo novamente e confira os dados antes de salvar.');
         if (current) retryRead = () => open(current!.id, true);
+      } else if (problem.kind === 'invalid' && problem.fields.includes('unit_id')) {
+        status('O cadastro não foi salvo.'); error('unit','Escolha uma unidade ativa da empresa.');
+      } else if (problem.kind === 'invalid' && problem.fields.includes('tanks') && !el('tank').hidden) {
+        status('O cadastro não foi salvo.'); error('capacity','Confira o combustível e a capacidade do tanque principal.');
+      } else if (problem.kind === 'invalid' && problem.fields.includes('meters')) {
+        status('Falta a leitura inicial do medidor para ativar.');
       } else if (problem.kind === 'invalid') {
         status('Confira a unidade, os identificadores, o combustível, a leitura e as datas informadas.');
       } else {
@@ -129,39 +136,40 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     }
   }
   function displayList() {
-    const list = el('list'), query = input('search').value.trim().toLocaleLowerCase('pt-BR');
+    const list = el('list');
     list.replaceChildren();
     for (const asset of assets) {
       const label = [asset.name,asset.fleet_number,asset.plate].filter(Boolean).join(' · ');
-      if (!label.toLocaleLowerCase('pt-BR').includes(query)) continue;
       const row = node('li','');
       row.append(node('p',KINDS[asset.kind]+' · '+STATES[asset.state]),button('Abrir '+label,()=>void open(asset.id)));
       list.append(row);
     }
-    if (!list.children.length) list.append(node('li',query || filter ? 'Nenhum resultado nesta consulta.' : 'Nenhum veículo cadastrado.'));
+    if (!list.children.length) list.append(node('li',sought || filter ? 'Nenhum resultado nesta consulta.' : partial(authority,'fleet.asset.read') ? 'Nenhum veículo na parte da empresa que você acompanha.' : 'Nenhum veículo cadastrado.'));
     el('more').hidden = !cursor;
   }
   async function load(more=false) {
     await run(async (org,signal) => {
-      const state = more ? filter : select('state').value;
-      const page = await source.assets(org,state,more ? cursor : '',signal);
+      const state = more ? filter : select('state').value, search = more ? sought : input('search').value.trim();
+      const page = await source.assets(org,state,more ? cursor : '',signal,undefined,search);
       signal.throwIfAborted();
-      if (can('org.structure.manage') && !more) {
+      if (whole('org.settings.read') && !more) {
         const fresh = await directory(c=>source.units(org,c,signal),signal);
         signal.throwIfAborted(); units = fresh;
       }
       assets = more ? [...assets,...page.items.filter(x=>!assets.some(a=>a.id===x.id))] : page.items;
-      cursor = page.nextCursor; filter = state; controls.hidden = false;
-      el('new').hidden = !can('fleet.asset.manage') || !units.length;
+      cursor = page.nextCursor; filter = state; sought = search; controls.hidden = false;
+      el('new').hidden = !whole('fleet.asset.manage') || !units.length;
       el('unit-add').hidden = !can('org.structure.manage');
       displayList();
-      status(!assets.length && !filter && !el('new').hidden ? 'Cadastre o primeiro veículo para planejar uma missão.' :
-        can('fleet.asset.manage') && !units.length ? 'É preciso ter acesso a uma unidade ativa para cadastrar um veículo.' :
+      status(!assets.length && !filter && !sought && !el('new').hidden ? 'Cadastre o primeiro veículo para planejar uma missão.' :
+        whole('fleet.asset.manage') && !units.length ? 'É preciso ter acesso a uma unidade ativa para cadastrar um veículo.' :
         'Frota consultada. Abra um cadastro para ver os próximos passos.');
     });
   }
   function setUnits(selected:string) {
     select('unit').replaceChildren(option('','Selecione uma unidade'), ...units.map(u=>option(u.id,[u.name,u.code].filter(Boolean).join(' · '))));
+    // A member of one part of the company keeps the unit without listing the others.
+    if (selected && !units.some(u=>u.id===selected)) select('unit').append(option(selected,'Unidade atual'));
     select('unit').value = selected || (units.length === 1 ? units[0].id : '');
   }
   // An implement has no tank and no meter; a machine usually counts hours.
@@ -227,11 +235,12 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   async function open(id:string, preserve=false, message='') {
     await run(async (org,signal)=>{
       history.clear();
-      const [asset,meters,assigned,staff] = await Promise.all([
+      const [asset,meters,assigned,staff,now] = await Promise.all([
         source.detail(org,id,signal),
         directory(c=>source.meters(org,id,c,signal),signal),
         directory(c=>source.assignments(org,id,c,signal),signal),
         can('idn.employee.read') ? directory(c=>employees.employees(org,'ACTIVE',c,signal),signal) : [],
+        board.availability(org,id,signal),
       ]);
       signal.throwIfAborted();
       current = asset; people = staff;
@@ -251,6 +260,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       el('detail').hidden = false; el('heading').textContent = asset.name;
       const rows = [
         ['Situação',STATES[asset.state]+' · Revisão '+asset.revision],
+        ['Disponibilidade agora',(AVAILABILITY[now.availability] ?? 'Não confirmada')+(now.missing.length ? ' (consulta incompleta)' : '')],
         ['Tipo',KINDS[asset.kind] + (asset.kind === 'IMPLEMENT' ? '' : asset.usage_basis === 'HOURS' ? ' · uso medido em horas' : ' · uso medido em quilômetros')],
         ['Categoria',asset.category.label],
         ['Identificadores',[asset.fleet_number,asset.plate,asset.serial_number].filter(Boolean).join(' · ')],
@@ -259,14 +269,14 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
         ['Medidores',meters.map(m=>m.label+(m.removed_at ? ' (removido)' : ' (em uso)')).join(' · ') || 'Nenhum medidor em uso'],
       ];
       el('fields').replaceChildren(...rows.flatMap(([key,value])=>[node('dt',key),node('dd',value)]));
-      el('edit').hidden = !manage || !units.length || !['DRAFT','ACTIVE','INACTIVE'].includes(asset.state);
+      el('edit').hidden = !manage || !units.length && asset.state === 'DRAFT' || !['DRAFT','ACTIVE','INACTIVE'].includes(asset.state);
       el('meter-form').hidden = step !== 'meter' || !manage;
       const hours = meterOf(asset) === 'HOUR_METER';
       el('meter-label').textContent = hours ? 'Horímetro atual em horas' : 'Hodômetro atual em quilômetros';
       el('meter-help').textContent = (hours ? 'Use horas com decimais, como 1250,5, ou horas e minutos, como 1250:30.' : 'Use até três casas decimais, sem separador de milhar.') +
         ' A leitura será registrada com a hora e o fuso deste dispositivo.';
       el('activate').hidden = step !== 'activate' || !manage;
-      el('mission').hidden = step !== 'mission' || !can('trip.mission.manage');
+      el('mission').hidden = step !== 'mission' || !whole('trip.mission.manage');
       history.open(authority!,asset,meters);
       displayAssignments(asset,assigned);
       el('next').hidden = !step;
@@ -313,7 +323,6 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   el('load').onclick = () => void load();
   el('more').onclick = () => void load(true);
   el('retry').onclick = () => { if (commands.pending) void save(); else void retryRead?.(); };
-  el('search').oninput = displayList;
   form('filter').onsubmit = event => { event.preventDefault(); void load(); };
   el('new').onclick = () => editor();
   el('edit').onclick = () => { if (current) editor(current); };
@@ -376,5 +385,5 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       reason:input('reason').value,until:instant(input('until').value)});
   };
   el('mission').onclick = () => { if (current) plan(current.id); };
-  return {select:selectCompany,clear};
+  return {select:selectCompany,clear,held};
 }

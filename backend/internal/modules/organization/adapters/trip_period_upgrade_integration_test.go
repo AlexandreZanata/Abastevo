@@ -147,6 +147,7 @@ func TestTripPeriodPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T)
 	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 228 rehearsal", err)
 	}
+	f.GrantAuthorityRead(t)
 	tripReviewGrants(t, f)
 	// The pre-existing submitted trip of the locked month: the handler gate
 	// and the database guard both refuse; the approved trip stays approved.

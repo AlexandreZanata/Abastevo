@@ -64,6 +64,7 @@ type FindingSettings struct {
 	DocDateToleranceDays    int
 	PriceThresholdPercent   int
 	PriceMinDiffCents       int64
+	LateEntryDays           int
 }
 
 func DefaultFindingSettings() FindingSettings {
@@ -76,6 +77,7 @@ func DefaultFindingSettings() FindingSettings {
 		DocDateToleranceDays:    1,
 		PriceThresholdPercent:   5,
 		PriceMinDiffCents:       1000,
+		LateEntryDays:           7,
 	}
 }
 
@@ -97,6 +99,7 @@ func (s FindingSettings) Limits() []FindingLimit {
 		{"doc_date_tolerance_days", int64(s.DocDateToleranceDays), 0, 7},
 		{"price_threshold_percent", int64(s.PriceThresholdPercent), 1, 30},
 		{"price_min_diff_cents", s.PriceMinDiffCents, 0, 50000},
+		{"late_entry_days", int64(s.LateEntryDays), 0, 90},
 	}
 }
 

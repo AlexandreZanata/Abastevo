@@ -4,9 +4,9 @@ import { type Decision, reviewElements } from './reviewqueue.js';
 import { FILL, FUEL_STEP, type Fuel, FuelReviews, PAYER, PAYMENT, WARNING } from './fuelreviews.js';
 
 const dayLabel = (day: string): string => day ? day.split('-').reverse().join('/') : 'Data contábil pendente';
-const STATES = { SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovado', RETURNED: 'Devolvido para correção', REJECTED: 'Rejeitado', CANCELLED: 'Cancelado', VOIDED: 'Anulado' };
+export const STATES = { SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovado', RETURNED: 'Devolvido para correção', REJECTED: 'Rejeitado', CANCELLED: 'Cancelado', VOIDED: 'Anulado' };
 export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTransport & ContentTransport, sessionLost: (message: string) => void) {
-  const { el, node, input, select, render, bind, fields, attachments } = reviewElements(doc, 'fuels');
+  const { el, node, input, select, render, bind, fields, attachments, approvals } = reviewElements(doc, 'fuels');
   const controller = new FuelReviews(api, draw, sessionLost);
   const decision = select('action');
   function actionFields(): void {
@@ -39,6 +39,31 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
       return item;
     }));
   }
+  // Built here because the page itself is at its size limit.
+  const place = doc.createElement('section'), placeTitle = node('h4', 'Local do abastecimento'), choose = node('button', 'Escolher fornecedor'),
+    link = doc.createElement('form'), linkLabel = node('label', 'Fornecedor da empresa'), linkTo = doc.createElement('select'), save = node('button', 'Salvar ligação');
+  place.id = 'fuels-place'; placeTitle.id = 'fuels-place-title'; place.setAttribute('aria-labelledby', placeTitle.id);
+  choose.id = 'fuels-place-choose'; choose.type = 'button'; choose.className = 'button-quiet';
+  link.id = 'fuels-place-form'; link.autocomplete = 'off'; save.type = 'submit'; save.className = 'button-primary';
+  linkTo.id = linkLabel.htmlFor = 'fuels-place-supplier'; linkTo.setAttribute('aria-describedby', 'fuels-status');
+  const grid = node('div', ''), cell = node('div', '');
+  grid.className = 'field-grid'; cell.append(linkLabel, linkTo); grid.append(cell); link.append(grid, save);
+  const help = node('p', 'O texto informado pelo motorista não muda. A ligação diz qual fornecedor cadastrado é este local.');
+  help.className = 'field-help';
+  place.append(placeTitle, help, choose, link);
+  el('similar-section').before(place);
+  let offered: unknown = null;
+  function drawPlace(fuel: Fuel): void {
+    const { suppliers } = controller;
+    place.hidden = !controller.linkable;
+    choose.hidden = suppliers !== null; link.hidden = !suppliers?.length;
+    if (offered === suppliers && !link.hidden && linkTo.dataset.fueling === fuel.id + ':' + fuel.place?.revision) return;
+    offered = suppliers; linkTo.dataset.fueling = fuel.id + ':' + fuel.place?.revision;
+    const option = (value: string, text: string) => { const item = node('option', text); item.value = value; return item; };
+    linkTo.required = !fuel.place?.supplier;
+    linkTo.replaceChildren(option('', fuel.place?.supplier ? 'Nenhum: remover a ligação' : 'Escolha um fornecedor'), ...(suppliers ?? []).map(v => option(v.id, v.name)));
+    linkTo.value = suppliers?.some(v => v.id === fuel.place?.supplier) ? fuel.place!.supplier : '';
+  }
   function draw(): void {
     const { detail: fuel, history, vehicle, listedAt } = controller.state;
     const changed = render(controller, item => 'Abastecimento · ' + dayLabel(item.day) + ' · ' +
@@ -46,11 +71,12 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
     history ? 'Nenhum abastecimento nesta página.' : 'Nenhum abastecimento pendente nesta página. Consulte também os já analisados.');
     if (listedAt) el('stamp').prepend(history ? 'Todos os abastecimentos. ' : 'Somente pendências. ');
     attachments(controller, browser);
-    if (!fuel) { el('notes').replaceChildren(); el('similar').replaceChildren(); return; }
+    if (!fuel) { el('notes').replaceChildren(); el('similar').replaceChildren(); linkTo.replaceChildren(); offered = null; return; }
     el('heading').textContent = product(fuel.product) + ' · ' + money(fuel.paid) + ' · versão ' + fuel.version;
     fields([['Viagem', fuel.linked ? 'Vínculo confirmado' : 'Sem vínculo confirmado'], ['Data contábil', dayLabel(fuel.day)], ['Veículo', vehicle || 'Referência ' + fuel.asset.slice(-8)],
       ['Quantidade', quantity(fuel.quantity, fuel.unit)], ['Valor pago', money(fuel.paid)],
       ...(fuel.payment ? [['Quem pagou', PAYER[fuel.payment.payer] + ' · ' + PAYMENT[fuel.payment.method]] as [string, string]] : []), ['Tanque', FILL[fuel.fill]],
+      ...(fuel.place ? [['Local informado', fuel.place.typed || 'Não informado'], ['Fornecedor ligado', fuel.place.name || 'Nenhum']] as [string, string][] : []),
       ...(fuel.checkReading ? [['Hodômetro', 'Confira a leitura no histórico de medições do veículo.'] as [string, string]] : []), ['Sincronização', 'Recebido pelo servidor'],
       ['Análise', STATES[fuel.review]], ['Alertas', fuel.warnings.map(code => WARNING[code]).join('. ') || 'Nenhum informado'],
       ['Duplicidade', fuel.duplicate ? 'Há abastecimento parecido. A aprovação depende da sua decisão.' : 'Sem suspeita pendente']]);
@@ -64,13 +90,15 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
       for (const code of fuel.warnings) if (entry.notes[code]) li.append(node('p', WARNING[code] + ' — ' + entry.notes[code]));
       el('history').append(li);
     }
+    drawPlace(fuel);
+    approvals(fuel.approvals, fuel.history, WARNING);
     el('similar-section').hidden = fuel.duplicates.length === 0;
     if (changed) drawSimilar(fuel);
     for (const control of el('similar').querySelectorAll('button')) control.disabled = controller.locked;
     el('begin').hidden = !fuel.day || fuel.review !== 'SUBMITTED';
     el('decision').hidden = !fuel.day || fuel.review !== 'IN_REVIEW';
     el('void').hidden = !fuel.day || !fuel.voidable;
-    el<HTMLOptionElement>('approve').disabled = fuel.duplicate;
+    if (fuel.duplicate) el<HTMLOptionElement>('approve').disabled = true;
     if (changed) {
       el('notes').replaceChildren();
       for (const code of fuel.warnings) {
@@ -87,6 +115,8 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
   el('all').addEventListener('click', () => { void controller.list(false, true); });
   el('begin').addEventListener('click', () => { void controller.decide('OPEN', ''); });
   decision.addEventListener('change', actionFields);
+  choose.addEventListener('click', () => { void controller.chooseSupplier().then(() => { if (!link.hidden) linkTo.focus(); }); });
+  link.addEventListener('submit', event => { event.preventDefault(); void controller.linkPlace(linkTo.value); });
   el('decision').addEventListener('submit', e => {
     e.preventDefault();
     const { authority, detail } = controller.state;

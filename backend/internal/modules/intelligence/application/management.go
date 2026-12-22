@@ -50,6 +50,7 @@ type MovementView struct {
 	PoolValueAfterCentavos    int64  `json:"pool_value_after_centavos"`
 	AssetID                   string `json:"asset_id,omitempty"`
 	CounterpartTankID         string `json:"counterpart_tank_id,omitempty"`
+	SupplierID                string `json:"supplier_id,omitempty"`
 	FuelingID                 string `json:"fueling_id,omitempty"`
 	ExpenseID                 string `json:"expense_id,omitempty"`
 	Reason                    string `json:"reason,omitempty"`
@@ -205,6 +206,7 @@ type WorkOrderView struct {
 	RequesterID        string               `json:"requester_membership_id"`
 	ReviewerID         string               `json:"reviewer_membership_id,omitempty"`
 	SelectorID         string               `json:"selector_membership_id,omitempty"`
+	SupplierID         string               `json:"supplier_id,omitempty"`
 	QuoteRequired      bool                 `json:"quote_required"`
 	Reason             string               `json:"reason,omitempty"`
 	InvoiceRequired    bool                 `json:"invoice_required"`
@@ -341,6 +343,60 @@ type KPIOverviewQuery struct {
 	IncludePending bool   `json:"include_pending,omitempty"`
 }
 
+// ConsumptionQuery selects a page of vehicles, or one vehicle with its spans.
+type ConsumptionQuery struct {
+	AssetID, PeriodStart, PeriodEnd, Cursor string
+}
+
+// ConsumptionTotal sums the measured spans of one product. Usage is in metres
+// or seconds and is never the average of the spans (BR-FUEL-032).
+type ConsumptionTotal struct {
+	Product       string `json:"product"`
+	Basis         string `json:"basis"`
+	Usage         int64  `json:"usage"`
+	QuantityMilli int64  `json:"quantity_milli"`
+	CostCentavos  int64  `json:"cost_centavos"`
+	Spans         int    `json:"spans"`
+	Insufficient  int    `json:"insufficient"`
+}
+
+// ConsumptionWaiting says what the next figure of a vehicle still needs.
+type ConsumptionWaiting struct {
+	Since    *time.Time `json:"since,omitempty"`
+	Fuelings int        `json:"fuelings"`
+	Reason   string     `json:"reason,omitempty"`
+}
+
+type ConsumptionVehicle struct {
+	AssetID    string             `json:"asset_id"`
+	Name       string             `json:"name"`
+	Identifier string             `json:"identifier"`
+	Totals     []ConsumptionTotal `json:"totals"`
+	Waiting    ConsumptionWaiting `json:"waiting"`
+}
+
+type ConsumptionSpanView struct {
+	Basis          string    `json:"basis"`
+	Product        string    `json:"product"`
+	OpenedAt       time.Time `json:"opened_at"`
+	ClosedAt       time.Time `json:"closed_at"`
+	ClosedBy       string    `json:"closed_by_fueling_id"`
+	OpeningReading int64     `json:"opening_reading"`
+	ClosingReading int64     `json:"closing_reading"`
+	Usage          int64     `json:"usage"`
+	QuantityMilli  int64     `json:"quantity_milli"`
+	CostCentavos   int64     `json:"cost_centavos"`
+	Fuelings       int       `json:"fuelings"`
+	Reason         string    `json:"reason,omitempty"`
+}
+
+type ConsumptionView struct {
+	MethodVersion string                `json:"method_version"`
+	Vehicles      []ConsumptionVehicle  `json:"vehicles"`
+	Spans         []ConsumptionSpanView `json:"spans"`
+	NextCursor    *string               `json:"next_cursor"`
+}
+
 type FindingView struct {
 	ID              string          `json:"id"`
 	FindingType     string          `json:"finding_type"`
@@ -393,6 +449,8 @@ type FindingSettingsInput struct {
 	PriceMinDiffCents       int64    `json:"price_min_diff_cents"`
 	ReferenceSource         string   `json:"reference_source"`
 	EnabledTypes            []string `json:"enabled_types"`
+	// Absent keeps the stored value: earlier clients do not send it.
+	LateEntryDays *int `json:"late_entry_days,omitempty"`
 }
 
 type AuditEventView struct {
@@ -481,6 +539,7 @@ type ManagementRepository interface {
 	ReviewWorkOrder(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in ReviewWorkOrderInput) (WorkOrderView, bool, error)
 
 	KPIOverview(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, q KPIOverviewQuery) (KPIOverviewView, error)
+	Consumption(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, q ConsumptionQuery) (ConsumptionView, error)
 	ListFindings(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, forReview bool) ([]FindingView, error)
 	DecideFinding(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in DecideFindingInput) (map[string]any, bool, error)
 	ReadFindingSettings(ctx context.Context, scope kernel.OrgScope, actor Actor, member string) (map[string]any, error)
@@ -575,6 +634,13 @@ func (s Service) KPIOverview(ctx context.Context, scope kernel.OrgScope, actor A
 		return KPIOverviewView{}, ErrUnavailable
 	}
 	return s.Repository.KPIOverview(ctx, scope, actor, member, q)
+}
+
+func (s Service) Consumption(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, q ConsumptionQuery) (ConsumptionView, error) {
+	if !s.ready() {
+		return ConsumptionView{}, ErrUnavailable
+	}
+	return s.Repository.Consumption(ctx, scope, actor, member, q)
 }
 
 func (s Service) ListFindings(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, forReview bool) ([]FindingView, error) {

@@ -1,6 +1,6 @@
 import { type CompanyTransport } from './api.js';
 import { controls } from './privatepanel.js';
-import { ACCESS, People, PERSON, type PersonState, type Profile } from './people.js';
+import { ACCESS, LICENCE, licenceText, People, PERSON, type PersonState, type Profile } from './people.js';
 
 const SITUATION: Record<PersonState, string> = { ACTIVE: 'Ativo', INACTIVE: 'Inativo', TERMINATED: 'Desligado' };
 
@@ -21,6 +21,24 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
   fields.display_name.maxLength = 200; fields.registration_number.maxLength = 64; fields.job_title.maxLength = 120; fields.work_email.maxLength = 254; fields.work_phone.maxLength = 16;
   const sure = make(edit, 'label', '', '', 'check-label'), different = make(sure, 'input', 'different'); different.type = 'checkbox'; sure.append(' São pessoas diferentes; salvar mesmo assim');
   button(edit, 'save', 'Salvar cadastro');
+  const licence = make(detail, 'section', 'licence'); make(licence, 'h4', '', 'Habilitação (CNH)');
+  const ask = button(licence, 'licence-load', 'Ver CNH', () => { void c.licence(); });
+  const standing = make(licence, 'p', 'licence-state'); standing.tabIndex = -1;
+  const permit = form(licence, 'licence-form'), group = make(permit, 'fieldset'); make(group, 'legend', '', 'Categorias da CNH'); const boxes = area(group, 'setup-kind-grid');
+  const kinds = Object.keys(LICENCE).map(key => {
+    const box = make(boxes, 'label', '', '', 'check-label'), el = make(box, 'input', 'licence-' + key.toLowerCase());
+    el.type = 'checkbox'; el.value = key; box.append(' ' + key); return el;
+  });
+  const until = input(area(permit, 'field-grid'), 'licence-expiry', 'Válida até (opcional)', 'date', false);
+  make(permit, 'p', '', 'Guardamos só as categorias e a validade: nada de número nem foto da CNH. CNH vencida ou não informada não impede viagem nem uso de veículo.', 'field-help');
+  button(permit, 'licence-save', 'Salvar CNH');
+  const actions = area(licence, 'state-actions'), erase = button(actions, 'licence-erase', 'Apagar dados da CNH', () => {
+    if (c.state.item && !c.locked && browser.confirm('Apagar os dados da CNH de ' + label(c.state.item) + '? Não é possível desfazer.')) void c.license([], '', id());
+  });
+  const control = button(actions, 'licence-control', '', () => {
+    const on = !c.state.licence?.control;
+    if (!c.locked && browser.confirm(on ? 'Ligar o controle de CNH para toda a empresa? A categoria e a validade da CNH dos motoristas poderão ser registradas.' : 'Desligar o controle de CNH para toda a empresa? Nenhum dado novo será aceito. O que já foi guardado fica oculto até você apagar ou ligar de novo.')) void c.control(on, id());
+  });
   const again = form(detail, 'rehire'), againReason = input(area(again, 'field-grid'), 'rehire-reason', 'Motivo da recontratação'); againReason.maxLength = 280;
   button(again, 'rehire-save', 'Recontratar');
   const alike = make(detail, 'section', 'alike'); make(alike, 'h4', '', 'Unir cadastros repetidos');
@@ -31,7 +49,7 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
   const joinReason = input(area(join, 'field-grid'), 'join-reason', 'Motivo da unificação'); joinReason.maxLength = 280;
   const joinSave = button(join, 'join-save', 'Unificar cadastros');
   const label = (v: Profile) => [v.display_name || 'Cadastro sem nome', v.registration_number].filter(Boolean).join(' · ');
-  let shown = '', compared: unknown = null;
+  let shown = '', compared: unknown = null, permitted: unknown = null;
   function draw(state: People['state']) {
     const { item, authority, merge } = state, limited = authority?.organization.dataMode === 'PILOT';
     // A pilot keeps no personal contact, only an internal identifier.
@@ -62,13 +80,20 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
       options(other, Object.fromEntries(c.others.map(v => [v.id, (likely.has(v.id) ? 'Parecido: ' : '') + [label(v), SITUATION[v.state], v.job_title].filter(Boolean).join(' · ')])));
       if (c.others.some(v => v.id === kept)) other.value = kept;
     }
+    licence.hidden = !c.licensed; ask.hidden = !!state.licence; standing.hidden = !state.licence;
+    permit.hidden = !c.licences; erase.hidden = !c.clears; control.hidden = !c.controls;
+    if (state.licence && state.licence !== permitted) {
+      standing.textContent = licenceText(state.licence); until.value = state.licence.expiry;
+      for (const el of kinds) el.checked = state.licence.categories.includes(el.value);
+      control.textContent = state.licence.control ? 'Desligar o controle de CNH' : 'Ligar o controle de CNH';
+    }
     join.hidden = !merge;
     if (merge) effect.textContent = '“' + label(merge.source) + '” será encerrado e “' + label(merge.target) + '” continua. ' + (merge.teams.length ? 'Equipes que passam para o cadastro mantido: ' + merge.teams.join(', ') + '. ' : '') + 'Os dados do cadastro mantido não mudam. Esta ação não pode ser desfeita.';
     update(state, c.retryable);
     joinSave.disabled ||= !!merge?.blocked;
     if (!state.busy) {
-      if (item && key !== shown) name.focus(); else if (merge && merge !== compared) effect.focus();
-      shown = key; compared = merge;
+      if (item && key !== shown) name.focus(); else if (merge && merge !== compared) effect.focus(); else if (state.licence && state.licence !== permitted) standing.focus();
+      shown = key; compared = merge; permitted = state.licence;
     }
   }
   const c = new People(api, draw, lost), id = () => browser.crypto.randomUUID();
@@ -79,6 +104,7 @@ export function mountPeople(doc: Document, browser: Window, api: CompanyTranspor
     const text = Object.fromEntries(Object.entries(fields).map(([k, el]) => [k, el.value.trim()])) as unknown as Profile;
     void c.save({ ...text, home_unit_id: unit.value }, different.checked, id());
   };
+  permit.onsubmit = e => { e.preventDefault(); void c.license(kinds.filter(el => el.checked).map(el => el.value), until.value, id()); };
   pick.onsubmit = e => { e.preventDefault(); void c.compare(other.value); };
   again.onsubmit = e => {
     e.preventDefault();

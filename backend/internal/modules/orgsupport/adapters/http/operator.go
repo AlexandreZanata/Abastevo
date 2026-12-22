@@ -74,6 +74,9 @@ func refused(w http.ResponseWriter, r *http.Request, err error) {
 		status, code = 401, "admin.denied"
 	case errors.Is(err, auth.ErrCSRF):
 		status, code = 403, "admin.csrf"
+	case errors.Is(err, auth.ErrForbidden):
+		// The permission was withdrawn while the request ran.
+		status, code = 403, "admin.forbidden"
 	case errors.Is(err, auth.ErrInvalid):
 		status, code = 400, "admin.invalid"
 	case errors.Is(err, auth.ErrConflict), errors.Is(err, d.ErrConflict):

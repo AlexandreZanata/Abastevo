@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
@@ -141,10 +142,24 @@ func projectHistoryItem(scope kernel.OrgScope, v app.MeterHistoryItem, suspects 
 	out["retroactive"] = v.Retroactive
 	out["revision"] = v.Revision
 	out["superseded_by"], out["supersedes"], out["reason"] = nullable(v.SupersededBy), nullable(v.Supersedes), nullable(v.Reason)
+	out["previous_valid"], out["next_valid"] = projectNeighbour(v.Previous), projectNeighbour(v.Next)
 	if suspects {
-		out["previous_reading_id"], out["next_reading_id"] = nullable(v.Previous), nullable(v.Next)
+		id := func(n *app.MeterNeighbour) any {
+			if n == nil {
+				return nil
+			}
+			return n.ID
+		}
+		out["previous_reading_id"], out["next_reading_id"] = id(v.Previous), id(v.Next)
 	}
 	return out, nil
+}
+
+func projectNeighbour(v *app.MeterNeighbour) any {
+	if v == nil {
+		return nil
+	}
+	return map[string]any{"id": v.ID, "value": strconv.FormatInt(v.Value, 10), "occurred_at": orgtime.FormatInstant(v.OccurredAt)}
 }
 
 func nullable(v string) any {

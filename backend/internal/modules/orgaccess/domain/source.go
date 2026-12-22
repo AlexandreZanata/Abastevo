@@ -240,6 +240,7 @@ fleet.asset.manage O O O - - - - - -
 fleet.asset.read O O O O O O S S O
 fleet.asset.assign O O O O - - - - -
 fleet.reservation.manage O O O O - - - - -
+fleet.supplier.manage O O O - O - - - -
 meter.reading.record O O O O - - S S -
 meter.reading.correct O O O O - - - - -
 trip.mission.manage O O O O - - - - -

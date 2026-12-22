@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compile, uuid, json } from './support.mjs';
 const { load, cleanup } = compile(); process.on('exit', cleanup);
 const { CompanyApi, ApiError } = await load('api');
-const { People, parsePerson } = await load('people');
+const { People, licenceText, parseLicence, parsePerson } = await load('people');
 const org = uuid(1), ana = uuid(2), twin = uuid(3), op = uuid(4), unit = uuid(5), team = uuid(6), base = '/v1/orgs/' + org + '/', digest = 'a'.repeat(64);
 const auth = { accountId: uuid(8), organization: { id: org, name: 'Empresa A', membershipId: uuid(9) }, permissions: ['idn.employee.read', 'idn.employee.manage', 'idn.membership.manage', 'org.structure.manage'] };
 const mode = { data_mode: 'SYNTHETIC' };
@@ -97,4 +97,74 @@ test('a viewer edits nothing and a merged record is closed', async () => {
   await closed.c.list('TERMINATED'); await closed.c.open(ana);
   assert.equal(closed.c.edits, false); assert.equal(closed.c.rehires, false);
   for (const bad of [{ id: 'x' }, { state: 'MERGED' }, { identity_revision: 0 }, { home_unit_id: 'x' }, { display_name: 'a\u0000' }]) assert.throws(() => parsePerson(person(ana, bad)));
+});
+const cnh = (over = {}) => ({ ...mode, employee_id: ana, control_enabled: true, recorded: true, licence_categories: ['B', 'D'], licence_expiry_day: '2028-05-31', eligibility: 'ELIGIBLE', evaluated_day: '2026-12-22', time_zone: 'America/Cuiaba', revision: 3, ...over });
+const blank = { recorded: false, licence_categories: [], licence_expiry_day: '', eligibility: 'NOT_INFORMED' };
+const upkeep = { ...auth, permissions: [...auth.permissions, 'maint.plan.manage'] };
+function driver(stored, who = auth, first = person(ana), over = () => undefined) {
+  let now = stored;
+  const made = fixture((p, b) => {
+    const special = over(p, b); if (special) return special;
+    if (p.endsWith('/driver-profile/read')) return now;
+    if (p.endsWith('/driver-profile/change')) {
+      const recorded = b.licence_categories.length > 0 || b.licence_expiry_day !== '';
+      const eligibility = b.licence_expiry_day && b.licence_expiry_day < '2026-12-22' ? 'EXPIRED' : b.licence_expiry_day && b.licence_categories.length ? 'ELIGIBLE' : 'NOT_INFORMED';
+      now = cnh({ recorded, licence_categories: b.licence_categories, licence_expiry_day: b.licence_expiry_day, eligibility, revision: b.expected_revision + 1 });
+      return { ...mode, employee_id: ana, eligibility, evaluated_day: '2026-12-22', time_zone: 'America/Cuiaba', replayed: false };
+    }
+    if (p.endsWith('/maintenance/plans/save')) { now = cnh({ ...blank, control_enabled: b.licence_enabled }); return { ...mode, result: { licence_control_enabled: b.licence_enabled }, replayed: false }; }
+  }, who, first);
+  return { ...made, open: async () => { await made.c.list(first.state); await made.c.open(ana); await made.c.licence(); } };
+}
+test('EMP-IDN-014: an answer that disagrees with its facts is refused, and unknown never reads as valid', () => {
+  assert.equal(licenceText(parseLicence(cnh(), ana)), 'CNH válida até 31/05/2028. Categorias: B, D. Conferida em 22/12/2026.');
+  assert.equal(parseLicence(cnh({ licence_expiry_day: '2026-12-22' }), ana).status, 'ELIGIBLE');
+  assert.match(licenceText(parseLicence(cnh({ licence_expiry_day: '2026-12-21', eligibility: 'EXPIRED' }), ana)), /^CNH vencida em 21\/12\/2026\./);
+  assert.equal(licenceText(parseLicence(cnh(blank), ana)), 'CNH não informada.');
+  assert.equal(licenceText(parseLicence(cnh({ licence_expiry_day: '', eligibility: 'NOT_INFORMED' }), ana)), 'CNH não informada. Categorias: B, D. Falta a validade.');
+  assert.equal(licenceText(parseLicence(cnh({ licence_categories: [], eligibility: 'NOT_INFORMED' }), ana)), 'CNH não informada. Faltam as categorias.');
+  assert.match(licenceText(parseLicence(cnh({ ...blank, control_enabled: false }), ana)), /desligado\. Nenhum dado/);
+  assert.match(licenceText(parseLicence(cnh({ ...blank, control_enabled: false, recorded: true }), ana)), /Ainda há dados/);
+  for (const bad of [{ employee_id: twin }, { licence_expiry_day: '' }, { licence_categories: [] }, { licence_expiry_day: '2020-01-31' }, { ...blank, eligibility: 'ELIGIBLE' }, { eligibility: 'EXPIRING' }, { eligibility: 'NOT_INFORMED' },
+    { licence_categories: ['F'] }, { licence_categories: ['B', 'B'] }, { licence_expiry_day: '2027-02-30' }, { control_enabled: false }, { recorded: false }, { evaluated_day: '' }, { revision: -1 }]) assert.throws(() => parseLicence(cnh(bad), ana), undefined, JSON.stringify(bad));
+});
+test('EMP-IDN-014: the licence is read only when asked, saved at the seen revision and removed whole', async () => {
+  const { c, calls, writes, open } = driver(cnh(blank));
+  await c.list(); await c.open(ana); assert.ok(!calls.some(([p]) => p.includes('driver-profile'))); assert.equal(c.state.licence, null);
+  await open(); assert.equal(c.licences, true); assert.equal(c.clears, false);
+  await c.license([], '', op); assert.match(c.state.message, /ao menos uma categoria/);
+  for (const [kinds, until] of [[['F'], ''], [['B'], '2027-02-30']]) await c.license(kinds, until, op);
+  assert.equal(writes().length, 0);
+  await c.license(['B', 'D'], '2028-05-31', op);
+  assert.deepEqual(writes(), [[base + 'employees/' + ana + '/driver-profile/change', { schema_version: 1, operation_id: op, expected_revision: 3, licence_categories: ['B', 'D'], licence_expiry_day: '2028-05-31' }]]);
+  assert.equal(c.state.licence.status, 'ELIGIBLE'); assert.equal(c.state.message, 'Dados da CNH salvos.');
+  await c.license(['B'], '2020-01-31', uuid(20)); assert.equal(c.state.licence.status, 'EXPIRED'); assert.match(c.state.message, /já passou/);
+  await c.license([], '', uuid(21));
+  assert.deepEqual(writes()[2][1], { schema_version: 1, operation_id: uuid(21), expected_revision: 5, licence_categories: [], licence_expiry_day: '' });
+  assert.equal(c.state.licence.recorded, false); assert.equal(c.clears, false); assert.equal(c.state.message, 'Dados da CNH apagados.');
+  await c.open(ana); assert.equal(c.state.licence, null);
+});
+test('EMP-IDN-014: only who manages maintenance turns the control, and off accepts nothing', async () => {
+  const off = cnh({ ...blank, control_enabled: false }), plain = driver(off);
+  await plain.open(); assert.equal(plain.c.controls, false); assert.equal(plain.c.licences, false);
+  await plain.c.control(true, op); await plain.c.license(['B'], '', op); assert.equal(plain.writes().length, 0);
+  const { c, writes, open } = driver(off, upkeep);
+  await open(); await c.control(true, op);
+  assert.deepEqual(writes(), [[base + 'maintenance/plans/save', { schema_version: 1, operation_id: op, action: 'COMPLIANCE_TOGGLE_LICENCE', licence_enabled: true }]]);
+  assert.equal(c.state.licence.control, true); assert.equal(c.licences, true); assert.match(c.state.message, /toda a empresa/);
+  const late = driver(cnh(blank), auth, person(ana), p => { if (p.endsWith('/driver-profile/change')) throw new ApiError('conflict', 'CONTROL_DISABLED'); });
+  await late.open(); await late.c.license(['B'], '', op);
+  assert.equal(late.c.state.item.id, ana); assert.equal(late.c.state.licence, null); assert.match(late.c.state.message, /Nada foi salvo/);
+});
+test('EMP-IDN-014: who left can only be cleared, a viewer only reads and a pilot has no licence', async () => {
+  const left = driver(cnh(), auth, person(ana, { state: 'TERMINATED', merged_into: twin }));
+  await left.open(); assert.equal(left.c.licences, false); assert.equal(left.c.clears, true);
+  await left.c.license(['B'], '', op); assert.equal(left.writes().length, 0);
+  await left.c.license([], '', op); assert.equal(left.writes().length, 1);
+  const viewer = driver(cnh(), { ...auth, permissions: ['idn.employee.read'] });
+  await viewer.open(); assert.equal(viewer.c.state.licence.status, 'ELIGIBLE');
+  await viewer.c.license(['B'], '', op); await viewer.c.license([], '', op); await viewer.c.control(false, op); assert.equal(viewer.writes().length, 0);
+  const pilot = driver(cnh(), { ...upkeep, organization: { ...auth.organization, dataMode: 'PILOT' } });
+  await pilot.open(); assert.equal(pilot.c.licensed, false); assert.equal(pilot.c.state.licence, null);
+  assert.ok(!pilot.calls.some(([p]) => p.includes('driver-profile')));
 });

@@ -122,7 +122,8 @@ func TestCommandShapeRejectsTransitionSmugglingAndInvalidSelectors(t *testing.T)
 	if _, e := (app.AssetWrite{}).Snapshot(); !errors.Is(e, fleet.ErrInvalid) || (app.AssetWrite{}).Digest(scope(t)) != "" {
 		t.Fatal("zero command valid")
 	}
-	for _, f := range []app.AssetFilter{{}, {Limit: 101}, {Limit: -1}, {Limit: 10, State: "DELETED"}, {Limit: 10, Kind: "BOAT"}, {Limit: 10, AfterID: "bad"}} {
+	for _, f := range []app.AssetFilter{{}, {Limit: 101}, {Limit: -1}, {Limit: 10, State: "DELETED"}, {Limit: 10, Kind: "BOAT"}, {Limit: 10, AfterID: "bad"},
+		{Limit: 10, Search: strings.Repeat("ç", 81)}, {Limit: 10, Search: "a\nb"}, {Limit: 10, Search: "\xff"}} {
 		if !errors.Is(f.Validate(), fleet.ErrInvalid) {
 			t.Fatal("invalid filter accepted")
 		}
@@ -270,6 +271,19 @@ func TestCommandRejectsMalformedUTF8BeforeDigestAndKeepsLiteralReplacement(t *te
 		}
 		if _, e := app.NewAssetWrite(bad); !errors.Is(e, fleet.ErrInvalid) {
 			t.Fatal("malformed identifier text reached digest")
+		}
+	}
+}
+
+// B-BR-EMP-702: case and accents never matter; separators do not matter in an
+// identifier, and a term made only of separators names no identifier.
+func TestAssetSearchTermsFoldNamesAndIdentifiers(t *testing.T) {
+	for in, want := range map[string][2]string{
+		"  Caminhão AÇÃO ": {"caminhao acao", "CAMINHÃOAÇÃO"}, "abc-1d23": {"abc-1d23", "ABC1D23"}, "ABC 1D23": {"abc 1d23", "ABC1D23"}, "": {"", ""}, " - ": {"-", ""}, "50%_x": {"50%_x", "50%_X"},
+	} {
+		f := app.AssetFilter{Limit: 1, Search: in}
+		if text, key := f.SearchTerms(); f.Validate() != nil || text != want[0] || key != want[1] {
+			t.Errorf("%q: %q %q", in, text, key)
 		}
 	}
 }

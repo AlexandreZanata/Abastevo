@@ -5,22 +5,6 @@ Task scope and acceptance follow the decision register, roadmap and F0 evidence.
 Owner decisions are recorded in the linked evidence. The full documentation
 gate and any real-data or implementation gate require separate verification.
 
-### EMP-GOV-004 — Decide how internal administration extends the ADR-023 admin suite and staff roles
-- **Meta:** module GOV · phase F0 · cut - · priority P1 · type DEC · size S · state TODO
-- **Objective:** Define enterprise support responsibilities before granting staff access.
-- **Rules and use cases:** EDR-020, CX-08, BR-TEN-008, BR-PRIV-021
-- **Depends on:** EMP-GOV-001
-- **Read first:** [decision register](../decisions.md), [privacy and security](../privacy-security.md)
-- **Scope:** in: staff roles and support authorization; out: default private-content access
-- **Areas:** existing: ADR-023 and admin/staff modules; proposed: bounded support sessions
-- **Steps:** Inventory existing staff routes and document the roles, approval, scope and audit per action.
-- **Deliverable:** A reviewed staff permissions decision.
-- **Acceptance:** Each allowed action has a role, scope and audit obligation.
-- **Negative cases:** An ordinary staff session or another support case can open private content.
-- **Validation:** V-DOC · migration: none · rollback: revert the planning record and preserve the decision history.
-- **Risks and assumptions:** An operator role has no inherent organization membership.
-- **Done when:** The staff permissions and support boundaries are recorded.
-
 ### EMP-GOV-006 — Spike: organization trip tracking on top of the existing location services, with upload, on target devices
 - **Meta:** module GOV · phase F0 · cut - · priority P1 · type DISC · size M · state TODO
 - **Objective:** Determine whether the existing Android location services can support a trip-bound tracking flow.

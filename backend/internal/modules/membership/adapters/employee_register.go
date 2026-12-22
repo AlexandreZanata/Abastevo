@@ -28,10 +28,10 @@ var _ app.EmployeeRegister = (*EmployeeStore)(nil)
 var _ app.EmployeeLookup = (*EmployeeStore)(nil)
 
 func EmployeeAuditDefinitions() []audit.Definition {
-	return []audit.Definition{
+	return append(driverProfileAuditDefinitions(), []audit.Definition{
 		{Action: "idn.employee.created", TargetType: "employee", Reasons: []string{"registered", "duplicate_reviewed"}, RequireReason: true},
 		{Action: "idn.employee.changed", TargetType: "employee", Reasons: []string{"profile_completed", "metadata", "duplicate_reviewed"}, RequireReason: true},
-	}
+	}...)
 }
 func (s *EmployeeStore) ready() bool {
 	return s != nil && s.Pool != nil && s.Authority != nil && s.Audit != nil
@@ -43,7 +43,7 @@ func employeeRegisterError(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	for _, known := range []error{d.ErrInvalid, d.ErrScope, d.ErrConflict, d.ErrRevision, d.ErrMerged, d.ErrTransition, app.ErrRegisterUnavailable, app.ErrEmployeeNotFound, app.ErrEmployeeUnauthenticated, app.ErrRegistrationDuplicate, app.ErrDuplicateReview, app.ErrEmployeeOperationReused, access.ErrNoMembership, access.ErrOrgSuspended, access.ErrOrgArchived, access.ErrUnavailable, access.ErrEntitlementRequired} {
+	for _, known := range []error{d.ErrInvalid, d.ErrScope, d.ErrConflict, d.ErrRevision, d.ErrMerged, d.ErrTransition, app.ErrRegisterUnavailable, app.ErrEmployeeNotFound, app.ErrEmployeeUnauthenticated, app.ErrRegistrationDuplicate, app.ErrDuplicateReview, app.ErrEmployeeOperationReused, app.ErrLicenceControlOff, access.ErrNoMembership, access.ErrOrgSuspended, access.ErrOrgArchived, access.ErrUnavailable, access.ErrEntitlementRequired} {
 		if errors.Is(err, known) {
 			return known
 		}

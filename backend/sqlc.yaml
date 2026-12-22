@@ -19,10 +19,46 @@ sql:
       - db/migrations/000165_org_audit_events.sql
       - db/migrations/000186_role_command_receipts.sql
       - db/migrations/000286_organization_closure.sql
+      - db/migrations/000346_organization_delegations.sql
     gen:
       go:
         package: orgaccess
         out: db/queries/orgaccess
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/orgdelegation
+    schema:
+      - db/migrations/000007_jobs.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000128_payment_billing_exits.sql
+      - db/migrations/000165_org_audit_events.sql
+      - db/migrations/000169_organization_roots.sql
+      - db/migrations/000170_membership_periods.sql
+      - db/migrations/000171_role_assignments.sql
+      - db/migrations/000172_organization_onboarding.sql
+      - db/migrations/000175_cost_centres.sql
+      - db/migrations/000176_employee_profiles.sql
+      - db/migrations/000177_organization_teams.sql
+      - db/migrations/000193_employee_merge.sql
+      - db/migrations/000196_organization_sync_intake.sql
+      - db/migrations/000197_organization_assets.sql
+      - db/migrations/000198_organization_meters.sql
+      - db/migrations/000199_organization_meter_reviews.sql
+      - db/migrations/000209_org_document_links.sql
+      - db/migrations/000215_organization_fuelings.sql
+      - db/migrations/000220_organization_trips.sql
+      - db/migrations/000230_organization_incident_reports.sql
+      - db/migrations/000242_organization_checklist_runs.sql
+      - db/migrations/000243_organization_trip_handovers.sql
+      - db/migrations/000244_organization_expenses.sql
+      - db/migrations/000259_organization_f6_management_intelligence.sql
+      - db/migrations/000346_organization_delegations.sql
+    gen:
+      go:
+        package: orgdelegation
+        out: db/queries/orgdelegation
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true
@@ -50,6 +86,7 @@ sql:
       - db/migrations/000193_employee_merge.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000200_invitation_erasure_corrections.sql
+      - db/migrations/000344_organization_driver_profiles.sql
     gen:
       go:
         package: membership
@@ -830,6 +867,7 @@ sql:
       - db/migrations/000170_membership_periods.sql
       - db/migrations/000172_organization_onboarding.sql
       - db/migrations/000203_finance_periods.sql
+      - db/migrations/000349_organization_approval_levels.sql
     gen:
       go:
         package: review
@@ -841,11 +879,13 @@ sql:
   - engine: postgresql
     queries: db/queries/fleet
     schema:
+      - db/migrations/000002_directory.sql
       - db/migrations/000004_identity.sql
       - db/migrations/000020_accounts.sql
       - db/migrations/000165_org_audit_events.sql
       - db/migrations/000169_organization_roots.sql
       - db/migrations/000170_membership_periods.sql
+      - db/migrations/000177_organization_teams.sql
       - db/migrations/000172_organization_onboarding.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
@@ -868,6 +908,8 @@ sql:
       - db/migrations/000251_organization_meter_segments.sql
       - db/migrations/000252_organization_meter_current_values.sql
       - db/migrations/000339_organization_asset_transfers.sql
+      - db/migrations/000341_organization_suppliers.sql
+      - db/migrations/000342_organization_asset_tenures.sql
     gen:
       go:
         package: fleet
@@ -919,6 +961,7 @@ sql:
       - db/migrations/000172_organization_onboarding.sql
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
+      - db/migrations/000177_organization_teams.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
@@ -935,9 +978,12 @@ sql:
       - db/migrations/000203_finance_periods.sql
       - db/migrations/000310_organization_expense_reviews.sql
       - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000312_organization_trip_costs.sql
       - db/migrations/000315_organization_fueling_author.sql
       - db/migrations/000333_organization_fueling_duplicate_decisions.sql
       - db/migrations/000334_organization_fueling_void.sql
+      - db/migrations/000341_organization_suppliers.sql
+      - db/migrations/000348_organization_fueling_places.sql
     gen:
       go:
         package: fueling
@@ -958,6 +1004,7 @@ sql:
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
       - db/migrations/000176_employee_profiles.sql
+      - db/migrations/000177_organization_teams.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
@@ -971,6 +1018,7 @@ sql:
       - db/migrations/000257_organization_expense_document_links.sql
       - db/migrations/000310_organization_expense_reviews.sql
       - db/migrations/000311_organization_budget_lines.sql
+      - db/migrations/000312_organization_trip_costs.sql
       - db/migrations/000315_organization_fueling_author.sql
       - db/migrations/000338_organization_reimbursements.sql
     gen:
@@ -1050,6 +1098,8 @@ sql:
       - db/migrations/000317_organization_fueling_capacity.sql
       - db/migrations/000333_organization_fueling_duplicate_decisions.sql
       - db/migrations/000337_organization_finding_detection.sql
+      - db/migrations/000346_organization_delegations.sql
+      - db/migrations/000347_organization_fueling_late_entry.sql
     gen:
       go:
         package: intelligence
@@ -1072,12 +1122,14 @@ sql:
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
       - db/migrations/000176_employee_profiles.sql
+      - db/migrations/000177_organization_teams.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
       - db/migrations/000198_organization_meters.sql
       - db/migrations/000199_organization_meter_reviews.sql
       - db/migrations/000201_organization_asset_lifecycle.sql
+      - db/migrations/000206_organization_asset_allocation_history.sql
       - db/migrations/000220_organization_trips.sql
       - db/migrations/000225_organization_trip_events.sql
       - db/migrations/000210_organization_asset_assignments.sql
@@ -1108,11 +1160,13 @@ sql:
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
       - db/migrations/000176_employee_profiles.sql
+      - db/migrations/000177_organization_teams.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
       - db/migrations/000198_organization_meters.sql
       - db/migrations/000199_organization_meter_reviews.sql
+      - db/migrations/000206_organization_asset_allocation_history.sql
       - db/migrations/000210_organization_asset_assignments.sql
       - db/migrations/000215_organization_fuelings.sql
       - db/migrations/000218_organization_late_intake.sql

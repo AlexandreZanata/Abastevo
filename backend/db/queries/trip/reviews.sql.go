@@ -275,16 +275,24 @@ FROM org_trip_review_entries s
 JOIN org_trips t ON(t.org_id,t.id)=(s.org_id,s.trip_id)
 JOIN LATERAL(SELECT e.state,e.revision FROM org_trip_review_entries e WHERE e.org_id=s.org_id AND e.trip_id=s.trip_id ORDER BY e.sequence DESC LIMIT 1) h ON true
 WHERE s.org_id=CAST($1::text AS uuid) AND s.kind='SUBMIT' AND h.state IN('SUBMITTED','IN_REVIEW')
- AND($2::text='' OR(s.recorded_at,s.trip_id)>(SELECT a.recorded_at,a.trip_id FROM org_trip_review_entries a
-  WHERE a.org_id=s.org_id AND a.kind='SUBMIT' AND a.trip_id=CAST(NULLIF($2::text,'') AS uuid)))
+ AND($2::boolean OR t.unit_id=ANY($3::text[]::uuid[]) OR t.cost_centre_id=ANY($4::text[]::uuid[])
+  OR t.asset_id=ANY($5::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=t.org_id AND l.team_id=ANY($6::text[]::uuid[]) AND l.employee_id IN(t.author_employee_id,t.driver_employee_id)
+   AND l.started_at<=t.received_at AND(l.ended_at IS NULL OR l.ended_at>t.received_at)))
+ AND($7::text='' OR(s.recorded_at,s.trip_id)>(SELECT a.recorded_at,a.trip_id FROM org_trip_review_entries a
+  WHERE a.org_id=s.org_id AND a.kind='SUBMIT' AND a.trip_id=CAST(NULLIF($7::text,'') AS uuid)))
 ORDER BY s.recorded_at,s.trip_id
-LIMIT $3::integer
+LIMIT $8::integer
 `
 
 type TripReviewQueueParams struct {
-	OrgID    string `json:"org_id"`
-	AfterID  string `json:"after_id"`
-	RowLimit int32  `json:"row_limit"`
+	OrgID            string   `json:"org_id"`
+	ReachAll         bool     `json:"reach_all"`
+	ReachUnits       []string `json:"reach_units"`
+	ReachCostCentres []string `json:"reach_cost_centres"`
+	ReachAssets      []string `json:"reach_assets"`
+	ReachTeams       []string `json:"reach_teams"`
+	AfterID          string   `json:"after_id"`
+	RowLimit         int32    `json:"row_limit"`
 }
 
 type TripReviewQueueRow struct {
@@ -297,9 +305,19 @@ type TripReviewQueueRow struct {
 	SubmittedAt      pgtype.Timestamptz `json:"submitted_at"`
 }
 
-// Trips whose latest entry is SUBMITTED or IN_REVIEW, in submission order.
+// Trips whose latest entry is SUBMITTED or IN_REVIEW, in submission order,
+// within the reviewer's reach over the stored trip (B-BR-EMP-700).
 func (q *Queries) TripReviewQueue(ctx context.Context, arg TripReviewQueueParams) ([]TripReviewQueueRow, error) {
-	rows, err := q.db.Query(ctx, tripReviewQueue, arg.OrgID, arg.AfterID, arg.RowLimit)
+	rows, err := q.db.Query(ctx, tripReviewQueue,
+		arg.OrgID,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachCostCentres,
+		arg.ReachAssets,
+		arg.ReachTeams,
+		arg.AfterID,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

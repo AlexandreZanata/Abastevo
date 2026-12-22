@@ -1,0 +1,101 @@
+import { type CompanyTransport } from './api.js';
+import { isDataMode, isUuid, record } from './model.js';
+import { CompanyPanel } from './privatepanel.js';
+import { check, day, instant, known } from './reviewqueue.js';
+
+// Fixed copy of what kept a figure from existing (BR-FUEL-028..036).
+export const REASON = {
+  PENDING_REVIEW: 'há abastecimento aguardando revisão',
+  DECLARED_GAP: 'um abastecimento recusado entrou no tanque',
+  READING_MISSING: 'há abastecimento sem leitura do medidor',
+  READING_SUSPECT: 'há leitura do medidor em dúvida',
+  READING_ORDER: 'as leituras do medidor não avançam',
+  METER_CHANGED: 'o medidor foi trocado',
+  MIXED_PRODUCTS: 'houve mais de um combustível no mesmo tanque',
+  PRODUCT_NOT_ACCEPTED: 'há combustível que o tanque cadastrado não aceita',
+  SHARED_USAGE: 'o cadastro tem mais de um tanque ou fonte de energia',
+  CNG_METHOD_UNSUPPORTED: 'o cálculo ainda não atende GNV',
+  METHOD_UNSUPPORTED: 'o cálculo ainda não atende esta unidade',
+  NO_FULL_TANK: 'nenhum abastecimento completou o tanque',
+};
+type Reason = keyof typeof REASON;
+type Basis = 'DISTANCE' | 'HOURS';
+const LIMIT = 50, SPANS = 100, ID = 'kpi.dashboard.read', VERSION = 'fuel-consumption-v1';
+const amount = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const named = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+const basis = (v: unknown): v is Basis => v === 'DISTANCE' || v === 'HOURS';
+
+// A figure is complete or absent. A partial one is refused, never shown.
+function figures(v: Record<string, unknown>, measured: boolean) {
+  check(basis(v.basis) && named(v.product) && amount(v.usage) && amount(v.quantity_milli) && amount(v.cost_centavos) &&
+    (measured ? v.usage > 0 && v.quantity_milli > 0 : v.usage === 0 && v.quantity_milli === 0 && v.cost_centavos === 0));
+  return { basis: v.basis, product: v.product, usage: v.usage, quantity: v.quantity_milli, cost: v.cost_centavos };
+}
+function parseVehicle(raw: unknown) {
+  const v = record(raw), waiting = record(v.waiting);
+  check(isUuid(v.asset_id) && named(v.name) && typeof v.identifier === 'string' && Array.isArray(v.totals) && amount(waiting.fuelings) &&
+    (waiting.since === undefined || instant(waiting.since)) && (waiting.reason === undefined || known(REASON, waiting.reason)) &&
+    (waiting.since !== undefined || waiting.reason !== undefined || waiting.fuelings === 0));
+  const totals = v.totals.map(value => {
+    const t = record(value);
+    check(amount(t.spans) && amount(t.insufficient) && t.spans + t.insufficient > 0);
+    return { ...figures(t, t.spans > 0), spans: t.spans, insufficient: t.insufficient };
+  });
+  return { id: v.asset_id, name: v.name, identifier: v.identifier, totals,
+    waiting: { since: waiting.since ?? '', fuelings: waiting.fuelings, reason: waiting.reason ?? '' as const } };
+}
+function parseSpan(raw: unknown) {
+  const v = record(raw);
+  check(instant(v.opened_at) && instant(v.closed_at) && isUuid(v.closed_by_fueling_id) && amount(v.opening_reading) && amount(v.closing_reading) &&
+    amount(v.fuelings) && v.fuelings > 0 && (v.reason === undefined || known(REASON, v.reason)));
+  const reason: Reason | '' = v.reason ?? '';
+  const figure = figures(v, !reason);
+  check(reason || v.closing_reading - v.opening_reading === figure.usage);
+  return { ...figure, opened: v.opened_at, closed: v.closed_at, from: v.opening_reading, to: v.closing_reading, fuelings: v.fuelings, reason };
+}
+export type Vehicle = ReturnType<typeof parseVehicle>;
+export type Span = ReturnType<typeof parseSpan>;
+
+interface Period { start: string; end: string }
+interface State { vehicles: Vehicle[]; cursor: string; period: Period; opened: string; spans: Span[] }
+const initial = (): State => ({ vehicles: [], cursor: '', period: { start: '', end: '' }, opened: '', spans: [] });
+
+export class Consumption extends CompanyPanel<State> {
+  constructor(api: CompanyTransport, render: (state: Consumption['state']) => void, lost: (message: string) => void) {
+    super(api, render, lost, [ID], initial);
+  }
+  async #read(base: string, period: Period, signal: AbortSignal, more: Record<string, string>) {
+    const raw = await this.api.privatePost(base + 'intelligence/consumption/read',
+      { ...(period.start && { period_start: period.start }), ...(period.end && { period_end: period.end }), ...more }, signal);
+    const v = record(raw.consumption);
+    check(isDataMode(raw.data_mode) && v.method_version === VERSION && Array.isArray(v.vehicles) && v.vehicles.length <= LIMIT &&
+      Array.isArray(v.spans) && v.spans.length <= SPANS && (v.next_cursor === null || isUuid(v.next_cursor) && v.vehicles.length > 0));
+    return { vehicles: v.vehicles.map(parseVehicle), spans: v.spans.map(parseSpan), cursor: v.next_cursor ?? '' };
+  }
+  async list(period: Period = this.state.period, append = false) {
+    const { cursor, vehicles } = this.state;
+    if (this.locked || append && !cursor) return;
+    if ([period.start, period.end].some(v => v && !day(v)) || period.start && period.end && period.start > period.end) {
+      this.message('Confira as datas do período.'); return;
+    }
+    await this.run(async (base, signal) => {
+      const page = await this.#read(base, period, signal, append ? { cursor } : {});
+      check(!page.spans.length);
+      const all = [...(append ? vehicles : []), ...page.vehicles];
+      check(new Set(all.map(v => v.id)).size === all.length);
+      return { vehicles: all, cursor: page.cursor, period, opened: '', spans: [],
+        message: all.length ? 'Consumo consultado.' : 'Nenhum veículo tem abastecimento registrado.' };
+    });
+  }
+  async open(id: string) {
+    const { vehicles, cursor, period } = this.state;
+    if (this.locked || !vehicles.some(v => v.id === id)) return;
+    await this.run(async (base, signal) => {
+      const page = await this.#read(base, period, signal, { asset_id: id });
+      const [found] = page.vehicles;
+      check(page.vehicles.length === 1 && found?.id === id && !page.cursor);
+      return { vehicles: vehicles.map(v => v.id === id ? found : v), cursor, opened: id, spans: page.spans,
+        message: page.spans.length ? 'Intervalos consultados.' : 'Nenhum intervalo entre tanques cheios neste período.' };
+    });
+  }
+}

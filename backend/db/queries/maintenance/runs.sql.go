@@ -526,28 +526,37 @@ func (q *Queries) InsertChecklistRunRelease(ctx context.Context, arg InsertCheck
 const listChecklistRunQueue = `-- name: ListChecklistRunQueue :many
 SELECT r.id::text AS id FROM(
  SELECT id,occurred_at,CASE WHEN outcome='BLOCKING' THEN 0 WHEN outcome_differs THEN 1 ELSE 2 END AS queue_group
- FROM org_checklist_runs WHERE org_id=CAST($1::text AS uuid)) r
-WHERE $2::text='' OR r.queue_group>$3::int
- OR(r.queue_group=$3::int AND(r.occurred_at<$4::timestamptz
-  OR(r.occurred_at=$4::timestamptz AND r.id>CAST(NULLIF($2::text,'') AS uuid))))
-ORDER BY r.queue_group,r.occurred_at DESC,r.id LIMIT $5::int
+ FROM org_checklist_runs WHERE org_id=CAST($1::text AS uuid)
+  AND($2::boolean OR unit_id=ANY($3::text[]::uuid[]) OR cost_centre_id=ANY($4::text[]::uuid[]) OR asset_id=ANY($5::text[]::uuid[]))) r
+WHERE $6::text='' OR r.queue_group>$7::int
+ OR(r.queue_group=$7::int AND(r.occurred_at<$8::timestamptz
+  OR(r.occurred_at=$8::timestamptz AND r.id>CAST(NULLIF($6::text,'') AS uuid))))
+ORDER BY r.queue_group,r.occurred_at DESC,r.id LIMIT $9::int
 `
 
 type ListChecklistRunQueueParams struct {
-	OrgID      string             `json:"org_id"`
-	AfterID    string             `json:"after_id"`
-	AfterGroup int32              `json:"after_group"`
-	AfterAt    pgtype.Timestamptz `json:"after_at"`
-	RowLimit   int32              `json:"row_limit"`
+	OrgID            string             `json:"org_id"`
+	ReachAll         bool               `json:"reach_all"`
+	ReachUnits       []string           `json:"reach_units"`
+	ReachCostCentres []string           `json:"reach_cost_centres"`
+	ReachAssets      []string           `json:"reach_assets"`
+	AfterID          string             `json:"after_id"`
+	AfterGroup       int32              `json:"after_group"`
+	AfterAt          pgtype.Timestamptz `json:"after_at"`
+	RowLimit         int32              `json:"row_limit"`
 }
 
 // EMP-CHECK-004 (EDR-328): the organization's runs in queue order after the
 // given key: the current outcome BLOCKING, then a disagreement held for
 // review, then every other run; the newest declared completion first; then
-// the identifier.
+// the identifier. Only the runs within the member's reach (B-BR-EMP-700).
 func (q *Queries) ListChecklistRunQueue(ctx context.Context, arg ListChecklistRunQueueParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, listChecklistRunQueue,
 		arg.OrgID,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachCostCentres,
+		arg.ReachAssets,
 		arg.AfterID,
 		arg.AfterGroup,
 		arg.AfterAt,

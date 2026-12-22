@@ -235,11 +235,11 @@ func TestFindingSettingsAreReadAndSavedOverTheirRevision(t *testing.T) {
 		return x.post(t, "/intelligence/settings/read", map[string]any{}, 200, "")["settings"].(map[string]any)
 	}
 	first := read()
-	if first["revision"] != float64(0) || first["duplicate_window_minutes"] != float64(30) || first["outlier_threshold_percent"] != float64(20) || first["reference_source"] != "OFFICIAL" || len(first["enabled_types"].([]any)) != 6 {
+	if first["revision"] != float64(0) || first["duplicate_window_minutes"] != float64(30) || first["outlier_threshold_percent"] != float64(20) || first["reference_source"] != "OFFICIAL" || first["late_entry_days"] != float64(7) || len(first["enabled_types"].([]any)) != 6 {
 		t.Fatal("the limits in use before any change", first)
 	}
 	limits := first["limits"].(map[string]any)
-	if window := limits["duplicate_window_minutes"].(map[string]any); window["min"] != float64(5) || window["max"] != float64(1440) || len(limits) != 8 {
+	if window := limits["duplicate_window_minutes"].(map[string]any); window["min"] != float64(5) || window["max"] != float64(1440) || len(limits) != 9 {
 		t.Fatal("accepted ranges", limits)
 	}
 	save := func(revision any, window int, types []string) map[string]any {
@@ -257,12 +257,22 @@ func TestFindingSettingsAreReadAndSavedOverTheirRevision(t *testing.T) {
 	if got := read(); got["revision"] != float64(1) || got["duplicate_window_minutes"] != float64(60) || len(got["enabled_types"].([]any)) != 2 {
 		t.Fatal("saved limits", got)
 	}
+	// Clients from before late_entry_days do not send it: the stored value stays.
+	late := save(1, 60, []string{"FT-001"})
+	late["late_entry_days"] = 91
+	x.post(t, "/intelligence/settings/save", late, 422, "VALIDATION_FAILED")
+	late["late_entry_days"], late["operation_id"] = 0, onboardingID(t)
+	x.post(t, "/intelligence/settings/save", late, 200, "")
+	x.post(t, "/intelligence/settings/save", save(2, 60, []string{"FT-001"}), 200, "")
+	if got := read(); got["revision"] != float64(3) || got["late_entry_days"] != float64(0) {
+		t.Fatal("the late limit was not kept", got)
+	}
 	x.post(t, "/intelligence/settings/save", save(2, 90, []string{"FT-001"}), 409, "CONFLICT")
-	x.post(t, "/intelligence/settings/save", save(1, 90, []string{"FT-001"}), 200, "")
-	x.post(t, "/intelligence/settings/save", save(1, 45, []string{"FT-001"}), 409, "CONFLICT")
+	x.post(t, "/intelligence/settings/save", save(3, 90, []string{"FT-001"}), 200, "")
+	x.post(t, "/intelligence/settings/save", save(3, 45, []string{"FT-001"}), 409, "CONFLICT")
 	// A client that names no revision keeps working as before.
 	x.post(t, "/intelligence/settings/save", save(nil, 45, []string{"FT-001"}), 200, "")
-	if got := read(); got["revision"] != float64(3) || got["duplicate_window_minutes"] != float64(45) {
+	if got := read(); got["revision"] != float64(5) || got["duplicate_window_minutes"] != float64(45) {
 		t.Fatal("limits after the refused changes", got)
 	}
 }
@@ -319,6 +329,53 @@ func TestFindingDetectionBoundaries(t *testing.T) {
 	for _, payload := range []string{`{"version":2}`, `{}`, `{"version":1,"org_id":"x"}`} {
 		if err := x.job.Handle(t.Context(), jobs.Job{Kind: intelpg.FindingDetectionKind, Payload: json.RawMessage(payload)}); err == nil {
 			t.Fatal("foreign payload accepted", payload)
+		}
+	}
+}
+
+// B-BR-EMP-729: the notice reaches who received the right for the whole
+// company, once, only while the delegation has effect.
+func TestFindingNoticeReachesTheSubstitute(t *testing.T) {
+	x := detectionFixture(t)
+	fx, org := x.deviceFixtureState, x.scope.OrgID().String()
+	manager := matrixNewPerson(t, fx, x.router)
+	matrixAssign(t, fx, manager, "FLEET_MANAGER", "ORG", "ACTIVE")
+	whole, both, part, ended := matrixNewPerson(t, fx, x.router), matrixNewPerson(t, fx, x.router), matrixNewPerson(t, fx, x.router), matrixNewPerson(t, fx, x.router)
+	give := func(from, to matrixPerson, source, scope, target string) string {
+		t.Helper()
+		var assignment string
+		if err := x.f.Admin.QueryRow(t.Context(), `SELECT id::text FROM org_role_assignments WHERE org_id=$1 AND membership_id=$2 AND role=$3`, org, from.member, source).Scan(&assignment); err != nil {
+			t.Fatal(err)
+		}
+		return matrixCall(t, fx, x.router, from, x.base+"/delegations/create", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "assignment_id": assignment, "membership_id": to.member, "role": "FLEET_MANAGER",
+			"scope": scope, "target_id": target, "valid_to": time.Now().UTC().Add(time.Hour).Format(time.RFC3339), "reason": "Synthetic holiday"}, 201, "", "", nil)["id"].(string)
+	}
+	give(manager, whole, "FLEET_MANAGER", "ORG", org)
+	give(manager, both, "FLEET_MANAGER", "ORG", org)
+	give(x.owner, both, "OWNER", "ORG", org)
+	give(manager, part, "FLEET_MANAGER", "ASSET", x.vehicle.AssetID)
+	revoked := give(manager, ended, "FLEET_MANAGER", "ORG", org)
+	matrixCall(t, fx, x.router, manager, x.base+"/delegations/"+revoked+"/revoke", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1}, 200, "", "", nil)
+	x.record(t, "150000", "184190000")
+	x.record(t, "150000", "184190000")
+	x.detect(t)
+	for name, c := range map[string]struct {
+		who  matrixPerson
+		want int
+	}{"the giver": {manager, 1}, "another holder": {x.owner, 1}, "the substitute": {whole, 1}, "a substitute of two": {both, 1}, "a substitute for one vehicle": {part, 0}, "a former substitute": {ended, 0}} {
+		var got int
+		if err := x.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM org_notification_notices n JOIN org_notification_requests r ON (r.org_id,r.id)=(n.org_id,n.request_id) WHERE n.org_id=$1 AND r.kind='find.finding.raised' AND n.membership_id=$2`, org, c.who.member).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != c.want {
+			t.Errorf("%s: %d notices, want %d", name, got, c.want)
+		}
+	}
+	// The audit names a person who holds the right, never a substitute.
+	actor := x.text(t, `SELECT string_agg(DISTINCT actor_id::text,',') FROM org_audit_events WHERE org_id=$1 AND action='find.run.scheduled'`)
+	for _, person := range []matrixPerson{whole, both, part, ended} {
+		if actor == "" || strings.Contains(actor, person.account) {
+			t.Error("the run is attributed to a substitute", actor)
 		}
 	}
 }

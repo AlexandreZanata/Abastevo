@@ -70,19 +70,26 @@ Company endpoints are POST under `/v1/orgs/{org_id}/expenses`, with a
 company session, Origin and CSRF proof. The server checks the current
 organization, membership and scope on every request, including retries.
 
-- `/review/list` uses organization-wide `exp.expense.review` and returns
-  submitted and open records. `/{expense_id}/review/read` checks the
+- `/review/list` uses `exp.expense.review` and returns the submitted and
+  open records within the reviewer's reach (B-BR-EMP-700). `/{expense_id}/review/read` checks the
   stored asset, unit, cost centre and team as applicable. Detail includes
   the decision history, exact submitted amounts and document link metadata.
-  Content requires separate authorization and audited access.
+  Content requires separate authorization and audited access. The list also
+  accepts `state`, one latest state with decided records included, and
+  `trip_id`, only the costs of that trip (B-BR-EMP-707..708).
 - `/{expense_id}/review/decide` requires fresh proof and an independent
   reviewer. Open the submission before approving, returning or rejecting
   it. Return and rejection require a reason. Only approval recognizes the
-  current company amount in this review. No payment is initiated.
+  current company amount in this review. No payment is initiated. Where the
+  company share needs more people, an approval that is not the last one
+  answers `IN_REVIEW` with `approval_step` (B-BR-EMP-747).
+- `/approvals/policy/read` and `/approvals/policy/save` require
+  `org.settings.manage` and hold the amounts from which a fueling or an
+  expense needs a second and a third person (B-BR-EMP-746).
 - `/mine/list` and `/{expense_id}/mine/read` require `exp.expense.read`
   and show only the current member's direct expenses. The default list
   shows returned items. Both lists accept `history: true` for all states
-  and a cursor bound to the account, membership, organization, filter,
+  and a cursor bound to the account, membership, organization, filters,
   route and page size.
 - `/{expense_id}/mine/resubmit` requires `exp.expense.record` and the
   original author. Only a returned expense can be resubmitted. The author
@@ -130,6 +137,7 @@ Money is integer centavos. A fueling costing 97 350 creates one expense of 97 35
 | ID | Surface | Objective | Actor | Data and actions | Validation |
 |---|---|---|---|---|---|
 | SCR-EXP-01 | APP | Record a scoped expense | Permitted member | Amount, category, private attachment and send state | Durable offline save, exact input, five shared states |
+| SCR-APPR-02 | PANEL | See what waits for the member's decision | Member with any review permission | Count of each queue, link to its section (B-BR-EMP-709) | Only permitted queues, no invented total, a failed queue never shown as empty |
 | SCR-APPR-01 | PANEL | Review the current submission | Scoped reviewer | Revision, reasons, levels and decision | No self-approval, stale conflict, accessible keyboard actions |
 | SCR-FIN-01 | PANEL | Distinguish cost and settlement | Finance member | Payables, payments and exact remaining amount | No provider-success claim, current scope and explicit errors |
 | SCR-BUDG-01 | PANEL | Manage budget basis | Budget manager | Limit, held, consumed and remaining | Calculated balance cannot be edited, scope and period visible |

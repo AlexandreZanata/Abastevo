@@ -51,8 +51,8 @@ func (ReviewRecords) Check(_ context.Context, scope kernel.OrgScope, subject acc
 	return nil
 }
 
-// queueRoot resolves the organization itself for the review queue: an
-// organization-level read that only ORG grants cover.
+// queueRoot resolves the organization itself for a list that only ORG grants
+// cover (the pending handovers).
 type queueRoot struct{}
 
 func (queueRoot) Resolve(_ context.Context, scope kernel.OrgScope, _ access.Subject) (permissions.ResourceFacts, error) {
@@ -72,7 +72,7 @@ func (tripResource) Resolve(ctx context.Context, scope kernel.OrgScope, _ access
 	}
 	id, err := tripPathID(ctx)
 	if err != nil {
-		return permissions.ResourceFacts{}, err
+		return permissions.ResourceFacts{}, access.ErrNotFound
 	}
 	return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: id}, nil
 }
@@ -421,7 +421,7 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 	if err != nil {
 		return err
 	}
-	if err := guarded.Register(owned, ReviewListPath, gateway, reviewRule(app.ReviewReadAction), authorization, app.ReviewPolicy(app.ReviewReadAction), queueRoot{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input reviewListRequest) (any, error) {
+	if err := guarded.Register(owned, ReviewListPath, gateway, reviewRule(app.ReviewReadAction), authorization, app.ReviewPolicy(app.ReviewReadAction), access.CollectionResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input reviewListRequest) (any, error) {
 		actor, err := currentActor(ctx)
 		if err != nil {
 			return nil, err

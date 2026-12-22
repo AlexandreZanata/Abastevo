@@ -325,7 +325,8 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 10), name)
         start.tap()
         _ = app.navigationBars.firstMatch.waitForNonExistence(timeout: 3)
-        dismissSystemAlert()
+        // An alert that was already on the screen took the tap.
+        if dismissSystemAlert() { start.tap() }
         for key in path {
             // A path step is a copy key, or the name of something invented. "*" finds it inside a longer label,
             // as in a forum card, which starts with the author.
@@ -513,10 +514,12 @@ final class FirstLaunchUITests: XCTestCase {
 
     /// A permission prompt belongs to the system; the app must keep working when it is declined.
     @MainActor
-    private func dismissSystemAlert() {
+    @discardableResult
+    private func dismissSystemAlert() -> Bool {
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        guard alert.waitForExistence(timeout: 2) else { return }
+        guard alert.waitForExistence(timeout: 2) else { return false }
         alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
+        return true
     }
 
     @MainActor

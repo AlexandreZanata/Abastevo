@@ -92,8 +92,8 @@ export class FleetApi {
     });
     return {items, nextCursor:raw.next_cursor};
   }
-  async assets(org:string, state:string, cursor:string, signal?:AbortSignal, kind?:Asset['kind']) {
-    const page = await this.#page(org,'fleet/assets/list',cursor,state,parseAsset,signal,kind && {kind});
+  async assets(org:string, state:string, cursor:string, signal?:AbortSignal, kind?:Asset['kind'], search = '') {
+    const page = await this.#page(org,'fleet/assets/list',cursor,state,parseAsset,signal,{...(kind && {kind}), ...(search && {search})});
     requireValid(!kind || page.items.every(v => v.kind === kind));
     return page;
   }
@@ -103,10 +103,10 @@ export class FleetApi {
     return result;
   }
   units(org:string, cursor:string, signal?:AbortSignal) {
-    return this.#page(org,'units/list',cursor,'ACTIVE', v => {
+    return this.#page(org,'settings/places/list',cursor,'', v => {
       requireValid(isUuid(v.id) && label(v.name) && typeof v.code === 'string');
       return {id:v.id, name:String(v.name), code:v.code};
-    },signal);
+    },signal,{kind:'UNIT'});
   }
   meters(org:string, asset:string, cursor:string, signal?:AbortSignal) {
     return this.#page(org,'fleet/assets/'+identifier(asset)+'/meters/list',cursor,'', v => {

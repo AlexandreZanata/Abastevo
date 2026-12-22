@@ -39,14 +39,14 @@ func (g *TripHandoverAuthority) CheckTripHandoverTx(ctx context.Context, tx pgx.
 	policy := tripapp.HandoverPolicy(action)
 	switch action {
 	case tripapp.HandoverWriteAction:
-		return g.Review.check(ctx, tx, scope, actor, member, target, policy, true, TripStructure)
+		return g.Review.check(ctx, tx, scope, actor, member, target, policy, true, TripStructure, nil)
 	case tripapp.HandoverReadAction:
 		if target != scope.OrgID().String() {
 			return tripapp.Reviewer{}, tripapp.ErrUnavailable
 		}
-		return g.Review.check(ctx, tx, scope, actor, member, target, policy, false, TripStructure)
+		return g.Review.check(ctx, tx, scope, actor, member, target, policy, false, TripStructure, nil)
 	case tripapp.HandoverReceiversAction:
-		return g.Review.check(ctx, tx, scope, actor, member, target, policy, false, TripStructure)
+		return g.Review.check(ctx, tx, scope, actor, member, target, policy, false, TripStructure, nil)
 	case tripapp.OwnTripsAction:
 		if target != member {
 			return tripapp.Reviewer{}, tripapp.ErrUnavailable

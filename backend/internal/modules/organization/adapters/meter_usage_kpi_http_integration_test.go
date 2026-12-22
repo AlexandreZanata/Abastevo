@@ -15,6 +15,8 @@ import (
 )
 
 type usagePanel struct {
+	consumption    func(map[string]any) map[string]any
+	refused        func(map[string]any, int, string)
 	read           func(map[string]any) map[string]map[string]any
 	approve        func(string)
 	approveExpense func(string)
@@ -38,6 +40,14 @@ func meterUsagePanel(t *testing.T, fx deviceFixtureState) usagePanel {
 		}
 	}
 	return usagePanel{
+		consumption: func(query map[string]any) map[string]any {
+			t.Helper()
+			return matrixCall(t, fx, router, owner, base+"/intelligence/consumption/read", query, 200, "", "", nil)["consumption"].(map[string]any)
+		},
+		refused: func(query map[string]any, status int, code string) {
+			t.Helper()
+			matrixCall(t, fx, router, owner, base+"/intelligence/consumption/read", query, status, code, "", nil)
+		},
 		read: func(query map[string]any) map[string]map[string]any {
 			t.Helper()
 			data := matrixCall(t, fx, router, owner, base+"/intelligence/kpis/overview", query, 200, "", "", nil)["overview"].(map[string]any)
@@ -196,5 +206,84 @@ func TestMatchedOperatingCostKeepsOnlyApprovedInsideObservedWindow(t *testing.T)
 	}
 	if k := values["IND-010"]; k["insufficiency_reason"] != "NO_HOUR_BASIS" || k["display_value"] != nil {
 		t.Fatal("distance was charged to hours", k)
+	}
+}
+
+// BR-FUEL-025..034: figures exist only between two approved full tanks, and a
+// later correction of the evidence is visible in the next read.
+func TestConsumptionShowsEachVehicleAndWhatIsMissing(t *testing.T) {
+	t.Setenv("ANPFUEL_TEST_RUNTIME_GRANTS", "script")
+	x := expenseFixture(t)
+	panel := meterUsagePanel(t, x.deviceFixtureState)
+	vehicle := map[string]any{"asset_id": x.vehicle.AssetID}
+	fill := func(reading, quantity, paid, level string) string {
+		t.Helper()
+		op := x.op(t, x.syncFixtureState, x.declaredNow(t), func(_, p map[string]any) {
+			p["reading"].(map[string]any)["value"], p["quantity"], p["paid_total"], p["fill"] = reading, quantity, paid, level
+		})
+		ack, err := x.process(t, x.syncFixtureState, op)
+		x.accepted(t, op, ack, err, 0, 1)
+		return op.Snapshot().Entity.ID
+	}
+	first := func(view map[string]any) (map[string]any, []any, map[string]any) {
+		t.Helper()
+		list := view["vehicles"].([]any)
+		if view["method_version"] != "fuel-consumption-v1" || view["next_cursor"] != nil || len(list) != 1 || list[0].(map[string]any)["asset_id"] != x.vehicle.AssetID {
+			t.Fatal("vehicles", view)
+		}
+		v := list[0].(map[string]any)
+		return v["waiting"].(map[string]any), view["spans"].([]any), v
+	}
+	if list := panel.consumption(map[string]any{})["vehicles"].([]any); len(list) != 0 {
+		t.Fatal("a vehicle without fuelings is listed", list)
+	}
+	opening := fill("184190000", "80000", "51920", "FULL")
+	if waiting, _, _ := first(panel.consumption(map[string]any{})); waiting["reason"] != "PENDING_REVIEW" || waiting["since"] != nil || waiting["fuelings"] != 1.0 {
+		t.Fatal("pending opening", waiting)
+	}
+	panel.approve(opening)
+	middle := fill("184490000", "20000", "12980", "PARTIAL")
+	closing := fill("184790000", "40000", "25960", "FULL")
+	panel.approve(closing)
+	waiting, spans, v := first(panel.consumption(vehicle))
+	if len(spans) != 1 || waiting["since"] == nil || waiting["fuelings"] != 0.0 {
+		t.Fatal("closed with a pending fueling", waiting, spans)
+	}
+	span, total := spans[0].(map[string]any), v["totals"].([]any)[0].(map[string]any)
+	if span["reason"] != "PENDING_REVIEW" || span["usage"] != 0.0 || span["quantity_milli"] != 0.0 || total["spans"] != 0.0 || total["insufficient"] != 1.0 || total["usage"] != 0.0 {
+		t.Fatal("a figure with unreviewed fuel", span, total)
+	}
+	panel.approve(middle)
+	_, spans, v = first(panel.consumption(vehicle))
+	span, total = spans[0].(map[string]any), v["totals"].([]any)[0].(map[string]any)
+	for _, row := range []map[string]any{span, total} {
+		if row["reason"] != nil || row["basis"] != "DISTANCE" || row["usage"] != 600000.0 || row["quantity_milli"] != 60000.0 || row["cost_centavos"] != 38940.0 {
+			t.Fatal("exact figure", row)
+		}
+	}
+	if span["fuelings"] != 2.0 || span["closed_by_fueling_id"] != closing || span["opening_reading"] != 184190000.0 || span["closing_reading"] != 184790000.0 || total["spans"] != 1.0 {
+		t.Fatal("basis of the figure", span, total)
+	}
+	if _, listed, _ := first(panel.consumption(map[string]any{})); len(listed) != 0 {
+		t.Fatal("the list carries spans", listed)
+	}
+	old := map[string]any{"asset_id": x.vehicle.AssetID, "period_start": "2001-01-01", "period_end": "2001-12-31"}
+	if _, spans, v := first(panel.consumption(old)); len(spans) != 0 || len(v["totals"].([]any)) != 0 {
+		t.Fatal("outside the period", spans, v)
+	}
+	if k := panel.read(map[string]any{"dimension": "ASSET", "dimension_id": x.vehicle.AssetID})["IND-003"]; k["display_value"] != "10.00" {
+		t.Fatal("the indicator and the vehicle disagree", k)
+	}
+	for _, c := range []struct {
+		body   map[string]any
+		status int
+		code   string
+	}{
+		{map[string]any{"asset_id": onboardingID(t)}, 404, "NOT_FOUND"},
+		{map[string]any{"asset_id": "x"}, 422, "VALIDATION_FAILED"},
+		{map[string]any{"cursor": "x"}, 422, "VALIDATION_FAILED"},
+		{map[string]any{"period_start": "2026-13-01"}, 422, "VALIDATION_FAILED"},
+	} {
+		panel.refused(c.body, c.status, c.code)
 	}
 }

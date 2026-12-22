@@ -78,9 +78,10 @@ class LedgerRecordsHttpClientTest {
 
     @Test fun `cancellation interrupts a throttled body without waiting for call timeout`() = runBlocking {
         MockWebServer().use { server ->
+            // The pause stays well below the 5 s that the server waits for its writer when it closes.
             server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
                 override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) =
-                    MockResponse().setBody(page()).throttleBody(1, 5, TimeUnit.SECONDS)
+                    MockResponse().setBody(page()).throttleBody(1, 1, TimeUnit.SECONDS)
             }
             val started = java.util.concurrent.CountDownLatch(1)
             val http = OkHttpClient.Builder().eventListener(object : okhttp3.EventListener() {

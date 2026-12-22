@@ -71,10 +71,11 @@ ORDER BY r.occurred_at,r.id;
 -- EMP-CHECK-004 (EDR-328): the organization's runs in queue order after the
 -- given key: the current outcome BLOCKING, then a disagreement held for
 -- review, then every other run; the newest declared completion first; then
--- the identifier.
+-- the identifier. Only the runs within the member's reach (B-BR-EMP-700).
 SELECT r.id::text AS id FROM(
  SELECT id,occurred_at,CASE WHEN outcome='BLOCKING' THEN 0 WHEN outcome_differs THEN 1 ELSE 2 END AS queue_group
- FROM org_checklist_runs WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid)) r
+ FROM org_checklist_runs WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid)
+  AND(sqlc.arg(reach_all)::boolean OR unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[]) OR asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]))) r
 WHERE sqlc.arg(after_id)::text='' OR r.queue_group>sqlc.arg(after_group)::int
  OR(r.queue_group=sqlc.arg(after_group)::int AND(r.occurred_at<sqlc.arg(after_at)::timestamptz
   OR(r.occurred_at=sqlc.arg(after_at)::timestamptz AND r.id>CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid))))

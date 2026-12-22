@@ -14,6 +14,7 @@ import (
 	intel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -381,6 +382,16 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 			if in.Revision != nil && rev != *in.Revision {
 				return app.ErrConflict
 			}
+			if in.Action != "RELEASE" {
+				// B-BR-EMP-725: nor a finding of the person behind a delegation.
+				free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, in.FindingID)
+				if err != nil {
+					return err
+				}
+				if !free {
+					return app.ErrFindingSelfResolve
+				}
+			}
 			switch in.Action {
 			case "TAKE":
 				if curState != "OPEN" && curState != "IN_REVIEW" {
@@ -443,7 +454,7 @@ func (s *Store) ReadFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 			stored = row
 			cfg = intel.FindingSettings{DuplicateWindowMinutes: int(row.DuplicateWindowMinutes), MaxSpeedKmh: int(row.MaxSpeedKmh), TankTolerancePercent: int(row.TankTolerancePercent),
 				OutlierThresholdPercent: int(row.OutlierThresholdPercent), DocQtyTolerancePercent: int(row.DocQuantityTolerancePercent), DocDateToleranceDays: int(row.DocDateToleranceDays),
-				PriceThresholdPercent: int(row.PriceThresholdPercent), PriceMinDiffCents: row.PriceMinDiffCents}
+				PriceThresholdPercent: int(row.PriceThresholdPercent), PriceMinDiffCents: row.PriceMinDiffCents, LateEntryDays: int(row.LateEntryDays)}
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
@@ -470,6 +481,9 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 		DocDateToleranceDays:    in.DocDateToleranceDays,
 		PriceThresholdPercent:   in.PriceThresholdPercent,
 		PriceMinDiffCents:       in.PriceMinDiffCents,
+	}
+	if in.LateEntryDays != nil {
+		cfg.LateEntryDays = *in.LateEntryDays
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, false, app.ErrInvalid
@@ -505,19 +519,20 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 		}
 		var rev int64
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO org_finding_settings(org_id,duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,enabled_types_json)
-			VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)
+			INSERT INTO org_finding_settings(org_id,duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,enabled_types_json,late_entry_days)
+			VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,COALESCE($13::int,7))
 			ON CONFLICT(org_id) DO UPDATE SET
 			 duplicate_window_minutes=EXCLUDED.duplicate_window_minutes, max_speed_kmh=EXCLUDED.max_speed_kmh,
 			 tank_tolerance_percent=EXCLUDED.tank_tolerance_percent, outlier_threshold_percent=EXCLUDED.outlier_threshold_percent,
 			 doc_quantity_tolerance_percent=EXCLUDED.doc_quantity_tolerance_percent, doc_date_tolerance_days=EXCLUDED.doc_date_tolerance_days,
 			 price_threshold_percent=EXCLUDED.price_threshold_percent, price_min_diff_cents=EXCLUDED.price_min_diff_cents,
 			 reference_source=EXCLUDED.reference_source, enabled_types_json=EXCLUDED.enabled_types_json,
+			 late_entry_days=COALESCE($13::int,org_finding_settings.late_entry_days),
 			 revision=org_finding_settings.revision+1, updated_at=clock_timestamp()
 			WHERE $12::bigint IS NULL OR org_finding_settings.revision=$12
 			RETURNING revision`,
 			org, cfg.DuplicateWindowMinutes, cfg.MaxSpeedKmh, cfg.TankTolerancePercent, cfg.OutlierThresholdPercent,
-			cfg.DocQtyTolerancePercent, cfg.DocDateToleranceDays, cfg.PriceThresholdPercent, cfg.PriceMinDiffCents, refSrc, typesJSON, in.Revision).Scan(&rev); errors.Is(err, pgx.ErrNoRows) {
+			cfg.DocQtyTolerancePercent, cfg.DocDateToleranceDays, cfg.PriceThresholdPercent, cfg.PriceMinDiffCents, refSrc, typesJSON, in.Revision, in.LateEntryDays).Scan(&rev); errors.Is(err, pgx.ErrNoRows) {
 			return app.ErrConflict
 		} else if err != nil {
 			return mapPGErr(err)

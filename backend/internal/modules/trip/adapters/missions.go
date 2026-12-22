@@ -751,17 +751,29 @@ func (s *MissionStore) readTx(ctx context.Context, scope kernel.OrgScope, actor 
 	return missionError(ctx, err)
 }
 
-// ListMissions pages the organization's missions, or the member's own.
+// reachTx runs the mission list between two proofs of the member's reach.
+func (s *MissionStore) reachTx(ctx context.Context, scope kernel.OrgScope, actor app.MissionActor, member string, list func(pgx.Tx, *q.Queries, permission.Reach) error) error {
+	if err := validMissionCall(scope, actor, member); err != nil {
+		return err
+	}
+	if !s.ready(false) {
+		return app.ErrUnavailable
+	}
+	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
+		return access.WithinReach(func() (permission.Reach, error) { return s.Authority.MissionReachTx(ctx, tx, scope, actor, member) },
+			func(reach permission.Reach) error { return list(tx, q.New(tx), reach) })
+	})
+	return missionError(ctx, err)
+}
+
+// ListMissions pages the missions the member reaches (B-BR-EMP-700), or the
+// member's own.
 func (s *MissionStore) ListMissions(ctx context.Context, scope kernel.OrgScope, actor app.MissionActor, member string, own bool, filter app.MissionFilter) (app.MissionPage, error) {
 	if err := filter.Validate(); err != nil {
 		return app.MissionPage{}, err
 	}
-	action, target := app.MissionRead, scope.OrgID().String()
-	if own {
-		action, target = app.MissionOwnRead, member
-	}
 	var page app.MissionPage
-	err := s.readTx(ctx, scope, actor, member, target, action, func(tx pgx.Tx, queries *q.Queries) error {
+	list := func(tx pgx.Tx, queries *q.Queries, reach permission.Reach) error {
 		org := scope.OrgID().String()
 		var rows []missionRow
 		if own {
@@ -773,7 +785,7 @@ func (s *MissionStore) ListMissions(ctx context.Context, scope kernel.OrgScope, 
 				rows = append(rows, missionRow(r))
 			}
 		} else {
-			found, err := queries.ListMissions(ctx, q.ListMissionsParams{OrgID: org, AfterID: filter.AfterID, PageLimit: int32(filter.Limit) + 1})
+			found, err := queries.ListMissions(ctx, q.ListMissionsParams{OrgID: org, AfterID: filter.AfterID, ReachAll: reach.All, ReachUnits: reach.Units, ReachAssets: reach.Assets, PageLimit: int32(filter.Limit) + 1})
 			if err != nil {
 				return err
 			}
@@ -794,7 +806,16 @@ func (s *MissionStore) ListMissions(ctx context.Context, scope kernel.OrgScope, 
 			page.Missions = append(page.Missions, record.View)
 		}
 		return withPlans(ctx, tx, queries, org, page.Missions)
-	})
+	}
+	var err error
+	if own {
+		// The member's own missions: the assignee filter is the scope.
+		err = s.readTx(ctx, scope, actor, member, member, app.MissionOwnRead, func(tx pgx.Tx, queries *q.Queries) error {
+			return list(tx, queries, permission.Reach{})
+		})
+	} else {
+		err = s.reachTx(ctx, scope, actor, member, list)
+	}
 	if err != nil {
 		return app.MissionPage{}, err
 	}

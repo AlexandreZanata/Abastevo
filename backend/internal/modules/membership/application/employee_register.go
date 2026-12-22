@@ -189,7 +189,12 @@ type EmployeeService struct {
 }
 
 func (s EmployeeService) check(ctx context.Context, scope kernel.OrgScope, a EmployeeActor, decision access.Decision, target string, action EmployeeAction) error {
-	if !s.Enabled {
+	return employeeCheck(ctx, s.Enabled, s.Repository != nil, scope, a, decision, target, action)
+}
+
+// employeeCheck is the entry check of every service over an employee record.
+func employeeCheck(ctx context.Context, enabled, ready bool, scope kernel.OrgScope, a EmployeeActor, decision access.Decision, target string, action EmployeeAction) error {
+	if !enabled {
 		return ErrRegisterDisabled
 	}
 	if scope.Validate() != nil {
@@ -199,7 +204,7 @@ func (s EmployeeService) check(ctx context.Context, scope kernel.OrgScope, a Emp
 	if a.Validate() != nil || decision.Policy() != policy || decision.Check(ctx, scope, a.AccountID, policy.Permission, target) != nil {
 		return ErrEmployeeUnauthenticated
 	}
-	if s.Repository == nil {
+	if !ready {
 		return ErrRegisterUnavailable
 	}
 	return nil

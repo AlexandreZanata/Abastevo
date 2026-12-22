@@ -113,7 +113,7 @@ func RegisterClosure(router chi.Router, service app.ClosureService, cookies comp
 	if err != nil {
 		return err
 	}
-	if err := guarded.Register(owned, OpenListPath, gateway, closureRule(app.ClosureReadAction), authorization, app.ClosePolicy(app.ClosureReadAction), queueRoot{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input openListRequest) (any, error) {
+	if err := guarded.Register(owned, OpenListPath, gateway, closureRule(app.ClosureReadAction), authorization, app.ClosePolicy(app.ClosureReadAction), access.CollectionResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input openListRequest) (any, error) {
 		actor, err := currentActor(ctx)
 		if err != nil {
 			return nil, err

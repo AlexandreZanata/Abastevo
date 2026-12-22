@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compile, uuid, json } from './support.mjs';
 const { load, cleanup } = compile(); process.on('exit', cleanup);
 const { CompanyApi, ApiError } = await load('api');
-const { Vehicles, parseBooking, parseHold, parseLink, parseMove, parseStep } = await load('vehicles');
+const { Vehicles, parseBooking, parseHold, parseLink, parseMove, parseTenure, parseStep } = await load('vehicles');
 const org = uuid(1), car = uuid(2), draft = uuid(3), op = uuid(4), booking = uuid(5), hold = uuid(6), person = uuid(7), base = '/v1/orgs/' + org + '/fleet/assets/';
 const auth = { accountId: uuid(8), organization: { id: org, name: 'Empresa A', membershipId: uuid(9) }, permissions: ['fleet.asset.read', 'fleet.asset.manage', 'fleet.reservation.manage', 'idn.employee.read'] };
 const mode = { data_mode: 'SYNTHETIC', replayed: false };
@@ -41,10 +41,10 @@ test('EMP-FLEET-003, 007: the panel reaches only the vehicle routes it uses', as
     seen.push(p); return json({});
   });
   await api.signIn('synthetic');
-  const good = ['deactivate', 'reactivate', 'dispose', 'disposal/revert', 'archive', 'discard', 'lifecycle/list', 'reservations/list', 'reservations/request', 'reservations/' + booking + '/confirm', 'reservations/' + booking + '/cancel', 'blocks/list', 'blocks/create', 'blocks/' + hold + '/remove', 'acquisition/record', 'unit-allocations/list', 'cost-centre-allocations/list', 'attachments/list', 'attachments/attach', 'attachments/' + hold + '/detach', 'transfers/list', 'transfers/create', 'transfers/' + hold + '/cancel'].map(t => base + car + '/' + t);
+  const good = ['deactivate', 'reactivate', 'dispose', 'disposal/revert', 'archive', 'discard', 'lifecycle/list', 'reservations/list', 'reservations/request', 'reservations/' + booking + '/confirm', 'reservations/' + booking + '/cancel', 'blocks/list', 'blocks/create', 'blocks/' + hold + '/remove', 'acquisition/record', 'unit-allocations/list', 'cost-centre-allocations/list', 'attachments/list', 'attachments/attach', 'attachments/' + hold + '/detach', 'transfers/list', 'transfers/create', 'tenures/list', 'tenures/change', 'transfers/' + hold + '/cancel'].map(t => base + car + '/' + t);
   for (const path of good) await api.privatePost(path, {});
   assert.deepEqual(seen, good);
-  for (const tail of ['delete', 'disposal', 'reservations/' + booking, 'reservations/confirm', 'blocks/remove', 'blocks/' + hold + '/create', 'archive/now', 'acquisition', 'attachments/detach', 'attachments/' + hold + '/attach', 'allocations/list', 'transfers/cancel', 'transfers/' + hold]) await assert.rejects(api.privatePost(base + car + '/' + tail, {}), { kind: 'denied' }, tail);
+  for (const tail of ['delete', 'disposal', 'reservations/' + booking, 'reservations/confirm', 'blocks/remove', 'blocks/' + hold + '/create', 'archive/now', 'acquisition', 'attachments/detach', 'attachments/' + hold + '/attach', 'allocations/list', 'transfers/cancel', 'transfers/' + hold, 'tenures/' + hold, 'tenures/change/now', 'tenures/remove']) await assert.rejects(api.privatePost(base + car + '/' + tail, {}), { kind: 'denied' }, tail);
 });
 test('a change names the seen revision, needs its reason and reads the vehicle again', async () => {
   const { c, calls } = fixture((p) => p.endsWith('/deactivate') ? { ...mode, asset_id: car, state: 'INACTIVE', revision: 4, discarded: false } : undefined);
@@ -171,28 +171,29 @@ test('an equipment outside this access has no name, an overlap is refused in wor
 });
 test('the unit and cost centre history is read only on request and names what this access sees', async () => {
   const unit = uuid(10), old = uuid(30), centre = uuid(31);
-  const answer = p => p.endsWith('/unit-allocations/list') ? page([{ unit_id: unit, valid_from: '2026-06-01T00:00:00Z', recorded_at: '2026-06-01T00:00:00Z' }, { unit_id: old, valid_from: '2026-01-01T00:00:00Z', valid_to: '2026-06-01T00:00:00Z', recorded_at: '2026-01-01T00:00:00Z' }]) :
+  const answer = (p, b) => p.endsWith('/unit-allocations/list') ? page([{ unit_id: unit, valid_from: '2026-06-01T00:00:00Z', recorded_at: '2026-06-01T00:00:00Z' }, { unit_id: old, valid_from: '2026-01-01T00:00:00Z', valid_to: '2026-06-01T00:00:00Z', recorded_at: '2026-01-01T00:00:00Z' }]) :
     p.endsWith('/cost-centre-allocations/list') ? page([{ cost_centre_id: centre, valid_from: '2026-06-01T00:00:00Z', recorded_at: '2026-06-01T00:00:00Z' }]) :
-    p.endsWith('/units/list') ? page([{ id: unit, name: 'Matriz', code: 'M1', state: 'ACTIVE' }]) :
+    p.endsWith('/places/list') && b.kind === 'UNIT' ? page([{ id: unit, name: 'Matriz', code: 'M1' }]) :
     p.endsWith('/transfers/list') ? page([]) :
-    p.endsWith('/cost-centres/list') ? page([{ id: centre, name: 'Obras', code: 'CC1', display_name: 'Obras', state: 'ACTIVE', revision: 1, data_mode: 'SYNTHETIC' }]) : undefined;
+    p.endsWith('/places/list') ? page([{ id: centre, name: 'Obras', code: 'CC1' }]) : undefined;
   const { c, calls } = fixture(answer); await c.list(); await c.open(car);
   assert.equal(calls.some(([p]) => p.includes('allocations')), false);
   await c.belongings();
-  assert.deepEqual(c.state.belonging.units.map(v => [v.name, v.to]), [['Matriz', ''], ['', '2026-06-01T00:00:00Z']]);
-  assert.equal(c.state.belonging.centres[0].name, ''); assert.equal(calls.some(([p]) => p.endsWith('/cost-centres/list')), false);
-  const lead = fixture(answer, 'ACTIVE', { ...auth, permissions: [...auth.permissions, 'org.structure.manage'] });
+  assert.deepEqual(c.state.belonging.units.map(v => [v.name, v.to]), [['', ''], ['', '2026-06-01T00:00:00Z']]);
+  assert.equal(c.state.belonging.centres[0].name, ''); assert.equal(calls.some(([p]) => p.endsWith('/places/list')), false);
+  const lead = fixture(answer, 'ACTIVE', { ...auth, permissions: [...auth.permissions, 'org.settings.read'] });
   await lead.c.list(); await lead.c.open(car); await lead.c.belongings(); assert.equal(lead.c.state.belonging.centres[0].name, 'Obras');
+  assert.deepEqual(lead.c.state.belonging.units.map(v => v.name), ['Matriz', '']);
 });
 const north = uuid(40), south = uuid(41), works = uuid(42), gone = uuid(43), moved = uuid(44);
-const place = (id, name) => ({ id, name, code: name.slice(0, 2).toUpperCase(), state: 'ACTIVE' });
+const place = (id, name) => ({ id, name, code: name.slice(0, 2).toUpperCase() });
 const plan = (over = {}) => ({ transfer_id: moved, unit_id: south, effective_at: '2027-01-02T10:00:00Z', reason: 'Safra', state: 'SCHEDULED', recorded_at: '2026-12-22T10:00:00Z', ...over });
-function yard(transfers = [], over = () => undefined, extra = ['org.structure.manage']) {
+function yard(transfers = [], over = () => undefined, extra = ['org.settings.read']) {
   return fixture((p, b) => over(p, b) ?? (p.endsWith('/unit-allocations/list') ? page([{ unit_id: north, valid_from: '2026-06-01T00:00:00Z', recorded_at: '2026-06-01T00:00:00Z' }]) :
     p.endsWith('/cost-centre-allocations/list') ? page([{ cost_centre_id: gone, valid_from: '2026-06-01T00:00:00Z', recorded_at: '2026-06-01T00:00:00Z' }]) :
     p.endsWith('/transfers/list') ? page(transfers) :
-    p.endsWith('/units/list') ? page([place(north, 'Norte'), place(south, 'Sul')]) :
-    p.endsWith('/cost-centres/list') ? page([{ ...place(works, 'Obras'), display_name: 'Obras', revision: 1, data_mode: 'SYNTHETIC' }]) :
+    p.endsWith('/places/list') && b.kind === 'UNIT' ? page([place(north, 'Norte'), place(south, 'Sul')]) :
+    p.endsWith('/places/list') ? page([place(works, 'Obras')]) :
     p.endsWith('/transfers/create') ? { ...mode, asset_id: car, transfer_id: b.operation_id, effective_at: '2026-12-22T10:00:00Z' } :
     p.endsWith('/cancel') && p.includes('/transfers/') ? { ...mode, asset_id: car, transfer_id: moved, effective_at: '2027-01-02T10:00:00Z' } : undefined), 'ACTIVE', { ...auth, permissions: [...auth.permissions, ...extra] });
 }
@@ -212,7 +213,7 @@ test('B-BR-EMP-677: only the last scheduled transfer is undone, and a reader cha
   await c.list(); await c.open(car); await c.belongings();
   await c.undoMove(uuid(46), op); assert.equal(writes(calls).length, 0);
   await c.undoMove(moved, op); assert.deepEqual(writes(calls), [[base + car + '/transfers/' + moved + '/cancel', { schema_version: 1, operation_id: op }]]);
-  const reader = fixture(p => p.endsWith('/transfers/list') ? page([plan()]) : p.endsWith('allocations/list') || p.endsWith('/units/list') ? page([]) : undefined, 'ACTIVE', { ...auth, permissions: ['fleet.asset.read'] });
+  const reader = fixture(p => p.endsWith('/transfers/list') ? page([plan()]) : p.endsWith('allocations/list') ? page([]) : undefined, 'ACTIVE', { ...auth, permissions: ['fleet.asset.read'] });
   await reader.c.list(); await reader.c.open(car); await reader.c.belongings(); assert.equal(reader.c.movable, false);
   await reader.c.undoMove(moved, op); assert.equal(writes(reader.calls).length, 0);
   for (const bad of [{ state: 'DONE' }, { unit_id: '' }, { cost_centre_id: 'x' }, { state: 'CANCELLED' }, { cancelled_at: '2026-12-22T09:00:00Z' }, { reason: '' }]) assert.throws(() => parseMove(plan(bad)));
@@ -223,4 +224,38 @@ test('a vehicle that left the access of who moved it closes with the result said
   await c.list(); await c.open(car); await c.belongings(); await c.move({ unit: south, centre: '', at: '', reason: 'Safra' }, op);
   assert.equal(c.state.item, null); assert.match(c.state.message, /transferido.*fora do seu acesso/); assert.equal(c.retryable, false);
   assert.equal(c.state.items.some(v => v.id === car), false); assert.equal(writes(calls).length, 1);
+});
+const lessor = uuid(50), shop = uuid(51), past = uuid(52);
+const names = [{ supplier_id: shop, name: 'Oficina', kinds: ['WORKSHOP'], archived: false }, { supplier_id: lessor, name: 'Locadora Sul', kinds: ['LESSOR'], archived: false }, { supplier_id: past, name: 'Antiga', kinds: ['LESSOR'], archived: true }];
+const tenure = (over = {}) => ({ tenure_id: hold, kind: 'RENTED', supplier_id: lessor, supplier_name: 'Locadora Sul', starts_at: '2026-06-01T00:00:00Z', recorded_at: '2026-06-01T00:00:00Z', ...over });
+function holding(periods, state = 'ACTIVE', authority = auth) {
+  return fixture((p, b) => p.endsWith('/tenures/list') ? page(periods) : p.endsWith('/suppliers/names/list') ? { ...mode, ...page(names) } :
+    p.endsWith('/tenures/change') ? { ...mode, asset_id: car, tenure_id: b.operation_id, starts_at: '2026-12-22T10:00:00Z' } : undefined, state, authority);
+}
+test('B-BR-EMP-683, 684: a change says from whom the vehicle is held and which period the person saw', async () => {
+  const { c, calls } = holding([tenure({ contract_reference: '12/2026', expected_end: '2027-06-01' })]);
+  await c.list(); await c.open(car); assert.equal(c.state.held, null); assert.equal(calls.some(([p]) => p.includes('tenures')), false);
+  const fields = { kind: 'LEASED', supplier: lessor, contract: '', from: '', end: '' };
+  await c.hold(fields, op); assert.equal(writes(calls).length, 0);
+  await c.holdings(); assert.deepEqual(c.state.held.periods.map(v => [v.kind, v.supplier, v.contract, v.to, v.end]), [['RENTED', 'Locadora Sul', '12/2026', '', '2027-06-01']]);
+  assert.deepEqual(c.state.held.suppliers.map(v => v.id), [shop, lessor]);
+  for (const bad of [{ supplier: '' }, { supplier: past }, { kind: 'STOLEN' }, { contract: 'a'.repeat(81) }, { contract: 'a\nb' }, { from: 'ontem' }, { from: '2099-01-01T10:00:00.000Z' }, { end: '2027-02-30' }]) await c.hold({ ...fields, ...bad }, op);
+  assert.equal(writes(calls).length, 0);
+  await c.hold({ ...fields, contract: '7', end: '2028-01-31', from: '2026-07-01T10:00:00.000Z' }, op);
+  await c.hold({ ...fields, kind: 'OWNED', contract: 'x', end: '2028-01-31' }, uuid(53));
+  const sent = { schema_version: 1, expected_tenure_id: hold };
+  assert.deepEqual(writes(calls), [
+    [base + car + '/tenures/change', { ...sent, operation_id: op, kind: 'LEASED', supplier_id: lessor, contract_reference: '7', expected_end: '2028-01-31', starts_at: '2026-07-01T10:00:00.000Z' }],
+    [base + car + '/tenures/change', { ...sent, operation_id: uuid(53), kind: 'OWNED' }]]);
+  assert.match(c.state.message, /Posse registrada/); assert.ok(c.state.held);
+});
+test('B-BR-EMP-685: a reader and a sold vehicle show how it was held and offer no change', async () => {
+  for (const [state, authority] of [['ACTIVE', { ...auth, permissions: ['fleet.asset.read'] }], ['DISPOSED', auth]]) {
+    const { c, calls } = holding([], state, authority);
+    await c.list(state); await c.open(car); await c.holdings(); assert.deepEqual(c.state.held, { periods: [], cursor: '', suppliers: [] });
+    await c.hold({ kind: 'OWNED', supplier: '', contract: '', from: '', end: '' }, op);
+    assert.equal(writes(calls).length, 0); assert.equal(calls.some(([p]) => p.includes('suppliers')), false);
+  }
+  assert.equal(parseTenure({ tenure_id: hold, kind: 'OWNED', starts_at: '2026-06-01T00:00:00Z' }).supplier, '');
+  for (const bad of [{ kind: 'OWNED' }, { kind: 'X' }, { supplier_name: undefined }, { supplier_id: 'x' }, { starts_at: 'hoje' }, { expected_end: '2027-02-30' }, { expected_end: '2027-01-01T00:00:00Z' }]) assert.throws(() => parseTenure(tenure(bad)));
 });

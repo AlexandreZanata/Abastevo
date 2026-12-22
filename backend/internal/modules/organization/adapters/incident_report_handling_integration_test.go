@@ -245,9 +245,20 @@ func TestIncidentReportHandlingAuthorityAndIsolation(t *testing.T) {
 		_, err = x.company.ReadReport(context.Background(), x.scope, h.actor, h.member, report)
 		forbidden(name+" read", err)
 	}
-	for name, h := range map[string]incidentHandler{"unit": inScope, "asset": assetScope, "auditor": auditor} {
+	for name, h := range map[string]incidentHandler{"auditor": auditor, "driver": driver} {
 		_, err := x.company.ListReports(context.Background(), x.scope, h.actor, h.member, maintapp.ReportFilter{Limit: 10})
 		forbidden(name+" queue", err)
+	}
+	// B-BR-EMP-700: a grant over a part lists exactly that part.
+	for _, tc := range []struct {
+		name string
+		h    incidentHandler
+		want int
+	}{{"unit", inScope, 1}, {"asset", assetScope, 1}, {"out-of-scope", outOfScope, 0}} {
+		page, err := x.company.ListReports(context.Background(), x.scope, tc.h.actor, tc.h.member, maintapp.ReportFilter{Limit: 10})
+		if err != nil || len(page.Items) != tc.want || tc.want == 1 && page.Items[0].ReportID != report {
+			t.Fatal(tc.name, "queue", err, len(page.Items))
+		}
 	}
 	if _, err := x.company.ReadReport(context.Background(), x.scope, inScope.actor, inScope.member, report); err != nil {
 		t.Fatal("in-scope read", err)

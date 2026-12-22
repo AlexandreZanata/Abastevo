@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
@@ -103,6 +104,10 @@ type periodlessAuthority struct{}
 
 func (periodlessAuthority) CheckTripReviewTx(context.Context, pgx.Tx, kernel.OrgScope, app.ReviewActor, string, string, bool) (app.Reviewer, error) {
 	return app.Reviewer{}, nil
+}
+
+func (periodlessAuthority) TripReviewReachTx(context.Context, pgx.Tx, kernel.OrgScope, app.ReviewActor, string) (permissions.Reach, error) {
+	return permissions.Reach{}, nil
 }
 
 type periodlessAudit struct{}

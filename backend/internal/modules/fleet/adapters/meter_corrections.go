@@ -384,8 +384,9 @@ func decisionResult(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, view 
 	return result, nil
 }
 
-// MeterReadingHistory reads the open segment's history (B-BR-EMP-291); with
-// suspects it lists the current SUSPECT readings and their valid neighbours.
+// MeterReadingHistory reads the open segment's history (B-BR-EMP-291) with the
+// valid neighbours of each reading; with suspects it lists the current SUSPECT
+// readings only.
 func (s *MeterStore) MeterReadingHistory(ctx context.Context, scope kernel.OrgScope, actor app.FleetActor, member, asset, meterID string, filter app.MeterHistoryFilter, suspects bool) (app.MeterHistoryPage, error) {
 	if err := validCall(scope, actor, member); err != nil {
 		return app.MeterHistoryPage{}, err
@@ -425,8 +426,8 @@ func (s *MeterStore) MeterReadingHistory(ctx context.Context, scope kernel.OrgSc
 		if more {
 			rows = rows[:filter.Limit]
 		}
-		var neighbours map[string][2]string
-		if suspects {
+		var neighbours map[string][2]*app.MeterNeighbour
+		if len(rows) > 0 {
 			members, err := meterSeries(ctx, tx, scope, meterID, view.Segment.ID())
 			if err != nil {
 				return err
@@ -439,10 +440,8 @@ func (s *MeterStore) MeterReadingHistory(ctx context.Context, scope kernel.OrgSc
 				return err
 			}
 			item := app.MeterHistoryItem{Reading: reading, State: meter.State(row.CurrentState), Flags: flagsOf(row.Flags), Retroactive: row.Retroactive, Revision: int64(row.Revision), SupersededBy: row.SupersededBy, Supersedes: row.Supersedes, Reason: row.Reason}
-			if suspects {
-				pair := neighbours[row.ID]
-				item.Previous, item.Next = pair[0], pair[1]
-			}
+			pair := neighbours[row.ID]
+			item.Previous, item.Next = pair[0], pair[1]
 			page.Items = append(page.Items, item)
 		}
 		if more {
@@ -458,25 +457,27 @@ func (s *MeterStore) MeterReadingHistory(ctx context.Context, scope kernel.OrgSc
 
 // validNeighbours names, for every member, the closest VALID members before
 // and after it in series order.
-func validNeighbours(members []seriesMember) map[string][2]string {
-	out := make(map[string][2]string, len(members))
-	previous := ""
+func validNeighbours(members []seriesMember) map[string][2]*app.MeterNeighbour {
+	out := make(map[string][2]*app.MeterNeighbour, len(members))
+	near := func(e meter.Entry) *app.MeterNeighbour {
+		return &app.MeterNeighbour{ID: e.ID, Value: e.Value, OccurredAt: e.OccurredAt}
+	}
+	var previous, next *app.MeterNeighbour
 	for _, m := range members {
 		pair := out[m.entry.ID]
 		pair[0] = previous
 		out[m.entry.ID] = pair
 		if m.entry.State == meter.Valid {
-			previous = m.entry.ID
+			previous = near(m.entry)
 		}
 	}
-	next := ""
 	for i := len(members) - 1; i >= 0; i-- {
 		m := members[i]
 		pair := out[m.entry.ID]
 		pair[1] = next
 		out[m.entry.ID] = pair
 		if m.entry.State == meter.Valid {
-			next = m.entry.ID
+			next = near(m.entry)
 		}
 	}
 	return out

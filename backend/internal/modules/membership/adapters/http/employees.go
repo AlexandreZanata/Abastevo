@@ -233,7 +233,7 @@ func mapped(e error) error {
 		source error
 		code   orgapi.Code
 	}{
-		{app.ErrRegisterDisabled, orgapi.NotFound}, {app.ErrEmployeeNotFound, orgapi.NotFound}, {app.ErrEmployeeUnauthenticated, orgapi.Unauthenticated}, {app.ErrEmployeeOperationReused, orgapi.OperationReused}, {app.ErrDuplicateReview, orgapi.DuplicateReviewRequired},
+		{app.ErrRegisterDisabled, orgapi.NotFound}, {app.ErrEmployeeNotFound, orgapi.NotFound}, {app.ErrEmployeeUnauthenticated, orgapi.Unauthenticated}, {app.ErrEmployeeOperationReused, orgapi.OperationReused}, {app.ErrDuplicateReview, orgapi.DuplicateReviewRequired}, {app.ErrLicenceControlOff, orgapi.ControlDisabled},
 		{d.ErrInvalid, orgapi.ValidationFailed}, {d.ErrScope, orgapi.NotFound}, {d.ErrConflict, orgapi.Conflict}, {d.ErrRevision, orgapi.Conflict}, {d.ErrTransition, orgapi.Conflict}, {d.ErrMerged, orgapi.Conflict},
 		{access.ErrNoMembership, orgapi.NotFound}, {access.ErrOrgSuspended, orgapi.OrgSuspended}, {access.ErrOrgArchived, orgapi.OrgArchived}, {access.ErrEntitlementRequired, orgapi.EntitlementRequired},
 	} {

@@ -82,6 +82,10 @@ export class FakeElement {
     this.listeners.get(type).push(listener);
   }
 
+  focus() {
+    FakeElement.focused = this;
+  }
+
   dispatch(type) {
     const event = {
       type,
@@ -192,7 +196,7 @@ export function compileApp(root) {
     outDir,
     // Loads that a test does not look at: they answer empty and are not
     // recorded. A test that cares passes its own list.
-    async mount({ fetchHandler, path: initialPath = '/admin/login/', background = ['/v1/admin/overview', '/v1/admin/station-claims', '/v1/admin/station-representations'] }) {
+    async mount({ fetchHandler, path: initialPath = '/admin/login/', background = ['/v1/admin/overview', '/v1/admin/station-claims', '/v1/admin/station-representations', '/v1/admin/organizations'] }) {
       const document = createDocument(fs.readFileSync(path.join(root, 'static', 'app', 'index.html'), 'utf8'));
       const window = createWindow(initialPath);
       const calls = [];

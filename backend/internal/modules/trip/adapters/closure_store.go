@@ -6,6 +6,8 @@ import (
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/trip"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/application"
@@ -29,6 +31,9 @@ func ClosureAuditDefinitions() []audit.Definition {
 // returns the closer.
 type CloseAuthority interface {
 	CheckTripCloseTx(context.Context, pgx.Tx, kernel.OrgScope, app.ReviewActor, string, string, bool) (app.Reviewer, error)
+	// TripCloseReachTx proves the read of the open trips and returns which of
+	// them the member may see (B-BR-EMP-700).
+	TripCloseReachTx(context.Context, pgx.Tx, kernel.OrgScope, app.ReviewActor, string) (permissions.Reach, error)
 }
 
 // ClosureStore is the company-session closure owner.
@@ -234,36 +239,27 @@ func (s *ClosureStore) ListOpenTrips(ctx context.Context, scope kernel.OrgScope,
 	org := scope.OrgID().String()
 	var page app.OpenTripPage
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		closer, err := s.Authority.CheckTripCloseTx(ctx, tx, scope, actor, member, org, false)
-		if err != nil {
-			return err
-		}
-		rows, err := q.New(tx).OpenTrips(ctx, q.OpenTripsParams{OrgID: org, AfterID: filter.AfterID, RowLimit: int32(filter.Limit + 1)})
-		if err != nil {
-			return err
-		}
-		page = app.OpenTripPage{Items: make([]app.OpenTrip, 0, min(len(rows), filter.Limit))}
-		for i, row := range rows {
-			if i == filter.Limit {
-				page.NextID = page.Items[len(page.Items)-1].TripID
-				break
+		return access.WithinReach(func() (permissions.Reach, error) { return s.Authority.TripCloseReachTx(ctx, tx, scope, actor, member) }, func(reach permissions.Reach) error {
+			rows, err := q.New(tx).OpenTrips(ctx, q.OpenTripsParams{OrgID: org, AfterID: filter.AfterID, ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, ReachTeams: reach.Teams, RowLimit: int32(filter.Limit + 1)})
+			if err != nil {
+				return err
 			}
-			started, ok := exact(row.OccurredAt, row.OccurredSubmicro)
-			if !ok {
-				return app.ErrUnavailable
+			page = app.OpenTripPage{Items: make([]app.OpenTrip, 0, min(len(rows), filter.Limit))}
+			for i, row := range rows {
+				if i == filter.Limit {
+					page.NextID = page.Items[len(page.Items)-1].TripID
+					break
+				}
+				started, ok := exact(row.OccurredAt, row.OccurredSubmicro)
+				if !ok {
+					return app.ErrUnavailable
+				}
+				page.Items = append(page.Items, app.OpenTrip{TripID: row.ID, AssetID: row.AssetID, DriverEmployeeID: row.DriverEmployeeID, AuthorMembershipID: row.AuthorMembershipID,
+					ReportingDay: row.ReportingDay, StartedAt: started, Revision: row.Revision, State: trip.State(row.State), AuthorState: row.AuthorMembershipState,
+					AssetLabel: row.AssetLabel, ResponsibleMembershipID: row.ResponsibleMembershipID, ResponsibleName: row.ResponsibleName})
 			}
-			page.Items = append(page.Items, app.OpenTrip{TripID: row.ID, AssetID: row.AssetID, DriverEmployeeID: row.DriverEmployeeID, AuthorMembershipID: row.AuthorMembershipID,
-				ReportingDay: row.ReportingDay, StartedAt: started, Revision: row.Revision, State: trip.State(row.State), AuthorState: row.AuthorMembershipState,
-				AssetLabel: row.AssetLabel, ResponsibleMembershipID: row.ResponsibleMembershipID, ResponsibleName: row.ResponsibleName})
-		}
-		again, err := s.Authority.CheckTripCloseTx(ctx, tx, scope, actor, member, org, false)
-		if err != nil {
-			return err
-		}
-		if again != closer {
-			return app.ErrUnavailable
-		}
-		return nil
+			return nil
+		})
 	})
 	if err != nil {
 		return app.OpenTripPage{}, reviewFailure(ctx, err)

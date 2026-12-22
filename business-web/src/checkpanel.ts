@@ -1,10 +1,10 @@
-import { type Authority } from './model.js';
+import { type Authority, may } from './model.js';
+import { AVAILABILITY } from './format.js';
 import { type CheckSource, type CheckState, type ReportAction, type ReportSummary, type Run, CheckPanelController, reportStateLabel, runOutcomeLabel } from './checks.js';
 
 // EMP-CHECK-004 DOM for SCR-CHECK-04/05 (EDR-330). Every label is fixed pt-BR
 // copy over the server's own vocabulary; unknown values are never echoed as
 // status. The asset block shown is the availability read, never inferred.
-const AVAILABILITY: Record<string, string> = { AVAILABLE: 'Disponível', RESERVED: 'Reservado', IN_USE: 'Em uso', IN_MAINTENANCE: 'Em manutenção', BLOCKED: 'Bloqueado', UNAVAILABLE: 'Indisponível' };
 const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do ativo', ACTIVE_USE: 'Viagem em andamento', MAINTENANCE_HOLD: 'Manutenção', BLOCK: 'Bloqueio manual', RESERVATION: 'Reserva', CHECKLIST_RUN: 'Checklist bloqueante' };
 const MISSING: Record<string, string> = { ACTIVE_USE: 'viagens em andamento', MAINTENANCE_HOLD: 'manutenções', CHECKLIST_RUN: 'checklists bloqueantes' };
 const BLOCKS: Record<string, string> = { ADMINISTRATIVE: 'Administrativo', SAFETY: 'Segurança', DOCUMENT: 'Documentação', INVESTIGATION: 'Apuração', LENT_OUT: 'Emprestado' };
@@ -185,7 +185,7 @@ export function mountCheckPanel(doc: Document, browser: Window, source: CheckSou
   return {
     clear,
     select(authority?: Authority): void {
-      if (!authority?.permissions?.includes('check.incident.manage')) { clear(); return; }
+      if (!authority || !may(authority, 'check.incident.manage')) { clear(); return; }
       const next = JSON.stringify(authority);
       if (identity === next) return;
       clear(); identity = next; controller.open(authority);

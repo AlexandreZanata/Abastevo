@@ -1,5 +1,6 @@
 // Package backoffice composes the admin screens that cross modules: moderation
-// (B-BR-BO-20..23), station requests (B-BR-BO-30..37) and the pending counts.
+// (B-BR-BO-20..23), station requests (B-BR-BO-30..37), the company list
+// (B-BR-EMP-686..689) and the pending counts.
 // Permissions, sessions and audit belong to the admin module.
 package backoffice
 
@@ -27,6 +28,8 @@ type Suite struct {
 	CursorSecret []byte
 	// Documents is absent without object storage: openings answer 503.
 	Documents DocumentBytes
+	// Companies mounts the company list together with Abastevo Empresas.
+	Companies bool
 }
 
 // RegisterRoutes mounts the screens behind the admin middleware.
@@ -35,6 +38,9 @@ func (s Suite) RegisterRoutes(router chi.Router) {
 		r.Use(s.Admin.AdminMiddleware()...)
 		s.registerModeration(r)
 		s.registerStations(r)
+		if s.Companies {
+			s.registerCompanies(r)
+		}
 	})
 }
 

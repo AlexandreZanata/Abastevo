@@ -20,6 +20,9 @@ test('SCR-FLEET-01 list uses scoped cursors, refuses malformed results and misma
  assert.equal((await source.assets(org,'DRAFT','next')).items[0].id,id);
  assert.equal(args[0],'/v1/orgs/'+org+'/fleet/assets/list');
  assert.deepEqual(args[1],{limit:20,state:'DRAFT',cursor:'next'});
+ // B-BR-EMP-702: the server searches the whole fleet, not the loaded page.
+ await source.assets(org,'','',undefined,undefined,'abc-1d');
+ assert.deepEqual(args[1],{limit:20,search:'abc-1d'});
  await assert.rejects(api(()=>asset).detail(org,uuid(99)));
  for (const bad of [{id:org,state:'unknown'},{revision:0},{kind:'unknown'},{tanks:[{capacity_milli:12}]},{unit_id:'bad'}])
   await assert.rejects(api(()=>page({...asset,...bad})).assets(org,'',''));

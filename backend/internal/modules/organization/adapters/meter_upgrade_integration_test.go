@@ -120,6 +120,7 @@ func TestMeterPopulatedOrdinaryUpgradeFailureRecoveryAndPreviousImage(t *testing
 	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 198 rehearsal", err)
 	}
+	f.GrantAuthorityRead(t)
 	f.GrantMeterUsage(t)
 	if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT ON org_asset_unit_periods TO "+pgx.Identifier{f.RuntimeRole}.Sanitize()); err != nil {
 		t.Fatal(err)

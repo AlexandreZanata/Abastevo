@@ -215,6 +215,9 @@ func (s *AccountContextStore) current(ctx context.Context, tx pgx.Tx, actor app.
 	if e != nil {
 		return empty, e
 	}
+	if result.ScopedPermissions, e = permissions.ScopedHints(scope, member, candidates, now.Time, fresh && writable); e != nil {
+		return empty, e
+	}
 	// A correction is an operational write on the original author's own
 	// record. The current role and writable organization are still required.
 	if writable {

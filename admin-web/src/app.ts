@@ -25,7 +25,7 @@ import {
 } from './api.js';
 import { USAGE_PATH, UsageView } from './usage.js';
 import { STATIONS_PATH, StationLookup } from './stations.js';
-import { PILOTS_PATH, PilotsView } from './pilots.js';
+import { CompaniesView, PILOTS_PATH } from './companies.js';
 import { MODERATION_PATH, ModerationView } from './moderation.js';
 import { ClaimsView } from './claims.js';
 import { TEAM_PATH, TeamView } from './team.js';
@@ -73,7 +73,7 @@ const api = new AdminApi(sameOriginFetch, () => {
 const supportView = new SupportView(api);
 const usageView = new UsageView(api);
 const stationLookup = new StationLookup(api);
-const pilotsView = new PilotsView(api, () => crypto.randomUUID());
+const companiesView = new CompaniesView(api, allows);
 const moderationView = new ModerationView(api);
 const claimsView = new ClaimsView(api, allows);
 const teamView = new TeamView(api);
@@ -115,7 +115,7 @@ const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
   [STATIONS_PATH]: ['view-stations', () => claimsView.load()],
   [SUPPORT_PATH]: ['view-support'],
   [USAGE_PATH]: ['view-usage', () => void usageView.load()],
-  [PILOTS_PATH]: ['view-pilots', () => void pilotsView.load()],
+  [PILOTS_PATH]: ['view-pilots', () => companiesView.load()],
 };
 
 function setAlert(id: string, message: string): void {
@@ -204,7 +204,7 @@ function route(): void {
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
   stationLookup.leave();
-  for (const view of [supportView, pilotsView, moderationView, claimsView, teamView, overviewView]) view.leave();
+  for (const view of [supportView, companiesView, moderationView, claimsView, teamView, overviewView]) view.leave();
   if (api.hasSession() && !allows(ROUTE_NEEDS[window.location.pathname])) {
     window.history.replaceState({}, '', OVERVIEW_PATH);
   }

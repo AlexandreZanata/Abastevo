@@ -182,14 +182,25 @@ LEFT JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
 WHERE f.org_id=$1::text::uuid
   AND ($2::text='' OR f.id>NULLIF($2::text,'')::uuid)
   AND ($3::boolean OR r.state IN ('SUBMITTED','IN_REVIEW'))
-ORDER BY f.id LIMIT $4::int
+  AND ($4::text='' OR f.operation_id=ANY(ARRAY(SELECT l.operation_id FROM org_trip_cost_links l
+       WHERE l.org_id=$1::text::uuid AND l.trip_id=NULLIF($4::text,'')::uuid)))
+  AND ($5::boolean OR f.unit_id=ANY($6::text[]::uuid[]) OR f.cost_centre_id=ANY($7::text[]::uuid[])
+  OR f.asset_id=ANY($8::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=f.org_id AND l.team_id=ANY($9::text[]::uuid[]) AND l.employee_id IN(f.author_employee_id,f.responsible_employee_id)
+   AND l.started_at<=f.received_at AND(l.ended_at IS NULL OR l.ended_at>f.received_at)))
+ORDER BY f.id LIMIT $10::int
 `
 
 type FuelingReviewQueueParams struct {
-	OrgID    string `json:"org_id"`
-	AfterID  string `json:"after_id"`
-	History  bool   `json:"history"`
-	RowLimit int32  `json:"row_limit"`
+	OrgID            string   `json:"org_id"`
+	AfterID          string   `json:"after_id"`
+	History          bool     `json:"history"`
+	TripID           string   `json:"trip_id"`
+	ReachAll         bool     `json:"reach_all"`
+	ReachUnits       []string `json:"reach_units"`
+	ReachCostCentres []string `json:"reach_cost_centres"`
+	ReachAssets      []string `json:"reach_assets"`
+	ReachTeams       []string `json:"reach_teams"`
+	RowLimit         int32    `json:"row_limit"`
 }
 
 type FuelingReviewQueueRow struct {
@@ -206,11 +217,19 @@ type FuelingReviewQueueRow struct {
 
 // The signed fact stays SUBMITTED forever. Only its latest review entry
 // reflects the decision. The primary key keeps the page stable as it changes.
+// Only the fuelings within the reviewer's reach are listed (B-BR-EMP-700).
+// A trip lists only its linked fuelings (B-BR-EMP-707).
 func (q *Queries) FuelingReviewQueue(ctx context.Context, arg FuelingReviewQueueParams) ([]FuelingReviewQueueRow, error) {
 	rows, err := q.db.Query(ctx, fuelingReviewQueue,
 		arg.OrgID,
 		arg.AfterID,
 		arg.History,
+		arg.TripID,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachCostCentres,
+		arg.ReachAssets,
+		arg.ReachTeams,
 		arg.RowLimit,
 	)
 	if err != nil {

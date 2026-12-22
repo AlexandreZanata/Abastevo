@@ -539,20 +539,46 @@
         </dl>
       </section>
     </div>
-    <div class="shell admin-view" id="view-pilots" hidden>
+    <div class="shell admin-view admin-stack" id="view-pilots" hidden>
       <div class="admin-view-heading">
         <p class="kicker"><span class="dot" aria-hidden="true"></span>Painel de administração</p>
-        <h1 class="lp-title">Empresas aguardando liberação</h1>
-        <p class="lp-lead">Confira quem pediu o piloto e libere uma empresa por vez. O pedido mais antigo aparece primeiro.</p>
+        <h1 class="lp-title">Empresas</h1>
+        <p class="lp-lead">Libere quem pediu o piloto, encontre uma empresa e suspenda ou reative o uso dela.</p>
       </div>
       <section class="admin-card" aria-labelledby="pilots-title">
-        <h2 id="pilots-title">Pedidos</h2>
-        <p>O protocolo é o mesmo que a empresa vê. A liberação exige uma entrada feita há menos de 15 minutos.</p>
+        <h2 id="pilots-title" tabindex="-1">Empresas aguardando liberação</h2>
+        <p>O pedido mais antigo aparece primeiro. O protocolo é o mesmo que a empresa vê. A liberação exige uma entrada feita há menos de 15 minutos.</p>
         <button class="admin-secondary" id="pilots-refresh" type="button">Atualizar lista</button>
         <p id="pilots-status" role="status"></p>
         <p id="pilots-error" class="error" role="alert"></p>
         <ul class="admin-list" id="pilots-list"></ul>
         <p id="pilots-more" hidden>Há mais pedidos. Os próximos aparecem depois destes.</p>
+      </section>
+      <section class="admin-card" aria-labelledby="companies-title">
+        <h2 id="companies-title">Todas as empresas</h2>
+        <p>As mais novas aparecem primeiro. Pessoas, placas, documentos e valores da empresa não aparecem aqui. Suspender ou reativar exige uma entrada feita há menos de 15 minutos.</p>
+        <form class="admin-form admin-filter" id="companies-filter" method="get" action="#" role="search" aria-label="Procurar empresa" novalidate>
+          <label class="admin-control" for="companies-state">
+            Situação
+            <select id="companies-state">
+              <option value="" selected>Todas</option>
+              <option value="PENDING_SETUP">Em configuração</option>
+              <option value="ACTIVE">Ativas</option>
+              <option value="SUSPENDED">Suspensas</option>
+              <option value="ARCHIVED">Arquivadas</option>
+              <option value="CLOSED">Encerradas</option>
+            </select>
+          </label>
+          <label class="admin-control" for="companies-name">
+            Parte do nome
+            <input id="companies-name" type="text" maxlength="120" spellcheck="false" autocomplete="off">
+          </label>
+          <button class="btn-dark" type="submit">Procurar</button>
+        </form>
+        <p id="companies-status" role="status"></p>
+        <p id="companies-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="companies-list"></ul>
+        <button class="admin-secondary" id="companies-more" type="button" hidden>Carregar mais</button>
       </section>
     </div>
     <div class="shell admin-view" id="view-support" hidden>

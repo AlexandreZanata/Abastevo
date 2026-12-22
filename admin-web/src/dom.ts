@@ -97,7 +97,8 @@ export class PagedList<T> {
     private readonly prefix: string,
     private readonly fetchPage: (cursor: string) => Promise<Page<T>>,
     private readonly row: (list: HTMLElement, item: T) => void,
-    private readonly empty: string,
+    // A search that stops before the end says so with a function.
+    private readonly empty: string | ((append: boolean, more: boolean) => string),
   ) {
     node(`${prefix}-more`).addEventListener('click', () => void this.load('', true));
   }
@@ -124,7 +125,8 @@ export class PagedList<T> {
       for (const item of page.items) this.row(list, item);
       this.cursor = page.next_cursor;
       node(`${this.prefix}-more`).hidden = page.next_cursor === '';
-      status.textContent = [done, !append && page.items.length === 0 ? this.empty : ''].filter(Boolean).join(' ');
+      const nothing = typeof this.empty === 'function' ? this.empty(append, page.next_cursor !== '') : append ? '' : this.empty;
+      status.textContent = [done, page.items.length === 0 ? nothing : ''].filter(Boolean).join(' ');
     } catch (failure) {
       if (ticket !== this.generation) return;
       status.textContent = done;

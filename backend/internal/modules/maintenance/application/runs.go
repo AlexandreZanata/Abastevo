@@ -18,6 +18,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/checklist"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/incident"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
@@ -325,6 +326,9 @@ func RunCompanyPolicy(action RunCompanyAction) access.Policy {
 // transaction: the read on the asset, the release on the stored run.
 type RunCompanyAuthority interface {
 	CheckRunCompanyTx(context.Context, pgx.Tx, kernel.OrgScope, IncidentActor, string, string, RunCompanyAction) (Handler, error)
+	// RunReachTx proves the read of the run queue and returns which runs the
+	// member may see (B-BR-EMP-700).
+	RunReachTx(context.Context, pgx.Tx, kernel.OrgScope, IncidentActor, string) (permissions.Reach, error)
 }
 
 // ReleaseInput is one release command.

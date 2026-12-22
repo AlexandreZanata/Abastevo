@@ -7,6 +7,7 @@ import (
 	meter "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain/meter"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	"github.com/jackc/pgx/v5"
@@ -29,6 +30,9 @@ type MeterReviewReviewer struct {
 // order. Target is an actual review ID or the explicit organization list root.
 type MeterReviewAuthority interface {
 	CheckMeterReviewTx(context.Context, pgx.Tx, kernel.OrgScope, FleetActor, string, string, bool) (MeterReviewReviewer, error)
+	// MeterReviewReachTx proves the read of the queue and returns which held
+	// readings the reviewer may see (B-BR-EMP-700).
+	MeterReviewReachTx(context.Context, pgx.Tx, kernel.OrgScope, FleetActor, string) (permissions.Reach, error)
 }
 
 const (

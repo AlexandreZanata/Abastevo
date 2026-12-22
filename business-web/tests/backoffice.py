@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The backoffice in a real browser: the owner gives an employee limited access,
-who moderates a report and decides a station request with its document.
+who moderates a report and decides a station request with its document. In a
+second run, with Abastevo Empresas on, the owner suspends a company and
+reactivates it.
 
 Uses the real API, a disposable PostGIS and a disposable loopback S3 (the
 ANPFUEL_TEST_STORAGE_* values). Build business-web and admin-web first.
@@ -27,7 +29,7 @@ def fixture_id(n):
     return "7b0e2a54-0000-4000-8000-%012d" % n
 
 
-ACCOUNT, STATION, CLAIM, PROOF, COMMENT, CASE = map(fixture_id, range(1, 7))
+ACCOUNT, STATION, CLAIM, PROOF, COMMENT, CASE, COMPANY = map(fixture_id, range(1, 8))
 
 
 def store(key):
@@ -73,6 +75,17 @@ def viewports(page, name):
     page.set_viewport_size({"width": 1440, "height": 1000})
 
 
+def menu(page, name):
+    page.locator("#main-nav").get_by_role("link", name=name, exact=True).click()
+
+
+def login(page, admin, value):
+    page.goto(admin + "/admin/login/")
+    page.locator("#admin-key").fill(value)
+    page.locator("#login-form button[type=submit]").click()
+    expect(page.locator("#view-overview")).to_be_visible()
+
+
 def exercise(origin, dsn, key):
     admin = origin.replace("//localhost", "//admin.localhost")
     seed(dsn)
@@ -85,16 +98,7 @@ def exercise(origin, dsn, key):
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.on("dialog", lambda dialog: dialog.accept())
 
-        def menu(page, name):
-            page.locator("#main-nav").get_by_role("link", name=name, exact=True).click()
-
-        def login(page, value):
-            page.goto(admin + "/admin/login/")
-            page.locator("#admin-key").fill(value)
-            page.locator("#login-form button[type=submit]").click()
-            expect(page.locator("#view-overview")).to_be_visible()
-
-        login(owner, key)
+        login(owner, admin, key)
         expect(owner.locator("#overview-list")).to_contain_text("Denúncias para analisar: 1")
         expect(owner.locator("#overview-list")).to_contain_text("Pedidos de posto com documento: 1")
         viewports(owner, "overview")
@@ -177,6 +181,59 @@ def exercise(origin, dsn, key):
         browser.close()
 
 
+def companies(origin, dsn, key):
+    admin = origin.replace("//localhost", "//admin.localhost")
+    with psycopg.connect(dsn, autocommit=True) as db:
+        # Companies as they are stored; their own commands are tested by their module.
+        with db.transaction():
+            db.execute("SET LOCAL session_replication_role=replica")
+            for n, name, state, reason in ((7, "Transportes São João", "ACTIVE", ""), (8, "Frota do Norte", "SUSPENDED", "BILLING"), (9, "Agro Sul", "PENDING_SETUP", "")):
+                db.execute("""INSERT INTO organizations(org_id,has_snapshot,display_name,time_zone,kind_tags,state,revision,suspension_reason)
+                    VALUES (%s,TRUE,%s,'America/Cuiaba','{OTHER}',%s,2,%s)""", (fixture_id(n), name, state, reason))
+                db.execute("INSERT INTO org_platform_index(org_id,state,pilot,approved) VALUES (%s,%s,TRUE,%s)", (fixture_id(n), state, state != "PENDING_SETUP"))
+    errors = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        owner = browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR",
+                                    timezone_id="America/Cuiaba").new_page()
+        owner.on("pageerror", lambda error: errors.append(str(error)))
+        questions = []
+        owner.on("dialog", lambda dialog: (questions.append(dialog.message), dialog.accept()))
+        login(owner, admin, key)
+        menu(owner, "Empresas")
+        expect(owner.locator("#pilots-list")).to_contain_text("Agro Sul")
+        rows = owner.locator("#companies-list > li")
+        expect(rows).to_have_count(3)
+        expect(rows.filter(has_text="Frota do Norte")).to_contain_text("Suspensa (Cobrança)")
+        owner.get_by_label("Parte do nome").fill("sao joao")
+        owner.get_by_label("Parte do nome").press("Enter")
+        expect(rows).to_have_count(1)
+        owner.get_by_role("button", name="Suspender Transportes São João").press("Enter")
+        expect(owner.get_by_label("Tipo de motivo")).to_be_focused()
+        owner.get_by_label("Tipo de motivo").select_option("TERMS")
+        owner.get_by_label("Motivo por escrito").fill("Termos vencidos e sem resposta")
+        viewports(owner, "companies")
+        owner.get_by_role("button", name="Suspender empresa").click()
+        expect(owner.locator("#companies-status")).to_have_text("Transportes São João suspensa.")
+        expect(rows).to_contain_text("Suspensa (Termos de uso)")
+        expect(owner.get_by_role("button", name="Reativar Transportes São João")).to_be_focused()
+        with psycopg.connect(dsn) as db:
+            assert db.execute("SELECT state,suspension_reason,revision FROM organizations WHERE org_id=%s", (COMPANY,)).fetchone() == ("SUSPENDED", "TERMS", 3)
+            # Another command reached the company while this screen was open.
+            db.execute("SET session_replication_role=replica")
+            db.execute("UPDATE organizations SET revision=4 WHERE org_id=%s", (COMPANY,))
+        for revision, expected in ((4, "A empresa mudou"), (5, "reativada")):
+            owner.get_by_role("button", name="Reativar Transportes São João").click()
+            owner.get_by_label("Motivo por escrito").fill("Termos aceitos pelo proprietário")
+            owner.get_by_role("button", name="Reativar empresa").click()
+            expect(owner.locator("#companies-error" if revision == 4 else "#companies-status")).to_contain_text(expected)
+        expect(rows).to_contain_text("Ativa")
+        print("PASS: the owner finds a company, suspends it, is told that it changed and reactivates it")
+        assert [q.split("?")[0] for q in questions] == ["Suspender Transportes São João"] + ["Reativar Transportes São João"] * 2, questions
+        assert not errors, errors
+        browser.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--screenshots", type=Path)
@@ -188,3 +245,7 @@ if __name__ == "__main__":
         run(test_dsn, lambda origin, dsn: exercise(origin, dsn, admin_key), hashlib.sha256(admin_key.encode()).hexdigest(),
             {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false", "ANPFUEL_STATION_CLAIMS_ENABLED": "true",
              **{"ANPFUEL_R2_" + name: value for name, value in STORAGE.items()}})
+    # Export storage is HTTPS only, so this run has no storage.
+    with disposable_database() as test_dsn:
+        run(test_dsn, lambda origin, dsn: companies(origin, dsn, admin_key), hashlib.sha256(admin_key.encode()).hexdigest(),
+            {"ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false"})

@@ -141,6 +141,15 @@
   margin-bottom: 0.75rem;
 }
 
+.admin-stack > .admin-card + .admin-card {
+  margin-top: 1.25rem;
+}
+
+/* The bar at the top stays over the page. */
+.admin-stack h2 {
+  scroll-margin-top: 14rem;
+}
+
 @media (min-width: 52rem) {
   .admin-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -311,6 +320,11 @@
 
 .admin-list li > span {
   color: var(--muted);
+}
+
+.admin-list li > .admin-actions,
+.admin-list li > .admin-form {
+  margin-top: 0.75rem;
 }
 
 .admin-list li > button {

@@ -28,6 +28,12 @@ export function orgNotice(org: Organization): string {
   if (org.state === 'SUSPENDED') return 'Empresa suspensa por '+REASONS[org.reason!]+'. Você pode consultar os registros permitidos. Fale com o responsável pela empresa.';
   return '';
 }
+export function reachNotice(authority?: Authority): string {
+  return authority?.scoped?.length ? 'Seu acesso cobre uma parte da empresa. As listas mostram só os registros que você pode abrir.' : '';
+}
+function scopedKeys(raw: unknown): boolean {
+  return raw === undefined || Array.isArray(raw) && raw.length <= 500 && new Set(raw).size === raw.length && raw.every(p => typeof p === 'string' && /^[a-z][a-z0-9_.]{1,99}$/.test(p));
+}
 function organization(raw: unknown): Organization {
   const v = record(raw);
   if (v.data_mode !== undefined && !isDataMode(v.data_mode)) throw new ApiError('denied');
@@ -89,12 +95,12 @@ export class CurrentMemberships implements MembershipSource {
     const selected = organization(raw.organization);
     if (raw.account_id !== accountId || selected.id !== orgId || selected.membershipId !== membershipId || selected.dataMode !== entry.dataMode ||
         !Array.isArray(raw.permissions) || raw.permissions.length > 500 || !raw.permissions.every(p => typeof p === 'string' && /^[a-z][a-z0-9_.]{1,99}$/.test(p)) ||
-        !Array.isArray(raw.invitation_grants) || raw.invitation_grants.length > 20 || !raw.invitation_grants.every(validGrant) ||
+        !scopedKeys(raw.scoped_permissions) || !Array.isArray(raw.invitation_grants) || raw.invitation_grants.length > 20 || !raw.invitation_grants.every(validGrant) ||
         !Number.isInteger(raw.invitation_validity_days) || Number(raw.invitation_validity_days) < 0 || Number(raw.invitation_validity_days) > 365) throw new ApiError('denied');
     // Restrict pilot UI even if a role normally grants wider rights.
     // The company API rechecks every private read and command independently.
-    const permissions = (raw.permissions as string[]).filter(key =>
-      selected.dataMode !== 'PILOT' || !/^(gps|route|doc)\./.test(key));
-    return { accountId, organization: selected, permissions, invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
+    const usable = (key: string) => selected.dataMode !== 'PILOT' || !/^(gps|route|doc)\./.test(key);
+    const permissions = (raw.permissions as string[]).filter(usable), scoped = ((raw.scoped_permissions ?? []) as string[]).filter(usable);
+    return { accountId, organization: selected, permissions, ...(scoped.length ? { scoped } : {}), invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
   }
 }

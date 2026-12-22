@@ -93,6 +93,8 @@ func (category AccessCategory) Action(stage AccessStage) (string, error) {
 // names the capability: a capability read references its issuance, while an
 // issuance or a live read may use its own request ID. Binding is the owning
 // module's 64-hex digest of the served item's identity, never content.
+// DelegationID is the delegation that allowed the read, empty when the
+// member's own roles did (B-BR-EMP-726).
 type SensitiveAccess struct {
 	Category     AccessCategory
 	Stage        AccessStage
@@ -102,6 +104,7 @@ type SensitiveAccess struct {
 	AccessID     string
 	RequestID    string
 	Binding      string
+	DelegationID string
 }
 
 // Validate refuses anything but UUIDs, closed codes and a 64-hex digest, so
@@ -114,6 +117,9 @@ func (access SensitiveAccess) Validate() error {
 		if !ValidID(id) {
 			return ErrInvalid
 		}
+	}
+	if access.DelegationID != "" && !ValidID(access.DelegationID) {
+		return ErrInvalid
 	}
 	if !hashPattern.MatchString(access.Binding) {
 		return ErrInvalid
@@ -138,7 +144,7 @@ func (access SensitiveAccess) Event(scope kernel.OrgScope) (Event, error) {
 	raw, _ := json.Marshal([]string{"orgaudit.access.v1", scope.OrgID().String(), access.AccountID, access.MembershipID,
 		string(access.Category), string(access.Stage), targetType, access.TargetID, access.AccessID, access.RequestID, access.Binding})
 	sum := sha256.Sum256(raw)
-	return Event{OperationID: access.RequestID, ActorID: access.AccountID, Action: action, TargetType: targetType,
+	return Event{OperationID: access.RequestID, ActorID: access.AccountID, DelegationID: access.DelegationID, Action: action, TargetType: targetType,
 		TargetID: access.TargetID, ReasonCode: AccessReason, RequestHash: hex.EncodeToString(sum[:])}, nil
 }
 

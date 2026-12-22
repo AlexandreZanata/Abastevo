@@ -10,6 +10,7 @@ import (
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	amend "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgamend/domain"
 	organization "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
+	reviewapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
 	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
 )
 
@@ -111,12 +112,17 @@ type ReviewInput struct {
 type ReviewStatus struct {
 	Sequence int64        `json:"sequence"`
 	State    review.State `json:"state"`
+	// ApprovalStep numbers an approval that still needs another person. The
+	// review stays open (B-BR-EMP-747).
+	ApprovalStep int `json:"approval_step,omitempty"`
 }
 
 type ReviewFilter struct {
 	AfterID string
 	Limit   int
 	History bool
+	// TripID lists only the fuelings of that trip (B-BR-EMP-707).
+	TripID string
 }
 
 type ReviewItem struct {
@@ -174,6 +180,12 @@ type ReviewView struct {
 	SuspectedDuplicate bool               `json:"suspected_duplicate"`
 	// Voidable tells the panel to offer the void to this member.
 	Voidable bool `json:"voidable"`
+	// Approvals is present while the amount needs more than one person, and
+	// afterwards when somebody approved before the last decision.
+	Approvals *reviewapp.Approvals `json:"approvals,omitempty"`
+	Place     Place                `json:"place"`
+	// PlaceLinkable tells the panel to offer the supplier link to this member.
+	PlaceLinkable bool `json:"place_linkable"`
 }
 
 // DuplicateLimit bounds the similar fuelings one record shows. A suspicion

@@ -10,6 +10,8 @@ import (
 	fleetapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	meter "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain/meter"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
@@ -42,6 +44,9 @@ const (
 // organization root for the queue, inside the owning transaction (EDR-263).
 type ConflictAuthority interface {
 	CheckTripConflictTx(context.Context, pgx.Tx, kernel.OrgScope, app.ReviewActor, string, string, bool) (app.Reviewer, error)
+	// TripConflictReachTx proves the read of the queue and returns which held
+	// items the reviewer may see (B-BR-EMP-700).
+	TripConflictReachTx(context.Context, pgx.Tx, kernel.OrgScope, app.ReviewActor, string) (permissions.Reach, error)
 }
 
 // ConflictStore is the company-session conflict owner. Allocations is the
@@ -257,8 +262,8 @@ func (s *ConflictStore) call(scope kernel.OrgScope, actor app.ReviewActor, membe
 	return nil
 }
 
-// ListTripConflicts returns the organization queue (B-BR-EMP-407): only an
-// ORG grant covers the organization target.
+// ListTripConflicts returns the held queue (B-BR-EMP-407) within the
+// reviewer's reach (B-BR-EMP-700).
 func (s *ConflictStore) ListTripConflicts(ctx context.Context, scope kernel.OrgScope, actor app.ReviewActor, member string, filter app.ConflictFilter) (app.ConflictPage, error) {
 	if err := s.call(scope, actor, member); err != nil {
 		return app.ConflictPage{}, err
@@ -269,37 +274,30 @@ func (s *ConflictStore) ListTripConflicts(ctx context.Context, scope kernel.OrgS
 	org := scope.OrgID().String()
 	page := app.ConflictPage{Items: []app.ConflictView{}}
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		reviewer, err := s.Authority.CheckTripConflictTx(ctx, tx, scope, actor, member, org, false)
-		if err != nil {
-			return err
-		}
-		queries := q.New(tx)
-		now, err := s.now(ctx, queries)
-		if err != nil {
-			return err
-		}
-		ids, err := queries.ListTripConflictIDs(ctx, q.ListTripConflictIDsParams{OrgID: org, AfterID: filter.AfterID, State: filter.State, At: pgtype.Timestamptz{Time: now, Valid: true}, RowLimit: int32(filter.Limit)})
-		if err != nil {
-			return err
-		}
-		for _, id := range ids {
-			view, err := conflictView(ctx, queries, scope, id, now)
+		return access.WithinReach(func() (permissions.Reach, error) {
+			return s.Authority.TripConflictReachTx(ctx, tx, scope, actor, member)
+		}, func(reach permissions.Reach) error {
+			queries := q.New(tx)
+			now, err := s.now(ctx, queries)
 			if err != nil {
 				return err
 			}
-			page.Items = append(page.Items, view)
-		}
-		if len(ids) == filter.Limit {
-			page.NextID = ids[len(ids)-1]
-		}
-		again, err := s.Authority.CheckTripConflictTx(ctx, tx, scope, actor, member, org, false)
-		if err != nil {
-			return err
-		}
-		if again != reviewer {
-			return app.ErrUnavailable
-		}
-		return nil
+			ids, err := queries.ListTripConflictIDs(ctx, q.ListTripConflictIDsParams{OrgID: org, AfterID: filter.AfterID, State: filter.State, ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, ReachTeams: reach.Teams, At: pgtype.Timestamptz{Time: now, Valid: true}, RowLimit: int32(filter.Limit)})
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				view, err := conflictView(ctx, queries, scope, id, now)
+				if err != nil {
+					return err
+				}
+				page.Items = append(page.Items, view)
+			}
+			if len(ids) == filter.Limit {
+				page.NextID = ids[len(ids)-1]
+			}
+			return nil
+		})
 	})
 	if err != nil {
 		return app.ConflictPage{}, conflictFailure(ctx, err)
@@ -455,6 +453,13 @@ func (s *ConflictStore) ResolveTripConflict(ctx context.Context, scope kernel.Or
 		}
 		if app.SelfReview(self, parties...) {
 			return review.ErrSelfApproval
+		}
+		drivers := []app.Person{}
+		if view.Fact.Start != nil {
+			drivers = append(drivers, app.Person{Employees: []string{view.Fact.Start.DriverID}})
+		}
+		if err := settleDelegation(ctx, tx, scope, in.ReviewItemID, review.ErrSelfApproval, drivers...); err != nil {
+			return err
 		}
 		if err := app.DecideConflict(view, in, facts); err != nil {
 			return err

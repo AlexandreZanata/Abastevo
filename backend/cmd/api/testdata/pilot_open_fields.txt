@@ -16,6 +16,7 @@ archived
 asset_id
 asset_ids
 assignee_employee_id
+assignment_id
 attribution
 author_membership_id
 avoid_ferry
@@ -52,6 +53,7 @@ conditions
 confirm
 confirmation
 context
+contract_reference
 cost_centre_id
 count
 counterpart_org_id
@@ -98,6 +100,9 @@ establishment_id
 eval_day
 existing_id
 expected_consumption
+expected_end
+expected_revision
+expected_tenure_id
 expected_transfer_id
 expires_at
 expiry_day
@@ -130,13 +135,16 @@ items
 job_title
 keep_active
 kind
+kinds
 label
+late_entry_days
 lead_days
 legal_name
 limit_centavos
 line
 lines
 link_id
+link_revision
 load
 map_data_version
 max_centavos
@@ -150,6 +158,7 @@ method
 missing_reading_reason
 mode
 modulus
+municipality
 municipality_code
 name
 new_label
@@ -195,6 +204,7 @@ planned_distance_m
 planned_distance_source
 policy
 policy_id
+policy_revision
 position
 powered_asset_id
 preview_token
@@ -237,6 +247,7 @@ scheduled_at
 schema_version
 scope
 scopes
+second_from_centavos
 selected_quote_cents
 sequence
 severity
@@ -268,6 +279,7 @@ target_membership_id
 terminate_employee
 terms
 text
+third_from_centavos
 time_interval_days
 time_interval_months
 time_lead_days

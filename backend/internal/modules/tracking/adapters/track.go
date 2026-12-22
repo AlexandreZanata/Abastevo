@@ -166,7 +166,7 @@ func (s *TrackStore) ReadTrack(ctx context.Context, scope kernel.OrgScope, actor
 		return app.TrackView{}, app.ErrAccessUnrecorded
 	}
 	digest := binding(scope, view)
-	record := audit.SensitiveAccess{Category: audit.LocationTrack, Stage: audit.AccessIssued, AccountID: actor.AccountID, MembershipID: member, TargetID: request.TripID, AccessID: issued, RequestID: issued, Binding: digest}
+	record := audit.SensitiveAccess{Category: audit.LocationTrack, Stage: audit.AccessIssued, AccountID: actor.AccountID, MembershipID: member, TargetID: request.TripID, AccessID: issued, RequestID: issued, Binding: digest, DelegationID: decision.DelegationID()}
 	if err := s.Access.RecordAccess(ctx, scope, record); err != nil {
 		return app.TrackView{}, app.ErrAccessUnrecorded
 	}
