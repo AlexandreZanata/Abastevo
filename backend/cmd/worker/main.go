@@ -1250,6 +1250,7 @@ func run() error {
 			},
 		},
 		evidenceSweepSchedule(),
+		trackingRetentionSchedule(cfg.EnterpriseEnabled),
 		{Name: "account-erasure-every-minute", Kind: "account-erasure-reconcile", Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},
 		{Name: "account-provider-revoke-every-minute", Kind: accountjobs.GrantRevocationKind, Version: 1, Interval: time.Minute, Enabled: true, Build: func(string) map[string]any { return map[string]any{"version": 1} }},
 		{

@@ -16,6 +16,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// notReleased drops a legal hold that a later record released for the same
+// category and target. Holds are append-only: a release never edits them.
+const notReleased = ` AND NOT EXISTS(SELECT 1 FROM org_retention_and_holds r WHERE r.org_id=h.org_id AND r.record_kind='LEGAL_HOLD' AND r.category=h.category AND r.target_id IS NOT DISTINCT FROM h.target_id AND NOT r.hold_active AND (r.created_at,r.id)>(h.created_at,h.id))`
+
 func (s *Store) ListConsolidation(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string) (map[string]any, error) {
 	org := scope.OrgID().String()
 	return withOrgReadTx(ctx, s, scope, actor, member, org, app.GroupManagePolicy(false), false, func(tx pgx.Tx) (map[string]any, error) {
@@ -439,11 +443,11 @@ func (s *Store) SaveConsolidation(ctx context.Context, scope kernel.OrgScope, ac
 				recordKind = "DELETION_LEDGER"
 				var held int
 				if in.TargetID != "" {
-					if err := tx.QueryRow(ctx, `SELECT count(*) FROM org_retention_and_holds WHERE org_id=$1::uuid AND record_kind='LEGAL_HOLD' AND category=$2 AND target_id=$3::uuid AND hold_active=true`, org, in.Category, in.TargetID).Scan(&held); err != nil {
+					if err := tx.QueryRow(ctx, `SELECT count(*) FROM org_retention_and_holds h WHERE h.org_id=$1::uuid AND h.record_kind='LEGAL_HOLD' AND h.category=$2 AND (h.target_id=$3::uuid OR h.target_id IS NULL) AND h.hold_active`+notReleased, org, in.Category, in.TargetID).Scan(&held); err != nil {
 						return mapPGErr(err)
 					}
 				} else {
-					if err := tx.QueryRow(ctx, `SELECT count(*) FROM org_retention_and_holds WHERE org_id=$1::uuid AND record_kind='LEGAL_HOLD' AND category=$2 AND hold_active=true`, org, in.Category).Scan(&held); err != nil {
+					if err := tx.QueryRow(ctx, `SELECT count(*) FROM org_retention_and_holds h WHERE h.org_id=$1::uuid AND h.record_kind='LEGAL_HOLD' AND h.category=$2 AND h.hold_active`+notReleased, org, in.Category).Scan(&held); err != nil {
 						return mapPGErr(err)
 					}
 				}
