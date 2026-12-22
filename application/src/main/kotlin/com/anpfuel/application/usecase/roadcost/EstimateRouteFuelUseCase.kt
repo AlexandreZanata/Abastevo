@@ -62,14 +62,14 @@ class EstimateRouteFuelUseCase(
         return RouteFuelEstimate(
             vehicleName = vehicle.displayName,
             fuelProduct = estimate.fuelProduct,
-            kmPerLitre = kmPerLitre.toPlainString(),
+            kmPerLitre = text(kmPerLitre),
             unitPrice = estimate.unitPrice,
             municipality = result.municipality,
             surveyWeek = result.surveyWeek,
             centavos = centavos,
             basis = basis,
-            cityKmPerLitre = consumption.city.toPlainString(),
-            highwayKmPerLitre = consumption.highway.toPlainString(),
+            cityKmPerLitre = text(consumption.city),
+            highwayKmPerLitre = text(consumption.highway),
         )
     }
 
@@ -104,6 +104,9 @@ class EstimateRouteFuelUseCase(
             highwayBasis = if (highway != null) RouteFuelBasis.HIGHWAY else RouteFuelBasis.CITY,
         )
     }
+
+    /** As a person writes it: a measured 12.50 is 12.5. */
+    private fun text(value: BigDecimal): String = value.stripTrailingZeros().toPlainString()
 
     private fun saved(vehicleId: String): EstimatedEfficiency? = try {
         efficiency.get(vehicleId)?.let(EstimatedEfficiency::of)
