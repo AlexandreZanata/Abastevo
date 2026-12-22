@@ -53,6 +53,9 @@ type Object struct {
 	OrgID, DocumentID, SHA256, MIME string
 	Bytes, Revision                 int64
 	Synthetic, Ready                bool
+	// DelegationID is the delegation that allowed this resolution, empty when
+	// the member's own roles did. It is no part of the object's identity.
+	DelegationID string
 }
 
 func ByteLimit(mime string) (int64, error) {
@@ -96,7 +99,7 @@ func (object Object) CheckSnapshot(raw []byte) error {
 	return nil
 }
 func (object Object) SameIdentity(other Object) bool {
-	object.Ready = false
-	other.Ready = false
+	object.Ready, object.DelegationID = false, ""
+	other.Ready, other.DelegationID = false, ""
 	return object == other
 }

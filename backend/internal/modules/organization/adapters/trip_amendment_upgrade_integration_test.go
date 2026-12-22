@@ -155,6 +155,7 @@ func TestTripAmendmentPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing
 	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 229 rehearsal", err)
 	}
+	f.GrantAuthorityRead(t)
 	// EMP-TRIP-011: the upgraded logbook and finish guards read the 000233
 	// lifecycle rows, granted once the chain reaches them.
 	tripGrants(t, x.legalFixtureState)

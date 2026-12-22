@@ -111,7 +111,7 @@ func TestAccountContextsThroughActualCompanyHTTP(t *testing.T) {
 	if view["account_id"] != auth.Account.ID || view["organization"].(map[string]any)["membership_id"] != member || len(view["invitation_grants"].([]any)) == 0 || view["invitation_validity_days"] != float64(7) {
 		t.Fatal("selected context controls")
 	}
-	for _, permission := range []string{"org.structure.manage", "org.legal_entity.manage", "org.settings.manage", "org.lifecycle.manage", "org.ownership.transfer", "fleet.reservation.manage", "auth.role.assign", "idn.membership.manage", "fleet.asset.manage", "fleet.asset.assign",
+	for _, permission := range []string{"org.structure.manage", "org.legal_entity.manage", "org.settings.manage", "org.lifecycle.manage", "org.ownership.transfer", "fleet.reservation.manage", "auth.role.assign", "auth.delegation.manage", "idn.membership.manage", "fleet.asset.manage", "fleet.asset.assign",
 		"trip.mission.manage", "trip.trip.review", "meter.reading.correct", "fuel.fueling.review", "exp.expense.review", "check.template.manage", "check.incident.manage", "exp.expense.read", "exp.expense.record", "rpt.export.run", "import.batch.run", "fin.period.reopen", "trip.trip.read", "fuel.fueling.read", "integ.connection.manage", "budg.budget.manage", "fleet.supplier.manage", "fin.period.close", "fin.payment.record", "maint.workorder.review", "back.support.approve"} {
 		if !slices.Contains(view["permissions"].([]any), any(permission)) {
 			t.Fatal("fresh owner is missing a panel control", permission)

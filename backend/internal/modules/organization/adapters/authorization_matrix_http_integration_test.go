@@ -39,6 +39,7 @@ var matrixRepresentatives = []matrixRoute{
 	{"org.ownership.transfer", "/ownership-transfer/propose", true, true},
 	{"org.ownership.respond", "/ownership-transfer/read", true, false},
 	{"auth.role.assign", "/roles/list", true, false},
+	{"auth.delegation.manage", "/delegations/list", true, false},
 	{"idn.credential.manage", "/memberships/{membership_id}/devices/list", true, false},
 	{"idn.employee.manage", "/employees/matches", false, false},
 	{"idn.employee.read", "/employees/list", false, false},
@@ -279,6 +280,7 @@ func matrixPrivateState(t *testing.T, fx deviceFixtureState) string {
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,request_id,revision) FROM org_support_events x),
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_support_operator_grants x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_role_assignments x),
+	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_delegations x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,employee_id) FROM org_employee_profiles x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,revision) FROM org_settings_versions x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,transfer_id) FROM org_ownership_transfers x),
@@ -670,8 +672,10 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 							// ownership response and own documents are refused. The
 							// recorded track is of a trip whose stored unit is the
 							// scoped one, so an O cell covers it (EMP-GPS-012), and a
-							// list of B-BR-EMP-700 opens with the member's reach.
-							reach := slices.Contains([]string{"fleet.asset.read", "meter.reading.correct", "trip.trip.review", "trip.trip.close_for_other", "trip.mission.manage", "check.incident.manage", "exp.expense.review"}, entry.permission)
+							// list of B-BR-EMP-700 opens with the member's reach. A
+							// role of one unit is also passed on for that unit
+							// (B-BR-EMP-721).
+							reach := slices.Contains([]string{"auth.delegation.manage", "fleet.asset.read", "meter.reading.correct", "trip.trip.review", "trip.trip.close_for_other", "trip.mission.manage", "check.incident.manage", "exp.expense.review"}, entry.permission)
 							if !((reach || entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live" || entry.permission == "fuel.fueling.review" || entry.permission == "fuel.fueling.amend") && want == 200) {
 								want, code, key = 403, "FORBIDDEN", entry.permission
 							}
@@ -758,10 +762,10 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 			}
 		})
 	}
-	if exercised != 630 || allowed != 248 || denied != 382 {
+	if exercised != 640 || allowed != 254 || denied != 386 {
 		t.Fatal("runtime matrix coverage drift", exercised, allowed, denied)
 	}
-	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 21 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant opens only the lists filtered by its reach, no other organization-level representative nor another unit's asset", exercised, allowed, denied)
+	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 20 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant opens only the lists filtered by its reach, no other organization-level representative nor another unit's asset", exercised, allowed, denied)
 }
 
 func matrixCardPreviewSource(t *testing.T, fx deviceFixtureState, router chi.Router, owner matrixPerson, base string) (string, string) {

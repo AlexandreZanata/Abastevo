@@ -127,9 +127,12 @@ func (s *RoleStore) target(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope
 	}
 	return nil
 }
+
+// currentRoleKeys lists the roles the member holds. A delegated one never
+// lets anyone give, change or end a role (B-BR-EMP-724).
 func currentRoleKeys(scope kernel.OrgScope, member string, assignments []d.Assignment, at time.Time) ([]d.Role, error) {
 	roles := []d.Role{}
-	for _, a := range assignments {
+	for _, a := range d.OwnAssignments(assignments) {
 		v, e := a.Snapshot(scope)
 		if e != nil {
 			return nil, e

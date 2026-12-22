@@ -106,7 +106,8 @@ func (g *ExportAuthority) CheckDataTx(ctx context.Context, tx pgx.Tx, scope kern
 // covers reports, under database time, whether the member's current
 // assignments cover permission for the whole organization. A missing grant
 // is the bounded permission denial; structural and own-records grants never
-// cover the organization target.
+// cover the organization target. A received role does not count either: a file
+// would outlive the delegation (B-BR-EMP-721).
 func (g *ExportAuthority) covers(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, member string, permission permissions.Permission) error {
 	assignments, err := g.Roles.CandidatesTx(ctx, tx, scope, member)
 	if err != nil {
@@ -123,7 +124,7 @@ func (g *ExportAuthority) covers(ctx context.Context, tx pgx.Tx, scope kernel.Or
 		return exports.ErrUnavailable
 	}
 	facts := permissions.ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}
-	if _, err := permissions.CoveringRules(scope, member, assignments, permission, facts, now.Time); err != nil {
+	if _, err := permissions.CoveringRules(scope, member, permissions.OwnAssignments(assignments), permission, facts, now.Time); err != nil {
 		if errors.Is(err, permissions.ErrPermissionDenied) {
 			return err
 		}

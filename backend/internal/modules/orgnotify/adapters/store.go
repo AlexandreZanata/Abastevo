@@ -290,7 +290,7 @@ func (s *Store) eligible(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, 
 		if !valid {
 			continue
 		}
-		rule, err := permissions.SystemCatalog().Lookup(v.Role, permissions.Permission(permission))
+		rule, err := assignment.Rule(permissions.Permission(permission))
 		if err != nil {
 			return false, domain.ErrUnavailable
 		}

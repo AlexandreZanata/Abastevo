@@ -484,7 +484,7 @@ func (s *OwnershipTransferStore) handover(ctx context.Context, tx pgx.Tx, scope 
 		return e
 	}
 	adminExists := false
-	for _, v := range candidates {
+	for _, v := range roles.OwnAssignments(candidates) {
 		a, e := v.Snapshot(scope)
 		if e != nil {
 			return e

@@ -54,10 +54,14 @@
   },
   {
    "permission": "auth.delegation.manage",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "This access-management permission has no production route; existing role reads explicitly retain auth.role.assign."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/delegations/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/delegations/create",
+    "POST /v1/orgs/{org_id}/delegations/list",
+    "POST /v1/orgs/{org_id}/delegations/{delegation_id}/revoke"
+   ],
+   "reason": ""
   },
   {
    "permission": "auth.role.assign",

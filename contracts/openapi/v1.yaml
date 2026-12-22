@@ -533,7 +533,6 @@ paths:
                 pending_sources:
                 - MANAGED_ACCESS
                 - DEVICE_ENROLMENTS
-                - DELEGATIONS
                 - OPERATIONAL_WORK
                 - LATE_INTAKE
   /v1/orgs/{org_id}/memberships/{membership_id}/offboarding/complete:
@@ -629,7 +628,6 @@ paths:
                 pending_sources:
                 - MANAGED_ACCESS
                 - DEVICE_ENROLMENTS
-                - DELEGATIONS
                 - OPERATIONAL_WORK
                 - LATE_INTAKE
                 operation_id: 7b0e2a54-0000-4000-8000-000000001031
@@ -715,7 +713,6 @@ paths:
                 pending_sources:
                 - MANAGED_ACCESS
                 - DEVICE_ENROLMENTS
-                - DELEGATIONS
                 - OPERATIONAL_WORK
                 - LATE_INTAKE
       x-abastevo-self-membership:
@@ -810,7 +807,6 @@ paths:
                 pending_sources:
                 - MANAGED_ACCESS
                 - DEVICE_ENROLMENTS
-                - DELEGATIONS
                 - OPERATIONAL_WORK
                 - LATE_INTAKE
                 operation_id: 7b0e2a54-0000-4000-8000-000000001031
@@ -2731,6 +2727,255 @@ paths:
                   revision: 1
                   data_mode: SYNTHETIC
                 next_cursor: ''
+  /v1/orgs/{org_id}/delegations/list:
+    post:
+      tags:
+      - enterprise-access
+      operationId: enterpriseDelegationList
+      summary: List the delegations a member gave or received
+      description: EMP-AUTH-007. Newest-first page of the delegations this member gave or received; who holds auth.role.assign over the organization sees all of them. Without history only scheduled, active and ineffective ones. The state is computed by the server clock when read. With options the answer also names what this member can pass, to whom and for how long at most; search narrows the people offered. Opaque 15-minute cursor. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current auth.delegation.manage with fresh company proof; what a member received through a delegation never counts for it. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: auth.delegation.manage
+        write: false
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseDelegationListRequest'
+            example:
+              page:
+                limit: 20
+                cursor: ''
+              history: false
+              options: true
+              search: ''
+      responses:
+        '200':
+          description: Private current authorized read.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseDelegationPage'
+              example:
+                items: []
+                next_cursor: ''
+                at: '2026-12-22T12:30:00.5Z'
+                data_mode: SYNTHETIC
+                options:
+                  maximum_days: 90
+                  sources:
+                  - assignment_id: 7b0e2a54-0000-4000-8000-000000003001
+                    role: FLEET_MANAGER
+                    scope_type: ORG
+                    scope_target: 7b0e2a54-0000-4000-8000-000000000001
+                    scope_name: ''
+                    roles:
+                    - FLEET_MANAGER
+                    - SUPERVISOR
+                  substitutes:
+                  - membership_id: 7b0e2a54-0000-4000-8000-000000000b01
+                    name: Synthetic substitute
+                  more_substitutes: false
+                  units:
+                  - id: 7b0e2a54-0000-4000-8000-000000000101
+                    name: Synthetic unit
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/delegations/create:
+    post:
+      tags:
+      - enterprise-access
+      operationId: enterpriseDelegationCreate
+      summary: Pass an own role to another member for a limited time
+      description: EMP-AUTH-007. The role comes from one live assignment of this member and never reaches beyond it - neither in role nor in place. OWNER and ADMIN never pass. The end is required and lies at most delegation_maximum_days of the company settings after the start, which is now when omitted. The other member is ACTIVE in the same organization. What was received cannot be passed on (FORBIDDEN). The same role, place and person from the same assignment at an overlapping time is CONFLICT. The delegation has effect only while that assignment, this member and the other member are active. An identical retry returns the same delegation and any other reuse is OPERATION_ID_REUSED. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current auth.delegation.manage with fresh company proof; what a member received through a delegation never counts for it. Exactly one audit event commits with the effect. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: auth.delegation.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 201
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseDelegationCreateRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000003101
+              assignment_id: 7b0e2a54-0000-4000-8000-000000003001
+              membership_id: 7b0e2a54-0000-4000-8000-000000000b01
+              role: SUPERVISOR
+              scope: ORG
+              target_id: 7b0e2a54-0000-4000-8000-000000000001
+              valid_to: '2027-01-15T03:00:00Z'
+              reason: Synthetic holiday
+      responses:
+        '201':
+          description: Private committed delegation.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseDelegationResult'
+              example:
+                id: 7b0e2a54-0000-4000-8000-000000003101
+                delegator:
+                  membership_id: 7b0e2a54-0000-4000-8000-000000000a01
+                  name: Synthetic manager
+                delegate:
+                  membership_id: 7b0e2a54-0000-4000-8000-000000000b01
+                  name: Synthetic substitute
+                role: SUPERVISOR
+                scope_type: ORG
+                scope_target: 7b0e2a54-0000-4000-8000-000000000001
+                scope_name: ''
+                valid_from: '2026-12-22T11:00:00Z'
+                valid_to: '2027-01-15T03:00:00Z'
+                reason: Synthetic holiday
+                revision: 1
+                state: ACTIVE
+                may_revoke: true
+                created_at: '2026-12-22T11:00:00Z'
+                data_mode: SYNTHETIC
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/delegations/{delegation_id}/revoke:
+    post:
+      tags:
+      - enterprise-access
+      operationId: enterpriseDelegationRevoke
+      summary: End a delegation before its time
+      description: EMP-AUTH-007. The member who gave it, or who holds auth.role.assign over the organization, ends it at once; a delegation of somebody else is NOT_FOUND for any other member. A stale revision or a delegation that already ended is CONFLICT. A suspended organization still accepts it. Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current auth.delegation.manage with fresh company proof; what a member received through a delegation never counts for it. Exactly one audit event commits with the effect. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: auth.delegation.manage
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: delegation_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Canonical private delegation selector. Foreign or missing records remain hidden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseDelegationRevokeRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000003102
+              revision: 1
+      responses:
+        '200':
+          description: Private committed end.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseDelegationResult'
+              example:
+                id: 7b0e2a54-0000-4000-8000-000000003101
+                delegator:
+                  membership_id: 7b0e2a54-0000-4000-8000-000000000a01
+                  name: Synthetic manager
+                delegate:
+                  membership_id: 7b0e2a54-0000-4000-8000-000000000b01
+                  name: Synthetic substitute
+                role: SUPERVISOR
+                scope_type: ORG
+                scope_target: 7b0e2a54-0000-4000-8000-000000000001
+                scope_name: ''
+                valid_from: '2026-12-22T11:00:00Z'
+                valid_to: '2027-01-15T03:00:00Z'
+                reason: Synthetic holiday
+                revision: 2
+                state: ENDED
+                may_revoke: false
+                created_at: '2026-12-22T11:00:00Z'
+                data_mode: SYNTHETIC
+                ended_at: '2026-12-29T11:00:00Z'
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/cost-centres/create:
     post:
       tags:
@@ -44625,15 +44870,14 @@ components:
           - ORG_F1
         pending_sources:
           type: array
-          minItems: 5
-          maxItems: 5
+          minItems: 4
+          maxItems: 4
           uniqueItems: true
           items:
             type: string
             enum:
             - MANAGED_ACCESS
             - DEVICE_ENROLMENTS
-            - DELEGATIONS
             - OPERATIONAL_WORK
             - LATE_INTAKE
       example:
@@ -44656,7 +44900,6 @@ components:
         pending_sources:
         - MANAGED_ACCESS
         - DEVICE_ENROLMENTS
-        - DELEGATIONS
         - OPERATIONAL_WORK
         - LATE_INTAKE
     EnterpriseOffboardingResult:
@@ -44740,15 +44983,14 @@ components:
           - ORG_F1
         pending_sources:
           type: array
-          minItems: 5
-          maxItems: 5
+          minItems: 4
+          maxItems: 4
           uniqueItems: true
           items:
             type: string
             enum:
             - MANAGED_ACCESS
             - DEVICE_ENROLMENTS
-            - DELEGATIONS
             - OPERATIONAL_WORK
             - LATE_INTAKE
         operation_id:
@@ -44791,7 +45033,6 @@ components:
         pending_sources:
         - MANAGED_ACCESS
         - DEVICE_ENROLMENTS
-        - DELEGATIONS
         - OPERATIONAL_WORK
         - LATE_INTAKE
         operation_id: 7b0e2a54-0000-4000-8000-000000001031
@@ -45709,6 +45950,473 @@ components:
           revision: 1
           data_mode: SYNTHETIC
         next_cursor: ''
+    EnterpriseDelegationRole:
+      type: string
+      enum:
+      - FLEET_MANAGER
+      - SUPERVISOR
+      - FINANCE
+      - APPROVER
+      example: SUPERVISOR
+      description: The roles that can be passed for a time (B-BR-EMP-720).
+    EnterpriseDelegationScope:
+      type: string
+      enum:
+      - ORG
+      - UNIT
+      - COST_CENTRE
+      - TEAM
+      - ASSET
+      example: ORG
+      description: ORG targets the organization; the others target one unit, cost centre, team or asset of it.
+    EnterpriseDelegationPerson:
+      type: object
+      additionalProperties: false
+      properties:
+        membership_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        name:
+          type: string
+          maxLength: 200
+          description: Empty when the person has no name any more.
+      required:
+      - membership_id
+      - name
+      example:
+        membership_id: 7b0e2a54-0000-4000-8000-000000000b01
+        name: Synthetic substitute
+      description: A member of a delegation by the current name only.
+    EnterpriseDelegationCreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        schema_version:
+          type: integer
+          enum:
+          - 1
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        assignment_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        membership_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        role:
+          $ref: '#/components/schemas/EnterpriseDelegationRole'
+        scope:
+          $ref: '#/components/schemas/EnterpriseDelegationScope'
+        target_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        valid_from:
+          type: string
+          format: date-time
+          description: Now or later; omitted means the server instant.
+        valid_to:
+          type: string
+          format: date-time
+          description: Required end, after the start and within the limit of the company settings.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+      required:
+      - schema_version
+      - operation_id
+      - assignment_id
+      - membership_id
+      - role
+      - scope
+      - target_id
+      - valid_to
+      - reason
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000003101
+        assignment_id: 7b0e2a54-0000-4000-8000-000000003001
+        membership_id: 7b0e2a54-0000-4000-8000-000000000b01
+        role: SUPERVISOR
+        scope: ORG
+        target_id: 7b0e2a54-0000-4000-8000-000000000001
+        valid_to: '2027-01-15T03:00:00Z'
+        reason: Synthetic holiday
+      description: A role of one own assignment for another member until a required end.
+    EnterpriseDelegationRevokeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        schema_version:
+          type: integer
+          enum:
+          - 1
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          minimum: 1
+      required:
+      - schema_version
+      - operation_id
+      - revision
+      example:
+        schema_version: 1
+        operation_id: 7b0e2a54-0000-4000-8000-000000003102
+        revision: 1
+      description: End of the path delegation at the revision that was read.
+    EnterpriseDelegation:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        delegator:
+          $ref: '#/components/schemas/EnterpriseDelegationPerson'
+        delegate:
+          $ref: '#/components/schemas/EnterpriseDelegationPerson'
+        role:
+          $ref: '#/components/schemas/EnterpriseDelegationRole'
+        scope_type:
+          $ref: '#/components/schemas/EnterpriseDelegationScope'
+        scope_target:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        scope_name:
+          type: string
+          maxLength: 200
+          description: Current name of the place; empty for the whole organization.
+        valid_from:
+          type: string
+          format: date-time
+        valid_to:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 2
+        state:
+          type: string
+          enum:
+          - SCHEDULED
+          - ACTIVE
+          - INEFFECTIVE
+          - ENDED
+          description: Computed when read. INEFFECTIVE is inside its time while the assignment behind it or one of the two people is not active.
+        may_revoke:
+          type: boolean
+          description: Whether this member can end it now.
+        created_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+          description: Present only when somebody ended it before its time.
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+          - PILOT
+      required:
+      - id
+      - delegator
+      - delegate
+      - role
+      - scope_type
+      - scope_target
+      - scope_name
+      - valid_from
+      - valid_to
+      - reason
+      - revision
+      - state
+      - may_revoke
+      - created_at
+      - data_mode
+      example:
+        id: 7b0e2a54-0000-4000-8000-000000003101
+        delegator:
+          membership_id: 7b0e2a54-0000-4000-8000-000000000a01
+          name: Synthetic manager
+        delegate:
+          membership_id: 7b0e2a54-0000-4000-8000-000000000b01
+          name: Synthetic substitute
+        role: SUPERVISOR
+        scope_type: ORG
+        scope_target: 7b0e2a54-0000-4000-8000-000000000001
+        scope_name: ''
+        valid_from: '2026-12-22T11:00:00Z'
+        valid_to: '2027-01-15T03:00:00Z'
+        reason: Synthetic holiday
+        revision: 1
+        state: ACTIVE
+        may_revoke: true
+        created_at: '2026-12-22T11:00:00Z'
+        data_mode: SYNTHETIC
+      description: One delegation as the organization holds it now.
+    EnterpriseDelegationResult:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        delegator:
+          $ref: '#/components/schemas/EnterpriseDelegationPerson'
+        delegate:
+          $ref: '#/components/schemas/EnterpriseDelegationPerson'
+        role:
+          $ref: '#/components/schemas/EnterpriseDelegationRole'
+        scope_type:
+          $ref: '#/components/schemas/EnterpriseDelegationScope'
+        scope_target:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        scope_name:
+          type: string
+          maxLength: 200
+          description: Current name of the place; empty for the whole organization.
+        valid_from:
+          type: string
+          format: date-time
+        valid_to:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 2
+        state:
+          type: string
+          enum:
+          - SCHEDULED
+          - ACTIVE
+          - INEFFECTIVE
+          - ENDED
+          description: Computed when read. INEFFECTIVE is inside its time while the assignment behind it or one of the two people is not active.
+        may_revoke:
+          type: boolean
+          description: Whether this member can end it now.
+        created_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+          description: Present only when somebody ended it before its time.
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+          - PILOT
+        replayed:
+          type: boolean
+      required:
+      - id
+      - delegator
+      - delegate
+      - role
+      - scope_type
+      - scope_target
+      - scope_name
+      - valid_from
+      - valid_to
+      - reason
+      - revision
+      - state
+      - may_revoke
+      - created_at
+      - data_mode
+      - replayed
+      example:
+        id: 7b0e2a54-0000-4000-8000-000000003101
+        delegator:
+          membership_id: 7b0e2a54-0000-4000-8000-000000000a01
+          name: Synthetic manager
+        delegate:
+          membership_id: 7b0e2a54-0000-4000-8000-000000000b01
+          name: Synthetic substitute
+        role: SUPERVISOR
+        scope_type: ORG
+        scope_target: 7b0e2a54-0000-4000-8000-000000000001
+        scope_name: ''
+        valid_from: '2026-12-22T11:00:00Z'
+        valid_to: '2027-01-15T03:00:00Z'
+        reason: Synthetic holiday
+        revision: 1
+        state: ACTIVE
+        may_revoke: true
+        created_at: '2026-12-22T11:00:00Z'
+        data_mode: SYNTHETIC
+        replayed: false
+      description: Committed delegation after a creation or an end.
+    EnterpriseDelegationListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        page:
+          $ref: '#/components/schemas/EnterpriseRolePageInput'
+        history:
+          type: boolean
+          description: Also the ones that ended.
+        options:
+          type: boolean
+          description: Also what this member can pass and to whom.
+        search:
+          type: string
+          maxLength: 80
+          description: Part of a name among the people offered.
+      example:
+        page:
+          limit: 20
+          cursor: ''
+        history: false
+        options: true
+        search: ''
+      description: Page of delegations and, on request, the choices of a new one.
+    EnterpriseDelegationSource:
+      type: object
+      additionalProperties: false
+      properties:
+        assignment_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        role:
+          type: string
+          maxLength: 40
+        scope_type:
+          $ref: '#/components/schemas/EnterpriseDelegationScope'
+        scope_target:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        scope_name:
+          type: string
+          maxLength: 200
+        roles:
+          type: array
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/EnterpriseDelegationRole'
+        valid_to:
+          type: string
+          format: date-time
+          description: End of the assignment, when it has one.
+      required:
+      - assignment_id
+      - role
+      - scope_type
+      - scope_target
+      - scope_name
+      - roles
+      example:
+        assignment_id: 7b0e2a54-0000-4000-8000-000000003001
+        role: FLEET_MANAGER
+        scope_type: ORG
+        scope_target: 7b0e2a54-0000-4000-8000-000000000001
+        scope_name: ''
+        roles:
+        - FLEET_MANAGER
+        - SUPERVISOR
+      description: One live assignment of this member and the roles it can pass.
+    EnterpriseDelegationOptions:
+      type: object
+      additionalProperties: false
+      properties:
+        maximum_days:
+          type: integer
+          minimum: 1
+          maximum: 180
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnterpriseDelegationSource'
+        substitutes:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseDelegationPerson'
+        more_substitutes:
+          type: boolean
+          description: More people match; a search narrows them.
+        units:
+          type: array
+          maxItems: 100
+          description: Active units, for a member who holds an assignment over the whole organization.
+          items:
+            type: object
+            additionalProperties: false
+            description: One active unit.
+            properties:
+              id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              name:
+                type: string
+                maxLength: 200
+            required:
+            - id
+            - name
+            example:
+              id: 7b0e2a54-0000-4000-8000-000000000101
+              name: Synthetic unit
+      required:
+      - maximum_days
+      - sources
+      - substitutes
+      - more_substitutes
+      - units
+      example:
+        maximum_days: 90
+        sources:
+        - assignment_id: 7b0e2a54-0000-4000-8000-000000003001
+          role: FLEET_MANAGER
+          scope_type: ORG
+          scope_target: 7b0e2a54-0000-4000-8000-000000000001
+          scope_name: ''
+          roles:
+          - FLEET_MANAGER
+          - SUPERVISOR
+        substitutes:
+        - membership_id: 7b0e2a54-0000-4000-8000-000000000b01
+          name: Synthetic substitute
+        more_substitutes: false
+        units:
+        - id: 7b0e2a54-0000-4000-8000-000000000101
+          name: Synthetic unit
+      description: Choices of a new delegation for this member at this moment.
+    EnterpriseDelegationPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseDelegation'
+        next_cursor:
+          type: string
+        at:
+          type: string
+          format: date-time
+          description: Server instant the states were computed at.
+        data_mode:
+          type: string
+          enum:
+          - SYNTHETIC
+          - PILOT
+        options:
+          $ref: '#/components/schemas/EnterpriseDelegationOptions'
+      required:
+      - items
+      - next_cursor
+      - at
+      - data_mode
+      example:
+        items: []
+        next_cursor: ''
+        at: '2026-12-22T12:30:00.5Z'
+        data_mode: SYNTHETIC
+      description: Page of delegations, newest first; next_cursor is empty on the last page.
     EnterpriseInvitationGrant:
       type: object
       additionalProperties: false
@@ -48096,7 +48804,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 56
+          maxItems: 57
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -48114,6 +48822,7 @@ components:
             - fleet.reservation.manage
             - meter.reading.correct
             - auth.role.assign
+            - auth.delegation.manage
             - idn.membership.manage
             - doc.document.view_content
             - subs.plan.read
@@ -48160,7 +48869,7 @@ components:
         scoped_permissions:
           type: array
           uniqueItems: true
-          maxItems: 11
+          maxItems: 12
           description: Current UI hints for permissions held only over a unit, cost centre, team or asset. The lists of
             these permissions return only the records inside that reach; no value is also in permissions.
           items:
@@ -48177,6 +48886,7 @@ components:
             - fuel.fueling.review
             - exp.expense.review
             - check.incident.manage
+            - auth.delegation.manage
         invitation_grants:
           type: array
           uniqueItems: true

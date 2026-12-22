@@ -176,6 +176,7 @@ END $$`); err != nil {
 		}
 	}
 
+	f.GrantAuthorityRead(t)
 	f.GrantFleetUsage(t)
 	f.GrantMeterUsage(t)
 	f.GrantAssignmentReductions(t)
@@ -291,6 +292,35 @@ func randomHex(t *testing.T, size int) string {
 		t.Fatal("orgtest random identifier unavailable")
 	}
 	return hex.EncodeToString(data)
+}
+
+// GrantAuthorityRead lets the ordinary login read received delegations, which
+// every authority read joins since 000346. The upgrade tests run today's
+// authority on an earlier schema, where nobody had delegated: an empty table
+// in a later schema of this login's path says that, and 000346 takes its
+// place because public comes first. Such a test calls this again after the rest
+// of the chain, as the migration command does with the grants of a release.
+func (f *Fixture) GrantAuthorityRead(t *testing.T) {
+	t.Helper()
+	var roles, installed bool
+	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_role_assignments') IS NOT NULL,to_regclass('public.org_delegations') IS NOT NULL`).Scan(&roles, &installed); err != nil {
+		t.Fatal(err)
+	}
+	r := pgx.Identifier{f.RuntimeRole}.Sanitize()
+	switch {
+	case installed:
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT ON org_delegations TO "+r); err != nil {
+			t.Fatal(err)
+		}
+	case roles:
+		if _, err := f.Admin.Exec(t.Context(), `CREATE SCHEMA orgtest_earlier;
+CREATE TABLE orgtest_earlier.org_delegations(org_id UUID,id UUID,source_assignment_id UUID,delegator_membership_id UUID,delegate_membership_id UUID,
+ role TEXT,scope_type TEXT,scope_target UUID,valid_from TIMESTAMPTZ,valid_to TIMESTAMPTZ,reason TEXT,ended_at TIMESTAMPTZ);
+GRANT USAGE ON SCHEMA orgtest_earlier TO `+r+`;GRANT SELECT ON orgtest_earlier.org_delegations TO `+r+`;
+ALTER ROLE `+r+` SET search_path=public,orgtest_earlier`); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // GrantTeamReductions provisions only this disposable runtime role's current

@@ -184,6 +184,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, member.EmployeeMergeAuditDefinitions()...)
 	definitions = append(definitions, member.DeviceAuditDefinitions()...)
 	definitions = append(definitions, accesspg.RoleAuditDefinitions()...)
+	definitions = append(definitions, accesspg.DelegationAuditDefinitions()...)
 	definitions = append(definitions, orgpg.OwnershipTransferAuditDefinitions()...)
 	definitions = append(definitions, syncpg.AuditDefinitions()...)
 	definitions = append(definitions, reviewpg.PeriodAuditDefinitions()...)
@@ -252,6 +253,7 @@ func Register(router chi.Router, o Options) error {
 		{Class: "idn.membership", Permissions: []string{"idn.membership.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic membership lifecycle uses identity v1 write200/hour on every axis; production measurement remains required."},
 		{Class: "idn.employee", Permissions: []string{"idn.employee.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic employee register only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "idn.device", Permissions: []string{"idn.credential.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic scoped device enrollment and revocation inherit identity v1 write200/hour on every axis; current source membership precedes admission and production measurement remains required."},
+		{Class: "auth.delegation", Permissions: []string{"auth.delegation.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Temporary delegation of an own role inherits the identity v1 write allowance on every axis."},
 		{Class: "auth.role", Permissions: []string{"auth.role.assign"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic role management only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "trip.mission", Permissions: []string{"trip.mission.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic mission create, assign and cancel commands inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
 		{Class: "trip.close", Permissions: []string{"trip.trip.close_for_other"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic supervisor trip closures and handovers (EMP-TRIP-012) inherit identity v1 write 200/hour on every organization/account/web axis; production measurement and cleanup remain required."},
@@ -699,6 +701,12 @@ func Register(router chi.Router, o Options) error {
 	if err != nil {
 		return err
 	}
+	// B-BR-EMP-720..728: temporary delegation of an own role.
+	delegationStore := &accesspg.DelegationStore{Pool: o.Pool, Audit: auditStore, Notices: noticeStore, Authority: &orgpg.DelegationAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Settings: settings}}
+	delegationAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Records: accessweb.DelegationRecords{}, Now: time.Now}
+	if err := accessweb.RegisterDelegations(router, access.DelegationService{Enabled: true, Repository: delegationStore}, cookies, gateway, delegationAuthorization); err != nil {
+		return err
+	}
 	// B-BR-EMP-666..669: payments of approved employee-paid expenses.
 	reimbursed := expensepg.ReimbursementStore{Pool: o.Pool, Audit: auditStore, Notices: noticeStore, Authority: orgpg.ReimbursementAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
 	if err := expenseweb.RegisterReimbursements(router, reimbursed, cookies, gateway, budgetAuthorization); err != nil {
@@ -740,7 +748,7 @@ func Register(router chi.Router, o Options) error {
 // registerNotices mounts the four own-inbox routes (EMP-NOTIF-001). Their
 // writes use a dedicated route-class admission, not a catalog permission.
 func registerNotices(router chi.Router, o Options, cookies companyweb.Handler, gateway orgapi.Gateway, roles *accesspg.Store, allowance identity.OperationQuota) (*notifypg.Store, error) {
-	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind())
+	definitions := append(slices.Clone(o.NoticeKinds), orgpg.ClosureNoticeKind(), intelpg.FindingNoticeKind(), expensepg.ReimbursementNoticeKind(), accesspg.DelegationNoticeKind())
 	if o.BillingEnabled {
 		definitions = append(definitions, datapg.WatchNoticeKind())
 	}

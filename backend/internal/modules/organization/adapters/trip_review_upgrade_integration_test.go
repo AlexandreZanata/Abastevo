@@ -180,6 +180,7 @@ func TestTripReviewPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T)
 	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 226 rehearsal", err)
 	}
+	f.GrantAuthorityRead(t)
 	// The pre-existing trip is a draft that its author now submits and an
 	// independent reviewer decides.
 	tripReviewGrants(t, f)

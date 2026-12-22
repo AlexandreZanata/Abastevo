@@ -3,10 +3,12 @@ package adapters
 import (
 	"context"
 	"errors"
+	"slices"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/trip"
 	fleetapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
@@ -220,6 +222,23 @@ func handoverParties(ctx context.Context, queries *q.Queries, org, tripID string
 	return out, nil
 }
 
+// settleDelegation refuses with self when every delegation in use was given by
+// a party of the record: its author, driver or receiver, or one of people.
+func settleDelegation(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, record string, self error, people ...app.Person) error {
+	ids := []string{}
+	for _, p := range people {
+		ids = append(append(ids, p.MembershipID), p.Employees...)
+	}
+	free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, record, ids...)
+	if err != nil {
+		return err
+	}
+	if !free {
+		return self
+	}
+	return nil
+}
+
 // decisionOf rebuilds the result of one operation from its stored entries.
 func decisionOf(rows []q.TripReviewOperationEntriesRow, v app.DecisionInput) (app.DecisionResult, error) {
 	for _, row := range rows {
@@ -350,6 +369,15 @@ func (s *ReviewStore) DecideTripReview(ctx context.Context, scope kernel.OrgScop
 		}
 		added, err := app.DecideRevision(revisions, v, self, author, driver, amender, others...)
 		if err != nil {
+			return err
+		}
+		// B-BR-EMP-725: nor for the person behind a delegation, who may have
+		// amended, closed or handed over the trip.
+		excluded := others
+		if amender != nil {
+			excluded = append(slices.Clone(others), *amender)
+		}
+		if err := settleDelegation(ctx, tx, scope, v.TripID, review.ErrSelfApproval, excluded...); err != nil {
 			return err
 		}
 		// B-BR-EMP-359: the period of the stored start reporting day, read

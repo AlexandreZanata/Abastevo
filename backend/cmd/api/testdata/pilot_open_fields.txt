@@ -16,6 +16,7 @@ archived
 asset_id
 asset_ids
 assignee_employee_id
+assignment_id
 attribution
 author_membership_id
 avoid_ferry

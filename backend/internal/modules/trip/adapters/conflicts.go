@@ -454,6 +454,13 @@ func (s *ConflictStore) ResolveTripConflict(ctx context.Context, scope kernel.Or
 		if app.SelfReview(self, parties...) {
 			return review.ErrSelfApproval
 		}
+		drivers := []app.Person{}
+		if view.Fact.Start != nil {
+			drivers = append(drivers, app.Person{Employees: []string{view.Fact.Start.DriverID}})
+		}
+		if err := settleDelegation(ctx, tx, scope, in.ReviewItemID, review.ErrSelfApproval, drivers...); err != nil {
+			return err
+		}
 		if err := app.DecideConflict(view, in, facts); err != nil {
 			return err
 		}
