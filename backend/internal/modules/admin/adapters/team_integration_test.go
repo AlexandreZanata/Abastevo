@@ -1,0 +1,420 @@
+//go:build integration
+
+package adapters
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type teamHarness struct {
+	t       *testing.T
+	pool    *pgxpool.Pool
+	store   *Store
+	service *app.Service
+	owner   app.Session
+	keys    int
+}
+
+func newTeam(t *testing.T) *teamHarness {
+	pool := freshDB(t)
+	store := NewStore(pool)
+	key := syntheticKey('o')
+	h := &teamHarness{t: t, pool: pool, store: store, service: &app.Service{
+		Store: store, Team: store, NewID: newUUID,
+		Keys: []domain.ConfiguredKey{{Hash: domain.HashKey(key), Fingerprint: domain.Fingerprint(domain.HashKey(key))}},
+	}}
+	h.owner = h.login(key)
+	if !h.owner.Owner() {
+		t.Fatal("owner session expected")
+	}
+	return h
+}
+
+func (h *teamHarness) login(key string) app.Session {
+	h.t.Helper()
+	result, err := h.service.Login(context.Background(), key, hashIP("198.51.100.7"), "req")
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	session, err := h.service.Authenticate(context.Background(), result.Token)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return session
+}
+
+func (h *teamHarness) command(session app.Session, need domain.Permission, action string) app.Mutation {
+	h.keys++
+	id, _ := newUUID()
+	return app.Mutation{SessionID: session.ID, Need: need, Action: action, TargetType: "synthetic", Reason: "synthetic reason",
+		Key: id, RequestHash: hashIP(fmt.Sprint(action, h.keys)), RequestID: "req", ClientIPHash: hashIP("198.51.100.7"), Now: time.Now()}
+}
+
+func (h *teamHarness) own(action string) app.Mutation {
+	return h.command(h.owner, domain.OwnerOnly, action)
+}
+
+func (h *teamHarness) role(name string, permissions ...string) string {
+	h.t.Helper()
+	if _, err := h.service.SaveRole(context.Background(), h.own("role"), app.RoleInput{Name: name, Permissions: permissions}); err != nil {
+		h.t.Fatal(err)
+	}
+	team, err := h.service.ListTeam(context.Background())
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	for _, role := range team.Roles {
+		if role.Name == name {
+			return role.ID
+		}
+	}
+	h.t.Fatal("role not listed")
+	return ""
+}
+
+func (h *teamHarness) member(name string, roles ...string) (id, key string) {
+	h.t.Helper()
+	invited, err := h.service.InviteMember(context.Background(), h.own("invite"), app.MemberInput{Name: name, RoleIDs: roles})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	accepted, err := h.service.AcceptInvite(context.Background(), invited.Invitation, hashIP("198.51.100.8"), "req")
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return invited.MemberID, accepted.Key
+}
+
+func (h *teamHarness) find(id string) app.Member {
+	h.t.Helper()
+	team, err := h.service.ListTeam(context.Background())
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	for _, member := range team.Members {
+		if member.ID == id {
+			return member
+		}
+	}
+	h.t.Fatal("person not listed")
+	return app.Member{}
+}
+
+func touch(ctx context.Context, _ pgx.Tx) (app.MutationResult, []app.AuditEvent, error) {
+	return app.MutationResult{Status: 204}, nil, nil
+}
+
+func (h *teamHarness) alive(session app.Session, need domain.Permission) error {
+	_, err := h.store.Mutate(context.Background(), h.command(session, need, "touch"), touch)
+	return err
+}
+
+func TestTeam_BO05_BO06_InvitationBecomesOnePersonalKey(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	role := h.role("Moderação", "moderation.read", "moderation.decide")
+	command := h.own("invite")
+	invited, err := h.service.InviteMember(ctx, command, app.MemberInput{Name: "Ana Lúcia", RoleIDs: []string{role}})
+	if err != nil || !domain.ValidSecret(domain.InviteKeyPrefix, invited.Invitation) {
+		t.Fatalf("invited=%+v err=%v", invited.MemberID, err)
+	}
+	// A stored retry answers the same person without the value.
+	again, err := h.service.InviteMember(ctx, command, app.MemberInput{Name: "Ana Lúcia", RoleIDs: []string{role}})
+	if err != nil || again.MemberID != invited.MemberID || again.Invitation != "" {
+		t.Fatalf("retry=%+v err=%v", again, err)
+	}
+	// An invitation is not a login key.
+	if _, err := h.service.Login(ctx, invited.Invitation, hashIP("198.51.100.9"), "req"); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("invitation opened a session: %v", err)
+	}
+	accepted, err := h.service.AcceptInvite(ctx, invited.Invitation, hashIP("198.51.100.8"), "req")
+	if err != nil || accepted.Name != "Ana Lúcia" || !domain.ValidSecret(domain.MemberKeyPrefix, accepted.Key) {
+		t.Fatalf("name=%q err=%v", accepted.Name, err)
+	}
+	if _, err := h.service.AcceptInvite(ctx, invited.Invitation, hashIP("198.51.100.8"), "req"); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("invitation used twice: %v", err)
+	}
+	session := h.login(accepted.Key)
+	if session.Owner() || session.MemberName != "Ana Lúcia" || !slices.Equal(session.Permissions, []domain.Permission{domain.ModerationRead, domain.ModerationDecide}) {
+		t.Fatalf("session=%+v", session)
+	}
+	// Neither raw value is stored anywhere, the retry store included.
+	for _, table := range []string{"backoffice_members", "admin_sessions", "admin_audit_events", "admin_idempotency"} {
+		var leaked int
+		query := "SELECT count(*) FROM " + table + " t WHERE t::text LIKE '%' || $1 || '%' OR t::text LIKE '%' || $2 || '%' OR t::text LIKE '%' || encode($1::bytea,'hex') || '%'"
+		if err := h.pool.QueryRow(ctx, query, strings.TrimPrefix(invited.Invitation, domain.InviteKeyPrefix), strings.TrimPrefix(accepted.Key, domain.MemberKeyPrefix)).Scan(&leaked); err != nil || leaked != 0 {
+			t.Fatalf("%s keeps a raw value: %d %v", table, leaked, err)
+		}
+	}
+}
+
+func TestTeam_BO05_ExpiredAndReplacedInvitations(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	first, err := h.service.InviteMember(ctx, h.own("invite"), app.MemberInput{Name: "Bruno"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := h.service.ReinviteMember(ctx, h.own("reinvite"), first.MemberID)
+	if err != nil || second.Invitation == first.Invitation {
+		t.Fatal("new invitation expected", err)
+	}
+	if _, err := h.service.AcceptInvite(ctx, first.Invitation, hashIP("198.51.100.8"), "req"); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("replaced invitation accepted: %v", err)
+	}
+	h.service.Clock = func() time.Time { return time.Now().Add(domain.InviteLifetime + time.Minute) }
+	if _, err := h.service.AcceptInvite(ctx, second.Invitation, hashIP("198.51.100.8"), "req"); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("expired invitation accepted: %v", err)
+	}
+	h.service.Clock = nil
+	if _, err := h.service.AcceptInvite(ctx, second.Invitation, hashIP("198.51.100.8"), "req"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTeam_BO02_BO03_RemovedPowerStopsAtOnce(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	role := h.role("Moderação", "moderation.read", "moderation.decide")
+	id, key := h.member("Carla", role)
+	session := h.login(key)
+	if err := h.alive(session, domain.ModerationDecide); err != nil {
+		t.Fatal(err)
+	}
+	for _, need := range []domain.Permission{domain.ClaimsDecide, domain.OwnerOnly, ""} {
+		if err := h.alive(session, need); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("%q: %v", need, err)
+		}
+	}
+	// The session object still lists the old power; the database decides.
+	if _, err := h.service.SaveRole(ctx, h.own("role-edit"), app.RoleInput{ID: role, Revision: 1, Name: "Moderação", Permissions: []string{"moderation.read"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.alive(session, domain.ModerationDecide); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("removed power still works: %v", err)
+	}
+	if _, err := h.service.ArchiveRole(ctx, h.own("archive"), role); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.alive(session, domain.ModerationRead); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("archived role still works: %v", err)
+	}
+	if err := h.alive(session, domain.OwnSession); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.find(id); len(got.RoleIDs) != 0 {
+		t.Fatalf("archived role listed: %v", got.RoleIDs)
+	}
+}
+
+func TestTeam_BO08_SuspendReturnAndRemove(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	role := h.role("Suporte", "companies.read")
+	id, key := h.member("Davi", role)
+	session := h.login(key)
+	if _, err := h.service.SetMemberState(ctx, h.own("suspend"), id, domain.MemberSuspended); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.alive(session, domain.CompaniesRead); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("suspended session works: %v", err)
+	}
+	if _, err := h.service.Login(ctx, key, hashIP("198.51.100.9"), "req"); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("suspended person logged in: %v", err)
+	}
+	if _, err := h.service.SetMemberState(ctx, h.own("suspend-again"), id, domain.MemberSuspended); !errors.Is(err, domain.ErrState) {
+		t.Fatalf("second suspension: %v", err)
+	}
+	if _, err := h.service.SetMemberState(ctx, h.own("return"), id, domain.MemberActive); err != nil {
+		t.Fatal(err)
+	}
+	session = h.login(key)
+	if _, err := h.service.SetMemberState(ctx, h.own("remove"), id, domain.MemberRemoved); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.alive(session, domain.CompaniesRead); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("removed session works: %v", err)
+	}
+	if _, err := h.service.Login(ctx, key, hashIP("198.51.100.9"), "req"); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("removed person logged in: %v", err)
+	}
+	for _, state := range []string{domain.MemberActive, domain.MemberSuspended, domain.MemberRemoved} {
+		if _, err := h.service.SetMemberState(ctx, h.own("back-"+state), id, state); !errors.Is(err, domain.ErrState) {
+			t.Fatalf("removed person became %s: %v", state, err)
+		}
+	}
+	if _, err := h.service.ReinviteMember(ctx, h.own("back-invite"), id); !errors.Is(err, domain.ErrState) {
+		t.Fatalf("removed person invited: %v", err)
+	}
+	if got := h.find(id); got.State != domain.MemberRemoved || got.Name != "Davi" {
+		t.Fatalf("got=%+v", got)
+	}
+}
+
+func TestTeam_BO08_EndDateStopsTheSession(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	id, key := h.member("Elisa", h.role("Auditoria", "audit.read"))
+	result, err := h.service.Login(ctx, key, hashIP("198.51.100.7"), "req")
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := h.service.Authenticate(ctx, result.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.pool.Exec(ctx, "UPDATE backoffice_members SET access_until = now() - interval '1 second' WHERE id = $1", id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.service.Authenticate(ctx, result.Token); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("session after the end date: %v", err)
+	}
+	if err := h.alive(session, domain.AuditRead); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("command after the end date: %v", err)
+	}
+	if _, err := h.service.Login(ctx, key, hashIP("198.51.100.9"), "req"); !errors.Is(err, domain.ErrDenied) {
+		t.Fatalf("login after the end date: %v", err)
+	}
+}
+
+func TestTeam_BO03_RemovalAndCommandNeverBothWin(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	role := h.role("Empresas", "companies.manage")
+	id, key := h.member("Fábio", role)
+	session := h.login(key)
+	entered, release := make(chan struct{}), make(chan struct{})
+	command, removal := h.command(session, domain.CompaniesManage, "slow"), h.own("remove")
+	var wait sync.WaitGroup
+	var commandErr, removalErr error
+	wait.Go(func() {
+		_, commandErr = h.store.Mutate(ctx, command, func(ctx context.Context, tx pgx.Tx) (app.MutationResult, []app.AuditEvent, error) {
+			close(entered)
+			<-release
+			return touch(ctx, tx)
+		})
+	})
+	<-entered
+	removed := make(chan struct{})
+	wait.Go(func() {
+		defer close(removed)
+		_, removalErr = h.service.SetMemberState(ctx, removal, id, domain.MemberRemoved)
+	})
+	select {
+	case <-removed:
+		t.Fatal("removal did not wait for the running command")
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(release)
+	wait.Wait()
+	if commandErr != nil || removalErr != nil {
+		t.Fatal(commandErr, removalErr)
+	}
+	if err := h.alive(session, domain.CompaniesManage); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("command after the removal: %v", err)
+	}
+	// The retry of a stored answer passes the same check.
+	if _, err := h.store.Mutate(ctx, command, touch); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("stored retry after the removal: %v", err)
+	}
+}
+
+func TestTeam_BO09_BO11_ConflictsAndLimits(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	role := h.role("Fórum", "forum.read")
+	save := func(in app.RoleInput) error {
+		_, err := h.service.SaveRole(ctx, h.own("role"), in)
+		return err
+	}
+	if err := save(app.RoleInput{Name: "fórum", Permissions: []string{"forum.read"}}); !errors.Is(err, domain.ErrNameTaken) {
+		t.Fatalf("same name: %v", err)
+	}
+	if err := save(app.RoleInput{ID: role, Revision: 7, Name: "Fórum", Permissions: []string{"forum.read"}}); !errors.Is(err, domain.ErrStale) {
+		t.Fatalf("stale role: %v", err)
+	}
+	unknown, _ := newUUID()
+	if err := save(app.RoleInput{ID: unknown, Revision: 1, Name: "Outro", Permissions: []string{"forum.read"}}); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("unknown role: %v", err)
+	}
+	invite := func(in app.MemberInput) error {
+		_, err := h.service.InviteMember(ctx, h.own("invite"), in)
+		return err
+	}
+	if err := invite(app.MemberInput{Name: "Gil", RoleIDs: []string{unknown}}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("unknown role accepted: %v", err)
+	}
+	if err := invite(app.MemberInput{Name: "Gil", AccountID: unknown}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("unknown account accepted: %v", err)
+	}
+	past := time.Now().Add(-time.Hour)
+	if err := invite(app.MemberInput{Name: "Gil", AccessUntil: &past}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("past end date accepted: %v", err)
+	}
+	id, _ := h.member("Gil", role)
+	edit := app.MemberInput{ID: id, Revision: h.find(id).Revision, Name: "Gilberto", RoleIDs: []string{role}}
+	if _, err := h.service.EditMember(ctx, h.own("edit"), edit); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.service.EditMember(ctx, h.own("edit"), edit); !errors.Is(err, domain.ErrStale) {
+		t.Fatalf("stale person: %v", err)
+	}
+	if _, err := h.pool.Exec(ctx, `INSERT INTO backoffice_members (id,name,state,invite_hash,invite_expires_at,created_at,updated_at)
+		SELECT gen_random_uuid(),'Pessoa '||n,'INVITED',encode(sha256(n::text::bytea),'hex'),now()+interval '1 day',now(),now()
+		FROM generate_series(1,$1) n`, domain.MaxMembers-1); err != nil {
+		t.Fatal(err)
+	}
+	if err := invite(app.MemberInput{Name: "Mais um"}); !errors.Is(err, domain.ErrLimit) {
+		t.Fatalf("limit: %v", err)
+	}
+}
+
+func TestTeam_BO07_WrongPersonalKeysSpendTheSameLimit(t *testing.T) {
+	h := newTeam(t)
+	ctx := context.Background()
+	ip := hashIP("203.0.113.77")
+	for i := range ipFailureLimit {
+		var err error
+		if i%2 == 0 {
+			_, err = h.service.AcceptInvite(ctx, "not an invitation", ip, "req")
+		} else {
+			_, err = h.service.Login(ctx, domain.MemberKeyPrefix+strings.Repeat("A", 43), ip, "req")
+		}
+		if !errors.Is(err, domain.ErrDenied) {
+			t.Fatal(err)
+		}
+	}
+	_, key := h.member("Hugo")
+	if _, err := h.service.Login(ctx, key, ip, "req"); !errors.Is(err, domain.ErrRateLimited) {
+		t.Fatalf("valid key inside the block: %v", err)
+	}
+}
+
+func TestTeam_BO10_AuditNamesThePerson(t *testing.T) {
+	h := newTeam(t)
+	_, key := h.member("Inês", h.role("Uso", "usage.read"))
+	session := h.login(key)
+	if err := h.alive(session, domain.UsageRead); err != nil {
+		t.Fatal(err)
+	}
+	events, err := h.service.AdminListAudit(context.Background(), app.AuditFilter{Action: "touch", Limit: 5})
+	if err != nil || len(events) != 1 || events[0].MemberName != "Inês" {
+		t.Fatalf("events=%+v err=%v", events, err)
+	}
+	owned, err := h.service.AdminListAudit(context.Background(), app.AuditFilter{Action: "invite", Limit: 5})
+	if err != nil || len(owned) != 1 || owned[0].MemberName != "" {
+		t.Fatalf("owner events=%+v err=%v", owned, err)
+	}
+}

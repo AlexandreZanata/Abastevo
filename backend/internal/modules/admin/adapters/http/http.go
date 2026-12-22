@@ -38,6 +38,8 @@ type Handler struct {
 	AllowedCIDRs []netip.Prefix
 	ClientIP     func(*http.Request) (string, error)
 	CursorSecret []byte
+	// Pending counts the work that waits for each power (BUC-BO-07).
+	Pending []PendingWork
 }
 
 func (h Handler) RegisterRoutes(r chi.Router) {
@@ -47,6 +49,9 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 	r.Group(func(admin chi.Router) {
 		admin.Use(h.securityHeaders, h.fence)
 		admin.Post("/v1/admin/session", h.login)
+		if h.Service.Team != nil {
+			admin.Post("/v1/admin/team/accept", h.acceptInvite)
+		}
 		admin.Group(func(auth chi.Router) {
 			auth.Use(h.RequireSession)
 			auth.Get("/v1/admin/session", h.whoami)
@@ -58,6 +63,10 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 			auth.Get("/v1/admin/grants", h.listGrants)
 			auth.Post("/v1/admin/grants/{id}/revoke", h.revokeGrant)
 			auth.Get("/v1/admin/audit", h.audit)
+			auth.Get("/v1/admin/overview", h.overview)
+			if h.Service.Team != nil {
+				h.registerTeam(auth)
+			}
 		})
 	})
 }
@@ -118,8 +127,23 @@ func (h Handler) RequireSession(next http.Handler) http.Handler {
 			}
 			return
 		}
+		if need := routeNeed(r); !session.Allows(need) {
+			writeAdminError(w, r, http.StatusForbidden, "admin.forbidden")
+			return
+		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, session)))
 	})
+}
+
+// routeNeed names the power of the matched route (B-BR-BO-01). Every admin
+// surface passes here, so a route that nobody listed stays with the owner.
+func routeNeed(r *http.Request) domain.Permission {
+	route := chi.RouteContext(r.Context())
+	if route == nil {
+		return domain.OwnerOnly
+	}
+	need, _ := domain.RoutePermission(r.Method, route.RoutePattern())
+	return need
 }
 
 func SessionFromContext(ctx context.Context) (app.Session, bool) {
@@ -170,9 +194,16 @@ func (h Handler) whoami(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, r, http.StatusUnauthorized, "admin.denied")
 		return
 	}
+	held := session.Permissions
+	if session.Owner() {
+		held = domain.Permissions
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"key_fingerprint": session.KeyFingerprint,
 		"expires_at":      session.ExpiresAt.UTC(),
+		"owner":           session.Owner(),
+		"member_name":     session.MemberName,
+		"permissions":     append([]domain.Permission{}, held...),
 	})
 }
 
@@ -248,7 +279,7 @@ func (h Handler) PrepareMutation(w http.ResponseWriter, r *http.Request, session
 		return app.Mutation{}, false
 	}
 	return app.Mutation{
-		SessionID: session.ID, Action: action, TargetType: targetType, TargetID: targetID,
+		SessionID: session.ID, Need: routeNeed(r), Action: action, TargetType: targetType, TargetID: targetID,
 		Key: key, RequestHash: requestHash(action, targetType, targetID, raw),
 		RequestID: r.Header.Get("X-Request-ID"), ClientIPHash: hashIP(rawIP),
 	}, true
@@ -554,6 +585,16 @@ func writeAdminServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		writeAdminError(w, r, http.StatusTooManyRequests, "admin.rate-limited")
 	case errors.Is(err, domain.ErrDenied), errors.Is(err, domain.ErrUnauthorized):
 		writeAdminError(w, r, http.StatusUnauthorized, "admin.denied")
+	case errors.Is(err, domain.ErrForbidden):
+		writeAdminError(w, r, http.StatusForbidden, "admin.forbidden")
+	case errors.Is(err, domain.ErrNameTaken):
+		writeAdminError(w, r, http.StatusConflict, "team.name-taken")
+	case errors.Is(err, domain.ErrStale):
+		writeAdminError(w, r, http.StatusConflict, "team.stale")
+	case errors.Is(err, domain.ErrState):
+		writeAdminError(w, r, http.StatusConflict, "team.state")
+	case errors.Is(err, domain.ErrLimit):
+		writeAdminError(w, r, http.StatusConflict, "team.limit")
 	case errors.Is(err, domain.ErrCSRF):
 		writeAdminError(w, r, http.StatusForbidden, "admin.csrf")
 	case errors.Is(err, domain.ErrInvalid):

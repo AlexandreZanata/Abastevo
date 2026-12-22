@@ -176,9 +176,9 @@ const insertSession = `-- name: InsertSession :exec
 
 INSERT INTO admin_sessions
     (id, token_lookup, token_salt, token_hash, csrf_salt, csrf_hash,
-     key_fingerprint, created_at, last_seen_at, expires_at)
+     key_fingerprint, created_at, last_seen_at, expires_at, member_id)
 VALUES ($1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10)
+    $7, $8, $9, $10, $11::uuid)
 `
 
 type InsertSessionParams struct {
@@ -192,6 +192,7 @@ type InsertSessionParams struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	LastSeenAt     pgtype.Timestamptz `json:"last_seen_at"`
 	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	MemberID       pgtype.UUID        `json:"member_id"`
 }
 
 // Owned by admin. Sessions keep a deterministic lookup digest plus a salted
@@ -209,19 +210,22 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 		arg.CreatedAt,
 		arg.LastSeenAt,
 		arg.ExpiresAt,
+		arg.MemberID,
 	)
 	return err
 }
 
 const listAuditEvents = `-- name: ListAuditEvents :many
-SELECT id, at, session_id, action, target_type, target_id, reason, before, after,
-    request_id, client_ip_hash
-FROM admin_audit_events
-WHERE ($1::text IS NULL OR action = $1::text)
-  AND ($2::text IS NULL OR target_id = $2::text)
+SELECT e.id, e.at, e.session_id, e.action, e.target_type, e.target_id, e.reason, e.before, e.after,
+    e.request_id, e.client_ip_hash, COALESCE(m.name, '')::text AS member_name
+FROM admin_audit_events e
+LEFT JOIN admin_sessions s ON s.id = e.session_id
+LEFT JOIN backoffice_members m ON m.id = s.member_id
+WHERE ($1::text IS NULL OR e.action = $1::text)
+  AND ($2::text IS NULL OR e.target_id = $2::text)
   AND ($3::timestamptz IS NULL OR
-       (at, id) < ($3::timestamptz, $4::bigint))
-ORDER BY at DESC, id DESC
+       (e.at, e.id) < ($3::timestamptz, $4::bigint))
+ORDER BY e.at DESC, e.id DESC
 LIMIT $5
 `
 
@@ -233,7 +237,22 @@ type ListAuditEventsParams struct {
 	RowLimit int32              `json:"row_limit"`
 }
 
-func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams) ([]AdminAuditEvent, error) {
+type ListAuditEventsRow struct {
+	ID           int64              `json:"id"`
+	At           pgtype.Timestamptz `json:"at"`
+	SessionID    pgtype.UUID        `json:"session_id"`
+	Action       string             `json:"action"`
+	TargetType   string             `json:"target_type"`
+	TargetID     string             `json:"target_id"`
+	Reason       string             `json:"reason"`
+	Before       []byte             `json:"before"`
+	After        []byte             `json:"after"`
+	RequestID    string             `json:"request_id"`
+	ClientIpHash string             `json:"client_ip_hash"`
+	MemberName   string             `json:"member_name"`
+}
+
+func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams) ([]ListAuditEventsRow, error) {
 	rows, err := q.db.Query(ctx, listAuditEvents,
 		arg.Action,
 		arg.TargetID,
@@ -245,9 +264,9 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AdminAuditEvent
+	var items []ListAuditEventsRow
 	for rows.Next() {
-		var i AdminAuditEvent
+		var i ListAuditEventsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.At,
@@ -260,6 +279,7 @@ func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams
 			&i.After,
 			&i.RequestID,
 			&i.ClientIpHash,
+			&i.MemberName,
 		); err != nil {
 			return nil, err
 		}
@@ -518,13 +538,26 @@ func (q *Queries) SumLoginFailures(ctx context.Context, arg SumLoginFailuresPara
 }
 
 const touchSession = `-- name: TouchSession :one
-UPDATE admin_sessions
-SET last_seen_at = $1
-WHERE token_lookup = $2
-  AND revoked_at IS NULL
-  AND expires_at > $1
-  AND last_seen_at > $3
-RETURNING id, token_lookup, token_salt, token_hash, csrf_salt, csrf_hash, key_fingerprint, created_at, last_seen_at, expires_at, revoked_at
+WITH touched AS (
+    UPDATE admin_sessions
+    SET last_seen_at = $1
+    WHERE token_lookup = $2
+      AND revoked_at IS NULL
+      AND expires_at > $1
+      AND last_seen_at > $3
+    RETURNING id, token_lookup, token_salt, token_hash, csrf_salt, csrf_hash, key_fingerprint, created_at, last_seen_at, expires_at, revoked_at, member_id
+)
+SELECT t.id, t.token_salt, t.token_hash, t.csrf_salt, t.csrf_hash, t.key_fingerprint,
+    t.created_at, t.last_seen_at, t.expires_at, t.member_id,
+    COALESCE(m.name, '')::text AS member_name,
+    ARRAY(SELECT DISTINCT p FROM backoffice_member_roles mr
+          JOIN backoffice_roles r ON r.id = mr.role_id AND r.archived_at IS NULL,
+          unnest(r.permissions) AS p
+          WHERE mr.member_id = t.member_id)::text[] AS permissions
+FROM touched t
+LEFT JOIN backoffice_members m ON m.id = t.member_id
+WHERE t.member_id IS NULL
+   OR (m.state = 'ACTIVE' AND (m.access_until IS NULL OR m.access_until > $1))
 `
 
 type TouchSessionParams struct {
@@ -533,12 +566,28 @@ type TouchSessionParams struct {
 	IdleCutoff  pgtype.Timestamptz `json:"idle_cutoff"`
 }
 
-func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) (AdminSession, error) {
+type TouchSessionRow struct {
+	ID             pgtype.UUID        `json:"id"`
+	TokenSalt      string             `json:"token_salt"`
+	TokenHash      string             `json:"token_hash"`
+	CsrfSalt       string             `json:"csrf_salt"`
+	CsrfHash       string             `json:"csrf_hash"`
+	KeyFingerprint string             `json:"key_fingerprint"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	LastSeenAt     pgtype.Timestamptz `json:"last_seen_at"`
+	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
+	MemberID       pgtype.UUID        `json:"member_id"`
+	MemberName     string             `json:"member_name"`
+	Permissions    []string           `json:"permissions"`
+}
+
+// The person and their permissions are read with the session on every request
+// (B-BR-BO-02). A session whose person may not work returns no row.
+func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) (TouchSessionRow, error) {
 	row := q.db.QueryRow(ctx, touchSession, arg.Now, arg.TokenLookup, arg.IdleCutoff)
-	var i AdminSession
+	var i TouchSessionRow
 	err := row.Scan(
 		&i.ID,
-		&i.TokenLookup,
 		&i.TokenSalt,
 		&i.TokenHash,
 		&i.CsrfSalt,
@@ -547,7 +596,9 @@ func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) (Adm
 		&i.CreatedAt,
 		&i.LastSeenAt,
 		&i.ExpiresAt,
-		&i.RevokedAt,
+		&i.MemberID,
+		&i.MemberName,
+		&i.Permissions,
 	)
 	return i, err
 }
