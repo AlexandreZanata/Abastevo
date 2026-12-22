@@ -78,6 +78,8 @@ targets:
     platform: iOS
     sources:
       - path: Tests/AnpFuelCoreTests
+      - path: ../backend/cmd/api/testdata/expected_public_reads.json
+        buildPhase: resources
       - path: ../contracts/testdata/premium/energy-v1.json
         buildPhase: resources
       - path: ../contracts/testdata/api/feedback-comment-view-valid.json

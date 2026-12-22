@@ -206,7 +206,7 @@ internal fun StationPageContent(
             }
             item {
                 StationSectionCard(stringResource(R.string.community_section_title)) {
-                    if (state.loading) {
+                    if (state.loading && state.communityItem == null) {
                         StationDetailLoadingSkeleton()
                     } else {
                         val community = state.communityItem
@@ -228,7 +228,7 @@ internal fun StationPageContent(
                     }
                     Text(stringResource(R.string.community_confidence_note), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (state.pricesStale) Text(stringResource(R.string.community_stale_label))
+                    if (state.communityStale) Text(stringResource(R.string.community_stale_label))
                 }
             }
             item {

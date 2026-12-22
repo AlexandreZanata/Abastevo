@@ -7,6 +7,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONObject
 
 /**
@@ -150,7 +151,7 @@ class AnonymousProofHttpClient(
         try {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    throw IOException("anonymous proof call failed: HTTP ${response.code}")
+                    throw AnonymousProofRefused(response.code, errorCode(response))
                 }
                 val body = response.body?.string()
                 if (body.isNullOrBlank()) {
@@ -168,6 +169,17 @@ class AnonymousProofHttpClient(
         }
     }
 
+    private fun errorCode(response: Response): String? = try {
+        val source = response.body?.source()
+        if (source == null || source.request(PortableAnonymousProof.MAX_BODY_BYTES + 1L)) {
+            null
+        } else {
+            JSONObject(source.readUtf8()).optJSONObject("error")?.optString("code")?.takeIf { it.isNotBlank() }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
     companion object {
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(10L, TimeUnit.SECONDS)
@@ -175,3 +187,7 @@ class AnonymousProofHttpClient(
             .build()
     }
 }
+
+/** The identity endpoints answered with a refusal; [code] is the server's error code when it sent one. */
+class AnonymousProofRefused(val status: Int, val code: String?) :
+    IOException("anonymous proof call failed: HTTP $status")

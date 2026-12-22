@@ -71,12 +71,13 @@ jobs:
           cat > "$RUNNER_TEMP/compile-only.init.gradle.kts" <<'KTS'
           allprojects {
               tasks.withType<AbstractTestTask>().configureEach { enabled = false }
-              // What only a running test needs, such as the JaCoCo agent. Without
-              // it every pull request asks Maven Central and can get a 429. The
-              // plain Kotlin modules name their classpath without a variant.
+              // What only a running test needs, such as the JaCoCo agent, and what
+              // android-device.yml adds for the virtual phone. Without it every pull
+              // request asks Maven Central and can get a 429. The plain Kotlin
+              // modules name their classpath without a variant.
               tasks.register("resolveTestRuntime") {
                   doLast {
-                      configurations.filter { it.isCanBeResolved && (it.name.startsWith("jacoco") || it.name == "testRuntimeClasspath" || it.name.endsWith("UnitTestRuntimeClasspath")) }
+                      configurations.filter { it.isCanBeResolved && (it.name.startsWith("jacoco") || it.name == "testRuntimeClasspath" || it.name.endsWith("UnitTestRuntimeClasspath") || it.name.endsWith("AndroidTestCompileClasspath") || it.name.endsWith("AndroidTestRuntimeClasspath") || it.name == "androidTestUtil" || it.name.startsWith("_internal-unified-test-platform")) }
                           .forEach { it.incoming.artifactView { lenient(true) }.files.files }
                   }
               }

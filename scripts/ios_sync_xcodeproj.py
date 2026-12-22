@@ -22,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 IOS_ROOT = ROOT / "iosApp"
 PROJECT = IOS_ROOT / "AnpFuel.xcodeproj" / "project.pbxproj"
 FOLDERS = ("Sources/AnpFuelCore", "Sources/AnpFuelShell", "Tests/AnpFuelCoreTests", "Tests/AnpFuelUITests")
+# Fixtures of the test bundle: the shared contract examples, and the answers that the backend records from its real process.
+FIXTURES = ("contracts/testdata", "backend/cmd/api/testdata")
 RESOURCE_FOLDERS = (
     ("App", "App", "AnpFuel"),
     ("Sources/AnpFuelCore", "Sources/AnpFuelCore", "AnpFuelCore"),
@@ -148,11 +150,11 @@ def configured_contract_fixtures() -> list[str]:
     test_target = re.search(r"(?ms)^  AnpFuelCoreTests:\n(.*?)(?=^\S|^  \S|\Z)", project)
     if test_target is None:
         raise SystemExit("AnpFuelCoreTests target is missing from project.yml")
-    paths = re.findall(r"(?m)^      - path: (\.\./contracts/testdata/[^\n]+)\n        buildPhase: resources$", test_target.group(1))
+    paths = re.findall(rf"(?m)^      - path: (\.\./(?:{'|'.join(FIXTURES)})/[^\n]+)\n        buildPhase: resources$", test_target.group(1))
     names: set[str] = set()
     for relative in paths:
         fixture = (IOS_ROOT / relative).resolve()
-        if not fixture.is_relative_to(ROOT / "contracts/testdata") or not fixture.is_file():
+        if not any(fixture.is_relative_to(ROOT / folder) for folder in FIXTURES) or not fixture.is_file():
             raise SystemExit(f"invalid contract fixture: {relative}")
         if fixture.name in names:
             raise SystemExit(f"duplicate XCTest resource name: {fixture.name}")

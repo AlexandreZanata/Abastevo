@@ -28,6 +28,15 @@ if (configuredMapSdk == null) {
 }
 extra["comapsSdkDirResolved"] = resolvedMapSdk.trim()
 
+// Unit tests of every module read these fixtures. Undeclared, a changed one
+// would reuse the old result.
+subprojects {
+    tasks.withType<Test>().configureEach {
+        inputs.dir(rootProject.file("contracts/testdata")).withPropertyName("contractFixtures")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+    }
+}
+
 tasks.register<Exec>("scanSecrets") {
     group = "verification"
     description = "Scans tracked files for accidental secrets"
