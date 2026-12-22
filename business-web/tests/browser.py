@@ -440,7 +440,8 @@ def inbox_checks(page, context, origin, headers, org, member, other_member):
         # The optional kinds can be muted; the closure notice cannot.
         expect(choices).to_contain_text("Achados para conferir")
         expect(choices).to_contain_text("Reembolsos de despesas que você pagou")
-        expect(choices.locator("button")).to_have_count(3)
+        expect(choices).to_contain_text("Adiantamentos que você recebeu")
+        expect(choices.locator("button")).to_have_count(4)
         market = choices.locator("li").filter(has_text="Variações de preços da ANP")
         market.locator("button").click()
         expect(market).to_contain_text("Silenciado")
@@ -1894,6 +1895,43 @@ def reimbursement_checks(page, dsn, org, asset):
     print("PASS: reimbursement paid in two parts, one reversed with a reason, exact remaining amount")
 
 
+def advance_checks(page, dsn, org):
+    """Money given before the trip settles what is left of the reimbursement above, and the rest comes back."""
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        employee, owed = db.execute("SELECT employee_id::text, due_centavos-paid_centavos FROM org_reimbursements WHERE org_id=%s AND due_centavos>paid_centavos", (org,)).fetchone()
+    assert owed == 1250, owed
+    at = lambda name: page.locator("#advances-" + name)
+    at("start").click()
+    expect(at("employee")).to_be_focused()
+    at("employee").select_option(employee)
+    at("given").fill("50,00")
+    at("given-method").select_option("PIX")
+    at("purpose").fill("Viagem de teste")
+    at("give-save").click()
+    expect(at("status")).to_have_text("Adiantamento registrado.")
+    expect(at("heading")).to_be_focused()
+    at("cost").select_option(index=1)
+    expect(at("settled")).to_have_value("12,50")
+    at("settle-save").click()
+    expect(at("status")).to_have_text("Acerto registrado.")
+    expect(at("costs-none")).to_be_visible()
+    expect(at("returned")).to_have_value("37,50")
+    at("returned-method").select_option("CASH")
+    at("return-save").click()
+    expect(at("status")).to_have_text("Devolução registrada.")
+    expect(at("entries").locator("li")).to_have_count(3)
+    expect(at("list").locator("li")).to_have_count(0)
+    page.locator("#reimbursements-all").click()
+    page.locator("#reimbursements-list li button").first.click()
+    expect(page.locator("#reimbursements-entries li").last).to_contain_text("Pagamento · R$ 12,50 · Adiantamento")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT given_centavos,settled_centavos,returned_centavos,open_centavos FROM org_advances WHERE org_id=%s", (org,)).fetchall() == [(5000, 1250, 3750, 0)]
+        assert db.execute("SELECT due_centavos-paid_centavos FROM org_reimbursements WHERE org_id=%s AND paid_centavos>0", (org,)).fetchall() == [(0,)]
+    print("PASS: advance given, settled with an approved cost and returned, with one payment behind both balances")
+
+
 def finding_limit_checks(page, dsn, org):
     """The limits in use are shown with their range and one change is saved over its revision."""
     page.locator("#findinglimits-load").click()
@@ -2585,6 +2623,7 @@ def employee_checks(browser, origin, dsn):
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver, supplier)
         budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
         reimbursement_checks(page, dsn, other_org, asset)
+        advance_checks(page, dsn, other_org)
         finding_limit_checks(page, dsn, other_org)
     finally:
         reviewer.close()
