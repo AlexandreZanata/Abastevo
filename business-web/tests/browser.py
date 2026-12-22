@@ -1659,7 +1659,7 @@ def import_checks(page, dsn, org):
         return db.execute(query, (org,)).fetchall()
 
     field("kind").select_option("VEHICLES")
-    unit = capture_panel_response(page, "/units/list", lambda: (field("text").fill(
+    unit = capture_panel_response(page, "/settings/places/list", lambda: (field("text").fill(
         "Nome;Frota;Categoria;Combustível;Tanque;Hodômetro\n"
         "Caminhão importado;IMP-1;Pesados;Diesel S10;1.200;125.300,5\n"
         "Carro sem tanque;IMP-2;Leves;;;\n"
