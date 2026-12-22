@@ -113,15 +113,20 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
 - `migratetest.Apply` gives a test its own migrated database by copying a
   template that is built once per chain of migrations; it runs the real
   migrator whenever the target is not an empty local database.
-- CI (`.github/workflows/backend.yml`) splits integration into nine parallel
-  legs: `organization/adapters` in 4 shards, `platform/apicontract` in 2 and
-  the other packages in 3, balanced by the seconds in
+- CI (`.github/workflows/backend.yml`) splits integration into eight parallel
+  legs: `organization/adapters` in 3 shards, `platform/apicontract` and
+  `cmd/api` in one each and the other packages in 3, balanced by the seconds in
   `scripts/backend-integration-weights.json`. Reproduce a leg with
-  `python3 scripts/backend-integration-shard.py --package ./internal/modules/organization/adapters --shard 0 --shards 4`
+  `python3 scripts/backend-integration-shard.py --package ./internal/modules/organization/adapters --shard 0 --shards 3`
   or `--rest --shard 0 --shards 3`. When the legs drift apart, download the
   `integration-times-*` artifacts of a run into a directory and pass it to
   `--record`. The matrix and `SHARDED` must agree
   (`python3 scripts/tests/test-backend-integration-shard.py`).
+- `.github/workflows/panels.yml` runs the browser tests of a pull request: every
+  section of the company panel with synthetic data
+  (`scripts/panel-browser-tests.py`), the walk of the panel and the backoffice,
+  both against the real API. The test tools are pinned by hash in
+  `business-web/tests/requirements.txt`.
 - Unit tests, static checks and the vulnerability scan run once per commit, in
   `quick.yml`; `make quick-verify PART=go` is that runner.
 - A push to main does not repeat a gate whose pull request passed on exactly
