@@ -10108,6 +10108,28 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-674 — Unit and cost centre history on request.** The periods are
   read only when the member asks. A closed unit, or a cost centre without
   `org.structure.manage`, keeps its dates and shows no name.
+- **B-BR-EMP-675 — A transfer states the whole destination.** Who holds
+  `fleet.asset.manage` over the unit an asset is in moves it to another unit,
+  another cost centre or none, from a whole-microsecond instant and with a
+  reason (UC-FLEET-04). The body repeats what stays and always names the cost
+  centre, empty for none. The last standing transfer the member saw travels
+  with it, so two people moving the same asset leave one move and one
+  `CONFLICT`. Only an ACTIVE or INACTIVE asset moves. The destination must be
+  active and of the same organization; no authority over it is asked.
+- **B-BR-EMP-676 — A transfer never rewrites what was recorded.** The open
+  period closes at the instant and the next opens; a side that does not change
+  keeps its period. The instant comes after the first allocation and after the
+  last standing transfer, and may be in the past: trips, readings and costs keep
+  the unit they stored, also a trip that is under way (BR-FLEET-016/017).
+- **B-BR-EMP-677 — A scheduled transfer applies by itself and can be
+  withdrawn.** Before its instant nothing changes. No job applies it: the unit
+  is read by period. Only the last standing transfer is withdrawn, only before
+  its instant; the periods return to what they were and the withdrawn transfer
+  stays in the list with who, when and why.
+- **B-BR-EMP-678 — The current unit is the period that covers now.** Reads,
+  lifecycle checks, held readings and authorization answer with it. The unit of
+  the activation stays as `initial_allocation`. The unit an asset left can be
+  archived; an asset out of service does not return into an archived unit.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10128,3 +10150,7 @@ operator path; it does not enable anything by itself.
   types 1250:30, activates it, registers a plough without a tank and attaches it.
   She tries to attach the same plough to a truck and is refused. After the
   season she takes it off with a reason; both periods remain in the history.
+- **BUC-EMP-366 — A truck changes branch.** Ana, who manages Norte, moves a truck
+  to Sul from now on with the reason "harvest". The trip João started in the
+  morning stays in Norte. Ana no longer opens the truck; the manager of Sul
+  does. She had scheduled another truck for January and withdraws that move.

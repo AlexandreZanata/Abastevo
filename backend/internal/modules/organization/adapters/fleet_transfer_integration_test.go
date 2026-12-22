@@ -302,3 +302,45 @@ func TestFleetTransferConcurrentCommandsLeaveOne(t *testing.T) {
 		t.Fatal("concurrent transfers", won, rows)
 	}
 }
+
+// BR-FLEET-016/017: a transfer dated before a trip that is under way leaves
+// the trip, and what it already recorded, in the unit where it started.
+func TestFleetTransferLeavesATripUnderWayInItsUnit(t *testing.T) {
+	x := tripClosureFixture(t)
+	fx := x.legalFixtureState
+	grantCostCentreTables(t, fx)
+	s := reservationStore(t, fx)
+	role := pgx.Identifier{fx.f.RuntimeRole}.Sanitize()
+	if _, err := fx.f.Admin.Exec(t.Context(), "GRANT SELECT,INSERT,UPDATE ON org_asset_transfers TO "+role+";GRANT UPDATE,DELETE ON org_asset_unit_periods,org_asset_cost_centre_periods TO "+role); err != nil {
+		t.Fatal(err)
+	}
+	sul := allocationUnit(t, fx, "SUL")
+	d, at := x.assignedDriver(t)
+	trip := x.running(t, d, at, nil)
+	asset := x.vehicle.AssetID
+	stored := func() (unit string, readings string) {
+		t.Helper()
+		if err := fx.f.Admin.QueryRow(t.Context(), `SELECT unit_id::text,(SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id)::text FROM org_meter_readings r WHERE r.org_id=t.org_id) FROM org_trips t WHERE t.org_id=$1 AND t.id=$2`, fx.scope.OrgID().String(), trip).Scan(&unit, &readings); err != nil {
+			t.Fatal(err)
+		}
+		return unit, readings
+	}
+	unit, readings := stored()
+	past := allocationStart(t, fx, asset).Add(time.Microsecond)
+	if !past.Before(at) {
+		t.Fatal("the transfer must be dated before the trip")
+	}
+	if _, _, err := transferDo(t, fx, s, fa.TransferCreateInput{AssetID: asset, UnitID: sul, EffectiveAt: &past}); err != nil {
+		t.Fatal("transfer with a trip under way", err)
+	}
+	if u, r := stored(); unit != x.unit || u != unit || r != readings {
+		t.Fatal("the transfer moved the trip or its reading", u)
+	}
+	supervisor := x.reviewerFor(t, "SUPERVISOR", "ORG", "")
+	if _, _, err := x.close(fx.scope, supervisor, trip, 1, closureReason, closureMissing, onboardingID(t)); err != nil {
+		t.Fatal("the trip could not end after the transfer", err)
+	}
+	if u, _ := stored(); u != unit || transferUnitNow(t, fx, s, asset) != sul {
+		t.Fatal("trip or asset in the wrong unit after the trip", u)
+	}
+}

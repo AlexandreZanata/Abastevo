@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compile, uuid, json } from './support.mjs';
 const { load, cleanup } = compile(); process.on('exit', cleanup);
 const { CompanyApi, ApiError } = await load('api');
-const { Vehicles, parseBooking, parseHold, parseLink, parseStep } = await load('vehicles');
+const { Vehicles, parseBooking, parseHold, parseLink, parseMove, parseStep } = await load('vehicles');
 const org = uuid(1), car = uuid(2), draft = uuid(3), op = uuid(4), booking = uuid(5), hold = uuid(6), person = uuid(7), base = '/v1/orgs/' + org + '/fleet/assets/';
 const auth = { accountId: uuid(8), organization: { id: org, name: 'Empresa A', membershipId: uuid(9) }, permissions: ['fleet.asset.read', 'fleet.asset.manage', 'fleet.reservation.manage', 'idn.employee.read'] };
 const mode = { data_mode: 'SYNTHETIC', replayed: false };
@@ -41,10 +41,10 @@ test('EMP-FLEET-003, 007: the panel reaches only the vehicle routes it uses', as
     seen.push(p); return json({});
   });
   await api.signIn('synthetic');
-  const good = ['deactivate', 'reactivate', 'dispose', 'disposal/revert', 'archive', 'discard', 'lifecycle/list', 'reservations/list', 'reservations/request', 'reservations/' + booking + '/confirm', 'reservations/' + booking + '/cancel', 'blocks/list', 'blocks/create', 'blocks/' + hold + '/remove', 'acquisition/record', 'unit-allocations/list', 'cost-centre-allocations/list', 'attachments/list', 'attachments/attach', 'attachments/' + hold + '/detach'].map(t => base + car + '/' + t);
+  const good = ['deactivate', 'reactivate', 'dispose', 'disposal/revert', 'archive', 'discard', 'lifecycle/list', 'reservations/list', 'reservations/request', 'reservations/' + booking + '/confirm', 'reservations/' + booking + '/cancel', 'blocks/list', 'blocks/create', 'blocks/' + hold + '/remove', 'acquisition/record', 'unit-allocations/list', 'cost-centre-allocations/list', 'attachments/list', 'attachments/attach', 'attachments/' + hold + '/detach', 'transfers/list', 'transfers/create', 'transfers/' + hold + '/cancel'].map(t => base + car + '/' + t);
   for (const path of good) await api.privatePost(path, {});
   assert.deepEqual(seen, good);
-  for (const tail of ['delete', 'disposal', 'reservations/' + booking, 'reservations/confirm', 'blocks/remove', 'blocks/' + hold + '/create', 'archive/now', 'acquisition', 'attachments/detach', 'attachments/' + hold + '/attach', 'allocations/list']) await assert.rejects(api.privatePost(base + car + '/' + tail, {}), { kind: 'denied' }, tail);
+  for (const tail of ['delete', 'disposal', 'reservations/' + booking, 'reservations/confirm', 'blocks/remove', 'blocks/' + hold + '/create', 'archive/now', 'acquisition', 'attachments/detach', 'attachments/' + hold + '/attach', 'allocations/list', 'transfers/cancel', 'transfers/' + hold]) await assert.rejects(api.privatePost(base + car + '/' + tail, {}), { kind: 'denied' }, tail);
 });
 test('a change names the seen revision, needs its reason and reads the vehicle again', async () => {
   const { c, calls } = fixture((p) => p.endsWith('/deactivate') ? { ...mode, asset_id: car, state: 'INACTIVE', revision: 4, discarded: false } : undefined);
@@ -174,6 +174,7 @@ test('the unit and cost centre history is read only on request and names what th
   const answer = p => p.endsWith('/unit-allocations/list') ? page([{ unit_id: unit, valid_from: '2026-06-01T00:00:00Z', recorded_at: '2026-06-01T00:00:00Z' }, { unit_id: old, valid_from: '2026-01-01T00:00:00Z', valid_to: '2026-06-01T00:00:00Z', recorded_at: '2026-01-01T00:00:00Z' }]) :
     p.endsWith('/cost-centre-allocations/list') ? page([{ cost_centre_id: centre, valid_from: '2026-06-01T00:00:00Z', recorded_at: '2026-06-01T00:00:00Z' }]) :
     p.endsWith('/units/list') ? page([{ id: unit, name: 'Matriz', code: 'M1', state: 'ACTIVE' }]) :
+    p.endsWith('/transfers/list') ? page([]) :
     p.endsWith('/cost-centres/list') ? page([{ id: centre, name: 'Obras', code: 'CC1', display_name: 'Obras', state: 'ACTIVE', revision: 1, data_mode: 'SYNTHETIC' }]) : undefined;
   const { c, calls } = fixture(answer); await c.list(); await c.open(car);
   assert.equal(calls.some(([p]) => p.includes('allocations')), false);
@@ -182,4 +183,44 @@ test('the unit and cost centre history is read only on request and names what th
   assert.equal(c.state.belonging.centres[0].name, ''); assert.equal(calls.some(([p]) => p.endsWith('/cost-centres/list')), false);
   const lead = fixture(answer, 'ACTIVE', { ...auth, permissions: [...auth.permissions, 'org.structure.manage'] });
   await lead.c.list(); await lead.c.open(car); await lead.c.belongings(); assert.equal(lead.c.state.belonging.centres[0].name, 'Obras');
+});
+const north = uuid(40), south = uuid(41), works = uuid(42), gone = uuid(43), moved = uuid(44);
+const place = (id, name) => ({ id, name, code: name.slice(0, 2).toUpperCase(), state: 'ACTIVE' });
+const plan = (over = {}) => ({ transfer_id: moved, unit_id: south, effective_at: '2027-01-02T10:00:00Z', reason: 'Safra', state: 'SCHEDULED', recorded_at: '2026-12-22T10:00:00Z', ...over });
+function yard(transfers = [], over = () => undefined, extra = ['org.structure.manage']) {
+  return fixture((p, b) => over(p, b) ?? (p.endsWith('/unit-allocations/list') ? page([{ unit_id: north, valid_from: '2026-06-01T00:00:00Z', recorded_at: '2026-06-01T00:00:00Z' }]) :
+    p.endsWith('/cost-centre-allocations/list') ? page([{ cost_centre_id: gone, valid_from: '2026-06-01T00:00:00Z', recorded_at: '2026-06-01T00:00:00Z' }]) :
+    p.endsWith('/transfers/list') ? page(transfers) :
+    p.endsWith('/units/list') ? page([place(north, 'Norte'), place(south, 'Sul')]) :
+    p.endsWith('/cost-centres/list') ? page([{ ...place(works, 'Obras'), display_name: 'Obras', revision: 1, data_mode: 'SYNTHETIC' }]) :
+    p.endsWith('/transfers/create') ? { ...mode, asset_id: car, transfer_id: b.operation_id, effective_at: '2026-12-22T10:00:00Z' } :
+    p.endsWith('/cancel') && p.includes('/transfers/') ? { ...mode, asset_id: car, transfer_id: moved, effective_at: '2027-01-02T10:00:00Z' } : undefined), 'ACTIVE', { ...auth, permissions: [...auth.permissions, ...extra] });
+}
+test('B-BR-EMP-675: a transfer states the whole destination and the transfer the person saw', async () => {
+  const { c, calls } = yard([plan({ transfer_id: uuid(45), state: 'CANCELLED', cancelled_at: '2026-12-22T09:00:00Z', cancel_reason: 'Engano' }), plan({ state: 'APPLIED', effective_at: '2026-06-01T00:00:00Z' })]);
+  await c.list(); await c.open(car); assert.equal(c.movable, false);
+  await c.move({ unit: south, centre: '', at: '', reason: 'Safra' }, op); assert.equal(writes(calls).length, 0);
+  await c.belongings(); assert.deepEqual(c.place, { unit: north, centre: gone }); assert.equal(c.standing.id, moved);
+  for (const bad of [{ unit: north, centre: gone }, { unit: south, centre: '', reason: '' }, { unit: south, centre: '', at: 'amanha' }, { unit: hidden, centre: '' }, { unit: south, centre: hidden }]) await c.move({ at: '', reason: 'Safra', ...bad }, op);
+  assert.equal(writes(calls).length, 0);
+  await c.move({ unit: south, centre: gone, at: '', reason: 'Safra' }, op);
+  assert.deepEqual(writes(calls), [[base + car + '/transfers/create', { schema_version: 1, operation_id: op, unit_id: south, cost_centre_id: gone, reason: 'Safra', expected_transfer_id: moved }]]);
+  assert.match(c.state.message, /transferido/); assert.ok(c.state.belonging);
+});
+test('B-BR-EMP-677: only the last scheduled transfer is undone, and a reader changes nothing', async () => {
+  const { c, calls } = yard([plan(), plan({ transfer_id: uuid(46), state: 'SCHEDULED', effective_at: '2027-01-01T10:00:00Z' })]);
+  await c.list(); await c.open(car); await c.belongings();
+  await c.undoMove(uuid(46), op); assert.equal(writes(calls).length, 0);
+  await c.undoMove(moved, op); assert.deepEqual(writes(calls), [[base + car + '/transfers/' + moved + '/cancel', { schema_version: 1, operation_id: op }]]);
+  const reader = fixture(p => p.endsWith('/transfers/list') ? page([plan()]) : p.endsWith('allocations/list') || p.endsWith('/units/list') ? page([]) : undefined, 'ACTIVE', { ...auth, permissions: ['fleet.asset.read'] });
+  await reader.c.list(); await reader.c.open(car); await reader.c.belongings(); assert.equal(reader.c.movable, false);
+  await reader.c.undoMove(moved, op); assert.equal(writes(reader.calls).length, 0);
+  for (const bad of [{ state: 'DONE' }, { unit_id: '' }, { cost_centre_id: 'x' }, { state: 'CANCELLED' }, { cancelled_at: '2026-12-22T09:00:00Z' }, { reason: '' }]) assert.throws(() => parseMove(plan(bad)));
+});
+test('a vehicle that left the access of who moved it closes with the result said, and the command is not sent again', async () => {
+  let sent = false;
+  const { c, calls } = yard([], (p) => { if (p.endsWith('/transfers/create')) sent = true; else if (sent && p === base + car + '/read') throw new ApiError('denied'); });
+  await c.list(); await c.open(car); await c.belongings(); await c.move({ unit: south, centre: '', at: '', reason: 'Safra' }, op);
+  assert.equal(c.state.item, null); assert.match(c.state.message, /transferido.*fora do seu acesso/); assert.equal(c.retryable, false);
+  assert.equal(c.state.items.some(v => v.id === car), false); assert.equal(writes(calls).length, 1);
 });

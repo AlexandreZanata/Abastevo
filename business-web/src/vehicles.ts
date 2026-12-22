@@ -10,6 +10,7 @@ const READ = 'fleet.asset.read', MANAGE = 'fleet.asset.manage', BOOK = 'fleet.re
 export const DISPOSAL = { SALE: 'Venda', WRITE_OFF: 'Perda total ou sucata', RETURN_TO_HOLDER: 'Devolução ao proprietário' };
 export const BLOCK = { ADMINISTRATIVE: 'Administrativo', SAFETY: 'Segurança', DOCUMENT: 'Documentação', INVESTIGATION: 'Apuração', LENT_OUT: 'Emprestado' };
 export const BOOKING = { REQUESTED: 'Aguardando confirmação', CONFIRMED: 'Confirmada', FULFILLED: 'Utilizada', CANCELLED: 'Cancelada', NO_SHOW: 'Não utilizada', EXPIRED: 'Vencida sem confirmação' };
+export const MOVE = { SCHEDULED: 'Agendada', APPLIED: 'Feita', CANCELLED: 'Desfeita antes do início' };
 export const COMMAND = { DEACTIVATE: 'Retirado de uso', REACTIVATE: 'Voltou ao uso', DISPOSE: 'Baixado', REVERT_DISPOSAL: 'Baixa desfeita', ARCHIVE: 'Arquivado' };
 const FROM = { DEACTIVATE: ['ACTIVE'], REACTIVATE: ['INACTIVE'], DISPOSE: ['ACTIVE', 'INACTIVE'], REVERT_DISPOSAL: ['DISPOSED'], ARCHIVE: ['DISPOSED'], DISCARD: ['DRAFT'] };
 const ROUTE = { DEACTIVATE: 'deactivate', REACTIVATE: 'reactivate', DISPOSE: 'dispose', REVERT_DISPOSAL: 'disposal/revert', ARCHIVE: 'archive', DISCARD: 'discard' };
@@ -25,10 +26,11 @@ export interface Booking { id: string; person: string; purpose: string; from: st
 export interface Hold { id: string; kind: keyof typeof BLOCK; note: string; from: string; to: string; removed: string; reason: string }
 export interface Link { id: string; implement: string; powered: string; state: keyof typeof PERIODS; from: string; to: string; reason: string }
 export interface Belonging { id: string; name: string; from: string; to: string }
+export interface Move { id: string; unit: string; centre: string; at: string; reason: string; state: keyof typeof MOVE; undone: string }
 interface Person { id: string; name: string }
 interface State {
   filter: AssetState; items: Asset[]; cursor: string; item: Asset | null; steps: Step[]; bookings: Booking[]; blocks: Hold[]; links: Link[];
-  names: Record<string, string>; pairs: Person[]; pairsCursor: string; belonging: { units: Belonging[]; centres: Belonging[]; partial: boolean } | null;
+  names: Record<string, string>; pairs: Person[]; pairsCursor: string; belonging: { units: Belonging[]; centres: Belonging[]; moves: Move[]; places: Person[]; costs: Person[]; partial: boolean } | null;
   more: { steps: string; bookings: string; blocks: string; links: string }; people: Person[]; peopleCursor: string; evaluated: string; saved: string;
 }
 const nothing = () => ({ steps: '', bookings: '', blocks: '', links: '' });
@@ -67,6 +69,13 @@ export function parseBelonging(raw: unknown, key: 'unit_id' | 'cost_centre_id', 
   return { id, name: names.find(n => n.id === id)?.name ?? '', from: v.valid_from, to: v.valid_to ?? '' };
 }
 
+export function parseMove(raw: unknown): Move {
+  const v = record(raw);
+  check(isUuid(v.transfer_id) && isUuid(v.unit_id) && (v.cost_centre_id === undefined || isUuid(v.cost_centre_id)) && when(v.effective_at) &&
+    validReason(v.reason) && known(MOVE, v.state) && (v.cancelled_at !== undefined) === (v.state === 'CANCELLED') && maybe(v.cancelled_at) && note(v.cancel_reason));
+  return { id: v.transfer_id, unit: v.unit_id, centre: v.cost_centre_id ?? '', at: v.effective_at, reason: v.reason, state: v.state, undone: v.cancel_reason ?? '' };
+}
+
 // EMP-FLEET-003, 007 and 008. One vehicle at a time: what it is now, why it
 // changed, who booked it and what blocks it. The server owns every rule; a
 // change always names the revision that the person saw.
@@ -81,6 +90,13 @@ export class Vehicles extends CompanyPanel<State> {
   get blockable(): boolean { return this.books && ['ACTIVE', 'INACTIVE'].includes(this.state.item?.state ?? ''); }
   get acquirable(): boolean { return this.manages && ['DRAFT', 'ACTIVE', 'INACTIVE'].includes(this.state.item?.state ?? ''); }
   get linkable(): boolean { return this.manages && ['ACTIVE', 'INACTIVE'].includes(this.state.item?.state ?? ''); }
+  get movable(): boolean { return this.linkable && !!this.state.belonging && !this.state.belonging.partial; }
+  // The place the next transfer starts from: the open period of each list.
+  get place(): { unit: string; centre: string } {
+    const open = (all: Belonging[] = []) => all.find(v => !v.to)?.id ?? '';
+    return { unit: open(this.state.belonging?.units), centre: open(this.state.belonging?.centres) };
+  }
+  get standing(): Move | undefined { return this.state.belonging?.moves.find(v => v.state !== 'CANCELLED'); }
   protected override refused(error: ApiError): string {
     if (error.code === 'ASSET_HAS_OPEN_OPERATIONS') return 'Este veículo tem viagem, missão ou ordem de serviço aberta. Encerre essas operações antes de continuar.';
     if (error.code === 'RESERVATION_CONFLICT') return 'O veículo já está reservado ou bloqueado nesse período. Escolha outro horário.';
@@ -230,18 +246,50 @@ export class Vehicles extends CompanyPanel<State> {
     }, true);
   }
   async belongings(): Promise<void> {
-    const { authority, item } = this.state;
-    if (this.locked || !authority || !item) return;
-    await this.run(async (base, signal) => {
-      const at = base + 'fleet/assets/' + item.id + '/', org = authority.organization.id;
-      const [units, centres] = await Promise.all([new FleetApi(this.api).units(org, '', signal),
-        this.has(STRUCTURE) ? new MissionBoardApi(this.api).costCentres(org, '', signal) : { items: [] }]);
-      const [byUnit, byCentre] = await Promise.all([
-        this.#page(at + 'unit-allocations/list', '', v => parseBelonging(v, 'unit_id', units.items), signal, 100),
-        this.#page(at + 'cost-centre-allocations/list', '', v => parseBelonging(v, 'cost_centre_id', centres.items), signal, 100),
-      ]);
-      return { belonging: { units: byUnit.items, centres: byCentre.items, partial: !!(byUnit.cursor || byCentre.cursor) }, message: '' };
-    });
+    const { item } = this.state;
+    if (this.locked || !item) return;
+    await this.run(async (base, signal) => ({ belonging: await this.#belonging(base, item.id, signal), message: '' }));
+  }
+  async #belonging(base: string, id: string, signal: AbortSignal): Promise<State['belonging']> {
+    const at = base + 'fleet/assets/' + id + '/', org = this.state.authority!.organization.id;
+    const [units, centres] = await Promise.all([new FleetApi(this.api).units(org, '', signal),
+      this.has(STRUCTURE) ? new MissionBoardApi(this.api).costCentres(org, '', signal) : { items: [] }]);
+    const [byUnit, byCentre, moves] = await Promise.all([
+      this.#page(at + 'unit-allocations/list', '', v => parseBelonging(v, 'unit_id', units.items), signal, 100),
+      this.#page(at + 'cost-centre-allocations/list', '', v => parseBelonging(v, 'cost_centre_id', centres.items), signal, 100),
+      this.#page(at + 'transfers/list', '', parseMove, signal, 100),
+    ]);
+    const named = (all: { id: string; name: string }[]) => all.map(({ id, name }) => ({ id, name }));
+    return { units: byUnit.items, centres: byCentre.items, moves: moves.items, places: named(units.items), costs: named(centres.items), partial: !!(byUnit.cursor || byCentre.cursor) };
+  }
+  // The whole destination travels, so what the person left as it was is said
+  // too, and a transfer recorded meanwhile refuses this one.
+  async move(fields: { unit: string; centre: string; at: string; reason: string }, operation: string): Promise<void> {
+    const { belonging } = this.state, now = this.place;
+    if (this.locked || !belonging || !this.movable || !isUuid(operation)) return;
+    if (!belonging.places.some(v => v.id === fields.unit) && fields.unit !== now.unit || fields.centre && fields.centre !== now.centre && !belonging.costs.some(v => v.id === fields.centre)) return;
+    if (fields.unit === now.unit && fields.centre === now.centre) { this.message('Escolha outra unidade ou outro centro de custo.'); return; }
+    if (!validReason(fields.reason) || fields.at && !instant(fields.at)) { this.message('Informe o motivo com até 280 caracteres e confira a data.'); return; }
+    await this.#transfer('create', { unit_id: fields.unit, cost_centre_id: fields.centre, ...(fields.at && { effective_at: fields.at }), reason: fields.reason, expected_transfer_id: this.standing?.id ?? '' },
+      operation, operation, fields.at && Date.parse(fields.at) > Date.now() ? 'Transferência agendada.' : 'Veículo transferido. Os registros anteriores não mudam.');
+  }
+  async undoMove(id: string, operation: string): Promise<void> {
+    if (this.locked || !this.movable || !isUuid(operation) || this.standing?.id !== id || this.standing.state !== 'SCHEDULED') return;
+    await this.#transfer(id + '/cancel', {}, id, operation, 'Transferência agendada desfeita.');
+  }
+  // A member who covers only the unit the vehicle left can no longer open it.
+  async #transfer(path: string, body: object, id: string, operation: string, message: string): Promise<void> {
+    const { item } = this.state;
+    await this.run(async (base, signal, received) => {
+      const raw = await this.api.privatePost(base + 'fleet/assets/' + item!.id + '/transfers/' + path, { schema_version: 1, operation_id: operation, ...body }, signal);
+      check(isDataMode(raw.data_mode) && typeof raw.replayed === 'boolean' && raw.asset_id === item!.id && raw.transfer_id === id && when(raw.effective_at));
+      received();
+      try { return { ...await this.#read(base, item!.id, signal), belonging: await this.#belonging(base, item!.id, signal), saved: operation, message }; }
+      catch (e) {
+        if (!(e instanceof ApiError) || e.kind !== 'denied') throw e;
+        return { ...initial(), filter: this.state.filter, items: this.state.items.filter(v => v.id !== item!.id), cursor: this.state.cursor, saved: operation, message: message + ' Ele agora está fora do seu acesso.' };
+      }
+    }, true);
   }
   async #write(path: string, body: object, key: 'reservation_id' | 'block_id', operation: string, message: string, id = ''): Promise<void> {
     const { item } = this.state;

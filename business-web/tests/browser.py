@@ -1348,6 +1348,39 @@ def implement_checks(page, dsn, org, vehicle):
         db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
         assert db.execute("SELECT r.value FROM org_meter_readings r JOIN org_meters m ON m.org_id=r.org_id AND m.id=r.meter_id WHERE m.org_id=%s AND m.kind='HOUR_METER'", (org,)).fetchall() == [(4501800,)]
     print("PASS: machine registered in hours, implement attached once, refused twice and taken off")
+    transfer_checks(page, dsn, org)
+
+
+def transfer_checks(page, dsn, org):
+    """B-BR-EMP-675..678: the implement changes branch now, a second change is scheduled and undone."""
+    page.locator("#vehicles-list li", has_text="Arado sintético").get_by_role("button").click()
+    expect(page.locator("#vehicles-heading")).to_have_text("Arado sintético")
+    expect(page.locator("#vehicles-move")).to_be_hidden()
+    page.locator("#vehicles-belonging-load").click()
+    page.locator("#vehicles-move summary").click()
+    home = page.locator("#vehicles-move-unit option:checked").inner_text()
+    away = page.locator("#vehicles-move-unit option:not(:checked)").first.inner_text()
+    expect(page.locator("#vehicles-belongings")).to_contain_text(f"Unidade: {home}")
+    page.locator("#vehicles-move-unit").select_option(label=away)
+    page.locator("#vehicles-move-reason").fill("Safra no sul")
+    capture_panel_response(page, "/transfers/create", lambda: page.locator("#vehicles-move-save").click(), 201)
+    expect(page.locator("#vehicles-belongings")).to_contain_text(f"Unidade: {away}")
+    expect(page.locator("#vehicles-moves")).to_contain_text(f"Transferência para {away} · sem centro de custo · Feita")
+    page.locator("#vehicles-move summary").click()
+    page.locator("#vehicles-move-unit").select_option(label=home)
+    page.locator("#vehicles-move-at").fill("2099-01-10T08:00")
+    page.locator("#vehicles-move-reason").fill("Volta para a matriz")
+    capture_panel_response(page, "/transfers/create", lambda: page.locator("#vehicles-move-save").click(), 201)
+    expect(page.locator("#vehicles-moves")).to_contain_text(f"{home} · sem centro de custo · Agendada")
+    expect(page.locator("#vehicles-belongings")).to_contain_text("A partir de 10/01/2099")
+    if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        page.locator("#vehicles-belonging").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "transfers.png"))
+    page.locator("#vehicles-moves").get_by_role("button").click()
+    expect(page.locator("#vehicles-moves")).to_contain_text("Desfeita antes do início")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT u.name FROM org_asset_unit_periods p JOIN org_units u ON(u.org_id,u.id)=(p.org_id,p.unit_id) JOIN org_assets a ON(a.org_id,a.id)=(p.org_id,p.asset_id) WHERE p.org_id=%s AND a.fleet_number='SYN-IMP' ORDER BY p.valid_from", (org,)).fetchall() == [(home,), (away,)]
+    print("PASS: vehicle moved to another branch, next move scheduled and undone")
 
 
 def company_checks(page, dsn, org):

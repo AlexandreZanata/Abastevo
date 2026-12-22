@@ -2,7 +2,7 @@ import { type CompanyTransport } from './api.js';
 import { KINDS, PERIODS, STATES } from './fleet.js';
 import { dateTime, instant } from './format.js';
 import { controls } from './privatepanel.js';
-import { type AssetState, type Belonging, BLOCK, BOOKING, type Change, DISPOSAL, Vehicles } from './vehicles.js';
+import { type AssetState, type Belonging, BLOCK, BOOKING, type Change, DISPOSAL, MOVE, Vehicles } from './vehicles.js';
 
 const CONFIRM: Record<Change, string> = {
   DEACTIVATE: 'Retirar de uso', REACTIVATE: 'Voltar a usar', DISPOSE: 'Registrar a baixa de', REVERT_DISPOSAL: 'Desfazer a baixa de', ARCHIVE: 'Arquivar em definitivo', DISCARD: 'Descartar o rascunho de',
@@ -54,6 +54,14 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
   const owner = block('belonging', 'Unidade e centro de custo');
   const ask = button(owner, 'belonging-load', 'Ver histórico', () => { void c.belongings(); });
   const periods = make(owner, 'ul', 'belongings', '', 'record-list');
+  const moves = make(owner, 'ul', 'moves', '', 'record-list');
+  const shift = make(owner, 'details', 'move'); make(shift, 'summary', '', 'Transferir');
+  const moveForm = form(shift, 'move-form'), moveGrid = area(moveForm, 'field-grid');
+  const moveUnit = select(moveGrid, 'move-unit', 'Nova unidade', {}), moveCentre = select(moveGrid, 'move-centre', 'Centro de custo', { '': 'Sem centro de custo' }, false);
+  const moveAt = input(moveGrid, 'move-at', 'Vale a partir de (vazio: agora)', 'datetime-local', false), moveReason = input(moveGrid, 'move-reason', 'Motivo da transferência');
+  moveReason.maxLength = 280;
+  make(moveForm, 'p', '', 'Viagens, abastecimentos e despesas já registrados continuam na unidade em que foram feitos.', 'field-help');
+  button(moveForm, 'move-save', 'Transferir veículo');
 
   const agenda = block('agenda', 'Reservas'), bookings = make(agenda, 'ul', 'bookings', '', 'record-list');
   const moreBookings = button(agenda, 'bookings-next', 'Mais reservas', () => { void c.next('bookings'); });
@@ -77,9 +85,9 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
   const holdFrom = input(holdGrid, 'hold-from', 'Início (vazio: agora)', 'datetime-local', false), holdTo = input(holdGrid, 'hold-to', 'Fim (opcional)', 'datetime-local', false);
   holdNote.maxLength = 280; button(holdForm, 'hold-save', 'Bloquear uso');
 
-  const forms = [stop, sale, book, holdForm, gotForm, joinForm], folds = [leave, add, hold, got, join];
+  const forms = [stop, sale, book, holdForm, gotForm, joinForm, moveForm], folds = [leave, add, hold, got, join, shift];
   const closeForms = () => { for (const f of forms) f.reset(); for (const f of folds) f.open = false; };
-  let shown = '', saved = '', pickable: unknown = null, pairable: unknown = null;
+  let shown = '', saved = '', pickable: unknown = null, pairable: unknown = null, placed: unknown = null;
   function draw(state: Vehicles['state']) {
     const { item } = state;
     if (!state.busy) filter.value = state.filter;
@@ -124,12 +132,30 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
     if (state.belonging) {
       const list = (all: Belonging[], label: string) => { for (const v of all) {
         const row = make(periods, 'li'); make(row, 'strong', '', label + ': ' + (v.name || 'fora da sua lista ativa'));
-        make(row, 'p', '', 'De ' + dateTime(v.from) + (v.to ? ' até ' + dateTime(v.to) : ', em vigor'), 'field-help');
+        const ahead = Date.parse(v.from) > Date.parse(state.evaluated);
+        make(row, 'p', '', (ahead ? 'A partir de ' : 'De ') + dateTime(v.from) + (v.to ? ' até ' + dateTime(v.to) : ahead ? '' : ', em vigor'), 'field-help');
       } };
+      const { places, costs, units, centres } = state.belonging, called = (all: { id: string; name: string }[], id: string) => all.find(v => v.id === id)?.name || 'fora da sua lista ativa';
       list(state.belonging.units, 'Unidade'); list(state.belonging.centres, 'Centro de custo');
       if (!periods.childElementCount) make(periods, 'li', '', 'Nenhum vínculo registrado.');
       if (state.belonging.partial) make(periods, 'li', '', 'Mostrando os 100 primeiros períodos de cada lista.', 'field-help');
-    }
+      moves.replaceChildren(); moves.hidden = !state.belonging.moves.length;
+      for (const v of state.belonging.moves) {
+        const to = called([...places, ...units], v.unit) + (v.centre ? ' · ' + called([...costs, ...centres], v.centre) : ' · sem centro de custo'), row = make(moves, 'li');
+        make(row, 'strong', '', 'Transferência para ' + to + ' · ' + MOVE[v.state]);
+        make(row, 'p', '', dateTime(v.at) + ' · ' + v.reason, 'field-help');
+        if (c.movable && v.state === 'SCHEDULED' && c.standing?.id === v.id) button(row, '', 'Desfazer agendamento', () => {
+          if (!c.locked && browser.confirm('Desfazer a transferência para ' + to + '?')) void c.undoMove(v.id, id());
+        }).setAttribute('aria-label', 'Desfazer a transferência para ' + to);
+      }
+      if (placed !== state.belonging) {
+        placed = state.belonging;
+        const choices = (all: { id: string; name: string }[], current: string, known: Belonging[]) => ({ ...(current && !all.some(v => v.id === current) && { [current]: known.find(v => v.id === current)?.name || 'Manter o atual' }), ...Object.fromEntries(all.map(v => [v.id, v.name])) });
+        options(moveUnit, choices(places, c.place.unit, units)); options(moveCentre, { '': 'Sem centro de custo', ...choices(costs, c.place.centre, centres) });
+        moveUnit.value = c.place.unit; moveCentre.value = c.place.centre;
+      }
+    } else { moves.replaceChildren(); moves.hidden = true; placed = null; }
+    shift.hidden = !c.movable;
     bookings.replaceChildren(); moreBookings.hidden = !state.more.bookings;
     for (const b of state.bookings) {
       const row = make(bookings, 'li'); make(row, 'strong', '', dateTime(b.from) + ' até ' + dateTime(b.to));
@@ -171,6 +197,11 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
   sale.onsubmit = e => { e.preventDefault(); act('DISPOSE', { kind: saleKind.value, at: instant(saleAt.value), reason: saleReason.value.trim() }); };
   gotForm.onsubmit = e => { e.preventDefault(); void c.acquired(instant(gotAt.value), id()); };
   joinForm.onsubmit = e => { e.preventDefault(); void c.attach(pair.value, instant(joinFrom.value), id()); };
+  moveForm.onsubmit = e => {
+    e.preventDefault();
+    const { item } = c.state, to = moveUnit.selectedOptions[0]?.textContent ?? '';
+    if (item && !c.locked && browser.confirm('Transferir “' + item.name + '” para ' + to + '?')) void c.move({ unit: moveUnit.value, centre: moveCentre.value, at: instant(moveAt.value), reason: moveReason.value.trim() }, id());
+  };
   book.onsubmit = e => { e.preventDefault(); void c.book({ from: instant(from.value), to: instant(to.value), person: person.value, purpose: purpose.value.trim(), confirm: sure.checked }, id()); };
   holdForm.onsubmit = e => { e.preventDefault(); void c.block({ kind: holdKind.value, note: holdNote.value.trim(), from: instant(holdFrom.value), to: instant(holdTo.value) }, id()); };
   return c;
