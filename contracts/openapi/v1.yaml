@@ -18626,6 +18626,404 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/split/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseExpenseSplitRead
+      summary: Read how an expense is divided
+      description: >-
+        EMP-EXP-006. For whoever reviews the expenses of the whole company. amount_centavos is the approved company amount and is absent while the
+        expense is not approved. sequence and split_version go back in the change. A version without in_effect changes no figure: it was replaced,
+        or the approval that it divided is no longer the last review entry. The names are the current ones, also of an archived place.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      responses:
+        '200':
+          description: The recorded place, the amount and every version, the oldest first.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseSplitView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/split/save:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseExpenseSplitSave
+      summary: Divide the approved amount of an expense
+      description: >-
+        EMP-EXP-006. Divides the approved company amount among 2 to 50 cost centres or 2 to 50 assets of the company. The parts add up to it exactly;
+        any other sum, an archived place or a repeated one returns 422. NONE without parts ends the split in effect. revision is the review sequence and
+        split_version the last version on screen, 0 for an expense never divided; if one moved on the answer is 409 CONFLICT. A locked month returns
+        409 PERIOD_LOCKED, a budget line of a place that would pass its limit 409 BUDGET_EXCEEDED, and who recorded the expense gets 409
+        SELF_APPROVAL. The expense still counts once in every total.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseSplitSave'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002201
+              revision: 3
+              split_version: 0
+              dimension: ASSET
+              parts:
+              - target_id: 7b0e2a54-0000-4000-8000-000000002211
+                amount_centavos: '50000'
+              - target_id: 7b0e2a54-0000-4000-8000-000000002212
+                amount_centavos: '50000'
+              reason: One policy for two trucks
+      responses:
+        '200':
+          description: The version that this operation stored.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseSplitSaved'
+              example:
+                split_version: 1
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expense-categories/list:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseExpenseCategoryList
+      summary: List the expense categories of the company
+      description: >-
+        EMP-EXP-003. The active categories by name, then the ones retired last, at most 200 in all. category is the fixed one that each belongs to; every
+        figure, budget line and file keeps using it. limit is how many may be active.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: org.settings.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      responses:
+        '200':
+          description: The last version of each category.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseCategories'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expense-categories/save:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseExpenseCategorySave
+      summary: Add, rename or retire an expense category of the company
+      description: >-
+        EMP-EXP-003. CREATE carries category and name, RENAME carries category_id, category_version and name, RETIRE carries category_id and
+        category_version. The identifier of a new category is the operation_id. An active category with the same name, compared without case and repeated
+        spaces, returns 422 with the field name. A version that moved on returns 409 CONFLICT, and a retired category is never changed again (422). A
+        company with 100 active ones gets 403 LIMIT_REACHED. No expense changes.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: org.settings.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseCategorySave'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002301
+              action: CREATE
+              category: OTHER
+              name: Lavagem
+      responses:
+        '200':
+          description: The version that this operation stored.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseCategorySaved'
+              example:
+                category_id: 7b0e2a54-0000-4000-8000-000000002301
+                category_version: 1
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/category/read:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseExpenseCategoryRead
+      summary: Read the company category of an expense
+      description: >-
+        EMP-EXP-003. For whoever reviews the expense. category is the fixed one that the expense has now and options the active company categories under it.
+        A choice keeps the name that the category had on that day. A choice without in_effect was replaced or removed, or the author sent the expense
+        again under another fixed category. sequence and choice_revision go back in the change.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      responses:
+        '200':
+          description: The choices, the oldest first, and what may be chosen.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseCategoryView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/expenses/{expense_id}/category/set:
+    post:
+      tags:
+      - enterprise-finance
+      operationId: enterpriseExpenseCategorySet
+      summary: Set or remove the company category of an expense
+      description: >-
+        EMP-EXP-003. category_id is an active category of the company under the fixed one of the expense, with the category_version on screen, or NONE
+        without a version to remove the one in effect. revision is the review sequence and choice_revision the last choice on screen, 0 when nobody chose
+        yet; if one of the three moved on the answer is 409 CONFLICT. A locked month returns 409 PERIOD_LOCKED and who recorded the expense gets 409
+        SELF_APPROVAL. The fixed category, the amount and every figure stay as they are.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.review
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: expense_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseCategorySet'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002302
+              revision: 2
+              choice_revision: 0
+              category_id: 7b0e2a54-0000-4000-8000-000000002301
+              category_version: 1
+      responses:
+        '200':
+          description: The choice that this operation stored.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseExpenseCategoryChosen'
+              example:
+                choice_revision: 1
+                replayed: false
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/expenses/mine/list:
     post:
       tags:
@@ -60877,6 +61275,186 @@ components:
       required: [policy_revision, replayed]
       properties:
         policy_revision: {type: integer, format: int64, minimum: 1}
+        replayed: {type: boolean}
+    EnterpriseExpensePlace:
+      type: object
+      additionalProperties: false
+      required: [id, name, code]
+      properties:
+        id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        name: {type: string}
+        code: {type: string, description: The code of a cost centre or the plate or fleet number of an asset. May be empty.}
+    EnterpriseExpenseSplitView:
+      type: object
+      additionalProperties: false
+      required: [expense_id, state, sequence, split_version, asset, versions]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        state: {type: string, enum: [SUBMITTED, IN_REVIEW, APPROVED, RETURNED, REJECTED]}
+        sequence: {type: integer, format: int64, minimum: 1}
+        split_version: {type: integer, format: int64, minimum: 0}
+        amount_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'}
+        asset:
+          $ref: '#/components/schemas/EnterpriseExpensePlace'
+        cost_centre:
+          $ref: '#/components/schemas/EnterpriseExpensePlace'
+        versions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [split_version, dimension, amount_centavos, reason, recorded_at, in_effect, parts]
+            properties:
+              split_version: {type: integer, format: int64, minimum: 1}
+              dimension: {type: string, enum: [COST_CENTRE, ASSET, NONE]}
+              amount_centavos: {type: string, pattern: '^([1-9][0-9]{0,11}|1000000000000)$'}
+              reason: {type: string, minLength: 1, maxLength: 280}
+              recorded_at: {type: string, format: date-time}
+              in_effect: {type: boolean}
+              parts:
+                type: array
+                maxItems: 50
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [target_id, name, code, amount_centavos]
+                  properties:
+                    target_id:
+                      $ref: '#/components/schemas/EnterpriseUUID'
+                    name: {type: string}
+                    code: {type: string}
+                    amount_centavos: {type: string, pattern: '^([1-9][0-9]{0,11}|1000000000000)$'}
+    EnterpriseExpenseSplitSave:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, split_version, dimension, parts, reason]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1, description: Expected sequence of the current review record.}
+        split_version: {type: integer, format: int64, minimum: 0}
+        dimension: {type: string, enum: [COST_CENTRE, ASSET, NONE]}
+        parts:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [target_id, amount_centavos]
+            properties:
+              target_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              amount_centavos: {type: string, pattern: '^([1-9][0-9]{0,11}|1000000000000)$'}
+        reason: {type: string, minLength: 1, maxLength: 280}
+    EnterpriseExpenseSplitSaved:
+      type: object
+      additionalProperties: false
+      required: [split_version, replayed]
+      properties:
+        split_version: {type: integer, format: int64, minimum: 1}
+        replayed: {type: boolean}
+    EnterpriseExpenseCategories:
+      type: object
+      additionalProperties: false
+      required: [items, limit]
+      properties:
+        limit: {type: integer, minimum: 1}
+        items:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [category_id, category_version, category, name, state, changed_at]
+            properties:
+              category_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              category_version: {type: integer, format: int64, minimum: 1}
+              category: {type: string, enum: [FINE, INSURANCE, LEASE, MAINTENANCE, OTHER, PARKING, TOLL]}
+              name: {type: string, minLength: 1, maxLength: 60}
+              state: {type: string, enum: [ACTIVE, RETIRED]}
+              changed_at: {type: string, format: date-time}
+    EnterpriseExpenseCategorySave:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, action]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        action: {type: string, enum: [CREATE, RENAME, RETIRE]}
+        category_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        category_version: {type: integer, format: int64, minimum: 1}
+        category: {type: string, enum: [FINE, INSURANCE, LEASE, MAINTENANCE, OTHER, PARKING, TOLL]}
+        name: {type: string, minLength: 1, maxLength: 200, description: At most 60 characters after the spaces at the ends and the repeated ones are taken off.}
+    EnterpriseExpenseCategorySaved:
+      type: object
+      additionalProperties: false
+      required: [category_id, category_version, replayed]
+      properties:
+        category_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        category_version: {type: integer, format: int64, minimum: 1}
+        replayed: {type: boolean}
+    EnterpriseExpenseCategoryView:
+      type: object
+      additionalProperties: false
+      required: [expense_id, sequence, category, choice_revision, choices, options]
+      properties:
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        sequence: {type: integer, format: int64, minimum: 1}
+        category: {type: string, enum: [FINE, INSURANCE, LEASE, MAINTENANCE, OTHER, PARKING, TOLL]}
+        choice_revision: {type: integer, format: int64, minimum: 0}
+        choices:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [choice_revision, category, recorded_at, in_effect]
+            properties:
+              choice_revision: {type: integer, format: int64, minimum: 1}
+              category: {type: string, enum: [FINE, INSURANCE, LEASE, MAINTENANCE, OTHER, PARKING, TOLL]}
+              category_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              category_version: {type: integer, format: int64, minimum: 1}
+              name: {type: string, minLength: 1, maxLength: 60}
+              recorded_at: {type: string, format: date-time}
+              in_effect: {type: boolean}
+        options:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [category_id, category_version, name]
+            properties:
+              category_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              category_version: {type: integer, format: int64, minimum: 1}
+              name: {type: string, minLength: 1, maxLength: 60}
+    EnterpriseExpenseCategorySet:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, choice_revision, category_id]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision: {type: integer, format: int64, minimum: 1, description: Expected sequence of the current review record.}
+        choice_revision: {type: integer, format: int64, minimum: 0}
+        category_id: {type: string, pattern: '^(NONE|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'}
+        category_version: {type: integer, format: int64, minimum: 1}
+    EnterpriseExpenseCategoryChosen:
+      type: object
+      additionalProperties: false
+      required: [choice_revision, replayed]
+      properties:
+        choice_revision: {type: integer, format: int64, minimum: 1}
         replayed: {type: boolean}
     EnterpriseReviewApprovals:
       type: object

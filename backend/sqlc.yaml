@@ -1025,6 +1025,8 @@ sql:
       - db/migrations/000315_organization_fueling_author.sql
       - db/migrations/000338_organization_reimbursements.sql
       - db/migrations/000352_organization_advances.sql
+      - db/migrations/000354_organization_expense_splits.sql
+      - db/migrations/000355_organization_expense_categories.sql
     gen:
       go:
         package: expense
@@ -1105,6 +1107,7 @@ sql:
       - db/migrations/000337_organization_finding_detection.sql
       - db/migrations/000346_organization_delegations.sql
       - db/migrations/000347_organization_fueling_late_entry.sql
+      - db/migrations/000354_organization_expense_splits.sql
     gen:
       go:
         package: intelligence

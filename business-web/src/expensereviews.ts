@@ -16,6 +16,8 @@ export function cents(value: string): string | null {
   const result = (parts[1] + (parts[2] ?? '').padEnd(2, '0')).replace(/^0+(?=\d)/, '');
   return amount(result) ? result : null;
 }
+// The same amount in reais, as somebody types it in a form.
+export const typed = (value: string) => value.padStart(3, '0').replace(/(\d{2})$/, ',$1');
 function amounts(v: Record<string, unknown>) {
   check(known(CATEGORIES, v.category) && known(PAYERS, v.payer) && amount(v.paid_centavos) && amount(v.company_centavos) &&
     Number(v.company_centavos) <= Number(v.paid_centavos));

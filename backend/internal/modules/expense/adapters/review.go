@@ -47,6 +47,12 @@ func ReviewAuditDefinitions() []audit.Definition {
 
 type ReviewAuthority interface {
 	CheckExpenseReviewTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, string, app.ReviewAction) error
+	// CheckWholeExpenseReviewTx proves it over the whole company, which a split
+	// needs (B-BR-EMP-800).
+	CheckWholeExpenseReviewTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, app.ReviewAction) error
+	// CheckExpenseCategoriesTx proves the right to the categories of the
+	// company (B-BR-EMP-810).
+	CheckExpenseCategoriesTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member string, write bool) error
 	// ExpenseReviewReachTx proves the read of the queue and returns which
 	// direct costs the reviewer may see (B-BR-EMP-700).
 	ExpenseReviewReachTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string) (permissions.Reach, error)

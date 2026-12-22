@@ -94,3 +94,16 @@ WHERE a.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR 
  AND (sqlc.arg(asset_id)::text<>'' OR EXISTS(SELECT 1 FROM org_fuelings f WHERE (f.org_id,f.asset_id)=(a.org_id,a.id))
   OR EXISTS(SELECT 1 FROM org_internal_fuelings x WHERE (x.org_id,x.asset_id)=(a.org_id,a.id)))
 ORDER BY a.name COLLATE "C",a.id LIMIT sqlc.arg(row_limit)::int;
+
+-- name: CostParts :many
+-- B-BR-EMP-802: the parts by vehicle of the splits known at the cutoff. A split
+-- counts only while the approval that it divided is the last review entry.
+SELECT p.expense_id::text AS id,p.line,p.asset_id::text AS asset_id,p.company_centavos
+FROM (
+ SELECT DISTINCT ON (x.expense_id) x.org_id,x.expense_id,x.version,x.review_sequence,x.dimension FROM org_expense_splits x
+ WHERE x.org_id=sqlc.arg(org_id)::text::uuid AND x.recorded_at<=COALESCE(sqlc.narg(cutoff)::timestamptz,statement_timestamp())
+ ORDER BY x.expense_id,x.version DESC
+) s JOIN org_expense_split_parts p ON (p.org_id,p.expense_id,p.version)=(s.org_id,s.expense_id,s.version)
+WHERE s.dimension='ASSET' AND NOT EXISTS (
+ SELECT 1 FROM org_expense_review_entries h WHERE (h.org_id,h.expense_id)=(s.org_id,s.expense_id)
+ AND h.sequence>s.review_sequence AND h.recorded_at<=COALESCE(sqlc.narg(cutoff)::timestamptz,statement_timestamp()));

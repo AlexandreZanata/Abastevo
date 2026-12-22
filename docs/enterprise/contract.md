@@ -2883,8 +2883,8 @@ Evidence.
   The category is a required code matching the repository key profile
   `^[A-Z][A-Z0-9_]{0,63}$`. It is validated structurally only, without
   normalization or case folding. Membership in the organization's configured
-  catalogue, retirement, labels and origin-to-category consistency belong to
-  EMP-EXP-003; the REQ-11.1 default names are not hard-coded here.
+  catalogue, retirement and labels belong to B-BR-EMP-810..814; the REQ-11.1
+  default names are not hard-coded here.
 - **B-BR-EMP-183 — Competence instant and its reporting day.**
   The competence instant is a declaration validated by the accepted
   declaration-only time entry (bounded instant, IANA entry zone, integral
@@ -7259,8 +7259,8 @@ Evidence.
   `company_amount`, `payer` and `trip_id`. The asset is required: it scopes
   the expense with the asset's FLEET-005 unit and cost centre at the
   competence instant and the reporting day follows from that unit's zone or
-  the organization's. Until the configured catalogue of EMP-EXP-003 exists
-  every organization has the v1 direct categories `TOLL`, `PARKING`,
+  the organization's. The categories of a company (B-BR-EMP-810) never appear
+  here: every organization has the v1 direct categories `TOLL`, `PARKING`,
   `MAINTENANCE`, `LEASE`, `INSURANCE`, `FINE` and `OTHER`; `FUEL` is not a
   direct category (a fuel cost is a fueling, EDR-013) and is `MALFORMED`,
   another code of the key profile is a configured-catalogue form kept
@@ -8581,7 +8581,7 @@ Evidence.
   made or shown as made on the device. `ENTERPRISE_EXPENSE_UI_ENABLED`
   (default on) hides the entry; queued expenses and receipts keep their
   delivery. No trip reference (`trip_id` stays null; EMP-TRIP-020 decides),
-  configured category (EMP-EXP-003) or real receipt is produced.
+  company category (B-BR-EMP-814) or real receipt is produced.
 - **BUC-EMP-264 — Record a toll offline with a receipt.** Bruno, with no
   signal, opens "Despesas", chooses his truck, picks "Pedágio", enters
   R$ 12,50 paid and R$ 12,50 for the company, paid by himself, photographs
@@ -10685,6 +10685,85 @@ operator path; it does not enable anything by itself.
   direct insert passes one. An exception without its approval is refused at the
   end of the transaction, and no line is added to it afterwards. Published apps
   approve nothing and read no new field.
+- **B-BR-EMP-800 — Divide the cost of an expense (BR-MONEY-008, BR-TEN-005).**
+  Whoever reviews the expenses of the whole company (`exp.expense.review` over
+  the organization) divides the approved company amount of an expense among 2 to
+  50 cost centres, or among 2 to 50 vehicles or machines, of that company. One
+  split uses one of the two, never both. Only an `APPROVED` direct expense is
+  divided: before the approval the amount is not known, and the fuel of a
+  fueling entered one tank. Who recorded the expense does not divide it, alone
+  or through a delegation (BR-REV-003).
+- **B-BR-EMP-801 — The parts add up exactly (BR-MONEY-007).** Each part is a
+  whole number of centavos, at least one, and the sum is the approved company
+  amount. The server refuses any other sum and never completes or rounds a part.
+  "Equal parts" fills the amounts before the person saves: every part gets the
+  whole centavos of the division, and the remaining centavos go one by one to
+  the first places of the list, in the order on screen.
+- **B-BR-EMP-802 — A split is never another expense.** The totals of the company,
+  of a unit and of a category, what is owed to the employee and every file count
+  the expense once, with the amount and the place that were recorded. Only the
+  figures of a vehicle and the budget lines of a vehicle or a cost centre use the
+  parts. A split by cost centre changes no figure of a vehicle, and the reverse.
+  An expense without a split counts exactly as before.
+- **B-BR-EMP-803 — A split belongs to one approved version.** It names the review
+  entry that it divided. Any later entry of the review ends its effect at once:
+  the amount returns to the recorded place until somebody divides the new one.
+  No figure keeps a part of an earlier amount.
+- **B-BR-EMP-804 — Every change is a version (BR-AUD-001).** A split, another
+  split and the end of a split are each one more version, with a reason of 1 to
+  280 characters. The last one counts. The earlier ones stay readable with parts,
+  reason and instant, and no row is changed or deleted. The command names the
+  review sequence and the split version on screen. If either moved on, nothing is
+  stored and the answer is a conflict, so of two simultaneous changes one wins.
+  The same operation and content answers the first result again.
+- **B-BR-EMP-805 — Places of a split (BR-ORG-012).** An archived cost centre, an
+  archived or draft vehicle, a repeated one and one that the company does not
+  have are refused. A place archived later stays in the split and in the history
+  with its name. A locked month refuses every change with `PERIOD_LOCKED`.
+- **B-BR-EMP-806 — A split respects the budget.** A line of a vehicle or a cost
+  centre that receives more because of a split follows the rule of an approval:
+  above its limit the answer is `BUDGET_EXCEEDED` and nothing is stored. A line
+  that receives the same or less never refuses, even when it was already over.
+  Ending a split gives the whole amount back to the recorded place under the same
+  rule. The lines of the company, of a unit and of an employee do not move.
+- **B-BR-EMP-807 — The rules of a split hold in the database.** It refuses parts
+  that do not add up, a place of another company, a stale version, a locked month
+  and a line above its limit, whatever application image writes. The images
+  before the split keep working and read the same budget lines.
+- **B-BR-EMP-808 — Who sees a split.** Whoever may divide reads the recorded
+  place, the approved amount and every version, with the names of the places and
+  without the name of who changed it. A part gives no access: the reviewers of a
+  unit, a team or a vehicle reach the same expenses as before (BR-AUTH-005). The
+  answers of the review and of the author's app do not change.
+- **B-BR-EMP-810 — Company categories.** Whoever holds `org.settings.manage` over
+  the whole organization adds categories of the company for direct expenses. Each
+  one belongs to one of the seven fixed categories, which never changes, and has
+  a name of 1 to 60 characters. Two active ones do not share a name, compared
+  without case and repeated spaces. A company has at most 100 active ones. The
+  fixed categories stay as they are.
+- **B-BR-EMP-811 — Rename and retire.** Each change is one more version and names
+  the version on screen; a change made in between answers a conflict. A retired
+  category is not chosen or renamed again. Its name is free for another one,
+  which is a different category. The panel reads the active ones and, up to 200
+  in all, the ones retired last.
+- **B-BR-EMP-812 — The reviewer sets the company category.** Whoever reviews an
+  expense (`exp.expense.review` over the record) sets, corrects or removes its
+  company category in the panel. It is an active one of the fixed category that
+  the expense has. Who recorded the expense does not set it, alone or through a
+  delegation. A locked month refuses it with `PERIOD_LOCKED`. Each change is kept
+  and names the review sequence, the last choice and the version of the category
+  on screen. If one moved on, the answer is a conflict, so nobody stores a name
+  that they did not see.
+- **B-BR-EMP-813 — An old record keeps its category.** The expense keeps the
+  category and the name it had when it was chosen. Renaming or retiring changes
+  no expense. When the author sends the expense again under another fixed
+  category, the company category no longer applies and stays in the history, also
+  if the first fixed category returns later.
+- **B-BR-EMP-814 — The fixed category is still the one that counts.** Budgets,
+  figures and files group by the fixed category as before. The signed
+  `expense.submit` carries only the fixed one, and no answer of the review or of
+  the author's app has a new field. The company category is read and set through
+  its own routes.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10858,3 +10937,19 @@ operator path; it does not enable anything by itself.
   and shows R$ 230,00. She confirms again with the new amount. Had a void freed
   the line, she would be told that the record changed, and a normal approval would
   do.
+- **BUC-EMP-407 — One policy, three trucks.** Carla approved an insurance of
+  R$ 1.000,00 that João recorded for one truck. She opens it, adds two more
+  trucks, takes equal parts and sees R$ 333,34, R$ 333,33 and R$ 333,33. She
+  writes "One policy for three trucks" and saves. Each truck shows its part, the
+  month of the company still shows R$ 1.000,00, and what is owed did not change.
+- **BUC-EMP-408 — No room in the other cost centre.** Carla divides a toll of
+  R$ 90,00 between two cost centres. The line of the second one has R$ 30,00 left
+  and she typed R$ 45,00: the change is refused and nothing moved. She types
+  R$ 30,00 and R$ 60,00. Diego had the same expense open and saves another split:
+  he is told that the record changed and sees Carla's.
+- **BUC-EMP-409 — Lavagem.** Ana adds "Lavagem" under "Outra despesa". João's app
+  still sends "Outra despesa". Carla opens the expense, chooses "Lavagem" and
+  approves. The report by category still shows it under "Outra despesa".
+- **BUC-EMP-410 — Another name for the same thing.** Ana renames "Lavagem" to
+  "Lavagem completa" and later retires it. The expenses of last month still say
+  "Lavagem". The list of Carla no longer offers it.

@@ -13,7 +13,7 @@ const ROOT = 'budgets/lines/', RULE = 'budgets/overrun/', MANAGE = 'budg.budget.
 export const CATEGORY = { '': 'Todas as categorias', FUEL: 'Combustível', ...CATEGORIES };
 export const KIND = { EXPENSE: 'Despesa', FUELING: 'Abastecimento' };
 const hints = { ORGANIZATION: MANAGE, UNIT: 'org.settings.read', COST_CENTRE: 'org.settings.read', ASSET: 'fleet.asset.read', EMPLOYEE: 'idn.employee.read' };
-interface Choice { id: string; name: string }
+export interface Choice { id: string; name: string }
 interface Input { start: string; end: string; target?: string; category: string; limit: string }
 const period = (start: unknown, end: unknown) => day(start) && day(end) && !start.startsWith('0000') && end > start;
 
@@ -49,6 +49,21 @@ interface State {
   rule: ReturnType<typeof readRule> | null; passed: { line: string; items: ReturnType<typeof readPassed>[]; cursor: string } | null;
 }
 const initial = (): State => ({ created: '', lines: [], cursor: '', dimension: 'ORGANIZATION', choices: [], more: '', rule: null, passed: null });
+// One page of the places that may receive a limit or a part of a cost.
+export async function destinations(api: CompanyTransport, org: string, d: Dimension, cursor: string, signal: AbortSignal): Promise<{ items: Choice[]; next: string }> {
+  if (d === 'EMPLOYEE') {
+    const page = await new EmployeeAccessApi(api).employees(org, 'ACTIVE', cursor, signal);
+    check(page.items.every(value => value.state === 'ACTIVE'));
+    return { next: page.nextCursor, items: page.items.map(value => ({ id: value.id, name: [value.displayName, value.registrationNumber].filter(Boolean).join(' · ') })) };
+  }
+  if (d === 'ASSET') {
+    const page = await new FleetApi(api).assets(org, 'ACTIVE', cursor, signal);
+    return { next: page.nextCursor, items: page.items.map(value => ({ id: value.id, name: [value.name, value.fleet_number, value.plate || value.serial_number].filter(Boolean).join(' · ') })) };
+  }
+  if (d === 'ORGANIZATION') return { items: [], next: '' };
+  const page = d === 'COST_CENTRE' ? await new MissionBoardApi(api).costCentres(org, cursor, signal) : await new FleetApi(api).units(org, cursor, signal);
+  return { next: page.nextCursor, items: page.items.map(value => ({ id: value.id, name: [value.name, value.code].filter(Boolean).join(' · ') })) };
+}
 export class Budgets extends CompanyPanel<State> {
   constructor(api: CompanyTransport, render: (state: Budgets['state']) => void, lost: (message: string) => void) {
     super(api, render, lost, [MANAGE], initial);
@@ -75,25 +90,8 @@ export class Budgets extends CompanyPanel<State> {
     if (!authority || this.locked || !this.dimensions.includes(d) || append && (!more || d !== dimension)) return;
     const org = authority.organization.id, cursor = append ? more : '';
     await this.run(async (_, signal) => {
-      const items = append ? [...choices] : [];
-      let next = '';
-      if (d === 'EMPLOYEE') {
-        const page = await new EmployeeAccessApi(this.api).employees(org, 'ACTIVE', cursor, signal);
-        for (const value of page.items) {
-          check(value.state === 'ACTIVE');
-          items.push({ id: value.id, name: [value.displayName, value.registrationNumber].filter(Boolean).join(' · ') });
-        }
-        next = page.nextCursor;
-      } else if (d === 'ASSET') {
-        const page = await new FleetApi(this.api).assets(org, 'ACTIVE', cursor, signal);
-        for (const value of page.items) items.push({ id: value.id, name: [value.name, value.fleet_number, value.plate || value.serial_number].filter(Boolean).join(' · ') });
-        next = page.nextCursor;
-      } else if (d === 'COST_CENTRE' || d === 'UNIT') {
-        const page = d === 'COST_CENTRE' ? await new MissionBoardApi(this.api).costCentres(org, cursor, signal) :
-          await new FleetApi(this.api).units(org, cursor, signal);
-        for (const value of page.items) items.push({ id: value.id, name: [value.name, value.code].filter(Boolean).join(' · ') });
-        next = page.nextCursor;
-      }
+      const { items: page, next } = await destinations(this.api, org, d, cursor, signal);
+      const items = append ? [...choices, ...page] : page;
       check(new Set(items.map(item => item.id)).size === items.length && (!next || next !== cursor));
       return { dimension: d, choices: items, more: next,
         message: d === 'ORGANIZATION' ? '' : items.length ? 'Selecione o destino do limite.' : 'Nenhum destino ativo disponível para este alcance.' };

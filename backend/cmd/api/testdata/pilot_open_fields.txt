@@ -40,9 +40,12 @@ bytes
 cadence
 capacity_milli
 category
+category_id
+category_version
 center_lat_e7
 center_lon_e7
 change
+choice_revision
 claim_state
 closure_days
 cnpj
@@ -200,6 +203,7 @@ part_code
 part_delta_milli
 part_name
 part_unit
+parts
 payable_ids
 payer
 period_end
@@ -264,6 +268,7 @@ severity
 sha256
 source
 source_account_id
+split_version
 start_reading
 starts_at
 state
