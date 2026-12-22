@@ -37,6 +37,12 @@ is what 32 deletions a minute remove within the two hours before the deadline.
 Small configured values count as 2000 because a release never changes the
 environment of a running deployment.
 
+One API process reads 32 transfers at once (at most 96 MiB) and hashes and
+stores 4 of them at a time, so phones with a weak signal do not stop the others.
+An upload waits up to two seconds for a reading place before
+`503 evidence.overloaded`. A transfer ends within 20 s and its answer leaves
+within 25 s, before the 30 s lease lets a retry claim the same session.
+
 Cleanup starts 22 h after reception and runs every minute. New photos stop
 (`503 evidence.enforcement-unhealthy`) when a copy is still there at 22 h
 15 min, when the last pass failed, or when no pass succeeded for three minutes.

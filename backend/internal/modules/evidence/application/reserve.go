@@ -40,6 +40,10 @@ const MaxReservesPerDay = 10
 // toward MaxReservesPerDay.
 const MaxReserveBytesPerDay = int64(MaxReservesPerDay) * domain.MaxUploadBytes
 
+// UploadLease is how long one transfer attempt owns its session. A later
+// attempt may claim it afterwards, so a transfer must have ended by then.
+const UploadLease = 30 * time.Second
+
 // QuotaDeniedError carries the retry delay for 429 mapping.
 type QuotaDeniedError struct {
 	RetryAfter time.Duration
