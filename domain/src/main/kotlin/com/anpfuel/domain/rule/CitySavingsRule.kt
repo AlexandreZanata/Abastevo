@@ -3,6 +3,7 @@ package com.anpfuel.domain.rule
 import com.anpfuel.domain.model.AveragePrice
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.PriceAmount
+import com.anpfuel.domain.vehicleeconomy.ParityPrices
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -40,9 +41,16 @@ object CitySavingsRule {
     fun saving(prices: List<AveragePrice>): CitySaving? =
         leadingFuels.firstNotNullOfOrNull { fuel -> prices.find { it.isForProduct(fuel) }?.let(::savingFor) }
 
-    fun ethanolParity(prices: List<AveragePrice>): EthanolParity? {
+    /** The two averages any ethanol comparison starts from, with the same minimum sample. */
+    fun parityPrices(prices: List<AveragePrice>): ParityPrices? {
         val ethanol = sampledAverage(prices, FuelProduct.ETHANOL) ?: return null
         val gasoline = sampledAverage(prices, FuelProduct.GASOLINE_REGULAR) ?: return null
+        return ParityPrices(ethanol, gasoline)
+    }
+
+    /** General 70% reference; a car with its own numbers uses `OwnCarParityRule` (B-BR-ROAD-07). */
+    fun ethanolParity(prices: List<AveragePrice>): EthanolParity? {
+        val (ethanol, gasoline) = parityPrices(prices) ?: return null
         val tenths = ethanol.multiply(BigDecimal(1000)).divide(gasoline, 0, RoundingMode.HALF_UP).toInt()
         val position = when {
             tenths < PARITY_REFERENCE_TENTHS -> EthanolParityPosition.BELOW

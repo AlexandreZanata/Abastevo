@@ -8,6 +8,7 @@ import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.Propulsion
 import com.anpfuel.domain.valueobject.TankCapacity
 import com.anpfuel.domain.valueobject.VehiclePriceSource
+import com.anpfuel.domain.vehicleeconomy.VehicleConsumption
 
 /**
  * User-owned vehicle profile for tank fill cost and alerts (UC-010, BR-022).
@@ -35,6 +36,8 @@ class Vehicle private constructor(
      * future premium feature; the photo never leaves the device today.
      */
     val photoPath: String? = null,
+    /** B-BR-ROAD-07 typed or Inmetro consumption. It stays on the device. */
+    val consumption: VehicleConsumption? = null,
 ) {
     init {
         if (displayName.isBlank()) {
@@ -56,6 +59,9 @@ class Vehicle private constructor(
         if (propulsion != Propulsion.BEV && (tankCapacity == null || fuelProduct == null)) {
             throw DomainException("Non-BEV vehicles require tank and fuel")
         }
+        if (consumption != null && consumption.forPropulsion(propulsion) != consumption) {
+            throw DomainException("Consumption does not match the propulsion")
+        }
     }
 
     fun withDisplayName(displayName: String): Vehicle = copy(displayName = displayName.trim())
@@ -70,7 +76,8 @@ class Vehicle private constructor(
 
     fun withSortOrder(sortOrder: Int): Vehicle = copy(sortOrder = sortOrder)
 
-    fun withPropulsion(propulsion: Propulsion): Vehicle = copy(propulsion = propulsion)
+    fun withPropulsion(propulsion: Propulsion): Vehicle =
+        copy(propulsion = propulsion, consumption = consumption?.forPropulsion(propulsion))
 
     fun withBatteryCapacity(batteryCapacity: BatteryCapacity?): Vehicle = copy(batteryCapacity = batteryCapacity)
 
@@ -94,9 +101,12 @@ class Vehicle private constructor(
         fuelProduct = fuelProduct,
         batteryCapacity = batteryCapacity,
         chargeConnector = chargeConnector,
+        consumption = consumption?.forPropulsion(propulsion),
     )
 
     fun withPhotoPath(photoPath: String?): Vehicle = copy(photoPath = photoPath)
+
+    fun withConsumption(consumption: VehicleConsumption?): Vehicle = copy(consumption = consumption)
 
     private fun copy(
         displayName: String = this.displayName,
@@ -109,6 +119,7 @@ class Vehicle private constructor(
         batteryCapacity: BatteryCapacity? = this.batteryCapacity,
         chargeConnector: ChargingConnector? = this.chargeConnector,
         photoPath: String? = this.photoPath,
+        consumption: VehicleConsumption? = this.consumption,
     ): Vehicle = Vehicle(
         id = id,
         displayName = displayName,
@@ -121,6 +132,7 @@ class Vehicle private constructor(
         batteryCapacity = batteryCapacity,
         chargeConnector = chargeConnector,
         photoPath = photoPath,
+        consumption = consumption,
     )
 
     companion object {
@@ -136,6 +148,7 @@ class Vehicle private constructor(
             batteryCapacity: BatteryCapacity? = null,
             chargeConnector: ChargingConnector? = null,
             photoPath: String? = null,
+            consumption: VehicleConsumption? = null,
         ): Vehicle = Vehicle(
             id = id,
             displayName = displayName.trim(),
@@ -148,6 +161,7 @@ class Vehicle private constructor(
             batteryCapacity = batteryCapacity,
             chargeConnector = chargeConnector,
             photoPath = photoPath,
+            consumption = consumption,
         )
 
         fun restore(
@@ -162,6 +176,7 @@ class Vehicle private constructor(
             batteryCapacity: BatteryCapacity? = null,
             chargeConnector: ChargingConnector? = null,
             photoPath: String? = null,
+            consumption: VehicleConsumption? = null,
         ): Vehicle = Vehicle(
             id = id,
             displayName = displayName,
@@ -174,6 +189,7 @@ class Vehicle private constructor(
             batteryCapacity = batteryCapacity,
             chargeConnector = chargeConnector,
             photoPath = photoPath,
+            consumption = consumption,
         )
     }
 }
