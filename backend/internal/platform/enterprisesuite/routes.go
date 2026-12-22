@@ -195,6 +195,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, expensepg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, expensepg.ReimbursementAuditDefinitions()...)
 	definitions = append(definitions, budgetpg.LineAudit)
+	definitions = append(definitions, fleetpg.SupplierAuditDefinitions()...)
 	definitions = append(definitions, supportpg.Definitions()...)
 	definitions = append(definitions, trippg.ClosureAuditDefinitions()...)
 	definitions = append(definitions, trippg.HandoverAuditDefinitions()...)
@@ -241,6 +242,7 @@ func Register(router chi.Router, o Options) error {
 		{Class: "org.legal", Permissions: []string{"org.legal_entity.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic declarations only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "org.structure", Permissions: []string{"org.structure.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic structure only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "fleet.asset", Permissions: []string{"fleet.asset.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic fleet configuration inherits identity v1 write 200/hour on each current organization/account/web-or-device axis; production measurement and cleanup remain required."},
+		{Class: "fleet.supplier", Permissions: []string{"fleet.supplier.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Supplier registry writes inherit the identity v1 write allowance on all three axes."},
 		{Class: "fleet.assignment", Permissions: []string{"fleet.asset.assign"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic driver assignments inherit identity v1 write 200/hour on each current organization/account/web axis (a command names at most 100 employees); production measurement and cleanup remain required."},
 		{Class: "fleet.reservation", Permissions: []string{"fleet.reservation.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic reservations and blocks inherit identity v1 write 200/hour on each current organization/account/web axis; production measurement and cleanup remain required."},
 		{Class: "check.template", Permissions: []string{"check.template.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic checklist template and policy commands inherit identity v1 write 200/hour on each current organization/account/web axis; production measurement and cleanup remain required."},
@@ -384,6 +386,11 @@ func Register(router chi.Router, o Options) error {
 	}
 	// EMP-FLEET-008 transfers between units and cost centres.
 	if err := fleetweb.RegisterAssetTransfers(router, fleetapp.TransferService{Enabled: true, Repository: assets}, cookies, gateway, assetAuthorization); err != nil {
+		return err
+	}
+	// EMP-FLEET-009 the organization's own suppliers.
+	suppliers := fleetpg.SupplierStore{Pool: o.Pool, Audit: auditStore, Authority: orgpg.SupplierAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags}}
+	if err := fleetweb.RegisterSuppliers(router, suppliers, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}); err != nil {
 		return err
 	}
 	// EMP-FLEET-007 reservations, blocks and the availability read.

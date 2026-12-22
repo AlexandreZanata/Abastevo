@@ -841,6 +841,7 @@ sql:
   - engine: postgresql
     queries: db/queries/fleet
     schema:
+      - db/migrations/000002_directory.sql
       - db/migrations/000004_identity.sql
       - db/migrations/000020_accounts.sql
       - db/migrations/000165_org_audit_events.sql
@@ -868,6 +869,7 @@ sql:
       - db/migrations/000251_organization_meter_segments.sql
       - db/migrations/000252_organization_meter_current_values.sql
       - db/migrations/000339_organization_asset_transfers.sql
+      - db/migrations/000340_organization_suppliers.sql
     gen:
       go:
         package: fleet

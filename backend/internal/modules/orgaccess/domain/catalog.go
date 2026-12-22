@@ -10,7 +10,7 @@ import (
 )
 
 const RolesVersion = "org-roles-v1"
-const PermissionsVersion = "org-permissions-v8"
+const PermissionsVersion = "org-permissions-v9"
 
 var (
 	ErrUnknownRole       = errors.New("orgaccess: unknown system role")

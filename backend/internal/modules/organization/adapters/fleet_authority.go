@@ -57,7 +57,11 @@ func (g *FleetAuthority) CheckFleetTx(ctx context.Context, tx pgx.Tx, scope kern
 	if policy.Validate() != nil {
 		return fleet.ErrUnavailable
 	}
-	err := guard.check(ctx, tx, scope, org.CompanyActor{AccountID: actor.AccountID, SessionID: actor.SessionID}, member, target, policy)
+	return fleetDenial(guard.check(ctx, tx, scope, org.CompanyActor{AccountID: actor.AccountID, SessionID: actor.SessionID}, member, target, policy))
+}
+
+// fleetDenial answers in the fleet module's own terms.
+func fleetDenial(err error) error {
 	switch {
 	case errors.Is(err, capability.ErrEntitlementRequired):
 		return access.ErrEntitlementRequired
