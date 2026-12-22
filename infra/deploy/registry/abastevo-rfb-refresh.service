@@ -19,6 +19,9 @@ CPUQuota=100%
 MemoryMax=7G
 MemorySwapMax=0
 TasksMax=64
+# The build keeps one open file for each partition (over 1,100). At the default
+# soft limit of 1,024 the CLI stops forever without an error.
+LimitNOFILE=65536
 Nice=10
 IOSchedulingClass=idle
 NoNewPrivileges=true

@@ -117,7 +117,9 @@ existing namespace's total memory quota is 8 GiB; this does not expand it.
 
 OpenCNPJ's repository reports 5.95 GB peak RSS and 18.3 GB temporary disk for
 the balanced profile. The updater is limited to one CPU, 7 GiB RAM, no swap,
-64 tasks, 110 minutes plus stop grace, and a 64 GiB private tree budget. It
+64 tasks, 65,536 open files, 110 minutes plus stop grace, and a 64 GiB private
+tree budget. With the default 1,024 open files the CLI waits forever without an
+error, so a run that uses no CPU for minutes points to this limit. It
 checks the existing shared-host reserve every five seconds: at least 3/8 of
 the host's RAM available, 50 GiB free disk, load below 0.65 times CPU count and
 healthy staging HTTPS probes. RAM and disk stop the run at once. Load and the
