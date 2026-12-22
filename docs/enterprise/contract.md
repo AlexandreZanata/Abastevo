@@ -9917,3 +9917,18 @@ operator path; it does not enable anything by itself.
   and B, and B suspends his access. He opens the company list on the phone: A
   still opens and B appears with "Seu acesso a esta empresa está suspenso" and
   no action. When B returns the access, the notice disappears and B opens again.
+- **B-BR-EMP-645 — A public deployment creates only pilot companies.** Outside
+  local development, creation accepts only the pilot declaration; the
+  demonstration one is refused as a terms error and creates nothing.
+  Organizations that already exist keep their declaration and keep working. The
+  operator command shows the declaration before a capability changes.
+- **B-BR-EMP-646 — A pilot never receives excluded data.** The pilot declaration
+  excludes contact data, plates and serial numbers, personal and insurance
+  documents, driving-licence facts, a natural person's registration, photos and
+  location. A write that fills any of them is refused before it reaches its
+  module, online and in an offline batch. Internal identifiers stay allowed.
+  Every field a company write accepts is classified as open or excluded, and an
+  unclassified field fails the route gate.
+- **BUC-EMP-354 — Keep licence facts out of a pilot.** A pilot manager opens
+  driver compliance and sends the licence category. The server refuses the
+  request and stores nothing. The same reminder without licence facts is saved.
