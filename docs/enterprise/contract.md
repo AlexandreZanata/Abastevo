@@ -9988,7 +9988,8 @@ operator path; it does not enable anything by itself.
   and nothing is deleted. A voided fueling takes no other decision, correction or
   cancellation. Its author's app shows it as refused with the reason, a state that
   published apps already know. The meter reading of the fueling is flagged for a
-  check. Changing an approved fueling in place stays outside this rule.
+  check. A wrong quantity, amount or fill level is corrected instead
+  (B-BR-EMP-760).
 - **BUC-EMP-359 — Correct an approval on the wrong vehicle.** Ana's fueling was
   approved on truck 12 and belongs to truck 21. The manager voids it, says that the
   fuel did not enter that tank, and Ana records it again on truck 21. The month
@@ -10474,6 +10475,64 @@ operator path; it does not enable anything by itself.
   and notes, and whether this member may give the next one. It does not name
   who approved. After the decision, the earlier approvals stay in the history.
   A cost that one person decides shows nothing new.
+- **B-BR-EMP-760 — Propose a correction of an approved fueling (BR-AMD-001).** A
+  member with `fuel.fueling.amend` over the record proposes another quantity,
+  amount paid or fill level, with a reason of 1 to 280 characters. At least one
+  of the three changes. Another vehicle, product, date or payer is not a
+  correction: the fueling is voided and recorded again (B-BR-EMP-653). The
+  author of the fueling may propose, because somebody else decides. The command
+  names the review sequence on screen; a fueling that is not `APPROVED`, or that
+  moved on, answers a conflict. One proposal is open at a time, and while it is
+  open the fueling cannot be voided.
+- **B-BR-EMP-761 — The approved version stays in effect until the approval
+  (BR-AMD-002).** A proposal is kept apart from the review history and changes
+  no figure. A refused or withdrawn one leaves the fueling as it was. The
+  approval adds exactly one entry to the history, `AMEND` in `APPROVED`, with the
+  next sequence, the next revision and the proposed values; the receipt is the
+  same. Costs, budgets, consumption, indicators, trip costs, reimbursements,
+  exports and findings read the last entry, so each one counts the new version
+  once and the earlier one no more (BR-AMD-005). Every version, proposal,
+  decision and reason stays readable, and no row is changed or deleted.
+- **B-BR-EMP-762 — Another person decides the proposal (BR-REV-003).** Approving
+  and refusing need `fuel.fueling.review` over the record. Who proposed, who
+  passed the right used to propose, the author and the responsible employee do
+  not decide, alone or through a delegation given by one of them. The approval
+  limits (B-BR-EMP-746..749) compare the proposed amount, and the steps belong to
+  the proposal, not to the approvals of the earlier version. A refusal needs a
+  reason and ends the proposal. Only who proposed withdraws it. Each command
+  names the proposal and the sequence on screen, so it never decides another
+  one. Of two competing commands one wins and the other answers a conflict. The
+  same operation and content answers the first result again.
+- **B-BR-EMP-763 — The new values are checked like a correction (BR-FUEL-017).**
+  The arithmetic and tank warnings are computed again from the proposed values,
+  and the product and late warnings stay. When the new values look like another
+  fueling (B-BR-EMP-651) the proposal shows that fueling and the warning
+  `SIMILAR_FUELING`. The approver answers each warning with a note. A decision to
+  keep two similar fuelings covers the versions compared, so it does not pass to
+  the new version.
+- **B-BR-EMP-764 — What already depends on the approved version.** A locked month
+  refuses every command of a proposal with `PERIOD_LOCKED` until an authorized
+  reopening (BR-AMD-004). While a card statement line names the fueling, the
+  amount paid cannot change, at the proposal and again at the approval; the
+  quantity and the fill level can. A higher amount respects the budget lines
+  (`BUDGET_EXCEEDED`); one that does not rise is never refused by a line that was
+  already over its limit. A reimbursement follows the new amount: what was paid
+  above it becomes `OVERPAID`, and what is missing stays open. The company tank
+  is not touched, because a fueling from it is another record.
+- **B-BR-EMP-765 — A proposal waits where the reviews wait.** The review queue
+  also lists an `APPROVED` fueling with an open proposal and marks it. The detail
+  shows the values in effect beside the proposed ones, the reason, the warnings,
+  the approvals given and missing, whether this member proposed it, and whether
+  the amount is held by a card statement. It names nobody. Closing the company
+  counts an open proposal as a pending review.
+- **B-BR-EMP-766 — Published apps and earlier images keep working.** The author's
+  app reads the same states and fields: until the approval nothing changes, and
+  afterwards the fueling is `APPROVED` with a higher revision, a higher sequence
+  and the values of the company. A proposal, its reason and the entry kind are
+  not in that answer. A correction or cancellation sent from a device for an
+  approved fueling is held as `STALE_REVISION`, as before. The rules hold in the
+  database: an earlier application image can neither void a fueling with an open
+  proposal, nor approve one without the approvals it needs.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10588,3 +10647,20 @@ operator path; it does not enable anything by itself.
   pending, and Bruno cannot approve again. Carla, from finance, reads Bruno's
   approval, approves too, and only then the cost counts. A fueling of R$ 700,00
   still needs one person.
+- **BUC-EMP-395 — Forty litres too many.** João typed 148 litres instead of 108,
+  and the fueling was approved. Ana opens it, proposes 108 litres with "Receipt
+  shows 108" and sees that the approved version is still in effect. Carla, from
+  finance, finds the fueling in her queue, compares both versions and approves.
+  The consumption of the truck uses 108 litres on the next read, the cost of the
+  month still counts one fueling, and João's phone shows it approved as version 2.
+- **BUC-EMP-396 — A proposal that does not pass.** Ana proposes R$ 1.200,00 for a
+  fueling of R$ 120,00. She cannot approve it, and neither can Bruno, who received
+  her role during her holiday. The company asks two people from R$ 800,00: Carla
+  approves, and the fueling still counts R$ 120,00. Ivo sees the receipt, refuses
+  with a reason, and nothing changed. Ana proposes the right amount, notices
+  another mistake and withdraws it before anyone decides.
+- **BUC-EMP-397 — Already on the card statement.** The fueling is matched with a
+  line of the card statement. Ana corrects the quantity and the fill level. The
+  amount is shown as fixed by the statement. The month is closed before the
+  decision, so Carla's approval is refused until finance reopens the month with
+  a reason.
