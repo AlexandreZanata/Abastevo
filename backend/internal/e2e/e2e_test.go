@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/smtp"
 	"os"
 	"os/exec"
@@ -209,5 +211,25 @@ func TestAnswerChecksReadValuesByPath(t *testing.T) {
 		if Run(t.Context(), io.Discard, name, func(t T) { check(answer(t)) }) {
 			t.Errorf("%s passed", name)
 		}
+	}
+}
+
+// A runner that was given the wrong address must not write there.
+func TestTheRunnerWritesOnlyToItsOwnDatabase(t *testing.T) {
+	name := "Posto de Outra Pessoa"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.Host != "test.invalid" {
+			t.Errorf("%s to %s", r.Method, r.Host)
+		}
+		fmt.Fprintf(w, `{"display_name":%q}`, name)
+	}))
+	defer server.Close()
+	target := &Target{API: server.URL, Stack: &Stack{Host: "test.invalid"}}
+	if err := target.WaitReady(t.Context()); err == nil || !strings.Contains(err.Error(), "another database") {
+		t.Errorf("got %v", err)
+	}
+	name = "Posto Ensaio 1"
+	if err := target.WaitReady(t.Context()); err != nil {
+		t.Error(err)
 	}
 }

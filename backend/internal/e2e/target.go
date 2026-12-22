@@ -12,8 +12,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // T is the part of testing.TB that a journey uses, so a journey also runs
@@ -65,6 +68,44 @@ func Journeys() []Journey {
 		{"back office", backoffice},
 		{"roads and map", roadsAndMap},
 		{"notices", notices},
+	}
+}
+
+// WaitReady waits until the API is ready and answers from the seeded database.
+// An address with other data is not the stack of this run, so nothing is
+// written to it.
+func (target *Target) WaitReady(ctx context.Context) error {
+	client := &http.Client{Timeout: requestTimeout}
+	read := func(path string) (int, string) {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.API+path, nil)
+		if err != nil {
+			return 0, err.Error()
+		}
+		request.Host = target.Stack.Host
+		response, err := client.Do(request)
+		if err != nil {
+			return 0, err.Error()
+		}
+		defer response.Body.Close()
+		raw, _ := io.ReadAll(io.LimitReader(response.Body, 64<<10))
+		return response.StatusCode, string(raw)
+	}
+	for last := "no answer"; ; {
+		status, body := read("/health/ready")
+		if status == http.StatusOK {
+			if status, body = read("/v1/stations/" + stationOne); status == http.StatusOK && strings.Contains(body, "Posto Ensaio 1") {
+				return nil
+			}
+			return errors.New("e2e: the API answers from another database")
+		}
+		if ctx.Err() == nil {
+			last = fmt.Sprintf("%d %.300s", status, body)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("e2e: the API is not ready: %s", last)
+		case <-time.After(500 * time.Millisecond):
+		}
 	}
 }
 
