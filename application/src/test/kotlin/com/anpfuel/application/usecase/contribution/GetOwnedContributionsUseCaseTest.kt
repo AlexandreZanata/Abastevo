@@ -1,9 +1,12 @@
 package com.anpfuel.application.usecase.contribution
 
+import com.anpfuel.application.port.ContributionScopeProvider
 import com.anpfuel.domain.contribution.ContributionState
 import com.anpfuel.domain.exception.DomainException
 import com.anpfuel.domain.model.ContributionDraft
+import com.anpfuel.domain.model.ContributionScope
 import com.anpfuel.domain.repository.ContributionOutboxRepository
+import com.anpfuel.domain.repository.ContributionRemoteStatus
 import com.anpfuel.domain.repository.OwnedContribution
 import com.anpfuel.domain.repository.OwnedContributionPhase
 import com.anpfuel.domain.repository.QueuedContribution
@@ -89,6 +92,62 @@ class GetOwnedContributionsUseCaseTest {
         assertEquals(ContributionState.Queued(retryable = true), failed.state)
         assertEquals(2, failed.attempts)
         assertNull(statuses.first { it.commandId == "cmd-cancelled" }.state)
+    }
+
+    // B-BR-C07: the outbox keeps a permanent refusal as FAILED with its reason and never sends it again.
+    @Test
+    fun `permanently refused price is not accepted instead of retrying`() = runTest {
+        for (refusal in DispatchContributionUseCase.PERMANENT_REFUSALS) {
+            val outbox = FakeOutbox(listOf(owned("refused", OwnedContributionPhase.FAILED, attempts = 25).copy(reason = refusal)))
+            val status = GetOwnedContributionsUseCase(outbox).invoke().single()
+
+            assertEquals(ContributionState.Rejected, status.state, refusal)
+            assertEquals(refusal, status.reason)
+        }
+    }
+
+    @Test
+    fun `price the server already has stays under review when its status check is refused`() = runTest {
+        val outbox = FakeOutbox(
+            listOf(
+                owned("received", OwnedContributionPhase.FAILED, attempts = 25).copy(
+                    remoteStatus = ContributionRemoteStatus.RECEIVED,
+                    reason = "contribution.owner-or-origin-changed",
+                ),
+            ),
+        )
+
+        assertEquals(ContributionState.Pending, GetOwnedContributionsUseCase(outbox).invoke().single().state)
+    }
+
+    // B-BR-C07: the list offers a cancel exactly where the cancel works.
+    @Test
+    fun `cancel is offered only while the price still waits to be sent`() = runTest {
+        val scope = ContributionScope("synthetic-owner", "https://example.invalid")
+        val waiting = listOf(
+            owned("queued", OwnedContributionPhase.QUEUED),
+            owned("retrying", OwnedContributionPhase.FAILED, attempts = 2),
+        )
+        val beyondCancel = listOf(
+            owned("sending", OwnedContributionPhase.IN_FLIGHT),
+            owned("refused", OwnedContributionPhase.FAILED).copy(reason = "contribution.invalid-dispatch-receipt"),
+            owned("cancelled", OwnedContributionPhase.CANCELLED),
+            owned("recheck-failed", OwnedContributionPhase.FAILED).copy(remoteStatus = ContributionRemoteStatus.RECEIVED),
+        ) + ContributionRemoteStatus.entries.map { remote ->
+            owned("server-$remote", OwnedContributionPhase.ACKNOWLEDGED).copy(remoteStatus = remote)
+        }
+        val outbox = FakeOutbox((waiting + beyondCancel).map { it.copy(scope = scope) })
+        val provider = ContributionScopeProvider { scope }
+
+        val offered = GetOwnedContributionsUseCase(outbox, provider).invoke().filter { it.canCancel }.map { it.commandId }
+        assertEquals(waiting.map { it.commandId }, offered)
+
+        val cancel = CancelOwnedContributionUseCase(outbox, provider)
+        waiting.forEach { cancel.invoke(it.commandId) }
+        beyondCancel.forEach { row ->
+            assertThrows(DomainException::class.java) { kotlinx.coroutines.runBlocking { cancel.invoke(row.commandId) } }
+        }
+        assertEquals(waiting.map { it.commandId }, outbox.cancelled)
     }
 
     @Test

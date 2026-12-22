@@ -33,6 +33,17 @@ class ContributionStateRuleTest {
     }
 
     @Test
+    fun `refusal before the server took it is rejected, not retrying`() {
+        val state = ContributionStateRule.resolve(
+            local = ContributionLocalPhase.REFUSED,
+            remote = null,
+            review = ContributionReview.NONE,
+        )
+
+        assertEquals(ContributionState.Rejected, state)
+    }
+
+    @Test
     fun `in-flight dispatch counts as queued`() {
         val state = ContributionStateRule.resolve(
             local = ContributionLocalPhase.IN_FLIGHT,

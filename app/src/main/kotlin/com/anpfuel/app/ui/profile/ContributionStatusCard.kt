@@ -121,7 +121,7 @@ private fun ContributionStatusRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (item.state != null) {
+        if (item.canCancel) {
             TextButton(onClick = onCancel) {
                 Text(text = stringResource(R.string.profile_contributions_cancel))
             }
@@ -141,6 +141,7 @@ private fun ContributionStatusCardPreview() {
                         revision = 2,
                         attempts = 1,
                         state = ContributionState.Queued(retryable = true),
+                        canCancel = true,
                     ),
                     OwnedContributionStatus(
                         commandId = "cmd-2",
