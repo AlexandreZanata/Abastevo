@@ -103,6 +103,7 @@ type ChargingObservation struct {
 	OperationalScope      pgtype.Text        `json:"operational_scope"`
 	OperationalGroupID    pgtype.UUID        `json:"operational_group_id"`
 	OperationalObservedAt pgtype.Timestamptz `json:"operational_observed_at"`
+	NoteApprovedRevision  pgtype.Int8        `json:"note_approved_revision"`
 }
 
 type ChargingObservationCommand struct {

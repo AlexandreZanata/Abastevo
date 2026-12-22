@@ -7909,7 +7909,9 @@ paths:
           schema: {type: integer, minimum: 1, maximum: 100, default: 20}
       responses:
         '200':
-          description: Visible observations with helpfulness; no reporter identities.
+          description: >
+            Visible observations with helpfulness; no reporter identities. `note` is always
+            present and stays an empty string until an operator approves its text (B-BR-EV-13).
           headers:
             Cache-Control:
               schema: {type: string, example: 'public, max-age=60'}
@@ -7927,6 +7929,9 @@ paths:
   /v1/charging/observations:
     post:
       summary: Submit one signed community EV observation (free account).
+      description: >
+        The price and the other fields are public at once. A note waits for a review; its
+        author reads it back in `mine` meanwhile (B-BR-EV-13).
       operationId: chargingObservationSubmit
       tags: [charging]
       security: []
@@ -8001,6 +8006,8 @@ paths:
   /v1/charging/observations/{id}:
     put:
       summary: Correct an owned EV observation under an exact revision.
+      description: >
+        A changed note waits for a review again; an unchanged one keeps its approval.
       operationId: chargingObservationCorrect
       tags: [charging]
       security: []
@@ -8126,6 +8133,9 @@ paths:
   /v1/charging/observations/{id}/report:
     post:
       summary: Report an EV observation for moderation (never your own).
+      description: >
+        Opens or joins the one open moderation case of the observation. A report hides
+        nothing by itself.
       operationId: chargingObservationReport
       tags: [charging]
       security: []
@@ -14708,7 +14718,7 @@ paths:
       parameters:
       - name: target_type
         in: query
-        schema: {type: string, enum: [OBSERVATION, CONTRIBUTION, DISPUTE, CONTRIBUTOR, EVIDENCE, COMMENT, STATION_CLAIM, QUALITY_REPORT, FORUM_POST, FORUM_COMMENT, COMMUNITY_ACCOUNT, DRIVER_PHOTO]}
+        schema: {type: string, enum: [OBSERVATION, CONTRIBUTION, DISPUTE, CONTRIBUTOR, EVIDENCE, COMMENT, STATION_CLAIM, QUALITY_REPORT, FORUM_POST, FORUM_COMMENT, COMMUNITY_ACCOUNT, DRIVER_PHOTO, CHARGING_OBSERVATION]}
       - name: cursor
         in: query
         schema: {type: string, maxLength: 4096}
@@ -56068,7 +56078,7 @@ components:
       required: [id, target_type, target_id, status, priority, reason, detail, opened_at]
       properties:
         id: {type: string, format: uuid}
-        target_type: {type: string, enum: [OBSERVATION, CONTRIBUTION, DISPUTE, CONTRIBUTOR, EVIDENCE, COMMENT, STATION_CLAIM, QUALITY_REPORT, FORUM_POST, FORUM_COMMENT, COMMUNITY_ACCOUNT, DRIVER_PHOTO]}
+        target_type: {type: string, enum: [OBSERVATION, CONTRIBUTION, DISPUTE, CONTRIBUTOR, EVIDENCE, COMMENT, STATION_CLAIM, QUALITY_REPORT, FORUM_POST, FORUM_COMMENT, COMMUNITY_ACCOUNT, DRIVER_PHOTO, CHARGING_OBSERVATION]}
         target_id: {type: string}
         status: {type: string, enum: [OPEN, IN_REVIEW, RESOLVED, REJECTED]}
         priority: {type: string, enum: [P1, P2, P3]}

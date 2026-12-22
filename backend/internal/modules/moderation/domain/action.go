@@ -102,8 +102,8 @@ func NewAction(p ActionParams) (Action, ModerationActionRecorded, error) {
 }
 
 // AllowedForTarget gates eligibility-changing actions by target type:
-// invalidation applies to facts, comments, evidence and photos, blocking to
-// contributors, triage and closure to any target (BUC-006, B-BR-012).
+// invalidation applies to facts, comments, evidence, photos and charging
+// observations, blocking to contributors, triage and closure to any target (BUC-006, B-BR-012).
 func AllowedForTarget(action, targetType string) bool {
 	switch action {
 	case ActionInvalidate:
@@ -111,7 +111,7 @@ func AllowedForTarget(action, targetType string) bool {
 			targetType == TargetEvidence || targetType == TargetComment ||
 			targetType == TargetContribution || targetType == TargetQualityReport ||
 			targetType == TargetForumPost || targetType == TargetForumComment ||
-			targetType == TargetDriverPhoto
+			targetType == TargetDriverPhoto || targetType == TargetChargingObservation
 	case ActionBlock:
 		return targetType == TargetContributor
 	case ActionReview, ActionResolve, ActionDismiss:
@@ -120,7 +120,8 @@ func AllowedForTarget(action, targetType string) bool {
 			targetType == TargetComment || targetType == TargetStationClaim ||
 			targetType == TargetContribution || targetType == TargetQualityReport ||
 			targetType == TargetForumPost || targetType == TargetForumComment ||
-			targetType == TargetCommunityAccount || targetType == TargetDriverPhoto
+			targetType == TargetCommunityAccount || targetType == TargetDriverPhoto ||
+			targetType == TargetChargingObservation
 	default:
 		return false
 	}

@@ -8,12 +8,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	accountadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
+	chargingadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/charging/adapters/prepared"
 	communityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters"
 	driveradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/adapters"
 	feedbackadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/feedback/adapters"
 	forumadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters"
 	identityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	moderationapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/application"
+	moderationdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/domain"
 	qualityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters"
 	trustadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trust/adapters"
 	trustdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trust/domain"
@@ -36,6 +38,13 @@ func Ports(raw *pgxpool.Pool, store moderationapp.ActStore) moderationapp.ActPor
 		InvalidateForumTarget: forumadapters.NewStore(raw).InvalidateForumTargetTx,
 		RemoveDriverPhoto:     driveradapters.Store{Pool: raw}.RemoveReportedTx,
 		SettleComment:         feedbackadapters.NewPGStore(raw).SettleReportedTx,
+		SettleChargingObservation: func(ctx context.Context, tx pgx.Tx, observationID, action string) error {
+			observations := chargingadapters.ObservationStore{Pool: raw}
+			if action == moderationdomain.ActionInvalidate {
+				return observations.HideTx(ctx, tx, observationID)
+			}
+			return observations.ReviewNoteTx(ctx, tx, observationID, action == moderationdomain.ActionDismiss)
+		},
 		BlockContributor: func(ctx context.Context, tx pgx.Tx, contributorRef, caseID, reason string, at time.Time) error {
 			id, err := jobs.NewUUIDv4()
 			if err != nil {

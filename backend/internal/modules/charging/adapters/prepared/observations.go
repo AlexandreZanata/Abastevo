@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	charging "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/charging"
@@ -20,6 +21,17 @@ import (
 type ObservationStore struct {
 	Pool *pgxpool.Pool
 	Now  func() time.Time
+	// Cases is the moderation queue. A command that needs it fails without it.
+	Cases CaseQueue
+}
+
+// CaseQueue files observations for an operator inside the transaction of the
+// command that needs the review (B-BR-EV-13).
+type CaseQueue interface {
+	// Open files the observation, or joins its open case.
+	Open(ctx context.Context, tx pgx.Tx, observationID, reason string) error
+	// Supersede closes the open case, if any, because its text is gone.
+	Supersede(ctx context.Context, tx pgx.Tx, observationID string) error
 }
 
 func (s ObservationStore) Submit(ctx context.Context, owner string, observation chargingdomain.Observation) (string, error) {
@@ -211,12 +223,45 @@ func (s ObservationStore) command(ctx context.Context, kind, owner, operationID 
 		}
 		return 0, observationDBError(err)
 	}
+	if err = s.queueNote(ctx, tx, kind, o, existing); err != nil {
+		return 0, err
+	}
 	if operation.Valid {
 		if err = q.RecordChargingCommand(ctx, charging.RecordChargingCommandParams{AccountID: account, OperationID: operation, TargetID: target, Kind: kind, RequestSha256: digest, ResultRevision: revision}); err != nil {
 			return 0, err
 		}
 	}
 	return revision, tx.Commit(ctx)
+}
+
+// queueNote keeps the moderation queue equal to the text. A new or changed
+// note opens its own case and closes the one of the earlier text, so that a
+// decision always concerns what the operator read. The row is locked here and
+// by every decision, so the two never cross.
+func (s ObservationStore) queueNote(ctx context.Context, tx pgx.Tx, kind string, o chargingdomain.Observation, existing charging.ChargingObservation) error {
+	written := kind != "WITHDRAW" && strings.TrimSpace(o.Note) != ""
+	if (kind == "SUBMIT" && !written) || (kind == "CORRECT" && o.Note == existing.Note) {
+		return nil
+	}
+	if s.Cases == nil {
+		return errors.New("charging case queue unconfigured")
+	}
+	if kind == "CORRECT" && !written {
+		// Removing the note does not answer the people who reported it.
+		reported, err := charging.New(tx).ChargingObservationReported(ctx, existing.ID)
+		if err != nil || reported {
+			return err
+		}
+	}
+	if kind != "SUBMIT" {
+		if err := s.Cases.Supersede(ctx, tx, o.ID); err != nil {
+			return err
+		}
+	}
+	if !written || existing.HiddenAt.Valid {
+		return nil
+	}
+	return s.Cases.Open(ctx, tx, o.ID, chargingdomain.ReasonNoteReview)
 }
 
 func observationCommandDigest(kind string, o chargingdomain.Observation, expected int64) (string, error) {
