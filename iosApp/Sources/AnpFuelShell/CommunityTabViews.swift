@@ -1894,10 +1894,47 @@ private struct BoardCameraPreview: UIViewRepresentable {
     }
 }
 
-/// All mutable capture state lives on the session queue. Only the published state and UI callback use the main queue.
-private final class BoardCameraSession: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCapturePhotoCaptureDelegate {
+/// The main actor owns the current presentation. AVFoundation work stays on its own serial queue.
+@MainActor
+private final class BoardCameraSession: ObservableObject {
     enum State { case preparing, ready, denied, unavailable }
     @Published private(set) var state = State.preparing
+    private let worker = BoardCameraWorker()
+    private var presentation = UUID()
+    var session: AVCaptureSession { worker.session }
+
+    func start() async {
+        let token = UUID()
+        presentation = token
+        state = .preparing
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        let granted = status == .notDetermined ? await AVCaptureDevice.requestAccess(for: .video) : status == .authorized
+        guard !Task.isCancelled, presentation == token else { return }
+        guard granted else { state = .denied; return }
+        worker.start { [weak self] ready in
+            guard let self, self.presentation == token else { return }
+            self.state = ready ? .ready : .unavailable
+        }
+    }
+
+    func stop() {
+        presentation = UUID()
+        state = .preparing
+        worker.stop()
+    }
+
+    func rotate(to angle: CGFloat) { worker.rotate(to: angle) }
+
+    func capture(_ handler: @escaping @MainActor (Data?, Int64?) -> Void) {
+        let token = presentation
+        worker.capture { [weak self] data, time in
+            guard self?.presentation == token else { return }
+            handler(data, time)
+        }
+    }
+}
+
+private final class BoardCameraWorker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCapturePhotoCaptureDelegate {
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "com.anpfuel.board.camera", qos: .userInitiated)
     private let video = AVCaptureVideoDataOutput()
@@ -1911,13 +1948,7 @@ private final class BoardCameraSession: NSObject, ObservableObject, AVCaptureVid
     private var shotId: Int64?
     private var completion: (@MainActor (Data?, Int64?) -> Void)?
 
-    @MainActor
-    func start() async {
-        let status = AVCaptureDevice.authorizationStatus(for: .video)
-        let granted = status == .notDetermined ? await AVCaptureDevice.requestAccess(for: .video) : status == .authorized
-        guard !Task.isCancelled else { return }
-        guard granted else { state = .denied; return }
-        state = .preparing
+    func start(_ completion: @escaping @MainActor (Bool) -> Void) {
         queue.async {
             if self.device == nil { self.configure() }
             if self.device != nil && !self.session.isRunning {
@@ -1925,7 +1956,7 @@ private final class BoardCameraSession: NSObject, ObservableObject, AVCaptureVid
                 self.session.startRunning()
             }
             let ready = self.session.isRunning
-            DispatchQueue.main.async { self.state = ready ? .ready : .unavailable }
+            DispatchQueue.main.async { completion(ready) }
         }
     }
 

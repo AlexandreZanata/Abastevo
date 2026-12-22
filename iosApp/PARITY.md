@@ -2,12 +2,16 @@
 
 The iOS journeys below follow the Android behavior and backend contracts cited in each section. Acceptance still requires matching behavior on the same app revision, with staging and physical-device evidence for the cases listed below. Use the shared [contract fixtures](../contracts/testdata) to reproduce success, refusal, recovery and persistence.
 
+## B-BR-IOS-WIDTH / BUC-IOS-WIDTH
+
+Use the available window width for Explore. Display the tank and city savings side by side when two readable columns fit. Keep a single column for small windows and accessibility sizes. Give both savings actions their full visible touch area, at least 48 points high. On a compact iPhone with large text, one center tap or a tap near the leading edge of Simulate must open the same editable price comparison. Keep the city and week buttons reachable without a horizontal swipe. When the full date does not fit, use the calendar icon with the same complete VoiceOver label. For accessibility sizes keep the survey source above the price fields and place the longer explanation immediately after the fields. Allow scrolling to focus and edit the reference price. Preserve the same content, actions, week and selected vehicle. Limit line lengths in the station list and history. Check that changing window size retains the selection and that accessible touch targets remain disjoint.
+
 ## Journey coverage and acceptance
 
 | Journey | iOS implementation | Evidence still required |
 | --- | --- | --- |
 | Language, appearance and accessibility | The app and permission prompts use the eight Android languages. The OS chooses the language and locale. Dates, numbers and units use regional formatting. Prices stay in BRL and approved legal text stays byte-exact. | Exercise locale switching, VoiceOver, Dynamic Type, reduced motion, appearance, onboarding and iPhone/iPad layouts. Check focus and lifecycle in both games. |
-| Community and forum | The feed and threads page independently. The feed filters by category, publication type, state, IBGE municipality, fuel and station on the server, and search covers titles and excerpts from loaded posts. Threads support replies, owner edit and removal of comments and topics, and reactions. Observations support confirmation, dispute and helpfulness. Station feedback includes ratings, comments and replies. Reporting and private blocking apply to their supported content types. A public driver profile with a photo has its own report sheet with the eight Android reasons. Unlike Android, iOS publishes the whole picked photo, with no crop step and no Profile or Manage account entry (B-BR-DRIVER-PHOTO-05). | On staging, verify opaque cursors, proof, owner revisions, idempotent retries, blocked-content refresh and stale responses after a context change. Exercise real camera evidence, its two-minute capture grant, upload and 24-hour expiry. |
+| Community and forum | The feed and threads page independently. The feed filters by category, publication type, state, IBGE municipality, fuel and station on the server, and search covers titles and excerpts from loaded posts. Threads support replies, owner edit and removal of comments and topics, and reactions. Observations support confirmation, dispute and helpfulness. Station feedback includes ratings, comments and replies. Reporting and private blocking apply to their supported content types. A public driver profile with a photo has its own report sheet with the eight Android reasons. Signed drivers can frame a profile photo from the ranking, Profile and Manage account (B-BR-DRIVER-PHOTO-05). | On staging, verify opaque cursors, proof, owner revisions, idempotent retries, blocked-content refresh and stale responses after a context change. Exercise real camera evidence, its two-minute capture grant, upload and 24-hour expiry. |
 | Explore, official prices and stations | Verified ANP weeks, city and station history, and stale/offline states accompany the station dossier. Dossiers separate registry, ANP and community evidence. PMQC quality and enforcement, private quality reports, station and charger suggestions, and the public business profile have their own routes and states. Representation surfaces the private service boundary. | Download and import two real gov.br weeks, compare the source amounts and reopen in airplane mode. Verify automatic Wi-Fi refresh and notifications. On staging, exercise CNPJ identity, source separation, PMQC coverage, private reports, suggestion receipts and cancellation, and representation when admitted. |
 | Account and privacy | Sign in with Apple, Google login and linking when configured, account-key sign-in, free sign-up with a public name and a verified recovery email, key recovery by email, public name and recovery email changes, bound device identity, the local JSON export, the owner-scoped server export and the reviewed training preference are available. Training image collection stays disabled. | Verify sign-in, sign-up and recovery with delivered codes, recovery email changes, binding, expiry and replay with staging accounts. Check export completeness and partial failures, consent review, stale terms, offline revocation, retry, logout and deletion. A provisioned device must prove Keychain behavior across reinstall and the Apple exchange. |
 | Map, saved places and EV | Abastevo station search, admitted charging results and Apple place search stay distinct. GPX import/export uses the private saved-places scope. MapKit supplies in-app route preview and active guidance. Offline directions use the user's Apple Maps downloads. The EV planner uses admitted sites and real road legs. | Verify small and full national catalog refreshes, pin eligibility, query changes, locator errors, GPX import/export and battery use. On a physical device, test deviation, lost GPS, permission denial, background guidance, lock-screen voice, ending a route and Apple Maps offline routing. |
@@ -91,6 +95,7 @@ Android references are `PhotoProofTransport`, `AnonymousProofHttpClient`, `Contr
 
 ## B-BR-C02 / BUC-C02 — Photo and price review
 
+- B-BR-IOS-CAMERA / BUC-IOS-CAMERA. A permission response and a startup result belong only to the current presentation. Leaving the camera retires both. Stop and reset the capture on its serial queue. Do not activate the camera on a stale grant or deliver a callback from a closed session.
 - A contribution starts with an explicitly chosen station UUID or the resolved station whose detail opened the camera flow. A missing selection never defaults to the first branch. On a context-free visit, a foreground fix can suggest one pinned branch in the selected city. Require accuracy above zero and at most 50 m, exactly one distinct candidate within 100 m plus accuracy, and distance plus accuracy at most 100 m. A user choice or rejection stops suggestions for the visit. Never send proximity with the observation or treat it as trust.
 - Follow the device city from Explore at most once per 15 minutes, using a one-shot nearby request. An explicit city choice or an undo suppresses following for the process. Manual selection, location denial and skipping the first download do not cause another prompt on return to Explore. Changing the branch discards station-bound media, its grant, OCR suggestions and the entered price. A stale authorization or OCR response cannot replace the new selection.
 - Vision reads the image locally. Use measured boxes and angles, ignore totals, volumes, dates, discounts and telephone numbers, retain visible thousandths, and keep competing readings unassigned. Combine the full image and a bounded board crop by exact product and amount. Tied amounts, unexplained alternatives and a single amount assigned to two fuels in separate views stay manual. A suggestion fills editable fields only on a tap. Every submission needs an explicit review of station, fuel, price, condition and the inclusion of evidence.
@@ -141,6 +146,14 @@ Android references: `AnpListingScraper`, `AnpFileDownloader`, `StreamingXlsxPars
 
 Android references: `ChargingDiscoveryRepository`, `ChargingExploreViewModel`, `ChargingMarkersSource`, `RoomEvCandidateSource`, `EvTripViewModel`, `ChargingCommunityViewModel`, `ChargingCommunityUseCase` and `ChargingObservationHttpClient`. XCTest replays `contracts/testdata/ev/trip-energy-v1.csv`.
 
+### B-BR-MAP28-WAYPOINTS / BUC-MAP28 — Charging along the previewed route
+
+From a personal route preview, keep the driver's origin, ordered waypoints, destination and MapKit toll and motorway preferences throughout the energy estimate, alternative lookup and replan. Exclude company routes. Saving retains the personal itinerary and its road preferences, never the predicted charging stops. A standalone search stays available.
+
+Follow Android `NativeRouteSheet`, `EvTripViewModel`, `EvChargingPlanRules.validate` and `PlanEvTripUseCase`. Reject duplicate or invalid points and more than 100 intermediate points. MapKit needs one request per consecutive pair. Count each against the request budget and stop at the first refused leg. Allocate the extra initial waypoint requests once, within the existing 200-call ceiling. Keep the overall deadline. Never replace a missing road with a direct line. Keep unvisited waypoints when leaving a charging stop. On failure, start at the failed site with only the estimated arrival charge, exclude that site and retire only waypoints reached on the previous road.
+
+Use the registered vehicle’s declared connector, refusing a missing connector before any lookup. With no registered electric vehicle, keep the existing manual battery and connector entry. Invalidate work and its save action when the vehicle, input, route, account, origin or catalog revision changes. Discard late responses after cancellation. Show the route duration, source revision, per-stop uncertainty and alternative arrival charge where available. Explain that live availability, reservations and guaranteed power are unknown. Use localized descriptions for each planning issue.
+
 ## B-BR-IOS-EMP / BUC-IOS-EMP — Abastevo Empresas driver operations
 
 - Company access uses the account cookie plane as Android `CompanyAccessClient` does. A live personal session opens `POST /v1/org-access/session/login`, which must return the single `__Host-empresas-session` cookie (Secure, HttpOnly, SameSite=Strict, no Domain) and a CSRF token. The channel exists only in memory, is bound to the account and session family, and sends `Origin`, the cookie and `X-CSRF`. It lists and reads contexts, previews, accepts and declines invitations, and reads the applicable checklist. Context reads deny every 403/404 generically. An invitation needs the reviewed notice text, a code whose locator matches the receipt, and one operation id per decision, which a retry reuses.
@@ -150,6 +163,42 @@ Android references: `ChargingDiscoveryRepository`, `ChargingExploreViewModel`, `
 - Refusals are shown as returned: sign-in, fresh authentication, invalid code, already a member, managed account, rate limit, entitlement, suspended membership or organization, revoked device and access denied. A refusal has no local effect on another organization or the personal context.
 
 The shared canonical, operation, acknowledgement, reference-feed and attachment-session vectors cover the local and wire contracts. Staging and device acceptance follows the company journey above. Managed unlock and Android's encrypted vault generations remain open. The iOS logout policy purges company data on the device.
+
+### B-BR-EMP-495 / BUC-IOS-EMP-POLICY — My tracking
+
+Offer the member an explicit read of the active organization's tracking policy on the existing company cookie and CSRF channel. Use an empty object, validate all five fields including the notice pair and synthetic mode, and store the last successful answer and read instant inside that organization's protected snapshot. Bind it to account, origin, organization, membership and device enrollment. Revalidate around every suspension. Withdraw on a lock, dismissal, background or owner change. Do not let a late read replace another company's state. Show a retained answer as a dated hint. No answer, a failed read or an OFF response must not start a collector. An expected policy cannot require tracking to continue a trip. This page does not request location permission, start a session or upload positions.
+
+### B-BR-EMP-421–427 / BUC-EMP-214–216 — Company tracking session rules
+
+Use the same immutable transitions and failure ordering as the Android and Go tracking session. Require the organization, current trip and driver, a policy in force, a visible trip screen action and a valid timestamp. A refused permission or hidden indicator records the attempt and leaves collection off. A pause, clock reversal, owner change, permission loss, process exit or trip end cannot resume collection automatically. Account separately for precise and approximate periods and classify coverage with integer arithmetic. Check all shared session vectors, including malformed inputs. A session decision alone does not authorize a device location request or a server write.
+
+### B-BR-EMP-497 / BUC-IOS-EMP-SESSION — Company session commands
+
+Encode and read the six schema 1 session commands using the current enterprise envelope and exact canonical bytes. Accept only a bound organization, membership, enrollment, operation and declaration, whole microseconds, the approved payload fields and at most two dependencies. A structurally valid command still needs the session rules, including driver intent, before any collection. Keep these bytes out of personal guidance and out of live delivery until the protected company queue owns the complete session lifecycle.
+
+### B-BR-EMP-504 / BUC-IOS-EMP-BATCH — Bounded company batches
+
+Encode the first synthetic position as the base and use integer deltas for subsequent fixes. Limit a batch to 200 ordered entries and 8 KiB including its digest. Require the original company envelope, paired monotonic clock fields, valid counters, flags, coordinates and timing on both paths. Never describe points or identifiers in diagnostics. These tests only exercise the wire contract. Reading an envelope does not grant collection or transmission rights.
+
+### B-BR-EMP-501–505 / BUC-IOS-EMP-SAMPLE — Sampling and gaps
+
+Apply sampling-v1 to a company session only when the active trip, driver, visible indicator and permission still allow collection. Use the lesser precision of the session and current grant. Filter stale, mock, imprecise and impossible reports before moving the last accepted point. Retain the 5 s turn, 10 s moving, 30 s economy, 50 m slow and 120 s heartbeat rules. Distinguish a disabled provider, mock input and over 180 s of silence. Split pending runs at gaps and never interpolate. This pure buffer does not authorize device access, durable storage or transmission.
+
+### B-BR-EMP-549–551 / BUC-IOS-EMP-TRANSPARENCY — Driver information
+
+Keep current collection status separate from the organization's expectations. From My tracking, open an offline native page describing the supported recording devices, explicit activation and stop, personal separation, accuracy and timing, access, retention and offline revocation limits. Keep the same membership and scene checks on the detail page. The page never triggers a location prompt or a policy request. No history or activation is implied by a policy read.
+
+### B-BR-EMP-497, 545, 549, 554 / BUC-IOS-EMP-HISTORY — Private session replay
+
+Rebuild only the driver's own session on this device from the protected trip copy. Bind to the same account, origin, organization, membership, enrollment and trip start. Require the preceding command and the relevant lifecycle or finish dependency. Check the exact finish instant. A refused retry must not split an interruption. Hide foreign or damaged records and discard them on a binding change. History cannot imply active collection. Exercise the workflow with a synthetic company in the simulator. Real employee collection stays held under B-BR-EMP-554.
+
+### B-BR-EMP-497–499 / BUC-EMP-252–253 — Company session delivery
+
+Append each driver session operation and the revalidated trip journal in one protected snapshot. Refuse unknown or switched bindings, an implicit start, a closed or foreign trip, a missing policy, a refused session and failed or stale writes. Use the same signed delivery channel as the trip. A start waits for trip start. Later rows wait for their own predecessor. A device pause, cancellation or finish adds the corresponding trip operation as a second dependency. Never delay unrelated work. Keep each final receipt, including a refusal after dismissal. Reopening or reading the log must never resume tracking. Test with synthetic data while the employee activation gate remains closed.
+
+### B-BR-EMP-503–505, 545–547 / BUC-EMP-255, 279–280 — Device buffer and recovery
+
+Bind every report to the exact account, origin, organization, enrollment, trip, session and opening command. A stored session is history, never authority to start a sensor. Save pending fixes, sequence, anchors and gaps in the protected snapshot. Reduce precision at the observation time before recording a coarse fix. Keep each run and boot separate. An interruption closes its own gap, including after a crash. Seal the oldest fitting prefix in the same snapshot as its immutable queue entry. Never discard pending points on a failed save, pending receipt or out-of-date callback. Require the opening receipt and keep batch delivery in sequence. Show counts and interruption reasons without coordinates. Only synthetic fixtures may exercise collection until the device acceptance gate is satisfied.
 
 ## B-BR-IOS-EMP-TRIPS / BUC-IOS-EMP-TRIPS — Missions, trip transitions, fueling and return
 
@@ -210,6 +259,18 @@ Android references: `TrainingConsentHttpClient`, `TrainingConsentViewModel`, `Tr
 - On iOS, offline turn-by-turn navigation uses the offline maps the user downloads in Apple Maps (iOS 17+). The Offline navigation sheet explains the download and opens the selected city in Apple Maps; the route sheet hands a routable station to Apple Maps for driving directions. The app does not report whether Apple Maps holds a region.
 
 Android references: `MapDiscoveryViewModel`, `SavedViewModel`, `GeoExchange`, `KmzReader`, `TripRecordingService`, `TrackRecordingPolicy`, `StrictXml`, `NativeRouteViewModel`, `GuidanceViewModel`, `GuidanceService`, `GuidancePolicy` and `LocalGuidanceVoice`. Acceptance needs station and Apple search, safe GPX, KML and KMZ import/export, a route with stops saved and reopened, a recording with the screen locked, a good driving fix, a deliberate deviation, GPS loss, permission denial, lock-screen voice and background updates, provider error and explicit end. Verify offline download and routing in Apple Maps on the physical device.
+
+### B-BR-MAP23-CAMERA / BUC-MAP23 — Follow the active drive
+
+Follow Android `MapRouteOverlay`, `ActiveGuidancePanel` and `ComapsMapEngine.controlGuidanceCamera`. On start, center the native MapKit view on each accepted position. Use north up or the valid Core Location course. Never ask for another location permission or start a second tracker. A pan or route overview suspends automatic centering. Recenter also works before the next good fix. Provide explicit zoom buttons, orientation, overview, recenter, spoken guidance, the maneuver list and stop. Keep the next maneuver, time rounded up to whole minutes, distance and warnings legible with large type. Replacement legs update the list and route without taking the map away from a driver looking around.
+
+The marker and the route calculation must use the same chronological, accurate samples. Clear the live marker on signal loss, expiry, arrival and end, including during rerouting. After a loss, an earlier callback cannot restore a marker or initiate a retry. The camera state is transient. Verify repeated and late fixes, gestures, route replacement and voice controls on a moving device as well as the simulator.
+
+### B-BR-MAP23-03 / BUC-MAP23 — Interrupted guidance on iOS
+
+After an explicit start and precise permission, retain only a personal planning request in the current saved-map owner and API origin. A protected local file, excluded from backups and exports, may contain an explicit manual origin, the remaining stops, destination and road choices. Never persist an automatic position, trace, preview geometry, session token or company destination. Drop a manual origin once a stop is passed or the driver has deviated and replanned.
+
+A cold launch may offer the request on Map. It must never restart location, speech or MapKit directions for that request. Let the driver discard it or explicitly reopen a preview and start guidance again. Recheck the current owner and origin on each action. End, arrival, lost permission, terms withdrawal, identity change, deletion and origin changes retire the request. Refuse malformed or foreign requests and surface storage failures. Check the cold start and dismissal on a simulator and actual process termination and lock-screen cleanup during an authorized drive.
 
 ## B-BR-IOS-CTB / BUC-IOS-CTB — Project contributors
 
@@ -315,13 +376,14 @@ Device review pending. In the StoreKit transaction manager exercise approval, de
 
 - [Product and HTTP contract](https://github.com/AlexandreZanata/Abastevo/blob/541374b23/docs/product/community/public-drivers.md), [Android](https://github.com/AlexandreZanata/Abastevo/tree/624e37e22/app/src/main/kotlin/com/anpfuel/app/ui/community) and [reference screens](https://github.com/AlexandreZanata/Abastevo/tree/d9cca7d23/docs/android/contribution) are from PR #271. API deployment, migrations 000308 and 000309 and private storage require separate confirmation.
 - Community opens a public, free ranking below the forum. Use only the selected station geography (city + state, state alone or neither for Brazil). Without a city start at Brazil and send local choices to the city picker. The backend counts distinct eligible validated observations. Accept up to 20 unique pseudonyms ordered by count then alias. Opening a row reads its national profile separately. No account identifiers, GPS, credentials or tracking enter these public reads. Cache no driver responses or images and refuse redirects.
+- B-BR-DRIVER-PHOTO-05 / BUC-DRIVER-PROFILE. Signed drivers reach the same editor from Profile, Manage account and the ranking. Decode an upright copy at most 2048 pixels on its longest side. Drag, pinch, adjust with accessible controls and rotate clockwise in quarter turns. Clamp zoom to 1–4×, keeping at least 128 source pixels per edge when available. A circular ranking guide sits inside the square. Display and encode the same square. Discard the unselected area before resizing and require a separate confirmation of the exact encoded preview. Cancel, leaving the page or changing the owner drops the edit.
 - Only a signed, account-bound owner may read or edit My public profile. Recheck origin, account, device key, session family and edited alias. Accept a single system photo selection up to 16 MiB. Render an upright opaque white sRGB thumbnail of at most 512 pixels per side. Try JPEG qualities 90, 94, 98 and 100. Require a baseline single scan of at most 512 KiB, strip metadata and verify mean RGB SSIM ≥ 0.90 over weighted 8×8 blocks against the rendered reference. Display the entire optimized image and public visibility warning before sending these exact bytes. Never reuse provider images, picker handles or local files.
 - Require explicit publication and removal. Cancel, back, account changes and stale picker callbacks cannot publish. Only one write can be active. An ambiguous failure discards the edit and retry reads the signed profile first. Returning to the ranking refreshes it. Absent photos use a placeholder. Missing integrations show retry or authentication, never fabricated standings.
 - Pending on Apple devices and a compatible server are real regional queries, private storage and revocation, session changes, permission-limited selection, large and rotated images, interrupted writes, Dynamic Type and VoiceOver.
 
 ### B-BR-TA01..06 / BUC-TA01..03 — First-use acceptance and Privacy
 
-- Follow the [Android acceptance contract](../docs/security/android-terms-acceptance.md) and PublishedLegalDocuments. Show the current public Terms of Use (2026-11) and Privacy Policy (1.0), summary, links and an initially unticked control before any other screen or sheet. Opening a document never accepts it. Defer ordinary city reads, catalog refreshes and queue dispatch until acceptance. On revocation stop active navigation and suspend ordinary refresh work without erasing pending writes. A declined gate remains closed to app content, with a way back to the unticked prompt. On iOS the user leaves through the system instead of the app terminating itself.
+- Follow the [Android acceptance contract](../docs/security/android-terms-acceptance.md) and PublishedLegalDocuments. Show the current public Terms of Use (2026-12) and Privacy Policy (1.2), summary, links and an initially unticked control before any other screen or sheet. Opening a document never accepts it. Defer ordinary city reads, catalog refreshes and queue dispatch until acceptance. On revocation stop active navigation and suspend ordinary refresh work without erasing pending writes. A declined gate remains closed to app content, with a way back to the unticked prompt. On iOS the user leaves through the system instead of the app terminating itself.
 - Store exactly the two public versions and UTC epoch milliseconds on this installation. Require a positive timestamp and allow the Android ten-minute device clock tolerance. Read back an atomic local write before admitting app content. A malformed or missing record or an older Boolean alone needs a new acceptance. A previous version explains the change. Keep this file separate from the legacy snapshot so unreadable acceptance data cannot remove prior settings or history. Never upload the record, include it in exports or log it.
 - Privacy shows the local date and time, both versions, public documents and account deletion information. Only a confirmed revocation removes this record and immediately restores the gate. Preserve account data, onboarding progress, queues, location preferences and the independent training-consent state. B-BR-CS06 retains its own explicit document, digest and server decision. The first-use gate grants no optional permission.
 - Verify on iPhone and iPad after a previous installation, with offline documents, failed writes, cancellation, multiple windows and a pending sheet. Check large text and VoiceOver and verify that deleting local acceptance neither signs out nor changes the server's optional training preference.
@@ -409,7 +471,7 @@ Apple review remains pending. Exercise CNPJ resolution, stale/absent identities,
 ### Language, notifications, help and source attribution
 
 - **B-BR-IOS-SETTINGS / BUC-IOS-SETTINGS**. Settings exposes the selected system language and opens iOS app settings for the per-app preference. Do not override AppleLanguages or rewrite the account locale. Show the current bundle language even when the system does not offer a language override. Notification preferences use the system settings URL without requesting authorization.
-- Match Android SettingsScreen and HelpScreen. Retain the current account, privacy and survey routes. Identify the ANP source and operator. Show the public contribution, reporting, appeal and privacy guidance without requiring sign-in. Keep the iOS cache and photo purge separate from ANP retention. Explain its scope and require an explicit confirmation before discarding local photos.
+- B-BR-IOS-HELP / BUC-IOS-HELP. Help exposes the published terms, privacy contact and account deletion instructions to any visitor. Use canonical HTTPS pages without user data. Leave account deletion behind the existing owner confirmation. Match Android SettingsScreen and HelpScreen. Retain the current account, privacy and survey routes. Identify the ANP source and operator. Show the public contribution, reporting, appeal and privacy guidance without requiring sign-in. Keep the iOS cache and photo purge separate from ANP retention. Explain its scope and require an explicit confirmation before discarding local photos.
 - On Apple devices exercise the eight shipped languages, fallback when no language picker appears, settings return, destination focus, a dismissed destructive action, VoiceOver and the largest text sizes.
 
 ### Survey preferences
@@ -419,8 +481,116 @@ Apple review remains pending. Exercise CNPJ resolution, stale/absent identities,
 - **B-BR-IOS-SURVEY-RETENTION / BUC-IOS-SURVEY-RETENTION** (BR-013). Keep station detail for the 12 newest weeks that have it, or for 4, 8 or 24 when chosen. Apply the window after each station import and from Clear station cache. Never remove municipal averages in that operation. Keep the detail of the week on screen, so an explicit request for an older week is not discarded as it arrives. Commit the manifests before removing files.
 - Clear all imported data needs a confirmation. It removes every downloaded week, the selected week and the city, and returns to the introduction. It never touches the account, vehicles, records, saved places or pending contributions.
 - **B-BR-IOS-CATALOG / BUC-IOS-CATALOG**. An optional setting, off by default, keeps the selected city's whole public station directory for offline browsing. It never downloads station details, contributions or location. Refresh it in the foreground once the copy is a day old, wait 15 minutes between attempts, and follow the Wi-Fi-only choice. Save only a complete traversal of at most 60 pages for the same city, origin and policy. Turning it off stops downloads and keeps the copy. Clear public directory removes it for every city and leaves ANP data untouched.
-- **B-BR-IOS-LOOK / BUC-IOS-LOOK**. Each iPhone screen keeps the Android screen's order, containers, wording, fonts, Material icons and colors. The header, inner page bars and bottom bar are solid black in both themes; pages are neutral, cards are white with a thin outline, main actions are solid black, and links use the Abastevo green. The app opens in the light theme until the person turns the dark theme on, whatever the system uses. Inner pages cover the screen and keep the bottom bar, also when one page opens over another; choosing a tab leaves all of them. Only guidance, the camera and map search take the whole screen. A form field shows its label on its border once it holds a value, as Android's fields do. The bottom bar keeps its size under the largest text sizes and shows each name large on a long press, as the native bar does.
+- **B-BR-IOS-LOOK / BUC-IOS-LOOK**. Each iPhone screen keeps the Android screen's order, containers, wording, fonts and colors. Navigation and actions use SF Symbols with Dynamic Type and an asset fallback for older OS versions. Keep Abastevo brand and fuel artwork distinct. The header, inner page bars and bottom bar are solid black in both themes; pages are neutral, cards are white with a thin outline, main actions are solid black, and links use the Abastevo green. The app opens in the light theme until the person turns the dark theme on, whatever the system uses. Inner pages cover the screen and keep the bottom bar, also when one page opens over another; choosing a tab leaves all of them. Only guidance, the camera and map search take the whole screen. A form field shows its label on its border once it holds a value, as Android's fields do. The bottom bar keeps its size under the largest text sizes and shows each name large on a long press, as the native bar does.
 - Only system behavior stays native: the back swipe, sheets, menus, alerts, switches, the share sheet, the camera, Apple Maps and Sign in with Apple. Language is the per-app choice in iOS Settings, so a flag opens that page. `UIDesignRequiresCompatibility` keeps iOS 26 from drawing glass capsules over the black bars; review it when Apple removes that key.
 - Known difference: a record opens as a page instead of a dialog.
 - Without a pin to frame, the map shows Brazil. Without a city, Community asks for one instead of reporting a failure.
 - The interface tests can launch a debug build on a simulator with `-AbastevoInterfaceTestData`. It writes an invented survey, stations, prices and vehicle under the offline origin, answers the forum reads with invented posts, replaces that simulator's local state and is absent from release builds.
+
+## B-BR-HOME-SAVINGS-02 / BUC-HOME-SAVINGS-02 — Compare a detour
+
+Explore presents the city difference over 50 L, fuel, ANP week and basis
+with stations, simulation and sharing reachable directly. Move details and
+the ethanol comparison into an accessible native sheet. Let a matching
+vehicle supply just its tank volume. Keep all five editable inputs local
+and transient. Use the Android precision, ranges and rounding for prices,
+litres, km/L and total extra km. A zero distance is valid. Invalid inputs
+remove the estimate. Announce savings, ties and losses distinctly. The only
+shareable values here are the public city figures, source, week and city URL.
+
+## B-BR-SHARE-01–06 / BUC-SHARE-01–04 — Public web links
+
+Use the same public city and station paths and slug vectors as Android.
+Only the canonical HTTPS origin may trigger a navigation. Keep the terms
+gate in front of any incoming link. Present a unique city match for
+confirmation by the driver. Never write a location just by opening a link.
+Station sharing requires a canonical UUID. Exclude coordinates, credentials,
+traces, vehicle and personal simulation inputs from all shared content.
+
+## B-BR-MAP-PANEL-01 / BUC-MAP-PANEL-01 — Native map selection
+
+Use one nonmodal detail panel for a focused fuel station or charging site.
+Keep the map interactive. Use the same price and condition as the visible
+panel for the focused green pin. A source or fuel change must hide a stale
+price. Preserve cluster disambiguation, explicit driving actions and source
+credit. Do not manufacture an ANP tariff. A route requires admitted coordinates.
+
+## B-BR-REPORT / BUC-REPORT — Monthly garage export
+
+Keep the individual local CSV free. On an explicit request, verify a fresh
+professional.report capability for the signed-in account, session family
+and service. Check it at generation and before offering the file. Refuse
+expired, malformed, missing or unrelated status. Use a single selected
+month and timezone for all vehicles. Require at least one entry and no
+duplicate vehicle. Escape vehicle names before spreadsheet export. Never
+include private notes or coordinates. Keep the file in memory for sharing.
+
+## B-BR-SHARE-07 / BUC-SHARE-05 — Apple domain association
+
+Generate the public association from the verified entitlements of the
+distribution app. Match the exact application identifier and associated
+domain. Never substitute a developer team or example for a signed prefix.
+Serve the extensionless file as JSON. Exclude the root, tools, unrelated
+content, query strings and fragments. Android App Links stay independent.
+
+### Driver reminders and favorite prices
+
+B-BR-NOTIF-08/09 / BUC-IOS-REMINDERS. The comparison switch requires two valid consumption values before saving. A missing value must never turn an attempted opt-in into an opt-out. Freeze the displayed choices before a permission request. Saving with both switches off neither prompts for access nor preserves hidden mileage values.
+
+B-BR-NOTIF-08/09. In Notifications, opt in to last month's positive fuel purchases or to a lower ethanol cost per km. Use the previous local calendar month and the most recent imported ANP week ending zero to six days ago, even while viewing a historical week. Require one municipal row per fuel and at least five stations in each. A tie never qualifies. Send once per period, with no vehicle, amount, city or mileage in the banner.
+
+For each saved station, bind a single litre target to the saved item and account. Only a fresh STANDARD community observation in BRL, received by now and unexpired, may match at or below the target. Recheck permission, ownership, favorite, target and alerts.advanced access at delivery. Never require a purchase, permission or connectivity to disable. Verify edits, denied access, expiry, deletion and re-adding, concurrent refresh, logout during a fetch, notification opening and background refresh on a device. iOS chooses background execution times.
+
+### Per-vehicle backup and restore
+
+B-BR-DRV-17/18 and BUC-DRV-06/09/10. In ledger sync, preview only missing vehicles. Bind a single choice in memory to the account, origin, session family, epoch, consent revision, live record revision, direction and exact contents. Repeat the comparison before committing. A tombstone reserves its ID. Require fresh cloud.sync and direction-specific access, admission on restore, explicit consent on upload, create-only commands and an exact receipt. Keep photos and connectors local. A signed-in owner can withdraw vehicle consent without a paid plan or deleting existing copies. Verify concurrent changes, consent withdrawal, lost replies and cross-device recovery with two staging devices.
+
+### B-BR-DRIVER-PROFILE-01, ranking and contribution actions
+
+Show the server-confirmed public name on rows and profiles. Older or null names fall back to the alias. Aliases remain the only identifiers for ordering, links, photo access and reports. A display name never enters the route. Render helpfulness, confirmation and dispute as a single native row when they fit. A second tap on the same vote removes it. Preserve owner and guest restrictions, separate the confirmation dialog and reasons, and retain the signed retry operation. Verify VoiceOver selected state, targets and Dynamic Type.
+
+### B-BR-NOTIF-06, B-BR-REVIEW-01, B-BR-STORE-14/15
+
+Count distinct local days with a visible station price, storing only local day counters and dismissals. Offer notification permission on visits one through three if undecided. On return to Explore, avoid stacking questions. Request a native rating only after at least two visit days and at least 120 days after the previous request. From day four, show a dismissible Premium offer only for a single vehicle when adding another needs Premium. Limit to three display days at least 30 days apart. Never use a server price or Play eligibility. The guest overview, Explore and second-vehicle notice may quote StoreKit prices for the public Apple catalog, with a month free only for eligible accounts. The purchase path always rechecks signed ownership and terms.
+
+### App privacy and release evidence
+
+Match the bundled manifest to the shipped iOS data paths and review the corresponding App Store Connect answers before distribution. Apply Apple's collection definition to retention and to third parties. Recheck the release archive, provider configuration, network traces and reviewer access before declaring readiness. The [store preparation notes](APP_STORE.md) distinguish device-only values and data retained by the service.
+
+### B-BR-NOTIF-07, automatic survey refresh
+
+Use Android SyncWorkScheduler's 24-hour cadence to check the weekly publication, including signed-out devices already configured for automatic downloads. Never require a paid account or a location fix. Honor Wi-Fi settings, protected data, battery, the current city and cancellation. Allow iOS to choose background refresh times and keep the foreground check. A date comparison and an imported week alone do not establish remote APNs delivery. Prove timely wakeups, provider configuration and device receipts separately.
+
+### B-BR-IOS-ANP-XML / BUC-IOS-ANP-XML
+
+Read a full weekly worksheet, including station sheets larger than 10 MiB, through a bounded XML stream. Keep the ZIP size, CRC, row, external entity, cell and week restrictions. Never return a partial import when parsing fails. Exercise the compressed public sample in data/samples in the iOS simulator. Cross-check Cuiabá's regular gasoline summary against the state-scoped station rows.
+
+### B-BR-IOS-PANEL / BUC-IOS-PANEL
+
+Choose a city station or a charging site through the native MapKit search sheet. The result stays on the map in a panel with an accessible expand control, distinct collapsed and expanded states, and a way back to the map controls. The offline preview must not submit searches to Apple. Real Apple local search requires connectivity. Test both public place types independently of navigation permission.
+
+### B-BR-EMP-ANDROID-HOME-01–04 / BUC-EMP-01–02 — Approved pilot on iOS
+
+Keep the server's data mode separate from authorization. Only a missing selector mode may default to synthetic. Validate invitation decisions, device enrollment, the protected copy and signed field reads against the selected mode. A pilot uses internal references only. No employee location or company photo capture in distribution. Do not change the eligibility of personal features or silently discard held deliveries.
+
+An approved account can request its company list even after an empty lookup. Show the fixed browser entry from an empty invitation or a confirmed current management context. A well-formed permissions array supplies at most one ephemeral hint, prioritizing team, fleet and review. Check identity, enrollment and connectivity again at the gesture. Never include an identifier, invitation, permission or credential in the browser URL. A browser return does not authorize work.
+
+### B-BR-REV-02 / BUC-REV-02 — Subscription conflict during account deletion
+
+Show the Revendas renewal guidance only for the account deletion endpoint's authenticated 409 with account.revendas_renewal. A refusal leaves the account, backup, progress and private data intact. Do not show subscription status from the same string on another endpoint or HTTP status. Do not initiate a cancellation, renewal or erasure on a failed request.
+
+### B-BR-IOS-TERMS / BUC-IOS-TERMS — Read the exact edition before accepting
+
+A web deployment may lag the installed application. Ship both complete Portuguese articles matching the consent record. A person can read either version offline before first use or from Privacy, select text and dismiss without changing consent. Follow external links only on explicit action. Keep the live public pages available separately. Reject mismatched bundle versions and verify the generated content against the two canonical landing articles.
+
+### B-BR-ADS-01–11 / BUC-ADS-01–04 — Ad-earned Premium and App Store checkout
+
+Follow [rewarded ads](../docs/product/payments/rewarded-ads.md) and the [Android client](../docs/android/rewarded-ads.md). The verified status may include time earned on another device, even in a build without an ad provider. Show its source and end time separately. If every active source is ads, honor the capabilities and keep valid App Store offers available. Never clear an outstanding approval because of ad time or claim a subscription was restored from that time. A paid, missing or unknown active source must prevent a second purchase. Missing or invalid Apple configuration, account binding or product information disables checkout.
+
+### B-BR-ADS-02–11 / BUC-ADS-01–04 — Optional iOS playback
+
+In an ad-enabled build only, read the owner's offer with fresh session proof after a successful Premium status check on the Premium sheet. Require the exact public iOS unit in the offer. A separate, explicit tap requests one signed ticket. Ask for consent before initializing the ad provider. Give the provider the ticket ID only. Neither watching nor closing an ad grants anything. Poll only a completed ad for the matching owner's server receipt, up to ten times two seconds apart, then refresh Premium. Reuse a ticket only for an unplayed ad while the server still reports it open with more than five minutes left. Serialize taps and drop responses on sign-out, family, origin or account changes. Keep the default archive free of the ads SDK. Verify real payment, consent, tracking disclosures and production unit setup separately.
+
+### BUC-IOS-TERMS / BUC-IOS-WIDTH — Apple device checks
+
+Launch all eight localizations with empty app storage before requesting permissions. Verify the localized title, refuse, check that onboarding remains closed, and review again with acceptance still disabled. Retain the initial screen for each language. On a full-width iPad, return from the price history and rotate to landscape. The tank, savings and survey week must remain reachable, with the two cards still separated. Keep the original portrait captures for the listing.

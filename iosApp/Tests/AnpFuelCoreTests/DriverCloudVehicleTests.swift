@@ -102,3 +102,45 @@ final class DriverCloudVehicleTests: XCTestCase {
         XCTAssertTrue(exchange.requests.isEmpty)
     }
 }
+
+extension DriverCloudVehicleTests {
+    func testChangedConsentFamilyAndLocalStateNeverReachBackupWrites() async throws {
+        let live = PortableAuth.Session(familyId: family, accountId: account, accessToken: "fixture-cloud-access",
+                                        refreshToken: "fixture-cloud-refresh", accessExpiresAt: 2_000_000_000,
+                                        absoluteExpiresAt: 2_100_000_000)
+        let sessions = StaticSessions(session: live)
+        let exchange = ScriptedExchange { request in
+            switch request.url?.path {
+            case "/v1/cloud/status":
+                return .init(200, #"{"epoch":1,"revision":5,"consent_revision":9,"enabled_datasets":[]}"#)
+            case "/v1/cloud/records":
+                return .init(200, #"{"items":[],"next_cursor":""}"#)
+            default: return .init(500, "{}")
+            }
+        }
+        let transport = SignedRequestTransport(origin: origin, signer: try IdentityVectors.signer(),
+                                               identityStore: IosDeviceIdentityKeychainStore(useMemoryOnly: true),
+                                               exchange: exchange, sessions: sessions)
+        let client = CommunityWriteClient(transport: transport, exchange: exchange, sessions: sessions, photoBytes: { _ in nil })
+        let scope = try XCTUnwrap(AccountDataExportScope(origin: origin, ownerScope: try XCTUnwrap(transport.ownerScope()),
+                                                          sessionFamilyId: family))
+        let vehicle = VehicleRecord(name: "Demo", propulsion: .combustion, primaryFuel: .ethanol, tankCapacityMilliLiters: 40_000)
+        let local = [VehicleBackup.Car(vehicle: vehicle, preference: .init(), order: 0)]
+        let options = try await client.vehicleBackupChoices(local: local, scope: scope)
+        let choice = try XCTUnwrap(options.first)
+        let moved = try XCTUnwrap(AccountDataExportScope(origin: origin, ownerScope: scope.ownerScope,
+                                                         sessionFamilyId: UUID().uuidString.lowercased()))
+        let old = try XCTUnwrap(VehicleBackup.compare(data: Data(#"{"items":[],"next_cursor":""}"#.utf8),
+            local: local, scope: scope, epoch: 1, consent: 8, enabled: false).first)
+        for (selected, cars, input, active) in [(choice, local, moved, true), (choice, local, scope, false),
+                                                 (choice, [], scope, true), (old, local, scope, true)] {
+            do {
+                try await client.confirmVehicleBackup(selected, local: cars, scope: input, current: { active })
+                XCTFail("An invalidated preview must be refused")
+            } catch {
+                XCTAssertEqual(error as? CommunityWriteError, .invalidReceipt)
+            }
+        }
+        XCTAssertEqual(exchange.requests.compactMap { $0.url?.path }, Array(repeating: ["/v1/cloud/status", "/v1/cloud/records"], count: 3).flatMap { $0 })
+    }
+}

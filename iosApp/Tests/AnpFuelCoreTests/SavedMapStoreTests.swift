@@ -210,6 +210,80 @@ final class SavedMapStoreTests: XCTestCase {
         XCTAssertNil(next?.elevationCm)
     }
 
+    func testGuidanceIsPrivateAfterRelaunchAndErasedSeparatelyFromSavedRoutes() throws {
+        try withDirectory { directory in
+            let owner = try scope(accountA)
+            let guest = try scope(SavedMapScope.guest)
+            let plan = try recoveryRequest()
+            let store = SavedMapStore(directory: directory)
+            try store.setGuidance(plan, in: owner)
+            let reopened = SavedMapStore(directory: directory)
+            XCTAssertEqual(try reopened.guidance(in: owner), plan)
+            XCTAssertTrue(try reopened.inventory(in: owner).trips.isEmpty)
+            XCTAssertThrowsError(try reopened.export(.everything, as: .gpx, unnamedPlace: "Empty", in: owner))
+            for other in [guest, try scope(accountB), try scope(accountA, origin: "https://different.example")] {
+                XCTAssertNil(try reopened.guidance(in: other))
+            }
+            try reopened.setGuidance(plan, in: guest)
+            try reopened.setGuidance(nil, in: owner)
+            XCTAssertNil(try store.guidance(in: owner))
+            XCTAssertEqual(try store.guidance(in: guest), plan)
+            try store.erase(guest)
+            XCTAssertNil(try reopened.guidance(in: guest))
+        }
+    }
+
+    func testGuidanceRejectsCopiedTruncatedAndUnwritableFiles() throws {
+        try withDirectory { directory in
+            let store = SavedMapStore(directory: directory)
+            let owner = try scope(accountA)
+            let other = try scope(accountB)
+            try store.setGuidance(recoveryRequest(), in: owner)
+            let first = directory.appendingPathComponent(owner.fileKey + ".guidance")
+            let second = directory.appendingPathComponent(other.fileKey + ".guidance")
+            try FileManager.default.copyItem(at: first, to: second)
+            XCTAssertThrowsError(try store.guidance(in: other))
+            try Data([1, 2]).write(to: first)
+            XCTAssertThrowsError(try store.guidance(in: owner))
+            try store.setGuidance(nil, in: owner)
+            XCTAssertNil(try store.guidance(in: owner))
+        }
+        try withDirectory { directory in
+            try Data().write(to: directory)
+            let store = SavedMapStore(directory: directory)
+            XCTAssertThrowsError(try store.setGuidance(recoveryRequest(), in: scope(accountA)))
+        }
+    }
+
+    func testConcurrentGuidanceReadsObserveOnlyCommittedPlans() throws {
+        try withDirectory { directory in
+            let store = SavedMapStore(directory: directory)
+            let owner = try scope(accountA)
+            let plan = try recoveryRequest()
+            try store.setGuidance(plan, in: owner)
+            DispatchQueue.concurrentPerform(iterations: 40) { iteration in
+                do {
+                    if iteration.isMultiple(of: 2) {
+                        try store.setGuidance(plan, in: owner)
+                    } else {
+                        XCTAssertEqual(try store.guidance(in: owner), plan)
+                    }
+                } catch {
+                    XCTFail("A parallel read or write failed")
+                }
+            }
+            try store.setGuidance(nil, in: owner)
+            XCTAssertNil(try store.guidance(in: owner))
+        }
+    }
+
+    private func recoveryRequest() throws -> GuidanceRecovery {
+        try XCTUnwrap(GuidanceRecovery(
+            manualOrigin: nil, stops: [], destination: EvRoutePoint(latitude: 1, longitude: 1, label: "Place"),
+            avoidsTolls: false, avoidsMotorways: true, approximateEntrance: false, unsupportedRoads: false, company: false
+        ))
+    }
+
     private func withDirectory(_ body: (URL) throws -> Void) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }

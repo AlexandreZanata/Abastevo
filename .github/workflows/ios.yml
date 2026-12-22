@@ -7,9 +7,20 @@ on:
     paths:
       - 'iosApp/**'
       - 'contracts/**'
+      - 'data/samples/*.xlsx'
       - 'data/src/main/assets/ibge_municipalities.json'
       - 'scripts/ios_sync_xcodeproj.py'
       - 'scripts/ios-test-leg.py'
+      - 'scripts/ios_legal_copy.py'
+      - 'scripts/ios_ads.py'
+      - 'landing/static/termos/index.html'
+      - 'landing/static/privacidade/index.html'
+      - 'scripts/ios_flow_evidence.py'
+      - 'scripts/ios_store_screens.py'
+      - 'scripts/tests/test_ios_flow_evidence.py'
+      - 'scripts/tests/test_ios_store_screens.py'
+      - 'scripts/ios_association.py'
+      - 'scripts/tests/test_ios_association.py'
       - 'scripts/tests/test_ios_app_integrity.py'
       - 'scripts/tests/test_ios_localization.py'
       - '.github/workflows/ios.yml'
@@ -18,9 +29,20 @@ on:
     paths:
       - 'iosApp/**'
       - 'contracts/**'
+      - 'data/samples/*.xlsx'
       - 'data/src/main/assets/ibge_municipalities.json'
       - 'scripts/ios_sync_xcodeproj.py'
       - 'scripts/ios-test-leg.py'
+      - 'scripts/ios_legal_copy.py'
+      - 'scripts/ios_ads.py'
+      - 'landing/static/termos/index.html'
+      - 'landing/static/privacidade/index.html'
+      - 'scripts/ios_flow_evidence.py'
+      - 'scripts/ios_store_screens.py'
+      - 'scripts/tests/test_ios_flow_evidence.py'
+      - 'scripts/tests/test_ios_store_screens.py'
+      - 'scripts/ios_association.py'
+      - 'scripts/tests/test_ios_association.py'
       - 'scripts/tests/test_ios_app_integrity.py'
       - 'scripts/tests/test_ios_localization.py'
       - '.github/workflows/ios.yml'
@@ -42,24 +64,24 @@ jobs:
       fail-fast: false
       matrix:
         # scripts/ios-test-leg.py names what each leg runs; "rest" is everything else.
-        leg: [trips, costs, records, rest]
+        leg: [trips, costs, records, driving, rest]
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Check project integrity and localization
         if: ${{ matrix.leg == 'rest' }}
-        run: python3 -m unittest -v scripts.tests.test_ios_app_integrity scripts.tests.test_ios_localization
+        run: python3 -m unittest -v scripts.tests.test_ios_app_integrity scripts.tests.test_ios_localization scripts.tests.test_ios_association scripts.tests.test_ios_flow_evidence scripts.tests.test_ios_store_screens
       - name: Build the native app and start the simulator
         working-directory: iosApp
         run: |
           xcodebuild -version
           # A fresh runner can answer before CoreSimulator lists any device.
           for _ in 1 2 3 4 5 6; do
-            xcrun simctl list devices available | grep -q 'iPhone 17 (' && break
+            xcrun simctl list devices available | grep -q 'iPhone 17 Pro Max (' && break
             sleep 10
           done
-          device=$(xcrun simctl list devices available | awk '/^-- /{found = /iOS 26\.4/} found && /iPhone 17 \(/' \
+          device=$(xcrun simctl list devices available | awk '/^-- /{found = /iOS 26\.4/} found && /iPhone 17 Pro Max \(/' \
             | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1 || true)
           # A cold simulator needs minutes to start, so it does that while the app compiles. Its first map
           # can block an app for a minute: let Apple's own app take that wait.
@@ -67,7 +89,7 @@ jobs:
             (xcrun simctl bootstatus "$device" -b > /dev/null && xcrun simctl launch "$device" com.apple.Maps) || true
           fi &
           xcodebuild build-for-testing -project AnpFuel.xcodeproj -scheme AnpFuel \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1' \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1' \
             ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
           wait
       - name: Run XCTest
@@ -75,7 +97,7 @@ jobs:
         run: |
           # shellcheck disable=SC2046 # one flag per test, none with spaces
           xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1' \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1' \
             -resultBundlePath "$RUNNER_TEMP/ios.xcresult" \
             $(python3 ../scripts/ios-test-leg.py '${{ matrix.leg }}')
       - name: Export the screens visited by the UI tests
@@ -90,3 +112,124 @@ jobs:
           path: ${{ runner.temp }}/screens
           if-no-files-found: ignore
           retention-days: 7
+
+  device-archive:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    name: Verify unsigned iOS Release archive
+    runs-on: macos-26
+    timeout-minutes: 70
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for iPhone and iPad without credentials
+        working-directory: iosApp
+        run: |
+          set -euo pipefail
+          xcodebuild archive -project AnpFuel.xcodeproj -scheme AnpFuel -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/AnpFuel.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO
+          app="$RUNNER_TEMP/AnpFuel.xcarchive/Products/Applications/AnpFuel.app"
+          test -x "$app/AnpFuel"
+          test -e "$app/Assets.car"
+          test -e "$app/ibge_municipalities.json"
+          test -e "$app/Frameworks/AnpFuelCore.framework/AnpFuelCore"
+          cmp Sources/AnpFuelCore/Resources/PublishedDocuments.json "$app/Frameworks/AnpFuelCore.framework/PublishedDocuments.json"
+          if /usr/libexec/PlistBuddy -c 'Print :GADApplicationIdentifier' "$app/Info.plist" >/dev/null 2>&1; then
+            echo "Unexpected ad configuration in the standard archive"
+            exit 1
+          fi
+          if xcrun nm -j "$app/AnpFuel" | grep 'OBJC_CLASS_.*GADMobileAds' >/dev/null; then
+            echo "Unexpected ad SDK in the standard archive"
+            exit 1
+          fi
+          plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.anpfuel.app
+          for field in CFBundleShortVersionString CFBundleVersion; do
+            test "$(plutil -extract "$field" raw "$app/Info.plist")" = "$(plutil -extract "$field" raw App/Info.plist)"
+          done
+          xcrun lipo "$app/AnpFuel" -verify_arch arm64
+      - name: Verify iPad price flow and capture 13-inch screens
+        working-directory: iosApp
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/devices.json"
+          device=$(python3 - "$RUNNER_TEMP/devices.json" <<'PY'
+          import json, sys
+          devices = json.load(open(sys.argv[1]))["devices"]
+          matches = [device["udid"] for runtime, rows in devices.items() for device in rows
+                     if ".iOS-26-" in runtime and device["name"].startswith(("iPad Pro 13-inch", "iPad Air 13-inch"))]
+          if not matches:
+              sys.exit("No 13-inch iPad simulator available for iOS 26")
+          print(matches[0])
+          PY
+          )
+          xcodebuild test -project AnpFuel.xcodeproj -scheme AnpFuel \
+            -destination "platform=iOS Simulator,id=$device" \
+            -only-testing:AnpFuelUITests/FirstLaunchUITests/testStoreDeviceScreens \
+            -only-testing:AnpFuelUITests/FirstLaunchUITests/testDriveControlsAndLiveManeuvers \
+            -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" CODE_SIGNING_ALLOWED=NO
+      - name: Check large text on a compact iPhone
+        working-directory: iosApp
+        run: |
+          set -euo pipefail
+          device=$(python3 - "$RUNNER_TEMP/devices.json" <<'PY'
+          import json, sys
+          devices = json.load(open(sys.argv[1]))["devices"]
+          phones = {item["name"]: item["udid"] for os, rows in devices.items() if ".iOS-26-" in os for item in rows}
+          for name in ("iPhone SE (3rd generation)", "iPhone 17e", "iPhone 16e", "iPhone 15", "iPhone 14"):
+              if name in phones:
+                  print(name, file=sys.stderr)
+                  print(phones[name])
+                  break
+          else:
+              sys.exit("No compact iPhone simulator available for iOS 26")
+          PY
+          )
+          xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
+            -destination "platform=iOS Simulator,id=$device" \
+            -only-testing:AnpFuelUITests/FirstLaunchUITests/testSavingsWithAccessibilityType \
+            -only-testing:AnpFuelUITests/FirstLaunchUITests/testDriveSignalLossWithAccessibilityText \
+            -resultBundlePath "$RUNNER_TEMP/compact.xcresult" CODE_SIGNING_ALLOWED=NO
+      - name: Export the compact screenshots
+        if: always()
+        run: |
+          test -d "$RUNNER_TEMP/compact.xcresult" || exit 0
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/compact.xcresult" --output-path "$RUNNER_TEMP/compact-screens"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: compact-screens
+          path: ${{ runner.temp }}/compact-screens
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Export the iPad screenshots
+        if: always()
+        run: |
+          test -d "$RUNNER_TEMP/ipad.xcresult" || exit 0
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ipad.xcresult" --output-path "$RUNNER_TEMP/ipad-screens"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: ipad-screens
+          path: ${{ runner.temp }}/ipad-screens
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Build the separate ad variant and test reward decisions with local fixtures
+        run: |
+          set -euo pipefail
+          python3 scripts/ios_ads.py --sample
+          cd iosApp
+          xcodebuild test -project AnpFuelRewards.xcodeproj -scheme AnpFuel \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1' \
+            -only-testing:AnpFuelCoreTests/AdRewardTests \
+            -derivedDataPath "$RUNNER_TEMP/ads-derived" \
+            -resultBundlePath "$RUNNER_TEMP/rewards.xcresult" CODE_SIGNING_ALLOWED=NO
+          app="$RUNNER_TEMP/ads-derived/Build/Products/Debug-iphonesimulator/AnpFuel.app"
+          test -x "$app/AnpFuel"
+          test "$(plutil -extract GADDelayAppMeasurementInit raw "$app/Info.plist")" = true
+          xcrun nm -j "$app/AnpFuel" > "$RUNNER_TEMP/reward-symbols"
+          if test -e "$app/AnpFuel.debug.dylib"; then
+            xcrun nm -j "$app/AnpFuel.debug.dylib" >> "$RUNNER_TEMP/reward-symbols"
+          fi
+          grep -q 'OBJC_CLASS_.*GADMobileAds' "$RUNNER_TEMP/reward-symbols"

@@ -68,7 +68,8 @@ private final class MapPlaceSearchModel: ObservableObject {
     func load(scope: StationCatalogSearchModel.Scope, city: Municipality?) async {
         cancel()
         self.scope = scope
-        guard !scope.offline, let query = MapSearchPolicy.appleQuery(scope.query, in: city) else {
+        guard !scope.offline, scope.origin != ApiEnvironment.preview.origin,
+              let query = MapSearchPolicy.appleQuery(scope.query, in: city) else {
             phase = .failed
             return
         }

@@ -74,6 +74,7 @@ struct StationsPageView: View {
                     }
                     .buttonStyle(.abastevoOutlined)
                 }
+                .frame(maxWidth: 820)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
@@ -188,6 +189,7 @@ struct StationsPageView: View {
                     cancelLookup()
                     details = seed(row, city: city)
                 }
+                .onAppear { app.engagement.sawPrices() }
             }
             if shown.count > limit {
                 Button { limit += 30 } label: {

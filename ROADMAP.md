@@ -160,6 +160,7 @@ The organic growth and multilingual items follow
 ## iOS app
 
 - **iOS device and staging acceptance.** Exercise the [iOS journey contracts](iosApp/PARITY.md) against staging and on physical iPhone and iPad. Record evidence for signed owner and company flows, accessibility and languages, background location and voice, local notifications, camera media, Keychain, Sign in with Apple, and StoreKit.
+- **Trip cost calculator on iOS.** The Android trip calculator (tolls, freight and fuel of a route) has no iPhone screen yet. The [flow evidence](scripts/ios_flow_evidence.py) lists it as Android only.
 - **Server-wide forum text search.** Provide a cursor-based public search over published forum text. The iOS search currently covers the titles and excerpts loaded into the feed.
 - **Cross-device station comment ownership.** Add a private, session-scoped projection of a station's comments owned by the reader. iOS uses accepted local receipts to find eligible edit and removal controls.
 - **Idempotent station comment and reply creation.** Have the feedback routes bind the result to a stable client operation ID. This would let clients recover the receipt after a connection drops during creation.

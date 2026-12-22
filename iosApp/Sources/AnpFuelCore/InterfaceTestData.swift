@@ -27,12 +27,30 @@ public enum InterfaceTestData {
         snapshot.vehicles = [
             VehicleRecord(name: "Carro exemplo", propulsion: .flex, primaryFuel: .gasolineRegular, tankCapacityMilliLiters: 50_000)
         ]
+        if arguments.contains("-AbastevoElectricDrive") {
+            snapshot.vehicles = [
+                VehicleRecord(name: "Elétrico exemplo", propulsion: .electric, primaryFuel: .gasolineRegular,
+                              tankCapacityMilliLiters: 0, batteryCapacityWh: 55_000, chargeConnector: .type2)
+            ]
+        }
         store.save(snapshot)
         installWeeks(now: now)
         installPlaces(now: now)
         installChargers(now: now)
         installNotices(nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
-        installTrips(in: SavedMapStore(directory: store.savedMapDirectory), nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
+        let map = SavedMapStore(directory: store.savedMapDirectory)
+        installTrips(in: map, nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
+        if arguments.contains("-AbastevoInterruptedDrive"),
+           let guest = SavedMapScope(owner: SavedMapScope.guest, origin: ApiEnvironment.preview.origin),
+           let plan = GuidanceRecovery(
+            manualOrigin: EvRoutePoint(latitude: places[0].latitude, longitude: places[0].longitude, label: "Origem exemplo"),
+            stops: [EvRoutePoint(latitude: places[1].latitude, longitude: places[1].longitude, label: "Parada exemplo")],
+            destination: EvRoutePoint(latitude: places[2].latitude, longitude: places[2].longitude, label: "Destino de teste"),
+            avoidsTolls: true, avoidsMotorways: false, approximateEntrance: true,
+            unsupportedRoads: false, company: false
+           ) {
+            try? map.setGuidance(plan, in: guest)
+        }
     }
 
     /// A cheaper week in the invented city and the newest survey on the device.

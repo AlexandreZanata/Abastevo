@@ -12,6 +12,13 @@ LEGS = {
     "trips": ("testCompanyTripPagesForVisualReview", "testInnerMapPagesForVisualReview"),
     "costs": ("testCompanyCostPagesForVisualReview", "testInnerProfilePagesForVisualReview"),
     "records": ("testCompanyRecordPagesForVisualReview", "testInnerPagesForVisualReview"),
+    "driving": (
+        "testApprovedPilotKeepsManualEntryAndOmitsCompanyMediaAndTracking", "testDriveControlsAndLiveManeuvers",
+        "testDriveSignalLossWithAccessibilityText", "testDriverCostAndReminderOptIn",
+        "testElectricEstimateUsesThePersonalPreviewAndClearsAfterEditing", "testEveryLanguageCanDeclineAndReviewWithoutAccepting",
+        "testInterruptedGuidanceNeedsExplicitChoiceAndDiscardSurvivesRelaunch", "testNativeMapOffersSeparateStationAndChargerPanels",
+        "testSavingsWithAccessibilityType",
+    ),
 }
 
 

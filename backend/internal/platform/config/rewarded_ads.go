@@ -13,12 +13,13 @@ import (
 // channel stays off until the rewarded ad unit is set. A value out of bounds
 // records an issue and keeps the channel off instead of failing startup.
 const (
-	keyAdsRewardedUnit  = "ANPFUEL_ADS_REWARDED_AD_UNIT"
-	keyAdsRewardMinutes = "ANPFUEL_ADS_REWARD_MINUTES"
-	keyAdsDailyLimit    = "ANPFUEL_ADS_DAILY_LIMIT"
-	keyAdsBankDays      = "ANPFUEL_ADS_BANK_DAYS"
-	keyAdsKeysURL       = "ANPFUEL_ADS_SSV_KEYS_URL"
-	defaultAdsKeysURL   = "https://www.gstatic.com/admob/reward/verifier-keys.json"
+	keyAdsIOSRewardedUnit = "ANPFUEL_ADS_IOS_REWARDED_AD_UNIT"
+	keyAdsRewardedUnit    = "ANPFUEL_ADS_REWARDED_AD_UNIT"
+	keyAdsRewardMinutes   = "ANPFUEL_ADS_REWARD_MINUTES"
+	keyAdsDailyLimit      = "ANPFUEL_ADS_DAILY_LIMIT"
+	keyAdsBankDays        = "ANPFUEL_ADS_BANK_DAYS"
+	keyAdsKeysURL         = "ANPFUEL_ADS_SSV_KEYS_URL"
+	defaultAdsKeysURL     = "https://www.gstatic.com/admob/reward/verifier-keys.json"
 )
 
 var adUnitPattern = regexp.MustCompile(`^ca-app-pub-[0-9]{16}/[0-9]{10}$`)
@@ -27,6 +28,7 @@ var adUnitPattern = regexp.MustCompile(`^ca-app-pub-[0-9]{16}/[0-9]{10}$`)
 // reward rule. Nothing here is secret: SSV signatures use Google's keys.
 type RewardedAdsConfig struct {
 	AdUnit        string
+	IOSAdUnit     string
 	RewardMinutes int
 	DailyLimit    int
 	BankDays      int
@@ -71,6 +73,15 @@ func loadRewardedAds(getenv func(string) (string, bool)) RewardedAdsConfig {
 		cfg.Issues = append(cfg.Issues, keyAdsRewardedUnit+" is not an AdMob ad unit ID")
 	}
 	cfg.Configured = cfg.AdUnit != "" && len(cfg.Issues) == 0
+	// An unusable extra unit must not stop valid callbacks from Android.
+	if unit := text(keyAdsIOSRewardedUnit); unit != "" {
+		publisher, _, _ := strings.Cut(cfg.AdUnit, "/")
+		if cfg.Configured && adUnitPattern.MatchString(unit) && strings.HasPrefix(unit, publisher+"/") && unit != cfg.AdUnit {
+			cfg.IOSAdUnit = unit
+		} else {
+			cfg.Issues = append(cfg.Issues, keyAdsIOSRewardedUnit+" needs a distinct unit from the configured publisher")
+		}
+	}
 	return cfg
 }
 
@@ -90,6 +101,7 @@ func keysURLAllowed(raw string) bool {
 func (c RewardedAdsConfig) logValue() slog.Value {
 	return slog.GroupValue(
 		slog.Bool("configured", c.Configured),
+		slog.Bool("ios_configured", c.IOSAdUnit != ""),
 		slog.Int("reward_minutes", c.RewardMinutes),
 		slog.Int("daily_limit", c.DailyLimit),
 		slog.Int("bank_days", c.BankDays),

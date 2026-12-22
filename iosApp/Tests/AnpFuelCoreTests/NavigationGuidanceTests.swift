@@ -270,4 +270,131 @@ final class NavigationGuidanceTests: XCTestCase {
         XCTAssertEqual(projected.state, .following)
         XCTAssertGreaterThan(try XCTUnwrap(projected.progress?.remainingMeters), 680)
     }
+
+    func testLiveMarkerUsesOnlyChronologicalFreshGuidanceSamples() throws {
+        var run = try makeGuidanceRun()
+        XCTAssertNil(run.liveFix)
+        let first = try XCTUnwrap(fix(100, seconds: 25))
+        _ = run.ingest(first, nowNanos: tick(25))
+        _ = run.ingest(fix(30, seconds: 24), nowNanos: tick(26))
+        _ = run.ingest(fix(500, seconds: 25), nowNanos: tick(26))
+        XCTAssertEqual(run.liveFix, first)
+        _ = run.advance(nowNanos: tick(40))
+        XCTAssertEqual(run.liveFix, first)
+        _ = run.advance(nowNanos: tick(40) + 1)
+        XCTAssertNil(run.liveFix)
+        _ = run.ingest(fix(110, seconds: 42), nowNanos: tick(42))
+        XCTAssertEqual(run.liveFix?.point, point(110))
+        _ = run.ingest(nil, nowNanos: tick(43))
+        _ = run.ingest(fix(90, seconds: 41), nowNanos: tick(43))
+        XCTAssertNil(run.liveFix)
+        XCTAssertEqual(run.state, .weakSignal)
+    }
+
+    func testLossDuringRerouteDoesNotResurrectMarkerOrRetryFromStaleFix() throws {
+        var run = try makeGuidanceRun()
+        let request = try deviation(in: &run)
+        XCTAssertNotNil(run.liveFix)
+        XCTAssertEqual(run.ingest(nil, nowNanos: tick(23)).state, .rerouting)
+        XCTAssertNil(run.liveFix)
+        _ = run.completeReroute(request, route: nil, nowNanos: tick(24))
+        XCTAssertNil(run.retryReroute(nowNanos: tick(25)).reroute)
+        _ = run.ingest(fix(125, 120, seconds: 26), nowNanos: tick(26))
+        XCTAssertNotNil(run.retryReroute(nowNanos: tick(27)).reroute)
+        XCTAssertEqual(run.advance(nowNanos: tick(42)).state, .rerouting)
+        XCTAssertNil(run.liveFix)
+    }
+
+    func testReplacementWhileSignalIsWeakNeedsANewerFixBeforeMoving() throws {
+        var run = try makeGuidanceRun()
+        let request = try deviation(in: &run)
+        _ = run.ingest(nil, nowNanos: tick(23))
+        let alternate = try route(input: request.input)
+        _ = run.completeReroute(request, route: alternate, nowNanos: tick(24))
+        XCTAssertNil(run.liveFix)
+        XCTAssertNil(run.progress)
+        _ = run.ingest(fix(200, seconds: 21), nowNanos: tick(25))
+        XCTAssertNil(run.liveFix)
+        _ = run.ingest(fix(100, 120, seconds: 26), nowNanos: tick(26))
+        XCTAssertNotNil(run.liveFix)
+    }
+
+    func testArrivalRetiresTheMarkerEvenIfProviderKeepsSendingFixes() throws {
+        var run = try makeGuidanceRun()
+        for time in 21...23 {
+            _ = run.ingest(fix(1_000, seconds: UInt64(time)), nowNanos: tick(UInt64(time)))
+        }
+        XCTAssertEqual(run.state, .arrived)
+        XCTAssertNil(run.liveFix)
+    }
+
+    func testNorthUpAndCourseFollowPauseOnPanOrOverviewUntilRecenter() throws {
+        var camera = GuidanceCamera()
+        let a = try XCTUnwrap(fix(100, seconds: 25))
+        let b = try XCTUnwrap(fix(200, seconds: 26))
+        XCTAssertNil(camera.target(for: nil))
+        XCTAssertEqual(camera.target(for: a)?.point, a.point)
+        XCTAssertEqual(camera.target(for: a)?.heading, 0)
+        camera.toggleOrientation()
+        XCTAssertEqual(camera.target(for: b)?.point, b.point)
+        XCTAssertEqual(camera.target(for: b)?.heading, 0)
+        camera.overview()
+        XCTAssertNil(camera.target(for: a))
+        camera.recenter()
+        XCTAssertTrue(camera.courseUp)
+        XCTAssertEqual(camera.target(for: b)?.point, b.point)
+        camera.pan()
+        XCTAssertNil(camera.target(for: a))
+        camera.toggleOrientation()
+        XCTAssertTrue(camera.follows)
+        XCTAssertFalse(camera.courseUp)
+        XCTAssertEqual(camera.target(for: a)?.point, a.point)
+    }
+
+    func testOnlyReliableLocationCourseCanRotateTheMap() throws {
+        var camera = GuidanceCamera()
+        camera.toggleOrientation()
+        func heading(_ degrees: Double, _ accuracy: Double) -> Double? {
+            camera.target(for: NavigationGuidanceFix(
+                point: point(25), accuracyMeters: 8, timestamp: epoch, receivedAt: epoch,
+                receivedUptimeNanos: tick(20), courseDegrees: degrees, courseAccuracy: accuracy
+            ))?.heading
+        }
+        XCTAssertEqual(heading(278, 12), 278)
+        for invalid in [-1.0, 360, .infinity, .nan] {
+            XCTAssertEqual(heading(invalid, 12), 0)
+        }
+        XCTAssertEqual(heading(90, -1), 0)
+        XCTAssertEqual(heading(90, .nan), 0)
+        camera.toggleOrientation()
+        XCTAssertEqual(heading(278, 12), 0)
+    }
+
+    func testZoomPreservesFollowScaleAndDoesNotStealFocusFromOverview() throws {
+        var camera = GuidanceCamera()
+        let current = try XCTUnwrap(fix(100, seconds: 20))
+        let normal = try XCTUnwrap(camera.target(for: current)).distance
+        let close = camera.zoom(inward: true, visibleDistance: 80_000)
+        XCTAssertLessThan(close, normal)
+        XCTAssertEqual(camera.target(for: current)?.distance, close)
+        for _ in 0..<100 { _ = camera.zoom(inward: true, visibleDistance: 0) }
+        XCTAssertGreaterThan(try XCTUnwrap(camera.target(for: current)).distance, 0)
+        camera.overview()
+        XCTAssertEqual(camera.zoom(inward: false, visibleDistance: 3_000), 6_000)
+        XCTAssertFalse(camera.follows)
+        XCTAssertTrue(camera.zoom(inward: false, visibleDistance: .infinity).isFinite)
+        camera.recenter()
+        XCTAssertLessThan(try XCTUnwrap(camera.target(for: current)).distance, normal)
+    }
+
+    func testTripEstimateRoundsUpAndSplitsHoursLikeAndroid() {
+        XCTAssertEqual(GuidanceEstimate.minutes(seconds: 0.1), 1)
+        XCTAssertEqual(GuidanceEstimate.minutes(seconds: 60), 1)
+        XCTAssertEqual(GuidanceEstimate.minutes(seconds: 3_541), 60)
+        XCTAssertEqual(GuidanceEstimate.minutes(seconds: 7_201), 121)
+        XCTAssertEqual(GuidanceEstimate.minutes(seconds: 0), 0)
+        for invalid in [-1.0, .infinity, .nan, Double.greatestFiniteMagnitude] {
+            XCTAssertNil(GuidanceEstimate.minutes(seconds: invalid))
+        }
+    }
 }

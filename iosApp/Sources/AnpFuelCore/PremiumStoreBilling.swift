@@ -83,6 +83,30 @@ public struct PremiumStatusWire: Decodable, Equatable, Sendable {
         return !capabilities.isEmpty && (state == "ACTIVE" || state == "CANCELED" || state == "GRACE")
     }
 
+    /// Android PremiumStatus.onlyAdEarned. Unknown or missing active sources block checkout.
+    public var onlyAdEarned: Bool {
+        isPremiumActive && !tiers.isEmpty && tiers.allSatisfy { $0.source == "ads" }
+    }
+
+    public var hasPaidSource: Bool { isPremiumActive && !onlyAdEarned }
+
+    public var allowsAdOffer: Bool {
+        guard reason != "account-inactive", !hasPaidSource else { return false }
+        if onlyAdEarned { return true }
+        return capabilities.isEmpty && tiers.isEmpty && ["NONE", "EXPIRED", "REVOKED"].contains(state)
+    }
+
+    /// A current server reply is still bounded by its paid-through date.
+    public func permits(_ required: Set<String>, at nowMillis: Int64) -> Bool {
+        guard nowMillis > 0, isPremiumActive, !required.isEmpty,
+              required.isSubset(of: Set(capabilities)) else { return false }
+        if let validUntil {
+            guard let expiry = LedgerTime.parse(validUntil) else { return false }
+            return expiry > nowMillis
+        }
+        return tiers.contains { $0.source == "admin" && $0.validUntil == nil }
+    }
+
     /// The App Store offer, if the server sells through the App Store.
     public var appStoreOffer: PremiumStoreOfferWire? {
         let apple = storeOffers.filter { $0.provider == PremiumStoreBilling.appStoreProvider }
@@ -152,7 +176,7 @@ extension SignedRequestTransport: PremiumRequestSigner {
 
 /// What the Premium screen may offer for the App Store (B-BR-STORE-04/10).
 public enum PremiumPurchaseAvailability: Equatable {
-    /// Premium is already active from some source; no second purchase.
+    /// A subscription or another non-ad grant is active.
     case active
     case pending
     case managed
@@ -261,17 +285,17 @@ public enum PremiumStoreBilling {
     }
 
     public static func availability(for status: PremiumStatusWire) -> PremiumPurchaseAvailability {
-        if status.isPremiumActive {
-            return .active
+        if status.hasPaidSource { return .active }
+        if !status.onlyAdEarned {
+            switch status.state {
+            case "PENDING": return .pending
+            case "ACTIVE", "CANCELED", "GRACE", "HOLD", "PAUSED": return .managed
+            case "NONE", "EXPIRED", "REVOKED": break
+            default: return .unknown
+            }
+            guard status.capabilities.isEmpty, status.tiers.isEmpty else { return .unavailable }
         }
-        switch status.state {
-        case "PENDING": return .pending
-        case "ACTIVE", "CANCELED", "GRACE", "HOLD", "PAUSED": return .managed
-        case "NONE", "EXPIRED", "REVOKED": break
-        default: return .unknown
-        }
-        guard status.capabilities.isEmpty, status.tiers.isEmpty,
-              let offer = status.appStoreOffer,
+        guard let offer = status.appStoreOffer,
               let token = UUID(uuidString: offer.accountBinding) else { return .unavailable }
         return .available(productIds: offer.products.map(\.productId), appAccountToken: token)
     }
@@ -407,6 +431,14 @@ extension AbastevoHttpClient {
         return try PremiumStoreBilling.receipt(data, operationId: operationId.lowercased())
     }
 
+    public func fetchAdRewardOffer(
+        familyId: String, accessToken: String, ticket: String?, environment: ApiEnvironment
+    ) async throws -> AdRewardOffer {
+        let body = try AdRewardRequest.offer(family: familyId, access: accessToken, ticket: ticket)
+        let data = try await premiumPost(path: AdRewardRequest.offerPath, body: body, environment: environment)
+        return try AdRewardOffer.decode(data)
+    }
+
     private func premiumPost(path: String, body: Data, environment: ApiEnvironment) async throws -> Data {
         guard let url = environment.join(path) else { throw PremiumApiError.invalid }
         var request = URLRequest(url: url)
@@ -434,5 +466,12 @@ extension AbastevoHttpClient {
             throw PremiumStoreBilling.error(httpStatus: http.statusCode, code: code)
         }
         return data
+    }
+}
+
+public extension AbastevoHttpClient {
+    func publicApplePlanIds() async throws -> [String] {
+        let data = try await publicRead(path: "/v1/premium/catalog", maxBytes: 64 * 1024)
+        return try PublicApplePlans.identifiers(data)
     }
 }

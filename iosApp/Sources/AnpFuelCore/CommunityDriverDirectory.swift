@@ -1,6 +1,6 @@
 import Foundation
 
-/// B-BR-DRIVER-PROFILE-01. These pseudonyms are unrelated to account, login and forum names.
+/// B-BR-DRIVER-PROFILE-01. Public names are display-only. Aliases remain the only route keys.
 public enum CommunityDriverArea: CaseIterable, Hashable, Sendable {
     case city, state, brazil
 }
@@ -9,10 +9,12 @@ public struct CommunityDriver: Decodable, Equatable, Identifiable, Sendable {
     public let alias: String
     public let contributions: Int64
     public let hasPhoto: Bool
+    public let publicName: String?
+    public var shownName: String { publicName ?? alias }
     public var id: String { alias }
 
     private enum CodingKeys: String, CodingKey {
-        case alias = "public_alias", contributions, hasPhoto = "has_photo"
+        case alias = "public_alias", contributions, hasPhoto = "has_photo", publicName = "public_name"
     }
 
     static func valid(_ alias: String) -> Bool {
@@ -26,6 +28,13 @@ public struct CommunityDriver: Decodable, Equatable, Identifiable, Sendable {
         alias = try values.decode(String.self, forKey: .alias)
         contributions = try values.decode(Int64.self, forKey: .contributions)
         hasPhoto = try values.decode(Bool.self, forKey: .hasPhoto)
+        publicName = try values.decodeIfPresent(String.self, forKey: .publicName)
+        if let publicName {
+            guard (2...40).contains(publicName.unicodeScalars.count),
+                  !publicName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw HttpClientError.invalidJson
+            }
+        }
         guard Self.valid(alias), contributions >= 0 else { throw HttpClientError.invalidJson }
     }
 }

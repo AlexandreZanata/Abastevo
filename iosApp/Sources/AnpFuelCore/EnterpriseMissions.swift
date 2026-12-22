@@ -63,9 +63,9 @@ public struct EnterpriseMissionPage: Codable, Equatable, Sendable {
 public enum EnterpriseMissionWire {
     public static let pageSize = 100
 
-    public static func page(_ body: [String: Any], employeeId: String) throws -> EnterpriseMissionPage {
+    public static func page(_ body: [String: Any], employeeId: String, mode: EnterpriseDataMode = .synthetic) throws -> EnterpriseMissionPage {
         guard EnterpriseValues.isId(employeeId), hasKeys(body, required: ["items", "next_cursor", "data_mode"]),
-              body["data_mode"] as? String == "SYNTHETIC",
+              body["data_mode"] as? String == mode.rawValue,
               let cursor = body["next_cursor"] as? String, cursor.utf8.count <= 4096,
               cursor.utf8.allSatisfy({ (0x21...0x7E).contains($0) }),
               let rows = body["items"] as? [[String: Any]], rows.count <= pageSize else {

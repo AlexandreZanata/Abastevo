@@ -108,6 +108,21 @@ final class AccountAccessTests: XCTestCase {
 
     // MARK: - Wire bodies
 
+    func testRevendasRenewalOnlyAppliesToADeletionConflict() {
+        let client = AbastevoHttpClient(environment: .staging)
+        client.authExchange = exchange
+        let message = Self.error("account.revendas_renewal")
+        for status in [400, 403, 422, 500] {
+            exchange.reply("/v1/accounts/deletion", status: status, message)
+            XCTAssertEqual(client.deleteAccount(session: Self.liveSession), .err(PortableAuth.unavailable))
+        }
+        exchange.reply("/v1/accounts/email/codes", status: 409, message)
+        XCTAssertEqual(client.requestCode(email: "example@example.invalid", purpose: .signup, locale: "pt-BR"),
+                       .err(PortableAuth.unavailable))
+        exchange.reply("/v1/accounts/deletion", status: 409, message)
+        XCTAssertEqual(client.deleteAccount(session: Self.liveSession), .err("revendas_renewal"))
+    }
+
     func testCodeRequestsCarryPurposeAndLocale() {
         exchange.reply("/v1/accounts/email/codes", status: 202, #"{"status":"sent"}"#)
         let flow = makeFlow()

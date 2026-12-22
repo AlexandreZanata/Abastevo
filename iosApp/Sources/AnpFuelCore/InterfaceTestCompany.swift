@@ -24,11 +24,15 @@ public extension InterfaceTestData {
         return store
     }
 
+    static var usesPilotFixture: Bool {
+        showsCompany && ProcessInfo.processInfo.arguments.contains("-AbastevoInterfaceTestPilot")
+    }
+
     static var companies: [EnterpriseContextSummary] {
         [
             EnterpriseContextSummary(
                 organizationId: "00000000-0000-4000-8000-000000000411", membershipId: membershipId, name: "Transportadora Exemplo",
-                status: EnterpriseOrganizationStatus(state: .active, reason: nil)
+                status: EnterpriseOrganizationStatus(state: .active, reason: nil), dataMode: usesPilotFixture ? .pilot : .synthetic
             ),
             EnterpriseContextSummary(
                 organizationId: "00000000-0000-4000-8000-000000000412", membershipId: "00000000-0000-4000-8000-000000000413",
@@ -46,7 +50,14 @@ public extension InterfaceTestData {
         )
         let now = received.wallMillis
         var snapshot = EnterprisePartitionSnapshot(partition: partition, membershipId: membershipId)
+        snapshot.companyMode = usesPilotFixture ? .pilot : .synthetic
         snapshot.enrollment = enrollment
+        if !usesPilotFixture {
+            let policy = #"{"revision":2,"policy":"EXPECTED","notice_version":"exemplo.2","notice_in_force_at":"2026-11-01T12:00:00Z","data_mode":"SYNTHETIC"}"#
+            snapshot.trackingPolicy = try? EnterpriseTrackingPolicy.parse(
+                Data(policy.utf8), readAtMillis: now, membershipId: membershipId, enrollmentId: enrollment.enrollmentId
+            )
+        }
         snapshot.reference = EnterpriseReferenceCache(
             membershipId: membershipId, enrollmentId: enrollment.enrollmentId, revision: 1, cursor: "example",
             confirmedAt: EnterpriseValues.formatInstant(epochMillis: now), forbidden: false,
@@ -154,6 +165,50 @@ public extension InterfaceTestData {
                 product: fact.product, quantityMilli: fact.quantityMilli, paidCentavos: fact.paidCentavos, fill: fact.fill
             )
         )
+    }
+
+    /// A synthetic completed trip exercised through the real journal and without a location source.
+    static func withTrackingHistory(_ held: EnterprisePartitionSnapshot) -> EnterprisePartitionSnapshot {
+        guard let index = held.trips.firstIndex(where: { $0.finishOperationId != nil }),
+              let enrollment = held.enrollment, let end = held.trips[index].finishedAtMillis,
+              let finishId = held.trips[index].finishOperationId else { return held }
+        let trip = held.trips[index]
+        func envelope(at: Int64) -> EnterpriseEnvelope {
+            EnterpriseEnvelope(partition: held.partition, membershipId: held.membershipId,
+                               enrollmentId: enrollment.enrollmentId, operationId: EnterpriseValues.newId(),
+                               declared: .at(epochMillis: at, zone: .current))
+        }
+        var result = held
+        result.trips[index].finishOperationId = nil
+        result.trips[index].finishedAtMillis = nil
+        do {
+            let first = try result.queueTracking(
+                .action(resume: false, origin: .tripScreen, permission: .approximate, visible: true),
+                tripId: trip.id, envelope: envelope(at: trip.startedAtMillis), summary: "Rastreamento de exemplo"
+            )
+            guard let run = result.trackingRun(tripId: trip.id) else { return held }
+            let point = EnterpriseTrackingSampler.Observation(latitude: 0, longitude: 0, accuracy: 800, speed: nil,
+                                                               bearing: nil, mock: false, elapsedMillis: 1_000)
+            try result.sampleTracking(run: run, bootId: "simulator", report: point, nowElapsed: 1_000,
+                                      nowWall: trip.startedAtMillis, granted: .approximate, visible: true,
+                                      economy: false, summary: "Exemplo")
+            guard let batch = try result.sealTracking(tripId: trip.id, now: end, force: true, summary: "Lote de exemplo")
+            else { return held }
+            let stop = try result.queueTracking(.event(.interrupt, .permissionRevoked), tripId: trip.id,
+                                                envelope: envelope(at: end), summary: "Interrupção de exemplo")
+            result.trips[index].finishOperationId = finishId
+            result.trips[index].finishedAtMillis = end
+            try result.followTracking(tripId: trip.id, envelope: envelope(at: end), summary: "Encerramento de exemplo")
+            let receipts = [first, batch, stop].map { row in
+                EnterpriseAcknowledgement(operationId: row.id, payloadDigest: row.operation.payloadDigest, result: .accepted,
+                                          code: nil, entityRevision: 1, receivedAt: EnterpriseValues.formatInstant(epochMillis: end),
+                                          reviewItemId: nil, warnings: [])
+            }
+            EnterpriseQueue.apply(receipts, to: &result, nowMillis: end)
+            return result
+        } catch {
+            return held
+        }
     }
 }
 #endif

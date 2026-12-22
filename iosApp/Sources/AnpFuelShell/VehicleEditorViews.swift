@@ -214,8 +214,9 @@ struct VehicleEditorView: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 8) {
+                    let choice = displayedPhoto == nil ? String(localized: "android.vehicle_add_photo") : String(localized: "android.vehicle_change_photo")
                     PhotosPicker(selection: $pickerItem, matching: .images, preferredItemEncoding: .automatic) {
-                        Text(displayedPhoto == nil ? String(localized: "android.vehicle_add_photo") : String(localized: "android.vehicle_change_photo"))
+                        Text(choice)
                     }
                     .buttonStyle(.abastevoOutlined)
                     if displayedPhoto != nil {

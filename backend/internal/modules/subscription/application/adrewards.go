@@ -78,14 +78,23 @@ type AdRewards struct {
 	Verifier AdVerifier
 	Policy   domain.AdRewardPolicy
 	// AdUnit is the configured rewarded ad unit, ca-app-pub-…/…; empty is off.
-	AdUnit string
-	Clock  func() time.Time
-	NewID  func() string
+	AdUnit    string
+	IOSAdUnit string
+	Clock     func() time.Time
+	NewID     func() string
 }
 
 // Configured reports whether tickets and callbacks may run (B-BR-ADS-11).
 func (a *AdRewards) Configured() bool {
 	return a != nil && a.Store != nil && a.Verifier != nil && a.Policy.Valid() && ValidAdUnit(a.AdUnit)
+}
+
+func (a *AdRewards) iosUnit() string {
+	publisher, _, _ := strings.Cut(a.AdUnit, "/")
+	if !a.Configured() || !ValidAdUnit(a.IOSAdUnit) || !strings.HasPrefix(a.IOSAdUnit, publisher+"/") || a.IOSAdUnit == a.AdUnit {
+		return ""
+	}
+	return a.IOSAdUnit
 }
 
 func (a *AdRewards) now() time.Time {
@@ -111,7 +120,11 @@ func (a *AdRewards) Offer(ctx context.Context, p Principal, ticketID string) (do
 	if !policy.Valid() {
 		policy = domain.DefaultAdRewardPolicy()
 	}
-	return a.Store.AdOffer(ctx, p, ticketID, policy, a.now(), a.Configured())
+	offer, err := a.Store.AdOffer(ctx, p, ticketID, policy, a.now(), a.Configured())
+	if err == nil && offer.Enabled {
+		offer.IOSAdUnit = a.iosUnit()
+	}
+	return offer, err
 }
 
 // IssueTicket issues a ticket for one ad to a signed owner. A retry with the
@@ -133,7 +146,11 @@ func (a *AdRewards) IssueTicket(ctx context.Context, p Principal, operationID st
 	if !domain.ValidID(ticketID) {
 		return AdTicketIssue{}, domain.ErrUnavailable
 	}
-	return a.Store.IssueAdTicket(ctx, p, operationID, ticketID, a.Policy, a.now())
+	issue, err := a.Store.IssueAdTicket(ctx, p, operationID, ticketID, a.Policy, a.now())
+	if err == nil && issue.Offer.Enabled {
+		issue.Offer.IOSAdUnit = a.iosUnit()
+	}
+	return issue, err
 }
 
 // Callback verifies and applies one SSV callback. It returns the outcome of
@@ -152,7 +169,8 @@ func (a *AdRewards) Callback(ctx context.Context, rawQuery string) (string, erro
 	}
 	// The callback names the unit by its number, without the publisher.
 	_, unit, _ := strings.Cut(a.AdUnit, "/")
-	if callback.AdUnit != unit {
+	_, iosUnit, _ := strings.Cut(a.iosUnit(), "/")
+	if callback.AdUnit != unit && (iosUnit == "" || callback.AdUnit != iosUnit) {
 		return AdOutcomeWrongUnit, nil
 	}
 	if !domain.ValidID(callback.CustomData) || callback.TransactionID == "" {

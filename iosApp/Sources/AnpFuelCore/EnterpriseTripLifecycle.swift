@@ -104,7 +104,7 @@ public struct EnterpriseTripAuthorReview: Equatable, Sendable {
     public let reason: String
     public let recordedAt: String
 
-    static func read(_ body: [String: Any], tripId: String) throws -> Self {
+    static func read(_ body: [String: Any], tripId: String, mode: EnterpriseDataMode = .synthetic) throws -> Self {
         func count(_ field: String) -> Int64? {
             guard let number = body[field] as? NSNumber, !["d", "f"].contains(String(cString: number.objCType)) else {
                 return nil
@@ -112,7 +112,7 @@ public struct EnterpriseTripAuthorReview: Equatable, Sendable {
             return EnterpriseCompanyWire.integer(number)
         }
         guard Set(body.keys) == ["trip_id", "review_state", "revision", "sequence", "reason", "recorded_at", "data_mode"],
-              body["data_mode"] as? String == "SYNTHETIC", EnterpriseValues.isId(tripId),
+              body["data_mode"] as? String == mode.rawValue, EnterpriseValues.isId(tripId),
               body["trip_id"] as? String == tripId, let name = body["review_state"] as? String,
               let state = State(rawValue: name), let revision = count("revision"), (1...1_000_000).contains(revision),
               let sequence = count("sequence"), sequence > 0, let reason = body["reason"] as? String,

@@ -29,14 +29,17 @@ public struct EnterpriseContextSummary: Codable, Equatable, Sendable, Identifiab
     public let name: String
     /// Absent on servers predating the lifecycle fields. Never an authorization grant.
     public let status: EnterpriseOrganizationStatus?
+    public let dataMode: EnterpriseDataMode
 
     public var id: String { organizationId }
 
-    public init(organizationId: String, membershipId: String, name: String, status: EnterpriseOrganizationStatus?) {
+    public init(organizationId: String, membershipId: String, name: String, status: EnterpriseOrganizationStatus?,
+                dataMode: EnterpriseDataMode = .synthetic) {
         self.organizationId = organizationId
         self.membershipId = membershipId
         self.name = name
         self.status = status
+        self.dataMode = dataMode
     }
 }
 
@@ -46,7 +49,7 @@ public struct EnterpriseContextDetail: Equatable, Sendable {
     /// The member's own employee record (B-BR-EMP-380); an older server omits it.
     public let employeeId: String?
     /// Display hints only; every command is still decided by the server.
-    public let permissions: [String]
+    public let panelGuide: EnterprisePanelGuide?
 }
 
 public struct EnterpriseInvitationGrant: Equatable, Hashable, Sendable {
@@ -64,6 +67,7 @@ public struct EnterpriseInvitationPreview: Equatable, Sendable {
     public let confirmationRequired: Bool
     public let consentDigest: String
     public let noticeVersion: String
+    public let dataMode: EnterpriseDataMode
 }
 
 public struct EnterpriseInvitationAcknowledgement: Equatable, Sendable {
@@ -73,6 +77,7 @@ public struct EnterpriseInvitationAcknowledgement: Equatable, Sendable {
     public let state: String
     public let membershipState: String
     public let replayed: Bool
+    public let dataMode: EnterpriseDataMode
 
     public var isActive: Bool { state == "ACCEPTED" && membershipState == "ACTIVE" }
     public var awaitsConfirmation: Bool { state == "ACCEPTED" && membershipState == "INVITED" }
@@ -222,7 +227,14 @@ public enum EnterpriseCompanyWire {
         // A closed or inconsistent lifecycle must not keep an earlier active display.
         let status: EnterpriseOrganizationStatus?
         do { status = try EnterpriseOrganizationStatus.read(object) } catch { return nil }
-        return EnterpriseContextSummary(organizationId: id, membershipId: membership, name: name, status: status)
+        let mode: EnterpriseDataMode
+        if let value = object["data_mode"] {
+            guard let known = EnterpriseDataMode.read(value) else { return nil }
+            mode = known
+        } else {
+            mode = .synthetic
+        }
+        return EnterpriseContextSummary(organizationId: id, membershipId: membership, name: name, status: status, dataMode: mode)
     }
 
     /// `contexts/list`: bound to the account, strictly ascending organization ids after the cursor.
@@ -250,7 +262,8 @@ public enum EnterpriseCompanyWire {
     /// `contexts/read`: the same organization and membership that were selected.
     public static func contextDetail(_ json: [String: Any], accountId: String, selected: EnterpriseContextSummary) -> EnterpriseContextDetail? {
         guard json["account_id"] as? String == accountId, let parsed = Self.summary(json["organization"]),
-              parsed.organizationId == selected.organizationId, parsed.membershipId == selected.membershipId else {
+              parsed.organizationId == selected.organizationId, parsed.membershipId == selected.membershipId,
+              parsed.dataMode == selected.dataMode else {
             return nil
         }
         var employee: String?
@@ -258,13 +271,12 @@ public enum EnterpriseCompanyWire {
             guard let text = raw as? String, EnterpriseValues.isId(text) else { return nil }
             employee = text
         }
-        let permissions = (json["permissions"] as? [Any] ?? []).compactMap { $0 as? String }
-        return EnterpriseContextDetail(summary: parsed, employeeId: employee, permissions: permissions)
+        return EnterpriseContextDetail(summary: parsed, employeeId: employee, panelGuide: EnterprisePanelGuide.read(json["permissions"]))
     }
 
-    /// `invitations/preview` (synthetic data mode, the reviewed notice text, 1..10 distinct grants).
+    /// `invitations/preview` (explicit data mode, the reviewed notice text, 1..10 distinct grants).
     public static func invitationPreview(_ json: [String: Any]) -> EnterpriseInvitationPreview? {
-        guard json["data_mode"] as? String == "SYNTHETIC",
+        guard let mode = EnterpriseDataMode.read(json["data_mode"]),
               let notice = json["notice"] as? [String: Any], notice["version"] as? String == noticeVersion,
               notice["text"] as? String == noticeText,
               let organization = json["organization"] as? [String: Any], let name = organization["name"] as? String,
@@ -293,13 +305,13 @@ public enum EnterpriseCompanyWire {
             grants: grants,
             confirmationRequired: confirmation,
             consentDigest: digest,
-            noticeVersion: noticeVersion
+            noticeVersion: noticeVersion, dataMode: mode
         )
     }
 
     /// `invitations/accept|decline`: the receipt names the invitation of the code that was sent.
     public static func invitationAcknowledgement(_ json: [String: Any], code: String, accepted: Bool) -> EnterpriseInvitationAcknowledgement? {
-        guard json["data_mode"] as? String == "SYNTHETIC",
+        guard let mode = EnterpriseDataMode.read(json["data_mode"]),
               let organization = json["organization_id"] as? String, EnterpriseValues.isId(organization),
               let invitation = json["invitation_id"] as? String, EnterpriseValues.isId(invitation),
               let membership = json["membership_id"] as? String, EnterpriseValues.isId(membership),
@@ -326,16 +338,17 @@ public enum EnterpriseCompanyWire {
             membershipId: membership,
             state: state,
             membershipState: membershipState,
-            replayed: replayed
+            replayed: replayed, dataMode: mode
         )
     }
 
     /// `checklists/assets/{asset}/applicable`: bound to the asked asset and moment.
-    public static func checklistApplicable(_ json: [String: Any], assetId: String, context: String) -> EnterpriseChecklistApplicable? {
+    public static func checklistApplicable(_ json: [String: Any], assetId: String, context: String,
+                                           mode: EnterpriseDataMode = .synthetic) -> EnterpriseChecklistApplicable? {
         let keys: Set<String> = ["asset_id", "context", "required", "match", "evaluated_at", "data_mode"]
         guard EnterpriseValues.isId(assetId), ["DEPARTURE", "RETURN", "AD_HOC"].contains(context),
               json["asset_id"] as? String == assetId, json["context"] as? String == context,
-              json["data_mode"] as? String == "SYNTHETIC", let required = bool(json["required"]),
+              json["data_mode"] as? String == mode.rawValue, let required = bool(json["required"]),
               let evaluated = canonicalChecklistTime(json["evaluated_at"]),
               let ticks = EnterpriseValues.parseInstantMillis(evaluated),
               let match = json["match"] as? String, ["ASSET", "CATEGORY", "ORGANIZATION", "NONE"].contains(match),
@@ -373,7 +386,8 @@ public enum EnterpriseCompanyWire {
                                              evaluatedAtMillis: ticks, validitySeconds: validity)
     }
 
-    public static func checklistRun(_ json: [String: Any], assetId: String, runId: String) -> EnterpriseChecklistRunResult? {
+    public static func checklistRun(_ json: [String: Any], assetId: String, runId: String,
+                                    mode: EnterpriseDataMode = .synthetic) -> EnterpriseChecklistRunResult? {
         let keys: Set<String> = ["run_id", "asset_id", "template_id", "context", "template_version", "policy_revision",
                                  "server_policy_revision", "revision", "started_at", "completed_at", "received_at",
                                  "device_outcome", "recheck_outcome", "outcome", "outcome_differs", "review_required",
@@ -381,7 +395,7 @@ public enum EnterpriseCompanyWire {
         guard EnterpriseValues.isId(assetId), EnterpriseValues.isId(runId),
               Set(json.keys) == keys || Set(json.keys) == keys.union(["released_at"]),
               json["run_id"] as? String == runId, json["asset_id"] as? String == assetId,
-              json["data_mode"] as? String == "SYNTHETIC", let context = json["context"] as? String, context == "RETURN",
+              json["data_mode"] as? String == mode.rawValue, let context = json["context"] as? String, context == "RETURN",
               let template = json["template_id"] as? String, EnterpriseValues.isId(template),
               let version = checklistCounter(json["template_version"]), let policy = checklistCounter(json["policy_revision"]),
               let currentPolicy = checklistCounter(json["server_policy_revision"]), let revision = integer(json["revision"]),
@@ -531,28 +545,30 @@ public actor EnterpriseCompanyClient {
 
     // MARK: - Checklists
 
-    public func applicableChecklist(organizationId: String, assetId: String, context: String) async throws -> EnterpriseChecklistApplicable {
+    public func applicableChecklist(organizationId: String, assetId: String, context: String,
+                                    mode: EnterpriseDataMode = .synthetic) async throws -> EnterpriseChecklistApplicable {
         guard EnterpriseValues.isId(organizationId), EnterpriseValues.isId(assetId) else { throw EnterpriseAccessError.unavailable }
         let path = "/v1/orgs/\(organizationId)/checklists/assets/\(assetId)/applicable"
         let (json, _) = try await post(path, body: ["context": context])
-        guard let applicable = EnterpriseCompanyWire.checklistApplicable(json, assetId: assetId, context: context) else {
+        guard let applicable = EnterpriseCompanyWire.checklistApplicable(json, assetId: assetId, context: context, mode: mode) else {
             throw EnterpriseAccessError.unavailable
         }
         return applicable
     }
 
-    public func returnChecklistRun(organizationId: String, assetId: String, runId: String) async throws -> EnterpriseChecklistRunResult {
+    public func returnChecklistRun(organizationId: String, assetId: String, runId: String,
+                                   mode: EnterpriseDataMode = .synthetic) async throws -> EnterpriseChecklistRunResult {
         guard [organizationId, assetId, runId].allSatisfy(EnterpriseValues.isId) else { throw EnterpriseAccessError.unavailable }
         let path = "/v1/orgs/\(organizationId)/checklists/assets/\(assetId)/runs/\(runId)/read"
         let (json, _) = try await post(path, body: [:])
-        guard let run = EnterpriseCompanyWire.checklistRun(json, assetId: assetId, runId: runId) else {
+        guard let run = EnterpriseCompanyWire.checklistRun(json, assetId: assetId, runId: runId, mode: mode) else {
             throw EnterpriseAccessError.unavailable
         }
         return run
     }
 
     /// The account channel is bound to this owner. Device-signed intake remains the only response path.
-    public func missions(partition: EnterprisePartition, employeeId: String) async throws -> EnterpriseMissionPage {
+    public func missions(partition: EnterprisePartition, employeeId: String, mode: EnterpriseDataMode = .synthetic) async throws -> EnterpriseMissionPage {
         guard partition.origin == origin, EnterpriseValues.isId(employeeId),
               let session = await sessions.liveSession(), session.accountId == partition.accountId else {
             throw EnterpriseAccessError.accessDenied
@@ -565,7 +581,7 @@ public actor EnterpriseCompanyClient {
               let current = await sessions.liveSession(), current.accountId == session.accountId,
               current.familyId == session.familyId else { throw EnterpriseAccessError.stale }
         do {
-            return try EnterpriseMissionWire.page(page, employeeId: employeeId)
+            return try EnterpriseMissionWire.page(page, employeeId: employeeId, mode: mode)
         } catch EnterpriseMissionError.foreignBinding {
             throw EnterpriseAccessError.accessDenied
         } catch {
@@ -575,7 +591,7 @@ public actor EnterpriseCompanyClient {
 
     /// The driver's own projection uses the established account cookie and CSRF channel.
     public func tripAuthorReview(
-        partition: EnterprisePartition, tripId: String, familyId: String
+        partition: EnterprisePartition, tripId: String, familyId: String, mode: EnterpriseDataMode = .synthetic
     ) async throws -> EnterpriseTripAuthorReview {
         guard partition.origin == origin, EnterpriseValues.isId(tripId),
               let session = await sessions.liveSession(), session.accountId == partition.accountId,
@@ -584,12 +600,12 @@ public actor EnterpriseCompanyClient {
         let (body, owner) = try await post(path, body: [:], expectedSession: session)
         guard owner == partition.accountId, let current = await sessions.liveSession(),
               current.accountId == owner, current.familyId == familyId else { throw EnterpriseAccessError.stale }
-        return try EnterpriseTripAuthorReview.read(body, tripId: tripId)
+        return try EnterpriseTripAuthorReview.read(body, tripId: tripId, mode: mode)
     }
 
     /// This is the driver's read-only endpoint, never the organization's reviewer channel.
     public func fuelingAuthorReview(
-        partition: EnterprisePartition, fuelingId: String, familyId: String
+        partition: EnterprisePartition, fuelingId: String, familyId: String, mode: EnterpriseDataMode = .synthetic
     ) async throws -> EnterpriseFuelingAuthorReview {
         guard partition.origin == origin, EnterpriseValues.isId(fuelingId),
               let session = await sessions.liveSession(), session.accountId == partition.accountId,
@@ -600,7 +616,7 @@ public actor EnterpriseCompanyClient {
         try Task.checkCancellation()
         guard owner == partition.accountId, let current = await sessions.liveSession(),
               current.accountId == owner, current.familyId == familyId else { throw EnterpriseAccessError.stale }
-        return try EnterpriseFuelingAuthorReview.read(body, fuelingId: fuelingId)
+        return try EnterpriseFuelingAuthorReview.read(body, fuelingId: fuelingId, mode: mode)
     }
 
     public func expenseAuthorReview(
@@ -633,12 +649,45 @@ public actor EnterpriseCompanyClient {
         return result
     }
 
+    /// EMP-GPS-002: the member's own policy read has an empty payload and no location or trip input.
+    public func trackingPolicy(
+        partition: EnterprisePartition, membershipId: String, enrollmentId: String
+    ) async throws -> EnterpriseTrackingPolicy {
+        guard origin == partition.origin, EnterpriseValues.isCanonicalOrigin(origin),
+              EnterpriseValues.isId(partition.organizationId), EnterpriseValues.isId(membershipId),
+              EnterpriseValues.isId(enrollmentId), let session = await sessions.liveSession(),
+              session.accountId == partition.accountId else { throw EnterpriseAccessError.accessDenied }
+        try Task.checkCancellation()
+        let path = "/v1/orgs/\(partition.organizationId)/tracking/policy/mine"
+        let (bytes, account) = try await postData(path, body: [:], expectedSession: session)
+        guard account == partition.accountId, let current = await sessions.liveSession(),
+              current.accountId == account, current.familyId == session.familyId else { throw EnterpriseAccessError.stale }
+        try Task.checkCancellation()
+        do {
+            return try EnterpriseTrackingPolicy.parse(
+                bytes, readAtMillis: Int64(Date().timeIntervalSince1970 * 1_000),
+                membershipId: membershipId, enrollmentId: enrollmentId
+            )
+        } catch {
+            throw EnterpriseAccessError.unavailable
+        }
+    }
+
     // MARK: - Channel
 
     /// Posts on the current channel, opening it first; a channel the server forgot is reopened once.
     private func post(
         _ path: String, body: [String: Any], expectedSession: PortableAuth.Session? = nil
     ) async throws -> ([String: Any], String) {
+        let (data, accountId) = try await postData(path, body: body, expectedSession: expectedSession)
+        guard let json = Self.object(data) else { throw EnterpriseAccessError.unavailable }
+        return (json, accountId)
+    }
+
+    /// Keep the original bytes for strict schemas that reject duplicate keys and floating-point numbers.
+    private func postData(
+        _ path: String, body: [String: Any], expectedSession: PortableAuth.Session?
+    ) async throws -> (Data, String) {
         guard let session = await sessions.liveSession() else {
             channel = nil
             throw EnterpriseAccessError.signInRequired
@@ -651,7 +700,14 @@ public actor EnterpriseCompanyClient {
             return (try await send(path, body: body, channel: current), current.accountId)
         } catch let error as EnterpriseAccessError where error == .signInRequired {
             channel = nil
-            current = try await ensureChannel(session: session)
+            if path.hasSuffix("/tracking/policy/mine") {
+                guard let live = await sessions.liveSession(), live.accountId == session.accountId,
+                      live.familyId == session.familyId else { throw EnterpriseAccessError.stale }
+                try Task.checkCancellation()
+                current = try await ensureChannel(session: live)
+            } else {
+                current = try await ensureChannel(session: session)
+            }
             return (try await send(path, body: body, channel: current), current.accountId)
         }
     }
@@ -680,9 +736,9 @@ public actor EnterpriseCompanyClient {
         return opened
     }
 
-    private func send(_ path: String, body: [String: Any], channel current: Channel) async throws -> [String: Any] {
-        // Login or a single channel reopen can suspend. Revalidate before any author resubmission.
-        if path.hasSuffix("/mine/resubmit") {
+    private func send(_ path: String, body: [String: Any], channel current: Channel) async throws -> Data {
+        // Login or a single channel reopen can suspend. Revalidate before a private policy read or an author resubmission.
+        if path.hasSuffix("/mine/resubmit") || path.hasSuffix("/tracking/policy/mine") {
             guard let live = await sessions.liveSession(), live.accountId == current.accountId,
                   live.familyId == current.familyId else { throw EnterpriseAccessError.stale }
             try Task.checkCancellation()
@@ -690,8 +746,8 @@ public actor EnterpriseCompanyClient {
         let raw = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         guard raw.count <= 16 * 1024 else { throw EnterpriseAccessError.unavailable }
         let (data, http) = try await exchangeRaw(path, body: raw, cookie: current.cookie, csrf: current.csrf)
-        let json = Self.object(data)
         guard http.statusCode == 200 else {
+            let json = Self.object(data)
             let error = EnterpriseCompanyWire.error(status: http.statusCode, code: EnterpriseCompanyWire.errorCode(json), path: path)
             if error == .signInRequired || error == .freshAuthRequired {
                 channel = nil
@@ -699,8 +755,8 @@ public actor EnterpriseCompanyClient {
             throw error
         }
         // A data response never sets cookies; only login does.
-        guard http.value(forHTTPHeaderField: "Set-Cookie") == nil, let json else { throw EnterpriseAccessError.unavailable }
-        return json
+        guard http.value(forHTTPHeaderField: "Set-Cookie") == nil else { throw EnterpriseAccessError.unavailable }
+        return data
     }
 
     private func exchangeRaw(_ path: String, body: Data, cookie: String?, csrf: String?) async throws -> (Data, HTTPURLResponse) {

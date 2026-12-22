@@ -178,6 +178,29 @@ final class AnpXlsxImportTests: XCTestCase {
         }
     }
 
+    func testFullSizedGovernmentWorkbooksMatchTheScopedStationMinimum() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("data/samples")
+        let week = try XCTUnwrap(AnpSurveyWeekRef(startIso: "2026-06-07", endIso: "2026-06-13"))
+        let table = try Data(contentsOf: root.appendingPathComponent("resumo_semanal_lpc_2026-06-07_2026-06-13.xlsx"))
+        let prices = try Data(contentsOf: root.appendingPathComponent("revendas_lpc_2026-06-07_2026-06-13.xlsx"))
+        let summary = try AnpWeekImporter.importSummary(xlsx: table, expectedWeek: week)
+        let detail = try AnpWeekImporter.importStations(xlsx: prices, scope: .MT)
+        let city = AnpTextNormalizer.municipality("Cuiabá")
+        let row = try XCTUnwrap(summary.averages.first {
+            $0.state == .MT && $0.normalizedMunicipality == city && $0.product == .gasolineRegular
+        })
+        let gasoline = detail.stations.filter { $0.normalizedMunicipality == city && $0.product == .gasolineRegular }
+        XCTAssertTrue(detail.stations.allSatisfy { $0.state == .MT })
+        XCTAssertEqual(gasoline.count, 19)
+        XCTAssertEqual(row.stationCount, 19)
+        XCTAssertEqual(row.averageMilli, 6_760)
+        XCTAssertEqual(row.minimumMilli, 6_490)
+        XCTAssertEqual(gasoline.map(\.priceMilli).min(), row.minimumMilli)
+    }
+
     func testStationDetailImportKeepsOnlyTheScopedState() throws {
         func row(_ cnpj: String, _ state: String, _ city: String, _ product: String, _ price: String) -> [String?] {
             [cnpj, "RAZAO", "POSTO \(cnpj.suffix(2))", "AV BRASIL", "100", nil, "CENTRO", "78890000", city, state, "BANDEIRA", product, "R$ / litro", price, "46336"]

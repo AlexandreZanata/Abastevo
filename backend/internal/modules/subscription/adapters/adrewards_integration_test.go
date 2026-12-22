@@ -376,3 +376,55 @@ func TestAdConcurrencyKeepsEveryLimit(t *testing.T) {
 		t.Fatalf("open tickets issued concurrently: %d", n)
 	}
 }
+
+// The signature adapter has separate tests. Here the supplied callbacks are already verified.
+type verifiedUnitCallback struct{ ticket string }
+
+func (v verifiedUnitCallback) Verify(_ context.Context, unit string) (app.AdCallback, error) {
+	return app.AdCallback{AdUnit: unit, CustomData: v.ticket, TransactionID: "fixture-" + unit}, nil
+}
+
+func TestAdPlatformsShareExactlyOneCredit(t *testing.T) {
+	pool := freshDB(t)
+	store := NewStore(pool)
+	p := seedOwner(t, pool)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	id := newid(t)
+	service := app.AdRewards{
+		Store: store, Verifier: verifiedUnitCallback{ticket: id}, Policy: adPolicy,
+		AdUnit: "ca-app-pub-1234567890123456/1234567890", IOSAdUnit: "ca-app-pub-1234567890123456/1234567891",
+		Clock: func() time.Time { return now }, NewID: func() string { return id },
+	}
+	issued, err := service.IssueTicket(t.Context(), p, newid(t))
+	if err != nil || issued.TicketID != id || issued.Offer.IOSAdUnit != service.IOSAdUnit {
+		t.Fatal("failed to issue cross-platform ticket", err)
+	}
+	if got, err := service.Callback(t.Context(), "0000000000"); err != nil || got != app.AdOutcomeWrongUnit {
+		t.Fatal("unconfigured ad unit admitted")
+	}
+	start := make(chan struct{})
+	results := make(chan string, 2)
+	for _, unit := range []string{"1234567890", "1234567891"} {
+		go func() {
+			<-start
+			result, err := service.Callback(t.Context(), unit)
+			if err != nil {
+				t.Error(err)
+			}
+			results <- result
+		}()
+	}
+	close(start)
+	wins := 0
+	for range 2 {
+		if <-results == app.AdOutcomeCredited {
+			wins++
+		}
+	}
+	offer, err := service.Offer(t.Context(), p, id)
+	if err != nil || offer.IOSAdUnit != service.IOSAdUnit || wins != 1 || offer.CreditedToday != 1 ||
+		offer.OpenTickets != 0 || offer.Ticket == nil || offer.Ticket.State != "credited" ||
+		!adBalance(t, pool, p.AccountID).Equal(now.Add(time.Duration(adPolicy.RewardMinutes)*time.Minute)) {
+		t.Fatal("two platforms must share one ticket, credit and quota", err)
+	}
+}

@@ -270,11 +270,11 @@ final class AdvancedAlertsModel: ObservableObject {
     private static func removeNotices(prefix: String) {
         let center = UNUserNotificationCenter.current()
         center.getPendingNotificationRequests { requests in
-            center.removePendingNotificationRequests(withIdentifiers: requests.map(\.identifier).filter { $0.hasPrefix(prefix) })
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: requests.map(\.identifier).filter { $0.hasPrefix(prefix) })
         }
         center.getDeliveredNotifications { notifications in
             let ids = notifications.map { $0.request.identifier }.filter { $0.hasPrefix(prefix) }
-            center.removeDeliveredNotifications(withIdentifiers: ids)
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
     }
 
@@ -285,8 +285,17 @@ final class AdvancedAlertsModel: ObservableObject {
 
 /// Retains the delegate for immediate local notices while the app is in the foreground.
 @MainActor
-final class AdvancedAlertNotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
-    private static let shared = AdvancedAlertNotificationPresenter()
+final class AdvancedAlertNotificationPresenter: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
+    static let shared = AdvancedAlertNotificationPresenter()
+    @Published var openedReminder: String?
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+    ) async {
+        let id = response.notification.request.identifier
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier, id.hasPrefix("personal-inbox.driver.") else { return }
+        await MainActor.run { self.openedReminder = id }
+    }
 
     static func install(on center: UNUserNotificationCenter) {
         if center.delegate == nil { center.delegate = shared }
