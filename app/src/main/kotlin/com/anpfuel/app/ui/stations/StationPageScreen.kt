@@ -206,7 +206,7 @@ internal fun StationPageContent(
             }
             item {
                 StationSectionCard(stringResource(R.string.community_section_title)) {
-                    if (state.loading) {
+                    if (state.loading && state.communityItem == null) {
                         StationDetailLoadingSkeleton()
                     } else {
                         val community = state.communityItem

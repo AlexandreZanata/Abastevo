@@ -87,6 +87,7 @@ class StationPageViewModel @Inject constructor(
         ?.let { runCatching { FuelProduct.valueOf(it) }.getOrNull() } ?: FuelProduct.GASOLINE_REGULAR))
     val state = mutable.asStateFlow()
     internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    internal var now: () -> java.time.Instant = { java.time.Instant.now() }
     private var generation = 0
     private var accountGeneration = 0
     private var loadJob: Job? = null
@@ -94,7 +95,7 @@ class StationPageViewModel @Inject constructor(
     fun selectFuel(fuel: FuelProduct, locale: Locale) {
         if (fuel == mutable.value.fuel) return
         saved["fuelProduct"] = fuel.name
-        mutable.update { it.copy(fuel = fuel, localDetail = null, officialGroups = emptyList(), communityItem = null) }
+        mutable.update { it.copy(fuel = fuel, localDetail = null, officialGroups = emptyList(), communityItem = null, pricesStale = false) }
         load(locale)
     }
 
@@ -110,13 +111,13 @@ class StationPageViewModel @Inject constructor(
         }
     }
 
+    /** A reload keeps what the page shows: an answer replaces it, a refusal of a busy server only marks it as old. */
     fun load(locale: Locale) {
         val request = ++generation
         loadJob?.cancel()
         val fuel = mutable.value.fuel
-        mutable.update { it.copy(loading = true, unavailable = false, localDetail = null,
-            officialGroups = emptyList(), communityItem = null, profile = null, priceUnavailable = false, pricesStale = false,
-            linkedChargers = emptyList()) }
+        mutable.update { it.copy(loading = true, unavailable = false, priceUnavailable = false,
+            communityItem = it.communityItem?.takeIf { item -> item.expiresAt > now() }) }
         if (identity == null) {
             mutable.update { it.copy(loading = false, unavailable = true, canonical = null) }
             return
@@ -134,7 +135,7 @@ class StationPageViewModel @Inject constructor(
                 ?.let { com.anpfuel.app.ui.map.MapRouteTarget.pointQuery(it) }
             val local = legacy?.stations?.firstOrNull { it.station.cnpj.digits == cnpj }
             if (request != generation) return@launch
-            if (local != null) {
+            if (local == null) mutable.update { it.copy(localDetail = null) } else {
                 val resolved = StationDetailRule.resolve(listOf(local), legacy.surveyWeek, LocalDate.now(), false)
                 val reference = resolved as? StationDetailState.AnpReference
                 val detail = reference?.let {
@@ -169,12 +170,20 @@ class StationPageViewModel @Inject constructor(
                     is StationPageIdentity.Legacy -> found.cnpjNormalized == identity.cnpj
                 }
             }
-            mutable.update { it.copy(canonical = station, identityStale = outcome is ServerStationDetailOutcome.StaleCache,
+            val refused = outcome is ServerStationDetailOutcome.Unavailable
+            mutable.update { it.copy(canonical = station ?: it.canonical.takeIf { refused },
+                identityStale = outcome is ServerStationDetailOutcome.StaleCache || refused && it.canonical != null,
                 name = station?.displayName ?: it.name,
                 address = station?.addressLine?.takeIf { address -> address.isNotBlank() } ?: it.address,
                 location = it.location.ifEmpty { station?.state.orEmpty() },
                 unavailable = station == null && it.name.isEmpty(), priceUnavailable = station == null) }
-            if (station != null) {
+            if (station == null) {
+                mutable.update {
+                    if (refused) it.copy(pricesStale = it.officialGroups.isNotEmpty() || it.communityItem != null)
+                    else it.copy(profile = null, officialGroups = emptyList(), communityItem = null, pricesStale = false,
+                        linkedChargers = if (canonicalRoute == null) emptyList() else it.linkedChargers)
+                }
+            } else {
                 if (canonicalRoute == null) loadLinkedChargers(station.stationId, request)
                 val groups = withContext(ioDispatcher) {
                     try { prices(station.stationId, fuel) }
@@ -182,7 +191,7 @@ class StationPageViewModel @Inject constructor(
                     catch (error: Exception) { CommunityPriceGroupsOutcome.Unavailable(error) }
                 }
                 val profile = withContext(ioDispatcher) {
-                    try { (profiles(station.stationId) as? StationProfileOutcome.Found)?.profile }
+                    try { profiles(station.stationId) }
                     catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { null }
                 }
@@ -192,9 +201,14 @@ class StationPageViewModel @Inject constructor(
                     is CommunityPriceGroupsOutcome.StaleCache -> groups.groups
                     else -> null
                 }
-                mutable.update { it.copy(profile = profile?.takeIf { p -> p.stationId == station.stationId },
-                    officialGroups = found?.groups.orEmpty().filter { g -> g.stationId == station.stationId && g.fuelProductWire == com.anpfuel.data.mapper.WireFuelMapper.toWire(fuel) },
-                    pricesStale = groups is CommunityPriceGroupsOutcome.StaleCache,
+                val pricesRefused = groups is CommunityPriceGroupsOutcome.Unavailable
+                mutable.update { it.copy(
+                    profile = if (profile == null) it.profile
+                        else (profile as? StationProfileOutcome.Found)?.profile?.takeIf { p -> p.stationId == station.stationId },
+                    officialGroups = if (pricesRefused) it.officialGroups
+                        else found?.groups.orEmpty().filter { g -> g.stationId == station.stationId && g.fuelProductWire == com.anpfuel.data.mapper.WireFuelMapper.toWire(fuel) },
+                    pricesStale = groups is CommunityPriceGroupsOutcome.StaleCache ||
+                        pricesRefused && (it.officialGroups.isNotEmpty() || it.communityItem != null),
                     priceUnavailable = groups is CommunityPriceGroupsOutcome.Unavailable || groups is CommunityPriceGroupsOutcome.Disabled) }
                 // Public city feed carries the actual community price (amount +
                 // supporters/confirmations) for this station+fuel when available.
@@ -202,14 +216,13 @@ class StationPageViewModel @Inject constructor(
                 // so this lookup is the only honest community source here.
                 val community = withContext(ioDispatcher) {
                     try {
-                        val city = cityFeed.city() ?: return@withContext null
-                        val page = cityFeed(FeedQuery(city, fuel, FeedSort.RECENT))
-                        page.items.firstOrNull { it.stationId == station.stationId && it.fuel == fuel }
+                        val page = cityFeed.city()?.let { cityFeed(FeedQuery(it, fuel, FeedSort.RECENT)) }
+                        page?.items?.firstOrNull { it.stationId == station.stationId && it.fuel == fuel }
                     } catch (cancelled: CancellationException) { throw cancelled }
-                    catch (_: Exception) { null }
+                    catch (_: Exception) { mutable.value.communityItem }
                 }
                 if (request != generation) return@launch
-                if (community != null) mutable.update { it.copy(communityItem = community) }
+                mutable.update { it.copy(communityItem = community) }
             }
             if (request == generation) mutable.update { it.copy(loading = false) }
         }
