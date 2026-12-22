@@ -203,7 +203,7 @@ final class FirstLaunchUITests: XCTestCase {
     @MainActor
     func testCompanyCostPagesForVisualReview() throws {
         continueAfterFailure = true
-        let app = try launchCompany()
+        let app = try enterCompany()
         page("fuelings", tab: "profile", [hub, "android.enterprise_fuelings_open_list"], in: app, parts: 2)
         page("fueling-vehicle", tab: "profile", [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new"], in: app)
         page("fueling-new", tab: "profile", [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new", vehicle],
@@ -220,7 +220,7 @@ final class FirstLaunchUITests: XCTestCase {
     @MainActor
     func testCompanyRecordPagesForVisualReview() throws {
         continueAfterFailure = true
-        let app = try launchCompany()
+        let app = try enterCompany()
         page("queue", tab: "profile", [hub, "android.enterprise_sync_open"], in: app, parts: 3)
         let decided = NSPredicate(format: "label CONTAINS %@", text("android.enterprise_sync_review_refused"))
         let refused = app.buttons.matching(decided).firstMatch
@@ -285,6 +285,14 @@ final class FirstLaunchUITests: XCTestCase {
     @MainActor
     private func launchCompany() throws -> XCUIApplication {
         try launchWithRecords(prefix: "empresa", extra: ["-AbastevoInterfaceTestCompany"])
+    }
+
+    /// The choice of company lasts for one launch, so every walk that starts inside it chooses first.
+    @MainActor
+    private func enterCompany() throws -> XCUIApplication {
+        let app = try launchCompany()
+        page("entered", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app)
+        return app
     }
 
     @MainActor
