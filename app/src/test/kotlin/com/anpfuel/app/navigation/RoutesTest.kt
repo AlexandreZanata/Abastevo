@@ -90,6 +90,19 @@ class RoutesTest {
     }
 
     @Test
+    fun tollExpenseRouteCarriesABoundedAmount() {
+        val id = "22222222-2222-4222-8222-222222222222"
+        assertEquals("vehicle-entries/$id?action=toll&centavos=1840", Routes.vehicleTollExpense(id, 1840))
+        assertEquals(1840L, Routes.tollExpenseCentavos("toll", "1840"))
+        listOf("refuel" to "1840", "toll" to "", "toll" to "0", "toll" to "-5", "toll" to "99999999999").forEach { (action, value) ->
+            org.junit.jupiter.api.Assertions.assertNull(Routes.tollExpenseCentavos(action, value))
+        }
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+            Routes.vehicleTollExpense(id, 0)
+        }
+    }
+
+    @Test
     fun stationPageBindsIdentityAndFuelWithoutAccountSecrets() {
         assertEquals("station/04218406000104?fuelProduct=ETHANOL", Routes.stationPage("04218406000104", FuelProduct.ETHANOL))
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {

@@ -568,6 +568,7 @@ fun AnpNavGraph(
             arguments = listOf(
                 navArgument("vehicleId") { type = NavType.StringType },
                 navArgument("action") { type = NavType.StringType; defaultValue = "" },
+                navArgument("centavos") { type = NavType.StringType; defaultValue = "" },
             ),
         ) { backStackEntry ->
             val vehicleId = backStackEntry.arguments?.getString("vehicleId").orEmpty()
@@ -581,6 +582,9 @@ fun AnpNavGraph(
                     "charge" -> com.anpfuel.domain.premium.LedgerDataset.CHARGE
                     else -> null
                 },
+                initialTollCentavos = Routes.tollExpenseCentavos(
+                    action, backStackEntry.arguments?.getString("centavos").orEmpty(),
+                ),
             )
         }
         composable(
