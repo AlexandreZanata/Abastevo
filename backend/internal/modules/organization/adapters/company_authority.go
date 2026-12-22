@@ -94,7 +94,7 @@ func (l *laterApproval) settle(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 }
 
 func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.CompanyActor, member, target string, policy access.Policy, requestedRole ...permissions.Role) error {
-	if policy != orgsupport.Policy(false) && policy != orgsupport.Policy(true) && policy != budget.Policy(false) && policy != budget.Policy(true) && policy != app.LifecyclePolicy(false) && policy != app.LifecyclePolicy(true) && !connector.CompanyPolicy(policy) && policy != fueling.ReviewPolicy(false) && policy != fueling.ReviewPolicy(true) && policy != fueling.VoidPolicy(false) && policy != fueling.VoidPolicy(true) &&
+	if policy != orgsupport.Policy(false) && policy != orgsupport.Policy(true) && policy != budget.Policy(false) && policy != budget.Policy(true) && policy != app.LifecyclePolicy(false) && policy != app.LifecyclePolicy(true) && !connector.CompanyPolicy(policy) && policy != fueling.ReviewPolicy(false) && policy != fueling.ReviewPolicy(true) && policy != fueling.HistoryPolicy(false) && policy != fueling.HistoryPolicy(true) && policy != fueling.VoidPolicy(false) && policy != fueling.VoidPolicy(true) &&
 		(policy != fueling.Policy(fueling.ReadAction) || !guard.OwnTarget) &&
 		policy != expense.ReviewPolicy(expense.ReviewRead) && policy != expense.ReviewPolicy(expense.ReviewDecide) &&
 		policy != expense.ReviewPolicy(expense.OwnRead) && policy != expense.ReviewPolicy(expense.OwnResubmit) &&

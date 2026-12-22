@@ -575,6 +575,11 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/fuel-card/preview",
    "routes": [
+    "POST /v1/orgs/{org_id}/fueling-imports/confirm",
+    "POST /v1/orgs/{org_id}/fueling-imports/list",
+    "POST /v1/orgs/{org_id}/fueling-imports/preview",
+    "POST /v1/orgs/{org_id}/fueling-imports/{import_id}/read",
+    "POST /v1/orgs/{org_id}/fueling-imports/{import_id}/reverse",
     "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/fuel-card/confirm",
     "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/fuel-card/preview"
    ],

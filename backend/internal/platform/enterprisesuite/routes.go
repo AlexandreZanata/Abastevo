@@ -194,6 +194,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, maintpg.RunAuditDefinitions()...)
 	definitions = append(definitions, trippg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, fuelpg.ReviewAuditDefinitions()...)
+	definitions = append(definitions, fuelpg.HistoryAuditDefinitions()...)
 	definitions = append(definitions, expensepg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, expensepg.SplitAuditDefinitions()...)
 	definitions = append(definitions, expensepg.CategoryAuditDefinitions()...)
@@ -242,7 +243,7 @@ func Register(router chi.Router, o Options) error {
 	}
 	admission, err := orgquota.New(o.Pool, o.CursorSecret, []orgquota.Definition{
 		{Class: "integ.connection", Permissions: []string{"integ.connection.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Company connector configuration inherits the identity v1 write allowance. Reviewed connector payload and execution budgets are independent."},
-		{Class: "import.batch", Permissions: []string{"import.batch.run"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Fuel card preview and confirmation inherit the identity v1 write allowance. Each connection has a separate approved statement size."},
+		{Class: "import.batch", Permissions: []string{"import.batch.run"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Previews, confirmations and undoings of fuel card statements and of fueling history inherit the identity v1 write allowance. Each connection has a separate approved statement size, and a history sheet has at most 500 lines."},
 		{Class: "data.key", Permissions: []string{"data.key.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Scoped key lifecycle inherits the identity v1 write allowance on each current organization/account/web axis; dataset request limits are independent."},
 		{Class: "org.setup", Permissions: []string{"org.settings.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic setup/settings only: share identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
 		{Class: "org.legal", Permissions: []string{"org.legal_entity.manage"}, Organization: allowance, Account: allowance, Device: allowance, Rationale: "Synthetic declarations only: inherit identity v1 write 200/hour on every axis; production measurement and cleanup activation remain mandatory."},
@@ -657,14 +658,19 @@ func Register(router chi.Router, o Options) error {
 		return err
 	}
 	fuelingStructure := &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: o.Pool}
-	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Budgets: budgetExceptions, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{},
-		Authority: orgpg.FuelingReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: fuelingStructure}}
+	fuelingAuthority := orgpg.FuelingReviewAuthority{Memberships: memberStore, Roles: roles, Capabilities: flags, Structure: fuelingStructure}
+	fuelingReviews := fuelpg.ReviewStore{Pool: o.Pool, Budgets: budgetExceptions, Trips: costLinks, Audit: auditStore, Periods: reviewpg.PeriodGate{}, Levels: reviewpg.Levels{}, Authority: fuelingAuthority}
 	fuelingAuthorization := access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Structure: fuelingStructure, Now: time.Now}
 	if err := fuelweb.RegisterReview(router, fuelingReviews, cookies, gateway, fuelingAuthorization); err != nil {
 		return err
 	}
 	// EMP-FUEL-004 the supplier where a fueling happened.
 	if err := fuelweb.RegisterPlace(router, fuelingReviews, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}); err != nil {
+		return err
+	}
+	// EMP-IMPORT-004 fuelings the company declares from before Abastevo.
+	histories := fuelpg.HistoryStore{Pool: o.Pool, Authority: fuelingAuthority, Audit: auditStore}
+	if err := fuelweb.RegisterHistory(router, histories, cookies, gateway, access.Authorization{Source: roles, Capabilities: authorization.Capabilities, Now: time.Now}); err != nil {
 		return err
 	}
 	// EMP-GPS-012 (EDR-281/282): recorded tracks only under gps.track.read

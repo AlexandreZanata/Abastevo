@@ -10819,6 +10819,77 @@ operator path; it does not enable anything by itself.
   supplier and shows no CPF or CNPJ. A command writes one audit event without
   amount, number or text. Nobody is notified: a supplier is not a member. The
   closing of the company counts each payable with something to pay as open.
+- **B-BR-EMP-830 — History is what the company declares (BR-FUEL-022).** A company
+  brings fuelings from before it used Abastevo in a sheet. An imported line is a
+  statement of the company about the past. It has no device, no driver signature
+  and no receipt, and no screen, read or file shows it as if it had. It names its
+  batch, its line in the sheet, who imported it and when, and it says that nobody
+  reviewed it. It is never a fueling record, a meter reading, an expense or a
+  document.
+- **B-BR-EMP-831 — Who imports, and what is sent.** Who holds `import.batch.run` for
+  the whole company, with fresh proof, sends at most 500 lines per batch. The sheet
+  is read on the member's computer (B-BR-EMP-695): the server receives the values of
+  the chosen columns and the SHA-256 of what was read, never the file, its name or
+  another column. The columns are vehicle, day, time, fuel, litres, total paid, full
+  tank, reading, supplier name and note. There is no column for a driver, a CPF or a
+  card, and a line whose supplier name or note holds a number in the shape of a CPF
+  is refused. In a PILOT company the vehicle is found by the fleet number only.
+- **B-BR-EMP-832 — The vehicle and its life.** The vehicle is found by plate or fleet
+  number among those of the company. A day before its acquisition or after its
+  disposal, when they are recorded, is refused, and an archived vehicle still
+  receives the days before its disposal. When two vehicles used the same plate or
+  number, the one whose life contains the day is chosen, and if that is not a single
+  one the line is refused. A draft and an implement receive no history.
+- **B-BR-EMP-833 — What a line must be (BR-MONEY-004, BR-AMD-004).** A line is refused
+  with its reason when the day or time is in the future or the day is before the
+  year 2000; the month is closed; the fuel is unknown, is not sold in litres or is
+  accepted by no registered tank; the litres are zero or more than the registered
+  tanks hold with the company's tolerance (BR-FUEL-015); the total is zero or above
+  the limit of a signed fueling. Litres and money are exact decimals. The total paid
+  is what the sheet says and is never calculated from a price.
+- **B-BR-EMP-834 — A line never repeats a fueling (BR-FUEL-020).** A line is refused
+  when it is similar to an earlier accepted line of the sheet, to an imported line in
+  effect, to a fueling of a driver that was not refused, cancelled or voided, or to a
+  supply from the internal stock. Similar is what the review already calls similar:
+  same vehicle and fuel, within the company's window with the same litres or the same
+  total, or on the same day with both. When one of the two has no time, the whole day
+  is the window. The time in the sheet tells two real fuelings of a day apart.
+- **B-BR-EMP-835 — A reading that contradicts others is not used (BR-METER-004).** The
+  reading is kilometres or hours according to the vehicle, converted exactly. It is
+  compared with the valid readings of the meter in service at that moment, with the
+  opening reading of the first meter when the day is before it, and with imported
+  readings in effect. Inside the sheet, a reading is trusted only when it belongs to
+  every longest sequence of the vehicle that never goes back. A reading that fails is
+  kept as declared, marked in doubt and never used; the fueling enters with its
+  litres and cost, and the preview says so. An imported reading never becomes a
+  reading of the meter and never moves its current value.
+- **B-BR-EMP-836 — One batch, one answer, one person.** The preview stores nothing and
+  names every problem by line. The confirmation says who answers for the batch and
+  carries the proof of that preview. The server judges every line again under the
+  lock of the organization: any different outcome is `CONFLICT` and asks for a new
+  preview. The accepted lines enter together or not at all. The same operation again
+  returns the same batch, and other content under it is `OPERATION_ID_REUSED`. The
+  refused lines are not stored; the member receives them in a file with line and
+  reason. A batch without an accepted line is refused.
+- **B-BR-EMP-837 — A batch is undone whole, once.** Who may import undoes a batch with a
+  reason and fresh proof. Its lines leave every read and may be imported again; the
+  batch, the lines and the reason stay in the history. Nothing that came from
+  elsewhere changes. A batch with a line in a closed month is refused with
+  `PERIOD_LOCKED`, and one already undone with `CONFLICT`.
+- **B-BR-EMP-838 — History starts nothing.** An imported line waits for no approval and
+  receives none. It raises no finding or late warning, creates no expense,
+  reimbursement or budget use, enters no accounting export and notifies nobody. It is
+  not use of the vehicle: it prevents no archiving or change of the vehicle. The
+  import and the undoing write one audit event each, without values.
+- **B-BR-EMP-839 — Where history appears.** Two reads include it, always marked as
+  imported. Consumption measures an interval whose fuelings are all imported by the
+  rules of any other (BR-FUEL-025..036) and counts it apart from the recorded ones. An
+  interval that mixes imported and recorded fuelings has no figure, because the two
+  kinds of evidence are not the same. Without a time, lines of one day follow their
+  readings; when a reading is missing the order is unknown and that day gives no
+  figure. The fuel cost by month shows approved records and imported history as two
+  amounts and never adds them. Indicators, findings, budgets, reports and exports do
+  not include history.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -11023,3 +11094,18 @@ operator path; it does not enable anything by itself.
   workshop. She cancels the payable with a reason, and the repair appears again
   among the expenses without one. For a payable already paid the same button is
   refused until she reverses the payment.
+- **BUC-EMP-414 — A year of fuel from the old sheet.** Ana's company starts using
+  Abastevo in December. She pastes 480 fuelings of the year. Line 37 has a plate the
+  company does not own, line 90 repeats line 88, and line 212 has 91.000 km between
+  two readings near 19.000 km. The preview names the three. She confirms that she
+  answers for the batch: 478 lines enter, line 212 without its reading, and a file
+  brings back lines 37 and 90. The connection drops before the answer and she
+  confirms again: the batch is still one.
+- **BUC-EMP-415 — Consumption from the first day.** Ana opens the consumption of truck
+  12. Eleven intervals of the year are there, marked as imported, and the one between
+  the last line of the sheet and João's first fueling has no figure and says why. The
+  cost by month shows R$ 8.412,30 imported in November and nothing recorded.
+- **BUC-EMP-416 — The wrong sheet.** Ana imported the sheet of another branch with the
+  wrong litres. She undoes the batch and writes "Planilha errada". Its lines leave the
+  consumption and the months, João's fuelings stay as they were, and she imports the
+  right sheet. Both batches stay in the list, one of them undone.

@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000356.
+-- Schema version: 000357.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -288,12 +288,16 @@ GRANT SELECT, INSERT ON TABLE public.org_fueling_amendment_ends TO :"runtime_rol
 GRANT SELECT, INSERT ON TABLE public.org_fueling_amendments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_change_holds TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_duplicate_decisions TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_import_lines TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_import_reversals TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_imports TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_place_links TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_review_entries TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_warnings TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fuelings TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_held_costs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_held_fuelings TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_imported_fuelings TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_incident_report_transitions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_incident_reports TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_insurance_policies TO :"runtime_role";
@@ -531,4 +535,6 @@ GRANT EXECUTE ON FUNCTION public.org_budget_exception_people(uuid,text,uuid) TO 
 GRANT EXECUTE ON FUNCTION public.org_fueling_amendment_people(uuid,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_fueling_amendment_warnings(uuid,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_fueling_amount_locked(uuid,uuid) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_import_actor(uuid,uuid,uuid,uuid,text) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_fueling_import_service(uuid,uuid,text,timestamp with time zone,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone) TO :"runtime_role";

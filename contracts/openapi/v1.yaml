@@ -20282,6 +20282,328 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fueling-imports/preview:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingHistoryPreview
+      summary: Preview past fuelings from a sheet
+      description: >-
+        EMP-IMPORT-004. Judges up to 500 lines that the company declares about fuelings from before it used
+        Abastevo, over the whole company, and stores nothing. Every problem is named by the line of the sheet. A line
+        with READING_IN_DOUBT enters without using its reading; every other code refuses the line. The body holds up
+        to 512 KiB. The file and its name are never sent, only the SHA-256 of what was read.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: import.batch.run
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingHistorySheet'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000004101
+              source: FILE
+              content_sha256: a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+              lines:
+              - line: 2
+                vehicle: AB-7
+                day: '2026-09-14'
+                time: '07:15'
+                product: DIESEL_S10
+                quantity_milli: '90000'
+                paid_centavos: '58410'
+                fill: FULL
+                reading: '18600.5'
+      responses:
+        '200':
+          description: What a confirmation would store and the proof to send with it.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingHistoryPreview'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fueling-imports/confirm:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingHistoryConfirm
+      summary: Import the previewed fuelings
+      description: >-
+        Stores the accepted lines together as declared history, under the operation_id as batch. The lines are judged
+        again: any outcome different from the preview, or an expired preview, is CONFLICT and stores nothing. The same
+        operation returns the stored batch. History is not a fueling record: it creates no expense, reading, review,
+        finding or notice. The body holds up to 512 KiB.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: import.batch.run
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingHistoryConfirm'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000004102
+              source: FILE
+              content_sha256: a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+              lines:
+              - line: 2
+                vehicle: AB-7
+                day: '2026-09-14'
+                time: '07:15'
+                product: DIESEL_S10
+                quantity_milli: '90000'
+                paid_centavos: '58410'
+                fill: FULL
+                reading: '18600.5'
+              preview_token: synthetic-preview-token
+      responses:
+        '200':
+          description: The stored batch.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingHistoryStored'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fueling-imports/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingHistoryList
+      summary: List the imported batches
+      description: >-
+        Newest first, undone ones included.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: import.batch.run
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingHistoryPageRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: One page of batches.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingHistoryList'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fueling-imports/{import_id}/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingHistoryRead
+      summary: Read one imported batch
+      description: >-
+        The batch and one page of its lines, in the order of the sheet.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: import.batch.run
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: import_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingHistoryPageRequest'
+            example:
+              limit: 25
+      responses:
+        '200':
+          description: The batch and its lines.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingHistoryView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fueling-imports/{import_id}/reverse:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseFuelingHistoryReverse
+      summary: Undo one imported batch
+      description: >-
+        Takes the whole batch out of every read, once, with a reason. The batch and its lines stay stored and the same
+        lines can be imported again. Nothing that came from elsewhere changes. A batch with a line in a closed month is
+        PERIOD_LOCKED and one already undone is CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: import.batch.run
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: import_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFuelingHistoryReverse'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000004103
+              reason: Planilha de outra empresa
+      responses:
+        '200':
+          description: The batch, now undone.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFuelingHistoryStored'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/subscriptions/plan/read:
     post:
       tags:
@@ -33928,7 +34250,9 @@ paths:
         asset_id it returns that vehicle and its 100 newest spans. The period selects spans
         by the reporting day of the closing fueling. A span without enough evidence has a
         reason and zero figures, and is never part of a total. Every call reads the current
-        reviews, corrections and readings.
+        reviews, corrections and readings. Imported history follows the same rules, is marked
+        as imported and has totals of its own. A span with imported and recorded fuelings has
+        no figure.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -62582,6 +62906,176 @@ components:
           type: string
           pattern: '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$'
           description: A supplier in use of this organization, or empty to remove the link.
+    EnterpriseFuelingHistoryLine:
+      type: object
+      additionalProperties: false
+      required: [line, vehicle, day, product, quantity_milli, paid_centavos, fill]
+      properties:
+        line: {type: integer, minimum: 1, maximum: 1000000}
+        vehicle: {type: string, minLength: 1, maxLength: 64, description: 'Plate or fleet number. In a PILOT company, the fleet number.'}
+        day: {type: string, format: date, description: In the time zone of the company.}
+        time: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+        product: {type: string, minLength: 1, maxLength: 64, description: 'A fuel code sold in litres. Any other text is a problem of the line.'}
+        quantity_milli: {type: string, pattern: '^(0|[1-9][0-9]{0,18})$', description: Whole millilitres.}
+        paid_centavos: {type: string, pattern: '^(0|[1-9][0-9]{0,18})$', description: The total of the sheet. It is never calculated from a price.}
+        fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+        reading: {type: string, maxLength: 32, description: 'Kilometres or hours of the vehicle, with a decimal point.'}
+        supplier_name: {type: string, maxLength: 120}
+        note: {type: string, maxLength: 280}
+    EnterpriseFuelingHistorySheet:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, source, content_sha256, lines]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        source: {type: string, enum: [FILE, PASTED]}
+        content_sha256: {type: string, pattern: '^[a-f0-9]{64}$', description: SHA-256 of the file or of the pasted text.}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          description: In the order of the sheet, each line number once.
+          items: {$ref: '#/components/schemas/EnterpriseFuelingHistoryLine'}
+    EnterpriseFuelingHistoryConfirm:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, source, content_sha256, lines, preview_token]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        source: {type: string, enum: [FILE, PASTED]}
+        content_sha256: {type: string, pattern: '^[a-f0-9]{64}$', description: SHA-256 of the file or of the pasted text.}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 500
+          description: In the order of the sheet, each line number once.
+          items: {$ref: '#/components/schemas/EnterpriseFuelingHistoryLine'}
+        preview_token: {type: string, minLength: 1, maxLength: 1024, description: The proof of the preview of these same lines.}
+    EnterpriseFuelingHistoryPageRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        cursor:
+          type: string
+          maxLength: 2048
+    EnterpriseFuelingHistoryReverse:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, reason]
+      properties:
+        schema_version: {type: integer, enum: [1]}
+        operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        reason: {type: string, minLength: 1, maxLength: 280}
+    EnterpriseFuelingHistoryCode:
+      type: string
+      enum: [VEHICLE_UNKNOWN, VEHICLE_AMBIGUOUS, VEHICLE_DRAFT, VEHICLE_IMPLEMENT, VEHICLE_NOT_IN_COMPANY, IN_THE_FUTURE, TOO_OLD, PERIOD_LOCKED, PRODUCT_UNKNOWN, PRODUCT_NOT_ACCEPTED, QUANTITY_INVALID, OVER_CAPACITY, PAID_INVALID, READING_INVALID, PERSONAL_NUMBER, REPEATED_LINE, ALREADY_IMPORTED, ALREADY_RECORDED, ALREADY_DISPENSED, READING_IN_DOUBT]
+    EnterpriseFuelingHistoryPreview:
+      type: object
+      additionalProperties: false
+      required: [preview, preview_token, data_mode]
+      properties:
+        preview:
+          type: object
+          additionalProperties: false
+          required: [accepted, refused, doubts, quantity_milli, paid_centavos, problems]
+          properties:
+            accepted: {type: integer, minimum: 0, maximum: 500}
+            refused: {type: integer, minimum: 0, maximum: 500}
+            doubts: {type: integer, minimum: 0, maximum: 500, description: Accepted lines whose reading is not used.}
+            quantity_milli: {type: string, pattern: '^[0-9]+$'}
+            paid_centavos: {type: string, pattern: '^[0-9]+$'}
+            problems:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [line, code]
+                properties:
+                  line: {type: integer, minimum: 1}
+                  code: {$ref: '#/components/schemas/EnterpriseFuelingHistoryCode'}
+                  other_line: {type: integer, minimum: 1, description: The earlier line that a repeated one is similar to.}
+        preview_token: {type: string, minLength: 1}
+        data_mode: {type: string, enum: [SYNTHETIC]}
+    EnterpriseFuelingHistoryBatch:
+      type: object
+      additionalProperties: false
+      required: [import_id, source, content_sha256, imported_at, imported_by, lines, vehicles, doubts, first_day, last_day, quantity_milli, paid_centavos]
+      properties:
+        import_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        source: {type: string, enum: [FILE, PASTED]}
+        content_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        imported_at: {type: string, format: date-time}
+        imported_by: {type: string, description: Who answers for the batch. Empty when the person has no profile.}
+        lines: {type: integer, minimum: 1, maximum: 500}
+        vehicles: {type: integer, minimum: 1}
+        doubts: {type: integer, minimum: 0}
+        first_day: {type: string, format: date}
+        last_day: {type: string, format: date}
+        quantity_milli: {type: string, pattern: '^[0-9]+$'}
+        paid_centavos: {type: string, pattern: '^[0-9]+$'}
+        undone:
+          type: object
+          additionalProperties: false
+          required: [reason, undone_at, undone_by]
+          properties:
+            reason: {type: string}
+            undone_at: {type: string, format: date-time}
+            undone_by: {type: string}
+    EnterpriseFuelingHistoryStored:
+      type: object
+      additionalProperties: false
+      required: [import, replayed, data_mode]
+      properties:
+        import: {$ref: '#/components/schemas/EnterpriseFuelingHistoryBatch'}
+        replayed: {type: boolean}
+        data_mode: {type: string, enum: [SYNTHETIC]}
+    EnterpriseFuelingHistoryList:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/EnterpriseFuelingHistoryBatch'}
+        next_cursor: {type: string}
+        data_mode: {type: string, enum: [SYNTHETIC]}
+    EnterpriseFuelingHistoryView:
+      type: object
+      additionalProperties: false
+      required: [import, lines, next_cursor, data_mode]
+      properties:
+        import: {$ref: '#/components/schemas/EnterpriseFuelingHistoryBatch'}
+        lines:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [line, asset_id, vehicle, identifier, day, product, quantity_milli, paid_centavos, fill, reading_in_doubt]
+            properties:
+              line: {type: integer, minimum: 1}
+              asset_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+              vehicle: {type: string}
+              identifier: {type: string}
+              day: {type: string, format: date}
+              time: {type: string}
+              product: {type: string}
+              quantity_milli: {type: integer, format: int64, minimum: 1}
+              paid_centavos: {type: integer, format: int64, minimum: 1}
+              fill: {type: string, enum: [FULL, PARTIAL, UNKNOWN]}
+              meter_kind: {type: string, enum: [ODOMETER, HOUR_METER]}
+              reading: {type: integer, format: int64, minimum: 0, description: Metres or seconds.}
+              reading_in_doubt: {type: boolean}
+              supplier_name: {type: string}
+              note: {type: string}
+        next_cursor: {type: string}
+        data_mode: {type: string, enum: [SYNTHETIC]}
     EnterpriseFuelingPlaceLinked:
       type: object
       additionalProperties: false
@@ -66019,7 +66513,7 @@ components:
     EnterpriseConsumptionReason:
       description: The first missing evidence.
       type: string
-      enum: [PENDING_REVIEW, DECLARED_GAP, READING_MISSING, READING_SUSPECT, READING_ORDER, METER_CHANGED, MIXED_PRODUCTS, PRODUCT_NOT_ACCEPTED, SHARED_USAGE, CNG_METHOD_UNSUPPORTED, METHOD_UNSUPPORTED, NO_FULL_TANK]
+      enum: [PENDING_REVIEW, DECLARED_GAP, READING_MISSING, READING_SUSPECT, READING_ORDER, METER_CHANGED, MIXED_PRODUCTS, PRODUCT_NOT_ACCEPTED, SHARED_USAGE, CNG_METHOD_UNSUPPORTED, METHOD_UNSUPPORTED, NO_FULL_TANK, IMPORTED_MIX, IMPORTED_ORDER]
     EnterpriseConsumptionBasis:
       description: Usage is in metres for DISTANCE and in seconds for HOURS.
       type: string
@@ -66036,6 +66530,7 @@ components:
         cost_centavos: {type: integer, format: int64, minimum: 0}
         spans: {type: integer, minimum: 0}
         insufficient: {type: integer, minimum: 0}
+        imported: {type: boolean, description: True for history the company declared in a sheet.}
     EnterpriseConsumptionVehicle:
       type: object
       additionalProperties: false
@@ -66056,18 +66551,24 @@ components:
           required: [fuelings]
           properties:
             since: {type: string, format: date-time}
+            since_day: {type: string, format: date, description: Present when the hour is unknown.}
             fuelings: {type: integer, minimum: 0}
             reason: {$ref: '#/components/schemas/EnterpriseConsumptionReason'}
     EnterpriseConsumptionSpan:
       type: object
       additionalProperties: false
-      required: [basis, product, opened_at, closed_at, closed_by_fueling_id, opening_reading, closing_reading, usage, quantity_milli, cost_centavos, fuelings]
+      required: [basis, product, opened_at, closed_at, opening_reading, closing_reading, usage, quantity_milli, cost_centavos, fuelings]
       properties:
         basis: {$ref: '#/components/schemas/EnterpriseConsumptionBasis'}
         product: {type: string}
         opened_at: {type: string, format: date-time}
         closed_at: {type: string, format: date-time}
         closed_by_fueling_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        closed_by_import_id: {$ref: '#/components/schemas/EnterpriseUUID'}
+        closed_by_line: {type: integer, minimum: 1}
+        opened_day: {type: string, format: date, description: Present when the hour of the opening is unknown.}
+        closed_day: {type: string, format: date, description: Present when the hour of the closing is unknown.}
+        imported: {type: boolean, description: True when any fueling of the span is imported.}
         opening_reading: {type: integer, format: int64, minimum: 0}
         closing_reading: {type: integer, format: int64, minimum: 0}
         usage: {type: integer, format: int64, minimum: 0}
@@ -66075,6 +66576,16 @@ components:
         cost_centavos: {type: integer, format: int64, minimum: 0}
         fuelings: {type: integer, minimum: 1}
         reason: {$ref: '#/components/schemas/EnterpriseConsumptionReason'}
+    EnterpriseConsumptionMonth:
+      type: object
+      additionalProperties: false
+      required: [month, approved_centavos, approved_fuelings, imported_centavos, imported_fuelings]
+      properties:
+        month: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'}
+        approved_centavos: {type: integer, format: int64, minimum: 0}
+        approved_fuelings: {type: integer, minimum: 0}
+        imported_centavos: {type: integer, format: int64, minimum: 0}
+        imported_fuelings: {type: integer, minimum: 0}
     EnterpriseConsumptionResponse:
       type: object
       additionalProperties: false
@@ -66083,7 +66594,7 @@ components:
         consumption:
           type: object
           additionalProperties: false
-          required: [method_version, vehicles, spans, next_cursor]
+          required: [method_version, vehicles, spans, months, older_months, next_cursor]
           properties:
             method_version: {type: string, enum: [fuel-consumption-v1]}
             vehicles:
@@ -66094,6 +66605,14 @@ components:
               type: array
               maxItems: 100
               items: {$ref: '#/components/schemas/EnterpriseConsumptionSpan'}
+            months:
+              description: >-
+                Fuel cost of the 36 newest months of the period, newest first, on the first page
+                only. Approved records and imported history are two amounts, never one sum.
+              type: array
+              maxItems: 36
+              items: {$ref: '#/components/schemas/EnterpriseConsumptionMonth'}
+            older_months: {type: boolean}
             next_cursor:
               anyOf:
               - $ref: '#/components/schemas/EnterpriseUUID'

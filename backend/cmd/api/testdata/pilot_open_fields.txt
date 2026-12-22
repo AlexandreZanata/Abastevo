@@ -59,6 +59,7 @@ computed_at
 conditions
 confirm
 confirmation
+content_sha256
 context
 contract_reference
 cost_centre_id
@@ -71,6 +72,7 @@ current_hour_s
 current_odometer_m
 dataset
 date
+day
 decision
 declared_role
 delta_milli
@@ -236,6 +238,7 @@ quantity
 quantity_milli
 quote_valid_until
 radius_m
+reading
 reading_revision
 reason
 reason_kind
@@ -283,6 +286,7 @@ subject_key
 subject_kind
 subscription_id
 supplier_id
+supplier_name
 survivor_id
 survivor_revision
 synthetic_signal_kind
@@ -298,6 +302,7 @@ terminate_employee
 terms
 text
 third_from_centavos
+time
 time_interval_days
 time_interval_months
 time_lead_days
@@ -316,6 +321,7 @@ valid_until
 validity_seconds
 value
 values
+vehicle
 vertices
 warning_notes
 waypoints
