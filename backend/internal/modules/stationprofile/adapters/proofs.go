@@ -106,6 +106,15 @@ func (s ProofStore) MarkProofDeleted(ctx context.Context, id string) error {
 	return err
 }
 
+func (s ProofStore) LiveProofs(ctx context.Context, accountID string) (int, error) {
+	uid, err := mustUUID(accountID)
+	if err != nil {
+		return 0, application.ErrClaimNotFound
+	}
+	n, err := s.Q.CountLiveAccountProofs(ctx, uid)
+	return int(n), err
+}
+
 func (s ProofStore) GetProof(ctx context.Context, id string) (application.ProofRow, error) {
 	uid, err := mustUUID(id)
 	if err != nil {

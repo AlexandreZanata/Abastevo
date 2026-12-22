@@ -5,18 +5,33 @@
 -- name: InsertSession :exec
 INSERT INTO admin_sessions
     (id, token_lookup, token_salt, token_hash, csrf_salt, csrf_hash,
-     key_fingerprint, created_at, last_seen_at, expires_at)
+     key_fingerprint, created_at, last_seen_at, expires_at, member_id)
 VALUES (@id, @token_lookup, @token_salt, @token_hash, @csrf_salt, @csrf_hash,
-    @key_fingerprint, @created_at, @last_seen_at, @expires_at);
+    @key_fingerprint, @created_at, @last_seen_at, @expires_at, sqlc.narg('member_id')::uuid);
 
+-- The person and their permissions are read with the session on every request
+-- (B-BR-BO-02). A session whose person may not work returns no row.
 -- name: TouchSession :one
-UPDATE admin_sessions
-SET last_seen_at = @now
-WHERE token_lookup = @token_lookup
-  AND revoked_at IS NULL
-  AND expires_at > @now
-  AND last_seen_at > @idle_cutoff
-RETURNING *;
+WITH touched AS (
+    UPDATE admin_sessions
+    SET last_seen_at = @now
+    WHERE token_lookup = @token_lookup
+      AND revoked_at IS NULL
+      AND expires_at > @now
+      AND last_seen_at > @idle_cutoff
+    RETURNING *
+)
+SELECT t.id, t.token_salt, t.token_hash, t.csrf_salt, t.csrf_hash, t.key_fingerprint,
+    t.created_at, t.last_seen_at, t.expires_at, t.member_id,
+    COALESCE(m.name, '')::text AS member_name,
+    ARRAY(SELECT DISTINCT p FROM backoffice_member_roles mr
+          JOIN backoffice_roles r ON r.id = mr.role_id AND r.archived_at IS NULL,
+          unnest(r.permissions) AS p
+          WHERE mr.member_id = t.member_id)::text[] AS permissions
+FROM touched t
+LEFT JOIN backoffice_members m ON m.id = t.member_id
+WHERE t.member_id IS NULL
+   OR (m.state = 'ACTIVE' AND (m.access_until IS NULL OR m.access_until > @now));
 
 -- name: RevokeSession :execrows
 UPDATE admin_sessions SET revoked_at = @now
@@ -112,14 +127,16 @@ WHERE p.account_id = sqlc.arg('account_id')::uuid
   AND p.verified_at > statement_timestamp() - interval '15 minutes';
 
 -- name: ListAuditEvents :many
-SELECT id, at, session_id, action, target_type, target_id, reason, before, after,
-    request_id, client_ip_hash
-FROM admin_audit_events
-WHERE (sqlc.narg('action')::text IS NULL OR action = sqlc.narg('action')::text)
-  AND (sqlc.narg('target_id')::text IS NULL OR target_id = sqlc.narg('target_id')::text)
+SELECT e.id, e.at, e.session_id, e.action, e.target_type, e.target_id, e.reason, e.before, e.after,
+    e.request_id, e.client_ip_hash, COALESCE(m.name, '')::text AS member_name
+FROM admin_audit_events e
+LEFT JOIN admin_sessions s ON s.id = e.session_id
+LEFT JOIN backoffice_members m ON m.id = s.member_id
+WHERE (sqlc.narg('action')::text IS NULL OR e.action = sqlc.narg('action')::text)
+  AND (sqlc.narg('target_id')::text IS NULL OR e.target_id = sqlc.narg('target_id')::text)
   AND (sqlc.narg('before_at')::timestamptz IS NULL OR
-       (at, id) < (sqlc.narg('before_at')::timestamptz, sqlc.narg('before_id')::bigint))
-ORDER BY at DESC, id DESC
+       (e.at, e.id) < (sqlc.narg('before_at')::timestamptz, sqlc.narg('before_id')::bigint))
+ORDER BY e.at DESC, e.id DESC
 LIMIT @row_limit;
 
 -- name: LockFreshOperatorSession :one

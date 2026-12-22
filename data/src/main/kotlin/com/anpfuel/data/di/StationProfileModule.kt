@@ -3,6 +3,7 @@ package com.anpfuel.data.di
 import com.anpfuel.application.usecase.profile.GetStationProfileUseCase
 import com.anpfuel.data.remote.ApiEnvironment
 import com.anpfuel.data.remote.OkHttpClientFactory
+import com.anpfuel.data.remote.PhotoProofTransport
 import com.anpfuel.data.remote.profile.StationProfileHttpClient
 import com.anpfuel.domain.repository.StationProfileGateway
 import dagger.Module
@@ -22,9 +23,13 @@ object StationProfileModule {
 
     @Provides
     @Singleton
-    fun claimGateway(@Named("apiOrigin") environment: ApiEnvironment): com.anpfuel.application.usecase.profile.ProfileClaimGateway =
+    fun claimGateway(
+        @Named("apiOrigin") environment: ApiEnvironment,
+        proof: PhotoProofTransport,
+    ): com.anpfuel.application.usecase.profile.ProfileClaimGateway =
         com.anpfuel.data.remote.profile.ProfileClaimHttpClient(
             OkHttpClientFactory.create(maxRetries = 0).newBuilder().retryOnConnectionFailure(false).build(), environment.origin,
+            proof::postProofHeaders,
         )
 
     @Provides

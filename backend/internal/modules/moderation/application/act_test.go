@@ -205,6 +205,7 @@ func TestActEnqueuesOnlyConsumedJobs(t *testing.T) {
 				store := newFakeActStore(c)
 				ports := actPorts(store)
 				ports.RemoveDriverPhoto = func(context.Context, pgx.Tx, string) error { return nil }
+				ports.SettleComment = func(context.Context, pgx.Tx, string, bool) error { return nil }
 				ports.ApplyQualityReport = func(context.Context, pgx.Tx, string, string, string, string, time.Time) error { return nil }
 				ports.InvalidateForumTarget = func(context.Context, pgx.Tx, string, string, string, string, time.Time) error { return nil }
 				res, err := Act(context.Background(), ports, Caller{OperatorID: "op-7"}, ActDTO{CaseID: c.ID, Action: action, Reason: "reviewed"})

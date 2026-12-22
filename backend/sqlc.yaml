@@ -439,6 +439,7 @@ sql:
       - db/migrations/000037_profile_claims.sql
       - db/migrations/000038_claim_proofs.sql
       - db/migrations/000039_claim_decisions_grants.sql
+      - db/migrations/000336_station_request_review.sql
     gen:
       go:
         package: stationprofile
@@ -621,12 +622,25 @@ sql:
       - db/migrations/000075_subscription_ownership.sql
       - db/migrations/000140_admin_sessions_audit.sql
       - db/migrations/000302_account_recovery_profile.sql
+      - db/migrations/000335_backoffice_team.sql
     gen:
       go:
         package: admin
         out: db/queries/admin
         sql_package: pgx/v5
         emit_json_tags: true
+
+  # Read-only projections of the backoffice over the tables of every module.
+  - engine: postgresql
+    queries: db/queries/backoffice
+    schema: db/migrations
+    gen:
+      go:
+        package: backoffice
+        out: db/queries/backoffice
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
 
   - engine: postgresql
     queries: db/queries/entitlement

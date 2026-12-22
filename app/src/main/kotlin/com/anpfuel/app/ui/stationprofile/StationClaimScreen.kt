@@ -109,6 +109,7 @@ internal fun StationClaimContent(
         }
         state.selected?.let { claim ->
             Text(stringResource(claimStateLabel(claim.state)), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            if (claim.reviewMessage.isNotBlank()) Text(claim.reviewMessage)
             if (claim.canSupplyProof) {
                 Text(stringResource(R.string.station_claim_export_help))
                 SelectionContainer { Text(claim.declaration, style = MaterialTheme.typography.bodySmall) }

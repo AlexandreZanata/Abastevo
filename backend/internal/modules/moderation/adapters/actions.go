@@ -20,6 +20,39 @@ import (
 // downstream consumers; an empty kind means the decision has no job, and
 // the callback still applies its other effects.
 func (s *Store) RecordAction(ctx context.Context, a domain.Action, toStatus, kind string, payload []byte, dedupe string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (string, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	id, err := recordAction(ctx, tx, a, toStatus, kind, payload, dedupe, enqueue)
+	if err != nil {
+		return "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+// InTx records actions inside a transaction that the caller owns, such as an
+// audited backoffice mutation (B-BR-BO-21).
+type InTx struct {
+	Store *Store
+	Tx    pgx.Tx
+}
+
+// Get reads the case in the same transaction.
+func (t InTx) Get(ctx context.Context, id string) (domain.Case, error) {
+	return getCase(ctx, dbmoderation.New(t.Tx), id)
+}
+
+// RecordAction is Store.RecordAction without its own commit.
+func (t InTx) RecordAction(ctx context.Context, a domain.Action, toStatus, kind string, payload []byte, dedupe string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (string, error) {
+	return recordAction(ctx, t.Tx, a, toStatus, kind, payload, dedupe, enqueue)
+}
+
+func recordAction(ctx context.Context, tx pgx.Tx, a domain.Action, toStatus, kind string, payload []byte, dedupe string, enqueue func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error) (string, error) {
 	uid, err := mustUUID(a.ID)
 	if err != nil {
 		return "", err
@@ -28,11 +61,6 @@ func (s *Store) RecordAction(ctx context.Context, a domain.Action, toStatus, kin
 	if err != nil {
 		return "", err
 	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
 	tq := dbmoderation.New(tx)
 	// Acquire downstream observation locks before case locks, matching reports.
 	// All effects roll back if the guarded case transition later refuses.
@@ -58,9 +86,6 @@ func (s *Store) RecordAction(ctx context.Context, a domain.Action, toStatus, kin
 		return "", err
 	}
 	_ = moved
-	if err := tx.Commit(ctx); err != nil {
-		return "", err
-	}
 	return a.ID, nil
 }
 

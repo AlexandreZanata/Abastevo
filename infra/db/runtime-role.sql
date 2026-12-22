@@ -10,7 +10,7 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000340. Relations: 484 granted, 6 without access.
+-- Schema version: 000340. Relations: 487 granted, 6 without access.
 -- Sequences: 7. Explicit functions: 3.
 
 BEGIN;
@@ -93,6 +93,9 @@ GRANT SELECT, INSERT, DELETE ON TABLE public.alert_operations TO :"runtime_role"
 GRANT SELECT, INSERT, UPDATE ON TABLE public.alert_push_tokens TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.alert_rules TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.anp_week_notices TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.backoffice_member_roles TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.backoffice_members TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.backoffice_roles TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.charging_batches TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.charging_catalog_activations TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.charging_catalog_control_events TO :"runtime_role";
@@ -528,7 +531,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.quality_watermarks TO :"runtime_rol
 GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_assertions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_run_assertions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_source_runs TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.representation_grants TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.representation_grants TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.revendas_brands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_checkouts TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_contracts TO :"runtime_role";

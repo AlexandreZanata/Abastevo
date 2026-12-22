@@ -3,6 +3,7 @@ package domain
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // P30-T04 private proof-byte validation (stdlib-only domain). PDF only
@@ -36,11 +37,11 @@ func TestProofFormatRules(t *testing.T) {
 }
 
 func TestProofKindExpiry(t *testing.T) {
-	if ExpiryForKind("authorization") <= 0 {
-		t.Fatal("authorization needs retention")
-	}
-	if ExpiryForKind("scan") != ScanRetention {
-		t.Fatal("scans obey the 24h all-copy cap")
+	// B-BR-BO-38: the sender chooses the kind, never how long it is kept.
+	for _, kind := range []string{"scan", "authorization", "mandate"} {
+		if ExpiryForKind(kind) != 24*time.Hour {
+			t.Fatalf("%s is kept for %s", kind, ExpiryForKind(kind))
+		}
 	}
 	if ExpiryForKind("mystery") != 0 {
 		t.Fatal("unknown kinds must fail closed")

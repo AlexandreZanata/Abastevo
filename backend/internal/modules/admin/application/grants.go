@@ -85,7 +85,7 @@ func (s *Service) CreateGrant(ctx context.Context, session Session, in CreateGra
 		return CreateGrantResult{}, domain.ErrInvalid
 	}
 	m := Mutation{
-		SessionID: session.ID, Action: "admin.grant.create", TargetType: "entitlement_grant",
+		SessionID: session.ID, Need: domain.AccountsBenefits, Action: "admin.grant.create", TargetType: "entitlement_grant",
 		TargetID: in.AccountID, Reason: in.Reason, Key: in.Key,
 		RequestHash: in.RequestHash, RequestID: in.RequestID, ClientIPHash: in.ClientIPHash, Now: now,
 	}
@@ -180,7 +180,7 @@ func (s *Service) RevokeGrant(ctx context.Context, session Session, in RevokeGra
 	}
 	now := s.now()
 	m := Mutation{
-		SessionID: session.ID, Action: "admin.grant.revoke", TargetType: "entitlement_grant",
+		SessionID: session.ID, Need: domain.AccountsBenefits, Action: "admin.grant.revoke", TargetType: "entitlement_grant",
 		TargetID: in.GrantID, Reason: in.Reason, Key: in.Key,
 		RequestHash: in.RequestHash, RequestID: in.RequestID, ClientIPHash: in.ClientIPHash, Now: now,
 	}

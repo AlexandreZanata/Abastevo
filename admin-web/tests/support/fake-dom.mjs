@@ -190,13 +190,16 @@ export function compileApp(root) {
   let mounts = 0;
   return {
     outDir,
-    async mount({ fetchHandler, path: initialPath = '/admin/login/' }) {
+    // Loads that a test does not look at: they answer empty and are not
+    // recorded. A test that cares passes its own list.
+    async mount({ fetchHandler, path: initialPath = '/admin/login/', background = ['/v1/admin/overview', '/v1/admin/station-claims', '/v1/admin/station-representations'] }) {
       const document = createDocument(fs.readFileSync(path.join(root, 'static', 'app', 'index.html'), 'utf8'));
       const window = createWindow(initialPath);
       const calls = [];
       globalThis.document = document;
       globalThis.window = window;
       globalThis.fetch = async (input, init = {}) => {
+        if (background.includes(input.split('?')[0])) return jsonResponse(200, { items: [], next_cursor: '' });
         calls.push({ input, method: init.method ?? 'GET', body: init.body === undefined ? undefined : JSON.parse(init.body) });
         return fetchHandler(input, init, calls);
       };

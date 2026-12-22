@@ -8,22 +8,20 @@ import (
 )
 
 // Frozen proof-byte policy (P30-T01 contract freeze): PDF only,
-// 5 MB cap, 24 h all-copy cap on embedded scans, multi-year audit
-// retention on granted-case authorizations ([CALIBRATE: legal review]).
+// 5 MB cap and 24 h for every document, whatever kind the sender declares
+// (B-BR-BO-38). MaxLiveProofs bounds what one account keeps in storage.
 const (
-	MaxProofBytes      = 5 << 20
-	ScanRetention      = 24 * time.Hour
-	AuthorizationYears = 2
+	MaxProofBytes  = 5 << 20
+	ProofRetention = 24 * time.Hour
+	MaxLiveProofs  = 6
 )
 
 // ExpiryForKind returns the retention for a proof kind, or 0 for
 // unknown kinds (fail closed: intake refuses what it cannot retain).
 func ExpiryForKind(kind string) time.Duration {
 	switch kind {
-	case "scan":
-		return ScanRetention
-	case "authorization", "mandate":
-		return AuthorizationYears * 365 * 24 * time.Hour
+	case "scan", "authorization", "mandate":
+		return ProofRetention
 	default:
 		return 0
 	}

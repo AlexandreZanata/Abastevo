@@ -99,6 +99,15 @@ func TestSuspensionOrdinaryPopulatedUpgradeRollbackAndRecovery(t *testing.T) {
 	if e := f.Admin.QueryRow(t.Context(), `SELECT NOT rolsuper AND NOT rolbypassrls AND NOT rolcanlogin AND(SELECT count(*)=2 AND bool_and(relrowsecurity AND relforcerowsecurity AND relowner=(SELECT oid FROM pg_roles WHERE rolname=$1)) FROM pg_class WHERE oid IN('org_suspension_periods'::regclass,'org_suspension_notices'::regclass)) FROM pg_roles WHERE rolname=$1`, migrator).Scan(&clean); e != nil || !clean {
 		t.Fatal("ordinary forced-RLS ownership", e)
 	}
+	// This binary reads the panel's members with every operator session.
+	const members = "000335_backoffice_team.sql"
+	if raw, e = fs.ReadFile(migrations.Files, members); e != nil {
+		t.Fatal(e)
+	}
+	current[members] = &fstest.MapFile{Data: raw}
+	if _, e := migratetest.Apply(t.Context(), f.AdminDSN, current); e != nil {
+		t.Fatal("current operator tables", e)
+	}
 	fx := suspensionOnFixture(t, base)
 	if _, e := fx.change(t, app.SuspendOrganization, 2, ""); e != nil {
 		t.Fatal("upgraded ordinary operator write", e)

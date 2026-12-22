@@ -10,6 +10,7 @@ code and its tests are the final word on what ships today.
 - [Product overview](overview.md): what the product is and its invariants.
 - [Open source and business boundaries](open-source-business.md).
 - [Admin suite, tiers, contributors and staff roles](admin-tiers.md).
+- [Backoffice: team, roles, moderation and station requests](backoffice.md).
 - [Notifications: in-app inbox, account events and local alerts](notifications.md) and the future push [notification content](notification-content.md).
 - [Device location: city follow and station pre-selection](device-location.md).
 - [Share links and App Links](share-links.md): canonical shared URLs, verified app opening and the station fallback page.

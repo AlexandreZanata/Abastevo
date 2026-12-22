@@ -29,7 +29,7 @@ func newAdminHandler(cfg config.Config, pool *pgxpool.Pool, trusted []netip.Pref
 	resolver := identityhttp.Resolver{TrustedProxies: trusted}
 	adminStore := adapters.NewStore(pool)
 	service := &adminapp.Service{
-		Store: adminStore, Grants: entitlementadapters.NewStore(pool),
+		Store: adminStore, Team: adminStore, Grants: entitlementadapters.NewStore(pool),
 		Keys: keys, Clock: time.Now, NewID: newUUID,
 	}
 	handler := &adminhttp.Handler{

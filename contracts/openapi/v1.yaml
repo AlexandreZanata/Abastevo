@@ -7974,9 +7974,10 @@ paths:
       tags: [directory]
       security: []
       description: >
-        Currently unavailable in the production composition: all requests
-        return 503/profile.integration-pending with no-store until contributor
-        proof/binding and private storage integration are accepted. The
+        Closed unless ANPFUEL_STATION_CLAIMS_ENABLED is on: all requests
+        return 503/profile.integration-pending with no-store. When open, the
+        request is signed by the device and the session belongs to the same
+        account; the signature also covers the documents (B-BR-BO-37). The
         following contract describes the retained module behavior.
         Session-authenticated claim intake (P30-T03, B-BR-P03/P04):
         active free accounts open a private request bound to the
@@ -8057,9 +8058,10 @@ paths:
       tags: [directory]
       security: []
       description: >
-        Currently unavailable in the production composition: all requests
-        return 503/profile.integration-pending with no-store until contributor
-        proof/binding and private storage integration are accepted. The
+        Closed unless ANPFUEL_STATION_CLAIMS_ENABLED is on: all requests
+        return 503/profile.integration-pending with no-store. When open, the
+        request is signed by the device and the session belongs to the same
+        account; the signature also covers the documents (B-BR-BO-37). The
         following contract describes the retained module behavior.
         Session-authenticated owner-only read (P30-T03): id, state
         and version only. The session travels in the JSON body, never
@@ -8114,9 +8116,10 @@ paths:
       tags: [directory]
       security: []
       description: >
-        Currently unavailable in the production composition: all requests
-        return 503/profile.integration-pending with no-store until contributor
-        proof/binding and private storage integration are accepted. The
+        Closed unless ANPFUEL_STATION_CLAIMS_ENABLED is on: all requests
+        return 503/profile.integration-pending with no-store. When open, the
+        request is signed by the device and the session belongs to the same
+        account; the signature also covers the documents (B-BR-BO-37). The
         following contract describes the retained module behavior.
         Session-authenticated owner-only read (P30-T03). Missing and
         foreign records share one 404. Always `no-store`.
@@ -8172,9 +8175,10 @@ paths:
       tags: [directory]
       security: []
       description: >
-        Currently unavailable in the production composition: all requests
-        return 503/profile.integration-pending with no-store until contributor
-        proof/binding and private storage integration are accepted. The
+        Closed unless ANPFUEL_STATION_CLAIMS_ENABLED is on: all requests
+        return 503/profile.integration-pending with no-store. When open, the
+        request is signed by the device and the session belongs to the same
+        account; the signature also covers the documents (B-BR-BO-37). The
         following contract describes the retained module behavior.
         Versions the challenge and supersedes prior active versions
         in one step: exactly one active declaration ever binds proof.
@@ -8233,9 +8237,10 @@ paths:
       tags: [directory]
       security: []
       description: >
-        Currently unavailable in the production composition: all requests
-        return 503/profile.integration-pending with no-store until contributor
-        proof/binding and private storage integration are accepted. The
+        Closed unless ANPFUEL_STATION_CLAIMS_ENABLED is on: all requests
+        return 503/profile.integration-pending with no-store. When open, the
+        request is signed by the device and the session belongs to the same
+        account; the signature also covers the documents (B-BR-BO-37). The
         following contract describes the retained module behavior.
         Private proof intake (P30-T04, B-BR-P05/P08): base64 PDF bytes
         against the claim's single active declaration, validated
@@ -8310,9 +8315,10 @@ paths:
       tags: [directory]
       security: []
       description: >
-        Currently unavailable in the production composition: all requests
-        return 503/profile.integration-pending with no-store until contributor
-        proof/binding and private storage integration are accepted. The
+        Closed unless ANPFUEL_STATION_CLAIMS_ENABLED is on: all requests
+        return 503/profile.integration-pending with no-store. When open, the
+        request is signed by the device and the session belongs to the same
+        account; the signature also covers the documents (B-BR-BO-37). The
         following contract describes the retained module behavior.
         Session-authenticated owner-only cancel (P30-T03): open
         records close; terminal records, foreign owners and unknown
@@ -13279,6 +13285,876 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/overview:
+    get:
+      tags:
+      - admin
+      summary: Work waiting for the current person
+      description: >
+        Counts only the areas that the session may handle (BUC-BO-07).
+      operationId: adminOverview
+      responses:
+        '200':
+          description: Pending work by area.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/team:
+    get:
+      tags:
+      - admin
+      summary: Roles and people of the backoffice (owner)
+      operationId: adminTeam
+      responses:
+        '200':
+          description: Permission catalog, roles and people. Keys and invitations never appear.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTeam'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/team/accept:
+    post:
+      tags:
+      - admin
+      summary: Exchange an invitation for a personal key
+      description: >
+        No session is needed: the single-use invitation is the proof. Requires an exact
+        Origin match and shares the login limits. The key is shown once.
+      operationId: adminTeamAccept
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminTeamAcceptRequest'
+      responses:
+        '201':
+          description: Personal key, shown once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTeamKey'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/team/roles:
+    post:
+      tags:
+      - admin
+      summary: Create a role (owner)
+      operationId: adminTeamCreateRole
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminTeamRoleRequest'
+      responses:
+        '201':
+          description: Created role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTeamChange'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/team/roles/{id}/edit:
+    post:
+      tags:
+      - admin
+      summary: Edit a role (owner)
+      description: >
+        Takes effect on the next request of everyone who has the role.
+      operationId: adminTeamEditRole
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminTeamRoleRequest'
+      responses:
+        '200':
+          description: New revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTeamChange'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/team/roles/{id}/archive:
+    post:
+      tags:
+      - admin
+      summary: Archive a role (owner)
+      operationId: adminTeamArchiveRole
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/team/members:
+    post:
+      tags:
+      - admin
+      summary: Invite a person (owner)
+      description: >
+        The invitation is shown once and expires after 72 hours. A retry of the same
+        command answers without it.
+      operationId: adminTeamInvite
+      parameters:
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminTeamMemberRequest'
+      responses:
+        '201':
+          description: Invitation, shown once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTeamInvitation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/team/members/{id}/edit:
+    post:
+      tags:
+      - admin
+      summary: Edit a person (owner)
+      operationId: adminTeamEditMember
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminTeamMemberRequest'
+      responses:
+        '200':
+          description: New revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTeamChange'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/team/members/{id}/invite:
+    post:
+      tags:
+      - admin
+      summary: Replace the key of a person with a new invitation (owner)
+      description: >
+        Cancels the earlier invitation or key and ends their sessions.
+      operationId: adminTeamReinvite
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+      responses:
+        '201':
+          description: Invitation, shown once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTeamInvitation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/team/members/{id}/suspend:
+    post:
+      tags:
+      - admin
+      summary: Suspend a person and end their sessions (owner)
+      operationId: adminTeamSuspend
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/team/members/{id}/reactivate:
+    post:
+      tags:
+      - admin
+      summary: Return a suspended person (owner)
+      operationId: adminTeamReactivate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/team/members/{id}/remove:
+    post:
+      tags:
+      - admin
+      summary: Remove a person for good (owner)
+      operationId: adminTeamRemove
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/moderation/cases:
+    get:
+      tags:
+      - admin
+      summary: Open moderation cases
+      description: >
+        Highest priority and oldest first (B-BR-BO-20). Never tells who reported.
+      operationId: adminModerationCases
+      parameters:
+      - name: target_type
+        in: query
+        schema: {type: string, enum: [OBSERVATION, CONTRIBUTION, DISPUTE, CONTRIBUTOR, EVIDENCE, COMMENT, STATION_CLAIM, QUALITY_REPORT, FORUM_POST, FORUM_COMMENT, COMMUNITY_ACCOUNT, DRIVER_PHOTO]}
+      - name: cursor
+        in: query
+        schema: {type: string, maxLength: 4096}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '200':
+          description: Bounded queue page with the open count of every type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModerationQueue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/moderation/cases/{id}:
+    get:
+      tags:
+      - admin
+      summary: One case with the reported content
+      description: >
+        `content` is null when nothing is left to show. `allowed` lists the decisions that
+        this person can take now.
+      operationId: adminModerationCase
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Case, content and decisions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModerationCase'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/moderation/cases/{id}/decide:
+    post:
+      tags:
+      - admin
+      summary: Decide a case
+      description: >
+        The case, the change to the content, its jobs and the audit commit together.
+        A closed case answers `409 moderation.closed`.
+      operationId: adminModerationDecide
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminModerationDecision'
+      responses:
+        '200':
+          description: New case state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModerationDecided'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/moderation/cases/{id}/block:
+    post:
+      tags:
+      - admin
+      summary: Block the reported contributor
+      operationId: adminModerationBlock
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminModerationBlock'
+      responses:
+        '200':
+          description: New case state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModerationDecided'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/station-claims:
+    get:
+      tags:
+      - admin
+      summary: Requests to represent a station
+      description: >
+        `ready` (default) has a document to read, `open` is every open request and `closed`
+        the decided ones, newest first (B-BR-BO-30).
+      operationId: adminStationClaims
+      parameters:
+      - name: view
+        in: query
+        schema: {type: string, enum: [ready, open, closed]}
+      - name: cursor
+        in: query
+        schema: {type: string, maxLength: 4096}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '200':
+          description: Bounded queue page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStationClaimList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/station-claims/{id}:
+    get:
+      tags:
+      - admin
+      summary: One request with its documents and history
+      operationId: adminStationClaim
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Request detail. Storage addresses never appear.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStationClaim'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/station-claims/{id}/documents/{proof_id}:
+    post:
+      tags:
+      - admin
+      summary: Open one private document
+      description: >
+        Audited before the first byte (B-BR-BO-31). The bytes are compared with the stored
+        SHA-256; a difference answers `503 station-claim.document-unavailable`.
+      operationId: adminStationClaimDocument
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: proof_id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+      responses:
+        '200':
+          description: The PDF, sandboxed and never stored by caches.
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/station-claims/{id}/decide:
+    post:
+      tags:
+      - admin
+      summary: Approve, deny or ask for more information
+      description: >
+        Approval needs the three checks, a document that is still available, an active
+        account and the same registered company (B-BR-BO-33). The person who asked reads the
+        reason.
+      operationId: adminStationClaimDecide
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminStationClaimDecision'
+      responses:
+        '200':
+          description: New state and, on approval, the representation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStationClaimDecided'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/station-representations:
+    get:
+      tags:
+      - admin
+      summary: People who represent stations
+      operationId: adminStationRepresentations
+      parameters:
+      - name: status
+        in: query
+        schema: {type: string, enum: [active, suspended, revoked, expired]}
+      - name: cursor
+        in: query
+        schema: {type: string, maxLength: 4096}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '200':
+          description: Bounded page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStationRepresentationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/station-representations/{id}/state:
+    post:
+      tags:
+      - admin
+      summary: Suspend, return or end a representation
+      description: >
+        Ended is final (B-BR-BO-36).
+      operationId: adminStationRepresentationState
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminStationRepresentationChange'
+      responses:
+        '200':
+          description: New status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStationRepresentationChanged'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
   /v1/driver/commands:
@@ -48411,7 +49287,7 @@ components:
     AdminSessionResponse:
       type: object
       additionalProperties: false
-      required: [key_fingerprint, expires_at]
+      required: [key_fingerprint, expires_at, owner, member_name, permissions]
       properties:
         key_fingerprint:
           type: string
@@ -48419,6 +49295,9 @@ components:
         expires_at:
           type: string
           format: date-time
+        owner: {type: boolean}
+        member_name: {type: string, description: Empty for the owner.}
+        permissions: {type: array, items: {$ref: '#/components/schemas/AdminPermission'}}
     AdminMutationRequest:
       type: object
       additionalProperties: false
@@ -48930,12 +49809,13 @@ components:
         id: {type: integer, minimum: 1}
         at: {type: string, format: date-time}
         session_id: {type: string, format: uuid}
+        member_name: {type: string, description: Person who acted; absent for the owner.}
         action: {type: string}
         target_type: {type: string}
         target_id: {type: string}
         reason: {type: string}
-        before: {}
-        after: {}
+        before: {type: [object, 'null'], additionalProperties: true}
+        after: {type: [object, 'null'], additionalProperties: true}
         request_id: {type: string}
         client_ip_hash: {type: string}
     AdminAuditList:
@@ -48948,6 +49828,335 @@ components:
           items:
             $ref: '#/components/schemas/AdminAuditEvent'
         next_cursor: {type: string}
+    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, usage.read, audit.read]}
+    AdminOverview:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [area, count]
+            properties:
+              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, pilots]}
+              count: {type: integer, minimum: 0}
+    AdminTeamRole:
+      type: object
+      additionalProperties: false
+      required: [id, name, permissions, revision, people, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        permissions: {type: array, items: {$ref: '#/components/schemas/AdminPermission'}}
+        revision: {type: integer, minimum: 1}
+        people: {type: integer, minimum: 0}
+        updated_at: {type: string, format: date-time}
+    AdminTeamMember:
+      type: object
+      additionalProperties: false
+      required: [id, name, state, role_ids, revision, invite_expires_at, access_until, created_at, activated_at, last_login_at]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        state: {type: string, enum: [INVITED, ACTIVE, SUSPENDED, REMOVED]}
+        role_ids: {type: array, items: {type: string, format: uuid}}
+        account_id: {type: string, format: uuid}
+        revision: {type: integer, minimum: 1}
+        invite_expires_at: {type: [string, 'null'], format: date-time}
+        access_until: {type: [string, 'null'], format: date-time}
+        created_at: {type: string, format: date-time}
+        activated_at: {type: [string, 'null'], format: date-time}
+        last_login_at: {type: [string, 'null'], format: date-time}
+    AdminTeam:
+      type: object
+      additionalProperties: false
+      required: [permissions, roles, members]
+      properties:
+        permissions: {type: array, items: {$ref: '#/components/schemas/AdminPermission'}}
+        roles: {type: array, items: {$ref: '#/components/schemas/AdminTeamRole'}}
+        members: {type: array, items: {$ref: '#/components/schemas/AdminTeamMember'}}
+    AdminTeamAcceptRequest:
+      type: object
+      additionalProperties: false
+      required: [invitation]
+      properties:
+        invitation: {type: string, maxLength: 128}
+    AdminTeamKey:
+      type: object
+      additionalProperties: false
+      required: [name, key]
+      properties:
+        name: {type: string}
+        key: {type: string, pattern: '^abv_staff_[A-Za-z0-9_-]{43}$'}
+    AdminTeamInvitation:
+      type: object
+      additionalProperties: false
+      required: [member_id, expires_at]
+      properties:
+        member_id: {type: string, format: uuid}
+        expires_at: {type: string, format: date-time}
+        invitation: {type: string, pattern: '^abv_invite_[A-Za-z0-9_-]{43}$'}
+    AdminTeamRoleRequest:
+      type: object
+      additionalProperties: false
+      required: [name, permissions, reason]
+      properties:
+        name: {type: string, minLength: 2, maxLength: 60}
+        permissions: {type: array, minItems: 1, maxItems: 32, items: {$ref: '#/components/schemas/AdminPermission'}}
+        revision: {type: integer, minimum: 1, description: The revision that was read; needed to edit.}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminTeamMemberRequest:
+      type: object
+      additionalProperties: false
+      required: [name, role_ids, reason]
+      properties:
+        name: {type: string, minLength: 2, maxLength: 60}
+        role_ids: {type: array, maxItems: 50, items: {type: string, format: uuid}}
+        account_id: {type: string, description: 'App account of the person, so nobody decides their own request.'}
+        access_until: {type: [string, 'null'], format: date-time}
+        revision: {type: integer, minimum: 1, description: The revision that was read; needed to edit.}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminTeamChange:
+      type: object
+      additionalProperties: false
+      required: [id, revision]
+      properties:
+        id: {type: string, format: uuid}
+        revision: {type: integer, minimum: 1}
+    AdminStationLabel:
+      type: object
+      additionalProperties: false
+      required: [id, name, uf]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        uf: {type: string, maxLength: 2}
+    AdminModerationItem:
+      type: object
+      additionalProperties: false
+      required: [id, target_type, target_id, status, priority, reason, detail, opened_at]
+      properties:
+        id: {type: string, format: uuid}
+        target_type: {type: string, enum: [OBSERVATION, CONTRIBUTION, DISPUTE, CONTRIBUTOR, EVIDENCE, COMMENT, STATION_CLAIM, QUALITY_REPORT, FORUM_POST, FORUM_COMMENT, COMMUNITY_ACCOUNT, DRIVER_PHOTO]}
+        target_id: {type: string}
+        status: {type: string, enum: [OPEN, IN_REVIEW, RESOLVED, REJECTED]}
+        priority: {type: string, enum: [P1, P2, P3]}
+        reason: {type: string}
+        detail: {type: string}
+        opened_at: {type: string, format: date-time}
+    AdminModerationQueue:
+      type: object
+      additionalProperties: false
+      required: [items, counts, next_cursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AdminModerationItem'}}
+        counts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [target_type, open]
+            properties:
+              target_type: {type: string}
+              open: {type: integer, minimum: 1}
+        next_cursor: {type: string}
+    AdminModerationContent:
+      type: object
+      additionalProperties: false
+      required: [state, author, title, body, created_at, station, facts]
+      properties:
+        state: {type: string}
+        author: {type: string, description: 'Public alias, or empty when the content is not public.'}
+        title: {type: string}
+        body: {type: string}
+        created_at: {type: [string, 'null'], format: date-time}
+        station:
+          oneOf:
+          - {type: 'null'}
+          - $ref: '#/components/schemas/AdminStationLabel'
+        facts: {type: object, additionalProperties: true}
+    AdminModerationCase:
+      type: object
+      additionalProperties: false
+      required: [case, content, history, allowed]
+      properties:
+        case: {$ref: '#/components/schemas/AdminModerationItem'}
+        content:
+          oneOf:
+          - {type: 'null'}
+          - $ref: '#/components/schemas/AdminModerationContent'
+        history: {type: array, items: {$ref: '#/components/schemas/AdminDecisionRecord'}}
+        allowed: {type: array, items: {type: string, enum: [REVIEW, INVALIDATE, BLOCK, RESOLVE, DISMISS]}}
+    AdminDecisionRecord:
+      type: object
+      additionalProperties: false
+      required: [action, reason, actor, occurred_at]
+      properties:
+        action: {type: string}
+        reason: {type: string}
+        actor: {type: string, description: 'Name of the person, `owner` or the operator command.'}
+        occurred_at: {type: string, format: date-time}
+    AdminModerationDecision:
+      type: object
+      additionalProperties: false
+      required: [action, reason]
+      properties:
+        action: {type: string, enum: [REVIEW, INVALIDATE, RESOLVE, DISMISS]}
+        reason: {type: string, minLength: 10, maxLength: 200}
+    AdminModerationBlock:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 10, maxLength: 200}
+    AdminModerationDecided:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [IN_REVIEW, RESOLVED, REJECTED]}
+    AdminStationClaimItem:
+      type: object
+      additionalProperties: false
+      required: [id, station, cnpj, role, state, documents, documents_until, competing, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        station: {$ref: '#/components/schemas/AdminStationLabel'}
+        cnpj: {type: string}
+        role: {type: string, enum: [administrator, manager]}
+        state: {type: string, enum: [draft, awaiting_proof, checking, needs_information, in_review, approved, denied, cancelled, expired]}
+        documents: {type: integer, minimum: 0}
+        documents_until: {type: [string, 'null'], format: date-time}
+        competing: {type: boolean}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    AdminStationClaimList:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AdminStationClaimItem'}}
+        next_cursor: {type: string}
+    AdminStationClaimFacts:
+      type: object
+      additionalProperties: false
+      required: [id, station, address, role, scopes, state, requested_cnpj, registered_cnpj, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        station: {$ref: '#/components/schemas/AdminStationLabel'}
+        address: {type: object, additionalProperties: true}
+        role: {type: string, enum: [administrator, manager]}
+        scopes: {type: array, items: {type: string}}
+        state: {type: string, enum: [draft, awaiting_proof, checking, needs_information, in_review, approved, denied, cancelled, expired]}
+        requested_cnpj: {type: string}
+        registered_cnpj: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    AdminStationClaimRequester:
+      type: object
+      additionalProperties: false
+      required: [account_id, alias, status, since]
+      properties:
+        account_id: {type: string, format: uuid}
+        alias: {type: string}
+        status: {type: string}
+        since: {type: string, format: date-time}
+    AdminStationClaimDocument:
+      type: object
+      additionalProperties: false
+      required: [id, kind, state, bytes, created_at, expires_at]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [authorization, mandate, scan]}
+        state: {type: string, enum: [AVAILABLE, REJECTED, EXPIRED]}
+        bytes: {type: integer, minimum: 0}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+    AdminStationClaimCompeting:
+      type: object
+      additionalProperties: false
+      required: [id, role, state, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        role: {type: string, enum: [administrator, manager]}
+        state: {type: string, enum: [draft, awaiting_proof, checking, needs_information, in_review, approved, denied, cancelled, expired]}
+        created_at: {type: string, format: date-time}
+    AdminStationRepresentation:
+      type: object
+      additionalProperties: false
+      required: [id, claim_id, station, cnpj, role, status, alias, reason, valid_from, valid_to, changed_at]
+      properties:
+        id: {type: string, format: uuid}
+        claim_id: {type: string, format: uuid}
+        station: {$ref: '#/components/schemas/AdminStationLabel'}
+        cnpj: {type: string}
+        role: {type: string, enum: [administrator, manager]}
+        status: {type: string, enum: [active, suspended, revoked, expired]}
+        alias: {type: string}
+        reason: {type: string}
+        valid_from: {type: string, format: date-time}
+        valid_to: {type: [string, 'null'], format: date-time}
+        changed_at: {type: [string, 'null'], format: date-time}
+    AdminStationClaim:
+      type: object
+      additionalProperties: false
+      required: [claim, requester, documents, history, competing, representations, allowed]
+      properties:
+        claim: {$ref: '#/components/schemas/AdminStationClaimFacts'}
+        requester: {$ref: '#/components/schemas/AdminStationClaimRequester'}
+        documents: {type: array, items: {$ref: '#/components/schemas/AdminStationClaimDocument'}}
+        history: {type: array, items: {$ref: '#/components/schemas/AdminDecisionRecord'}}
+        competing: {type: array, items: {$ref: '#/components/schemas/AdminStationClaimCompeting'}}
+        representations: {type: array, items: {$ref: '#/components/schemas/AdminStationRepresentation'}}
+        allowed: {type: array, items: {type: string, enum: [approved, needs_information, denied]}}
+    AdminStationClaimDecision:
+      type: object
+      additionalProperties: false
+      required: [decision, reason]
+      properties:
+        decision: {type: string, enum: [approved, denied, needs_information]}
+        checks:
+          type: object
+          description: What the reviewer states they verified; approval needs the three.
+          additionalProperties: false
+          properties:
+            identity: {type: boolean}
+            authority: {type: boolean}
+            registry: {type: boolean}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminStationClaimDecided:
+      type: object
+      additionalProperties: false
+      required: [id, state, representation_id]
+      properties:
+        id: {type: string, format: uuid}
+        state: {type: string, enum: [approved, denied, needs_information]}
+        representation_id: {type: string, description: Empty unless approved.}
+    AdminStationRepresentationList:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AdminStationRepresentation'}}
+        next_cursor: {type: string}
+    AdminStationRepresentationChange:
+      type: object
+      additionalProperties: false
+      required: [action, reason]
+      properties:
+        action: {type: string, enum: [suspend, reactivate, end]}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminStationRepresentationChanged:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [active, suspended, revoked]}
     PremiumPurchaseReceipt:
       type: object
       additionalProperties: false
@@ -50909,7 +52118,7 @@ components:
         exportable declaration and expiry only — never another
         owner's data and never a grant.
       type: object
-      required: [id, station_id, role, state, version, declaration_state, declaration_id, declaration, expires_at]
+      required: [id, station_id, role, state, version, declaration_state, declaration_id, declaration, expires_at, review_message]
       properties:
         id:
           type: string
@@ -50926,6 +52135,7 @@ components:
         version:
           type: integer
           minimum: 1
+        review_message: {type: string, description: 'Reason of the latest review decision; empty before one and outside the status read.'}
         declaration_state:
           type: string
           enum: [active, superseded, consumed, expired]

@@ -171,7 +171,8 @@ unsafe combinations; staging and production require an explicit DSN.
 - Admin API (`/v1/admin/*` mounts only with key hash and origin):
   `ANPFUEL_ADMIN_KEY_SHA256`, `ANPFUEL_ADMIN_KEY_SHA256_NEXT` (rotation),
   `ANPFUEL_ADMIN_ORIGIN`, `ANPFUEL_ADMIN_ALLOWED_CIDRS`.
-- Feature switches: `ANPFUEL_FORUM_ENABLED`, `ANPFUEL_DRIVER_ENABLED`,
+- Feature switches: `ANPFUEL_STATION_CLAIMS_ENABLED` (requests to represent a
+  station, needs R2), `ANPFUEL_FORUM_ENABLED`, `ANPFUEL_DRIVER_ENABLED`,
   `ANPFUEL_ANP_DISCOVERY_ENABLED`,
   `ANPFUEL_PRICE_RANKING_{ENABLED,CACHE_ENTRIES,CACHE_TTL_SECONDS}`,
   `ANPFUEL_CHARGING_{READS,IMPORTS}_ENABLED`,

@@ -150,11 +150,15 @@ func (s *Store) OpenReview(ctx context.Context, targetType, targetID string) (bo
 // Get returns one case by ID. Missing rows share one not-found shape so
 // callers cannot probe for other targets.
 func (s *Store) Get(ctx context.Context, id string) (domain.Case, error) {
+	return getCase(ctx, dbmoderation.New(s.pool), id)
+}
+
+func getCase(ctx context.Context, q *dbmoderation.Queries, id string) (domain.Case, error) {
 	uid, err := mustUUID(id)
 	if err != nil {
 		return domain.Case{}, err
 	}
-	row, err := dbmoderation.New(s.pool).GetCase(ctx, uid)
+	row, err := q.GetCase(ctx, uid)
 	if err != nil {
 		return domain.Case{}, err
 	}

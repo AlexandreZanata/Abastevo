@@ -23,6 +23,19 @@ type Session struct {
 	CreatedAt      time.Time
 	LastSeenAt     time.Time
 	ExpiresAt      time.Time
+	// MemberID is empty for the owner. Permissions are the current ones of
+	// the person, read with the session on every request (B-BR-BO-02).
+	MemberID    string
+	MemberName  string
+	Permissions []domain.Permission
+}
+
+// Owner reports a session opened with the owner key.
+func (s Session) Owner() bool { return s.ID != "" && s.MemberID == "" }
+
+// Allows reports whether the session may use one power.
+func (s Session) Allows(need domain.Permission) bool {
+	return s.ID != "" && domain.Allowed(s.Owner(), s.Permissions, need)
 }
 
 type LoginResult struct {
@@ -38,10 +51,17 @@ type LoginInput struct {
 	RequestID     string
 	Now           time.Time
 	Verify        func() (fingerprint string, ok bool)
+	// MemberKey says that the presented value has the shape of a personal
+	// key, so the store looks for the person who holds it.
+	MemberKey bool
 }
 
+// Mutation is one audited command. Need is the power of the route; the store
+// checks it again inside the transaction (B-BR-BO-03) and refuses an employee
+// when it is empty.
 type Mutation struct {
 	SessionID    string
+	Need         domain.Permission
 	Action       string
 	TargetType   string
 	TargetID     string
@@ -88,6 +108,7 @@ type AuditRecord struct {
 	ID           int64           `json:"id"`
 	At           time.Time       `json:"at"`
 	SessionID    string          `json:"session_id,omitempty"`
+	MemberName   string          `json:"member_name,omitempty"`
 	Action       string          `json:"action"`
 	TargetType   string          `json:"target_type"`
 	TargetID     string          `json:"target_id"`
@@ -134,6 +155,7 @@ type Store interface {
 
 type Service struct {
 	Store  Store
+	Team   TeamStore
 	Grants GrantsPort
 	Keys   []domain.ConfiguredKey
 	Clock  func() time.Time
@@ -165,6 +187,7 @@ func (s *Service) Login(ctx context.Context, rawKey, ipHash, requestID string) (
 		IPHash:        ipHash,
 		RequestID:     requestID,
 		Now:           s.now(),
+		MemberKey:     s.Team != nil && domain.ValidSecret(domain.MemberKeyPrefix, rawKey),
 		Verify: func() (string, bool) {
 			key, ok := domain.MatchKey(presented, s.Keys)
 			return key.Fingerprint, ok
@@ -172,8 +195,9 @@ func (s *Service) Login(ctx context.Context, rawKey, ipHash, requestID string) (
 	})
 }
 
-// Authenticate resolves one cookie token and rejects sessions whose key hash
-// was removed by rotation.
+// Authenticate resolves one cookie token and rejects owner sessions whose key
+// hash was removed by rotation. The store already refused a person who may not
+// work; their key changes only together with their sessions (B-BR-BO-08).
 func (s *Service) Authenticate(ctx context.Context, token string) (Session, error) {
 	if !s.Enabled() || !domain.ValidToken(token) {
 		return Session{}, domain.ErrUnauthorized
@@ -182,7 +206,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Session, erro
 	if err != nil {
 		return Session{}, err
 	}
-	if !domain.FingerprintAllowed(session.KeyFingerprint, s.Keys) {
+	if session.Owner() && !domain.FingerprintAllowed(session.KeyFingerprint, s.Keys) {
 		return Session{}, domain.ErrUnauthorized
 	}
 	return session, nil

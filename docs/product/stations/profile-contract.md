@@ -47,11 +47,9 @@ Items marked `[OPEN]` are explicitly unresolved and block their owning task — 
 
 ## Retention, backup and privacy
 
-- Granted cases: signed authorization retained while the grant is
-  active + 2 years audit `[CALIBRATE: legal review]`; denied/
-  withdrawn/appeal-superseded: 90 days; expired unused challenges:
-  24 h; embedded photos/scans: all-copy 24 h cap (packaging as PDF
-  never evades it). Backups inherit retention and purge expired proof
+- Every document, whatever kind its sender declares: 24 h, all copies.
+  One account keeps at most 6 at a time. The decision and the digest
+  stay as audit; expired unused challenges: 24 h. Backups inherit retention and purge expired proof
   before restore; restore replays deletion/revocation ledgers first.
 - Public DTOs/logs/jobs/fixtures carry: badge state, business fields,
   at-time reply attribution. Never: CPF, private documents, keys,
@@ -73,11 +71,12 @@ Items marked `[OPEN]` are explicitly unresolved and block their owning task — 
 
 ## Explicitly open (blocking, not defaulted)
 
-- `[OPEN/P31-T01]` permitted signature verifier (maintained tool vs
-  contracted adapter vs documented manual process) after access/
-  license/security verification; gov.br signing-API eligibility for
-  this private app; VALIDAR automation suitability (public interface
-  is not assumed to be an app API).
+- `[OPEN/P31-T01]` automatic signature verifier (maintained tool or
+  contracted adapter) after access/license/security verification; gov.br
+  signing-API eligibility for this private app; VALIDAR automation
+  suitability (public interface is not assumed to be an app API). Until then
+  a person verifies and decides in the [backoffice](../backoffice.md)
+  (BO-30..BO-38).
 - `[OPEN/P31-T02]` Receita/QSA access path and corporate-act
   retrieval procedure; joint-signature and matrix/filial rules
   source; ANP Consulta Posto Web automation rights.
