@@ -379,11 +379,11 @@ func (r *DataReader) SearchStations(ctx context.Context, state, municipality, q 
 		FROM directory_stations s
 		WHERE ($1 = '' OR s.state = $1)
 		  AND ($2 = '' OR s.municipality_code = $2)
-		  AND ($3 = '' OR s.display_name ILIKE '%' || $3 || '%' OR s.legal_name ILIKE '%' || $3 || '%')
+		  AND ($3 = '' OR s.public_search_name ILIKE '%' || $3 || '%')
 		  AND ($4 = '' OR s.id > NULLIF($4, '')::uuid)
 		ORDER BY s.id ASC
 		LIMIT $5
-	`, state, municipality, q, afterID, limit+1)
+	`, pgx.QueryExecModeCacheDescribe, state, municipality, q, afterID, limit+1)
 	if err != nil {
 		return nil, "", ErrUnavailable
 	}

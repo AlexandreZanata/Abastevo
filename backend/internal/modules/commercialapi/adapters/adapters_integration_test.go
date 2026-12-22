@@ -161,6 +161,19 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 	if _, err := store.AuthenticateKey(ctx, bearer1, netip.MustParseAddr("198.51.100.1"), domain.ScopeHistory); !errors.Is(err, domain.ErrScopeDenied) {
 		t.Fatalf("expected scope denied, got %v", err)
 	}
+	// A suspended owner loses API access with the account, and gets it back.
+	for _, tc := range []struct {
+		status string
+		denied bool
+	}{{"suspended", true}, {"active", false}} {
+		if _, err := pool.Exec(ctx, `UPDATE accounts SET status = $2 WHERE id = $1`, acc1, tc.status); err != nil {
+			t.Fatal(err)
+		}
+		cache.InvalidateWorkspace(ws1.ID)
+		if _, err := store.AuthenticateKey(ctx, bearer1, netip.MustParseAddr("198.51.100.1"), domain.ScopeStations); (err != nil) != tc.denied {
+			t.Fatalf("%s owner: err=%v", tc.status, err)
+		}
+	}
 	// Cross-workspace revocation must fail.
 	if err := store.RevokeKey(ctx, ws2.ID, meta1.ID); !errors.Is(err, domain.ErrKeyDenied) {
 		t.Fatalf("cross-workspace revoke must be denied, got %v", err)
@@ -332,7 +345,7 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 	if code := send("evt_sub", "customer.subscription.created", fmt.Sprintf(`{"object":"subscription","id":"sub_1","customer":"cus_1","status":"active","cancel_at_period_end":false,"items":{"data":[{"price":{"id":"price_starter"}}]},%s}`, scopeMeta)); code != 200 {
 		t.Fatalf("sub webhook status=%d", code)
 	}
-	invObj := fmt.Sprintf(`{"object":"invoice","id":"in_1","customer":"cus_1","billing_reason":"subscription_create","parent":{"subscription_details":{"subscription":"sub_1"}},"lines":{"data":[{"period":{"start":%d,"end":%d},"pricing":{"price_details":{"price":"price_starter"}}}]}}`, now.Add(-time.Hour).Unix(), now.Add(29*24*time.Hour).Unix())
+	invObj := fmt.Sprintf(`{"object":"invoice","id":"in_1","customer":"cus_1","currency":"brl","amount_paid":9990,"amount_remaining":0,"billing_reason":"subscription_create","parent":{"subscription_details":{"subscription":"sub_1",%s}},"lines":{"data":[{"period":{"start":%d,"end":%d},"pricing":{"price_details":{"price":"price_starter"}}}]}}`, scopeMeta, now.Add(-time.Hour).Unix(), now.Add(29*24*time.Hour).Unix())
 	if code := send("evt_inv", "invoice.paid", invObj); code != 200 {
 		t.Fatalf("invoice webhook status=%d", code)
 	}
@@ -356,7 +369,7 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 	if code := send("evt_ip", "invoice_payment.paid", `{"object":"invoice_payment","invoice":"in_1","payment":{"payment_intent":"pi_1"}}`); code != 200 {
 		t.Fatalf("invoice_payment webhook status=%d", code)
 	}
-	if code := send("evt_ref", "charge.refunded", `{"object":"charge","payment_intent":"pi_1","amount_refunded":9990}`); code != 200 {
+	if code := send("evt_ref", "charge.refunded", `{"object":"charge","payment_intent":"pi_1","currency":"brl","amount":9990,"amount_refunded":9990}`); code != 200 {
 		t.Fatalf("refund webhook status=%d", code)
 	}
 	stAfter, err := billing.StatusByWorkspace(ctx, ws1.ID)

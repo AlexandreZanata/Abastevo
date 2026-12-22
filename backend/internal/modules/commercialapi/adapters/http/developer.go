@@ -6,6 +6,7 @@ import (
 	"errors"
 	"mime"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/adapters"
@@ -23,7 +24,15 @@ type DeveloperHandler struct {
 	FreeSignupEnabled bool
 	Validate          func(context.Context, string, string) (string, error)
 	Logout            func(context.Context, string) error
+	// Limiter bounds the portal calls of one account; nil sets no bound.
+	Limiter *adapters.TokenBucket
 }
+
+// A person opening the portal and managing keys stays far below this.
+const (
+	developerPerMin = 60
+	developerBurst  = 30
+)
 
 type devProof struct {
 	Family string `json:"family_id"`
@@ -132,6 +141,13 @@ func (h DeveloperHandler) private(op string) http.HandlerFunc {
 		if err != nil || accountID == "" {
 			devRefuse(w, r, http.StatusUnauthorized, "developer.unauthorized")
 			return
+		}
+		if h.Limiter != nil {
+			if d := h.Limiter.Allow(accountID, developerPerMin, developerBurst); !d.Allowed {
+				w.Header().Set("Retry-After", strconv.Itoa(d.RetrySec))
+				devRefuse(w, r, http.StatusTooManyRequests, "developer.rate_limited")
+				return
+			}
 		}
 		ctx := r.Context()
 		switch op {
