@@ -35,4 +35,17 @@ class RoadTollStringsTest {
             }
         }
     }
+
+    /** The route card has room for one line; the full sentence stays in the sheet it opens. */
+    @Test
+    fun `the no toll button label is short in every language`() {
+        (folders + "").forEach { folder ->
+            val rows = strings(folder)
+            val label = rows["road_route_button_none"].orEmpty()
+            assertTrue(label.isNotBlank(), "$folder label")
+            assertTrue(label.length <= 28, "$folder '$label' does not fit one line")
+            assertTrue(label.length < rows.getValue("road_route_none").length, "$folder '$label'")
+        }
+        assertEquals("Sem pedágio na rota", strings("-pt-rBR")["road_route_button_none"])
+    }
 }

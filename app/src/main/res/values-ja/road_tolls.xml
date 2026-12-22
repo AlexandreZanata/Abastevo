@@ -28,6 +28,7 @@
     <string name="road_route_title">ルート上の料金所</string>
     <string name="road_route_button">料金所（%1$d）：%2$s</string>
     <string name="road_route_none">このルートに既知の料金所はありません。</string>
+    <string name="road_route_button_none">料金所のないルート</string>
     <string name="road_route_no_catalog">料金所リストがまだ端末にありません。インターネットに接続して再試行してください。</string>
     <string name="road_total">通行料金合計：%1$s</string>
     <string name="road_total_unknown">料金未公表（合計に含まず）：%1$d</string>
