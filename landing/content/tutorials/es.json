@@ -36,7 +36,8 @@
     "context": "Lección",
     "stepCount": "{total} pasos",
     "describedCount": "{total} sin captura",
-    "portuguese": "Las capturas originales en portugués se tomaron en noviembre y diciembre de 2026 en un emulador, con datos públicos de la ANP."
+    "portuguese": "Las capturas originales en portugués se tomaron en noviembre y diciembre de 2026 en un emulador, con datos públicos de la ANP.",
+    "fictitious": "La excepción son las pantallas señaladas como ejemplo ilustrativo, que usan estaciones y precios ficticios."
   },
   "hub": {
     "title": "Cómo usar la aplicación Abastevo",
@@ -439,7 +440,7 @@
         "tu07-s2": {
           "title": "Combustible",
           "instruction": "Toca “Combustible” y elige otro para el gráfico.",
-          "expected": "La lista incluye etanol, gasolina regular, gasolina con aditivos, diésel S500 y S10, GNC, GLP (13 kg) y gasolina prémium.",
+          "expected": "La lista incluye etanol, gasolina regular, gasolina con aditivos, diésel S500 y S10, GNC, GLP (13 kg) y gasolina Podium.",
           "recovery": "Toca fuera de la lista para cerrarla sin cambiar el combustible.",
           "visual": "Lista de combustibles con gasolina regular seleccionada y los otros siete productos disponibles."
         },
@@ -490,7 +491,7 @@
           "instruction": "Para cambiar sin volver atrás, toca “Combustible” arriba de la lista y elige otro producto.",
           "expected": "La lista se actualiza para ese combustible.",
           "recovery": "Toca fuera de la lista para cerrarla sin cambios.",
-          "visual": "Selector sobre Estaciones con etanol seleccionado, gasolina regular y con aditivos, diésel S500 y S10, GNC, GLP (13 kg) y gasolina prémium."
+          "visual": "Selector sobre Estaciones con etanol seleccionado, gasolina regular y con aditivos, diésel S500 y S10, GNC, GLP (13 kg) y gasolina Podium."
         },
         "tu08-s4": {
           "title": "Buscar por nombre de estación",
@@ -826,25 +827,25 @@
       },
       "steps": {
         "tu14-s1": {
-          "title": "Empieza el aporte",
-          "instruction": "En la pestaña “Comunidad”, pulsa informar precio. En la pantalla de foto, elige la estación por nombre o por cercanía.",
-          "expected": "La lista muestra las estaciones de la ciudad con su dirección.",
-          "recovery": "Para otra ciudad, usa elegir ciudad. Para buscar cerca, permite la ubicación.",
-          "visual": "Pantalla de foto con búsqueda por nombre, cercanas, la ciudad y la lista de estaciones."
+          "title": "Empieza por la estación",
+          "instruction": "En la pestaña “Comunidad”, pulsa “Informar precio”. La pantalla pregunta “¿En qué estación estás?” y, con la ubicación activada, muestra primero la más cercana.",
+          "expected": "La estación más cercana aparece destacada con el botón “Fotografiar precios”. Las demás quedan en “Otras estaciones en” y la ciudad.",
+          "recovery": "Sin ubicación, pulsa “Usar mi ubicación” o elige una estación de la lista. Para cambiar de ciudad, toca su nombre arriba.",
+          "visual": "Pantalla “Informar precio” en el paso 1, con la búsqueda, la estación más cercana, el botón de foto y otras estaciones de Sorriso, MT. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu14-s2": {
-          "title": "Elige la estación",
-          "instruction": "Pulsa buscar por nombre, escribe parte del nombre y toca la estación.",
-          "expected": "Solo quedan las estaciones que coinciden.",
-          "recovery": "¿No aparece? Revisa la ciudad.",
-          "visual": "Selector de estación con búsqueda por nombre, texto escrito y un resultado."
+          "title": "Busca otra estación",
+          "instruction": "¿Estás en otra estación? Escribe parte del nombre en “Buscar estación por nombre” y toca el resultado correcto.",
+          "expected": "Solo aparecen las estaciones que coinciden, con dirección y distancia.",
+          "recovery": "Si aparece “No se encontraron estaciones.”, revisa la escritura y la ciudad de arriba.",
+          "visual": "Búsqueda con texto escrito y una estación como resultado, con dirección y distancia. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu14-s3": {
           "title": "Pulsa para fotografiar",
-          "instruction": "Con la estación elegida, pulsa fotografiar precio. Cambia de estación si es otra.",
-          "expected": "Con conexión, se abre la cámara.",
-          "recovery": "Si pide revisar la estación y la conexión, comprueba internet y reintenta.",
-          "visual": "Pantalla con la estación elegida, el botón de fotografiar y la opción de cambiar."
+          "instruction": "Comprueba el nombre en la tarjeta de la estación y pulsa “Fotografiar precios”. Para cambiarla, toca otra de la lista.",
+          "expected": "Con conexión, la cámara se abre dentro de la aplicación.",
+          "recovery": "Si pide elegir la estación y revisar la conexión, comprueba internet y reintenta.",
+          "visual": "Pantalla “Informar precio” con la estación elegida en la tarjeta y el botón para fotografiar. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu14-s4": {
           "title": "Permiso de cámara",
@@ -855,24 +856,24 @@
         },
         "tu14-s5": {
           "title": "Fotografía el cartel",
-          "instruction": "La cámara se abre dentro de la aplicación. Apunta al cartel y pulsa el disparador. Evita personas y matrículas.",
-          "expected": "La foto vuelve a la revisión.",
-          "recovery": "Si falla, repite. También puedes hacer otra después.",
-          "visual": "La cámara del emulador muestra una escena de prueba, no un cartel real."
+          "instruction": "La cámara muestra el nombre de la estación arriba. Apunta al cartel y, cuando diga “Cartel encontrado: toma la foto”, pulsa el botón redondo. Evita personas y matrículas.",
+          "expected": "La foto pasa al paso 3, “Revisar”.",
+          "recovery": "¿Estación equivocada? Pulsa “Cambiar estación” arriba. Si la foto falla, repite.",
+          "visual": "Cámara de la aplicación en el paso 2, con el cartel encuadrado, el aviso de cartel encontrado y el botón redondo. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu14-s6": {
-          "title": "Recorta en los precios",
-          "instruction": "En la revisión, recorta dentro del marco para centrar los precios o vuelve a leer la foto.",
-          "expected": "La aplicación lee la foto y rellena lo que puede.",
-          "recovery": "Si no lee nada, recorta más cerca o añade un combustible y escribe el valor.",
-          "visual": "Revisión con la estación, el botón para cambiarla y la foto del cartel enmarcada. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+          "title": "Revisa los precios",
+          "instruction": "En “Revisa los precios”, compara cada línea con el cartel. Toca el valor que haya que corregir o “Ampliar” para ver la foto grande.",
+          "expected": "Cada línea muestra el combustible, el precio y la unidad, y arriba se indica cuántos precios hay en la foto.",
+          "recovery": "¿La foto salió mal? Pulsa “Nueva foto” y repite.",
+          "visual": "Paso 3, revisión de precios, con la miniatura de la foto, los botones para ampliar y repetir y una línea por combustible. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu14-s7": {
-          "title": "Revisa y envía",
-          "instruction": "Comprueba los valores o añade el que falte. Después pulsa el botón de envío, que indica cuántos precios van.",
-          "expected": "Los campos vacíos no se envían. El envío aparece en tus contribuciones.",
+          "title": "Envía los precios",
+          "instruction": "Usa “Añadir combustible” para el que falte y pulsa “Enviar 5 precios”. El número indica cuántos precios están rellenados.",
+          "expected": "La aplicación guarda los precios y empieza a enviarlos; puedes seguirlo en tus contribuciones.",
           "recovery": "Si se cae la conexión tras guardar, los precios quedan en cola y se reintentan.",
-          "visual": "Final de la revisión con el botón para enviar 3 precios. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+          "visual": "Final de la revisión con las acciones para añadir combustible y cambiar de estación y el botón de envío. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         }
       }
     },
@@ -889,46 +890,46 @@
       },
       "steps": {
         "tu15-s1": {
-          "title": "Empieza por la foto",
-          "instruction": "Tras elegir la estación y hacer la foto, se abre la revisión. No se envía nada hasta pulsar el botón de envío.",
-          "expected": "La foto aparece debajo de la estación elegida.",
-          "recovery": "Cambiar de estación descarta la foto y los precios editados; hay que hacerla de nuevo.",
-          "visual": "Revisión con la estación, el botón para cambiarla y la foto del cartel enmarcada. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+          "title": "Empieza por la revisión",
+          "instruction": "Después de la foto se abre “Revisa los precios”. No se envía nada hasta pulsar el botón de envío.",
+          "expected": "Arriba aparecen la miniatura de la foto, el nombre de la estación, cuántos precios hay y los botones para ampliar y repetir.",
+          "recovery": "“Cambiar estación”, al final de la lista, pide confirmación y descarta la foto y los precios editados.",
+          "visual": "Paso 3 con la tarjeta de la foto de la estación, los botones para ampliar y repetir y la lista de combustibles. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu15-s2": {
-          "title": "Recorta el cartel",
-          "instruction": "Amplía y arrastra la foto dentro del marco y pulsa “Recortar al encuadre”.",
+          "title": "Amplía y recorta la foto",
+          "instruction": "Pulsa “Ampliar”. Amplía y arrastra la foto con los dedos y pulsa “Recortar al encuadre”.",
           "expected": "La aplicación lee los precios del recorte.",
-          "recovery": "Dos toques restablecen el zoom. “Volver a leer” lee otra vez la foto original.",
-          "visual": "Foto del cartel de precios dentro del marco de recorte. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+          "recovery": "Dos toques restablecen el zoom. “Volver a leer esta foto” repite la lectura y la X cierra sin recortar.",
+          "visual": "Foto del cartel ampliada, con el marco de recorte y los botones para recortar y volver a leer. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu15-s3": {
-          "title": "Revisa cada valor",
-          "instruction": "En “Revisa los precios”, corrige el campo de cada combustible. Un campo vacío no se envía.",
-          "expected": "Cada línea muestra el combustible, el valor y la unidad.",
-          "recovery": "Si no se lee nada, recorta más cerca del cartel o escribe el valor.",
-          "visual": "Lista de combustibles con cada precio para revisar. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+          "title": "Corrige un precio",
+          "instruction": "Toca el precio que no coincide con el cartel y escribe el valor correcto. Mientras editas, el lápiz pasa a ser una X que quita ese combustible.",
+          "expected": "Solo se envían los combustibles que quedan en la lista con precio.",
+          "recovery": "Si pide revisar el valor, el número no parece un precio: escríbelo otra vez.",
+          "visual": "Línea de la gasolina Podium en edición, con el valor escrito y la X para quitar el combustible. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu15-s4": {
-          "title": "Ajusta los combustibles",
-          "instruction": "Usa “Añadir combustible” para el que falte y ✕ para quitar. Un valor sin nombre pide elegir el combustible.",
-          "expected": "Solo se envían los combustibles con valor.",
-          "recovery": "Si un número no es un precio, descártalo con ✕.",
-          "visual": "Panel para elegir el combustible de un valor sin nombre. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+          "title": "Di qué combustible es",
+          "instruction": "Cuando la aplicación lee un precio sin nombre, pregunta “¿Qué combustible es?”. Toca una sugerencia u “Otro”.",
+          "expected": "El precio entra en la lista con el combustible elegido. Sin respuesta, no se envía.",
+          "recovery": "Si el número no es un precio de combustible, descártalo con la X.",
+          "visual": "Tarjeta que pregunta a qué combustible corresponde el valor, con dos sugerencias y la opción de otro. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu15-s5": {
           "title": "Confirma el precio estándar",
-          "instruction": "Si aparece el aviso de precio con condiciones, informa solo el precio disponible sin forma de pago, aplicación ni registro, y marca la casilla.",
-          "expected": "Cualquier edición desmarca la casilla para que revises.",
+          "instruction": "Si aparece el aviso de precio con condiciones, informa solo el precio disponible sin forma de pago, aplicación ni registro, y marca la casilla sobre el botón de envío.",
+          "expected": "El envío se permite con la casilla marcada. Editar cualquier precio la desmarca para que revises.",
           "recovery": "No envíes como estándar un precio solo para aplicación o socios.",
           "visual": "Descrito en texto: el aviso solo aparece si la foto muestra una condición."
         },
         "tu15-s6": {
           "title": "Envía",
-          "instruction": "Pulsa el botón de envío. El número acompaña a los campos rellenados.",
+          "instruction": "Pulsa “Enviar 5 precios”. Si falta algún combustible, usa antes “Añadir combustible”.",
           "expected": "La aplicación guarda los precios y empieza a enviarlos.",
           "recovery": "El botón requiere una foto y al menos un precio. La foto debe enviarse en 24 horas.",
-          "visual": "Final de la revisión con el botón para enviar 3 precios. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+          "visual": "Final de la revisión con las acciones para añadir combustible y cambiar de estación y el botón de envío. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         }
       }
     },
@@ -1003,7 +1004,7 @@
         "tu17-s2": {
           "title": "Aportar precio",
           "instruction": "Toca “Aportar precio” en esta pantalla para iniciar un envío.",
-          "expected": "Se abre “Fotografiar precios” para elegir la estación.",
+          "expected": "Se abre “Informar precio” para elegir la estación.",
           "recovery": "Después de enviarlo, vuelve a esta pantalla para verlo en la lista.",
           "visual": "Mis aportes con dos botones para empezar un aporte de precio."
         }

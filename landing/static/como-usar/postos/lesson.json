@@ -80,7 +80,7 @@
       "controlLabelPtBr": "Combustível",
       "expectedPtBr": "A lista de postos recarrega para o combustível escolhido.",
       "recoveryPtBr": "Toque fora da lista para fechar sem trocar.",
-      "altPtBr": "Lista “Combustível” sobre a tela “Postos”, com etanol marcado e as opções gasolina comum, gasolina aditivada, Diesel S500, Diesel S10, GNV, GLP (13 kg) e gasolina premium.",
+      "altPtBr": "Lista “Combustível” sobre a tela “Postos”, com etanol marcado e as opções gasolina comum, gasolina aditivada, Diesel S500, Diesel S10, GNV, GLP (13 kg) e gasolina Podium.",
       "target": {
         "x": 110,
         "y": 618,

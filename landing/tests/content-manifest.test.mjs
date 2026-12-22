@@ -144,7 +144,7 @@ test('loadSite rejects broken fixtures with a precise message', () => {
       /must match file name/,
     ],
     [
-      (dir) => editFile(path.join(dir, 'ferramentas', 'consumo-medio.md'), '/assets/app/vehicles-06-fuel-log-720w.webp', '/assets/app/contribute-price-05-phone-camera-720w.webp'),
+      (dir) => editFile(path.join(dir, 'ferramentas', 'consumo-medio.md'), '/assets/app/vehicles-06-fuel-log-720w.webp', '/assets/app/contribute-price-07-type-price-and-send-720w.webp'),
       /App capture must be a 720w derivative listed in the asset provenance/,
     ],
     [

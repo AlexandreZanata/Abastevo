@@ -36,7 +36,8 @@
     "context": "Lesson",
     "stepCount": "{total} steps",
     "describedCount": "{total} described without screenshots",
-    "portuguese": "The original Portuguese screenshots were captured in November and December 2026 in an emulator using public ANP data."
+    "portuguese": "The original Portuguese screenshots were captured in November and December 2026 in an emulator using public ANP data.",
+    "fictitious": "The exception is the screens marked as illustrative examples, which use fictitious stations and prices."
   },
   "hub": {
     "title": "How to use the Abastevo app",
@@ -439,7 +440,7 @@
         "tu07-s2": {
           "title": "Fuel",
           "instruction": "Tap the “Fuel” selector and choose another fuel for the chart.",
-          "expected": "The list includes ethanol, regular gasoline, gasoline with additives, Diesel S500, Diesel S10, CNG, LPG (13 kg) and premium gasoline.",
+          "expected": "The list includes ethanol, regular gasoline, gasoline with additives, Diesel S500, Diesel S10, CNG, LPG (13 kg) and Podium gasoline.",
           "recovery": "Tap outside the list to close it without changing fuel.",
           "visual": "Fuel list with regular gasoline selected and the seven other products available."
         },
@@ -490,7 +491,7 @@
           "instruction": "To switch fuel without going back, tap “Fuel” at the top of the list and choose another product.",
           "expected": "The station list reloads for that fuel.",
           "recovery": "Tap outside the list to close it without switching.",
-          "visual": "Fuel picker over Stations with ethanol selected, regular gasoline, gasoline with additives, Diesel S500 and S10, CNG, LPG (13 kg) and premium gasoline."
+          "visual": "Fuel picker over Stations with ethanol selected, regular gasoline, gasoline with additives, Diesel S500 and S10, CNG, LPG (13 kg) and Podium gasoline."
         },
         "tu08-s4": {
           "title": "Search by station name",
@@ -826,25 +827,25 @@
       },
       "steps": {
         "tu14-s1": {
-          "title": "Start the contribution",
-          "instruction": "In the “Community” tab, tap the report price button. On the photo screen, pick the station by name or nearby.",
-          "expected": "The list shows the city stations with their public address.",
-          "recovery": "For another city, use the choose city button. To search around you, allow your location.",
-          "visual": "Photo price screen with search by name, nearby, the location request, the city and the station list."
+          "title": "Start with the station",
+          "instruction": "In the “Community” tab, tap “Report price”. The screen asks “Which station are you at?” and, with location on, shows the closest station first.",
+          "expected": "The closest station is highlighted with the “Take price photo” button. The others are listed under “Other stations in” and the city.",
+          "recovery": "Without location, tap “Use my location” or pick a station from the list. To change city, tap its name at the top.",
+          "visual": "“Report price” screen at step 1, with the search field, the closest station, the photo button and other stations in Sorriso, MT. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu14-s2": {
-          "title": "Choose the station",
-          "instruction": "Tap search by name, type part of the name and tap the right station.",
-          "expected": "Only matching stations stay in the list.",
-          "recovery": "Not there? Check the city.",
-          "visual": "Station chooser with search by name selected, typed text and one matching station."
+          "title": "Look for another station",
+          "instruction": "At a different station? Type part of its name in “Search station by name” and tap the right result.",
+          "expected": "Only matching stations are listed, with address and distance.",
+          "recovery": "If it says “No matching stations.”, check the spelling and the city at the top.",
+          "visual": "Station search with text typed and one matching station, with address and distance. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu14-s3": {
           "title": "Tap to photograph",
-          "instruction": "With the station chosen, tap the photograph price button. Change the station if it is wrong.",
-          "expected": "With a connection, the camera opens.",
-          "recovery": "If the app asks you to check the station and connection, check your internet and try again.",
-          "visual": "Photo screen with the selected station, the photograph button and the change station option."
+          "instruction": "Check the name on the station card and tap “Take price photo”. To change it, tap another station in the list.",
+          "expected": "With a connection, the camera opens inside the app.",
+          "recovery": "If it asks you to select the station and check your connection, check your internet and try again.",
+          "visual": "“Report price” screen with the chosen station in the “Selected station” card and the photo button. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu14-s4": {
           "title": "Camera permission",
@@ -855,24 +856,24 @@
         },
         "tu14-s5": {
           "title": "Photograph the price board",
-          "instruction": "The camera opens inside the app. Point it at the board and tap the shutter. Avoid people and licence plates.",
-          "expected": "The photo returns to the review.",
-          "recovery": "If the photo fails, try again. You can also take another one later.",
-          "visual": "The emulator camera shows a test scene, not a real price board."
+          "instruction": "The camera shows the station name at the top. Point it at the board and, when it says “Price board found: take the photo”, tap the round button. Avoid people and licence plates.",
+          "expected": "The photo moves on to step 3, “Review”.",
+          "recovery": "Wrong station? Tap “Change station” at the top. If the photo fails, try again.",
+          "visual": "In-app camera at step 2, with the price board framed, the “board found” notice and the round button. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu14-s6": {
-          "title": "Crop to the prices",
-          "instruction": "In the review, crop to the frame to focus on the prices or read the photo again.",
-          "expected": "The app reads the photo and fills what it can.",
-          "recovery": "If nothing is read, crop closer or add a fuel and type the value.",
-          "visual": "Review with the station, the change station button and the board photo in a frame. Illustrative example with a fictitious station and prices; nothing was sent."
+          "title": "Check the prices",
+          "instruction": "Under “Check the prices”, compare each row with the board. Tap a value to correct it, or “Enlarge” to see the photo larger.",
+          "expected": "Each row shows the fuel, the price and the unit, and the top card says how many prices are in the photo.",
+          "recovery": "Bad photo? Tap “New photo” and take it again.",
+          "visual": "Step 3, price check, with the photo thumbnail, the enlarge and new photo buttons and one row per fuel. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu14-s7": {
-          "title": "Review and send",
-          "instruction": "Check the values or add a missing fuel. Then tap the send button, which shows how many prices go.",
-          "expected": "Empty fields are not sent. The submission shows up in your contributions.",
+          "title": "Send the prices",
+          "instruction": "Use “Add a fuel” for a missing one and tap “Send 5 prices”. The number follows how many prices are filled in.",
+          "expected": "The app saves the prices and starts sending; you can follow it in your contributions.",
           "recovery": "If the connection drops after saving, the prices stay queued and are retried.",
-          "visual": "End of the review with the send 3 prices button. Illustrative example with a fictitious station and prices; nothing was sent."
+          "visual": "End of the price check with the add fuel and change station actions and the send button. Illustrative example with fictitious stations and prices; nothing was sent."
         }
       }
     },
@@ -889,46 +890,46 @@
       },
       "steps": {
         "tu15-s1": {
-          "title": "Start from the photo",
-          "instruction": "After choosing the station and taking the photo, the app opens the review. Nothing is sent until you tap the send button.",
-          "expected": "The photo appears below the chosen station.",
-          "recovery": "Changing the station discards the photo and edited prices; you have to take it again.",
-          "visual": "Review with the station, the change station button and the board photo in a frame. Illustrative example with a fictitious station and prices; nothing was sent."
+          "title": "Start at the price check",
+          "instruction": "After the photo, the app opens “Check the prices”. Nothing is sent until you tap the send button.",
+          "expected": "The top card shows the photo thumbnail, the station name, how many prices there are and the enlarge and new photo buttons.",
+          "recovery": "“Change station”, at the end of the list, asks you to confirm and discards the photo and edited prices.",
+          "visual": "Step 3 with the station photo card, the enlarge and new photo buttons and the fuel list. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu15-s2": {
-          "title": "Crop the board",
-          "instruction": "Pinch and drag the photo inside the frame and tap “Crop to frame”.",
+          "title": "Enlarge and crop the photo",
+          "instruction": "Tap “Enlarge”. Pinch and drag the photo, then tap “Crop to frame”.",
           "expected": "The app reads the prices in the cropped area.",
-          "recovery": "A double tap resets the zoom. “Read again” reads the original photo again.",
-          "visual": "Price board photo inside the crop frame. Illustrative example with a fictitious station and prices; nothing was sent."
+          "recovery": "A double tap resets the zoom. “Read this photo again” repeats the reading, and the X closes without cropping.",
+          "visual": "Enlarged price board photo with the crop frame and the crop and read again buttons. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu15-s3": {
-          "title": "Check every value",
-          "instruction": "Under “Check the prices”, fix each fuel field. An empty field is not sent.",
-          "expected": "Each row shows the fuel, the value and the unit.",
-          "recovery": "If nothing is read, crop closer to the board or type the value.",
-          "visual": "Fuel list with each price to check. Illustrative example with a fictitious station and prices; nothing was sent."
+          "title": "Correct a price",
+          "instruction": "Tap the price that differs from the board and type the right value. While you edit, the pencil turns into an X that removes that fuel.",
+          "expected": "Only the fuels left in the list, with a price, are sent.",
+          "recovery": "If it asks you to check the value, the number does not look like a price: type it again.",
+          "visual": "Podium gasoline row being edited, with the typed value and the X that removes the fuel. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu15-s4": {
-          "title": "Adjust the fuels",
-          "instruction": "Use “Add a fuel” for a missing one and ✕ to remove. A value read without a name asks you to choose the fuel.",
-          "expected": "Only fuels with a value are sent.",
-          "recovery": "If a number is not a fuel price, discard it with ✕.",
-          "visual": "Choose fuel panel for a value read without a name. Illustrative example with a fictitious station and prices; nothing was sent."
+          "title": "Say which fuel it is",
+          "instruction": "When the app reads a price without a name, it asks “Which fuel is this?”. Tap one of the suggestions or “Other”.",
+          "expected": "The price joins the list under the chosen fuel. Without an answer it is left out.",
+          "recovery": "If the number is not a fuel price, ignore it with the X.",
+          "visual": "Card asking which fuel the value belongs to, with two suggestions and the other option. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu15-s5": {
           "title": "Confirm the standard price",
-          "instruction": "If the restricted price warning appears, report only the price anyone gets, with no payment method, app or sign-up, and check the confirmation box.",
-          "expected": "Any edit unchecks the box so you verify again.",
+          "instruction": "If the restricted price warning appears, report only the price anyone gets, with no payment method, app or sign-up, and check the box above the send button.",
+          "expected": "Sending is allowed with the box checked. Editing any price unchecks it so you verify again.",
           "recovery": "Do not send an app-only or members-only price as the standard one.",
           "visual": "Described in words: the warning only appears when the photo shows a price condition."
         },
         "tu15-s6": {
           "title": "Send",
-          "instruction": "Tap the send button. Its number follows the filled fields.",
+          "instruction": "Tap “Send 5 prices”. If a fuel is missing, use “Add a fuel” first.",
           "expected": "The app saves the prices and starts sending.",
           "recovery": "The button needs an attached photo and at least one price. The photo must be sent within 24 hours.",
-          "visual": "End of the review with the send 3 prices button. Illustrative example with a fictitious station and prices; nothing was sent."
+          "visual": "End of the price check with the add fuel and change station actions and the send button. Illustrative example with fictitious stations and prices; nothing was sent."
         }
       }
     },
@@ -1003,7 +1004,7 @@
         "tu17-s2": {
           "title": "Contribute price",
           "instruction": "Tap “Contribute price” on this screen to start a submission.",
-          "expected": "“Take price photo” opens so you can choose a station.",
+          "expected": "“Report price” opens so you can choose a station.",
           "recovery": "After submitting, return here to see the item in the list.",
           "visual": "My contributions showing two buttons to start a price submission."
         }

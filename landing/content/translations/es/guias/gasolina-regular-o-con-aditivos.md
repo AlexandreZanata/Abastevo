@@ -7,12 +7,12 @@ category: escolher-combustivel
 tags: [gasolina, aditivos, octanaje, mantenimiento]
 primaryQuery: "gasolina regular o con aditivos en brasil"
 datePublished: 2026-11-22
-dateModified: 2026-11-22
+dateModified: 2026-12-22
 translationOf: /guias/gasolina-comum-ou-aditivada/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-22
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-22
 related:
   - /es/guias/identificar-y-denunciar-combustible-adulterado/
   - /es/herramientas/calculadora-etanol-o-gasolina/
@@ -80,7 +80,7 @@ Cada gasolina debe cumplir la especificación. Si el auto falla, pierde potencia
 La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/gasolina-comum-ou-aditivada/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre de 2026 y muestran la referencia fechada de la ANP. Los precios del surtidor se presentan por separado.
 
 1. En **Precios en tu ciudad**, compara **Gasolina regular** y **Gasolina con aditivos**. Cada tarjeta indica el promedio semanal de la ANP y el número de estaciones encuestadas.
-2. Abre **Estaciones** desde una tarjeta y alterna el grado en **Combustible**. **Gasolina prémium** aparece como opción separada.
+2. Abre **Estaciones** desde una tarjeta y alterna el grado en **Combustible**. La de alto octanaje aparece aparte, como **Gasolina Podium**.
 3. Verifica la fecha de recolección de cada estación antes de comparar.
 
 Las capturas muestran las tarjetas de etanol y de los dos grados de gasolina en São Paulo, SP, del 8 al 14 de noviembre de 2026. Cada tarjeta lleva el sello de la ANP y el número de estaciones encuestadas. El selector muestra el etanol seleccionado y también incluye los grados de gasolina, diésel (gasoil), GNV (GNC) y GLP. Consulta los tutoriales de la [tabla de la ANP](/es/como-usar/consultar-precios-anp/) y de [búsqueda y navegación a una estación](/es/como-usar/encontrar-una-estacion-y-navegar/).

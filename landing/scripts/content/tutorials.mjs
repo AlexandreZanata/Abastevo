@@ -68,7 +68,7 @@ export function loadTutorials(root, locale) {
   const entryBase = { locale: locale.code, lastmod, chrome: 'locale', indexable: true };
   const fail = (message) => { throw new Error(`Tutorial ${locale.code}: ${message}`); };
   if (!hasTextFields(hub, ['title', 'description', ...HUB_FIELDS])) fail('incomplete tutorial hub copy');
-  if (!hasTextFields(common, ['available', 'planned', 'all', 'step', 'expected', 'recovery', 'noCapture', 'originalCapture', 'previous', 'next', 'index', 'navigation', 'explore', 'guides', 'tools', 'home', 'github', 'context', 'stepCount', 'describedCount', 'portuguese', 'metaLabel', 'translationNote'])) fail('incomplete common tutorial copy');
+  if (!hasTextFields(common, ['available', 'planned', 'all', 'step', 'expected', 'recovery', 'noCapture', 'originalCapture', 'previous', 'next', 'index', 'navigation', 'explore', 'guides', 'tools', 'home', 'github', 'context', 'stepCount', 'describedCount', 'portuguese', 'fictitious', 'metaLabel', 'translationNote'])) fail('incomplete common tutorial copy');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(lastmod)) fail('missing publication date');
   if (!Array.isArray(hub.journeys) || hub.journeys.length !== JOURNEYS.length ||
       hub.journeys.some((journey) => !hasTextFields(journey, ['title']))) fail('incomplete tutorial journeys');
@@ -264,7 +264,8 @@ function renderLesson(entry, navigation) {
     labels,
     steps,
     nextLesson: next.kind === 'tutorial' ? next.route : null,
-    about: [`<p>${esc(summary)}. ${esc(common.portuguese)} ${esc(common.translationNote)}</p>`],
+    about: [`<p>${esc(summary)}. ${[common.portuguese, sourceSteps.some((step) => step.demoOnly) ? common.fictitious : '', common.translationNote]
+      .filter(Boolean).map(esc).join(' ')}</p>`],
     footer: `<nav class="lesson-nav" aria-label="${esc(common.navigation)}">
           ${navigationButton(previous, 'previous')}
           ${navigationButton(next, 'next')}

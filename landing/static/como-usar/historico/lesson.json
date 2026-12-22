@@ -48,9 +48,9 @@
       "prerequisite": "Tela \"Histórico\" aberta.",
       "instructionPtBr": "Toque no seletor \"Combustível\" e escolha outro combustível para o gráfico.",
       "controlLabelPtBr": "Combustível",
-      "expectedPtBr": "A lista traz etanol, gasolina comum, gasolina aditivada, diesel S500, diesel S10, GNV, GLP (13 kg) e gasolina premium.",
+      "expectedPtBr": "A lista traz etanol, gasolina comum, gasolina aditivada, diesel S500, diesel S10, GNV, GLP (13 kg) e gasolina Podium.",
       "recoveryPtBr": "Toque fora da lista para fechar sem trocar.",
-      "altPtBr": "Lista “Combustível” com gasolina comum marcada e as opções etanol, gasolina aditivada, Diesel S500, Diesel S10, GNV, GLP (13 kg) e gasolina premium.",
+      "altPtBr": "Lista “Combustível” com gasolina comum marcada e as opções etanol, gasolina aditivada, Diesel S500, Diesel S10, GNV, GLP (13 kg) e gasolina Podium.",
       "target": {
         "x": 110,
         "y": 1040,

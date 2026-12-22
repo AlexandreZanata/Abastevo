@@ -92,14 +92,14 @@ Os [preços de referência por estado e cidade](/precos/) mostram a média da pe
 
 ## Como fazer no aplicativo
 
-O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são telas reais do app, feitas em 17 de novembro de 2026 e em 21 de dezembro de 2026. Registrar no aplicativo ajuda outros motoristas, mas não substitui a reclamação aos órgãos indicados neste guia:
+O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são telas reais do app, feitas em 17 de novembro de 2026 e em 21 de dezembro de 2026; as da contribuição usam postos fictícios. Registrar no aplicativo ajuda outros motoristas, mas não substitui a reclamação aos órgãos indicados neste guia:
 
-1. Viu um preço diferente do divulgado? Em "Comunidade", toque em "Informar preço", escolha o posto e use "Fotografar preço" para registrar o painel de preços. Não fotografe pessoas nem placas de veículos.
+1. Viu um preço diferente do divulgado? Em "Comunidade", toque em "Informar preço", escolha o posto e toque em "Fotografar preços" para registrar a placa de preços. Não fotografe pessoas nem placas de veículos.
 2. Nome ou endereço do posto está errado? No perfil do posto, "Sugerir correção" envia uma sugestão, que é analisada antes de alterar o mapa.
 3. Em "Perfil", a entrada "Ajuda e regras da comunidade" explica as regras de contribuição e de denúncia dentro do app.
 
-![Tela “Fotografar preço” no passo “Escolher posto”, com “Buscar por nome”, “Por perto” e a lista de postos de Sorriso, MT.](/assets/app/contribute-price-01-choose-station-720w.webp "Passo 1: escolha do posto em “Fotografar preço”.")
-![Tela “Fotografar preço” com o quadro “Posto selecionado” e os botões “Fotografar preço” e “Trocar posto”.](/assets/app/contribute-price-03-station-selected-720w.webp "Passo 1: posto escolhido e o botão “Fotografar preço”.")
+![Tela “Informar preço” com a busca, o posto mais perto em destaque com o botão “Fotografar preços” e outros postos de Sorriso, MT.](/assets/app/contribute-price-01-choose-station-720w.webp "Passo 1: o posto mais perto aparece primeiro.")
+![Posto escolhido pela busca, no quadro “Posto selecionado”, com o botão “Fotografar preços”.](/assets/app/contribute-price-03-station-selected-720w.webp "Passo 1: outro posto escolhido e o botão “Fotografar preços”.")
 ![Formulário “Sugerir correção” em branco com as opções “Nome do posto”, “Logradouro e número” e “Informar fechamento definitivo”.](/assets/app/stations-11-suggest-correction-720w.webp "Passo 2: formulário “Sugerir correção” em branco.")
 ![Tela “Ajuda e regras da comunidade” com os cartões “Colabore bem”, “Regras da comunidade” e “Denúncia e recurso”.](/assets/app/help-and-privacy-01-help-and-community-rules-720w.webp "Passo 3: “Ajuda e regras da comunidade”.")
 
