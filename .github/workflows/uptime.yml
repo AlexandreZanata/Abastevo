@@ -1,0 +1,49 @@
+# Asks the public site for an answer from outside the server. The host check
+# runs on the machine that it watches, so a dead VPS, network or DNS record is
+# visible only from here. A run that fails is the alarm: GitHub tells the person
+# who last changed the schedule. Limits: docs/operations/monitoring.md.
+name: uptime
+
+on:
+  schedule:
+    # Every 15 minutes, away from the full hour, when GitHub drops most runs.
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the site and the API for an uncached answer
+        env:
+          SITE: https://abastevo.com.br
+          PAUSE: '20'
+        run: |
+          down=0
+          # A release or one lost packet is not an outage: three attempts must fail.
+          # The text proves that this site answered, not another one or an error page.
+          check() {
+            local path="$1" expected="$2" status=000 attempt body
+            body="$(mktemp)"
+            for attempt in 1 2 3; do
+              [ "$attempt" = 1 ] || sleep "$PAUSE"
+              status="$(curl -sS --max-time 15 -A 'abastevo-uptime/1' -o "$body" -w '%{http_code}' \
+                "$SITE$path?uptime=$(date +%s%N)")" || true
+              if [ "$status" = 200 ] && grep -qF -- "$expected" "$body"; then
+                echo "$path answered on attempt $attempt"
+                return 0
+              fi
+            done
+            echo "::error::$path gave no healthy answer in 3 attempts (last status $status)"
+            down=1
+          }
+          check /health/ready '"status":"ready"'
+          check / 'Abastevo'
+          exit "$down"

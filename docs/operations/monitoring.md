@@ -205,16 +205,44 @@ checks every 10 minutes what lives outside it: online `discard` on `/`,
 `fstrim.timer`, enabled timers that will never fire again, failed `abastevo-*`/`k3s*`
 units, UID 1000 for the monthly updater, available RAM, I/O pressure, free
 disk, the freshness of the registry, monitoring and daily backup CronJobs,
-the newest verified daily backup and the last off-host pull. It pushes to the same ntfy topic, so it also
+the newest verified daily backup and the last off-host pull. It also watches what
+users feel: a refused release (`release_rejected`), containers that die or cannot
+serve (`pod_unhealthy`), the share of 5xx answers since the last run
+(`api_errors`), the host's Caddy (`edge_down`) and the public site through DNS
+and Cloudflare (`public_site_down`). It pushes to the same ntfy topic, so it also
 notices when this evaluator stops (`monitoring_stale`).
+
+`api_errors` counts a 503 that the API answers to protect itself as an error.
+Refusals with 429 fall into the class `4xx` together with ordinary client
+mistakes, so the check cannot tell them apart.
+
+## Outside check
+
+[`uptime.yml`](../../.github/workflows/uptime.yml) asks the public site and
+`/health/ready` every 15 minutes from a GitHub runner, with an address that no
+cache can answer, and fails after three bad attempts. It is the only check that
+notices a dead VPS, network, DNS record or certificate. It uses no secret and
+has no rights in the repository. GitHub sends the failure by e-mail or app to
+the person who last changed the schedule, by that person's notification
+settings ("Actions", failed workflows). Run it by hand from the Actions page.
+
+Its limits:
+
+- GitHub starts scheduled runs late or drops some, so an outage may take from
+  one minute to about an hour to show, and a short one stays unseen.
+- One notice per failed run, no "resolved" notice, and not in the ntfy topic.
+- GitHub switches the schedule off after 60 days without a commit.
+
+A dedicated uptime service (an owner account) would ask every minute from
+several countries, tell the end of an outage and post to the ntfy topic. Give it
+`https://abastevo.com.br/health/ready` and the text `"status":"ready"`.
 
 ## Known gaps
 - `enterprise-portal-refresh` jobs that lose the refresh lock
   (`ErrRefreshBusy`) still end dead; each pages. Acknowledge one after the
   next scheduled refresh succeeded.
 - The evaluator and the host check watch each other only on the same host:
-  if the whole VPS is down, no notice arrives. An external uptime check of
-  `https://api.abastevo.com.br/health/ready` would close that.
+  if the whole VPS is down, only the [outside check](#outside-check) tells it.
 
 ## Label leak response
 

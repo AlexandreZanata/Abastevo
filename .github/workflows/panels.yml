@@ -8,13 +8,22 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
+    # Everything that the pages are built from or served by, wherever it lives.
+    # Pages and tests of the landing do not reach the panels and are left out.
     paths:
       - business-web/**
       - admin-web/**
       - backend/**
       - contracts/**
       - infra/db/**
+      - infra/caddy/**
+      - landing/scripts/**
+      - landing/content/**
+      - landing/static/index.html
+      - landing/static/assets/**
+      - docs/operations/enterprise-support.md
       - scripts/panel-browser-tests.py
+      - .github/actions/panel-browser/**
       - .github/workflows/panels.yml
 
 env:

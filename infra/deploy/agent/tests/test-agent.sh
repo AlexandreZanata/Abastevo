@@ -95,22 +95,33 @@ if [[ "$url" == *"/compare/"* ]]; then
     esac
     exit 0
 fi
-case "${SMOKE_MODE:-ok}" in
+# The public site as the smoke sees it. The 36 MB portal manifest is closed at
+# the public edge, and an address without its own query could be a cached copy.
+if [[ -n "${ORAS_FIXTURE_DIR:-}" ]]; then printf '%s\n' "$url" >> "$ORAS_FIXTURE_DIR/smoke-urls"; fi
+[[ "$url" == *"smoke="* ]] || exit 22
+path="${url%%\?*}"
+release="$(printf '0%.0s' {1..64})"
+[[ "$path" != */portal-manifest.json ]] || exit 22
+mode="${SMOKE_MODE:-ok}"
+case "$mode" in
     fail) exit 22 ;;
     after-landing)
         [[ "$(readlink "$ORAS_FIXTURE_DIR/landing/current" || true)" != "releases/1111111111111111111111111111111111111111" ]] || exit 22
-        case "$url" in
-            */portal-manifest.json) printf '{"files":[{"path":"dados/busca/test/SP.json"}]}\n' > "$out" ;;
-            *) printf 'ok\n' > "$out" ;;
-        esac
         ;;
-    ok)
-        case "$url" in
-            */portal-manifest.json) printf '{"files":[{"path":"dados/busca/test/SP.json"}]}\n' > "$out" ;;
-            *) printf 'ok\n' > "$out" ;;
-        esac
-        ;;
+    ok|no-search|stale-search) ;;
     *) exit 1 ;;
+esac
+case "$path" in
+    */consultar/)
+        if [[ "$mode" == "no-search" ]]; then printf '<form class="finder-form">\n' > "$out"
+        else printf '<form data-shard-base="/dados/busca/" data-release="%s">\n<section data-release="%s">\n' "$release" "$release" > "$out"; fi
+        ;;
+    */dados/busca/"$release"/indice.json)
+        if [[ "$mode" == "stale-search" ]]; then printf '{"release":"other"}\n' > "$out"
+        else printf '{"release":"%s"}\n' "$release" > "$out"; fi
+        ;;
+    */dados/busca/*) exit 22 ;;
+    *) printf 'ok\n' > "$out" ;;
 esac
 STUB
 
@@ -170,6 +181,13 @@ case "${cmd[0]:-}" in
                     printf '{"items":[{"metadata":{"name":"new"}},{"metadata":{"name":"old","deletionTimestamp":"2026-12-22T17:12:00Z"}}]}\n'
                 fi
                 ;;
+            job)
+                role="$(cat "${KUBECTL_JOBS_DIR:?}/${cmd[2]}.role" 2>/dev/null || true)"
+                if [[ "${KUBECTL_STUCK_ROLE:-}" == "$role" ]]; then printf '{"status":{"active":1}}\n'
+                elif [[ "${KUBECTL_FAIL_ROLE:-}" == "$role" ]]; then
+                    printf '{"status":{"conditions":[{"type":"FailureTarget","status":"True"},{"type":"Failed","status":"True"}]}}\n'
+                else printf '{"status":{"conditions":[{"type":"SuccessCriteriaMet","status":"True"},{"type":"Complete","status":"True"}]}}\n'; fi
+                ;;
             *) exit 1 ;;
         esac
         ;;
@@ -181,7 +199,10 @@ case "${cmd[0]:-}" in
         [[ -n "$name" && -n "$role" ]] || { rm -f "$tmp"; exit 1; }
         mv "$tmp" "$KUBECTL_JOBS_DIR/$name.yaml"
         printf '%s\n' "$role" > "$KUBECTL_JOBS_DIR/$name.role"
-        [[ "${KUBECTL_APPLY_FAIL:-0}" == "0" ]] || exit 1
+        if [[ "${KUBECTL_APPLY_FAIL:-0}" != "0" ]]; then
+            printf 'dial postgres://owner:fixture-password@db:5432/x\nError from server (Forbidden): exceeded quota: abastevo-temp-quota\n' >&2
+            exit 1
+        fi
         if [[ "$role" == "backup" ]]; then
             backup_dir="$(sed -n 's/^ *path: //p' "$KUBECTL_JOBS_DIR/$name.yaml" | tail -n1)"
             backup_name="$(sed -n 's/.*out="\/backup\/\([^"]*\)\.dump".*/\1/p' "$KUBECTL_JOBS_DIR/$name.yaml" | head -n1)"
@@ -196,17 +217,14 @@ case "${cmd[0]:-}" in
             fi
         fi
         ;;
-    wait)
-        job="${cmd[-1]#job/}"
-        role="$(cat "${KUBECTL_JOBS_DIR:?}/$job.role" 2>/dev/null || true)"
-        [[ "${KUBECTL_FAIL_ROLE:-}" != "$role" ]] || exit 1
-        ;;
     logs)
         job="${cmd[-1]#job/}"
         role="$(cat "${KUBECTL_JOBS_DIR:?}/$job.role" 2>/dev/null || true)"
         case "$role" in
             schema) printf '%s\n' "${KUBECTL_SCHEMA_DB:-000132}" ;;
-            migrate) printf '%s\n' "${KUBECTL_MIGRATE_LOG:-anpfuel migrate: applied [000133]}" ;;
+            migrate)
+                if [[ "${KUBECTL_FAIL_ROLE:-}" == migrate ]]; then printf 'anpfuel migrate: 000133: relation "x" already exists\n'
+                else printf '%s\n' "${KUBECTL_MIGRATE_LOG:-anpfuel migrate: applied [000133]}"; fi ;;
             backup) : ;;
             *) exit 1 ;;
         esac
@@ -429,7 +447,7 @@ run_agent_apply() {
         export ABASTEVO_SURGE_INTERVAL=1
         export ABASTEVO_SURGE_RESOURCE_QUOTA="abastevo-temp-quota"
         export ABASTEVO_ROLLOUT_TIMEOUT=30
-        export ABASTEVO_JOB_TIMEOUT=30
+        export ABASTEVO_JOB_TIMEOUT="${ABASTEVO_JOB_TIMEOUT:-30}"
         export ABASTEVO_BACKUP_KEEP=7
         export ABASTEVO_LANDING_KEEP=5
         export ABASTEVO_LOCK_FILE="$dir/state/apply.lock"
@@ -479,7 +497,7 @@ run_agent_baseline() {
         export SMOKE_MODE="${SMOKE_MODE:-ok}"
         export ABASTEVO_DB_IMAGE="postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677"
         export ABASTEVO_DB_SECRET="abastevo-temp-secrets"
-        export ABASTEVO_JOB_TIMEOUT=30
+        export ABASTEVO_JOB_TIMEOUT="${ABASTEVO_JOB_TIMEOUT:-30}"
         export ABASTEVO_LOCK_FILE="$dir/state/apply.lock"
         export KUBECTL_LOG="$dir/kubectl.log"
         export KUBECTL_JOBS_DIR="$dir/jobs"
@@ -587,6 +605,24 @@ else
 fi
 assert_absent "new release does not create current.json" "$CASE/state/current.json"
 assert_absent "new release does not call deployment tools" "$CASE/mutation"
+
+echo "== old plan receipts leave, outcomes stay =="
+CASE="$(new_case plan-prune)"
+for name in plan-old deploy-old failure-old baseline-old; do
+    printf '{}\n' > "$CASE/receipts/$name.json"
+    touch -d "15 days ago" "$CASE/receipts/$name.json"
+done
+printf '{}\n' > "$CASE/receipts/plan-recent.json"
+touch -d "13 days ago" "$CASE/receipts/plan-recent.json"
+expect_success "plan with old receipts" run_agent "$CASE"
+assert_eq "receipts after pruning" \
+    "$(find "$CASE/receipts" -type f -printf '%f\n' | sed -E 's/^plan-[0-9].*/plan-new/' | sort | tr '\n' ' ')" \
+    "baseline-old.json deploy-old.json failure-old.json plan-new plan-recent.json "
+CASE="$(new_case plan-prune-refused)"
+mkdir "$CASE/no-find"
+printf '#!/bin/sh\nexit 1\n' > "$CASE/no-find/find"
+chmod +x "$CASE/no-find/find"
+PATH="$CASE/no-find:$PATH" expect_success "a failed pruning does not stop a run" run_agent "$CASE"
 
 echo "== unchanged release writes a no-change receipt =="
 CASE="$(new_case no-change)"
@@ -774,6 +810,8 @@ else
     failed "apply success receipt exists"
 fi
 assert_eq "apply landing target" "$(readlink "$CASE/landing/current")" "releases/$FIXTURE_SHA"
+assert_eq "smoke never asks for the portal manifest" "$(grep -c 'portal-manifest' "$CASE/smoke-urls" || true)" "0"
+assert_eq "smoke addresses are never repeated" "$(sort "$CASE/smoke-urls" | uniq -d | wc -l)" "0"
 assert_file "apply landing index" "$CASE/landing/releases/$FIXTURE_SHA/index.html"
 assert_file "apply previous landing kept" "$CASE/landing/releases/$FIXTURE_OLD_SHA/index.html"
 assert_eq "apply landing count" "$(find "$CASE/landing/releases" -mindepth 1 -maxdepth 1 -type d | wc -l)" "5"
@@ -900,6 +938,30 @@ if [[ -n "$RECEIPT" ]]; then
 fi
 assert_eq "migrate failure current unchanged" "$(sha256sum "$CASE/state/current.json" | cut -d' ' -f1)" "$CURRENT_BEFORE"
 assert_eq "migrate failure no set image" "$(grep -c 'set image' "$CASE/kubectl.log" || true)" "0"
+assert_eq "migrate failure tells its reason" "$(grep -c 'relation "x" already exists' "$CASE/stderr.log" || true)" "1"
+
+echo "== apply: a migration never outlives its rejected release =="
+CASE="$(new_case apply-migrate-stuck)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+ABASTEVO_JOB_TIMEOUT=3 KUBECTL_STUCK_ROLE=migrate expect_failure "a migration past its limit is refused" run_agent_apply "$CASE"
+assert_eq "stuck migration is named" "$(grep -c 'job migrate-.* did not finish in 3s' "$CASE/stderr.log" || true)" "1"
+CASE="$(new_case apply-migrate-deadline)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+ABASTEVO_JOB_TIMEOUT=300 expect_success "apply with the live job limit" run_agent_apply "$CASE"
+for role in schema backup migrate; do
+    assert_eq "$role job ends before the agent gives up" \
+        "$(grep -c '^  activeDeadlineSeconds: 285$' "$(job_yaml_for_role "$CASE" "$role")" || true)" "1"
+done
+
+echo "== apply: a refused cluster call tells its reason, never a password =="
+CASE="$(new_case apply-refused-call)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+KUBECTL_APPLY_FAIL=1 expect_failure "refused cluster call" run_agent_apply "$CASE"
+assert_eq "refusal reason reaches the journal" "$(grep -c 'exceeded quota: abastevo-temp-quota' "$CASE/stderr.log" || true)" "1"
+assert_eq "no password reaches the journal" "$(grep -c 'fixture-password' "$CASE/stderr.log" || true)" "0"
 
 echo "== apply: broken rollout is undone =="
 CASE="$(new_case apply-rollout-fail)"
@@ -917,6 +979,41 @@ assert_eq "rollout failure current unchanged" "$(sha256sum "$CASE/state/current.
 assert_eq "rollout failure landing unchanged" "$(readlink "$CASE/landing/current")" "releases/$FIXTURE_OLD_SHA"
 assert_absent "rollout failure no new landing" "$CASE/landing/releases/$FIXTURE_SHA"
 
+echo "== apply: hashed assets of earlier releases stay reachable =="
+CASE="$(new_case apply-retained-assets)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+OLD_ASSETS="$CASE/landing/releases/$FIXTURE_OLD_SHA/assets"
+RETAINED="$CASE/landing/retained-assets/assets"
+mkdir -p "$OLD_ASSETS/brand" "$OLD_ASSETS/art" "$OLD_ASSETS/fonts" "$RETAINED"
+for name in styles.0a1b2c3d.css main.1a2b3c4d.js art/scene-640w.2a1b3c4d.webp art/mark.2a1b3c4d.svg \
+    fonts/text.3a1b2c4d.woff2 fonts/OFL.txt brand/logo.svg logo.svg notes.0a1b2c3d.html; do
+    printf 'old %s\n' "$name" > "$OLD_ASSETS/$name"
+done
+# tar gives files their build time, so an asset still in use can look old.
+touch -d "2026-01-01" "$OLD_ASSETS/styles.0a1b2c3d.css"
+printf 'expired\n' > "$RETAINED/styles.ffffffff.css"
+printf 'recent\n' > "$RETAINED/styles.eeeeeeee.css"
+printf 'old main.1a2b3c4d.js\n' > "$RETAINED/main.1a2b3c4d.js"
+touch -d "40 days ago" "$RETAINED/styles.ffffffff.css" "$RETAINED/main.1a2b3c4d.js"
+touch -d "20 days ago" "$RETAINED/styles.eeeeeeee.css"
+# The unit runs with this umask; the web tier reads the files as another user.
+OLD_UMASK="$(umask)"; umask 0077
+expect_success "apply retains assets" run_agent_apply "$CASE"
+umask "$OLD_UMASK"
+assert_eq "retained assets" "$(find "$RETAINED" -type f -printf '%P\n' | sort | tr '\n' ' ')" \
+    "art/mark.2a1b3c4d.svg art/scene-640w.2a1b3c4d.webp fonts/text.3a1b2c4d.woff2 main.1a2b3c4d.js styles.0a1b2c3d.css styles.eeeeeeee.css "
+assert_eq "retained asset content" "$(cat "$RETAINED/styles.0a1b2c3d.css" 2>/dev/null)" "old styles.0a1b2c3d.css"
+assert_eq "retained asset is readable by the web tier" "$(stat -c '%a' "$RETAINED/styles.0a1b2c3d.css" 2>/dev/null)" "644"
+assert_eq "retained folder is readable by the web tier" "$(stat -c '%a' "$RETAINED/art" "$RETAINED/art/mark.2a1b3c4d.svg" 2>/dev/null | tr '\n' ' ')" "755 644 "
+CASE="$(new_case apply-retained-before-switch)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+mkdir -p "$CASE/landing/releases/$FIXTURE_OLD_SHA/assets"
+printf 'old\n' > "$CASE/landing/releases/$FIXTURE_OLD_SHA/assets/styles.0a1b2c3d.css"
+SMOKE_MODE=after-landing expect_failure "a refused landing still retained its assets" run_agent_apply "$CASE"
+assert_file "assets are retained before the switch" "$CASE/landing/retained-assets/assets/styles.0a1b2c3d.css"
+
 echo "== apply: smoke failure keeps the previous landing and undoes images =="
 CASE="$(new_case apply-smoke-fail)"
 make_current_old "$CASE"
@@ -933,6 +1030,15 @@ assert_eq "smoke failure undo command" "$(grep -c 'rollout undo deployment/abast
 assert_eq "smoke failure current unchanged" "$(sha256sum "$CASE/state/current.json" | cut -d' ' -f1)" "$CURRENT_BEFORE"
 assert_eq "smoke failure landing unchanged" "$(readlink "$CASE/landing/current")" "releases/$FIXTURE_OLD_SHA"
 assert_absent "smoke failure no new landing" "$CASE/landing/releases/$FIXTURE_SHA"
+
+echo "== apply: the smoke follows the page to its search index =="
+for mode in no-search stale-search; do
+    CASE="$(new_case "apply-smoke-$mode")"
+    make_current_old "$CASE"
+    prepare_landing "$CASE" 1
+    SMOKE_MODE="$mode" expect_failure "apply smoke refuses $mode" run_agent_apply "$CASE"
+    assert_eq "$mode landing unchanged" "$(readlink "$CASE/landing/current")" "releases/$FIXTURE_OLD_SHA"
+done
 
 echo "== apply: concurrent lock defers =="
 CASE="$(new_case apply-lock)"

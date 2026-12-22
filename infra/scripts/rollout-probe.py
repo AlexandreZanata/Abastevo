@@ -114,7 +114,10 @@ class Watch:
                 row = {"kind":"availability", "at":stamp(), "generation":d["metadata"]["generation"],
                        "observed":s.get("observedGeneration", 0), "desired":desired,
                        "available":s.get("availableReplicas", 0), "updated":s.get("updatedReplicas", 0),
-                       "unavailable":max(s.get("unavailableReplicas", 0), desired-s.get("availableReplicas", 0)),
+                       # A surge pod that is still starting counts as unavailable in
+                       # Kubernetes while the old one serves; only a missing server is a gap.
+                       "unavailable":max(0, desired-s.get("availableReplicas", 0)),
+                       "starting":s.get("unavailableReplicas", 0), "replicas":s.get("replicas", 0),
                        "image_identity":hashlib.sha256(json.dumps(images).encode()).hexdigest()}
                 self.rows.append(row)
                 self.emit(row)
@@ -224,7 +227,9 @@ def main():
                 watch.stop()
         samples = watch.rows if watch else []
         completed = bool(samples and samples[-1]["observed"] >= samples[-1]["generation"]
-                         and samples[-1]["updated"] >= samples[-1]["desired"])
+                         and samples[-1]["updated"] >= samples[-1]["desired"]
+                         # Nothing still starts, and only the new pods are left.
+                         and samples[-1]["starting"] == 0 and samples[-1]["replicas"] == samples[-1]["updated"])
         rollout = bool(samples and len({s["image_identity"] for s in samples}) > 1 and completed)
         failures = sum(not row["ok"] for row in rows)
         observer_ok = bool(watch and not watch.failed and samples and all(s["unavailable"] == 0 and s["desired"] == 1 for s in samples))

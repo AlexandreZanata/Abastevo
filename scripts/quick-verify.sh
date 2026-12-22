@@ -231,11 +231,12 @@ else
     fi
     # Bounded landing selection (P25-T02): landing-area changes run the
     # static build, check and tests. The road pages are built from the
-    # road-cost snapshot, so a new edition of it selects the landing too.
+    # road-cost snapshot, and its tests read the locale registry, the
+    # portal's stylesheet and texts and the served web Caddyfile.
     LANDING_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            landing/*|backend/internal/modules/roadcost/snapshot/*)
+            landing/*|contracts/i18n/*|contracts/testdata/i18n/*|infra/caddy/staging-web.Caddyfile|backend/internal/modules/roadcost/snapshot/*|backend/internal/modules/enterpriseexport/portalgen/assets/*)
                 LANDING_CHANGED=1
                 break
                 ;;
@@ -281,7 +282,7 @@ else
     BUSINESS_WEB_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            business-web/*|landing/*|infra/caddy/staging-web.Caddyfile|infra/k8s/staging/web-caddy-configmap.yaml)
+            business-web/*|landing/*|contracts/i18n/*|contracts/testdata/enterprise/expense/*|infra/caddy/staging-web.Caddyfile|infra/k8s/staging/web-caddy-configmap.yaml)
                 BUSINESS_WEB_CHANGED=1
                 break
                 ;;
@@ -307,6 +308,27 @@ else
             echo "WARNING: company Caddy check not run locally: Docker unavailable" >&2
         fi
     fi
+    # The Caddy file of the host in front of the web tier, in a real Caddy.
+    HOST_EDGE_CHANGED=0
+    while IFS= read -r f || [[ -n "$f" ]]; do
+        case "$f" in
+            infra/caddy/host/*)
+                HOST_EDGE_CHANGED=1
+                break
+                ;;
+        esac
+    done <<< "$CHANGED_ALL"
+    if [[ "$HOST_EDGE_CHANGED" == "1" ]] && runs web; then
+        echo "== host edge selection =="
+        if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+            python3 infra/caddy/host/test_host_edge.py
+        elif [[ "${CI:-}" == "true" ]]; then
+            echo "ERROR: the host Caddy check needs Docker in CI" >&2
+            exit 1
+        else
+            echo "WARNING: host Caddy check not run locally: Docker unavailable" >&2
+        fi
+    fi
     # Bounded Rust selection (RST-04): tools-area changes run the frozen
     # Rust gate (fmt, clippy, locked tests). Quick verification itself is
     # never disabled or skipped by this selection.
@@ -330,7 +352,7 @@ else
     DEVELOPER_WEB_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            developer-web/*|landing/static/index.html|landing/static/assets/*|landing/scripts/*|landing/content/*|contracts/openapi/commercial-v1.yaml|backend/internal/modules/commercialapi/domain/terms.go|backend/internal/modules/commercialapi/domain/plan.go)
+            developer-web/*|landing/static/index.html|landing/static/assets/*|landing/scripts/*|landing/content/*|contracts/i18n/*|contracts/openapi/commercial-v1.yaml|backend/internal/modules/commercialapi/domain/terms.go|backend/internal/modules/commercialapi/domain/plan.go)
                 DEVELOPER_WEB_CHANGED=1
                 break
                 ;;

@@ -247,6 +247,7 @@ test('discovery files: llms.txt and .well-known/security.txt exist and are popul
     assert.ok(llmsContent.includes('https://abastevo.com.br/'), 'llms.txt must have resolved canonical origin');
     assert.ok(!llmsContent.includes('{{CANONICAL_ORIGIN}}'), 'llms.txt must not contain unresolved placeholders');
     const llmsLines = llmsContent.split('\n');
+    assert.ok(!llmsContent.includes('/portal-manifest.json'), 'llms.txt must not send readers to a path the public edge refuses');
     for (const route of LLMS_DATA_ROUTES) {
       assert.ok(llmsLines.some((line) => line.endsWith(': https://abastevo.com.br' + route)), 'llms.txt must list ' + route);
     }

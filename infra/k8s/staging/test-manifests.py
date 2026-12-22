@@ -101,7 +101,9 @@ class StagingManifests(unittest.TestCase):
         api=pod["containers"][0]
         self.assertEqual(api["startupProbe"]["httpGet"]["path"],"/health/live")
         self.assertEqual(api["readinessProbe"]["periodSeconds"],3)
-        self.assertEqual(api["readinessProbe"]["failureThreshold"],2)
+        # One replica: unready means that nobody answers. Six seconds of a slow
+        # database made the pod unready and its answers became edge errors.
+        self.assertEqual(api["readinessProbe"]["failureThreshold"],5)
         for container in pod["containers"]:
             self.assertEqual(container["imagePullPolicy"],"IfNotPresent")
 
@@ -131,7 +133,10 @@ class StagingManifests(unittest.TestCase):
             self.assertEqual(container["envFrom"],[{"secretRef":{"name":"abastevo-temp-secrets"}}])
         agent=(ROOT.parent.parent/"deploy"/"agent"/"runtime"/"k8s.sh").read_text()
         self.assertNotIn("ANPFUEL_RUNTIME_DATABASE_URL",agent)
-        self.assertEqual(agent.count("envFrom:"),3)
+        # The Jobs need one value of the Secret, the owner DSN, and get no other.
+        self.assertNotIn("envFrom:",agent)
+        self.assertEqual(agent.count("secretKeyRef:"),3)
+        self.assertEqual(agent.count("key: ANPFUEL_DATABASE_URL\n"),3)
         self.assertEqual(agent.count("\\$ANPFUEL_DATABASE_URL"),2)
         registry=(ROOT/"registry-sync-cronjob.yaml").read_text()
         self.assertIn("key: ANPFUEL_DATABASE_URL",registry)
@@ -148,6 +153,111 @@ class StagingManifests(unittest.TestCase):
             for name in ("DATABASE_USER","DATABASE_PASSWORD","DATABASE_NAME","MINIO_ROOT_USER","MINIO_ROOT_PASSWORD"):
                 self.assertEqual(env[name],"",container["name"])
             self.assertEqual(container["securityContext"],{"allowPrivilegeEscalation":False,"capabilities":{"drop":["ALL"]},"runAsNonRoot":True})
+
+    LIVE_ONLY_ONCE={
+        "api":{"ANPFUEL_MAIL_MODE":"smtp","ANPFUEL_SMTP_HOST":"${SMTP_HOST}","ANPFUEL_SMTP_PORT":"587","ANPFUEL_SMTP_TLS":"starttls",
+               "ANPFUEL_SMTP_PASSWORD_FILE":"/run/secrets/account-smtp/password"},
+        "worker":{"ANPFUEL_ENTERPRISE_PORTAL_INDEXABLE":"true","ANPFUEL_ENTERPRISE_EXPORT_WINDOW_WEEKS":"12"}}
+    BOTH={"ANPFUEL_FORUM_ENABLED":"true","ANPFUEL_STORE_ENVIRONMENT":"production","ANPFUEL_PLAY_PACKAGE_NAME":"com.abastevo",
+          "ANPFUEL_PLAY_PRODUCTS":"abastevo_premium:monthly,yearly","ANPFUEL_PLAY_PUSH_SUBSCRIPTION":"${PLAY_PUSH_SUBSCRIPTION}",
+          "ANPFUEL_PLAY_PUSH_AUDIENCE":"https://abastevo.com.br/v1/premium/provider-notifications",
+          "ANPFUEL_PLAY_PUSH_SERVICE_ACCOUNT":"${PLAY_PUSH_SERVICE_ACCOUNT}"}
+
+    def test_a_rebuild_keeps_forum_portal_payments_and_mail(self):
+        # These settings were live only: a manifest without them would hide the
+        # portal from search and switch off the forum, purchases and recovery mail.
+        pod=obj("api-deployment.yaml")["spec"]["template"]["spec"]
+        for container in pod["containers"]:
+            env={e["name"]:e for e in container["env"]}
+            for name,value in {**self.BOTH,**self.LIVE_ONLY_ONCE[container["name"]]}.items():
+                self.assertEqual(env[name].get("value"),value,(container["name"],name))
+            for name in ("ANPFUEL_STORE_TOKEN_KEY","ANPFUEL_STORE_BINDING_KEY"):
+                self.assertEqual(env[name]["valueFrom"]["secretKeyRef"],{"name":"abastevo-play-billing","key":name})
+            mounts={m["name"]:m for m in container["volumeMounts"]}
+            files=[e["value"] for n,e in env.items() if n.endswith("_FILE")]
+            for path in files:
+                [mount]=[m for m in mounts.values() if path.startswith(m["mountPath"]+"/")]
+                self.assertTrue(mount["readOnly"])
+        api={e["name"]:e for e in pod["containers"][0]["env"]}
+        for name,key in (("ANPFUEL_SMTP_USERNAME","username"),("ANPFUEL_SMTP_FROM","from"),("ANPFUEL_SMTP_FROM_NAME","name")):
+            self.assertEqual(api[name]["valueFrom"]["secretKeyRef"],{"name":"abastevo-recovery-smtp","key":key})
+
+    def test_manifests_hold_no_release_state_or_private_names(self):
+        # The agent writes the revision; a stale copy here would replace it. The
+        # repository is public: the mail host and cloud accounts are placeholders.
+        text="".join(p.read_text() for p in ROOT.glob("*.yaml"))
+        self.assertNotIn("source-revision",text)
+        for private in ("gserviceaccount.com","projects/","smtp."):
+            self.assertNotIn(private,text)
+
+    def test_limit_range_matches_the_namespace(self):
+        limits=obj("limitrange.yaml")
+        self.assertEqual((limits["kind"],limits["metadata"]),("LimitRange",{"name":"abastevo-temp-limits","namespace":"abastevo-temp"}))
+        self.assertEqual(limits["spec"]["limits"],[{"type":"Container","default":{"cpu":"500m","memory":"512Mi"},"defaultRequest":{"cpu":"100m","memory":"128Mi"}}])
+
+    def test_database_answers_only_its_clients(self):
+        # Every pod of the cluster could open 5432; the password was the only
+        # control. Each client is found by the label that its template has.
+        policy=obj("db-networkpolicy.yaml")
+        self.assertEqual(policy["metadata"],{"name":"abastevo-temp-db","namespace":"abastevo-temp"})
+        spec=policy["spec"]
+        self.assertEqual(spec["podSelector"],{"matchLabels":{"app":"abastevo-temp-db"}})
+        self.assertIn("      app: abastevo-temp-db\n",(ROOT/"db-statefulset.yaml").read_text())
+        self.assertEqual(spec["policyTypes"],["Ingress"])
+        [rule]=spec["ingress"]
+        self.assertEqual(rule["ports"],[{"protocol":"TCP","port":5432}])
+        self.assertTrue(all(set(peer)=={"podSelector"} for peer in rule["from"]))
+        apps,agent=rule["from"]
+        [allowed]=apps["podSelector"]["matchExpressions"]
+        self.assertEqual((allowed["key"],allowed["operator"]),("app","In"))
+        clients=set()
+        for path in sorted(ROOT.glob("*.yaml")):
+            if "ANPFUEL_DATABASE_URL" in path.read_text():
+                template=path.read_text().split("template",1)[1] if path.name.startswith("registry") else ""
+                if template:
+                    clients.add(re.findall(r"labels:\n\s+app: (\S+)",template)[-1])
+                else:
+                    doc=obj(path.name)["spec"]
+                    clients.add((doc["jobTemplate"]["spec"] if "jobTemplate" in doc else doc)["template"]["metadata"]["labels"]["app"])
+        # A manual registry run has no manifest; its guard demands this label.
+        guard=(ROOT.parent.parent/"scripts"/"load"/"guard_job.py").read_text()
+        clients.add(re.search(r'get\("app"\) != "([a-z-]+)"',guard).group(1))
+        self.assertEqual(set(allowed["values"]),clients)
+        self.assertEqual(agent["podSelector"]["matchLabels"],{"app.kubernetes.io/managed-by":"abastevo-deploy-agent"})
+        jobs=(ROOT.parent.parent/"deploy"/"agent"/"runtime"/"k8s.sh").read_text().split("kind: Job")[1:]
+        self.assertEqual(len(jobs),3)
+        for job in jobs:
+            self.assertIn("app.kubernetes.io/managed-by: abastevo-deploy-agent",job.split("  template:",1)[1].split("    spec:",1)[0])
+
+    def test_every_pod_has_the_default_system_call_filter(self):
+        runtime={"type":"RuntimeDefault"}
+        for name in ("api-deployment.yaml","storage-deployment.yaml"):
+            self.assertEqual(obj(name)["spec"]["template"]["spec"]["securityContext"]["seccompProfile"],runtime,name)
+        for name in ("daily-backup-cronjob.yaml","monitoring-cronjob.yaml"):
+            self.assertEqual(obj(name)["spec"]["jobTemplate"]["spec"]["template"]["spec"]["securityContext"]["seccompProfile"],runtime,name)
+        for name in ("db-statefulset.yaml","web-deployment.yaml","registry-sync-cronjob.yaml"):
+            self.assertRegex((ROOT/name).read_text(),r"seccompProfile:\n\s+type: RuntimeDefault\n",name)
+        database=(ROOT/"db-statefulset.yaml").read_text()
+        self.assertIn("      automountServiceAccountToken: false\n",database)
+        self.assertIn("        securityContext:\n          allowPrivilegeEscalation: false\n",database)
+        # Operator tools of October were mounted next to the serving processes.
+        api=(ROOT/"api-deployment.yaml").read_text()
+        self.assertNotIn("rst-compatible-binaries",api)
+        self.assertNotIn("${RST_",api)
+
+    def test_agent_jobs_are_confined(self):
+        jobs=(ROOT.parent.parent/"deploy"/"agent"/"runtime"/"k8s.sh").read_text().split("kind: Job")[1:]
+        for job in jobs:
+            role=re.search(r"abastevo.com/role: (\w+)",job).group(1)
+            pod=job.split("\nYAML",1)[0]+"\n"
+            self.assertIn("      securityContext:\n        seccompProfile:\n          type: RuntimeDefault\n",pod,role)
+            self.assertIn("            allowPrivilegeEscalation: false\n",pod,role)
+            # Ends for certain inside the 15 s that the agent still waits.
+            self.assertIn("      terminationGracePeriodSeconds: 10\n",pod,role)
+            self.assertIn('              drop: ["ALL"]\n',pod,role)
+            # The dump directory belongs to the agent's user with mode 700; root
+            # without this one capability cannot write there.
+            self.assertEqual('add: ["DAC_OVERRIDE"]' in pod,role=="backup",role)
 
     def test_public_reads_are_cached_and_bounded(self):
         [api]=[c for c in obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"] if c["name"]=="api"]
@@ -309,13 +419,51 @@ class StagingManifests(unittest.TestCase):
             keys.update(re.findall(r"\$\{([A-Z0-9_]+)\}", path.read_text()))
         with tempfile.TemporaryDirectory() as directory:
             env=Path(directory)/"render.env"
-            env.write_text("".join(k+"=fixture-value\n" for k in keys))
-            output=subprocess.check_output(["python3",str(ROOT/"render.py"),*map(str,paths)],env={**os.environ,"STAGING_RENDER_ENV":str(env)},text=True)
+            env.write_text("".join(k+"=fixture-value\n" for k in keys if not k.endswith("_IMAGE"))+"PRIVATE_STORAGE_IMAGE=fixture:local\n")
+            state=Path(directory)/"current.json"
+            state.write_text(json.dumps({"images":{r:f"ghcr.io/fixture/{r}@sha256:{c*64}" for r,c in (("api","a"),("worker","b"))}}))
+            output=subprocess.check_output(["python3",str(ROOT/"render.py"),*map(str,paths)],
+                env={**os.environ,"STAGING_RENDER_ENV":str(env),"STAGING_RELEASE_STATE":str(state)},text=True)
             documents=[json.loads(x) for x in output.split("\n---\n")]
             self.assertEqual(len(documents),5)
             script=documents[2]["data"]["start.sh"]
             self.assertIn('$MINIO_ROOT_USER',script)
             self.assertNotIn("${PRIVATE_MEDIA_PATH}",output)
+            self.assertEqual([c["image"][-1] for c in documents[0]["spec"]["template"]["spec"]["containers"]],["a","b"])
+
+    def render(self,template,values,state=None):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/"t.yaml").write_text(template)
+            (root/"render.env").write_text("".join(f"{k}={v}\n" for k,v in values.items()))
+            env={**os.environ,"STAGING_RENDER_ENV":str(root/"render.env")}
+            env.pop("STAGING_RELEASE_STATE",None)
+            if state is not None:
+                (root/"current.json").write_text(json.dumps(state))
+                env["STAGING_RELEASE_STATE"]=str(root/"current.json")
+            return subprocess.run(["python3",str(ROOT/"render.py"),str(root/"t.yaml")],env=env,text=True,capture_output=True)
+
+    def test_render_takes_release_images_from_the_running_release(self):
+        # A digest left in the operator's file would roll production back.
+        old,new=("ghcr.io/x/api@sha256:"+c*64 for c in "ab")
+        refused=self.render("${API_IMAGE}",{"API_IMAGE":old})
+        self.assertNotEqual(refused.returncode,0)
+        self.assertIn("STAGING_RELEASE_STATE",refused.stderr)
+        done=self.render("${API_IMAGE}",{"API_IMAGE":old},{"images":{"api":new}})
+        self.assertEqual((done.returncode,done.stdout),(0,new),done.stderr)
+
+    def test_render_refuses_an_image_that_can_change(self):
+        pinned="caddy:2.10.2-alpine@sha256:"+"c"*64
+        self.assertEqual(self.render("${CADDY_IMAGE}",{"CADDY_IMAGE":pinned}).returncode,0)
+        for name,value in (("CADDY_IMAGE","caddy:2.10.2-alpine"),("MONITORING_IMAGE","ghcr.io/x/api:latest"),("CADDY_IMAGE",pinned[:-1])):
+            result=self.render("${"+name+"}",{name:value})
+            self.assertNotEqual(result.returncode,0,value)
+            self.assertIn(f"{name} needs a sha256 digest",result.stderr)
+            self.assertEqual(result.stdout,"")
+        # Built on the host and never pushed, so no registry digest exists.
+        local=self.render("${PRIVATE_STORAGE_IMAGE}",{"PRIVATE_STORAGE_IMAGE":"abastevo-storage:dev-preview"})
+        self.assertEqual(local.returncode,0,local.stderr)
+        self.assertIn("local image without a digest",local.stderr)
 
 if __name__ == "__main__":
     unittest.main()

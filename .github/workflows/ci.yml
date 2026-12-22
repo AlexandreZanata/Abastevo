@@ -8,13 +8,18 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
-    paths-ignore:
-      - docs/**
-      - contracts/**
-      - infra/**
-      - backend/**
-      - '*.md'
-      - .github/workflows/backend.yml
+    # Everything except what the Android build and its tests never read. The app
+    # embeds the legal texts of the backend, and many tests read the fixtures
+    # and the locale registry in contracts/. The last pattern that matches wins.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!infra/**'
+      - '!backend/**'
+      - 'backend/internal/platform/legalterms/text/**'
+      - '!contracts/openapi/**'
+      - '!*.md'
+      - '!.github/workflows/backend.yml'
 
 permissions:
   contents: read

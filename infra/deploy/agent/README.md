@@ -20,6 +20,7 @@ Verification and plan (every mode):
    GitHub request (see [GitHub API quota](#github-api-quota)).
 4. Compare with `current.json` and write a mode-600 plan receipt
    (`abastevo-deploy-plan-v1`; `action` is `no-change` when nothing differs).
+   Plan receipts leave after 14 days; deploy, failure and baseline receipts stay.
 
 Apply (`ABASTEVO_APPLY=1`), in fixed order:
 
@@ -27,21 +28,28 @@ Apply (`ABASTEVO_APPLY=1`), in fixed order:
    above the database, or when the target `schema_min_supported` is above the
    current floor (a contract change is never automatic).
 2. Verified backup Job (`pg_dump -Fc`, `pg_restore --list`, SHA-256 re-checked
-   on the host; last 7 kept).
-3. Migration Job with the signed `migrate` image (`backoffLimit: 0`).
+   on the host; last `ABASTEVO_BACKUP_KEEP` (20) kept).
+3. Migration Job with the signed `migrate` image (`backoffLimit: 0`). The
+   cluster ends every agent Job 15 s before `ABASTEVO_JOB_TIMEOUT`, so none goes
+   on after its release was refused; a Job that fails is noticed at once.
 4. One `kubectl set image` for the `api` and `worker` containers, then
    `rollout status`.
-5. Smoke: `/health/ready`, `/`, `/consultar/`, one station read, the portal
-   manifest and one search shard.
-6. Extract the signed landing layer to `releases/<sha>` and switch the relative
-   `current` symlink atomically (last 5 kept); smoke again.
+5. Smoke: `/health/ready`, `/`, `/consultar/`, one station read and the search
+   index that the served `/consultar/` page names. Every address carries its own
+   query, so an edge cache cannot answer for the release under test.
+6. Extract the signed landing layer to `releases/<sha>`, copy the fingerprinted
+   files of the old and new landing (CSS, JS, JSON, pictures, fonts) to
+   `retained-assets/assets/`, and switch the relative `current` symlink
+   atomically (last 5 releases kept); smoke again. Retained files leave
+   `ABASTEVO_ASSET_KEEP_DAYS` (30) after the last release that used them.
 7. Write `current.json` last, then a `abastevo-deploy-receipt-v1` receipt.
 
 Any failure after the image update runs `rollout undo` and restores the
 previous landing; earlier failures leave the cluster untouched. Failed applies
 write a failure receipt, and `current.json` changes only on success.
 Migrations are never rolled back; the additive window keeps the previous image
-valid.
+valid. A cluster call or Job that fails leaves its last three lines in the
+journal, with credentials in addresses cut.
 
 ## Commands
 
@@ -97,6 +105,7 @@ kubeconfig it names. Keys:
   `ABASTEVO_API_CONTAINER`, `ABASTEVO_WORKER_CONTAINER`, `ABASTEVO_DB_SECRET`,
   `ABASTEVO_DB_IMAGE`, `ABASTEVO_ROLLOUT_TIMEOUT`, `ABASTEVO_JOB_TIMEOUT`,
   `ABASTEVO_SMOKE_TIMEOUT`, `ABASTEVO_BACKUP_KEEP`, `ABASTEVO_LANDING_KEEP`,
+  `ABASTEVO_ASSET_KEEP_DAYS`,
   `ABASTEVO_ALLOW_SURGE`, `ABASTEVO_SURGE_RESOURCE_QUOTA`,
   `ABASTEVO_SURGE_CPU_MILLI`, `ABASTEVO_SURGE_WAIT`, `ABASTEVO_SURGE_INTERVAL`,
   `ABASTEVO_DRAIN_TIMEOUT`, `ABASTEVO_KUBECTL`, `ABASTEVO_LIBDIR`,
@@ -155,7 +164,8 @@ lists all environment variables and the timer commands.
 ## Host check
 
 `abastevo-host-check.timer` runs `host-check.py` as root every 10 minutes
-(read-only apart from its ledger in `/var/lib/abastevo-host-check`). It pushes
+(read-only apart from its ledger in `/var/lib/abastevo-host-check`, which also
+keeps the last API counters). It pushes
 to the operator's ntfy topic (`/etc/abastevo-monitoring/ntfy-topic`, never in
 Git) when a rule starts firing, when what fires changes (for example another
 unit fails), every 4 hours while it keeps firing, and once when it resolves.
@@ -175,6 +185,12 @@ unit fails), every 4 hours while it keeps firing, and once when it resolves.
 | `backup_job_stale` | critical | CronJob `abastevo-daily-backup` missing, suspended or no success for 26 h |
 | `backup_stale` | critical | no verified `daily-*` copy younger than 26 h in `/opt/abastevo-temp/backups/daily` |
 | `offsite_stale` | warning | `.offsite-pulled` in that directory exists and is older than 72 h (the [off-host pull](../../../docs/operations/backup.md#off-host-copy) stopped) |
+| `release_rejected` | critical | the newest release was refused and the older one keeps running (`checked.json` against `current.json`); names the stage |
+| `deploy_hold` | critical | an incomplete rollback holds every release |
+| `pod_unhealthy` | critical | a service container ended in the last 12 min (a kill by the liveness probe ends with code 0), cannot start (`CrashLoopBackOff`, image or config errors), or its pod is not ready for 5 min; Job pods are left out |
+| `api_errors` | warning, critical from 50% | at least 20 API answers and 5% of all since the last run are 5xx (health probes left out); names the worst route. Read from the pod's private metrics through a port-forward |
+| `edge_down` | critical | the host's `caddy.service` is not active |
+| `public_site_down` | critical | `https://abastevo.com.br/` or its `/health/ready` gives no 200 in three attempts 20 s apart, through DNS and Cloudflare |
 | `check_failed` | critical | a check could not run (named in the notice); it is unknown, never green |
 
 Thresholds are `HOST_CHECK_*` variables in `host-check.py` (set them in a

@@ -45,9 +45,36 @@ def run():
                            "caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d")
     name = "enterprise-plat008-caddy-" + str(os.getpid())
     with tempfile.TemporaryDirectory(prefix="empresas-caddy-") as directory, \
-            tempfile.TemporaryDirectory(prefix="portal-caddy-") as portal_directory:
+            tempfile.TemporaryDirectory(prefix="portal-caddy-") as portal_directory, \
+            tempfile.TemporaryDirectory(prefix="earlier-caddy-") as earlier_directory:
         tree = Path(directory)
         portal = Path(portal_directory)
+        # Files of releases that are no longer current: hashed landing assets
+        # the deploy agent retained, and the portal release before this one.
+        earlier = Path(earlier_directory)
+        retained_assets, portal_releases = earlier / "retained-assets", earlier / "releases"
+        old_release, new_release, partial = "a" * 64, "b" * 64, ".tmp-" + "c" * 64
+        old_search = f"dados/busca/{old_release}"
+        for relative, body in {
+                "retained-assets/assets/styles.0a1b2c3d.css": "earlier landing style",
+                "retained-assets/assets/art/scene.0a1b2c3d.webp": "earlier landing picture",
+                f"releases/{old_release}/{old_search}/indice.json": "earlier index",
+                f"releases/{old_release}/{old_search}/p/n-pos.json": "earlier prefix",
+                f"releases/{old_release}/{old_search}/precos/parts/{'1' * 16}-000000.json": "earlier part",
+                f"releases/{old_release}/{old_search}/fiscalizacao.json": "earlier official records",
+                f"releases/{old_release}/{old_search}/parts/{'1' * 16}-000000.json": "earlier official part",
+                f"releases/{old_release}/dados/{old_release}/precos.csv": "earlier download",
+                f"releases/{old_release}/consultar/index.html": "earlier page",
+                f"releases/{old_release}/postos/retirado/index.html": "earlier page",
+                f"releases/{partial}/dados/busca/{'c' * 64}/indice.json": "half-copied index"}.items():
+            target = earlier / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(body)
+        current_index = portal / f"dados/busca/{new_release}/indice.json"
+        current_index.parent.mkdir(parents=True)
+        current_index.write_text("current index")
+        (portal / "consultar").mkdir()
+        (portal / "consultar/index.html").write_text("current page")
         shutil.copytree(ROOT / "business-web/dist", tree / "empresas")
         (tree / "index.html").write_text("Synthetic landing sentinel")
         association = tree / ".well-known" / "apple-app-site-association"
@@ -59,6 +86,10 @@ def run():
         (tree / "sitemap.xml").write_text("Synthetic landing sitemap sentinel")
         (tree / "admin/login").mkdir(parents=True)
         (tree / "admin/login/index.html").write_text("Synthetic admin sentinel")
+        (tree / "developers/console").mkdir(parents=True)
+        (tree / "developers/index.html").write_text("Synthetic developer sentinel")
+        (tree / "developers/console/index.html").write_text("Synthetic console sentinel")
+        (portal / "portal-manifest.json").write_text("{}")
         (portal / "sitemap.xml").write_text("Synthetic portal sitemap sentinel")
         for root, routes, marker in ((portal, portal_pages, "portal"), (tree, landing_pages, "landing")):
             for route in routes:
@@ -74,7 +105,9 @@ def run():
             subprocess.run(["docker", "run", "--rm", "-d", "--name", name, "-p", "127.0.0.1::8080",
                             "-v", str(config) + ":/etc/caddy/Caddyfile:ro",
                             "-v", str(tree) + ":/srv/landing/current:ro",
-                            "-v", str(portal) + ":/srv/portal/current:ro", image,
+                            "-v", str(portal) + ":/srv/portal/current:ro",
+                            "-v", str(retained_assets) + ":/srv/landing/retained-assets:ro",
+                            "-v", str(portal_releases) + ":/srv/portal/releases:ro", image,
                             "caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"],
                            check=True, stdout=subprocess.DEVNULL)
             port = subprocess.check_output(["docker", "port", name, "8080/tcp"], text=True).strip().split(":")[-1]
@@ -186,6 +219,54 @@ def run():
                 assert request(route)[:3:2] == (200, f"Synthetic landing page for {route}".encode()), route
             for route in ["/en/fuel-prices/missing/", "/es/precios/missing/", "/en/stations/", "/es/fiscalizacion/missing/", "/es/forum/", "/en/consultar/"]:
                 assert request(route)[0] == 404, route
+            # A shared cache keeps public pages for minutes, survives an origin
+            # failure with them, and never learns to keep anything else.
+            edge_ttl = "Cloudflare-CDN-Cache-Control"
+            for route, expected in (
+                    ("/", "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"),
+                    ("/revendas/", "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"),
+                    ("/en/guides/", "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"),
+                    ("/en/fuel-prices/regular-gasoline/pr/", "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"),
+                    ("/sitemap-portal.xml", "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"),
+                    ("/es/foro/dados/", "public, max-age=60, stale-while-revalidate=60, stale-if-error=600"),
+                    ("/en/forum/dados/edicao-44093819/", "public, max-age=60, stale-while-revalidate=60, stale-if-error=600")):
+                code, headers, _ = request(route)
+                assert code == 200 and headers.get_all(edge_ttl) == [expected], f"{route}: {headers.get_all(edge_ttl)}"
+            _, headers, _ = request("/revendas/")
+            code, headers, _ = request("/revendas/", {"If-None-Match": headers["ETag"]})
+            assert code == 304 and headers.get(edge_ttl), "A revalidated page loses its edge lifetime"
+            for route in ("/revendas/?p=00000000-0000-4000-8000-000000000001", "/empresas/", "/empresas/entrar/",
+                          "/admin/login/", "/developers/", "/developers/console/", "/missing/", "/en/forum/missing/",
+                          "/portal-manifest.json", f"/dados/busca/{new_release}/indice.json", "/assets/styles.0a1b2c3d.css"):
+                assert not request(route)[1].get(edge_ttl), f"{route} offers itself to a shared cache"
+            assert request("/sitemap-portal.xml")[1]["Cache-Control"] == "public, max-age=3600, must-revalidate"
+            assert request("/developers/")[1]["Cache-Control"].startswith("public, max-age=3600, must-revalidate")
+            assert request("/developers/console/")[1].get_all("Cache-Control") == ["no-store"]
+            immutable = "public, max-age=31536000, immutable"
+            for route, expected in (
+                    ("/assets/styles.0a1b2c3d.css", b"earlier landing style"),
+                    ("/assets/art/scene.0a1b2c3d.webp", b"earlier landing picture"),
+                    (f"/dados/busca/{new_release}/indice.json", b"current index"),
+                    (f"/{old_search}/indice.json", b"earlier index"),
+                    (f"/{old_search}/p/n-pos.json", b"earlier prefix"),
+                    (f"/{old_search}/precos/parts/{'1' * 16}-000000.json", b"earlier part")):
+                code, headers, raw = request(route)
+                assert (code, raw) == (200, expected), f"{route}: {code} {raw[:80]!r}"
+                assert headers["Cache-Control"] == immutable, route
+            assert request(f"/dados/{old_release}/precos.csv")[:3:2] == (200, b"earlier download")
+            # Withdrawn official records, half-copied releases and pages of an
+            # earlier release never come back.
+            for route in ("/assets/styles.ffffffff.css", f"/{old_search}/fiscalizacao.json",
+                          f"/{old_search}/parts/{'1' * 16}-000000.json", f"/dados/busca/{'c' * 64}/indice.json",
+                          f"/dados/busca/{'d' * 64}/indice.json", "/postos/retirado/",
+                          "/dados/busca/*/indice.json"):
+                code, headers, _ = request(route)
+                assert code == 404 and headers["Cache-Control"] == "no-cache", f"{route}: {code}"
+            assert request(f"/dados/busca/{old_release}/..%2f..%2f..%2fconsultar/")[2] == b"current page"
+            # A withdrawn portal has no current release: nothing older answers.
+            (portal / "consultar/index.html").unlink()
+            assert request(f"/{old_search}/indice.json")[0] == 404, "A withdrawn portal still serves search files"
+            print("PASS: Caddy earlier hashed assets and search files, without withdrawn records")
             print("PASS: Caddy localized portal routing and canonical redirects")
             print("PASS: Caddy company entry, canonical deep links, private cache/conditional rules without validators, fingerprinted-only immutable assets, revalidated licences, real 404s, public/admin separation, official-origin indexing with private noindex")
         finally:
