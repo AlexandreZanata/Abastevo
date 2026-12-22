@@ -1,4 +1,4 @@
-import { dateTime } from './format.js';
+import { dateTime, money } from './format.js';
 import { ApiError, type CompanyTransport, type ContentTransport } from './api.js';
 import { CheckPanelApi, type ContentFile } from './checks.js';
 import { isDataMode, type Authority, isUuid, record, may, validOrganization } from './model.js';
@@ -69,6 +69,8 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
   protected relevant(state: Review): boolean { return pending(state); }
   // An optional filter of the history, sent with each page.
   protected get narrowed(): { state?: Review } { return {}; }
+  // What a detail asks for by name, because the installed apps do not know it.
+  protected get asked(): Json { return {}; }
   protected refresh(item: Item, detail: Detail): Item { return { ...item, review: detail.review, revision: detail.revision }; }
   protected abstract readonly permission: string;
   protected abstract parseRow(raw: unknown): Item;
@@ -143,7 +145,7 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
     if (!isUuid(id)) { this.show({ message: 'Confira o código do registro.' }); return; }
     this.show({ detail: null, vehicle: '', driver: '' });
     await this.run(async (org, signal) => {
-      const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + id + '/' + this.audience + '/read', {}, signal);
+      const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + id + '/' + this.audience + '/read', this.asked, signal);
       if (signal.aborted) return;
       const detail = this.parseDetail(raw, id);
       // Never present a decision as still pending from an older queue snapshot.
@@ -180,6 +182,14 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
   }
 }
 
+// The company amount of an approval that accepted less than the share that was
+// sent, or '' for all of it (B-BR-EMP-754).
+export function lowered(v: unknown): string {
+  if (v === undefined) return '';
+  check(typeof v === 'string' && /^[1-9]\d{0,11}$/.test(v));
+  return v;
+}
+
 // The approvals of a cost that needs more than one person (B-BR-EMP-747..748).
 // Servers before this field, and costs that one person decides, send nothing.
 export function parseApprovals(raw: unknown, review: Review, warnings: object = {}) {
@@ -188,9 +198,9 @@ export function parseApprovals(raw: unknown, review: Review, warnings: object = 
   check(Array.isArray(v.given) && v.given.length <= 2 && typeof open === 'boolean' && (pending(review)
     ? (required === 2 || required === 3) && v.given.length < required : required === 0 && !open && v.given.length > 0));
   const given = v.given.map(value => {
-    const step = record(value), notes = Object.entries(record(step.warning_notes));
-    check(instant(step.recorded_at) && validReason(step.reason, false) && notes.every(([code, text]) => known(warnings, code) && validReason(text)));
-    return { at: step.recorded_at, reason: step.reason, notes: notes as [string, string][] };
+    const step = record(value), notes = Object.entries(record(step.warning_notes)), approved = lowered(step.approved_company_centavos);
+    check(instant(step.recorded_at) && validReason(step.reason, approved !== '') && notes.every(([code, text]) => known(warnings, code) && validReason(text)));
+    return { at: step.recorded_at, reason: step.reason, approved, notes: notes as [string, string][] };
   });
   return { required: required as number, given, open };
 }
@@ -351,7 +361,7 @@ export function reviewElements(doc: Document, prefix: string) {
     if (required) fields([['Aprovações', given.length + ' de ' + required]]);
     const list = el('history'), lines = [...list.children];
     for (const [i, step] of given.entries()) {
-      const li = node('li', [dateTime(step.at), (i + 1) + 'ª aprovação', step.reason].filter(Boolean).join(' · '));
+      const li = node('li', [dateTime(step.at), (i + 1) + 'ª aprovação', step.approved && 'Aprovou ' + money(step.approved) + ' para a empresa', step.reason].filter(Boolean).join(' · '));
       for (const [code, text] of step.notes) li.append(node('p', labels[code] + ' — ' + text));
       list.insertBefore(li, lines[entries.findIndex(e => Date.parse(e.at) > Date.parse(step.at))] ?? null);
     }

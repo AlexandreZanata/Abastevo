@@ -392,7 +392,7 @@ test('B-BR-EMP-747: an approval that is not the last one keeps the review open a
   assert.equal(sent[0].revision, 2);
   assert.match(c.state.message, /aprovação de outra pessoa/);
   assert.equal(c.state.detail.review, 'IN_REVIEW');
-  assert.deepEqual(c.state.detail.approvals, { required: 2, given: [{ at, reason: 'Comprovante conferido', notes: [] }], open: false });
+  assert.deepEqual(c.state.detail.approvals, { required: 2, given: [{ at, reason: 'Comprovante conferido', approved: '', notes: [] }], open: false });
 });
 
 test('B-BR-EMP-747: a step is accepted only as the answer to an approval of the same sequence', async () => {
