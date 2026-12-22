@@ -226,7 +226,14 @@ test('the account directory opens with accounts.read and keeps benefits and badg
   const account = { account_id: id(7), alias: 'motorista', status: 'active', granted: true, paid: false, created_at: '2026-12-16T12:00:00Z' };
   const page = await open('/admin/accounts/', (input) => jsonResponse(200, input.endsWith(account.account_id)
     ? { ...account, grants: [] } : { items: [account], next_cursor: '' }), { who: { owner: false, member_name: 'Dora', permissions: ['accounts.read'] } });
-  page.byId('account-all').click();
+  // An employee looks one person up; only the owner lists every account.
+  assert.equal(page.byId('account-all').hidden, true);
+  page.byId('search-form').dispatch('submit');
+  await settle();
+  assert.match(page.byId('search-error').textContent, /ao menos 3/);
+  assert.equal(buttons(page.byId('results')).length, 0);
+  page.byId('search-q').value = 'motorista';
+  page.byId('search-form').dispatch('submit');
   await settle();
   buttons(page.byId('results'))[0].click();
   await settle();

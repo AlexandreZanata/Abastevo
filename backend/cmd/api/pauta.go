@@ -7,6 +7,7 @@ import (
 	"time"
 
 	account "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
+	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 	editorial "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/pauta/adapters"
 	web "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/pauta/adapters/http"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/pauta/application"
@@ -45,6 +46,9 @@ func registerPauta(r chi.Router, pool *pgxpool.Pool, c config.PautaConfig, accou
 		}
 		accounts.RequestBillingExit = func(ctx context.Context, id string) error {
 			if err := b.Close(ctx, id); err != nil {
+				if errors.Is(err, billing.ErrConflict) {
+					return accountdomain.ErrPautaRenewal
+				}
 				return err
 			}
 			return exit(ctx, id)

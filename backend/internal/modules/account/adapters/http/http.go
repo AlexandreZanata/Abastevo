@@ -604,6 +604,10 @@ func (h Handler) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, r, http.StatusConflict, "account.revendas_renewal", "Cancel the Revendas renewal at /revendas/#account before deleting the account.", nil)
 		return
 	}
+	if errors.Is(err, domain.ErrPautaRenewal) {
+		httpapi.WriteError(w, r, http.StatusConflict, "account.pauta_renewal", "Cancel the Pauta renewal at /pauta/ before deleting the account.", nil)
+		return
+	}
 	if err != nil {
 		// The proof was valid: an unregistered failure (trigger, commit,
 		// billing provider) is an outage, never a reason to sign out.

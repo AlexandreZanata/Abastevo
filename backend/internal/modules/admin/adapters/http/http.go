@@ -336,6 +336,11 @@ func (h Handler) searchAccounts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filter := app.AccountFilter{Query: strings.TrimSpace(query.Get("q")), Status: query.Get("status"), Access: query.Get("access"), Limit: limit + 1}
+	// Only the owner browses the whole directory. An employee looks one person up.
+	if session, ok := SessionFromContext(r.Context()); !ok || (!session.Owner() && filter.Query == "") {
+		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+		return
+	}
 	hash := httpapi.FilterHash("admin-accounts-v1", filter.Query, filter.Status, filter.Access)
 	if token := query.Get("cursor"); token != "" {
 		if len(h.CursorSecret) < 32 {

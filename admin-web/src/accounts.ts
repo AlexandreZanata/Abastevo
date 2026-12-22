@@ -3,7 +3,7 @@ import { clear as clearChildren, node as el, setAlert, text, when as formatDateT
 import { defaultEndDate, endDateError, isRole, isTier, isUuid, reasonError, searchError, toEndOfDayIso } from './validators.js';
 
 // The directory and its controls share one account selection for this session.
-export function bindAccounts(api: AdminApi): () => void {
+export function bindAccounts(api: AdminApi, isOwner: () => boolean): () => void {
   let selected: AccountDetail | null = null;
 
   let pageGeneration = 0;
@@ -250,7 +250,8 @@ export function bindAccounts(api: AdminApi): () => void {
 
     function search(): void {
       const q = queryInput.value.trim();
-      const invalid = q === '' ? null : searchError(q);
+      // Only the owner lists every account; the API refuses an employee without a search.
+      const invalid = q === '' && isOwner() ? null : searchError(q);
       if (invalid !== null) {
         setAlert('search-error', invalid);
         return;

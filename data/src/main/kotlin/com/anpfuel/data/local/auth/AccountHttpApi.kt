@@ -282,7 +282,7 @@ class AccountHttpApi(
             if (!it.isSuccessful) {
                 val verdict = parseVerdict(raw)
                 // The cancellation guidance is specific to an authenticated deletion conflict.
-                if (verdict == "revendas_renewal" && (path != DELETE_PATH || it.code != 409)) {
+                if (verdict in RENEWALS && (path != DELETE_PATH || it.code != 409)) {
                     return HttpResult.Err(PortableAuth.UNAVAILABLE)
                 }
                 return HttpResult.Err(verdict)
@@ -333,6 +333,7 @@ class AccountHttpApi(
 
     companion object {
         private const val DELETE_PATH = "/v1/accounts/deletion"
+        private val RENEWALS = setOf("revendas_renewal", "pauta_renewal")
         private const val MAX_RESPONSE_BYTES = 64L * 1024L
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }

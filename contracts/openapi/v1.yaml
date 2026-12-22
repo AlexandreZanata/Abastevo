@@ -9976,7 +9976,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
-          description: LAST_OWNER requires an ownership transfer. account.revendas_renewal requires cancelling the renewal in the Revendas portal before account deletion.
+          description: LAST_OWNER requires an ownership transfer. account.revendas_renewal and account.pauta_renewal require cancelling that renewal in the Revendas or Pauta portal before account deletion.
           content:
             application/json:
               schema:

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
 )
 
 func (f *fakeStore) ListAccounts(_ context.Context, filter app.AccountFilter) ([]app.AccountRow, error) {
@@ -49,6 +50,23 @@ func TestDirectoryAuthorizationAndCursor(t *testing.T) {
 	}
 	for _, q := range []string{"?q=a", "?q=%ff", "?q=alice&q=bob", "?status=other", "?status=active&status=deleted", "?access=all", "?limit=101", "?limit=0", "?unknown=1", "?cursor=bad", "?cursor=" + cursor + "&status=active", "?cursor=" + cursor + "&access=paid", "?cursor=" + cursor + "&q=abc"} {
 		get(q, http.StatusBadRequest)
+	}
+}
+
+func TestDirectoryEmployeeMustSearch(t *testing.T) {
+	store := successStore()
+	store.session = sessionFixture()
+	store.session.MemberID, store.session.MemberName = testMutation, "Dora"
+	store.session.Permissions = []domain.Permission{domain.AccountsRead}
+	handler := testHandler(store, func(h *Handler) { h.CursorSecret = []byte(strings.Repeat("x", 32)) })
+	for q, want := range map[string]int{
+		"": 400, "?q=": 400, "?q=%20%20%20": 400, "?status=active": 400, "?access=paid&limit=100": 400, "?q=al": 400,
+		"?q=alpha": 200, "?q=alpha&status=active": 200,
+	} {
+		w := serve(t, handler, sessionRequest(http.MethodGet, "/v1/admin/accounts"+q, ""))
+		if w.Code != want || (want != 200 && strings.Contains(w.Body.String(), "alpha")) {
+			t.Fatalf("%q status=%d want=%d", q, w.Code, want)
+		}
 	}
 }
 

@@ -65,7 +65,7 @@ const teamView = new TeamView(api);
 const overviewView = new OverviewView(api, navigate);
 const indicatorsView = new IndicatorsView(api);
 const affiliateView = new AffiliateView(api);
-const clearAccounts = bindAccounts(api);
+const clearAccounts = bindAccounts(api, () => access.owner);
 
 // What the session may open. The server decides; the panel only hides what
 // would be refused. "owner" is not a permission of any role.
@@ -92,6 +92,7 @@ const SECTION_NEEDS: Record<string, string> = {
   'forum-comments-card': 'forum.comments',
   'claims-section': 'claims.read',
   'representations-section': 'claims.read',
+  'account-all': 'owner',
 };
 
 function allows(permission: string | undefined): boolean {
