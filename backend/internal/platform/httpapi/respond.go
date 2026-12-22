@@ -96,10 +96,14 @@ func ETag(body []byte) string {
 	return fmt.Sprintf(`W/"%x"`, sum)
 }
 
-// IfNoneMatch reports whether the client already holds etag.
+// IfNoneMatch reports whether the client already holds etag. The comparison
+// is weak (RFC 9110, 13.1.2): an edge that compresses a body also weakens its
+// tag.
 func IfNoneMatch(r *http.Request, etag string) bool {
+	etag = strings.TrimPrefix(etag, "W/")
 	for _, tag := range strings.Split(r.Header.Get("If-None-Match"), ",") {
-		if strings.TrimSpace(tag) == etag || strings.TrimSpace(tag) == "*" {
+		tag = strings.TrimSpace(tag)
+		if tag == "*" || strings.TrimPrefix(tag, "W/") == etag {
 			return true
 		}
 	}
