@@ -170,7 +170,8 @@ stations and city lists stay cheap even when the edge does not cache.
 - `/v1/community/feed`, `/v1/community/summary`, `/v1/community/drivers/ranking`
   and `/v1/forum/categories` say `no-store` to every client and still live here
   for at most 5 s, because their answer depends on the query only. Any write
-  that this process accepts drops them all before its own answer leaves, so an
+  that this process accepts drops them all before its own answer leaves, except
+  a counted page view, a challenge and a renewed session (`unseenWrite`). So an
   erased account, a hidden photo or the reader's own post is right in the next
   read; a change by the worker shows within 5 s. Never add a path whose answer
   depends on who asks. The bodies carry `generated_at` and no app keeps an

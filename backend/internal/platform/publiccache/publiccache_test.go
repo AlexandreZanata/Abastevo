@@ -166,6 +166,32 @@ func TestARefreshingReaderNeverMissesAWrite(t *testing.T) {
 	}
 }
 
+// Counting a visit is a write of the protocol that no reader can see. Were it a
+// change, every page view of the site would end the answers of all boards.
+func TestAWriteThatShowsNothingKeepsTheAnswers(t *testing.T) {
+	f := newFixture(t, 1<<20)
+	f.rule, f.control = Rule{Lifetime: 5 * time.Second}, "private, no-store"
+	f.cache.Unseen = func(path string) bool { return path == "/v1/visits" }
+	f.router.Post("/v1/visits", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	post := func(path string) {
+		w := httptest.NewRecorder()
+		if f.router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, path, nil)); w.Code >= http.StatusMultipleChoices {
+			t.Fatalf("%s answered %d", path, w.Code)
+		}
+	}
+	for range 3 {
+		f.get("/v1/stations/a", nil)
+		post("/v1/visits")
+	}
+	if f.calls.Load() != 1 {
+		t.Fatalf("a counted visit ended the answer: %d reads of the origin", f.calls.Load())
+	}
+	post("/v1/changes")
+	if f.get("/v1/stations/a", nil); f.calls.Load() != 2 {
+		t.Fatal("a change no longer ends the answer")
+	}
+}
+
 func TestAReadFromBeforeAWriteIsNotJoined(t *testing.T) {
 	for name, rule := range map[string]Rule{"young": {Shared: true, Young: 5 * time.Second}, "process": {Lifetime: 5 * time.Second}} {
 		t.Run(name, func(t *testing.T) { readsAroundAWrite(t, rule) })

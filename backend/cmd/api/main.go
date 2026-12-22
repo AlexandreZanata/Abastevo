@@ -271,6 +271,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return func(kind string) { _ = refusals.Inc(metricsReg, map[string]string{"cause": cause, "kind": kind}) }
 	}
 	sharedReads := publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil)
+	sharedReads.Unseen = unseenWrite
 	sharedReads.Observe = func(outcome string) { _ = cacheReads.Inc(metricsReg, map[string]string{"outcome": outcome}) }
 	// The cache answers first: only reads that reach storage spend the
 	// client's allowance and take a place in their room.

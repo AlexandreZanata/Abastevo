@@ -68,6 +68,9 @@ type Cache struct {
 	// read ended: "hit" from memory, "joined" with a running read, or "miss"
 	// when it ran the handler.
 	Observe func(outcome string)
+	// Unseen, when set before the first request, names the writes that change
+	// nothing a shared reader sees. Every other write ends the young answers.
+	Unseen func(path string) bool
 }
 
 type entry struct {
@@ -128,6 +131,10 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		default:
+			if c.Unseen != nil && c.Unseen(r.URL.Path) {
+				next.ServeHTTP(w, r)
+				return
+			}
 			c.write(w, r, next)
 			return
 		}

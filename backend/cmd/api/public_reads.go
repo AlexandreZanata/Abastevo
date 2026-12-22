@@ -23,6 +23,13 @@ const youngAnswer = 5 * time.Second
 // this process, such as one by the worker, shows after this time at most.
 const boardLifetime = 5 * time.Second
 
+// unseenWrite names the frequent requests that write and change no shared
+// answer: a counted page view, the challenge before a signed request and the
+// renewal of a session.
+func unseenWrite(path string) bool {
+	return path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh"
+}
+
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
 // A nearby request holds the reader's position, so not even its URL may be
 // kept in memory. Young answers are for screens whose data comes from imports
