@@ -8,7 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-from checkpanel import ACCOUNT, AT, DIST, MEMBER, ORG, STORED, VEHICLE, Dist, Synthetic, error, session, uid
+from checkpanel import ACCOUNT, AT, DIST, MEMBER, ORG, PHOTO, STORED, VEHICLE, Dist, Synthetic, error, session, uid
 
 SECOND = uid(90)
 DRIVER = uid(91)
@@ -219,11 +219,37 @@ def exercise(browser, origin, screenshots):
     expect(page.locator("#fuels-fields")).to_contain_text("150 L")
     assert not any("/content/" in path for path in api.calls)
     with page.expect_download() as download:
-        page.locator("#fuels-attachments button").click()
+        page.get_by_role("button", name="Baixar comprovante 1").click()
     assert download.value.suggested_filename == "comprovante-1.jpg"
     assert Path(download.value.path()).read_bytes() == b"\xff\xd8\xff\xd9"
+    # B-BR-EMP-842: a file that is no picture says so, a picture is drawn, and both openings are audited.
+    receipt, see = page.locator("#fuels-receipt"), page.locator("#fuels-attachments").get_by_role("button", name="Ver comprovante 1")
+    expect(receipt).to_be_hidden()
+    see.click()
+    expect(page.locator("#fuels-receipt-title")).to_be_focused()
+    expect(receipt).to_contain_text("Não foi possível mostrar esta imagem")
+    expect(receipt.locator("canvas")).to_be_hidden()
+    api.photo = PHOTO
+    see.click()
+    expect(receipt).to_contain_text("Confira a foto com os valores informados")
+    expect(receipt.get_by_role("img", name="Foto do comprovante 1")).to_be_visible()
+    red, green, blue = receipt.locator("canvas").evaluate("(c) => [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].slice(0, 3)")
+    assert red > 150 and green < 90 and blue < 90, (red, green, blue)
+    # Both layers of the synthetic API note a call it passes on, so each of the three openings counts twice.
+    assert sum(path.endswith("/content/access") for path in api.calls) == 6, api.calls
+    enlarge = receipt.get_by_role("button", name="Ampliar")
+    enlarge.click()
+    expect(receipt.get_by_role("button", name="Ajustar à largura")).to_have_attribute("aria-pressed", "true")
+    viewport_checks(page, "fuels", screenshots and screenshots / "receipt")
+    receipt.get_by_role("button", name="Fechar comprovante").click()
+    expect(receipt).to_be_hidden()
+    expect(page.locator("#fuels-heading")).to_be_focused()
+    assert receipt.locator("canvas").evaluate("(c) => c.width") == 0, "a closed receipt leaves the page"
+    see.click()
+    expect(receipt).to_be_visible()
     api.corrected()
     page.locator("#fuels-list button").click()
+    expect(receipt).to_be_hidden()
     expect(page.locator("#fuels-heading")).to_contain_text("versão 2")
     expect(page.locator("#fuels-list li")).to_contain_text("960,52")
     expect(page.locator("#fuels-history")).to_contain_text("973,50")

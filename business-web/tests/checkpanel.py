@@ -10,6 +10,7 @@ only with the content hint; the actual-API proof of the routes is the
 PostGIS/HTTP suite. Requires the built dist and Python Playwright/Chromium.
 Never targets a remote host.
 """
+import base64
 import json
 import threading
 from functools import partial
@@ -33,6 +34,11 @@ DAMAGE, CLOSED, STORED, UPLOADING, REPORTER, HANDLER = uid(40), uid(41), uid(50)
 AT = "2026-11-16T10:00:00Z"
 CSRF = "abv_company_csrf_" + "a" * 64
 JPEG = "/9j/2Q=="
+# A plain 48 x 32 red picture, for the panels that draw a receipt.
+PHOTO = ("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6j"
+         "q62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSk"
+         "pKSkpKSkpKT/wAARCAAgADADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QA"
+         "FgEBAQEAAAAAAAAAAAAAAAAAAAQF/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AhATtgAAAAAAAAAB//9k=")
 
 
 class Dist(SimpleHTTPRequestHandler):
@@ -82,6 +88,7 @@ class Synthetic:
             {"revision": 2, "action": "RESOLVE", "from_state": "REPORTED", "to_state": "RESOLVED", "note": "Retrovisor ajustado", "actor_membership_id": HANDLER, "recorded_at": AT}]),
             DAMAGE: report(DAMAGE)}
         self.blocked = True
+        self.photo = JPEG
         self.scenario = {}
         self.calls = []
 
@@ -134,7 +141,7 @@ class Synthetic:
             f"fleet/assets/{VEHICLE}/availability/read": self.availability(VEHICLE),
             f"fleet/assets/{SPARE}/availability/read": self.availability(SPARE),
             f"documents/{STORED}/content/access": {"document_id": STORED, "capability": "cap-synthetic-PRIVATE", "expires_at": "2026-11-16T10:05:00Z"},
-            f"documents/{STORED}/content/read": {"document_id": STORED, "data_mode": "SYNTHETIC", "media_type": "image/jpeg", "bytes": 4, "content_base64": JPEG},
+            f"documents/{STORED}/content/read": {"document_id": STORED, "data_mode": "SYNTHETIC", "media_type": "image/jpeg", "bytes": len(base64.b64decode(self.photo)), "content_base64": self.photo},
         }
         for i, r in self.runs.items():
             reads[f"checklists/assets/{r['asset_id']}/runs/{i}/read"] = r
