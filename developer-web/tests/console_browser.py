@@ -139,6 +139,37 @@ def run(browser):
     expect(page.locator('#issued-key-secret')).to_have_value(BEARER)
     expect(page.locator('#keys-tbody tr')).to_contain_text('stations.read, prices.read')
 
+    # The next person on this tab sees no key of the one who left, not even
+    # one whose answer arrives after the sign-out.
+    page.locator('#btn-logout').click()
+    expect(page.locator('#panel-auth')).to_be_visible()
+    expect(page.locator('#created-account-box')).to_be_hidden()
+    assert page.locator('#created-account-key').input_value() == '' and page.locator('#issued-key-secret').input_value() == ''
+    sign_in(page, ACCOUNT_KEY)
+    expect(page.locator('#ws-name')).to_be_visible()
+    expect(page.locator('#issued-key-box')).to_be_hidden()
+    page.evaluate("""() => {
+        const send = window.fetch;
+        window.fetch = async (...args) => {
+            const answer = await send(...args);
+            if (String(args[0]).endsWith('/keys/issue')) {
+                await new Promise((done) => { window.answerIssue = done; });
+            }
+            return answer;
+        };
+    }""")
+    page.locator('#key-label').fill('erp-prod')
+    page.locator('#form-issue-key button').click()
+    page.wait_for_function('window.answerIssue !== undefined')
+    page.locator('#btn-logout').click()
+    expect(page.locator('#panel-auth')).to_be_visible()
+    page.evaluate('window.answerIssue()')
+    sign_in(page, ACCOUNT_KEY)
+    expect(page.locator('#ws-name')).to_be_visible()
+    expect(page.locator('#issued-key-box')).to_be_hidden()
+    assert page.locator('#issued-key-secret').input_value() == ''
+    api.keys.pop()
+
     # A new visit has neither the session nor the key: both lived in memory.
     page.reload()
     expect(page.locator('#panel-auth')).to_be_visible()

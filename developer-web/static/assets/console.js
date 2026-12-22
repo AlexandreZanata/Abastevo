@@ -50,7 +50,10 @@
 
   async function devPost(op, extra = {}) {
     if (!session) throw new Error('unauthorized');
-    return apiJSON('/v1/developer/' + op, { ...session, ...extra });
+    const owner = session;
+    const data = await apiJSON('/v1/developer/' + op, { ...session, ...extra });
+    // An answer for somebody who has signed out goes nowhere: it may hold a key.
+    return session === owner ? data : new Promise(() => {});
   }
 
   function renderSignedOut() {
@@ -59,6 +62,9 @@
     show('panel-onboarding', false);
     show('panel-workspace', false);
     currentWorkspace = null;
+    // Both keys are shown once, and never to the next person on this page.
+    for (const name of ['created-account', 'issued-key']) show(name + '-box', false);
+    for (const id of ['created-account-key', 'issued-key-secret']) byId(id).value = '';
   }
 
   async function loadCatalogAndTerms() {
