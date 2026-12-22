@@ -87,7 +87,7 @@ jobs_dead
 |---|---|---|---|
 | `db_down` | critical | `db_up == 0` (pool ping fails) | Writes already 503 with readiness false; restore connectivity/disk per the failure-mode runbook; never pretend writes stored |
 | `jobs_dead` | critical | unacknowledged dead jobs > 0 (`dead=N`) | [Dead-job review](#dead-job-review): fix the cause, replay only a job that can now succeed, otherwise acknowledge it; never delete |
-| `jobs_stuck` | warning | oldest queued older than 5 min | Check worker liveness and slow handlers; lease expiry reclaims crashed work; scale or tune before queue delay exceeds 30 s |
+| `jobs_stuck` | warning | oldest queued older than 5 min, counted from its creation | A job that waits for its next retry counts too, up to an hour for a photo and almost seven for an ANP week: look for `jobs.finished` with `retry` first. Otherwise check worker liveness and slow handlers; scale or tune before queue delay exceeds 30 s |
 | `pilots_waiting` | warning | companies that asked for the pilot in the last 14 days and are not approved (`waiting=N`) | Open "Empresas" in the administration panel, confirm the company and approve it; `ops enterprise pending` prints the same list. Reminds once a day |
 | `backup_stale` | critical | newest manifest older than 26 h | Repair the backup pipeline and key custody before accepting production writes; repeat the restore drill |
 | `eval_failed` | critical | a check could not run (`code=check_failed rule=<name>`) | Read the evaluator log for the raw error (grants, schema, connectivity); the named rule and the rules after it are unknown, never green |
@@ -202,6 +202,56 @@ Operate:
   `org_platform_index`, re-apply the role script before re-pinning the image;
   `eval_failed` names a missing grant.
 
+## Worker process
+
+The api and the worker are two containers of one pod with one replica, so a
+worker that exits also takes the public API out of the Service. The worker
+therefore exits only on a signal, on a configuration that cannot work, or when
+the schema is not the one it was built for.
+
+- **Database away.** The start check, the claim, the outcome of a job and the
+  schedules are retried after 1 s, doubling to 30 s. Log codes:
+  `worker.database-unreachable`, `jobs.queue-unavailable`,
+  `jobs.schedule-unavailable`. Work continues by itself when the database
+  answers again.
+- **Schema too old or modified.** The worker refuses to start with
+  `database schema is not compatible`. Run the migrations; do not restart it.
+- **Leases.** A lease lasts 5 minutes and the running handler renews it every
+  100 seconds, so an expired lease means a dead worker and the job is claimed
+  again. A job whose worker died on its last attempt runs once more, so that
+  its handler can settle what was left. If the worker dies again, the job parks
+  as dead with `lease expired on the last attempt`: look for an out-of-memory
+  kill or a crash of the worker container at that time.
+- **Shutdown.** A rollout interrupts running handlers. The interrupted job goes
+  back to the queue at once with its attempt given back; it is not a failure.
+  A handler can also postpone its job in the same way while another process
+  holds a resource it needs (`jobs.Postpone`).
+- **Retries.** A failed job runs again after one minute, except:
+  - a photo check (`verify-evidence`): 1, 4, 15 and 40 minutes, so a private
+    storage outage of 15 minutes loses no photo;
+  - an ANP week (`anp-import`): eight attempts over almost seven hours. If they
+    all fail, the next daily discovery of the same file queues it again, at
+    most twice. Each of those can become a dead job of its own;
+  - a store acknowledgement (`subscription-acknowledge`): up to one hour.
+- **Lease superseded** (`jobs.lease-superseded`). Another worker claimed the
+  job while this one still ran it, for example after a database outage longer
+  than a lease. The handler is cancelled, its late outcome is dropped and the
+  new owner decides.
+- **Job results.** Every job end is one `jobs.finished` line: `job_type`,
+  `job_id`, `attempt`, `max_attempts`, `duration_ms`, `result` and, if it
+  failed, `error` and `retry_in`. Results: `done`, `retry`, `dead`,
+  `postponed` (not a failure, the attempt was given back) and `unstored` (the
+  database was away, so the effect may repeat). Scheduled jobs that succeed in
+  less than 30 seconds are not logged.
+- **Portal refresh.** `portal.refresh.started` names the cause (`export`,
+  `official`, `serving`, `design` or `no-live-release`), and one
+  `portal.refresh.phase` line gives the duration of each of `generate`,
+  `verify`, `link`, `switch`, `prune` and `cleanup`. A run that has nothing to
+  do, or waits for the quiet hours, writes nothing.
+- Error texts in the log are one bounded line; links, addresses, identifiers
+  and long numbers are replaced (`jobs.SafeError`). The full text stays in
+  `job_queue.last_error`.
+
 ## Dead-job review
 
 A dead job parks after its attempts; it is never deleted or auto-replayed.
@@ -269,9 +319,6 @@ several countries, tell the end of an outage and post to the ntfy topic. Give it
 `https://abastevo.com.br/health/ready` and the text `"status":"ready"`.
 
 ## Known gaps
-- `enterprise-portal-refresh` jobs that lose the refresh lock
-  (`ErrRefreshBusy`) still end dead; each pages. Acknowledge one after the
-  next scheduled refresh succeeded.
 - The evaluator and the host check watch each other only on the same host:
   if the whole VPS is down, only the [outside check](#outside-check) tells it.
 

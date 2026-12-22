@@ -67,6 +67,7 @@ import (
 	officialapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/application"
 	orgpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
 	connectorpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgconnector/adapters"
+	payjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/payments/adapters/jobs"
 	privacyadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters"
 	privacyjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/jobs"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
@@ -150,18 +151,20 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	_ = logger
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.DefaultOptions())
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 	raw := pool.Underlying()
-	startup, cancelStartup := context.WithTimeout(context.Background(), 10*time.Second)
-	err = migrate.Check(startup, raw, dbmigrations.Files)
-	cancelStartup()
+	schema, err := migrate.NewChecker(dbmigrations.Files)
 	if err != nil {
-		return errors.New("worker: database schema is not compatible")
+		return errors.New("worker: embedded migrations are not usable")
+	}
+	if err := waitForSchema(ctx, logger, func(ctx context.Context) error { return schema.Check(ctx, raw) }); err != nil {
+		return err
 	}
 
 	directoryRepo := directoryadapters.NewRepository(raw)
@@ -210,14 +213,6 @@ func run() error {
 			return err
 		}
 		return evidencestorage.Put(ctx, httpClient, pre.URL, contentType, body)
-	}
-	enqueueImport := func(ctx context.Context, payload officialjobs.ImportPayload, dedupe string) error {
-		encoded, err := json.Marshal(payload)
-		if err != nil {
-			return err
-		}
-		_, err = jobs.Enqueue(ctx, raw, "anp-import", encoded, dedupe, 3, time.Time{})
-		return err
 	}
 	enqueueEnterpriseExport := func(ctx context.Context, payload enterprisejobs.BuildPayload, dedupe string) (jobs.EnqueueResult, error) {
 		encoded, err := json.Marshal(payload)
@@ -641,18 +636,19 @@ func run() error {
 		return nil
 	}
 	handlers := map[string]jobs.Handler{
-		"subscription-refresh":     subscriptionjobs.Handler{Name: "subscription-refresh", RunWithID: premiumService.Refresh},
-		"subscription-acknowledge": subscriptionjobs.Handler{Name: "subscription-acknowledge", Run: premiumService.Acknowledge, Backoff: subscriptiondomain.AcknowledgementRetryDelay},
-		"payment-inbox":            composePaymentInbox(cfg, raw, time.Now),
+		"subscription-refresh":        subscriptionjobs.Handler{Name: "subscription-refresh", RunWithID: premiumService.Refresh},
+		"subscription-acknowledge":    subscriptionjobs.Handler{Name: "subscription-acknowledge", Run: premiumService.Acknowledge, Backoff: subscriptiondomain.AcknowledgementRetryDelay},
+		"payment-inbox":               composePaymentInbox(cfg, raw, time.Now),
+		payjobs.KindPaymentSettlement: payjobs.Settled{},
 		"anp-discovery": officialjobs.Discovery{
 			Fetch:       &fetcher,
 			ListingBase: source.ANPFilesBase,
-			Enqueue:     enqueueImport,
+			Enqueue:     enqueueOfficialImport(raw),
 			// ANP has published as late as the Tuesday after a survey week;
 			// a week still missing on Wednesday means its files moved.
 			MissingWeekGrace: 3 * 24 * time.Hour,
 		},
-		"anp-import":                         officialImport,
+		"anp-import":                         spaced(officialImport, officialImportWaits),
 		forumjobs.ForumBulletinGenerateKind:  forumjobs.BulletinGenerate{Generator: bulletinGenerator},
 		forumjobs.ForumModerationAppliedKind: forumjobs.ModerationApplied{Reports: forumStore},
 		"geocode-station": directoryjobs.Geocode{
@@ -848,7 +844,7 @@ func run() error {
 				}, observationID, commandRef)
 			},
 		},
-		"verify-evidence": evidencejobs.Verify{
+		"verify-evidence": spaced(evidencejobs.Verify{
 			Store: evidenceStore,
 			NewID: jobs.NewUUIDv4,
 			Verify: func(ctx context.Context, sess evidencedomain.Session) (evidenceapp.Outcome, error) {
@@ -865,7 +861,7 @@ func run() error {
 					Upload:   uploadFinal,
 				}, sess)
 			},
-		},
+		}, verifyEvidenceWaits),
 		// Price recomputation (P06-T05): trigger observations resolve
 		// their key, eligible votes assemble through ports, Compute
 		// decides, and the versioned projection persists under the
@@ -1055,6 +1051,7 @@ func run() error {
 				return enterprisejobs.NewQualityOfficialProvider(qualityread.NewExportReader(tx))
 			},
 			ForumEditorial: forumEditorialTx,
+			Log:            logger,
 		}
 		handlers[enterprisejobs.ReconcileKind] = enterprisejobs.Reconcile{
 			Pool: raw, Root: cfg.EnterpriseExportRoot,
@@ -1073,6 +1070,9 @@ func run() error {
 				SearchScriptPath: cfg.EnterprisePortalSearchScript,
 				LandingURL:       cfg.EnterprisePortalLandingURL,
 				Status:           qualitySourceStatus(raw),
+				LockWait:         enterprisejobs.RefreshLockWait,
+				QuietHours:       enterprisejobs.PortalQuietHours,
+				Log:              logger,
 			}
 		}
 	}
@@ -1194,6 +1194,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	for _, dispatcher := range dispatchers {
+		dispatcher.Log = logger
+	}
 	scheduler := jobs.NewScheduler(raw, []jobs.Schedule{
 		weekNoticeSchedule,
 		{
@@ -1211,6 +1214,7 @@ func run() error {
 		{
 			Name: "enterprise-portal-refresh", Kind: enterprisejobs.RefreshKind, Version: 1,
 			Interval: 15 * time.Minute, Enabled: cfg.EnterprisePortalRefreshEnabled, Reason: "disabled by configuration",
+			Coalesce: true,
 			Build: func(string) map[string]any {
 				return map[string]any{"version": 1, "trigger": "reconcile"}
 			},
@@ -1292,8 +1296,10 @@ func run() error {
 			Build: func(string) map[string]any { return map[string]any{"version": 1} },
 		},
 	})
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	if err := scheduler.Validate(); err != nil {
+		return err
+	}
+	logStarted(ctx, logger, weekNoticeSchedule.Enabled)
 	dispatchErr := make(chan error, 1)
 	dispatchStopped := make(chan struct{})
 	defer func() { stop(); <-dispatchStopped }()
@@ -1307,9 +1313,7 @@ func run() error {
 	}()
 	rateWindows := identityadapters.NewLimiter(raw, identitydomain.QuotaPolicy{})
 	photoStore := drivers.Store{Pool: raw, Photos: driverphotos.Storage{Config: cfg.R2}}
-	ticker := time.NewTicker(time.Minute)
-	defer ticker.Stop()
-	for {
+	maintain := func(ctx context.Context) {
 		cleanup, cancelCleanup := context.WithTimeout(ctx, 5*time.Second)
 		if err := photoStore.Sweep(cleanup); err != nil {
 			logger.Warn(ctx, "driver-profile.cleanup-unavailable", "profile photo cleanup will retry")
@@ -1323,21 +1327,16 @@ func run() error {
 		if err := premiumStore.CleanupReceipts(ctx); err != nil {
 			logger.Warn(ctx, "subscription.cleanup-unavailable", "bounded cleanup unavailable")
 		}
-		if _, err := scheduler.Tick(ctx); err != nil {
-			return err
-		}
 		if _, err := scheduler.PurgeFinished(ctx); err != nil {
 			logger.Warn(ctx, "jobs.retention-unavailable", "finished schedule cleanup will retry")
 		}
 		if _, err := rateWindows.Cleanup(ctx); err != nil {
 			logger.Warn(ctx, "identity.rate-windows-unavailable", "expired rate window cleanup will retry")
 		}
-		select {
-		case <-ctx.Done():
-			return <-dispatchErr
-		case err := <-dispatchErr:
-			return err
-		case <-ticker.C:
-		}
 	}
+	tick := func(ctx context.Context) error {
+		_, err := scheduler.Tick(ctx)
+		return err
+	}
+	return runSchedules(ctx, logger, time.Minute, maintain, tick, dispatchErr)
 }

@@ -1,6 +1,7 @@
 package portalgen
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -56,6 +57,9 @@ type PruneOptions struct {
 	// stats every file (~180k per national release), which takes hours on
 	// a slow shared disk; the plan itself needs no file reads.
 	SkipMeasure bool
+	// Context optionally ends the removal between two files; the next run
+	// deletes the rest.
+	Context context.Context
 }
 
 // ReleaseUsage counts what a removal returns to the filesystem. Files and
@@ -174,14 +178,14 @@ func PruneReleases(opts PruneOptions) (PruneReport, error) {
 		return PruneReport{}, err
 	}
 	defer unlock()
-	report, _, err := pruneReleasesLocked(opts.RootDir, !opts.SkipMeasure, opts.MaxReleases)
+	report, _, err := pruneReleasesLocked(opts.Context, opts.RootDir, !opts.SkipMeasure, opts.MaxReleases)
 	return report, err
 }
 
 // pruneAfterPromote runs under the promotion lock once the new state is
 // committed. A failure keeps the committed promotion and says so.
-func pruneAfterPromote(root string, state ReleaseState) (ReleaseState, error) {
-	_, pruned, err := pruneReleasesLocked(root, false, 0)
+func pruneAfterPromote(ctx context.Context, root string, state ReleaseState) (ReleaseState, error) {
+	_, pruned, err := pruneReleasesLocked(ctx, root, false, 0)
 	if pruned.SchemaVersion != "" {
 		state = pruned
 	}
@@ -311,7 +315,7 @@ func measurePrune(root string, report *PruneReport) error {
 // the release namespace by rename (fast and atomic), then the state drops
 // their entries, then the folders are deleted. A crash at any point leaves
 // only .prune- folders that the next run deletes.
-func pruneReleasesLocked(root string, measure bool, limit int) (PruneReport, ReleaseState, error) {
+func pruneReleasesLocked(ctx context.Context, root string, measure bool, limit int) (PruneReport, ReleaseState, error) {
 	plan, err := planPrune(root, limit)
 	if err != nil {
 		return PruneReport{}, ReleaseState{}, err
@@ -355,7 +359,7 @@ func pruneReleasesLocked(root string, measure bool, limit int) (PruneReport, Rel
 	failed := 0
 	var first error
 	for _, path := range doomed {
-		if err := os.RemoveAll(path); err != nil {
+		if err := RemoveTree(ctx, path); err != nil {
 			failed++
 			if first == nil {
 				first = err

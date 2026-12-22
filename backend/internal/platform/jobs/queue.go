@@ -173,6 +173,8 @@ func Enqueue(ctx context.Context, db platform.DBTX, kind string, payload []byte,
 
 // Claim takes the oldest claimable job of a kind ("" for any), fencing it
 // with a fresh lease token. Expired leases re-enter the pool automatically.
+// After the last attempt that happens once, with Attempts above MaxAttempts,
+// so that the handler can settle what the dead worker left; then they park.
 func (q *Queue) Claim(ctx context.Context, kind, workerID string, leaseTTL time.Duration) (Job, error) {
 	return q.claim(ctx, kind, workerID, leaseTTL, nil)
 }
@@ -190,7 +192,7 @@ func (q *Queue) claim(ctx context.Context, kind, workerID string, leaseTTL time.
 	row, err := platform.New(q.pool).ClaimJob(ctx, platform.ClaimJobParams{
 		Kind:          kind,
 		WorkerID:      workerID,
-		LeaseTtl:      fmt.Sprintf("%d microseconds", leaseTTL.Microseconds()),
+		LeaseTtl:      interval(leaseTTL),
 		ExcludedKinds: excludedKinds,
 	})
 	if err != nil {
@@ -200,6 +202,29 @@ func (q *Queue) claim(ctx context.Context, kind, workerID string, leaseTTL time.
 		return Job{}, err
 	}
 	return mapJob(row.ID, row.Kind, row.Payload, row.DedupeKey, row.Status, row.Attempts, row.MaxAttempts, row.LeaseToken, row.WorkerID, row.LastError, row.CreatedAt), nil
+}
+
+// Renew extends a held lease from now. ErrStaleLease means the job has a new
+// owner or already ended.
+func (q *Queue) Renew(ctx context.Context, id string, token int64, leaseTTL time.Duration) error {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return err
+	}
+	n, err := platform.New(q.pool).RenewJobLease(ctx, platform.RenewJobLeaseParams{
+		ID: uid, LeaseToken: token, LeaseTtl: interval(leaseTTL),
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrStaleLease
+	}
+	return nil
+}
+
+func interval(d time.Duration) string {
+	return fmt.Sprintf("%d microseconds", d.Microseconds())
 }
 
 // Complete acknowledges a held lease. A superseded token fails instead of
@@ -232,8 +257,8 @@ func (q *Queue) Fail(ctx context.Context, id string, token int64, retryDelay tim
 	status, err := platform.New(q.pool).FailJob(ctx, platform.FailJobParams{
 		ID:         uid,
 		LeaseToken: token,
-		RetryDelay: fmt.Sprintf("%d microseconds", retryDelay.Microseconds()),
-		LastError:  reason,
+		RetryDelay: interval(retryDelay),
+		LastError:  storableText(reason),
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -242,6 +267,32 @@ func (q *Queue) Fail(ctx context.Context, id string, token int64, retryDelay tim
 		return "", err
 	}
 	return status, nil
+}
+
+// Postpone returns a held job to the queue with its attempt given back.
+// Stale tokens fail without touching the new holder.
+func (q *Queue) Postpone(ctx context.Context, id string, token int64, delay time.Duration, reason string) error {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return err
+	}
+	n, err := platform.New(q.pool).PostponeJob(ctx, platform.PostponeJobParams{
+		ID: uid, LeaseToken: token, Delay: interval(max(delay, 0)), Reason: storableText(reason),
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrStaleLease
+	}
+	return nil
+}
+
+// storableText drops what a PostgreSQL text column refuses. An error text can
+// quote raw bytes, and a refused reason would leave the job leased and
+// repeated forever.
+func storableText(text string) string {
+	return strings.ToValidUTF8(strings.ReplaceAll(text, "\x00", ""), "\uFFFD")
 }
 
 // ReplayDead requeues a DEAD job with an audited reason and a fresh budget.

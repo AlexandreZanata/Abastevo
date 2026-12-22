@@ -3,7 +3,13 @@ package portalgen
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"math/rand"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -83,5 +89,91 @@ func TestGzipSizerMatchesFreshWriter(t *testing.T) {
 		if err != nil || got != int64(buf.Len()) {
 			t.Fatalf("gzip size = %d, %v; want %d", got, err, buf.Len())
 		}
+	}
+}
+
+// htmlReference is the expression that nextHTMLReference replaces.
+var htmlReference = regexp.MustCompile(`(?:href|src)="([^"]+)"`)
+
+func TestNextHTMLReferenceMatchesRegexOracle(t *testing.T) {
+	t.Parallel()
+	compare := func(body []byte) {
+		t.Helper()
+		var want, got []string
+		for _, match := range htmlReference.FindAllSubmatch(body, -1) {
+			want = append(want, string(match[1]))
+		}
+		for rest := body; ; {
+			value, next, ok := nextHTMLReference(rest)
+			if !ok {
+				break
+			}
+			got, rest = append(got, string(value)), next
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("references of %q = %q, regex = %q", body, got, want)
+		}
+	}
+	for _, c := range []string{
+		``, `="`, `href="`, `href="/a`, `href=""`, `href="" src="/b"`, `href="""src="/c"`, `data-href="/d"`, `HREF="/e"`,
+		`href='/f'`, `href = "/g"`, `<a href="/h" class="x"><img src="/i">`, `srchref="/j"`, "href=\"/k\nl\"", "src=\"\xff\"", `alt="href="/m"`, `href="a"href="b"`,
+	} {
+		compare([]byte(c))
+	}
+	pieces := []string{"href", "src", `="`, `"`, "=", "/a/", " ", "<a ", ">", "x", "\xff", "é", "hrefsrc", "\n"}
+	rng := rand.New(rand.NewSource(11))
+	for range 100000 {
+		var body []byte
+		for range rng.Intn(16) {
+			body = append(body, pieces[rng.Intn(len(pieces))]...)
+		}
+		compare(body)
+	}
+}
+
+func TestGzipBoundIsNeverExceeded(t *testing.T) {
+	t.Parallel()
+	sizer := newGzipSizer()
+	noise := make([]byte, 1<<20)
+	rand.New(rand.NewSource(3)).Read(noise)
+	for n := 0; n <= len(noise); n = n*5/4 + 1 {
+		got, err := sizer.size(noise[:n])
+		if err != nil || got > gzipBound(n) {
+			t.Fatalf("gzip of %d random bytes = %d %v, bound %d", n, got, err, gzipBound(n))
+		}
+	}
+}
+
+// Skipping the compression of small files must not change what is reported.
+func TestVerifyReportsTheLargestCompressedSizes(t *testing.T) {
+	t.Parallel()
+	artifact := releaseCandidateWithJS(t, "Posto Alfa", "globalThis.__search=1;\n")
+	got, err := Verify(artifact, VerifyOptions{SiteURL: "https://portal.example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	largest := map[string]int64{}
+	files, err := walkArtifact(context.Background(), artifact)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		body, err := os.ReadFile(filepath.Join(artifact, filepath.FromSlash(file.path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		size, err := gzipSize(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kind := filepath.Ext(file.path)
+		if strings.HasPrefix(file.path, "dados/busca/") {
+			kind = "shard"
+		}
+		largest[kind] = max(largest[kind], size)
+	}
+	if got.LargestHTMLGzipBytes != largest[".html"] || got.LargestScriptGzipBytes != largest[".js"] ||
+		got.LargestCSSGzipBytes != largest[".css"] || got.LargestShardGzipBytes != largest["shard"] {
+		t.Fatalf("reported %+v, compressed %v", got, largest)
 	}
 }

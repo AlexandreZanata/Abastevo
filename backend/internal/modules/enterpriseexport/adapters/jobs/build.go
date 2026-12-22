@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -37,6 +38,7 @@ const (
 	defaultWindowWeeks  = 5
 	maxWindowWeeks      = 12
 	staleCandidateAge   = 24 * time.Hour
+	buildBusyDelay      = 2 * time.Minute
 )
 
 type BuildPayload struct {
@@ -65,6 +67,8 @@ type Build struct {
 	// out of the snapshot (B-BR-SEO-08).
 	ForumEditorial func(tx pgx.Tx) forumapp.EditorialExportReader
 	AfterBuild     func(ctx context.Context, state State) error
+	// Log receives problems that do not fail the build; nil keeps it silent.
+	Log platformjobs.Logger
 }
 
 func (Build) Kind() string { return BuildKind }
@@ -123,7 +127,7 @@ func (b Build) maxPrices() int {
 
 // Handle resolves the newest official window, coalesces unchanged work through
 // the state file, builds one candidate and writes analytics/state. A busy lock
-// is a retryable error; a failed/cancelled build leaves the previous state.
+// postpones the job; a failed/cancelled build leaves the previous state.
 func (b Build) Handle(ctx context.Context, job platformjobs.Job) error {
 	var payload BuildPayload
 	if len(job.Payload) > 0 {
@@ -143,6 +147,9 @@ func (b Build) Handle(ctx context.Context, job platformjobs.Job) error {
 		return fmt.Errorf("enterprise export: pool and root are required")
 	}
 	release, err := Lock(b.Root)
+	if errors.Is(err, ErrBuildBusy) {
+		return platformjobs.Postpone(err, buildBusyDelay)
+	}
 	if err != nil {
 		return err
 	}
@@ -153,8 +160,10 @@ func (b Build) Handle(ctx context.Context, job platformjobs.Job) error {
 		observedAt = payload.ObservedAt
 	}
 	state, hasState := LoadState(b.Root)
-	if err := CleanStale(b.Root, state.CandidateDir, staleCandidateAge, now); err != nil {
-		return err
+	// A folder that cannot be removed costs disk space, not the export.
+	if err := CleanStale(b.Root, state.CandidateDir, staleCandidateAge, now); err != nil && b.Log != nil {
+		b.Log.Warn(ctx, "export.cleanup-failed", "old exports stay on disk; the next build tries again",
+			slog.String("error", platformjobs.SafeError(err)))
 	}
 
 	tx, err := b.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})

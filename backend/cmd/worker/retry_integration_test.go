@@ -1,0 +1,195 @@
+//go:build integration
+
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	evidenceadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters"
+	evidencejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/jobs"
+	evidenceapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/application"
+	evidencedomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/domain"
+	officialjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/official/adapters/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// verifyingPhoto stores a completed upload and its queued job, like the API.
+func verifyingPhoto(t *testing.T, pool *pgxpool.Pool, store *evidenceadapters.Store) (evidencedomain.Session, []byte) {
+	t.Helper()
+	photo, err := os.ReadFile(filepath.Join("..", "..", "internal", "modules", "evidence", "adapters", "media", "testdata", "valid-4x4.jpg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := jobs.NewUUIDv4()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(photo)
+	session, _, err := evidencedomain.NewSession(evidencedomain.Params{
+		ID: id, ContributorRef: "tok-retry", ClientSessionID: "upl-retry", MIME: "image/jpeg", DeclaredBytes: 512 << 10,
+		ClaimedSHA256: hex.EncodeToString(sum[:]), QuarantineKey: "q/" + strings.ReplaceAll(id, "-", ""), CreatedAt: time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.ReserveSession(t.Context(), session, evidencedomain.ReserveBudget{
+		Now: time.Now(), DayStart: time.Unix(0, 0), MaxCount: 1 << 30, MaxBytes: 1 << 62,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CompleteSession(t.Context(), id, func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
+		_, err := jobs.Enqueue(ctx, tx, kind, payload, dedupe, 5, time.Time{})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return session, photo
+}
+
+// Four minutes without storage lost the photo of a driver for good. The two
+// cases differ: a failed upload also has to wait until the sweep proved that
+// no copy was left behind.
+func TestPhotoSurvivesAStorageOutage(t *testing.T) {
+	const outage = 15 * time.Minute
+	for _, failing := range []string{"download", "upload"} {
+		t.Run(failing, func(t *testing.T) {
+			pool := freshNativeWorkerDB(t)
+			store := evidenceadapters.NewStore(pool)
+			session, photo := verifyingPhoto(t, pool, store)
+			var elapsed time.Duration
+			reach := func(operation string) error {
+				if elapsed < outage && (operation == failing || operation == "delete") {
+					return errors.New("storage is away")
+				}
+				return nil
+			}
+			handler := spaced(evidencejobs.Verify{
+				Store: store, NewID: jobs.NewUUIDv4,
+				Verify: func(ctx context.Context, session evidencedomain.Session) (evidenceapp.Outcome, error) {
+					return evidenceapp.Verify(ctx, evidenceapp.VerifyPorts{
+						Clock: time.Now,
+						BeforeUpload: func(ctx context.Context, key, hash string) (evidenceapp.FinalWrite, error) {
+							nonce, err := jobs.NewUUIDv4()
+							if err != nil {
+								return evidenceapp.FinalWrite{}, err
+							}
+							return store.BeginVerificationWrite(ctx, session.ID, key, hash, nonce)
+						},
+						Download: func(context.Context, string, int64) ([]byte, error) { return photo, reach("download") },
+						Upload:   func(context.Context, string, string, []byte) error { return reach("upload") },
+					}, session)
+				},
+			}, verifyEvidenceWaits)
+			dispatcher := &jobs.Dispatcher{
+				Queue: jobs.NewQueue(pool), Handlers: map[string]jobs.Handler{handler.Kind(): handler},
+				WorkerID: "retry-test", RetryDelay: time.Minute,
+			}
+			attempts := 0
+			for ; elapsed < 22*time.Hour; elapsed += time.Minute {
+				worked, err := dispatcher.RunOnce(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if worked {
+					attempts++
+				}
+				got, err := store.Session(t.Context(), session.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Status == evidencedomain.StateReady {
+					t.Logf("%s outage: READY after %s, attempt %d", failing, elapsed, attempts)
+					return
+				}
+				var status string
+				if err := pool.QueryRow(t.Context(), "SELECT status FROM job_queue WHERE kind = 'verify-evidence'").Scan(&status); err != nil {
+					t.Fatal(err)
+				}
+				if status == "dead" {
+					t.Fatalf("the photo is lost %s into an outage of %s, after %d attempts", elapsed, outage, attempts)
+				}
+				// The sweep runs every minute. Then a minute passes.
+				_, _ = store.ReconcileFinalOutputs(t.Context(), time.Now(), evidenceapp.FinalCleanupBatch, func(context.Context, string) error { return reach("delete") })
+				for _, passed := range []string{
+					"UPDATE job_queue SET not_before = not_before - interval '1 minute' WHERE status = 'queued'",
+					"UPDATE evidence_final_outputs SET lease_until = lease_until - interval '1 minute' WHERE lease_until IS NOT NULL",
+				} {
+					if _, err := pool.Exec(t.Context(), passed); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			t.Fatal("the photo never became READY")
+		})
+	}
+}
+
+// A dead import kept its key, so every later discovery of the same file
+// converged on it and the week was never imported.
+func TestDeadImportGetsAnotherLife(t *testing.T) {
+	pool := freshNativeWorkerDB(t)
+	enqueue := enqueueOfficialImport(pool)
+	payload := officialjobs.ImportPayload{Version: 1, SourceURL: "https://source.example/week.xlsx", SurveyStart: "2026-12-13", SurveyEnd: "2026-12-19"}
+	discover := func() (live, all int) {
+		t.Helper()
+		if err := enqueue(t.Context(), payload, "anp-import:week:sha"); err != nil {
+			t.Fatal(err)
+		}
+		if err := pool.QueryRow(t.Context(), "SELECT count(*) FILTER (WHERE status = 'queued'), count(*) FROM job_queue WHERE kind = 'anp-import'").Scan(&live, &all); err != nil {
+			t.Fatal(err)
+		}
+		return live, all
+	}
+	end := func(status string) {
+		t.Helper()
+		if _, err := pool.Exec(t.Context(), "UPDATE job_queue SET status = $1 WHERE kind = 'anp-import' AND status = 'queued'", status); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if live, all := discover(); live != 1 || all != 1 {
+		t.Fatalf("first discovery = %d live of %d", live, all)
+	}
+	var attempts int32
+	if err := pool.QueryRow(t.Context(), "SELECT max_attempts FROM job_queue WHERE kind = 'anp-import'").Scan(&attempts); err != nil || attempts != officialImportAttempts {
+		t.Fatalf("attempts = %d %v, want %d", attempts, err, officialImportAttempts)
+	}
+	for life := 1; life <= officialImportLives; life++ {
+		if live, all := discover(); live != 1 || all != life {
+			t.Fatalf("discovery while life %d is queued = %d live of %d", life, live, all)
+		}
+		end("dead")
+		want := min(life+1, officialImportLives)
+		wantLive := want - life
+		if live, all := discover(); live != wantLive || all != want {
+			t.Fatalf("discovery after life %d ended = %d live of %d, want %d of %d", life, live, all, wantLive, want)
+		}
+	}
+}
+
+func TestFinishedImportStaysFinished(t *testing.T) {
+	pool := freshNativeWorkerDB(t)
+	enqueue := enqueueOfficialImport(pool)
+	payload := officialjobs.ImportPayload{Version: 1, SourceURL: "https://source.example/week.xlsx"}
+	for range 3 {
+		if err := enqueue(t.Context(), payload, "anp-import:week:sha"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(t.Context(), "UPDATE job_queue SET status = 'done'"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var all int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM job_queue").Scan(&all); err != nil || all != 1 {
+		t.Fatalf("a finished import was queued again: %d rows %v", all, err)
+	}
+}

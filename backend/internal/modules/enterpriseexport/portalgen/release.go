@@ -1,6 +1,7 @@
 package portalgen
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -59,6 +60,8 @@ var (
 	ErrReleaseWithdrawn   = errors.New("portal release: release withdrawn")
 	ErrOfficialRevoked    = errors.New("portal release: official revision revoked")
 	ErrNoCurrentRelease   = errors.New("portal release: no current release")
+	// ErrReleaseCandidate wraps every reason to refuse the candidate itself.
+	ErrReleaseCandidate = errors.New("portal release: candidate verification")
 )
 
 type Release struct {
@@ -71,8 +74,14 @@ type Release struct {
 	OfficialLeaseID        string `json:"official_lease_id,omitempty"`
 	OfficialEdition        string `json:"official_edition,omitempty"`
 	OfficialSourceChecksum string `json:"official_source_checksum,omitempty"`
-	Withdrawn              bool   `json:"withdrawn,omitempty"`
-	WithdrawalReason       string `json:"withdrawal_reason,omitempty"`
+	// GenerationKey and ExportContentSHA256 are the build inputs next to the
+	// official pin. They tell a refresh that the live release already answers
+	// the current inputs. Releases from older workers do not have them.
+	GenerationKey       string `json:"generation_key,omitempty"`
+	ExportContentSHA256 string `json:"export_content_sha256,omitempty"`
+	ServingKey          string `json:"serving_key,omitempty"` // See func ServingKey.
+	Withdrawn           bool   `json:"withdrawn,omitempty"`
+	WithdrawalReason    string `json:"withdrawal_reason,omitempty"`
 }
 
 type ReleaseState struct {
@@ -99,6 +108,13 @@ type OfficialRevocation struct {
 	WithdrawnAt string `json:"withdrawn_at"`
 }
 
+// ReleaseInputs names what a release was generated from.
+type ReleaseInputs struct {
+	GenerationKey       string
+	ExportContentSHA256 string
+	ServingKey          string
+}
+
 type PromoteOptions struct {
 	ArtifactDir     string
 	RootDir         string
@@ -109,6 +125,16 @@ type PromoteOptions struct {
 	OfficialOnly    bool
 	RetainKeep      int
 	RetainMaxBytes  int64
+	// Inputs are stored on the release entry with the switch. Zero values
+	// keep what the entry already has.
+	Inputs ReleaseInputs
+	// Context optionally ends the promotion between two files. It is never
+	// checked between the pointer switch and the state write. A stop during
+	// the cleanup that follows reports ErrReleasePrune: the release is live.
+	Context context.Context
+	// Phase receives the duration of each finished part: verify, link, switch
+	// and prune.
+	Phase func(name string, took time.Duration)
 }
 
 type RollbackOptions struct {
@@ -164,14 +190,12 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		now = time.Now
 	}
 
-	verified, err := Verify(opts.ArtifactDir, VerifyOptions{SiteURL: opts.SiteURL, OfficialOnly: opts.OfficialOnly})
+	phase := phaseTimer(opts.Phase)
+	verified, portalManifest, scanned, err := verifyOne(opts.ArtifactDir, VerifyOptions{SiteURL: opts.SiteURL, OfficialOnly: opts.OfficialOnly, Context: opts.Context})
 	if err != nil {
-		return ReleaseState{}, fmt.Errorf("portal release: candidate verification: %w", err)
+		return ReleaseState{}, fmt.Errorf("%w: %w", ErrReleaseCandidate, err)
 	}
-	portalManifest, err := readPortalManifest(opts.ArtifactDir)
-	if err != nil {
-		return ReleaseState{}, err
-	}
+	phase("verify")
 	content := verified.ContentSHA256
 	releaseMeta := releaseMetadata(portalManifest)
 	current, currentExists, err := readCurrent(opts.RootDir)
@@ -203,7 +227,10 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		if release.Withdrawn && !recoverablePause(state, release) {
 			return ReleaseState{}, ErrReleaseWithdrawn
 		}
-		if err := verifyRelease(opts.RootDir, content, opts.SiteURL, opts.OfficialOnly); err != nil {
+		if err := verifyRelease(opts.Context, opts.RootDir, content, opts.SiteURL, opts.OfficialOnly); err != nil {
+			if stop := stopped(opts.Context); stop != nil {
+				return ReleaseState{}, stop
+			}
 			return ReleaseState{}, ErrReleaseUnavailable
 		}
 		release.ContentSHA256 = content
@@ -222,7 +249,8 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		if _, err := rebuildRetained(opts.RootDir, state, []string{content}, opts.RetainKeep, opts.RetainMaxBytes, true); err != nil {
 			return ReleaseState{}, fmt.Errorf("portal release: asset preparation: %w", err)
 		}
-		if state.Current != content || !ok || wasWithdrawn {
+		recorded := recordInputs(&release, opts.Inputs)
+		if state.Current != content || !ok || wasWithdrawn || recorded {
 			previous := state.Current
 			if previous == content {
 				previous = state.Previous
@@ -232,17 +260,25 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 				return ReleaseState{}, err
 			}
 		}
-		return pruneAfterPromote(opts.RootDir, state)
+		return pruneAfterPromote(opts.Context, opts.RootDir, state)
 	}
 
+	// The replaced release needs an entry to stay the rollback target. One that
+	// cannot get it is still replaced.
+	if reconciled, err := reconcileState(opts.RootDir, state, current); err == nil {
+		state = reconciled
+	}
 	targetName := releaseName(content)
 	releasePath := filepath.Join(opts.RootDir, ReleaseDir, targetName)
 	if _, err := os.Stat(releasePath); err == nil {
-		if err := verifyRelease(opts.RootDir, content, opts.SiteURL, opts.OfficialOnly); err != nil {
+		if err := verifyRelease(opts.Context, opts.RootDir, content, opts.SiteURL, opts.OfficialOnly); err != nil {
+			if stop := stopped(opts.Context); stop != nil {
+				return ReleaseState{}, stop
+			}
 			if current == content {
 				return ReleaseState{}, ErrReleaseUnavailable
 			}
-			if err := os.RemoveAll(releasePath); err != nil {
+			if err := RemoveTree(opts.Context, releasePath); err != nil {
 				return ReleaseState{}, err
 			}
 		}
@@ -256,11 +292,11 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		}
 		keep := false
 		defer func() {
-			if !keep {
+			if !keep && stopped(opts.Context) == nil {
 				_ = os.RemoveAll(tmp)
 			}
 		}()
-		if err := copyArtifact(opts.ArtifactDir, tmp); err != nil {
+		if err := copyArtifact(opts.Context, opts.ArtifactDir, tmp); err != nil {
 			return ReleaseState{}, err
 		}
 		if releaseSyncOnce {
@@ -268,7 +304,7 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 				return ReleaseState{}, err
 			}
 		}
-		if err := verifyReleaseDir(tmp, opts.SiteURL, content, opts.OfficialOnly); err != nil {
+		if err := verifyPlaced(opts, tmp, content, scanned); err != nil {
 			return ReleaseState{}, fmt.Errorf("portal release: copied artifact verification: %w", err)
 		}
 		if err := os.Rename(tmp, releasePath); err != nil {
@@ -282,6 +318,7 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 		return ReleaseState{}, err
 	}
 
+	phase("link")
 	transitionRequired := []string{content}
 	if current != "" && current != content {
 		transitionRequired = append(transitionRequired, current)
@@ -292,20 +329,36 @@ func Promote(opts PromoteOptions) (ReleaseState, error) {
 	if err := switchCurrent(opts.RootDir, targetName); err != nil {
 		return ReleaseState{}, err
 	}
-	state = updateRelease(state, Release{
+	next := Release{
 		ContentSHA256: content, PromotedAt: now().UTC().Format(time.RFC3339),
 		Pages: verified.Pages, Files: verified.Files, Bytes: verified.Bytes,
 		OfficialRevisionID:     releaseMeta.OfficialRevisionID,
 		OfficialLeaseID:        releaseMeta.OfficialLeaseID,
 		OfficialEdition:        releaseMeta.OfficialEdition,
 		OfficialSourceChecksum: releaseMeta.OfficialSourceChecksum,
-	}, content, current)
+	}
+	recordInputs(&next, opts.Inputs)
+	state = updateRelease(state, next, content, current)
 	if err := writeReleaseState(opts.RootDir, state); err != nil {
 		return ReleaseState{}, err
 	}
+	phase("switch")
 	// The new release is live. Releases that can no longer be served or
 	// rolled back to leave the disk now (B-BR-ESP-REL-01).
-	return pruneAfterPromote(opts.RootDir, state)
+	state, err = pruneAfterPromote(opts.Context, opts.RootDir, state)
+	phase("prune")
+	return state, err
+}
+
+// phaseTimer returns a function that reports the time since its last call.
+func phaseTimer(report func(string, time.Duration)) func(string) {
+	last := time.Now()
+	return func(name string) {
+		if report != nil {
+			report(name, time.Since(last))
+		}
+		last = time.Now()
+	}
 }
 
 func Rollback(opts RollbackOptions) (ReleaseState, error) {
@@ -332,6 +385,9 @@ func Rollback(opts RollbackOptions) (ReleaseState, error) {
 	if !exists {
 		return ReleaseState{}, ErrNoCurrentRelease
 	}
+	if reconciled, err := reconcileState(opts.RootDir, state, current); err == nil {
+		state = reconciled
+	}
 	release, ok := findRelease(state, opts.Target)
 	if !ok || release.Withdrawn {
 		return ReleaseState{}, ErrReleaseWithdrawn
@@ -340,7 +396,7 @@ func Rollback(opts RollbackOptions) (ReleaseState, error) {
 		return ReleaseState{}, ErrOfficialRevoked
 	}
 	if opts.Target == current {
-		if err := verifyRelease(opts.RootDir, current, opts.SiteURL, opts.OfficialOnly); err != nil {
+		if err := verifyRelease(context.Background(), opts.RootDir, current, opts.SiteURL, opts.OfficialOnly); err != nil {
 			return ReleaseState{}, ErrReleaseUnavailable
 		}
 		if _, err := rebuildRetained(opts.RootDir, state, []string{current}, opts.RetainKeep, opts.RetainMaxBytes, true); err != nil {
@@ -348,7 +404,7 @@ func Rollback(opts RollbackOptions) (ReleaseState, error) {
 		}
 		return state, nil
 	}
-	if err := verifyRelease(opts.RootDir, opts.Target, opts.SiteURL, opts.OfficialOnly); err != nil {
+	if err := verifyRelease(context.Background(), opts.RootDir, opts.Target, opts.SiteURL, opts.OfficialOnly); err != nil {
 		return ReleaseState{}, ErrReleaseUnavailable
 	}
 	transitionRequired := []string{opts.Target}
@@ -384,6 +440,12 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 		return ReleaseState{}, err
 	}
 	defer unlock()
+	return withdrawLocked(opts)
+}
+
+// withdrawLocked stores the withdrawal before the pointer moves. A process
+// that dies in between leaves the marks, and Recover finishes the rest.
+func withdrawLocked(opts WithdrawOptions) (ReleaseState, error) {
 	now := opts.Now
 	if now == nil {
 		now = time.Now
@@ -399,13 +461,21 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 	if !exists {
 		return ReleaseState{}, ErrNoCurrentRelease
 	}
+	if reconciled, err := reconcileState(opts.RootDir, state, current); err == nil {
+		state = reconciled
+	}
 	withdrawnAt := now().UTC().Format(time.RFC3339)
 	reason := withdrawalPause
 	if opts.Reason == withdrawalRevoked {
 		reason = withdrawalRevoked
 	}
+	marked := false
 	for i := range state.Releases {
 		if state.Releases[i].ContentSHA256 == current {
+			marked = true
+			if state.Releases[i].Withdrawn && reason == withdrawalPause {
+				continue // A pause never softens an earlier withdrawal.
+			}
 			state.Releases[i].Withdrawn = true
 			state.Releases[i].WithdrawalReason = reason
 			// Invalid source content revokes its official identity: no
@@ -419,6 +489,9 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 			}
 		}
 	}
+	if !marked && reason == withdrawalRevoked {
+		return ReleaseState{}, fmt.Errorf("%w: no entry to revoke", ErrReleaseState)
+	}
 	fallback := opts.Fallback
 	if fallback != "" {
 		if fallback == current {
@@ -431,7 +504,7 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 		if revokedOfficial(state, release) {
 			return ReleaseState{}, ErrOfficialRevoked
 		}
-		if err := verifyRelease(opts.RootDir, fallback, opts.SiteURL, opts.OfficialOnly); err != nil {
+		if err := verifyRelease(context.Background(), opts.RootDir, fallback, opts.SiteURL, opts.OfficialOnly); err != nil {
 			return ReleaseState{}, ErrReleaseUnavailable
 		}
 	}
@@ -443,6 +516,10 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 		transitionRequired = append(transitionRequired, fallback)
 	}
 	if _, err := rebuildRetained(opts.RootDir, state, transitionRequired, defaultRetainKeep, defaultRetainMaxBytes, false); err != nil {
+		return ReleaseState{}, err
+	}
+	state.UpdatedAt = withdrawnAt
+	if err := writeReleaseState(opts.RootDir, state); err != nil {
 		return ReleaseState{}, err
 	}
 	if fallback != "" {
@@ -462,17 +539,25 @@ func Withdraw(opts WithdrawOptions) (ReleaseState, error) {
 	if err := writeReleaseState(opts.RootDir, state); err != nil {
 		return ReleaseState{}, err
 	}
-	// The pointer no longer selects withdrawn content. Purge it from the
-	// retained generation and drop older generations; a failure here is
-	// surfaced for a repair `retain`, never a served broken fallback.
-	var finalRequired []string
-	if fallback != "" {
-		finalRequired = append(finalRequired, fallback)
-	}
-	if _, err := rebuildRetained(opts.RootDir, state, finalRequired, defaultRetainKeep, defaultRetainMaxBytes, false); err != nil {
-		return ReleaseState{}, fmt.Errorf("portal release: withdrawal committed but retained purge failed; run portalrelease retain: %w", err)
+	if err := purgeWithdrawnAssets(opts.RootDir, state); err != nil {
+		return ReleaseState{}, err
 	}
 	return state, nil
+}
+
+// purgeWithdrawnAssets follows a withdrawal. The pointer no longer selects
+// withdrawn content. Purge it from the retained generation and drop older
+// generations; a failure here is surfaced for a repair `retain`, never a
+// served broken fallback.
+func purgeWithdrawnAssets(root string, state ReleaseState) error {
+	var required []string
+	if state.Current != "" {
+		required = append(required, state.Current)
+	}
+	if _, err := rebuildRetained(root, state, required, defaultRetainKeep, defaultRetainMaxBytes, false); err != nil {
+		return fmt.Errorf("portal release: withdrawal committed but retained purge failed; run portalrelease retain: %w", err)
+	}
+	return nil
 }
 
 // CurrentReleaseHeader returns the selected release metadata without rehashing
@@ -523,7 +608,7 @@ func CurrentRelease(root, siteURL string, officialOnly bool) (Release, ReleaseSt
 	if !ok || release.Withdrawn {
 		return Release{}, ReleaseState{}, ErrReleaseWithdrawn
 	}
-	if err := verifyRelease(root, current, siteURL, officialOnly); err != nil {
+	if err := verifyRelease(context.Background(), root, current, siteURL, officialOnly); err != nil {
 		return Release{}, ReleaseState{}, ErrReleaseUnavailable
 	}
 	if err := verifyRetainedCurrent(root, current); err != nil {
@@ -597,6 +682,43 @@ func updateRelease(state ReleaseState, next Release, content, previous string) R
 	}
 	state.Releases = append(state.Releases, next)
 	return state
+}
+
+// recordInputs stores known inputs on the entry and reports a change.
+func recordInputs(release *Release, inputs ReleaseInputs) bool {
+	before := *release
+	if inputs.GenerationKey != "" && inputs.ExportContentSHA256 != "" {
+		release.GenerationKey = inputs.GenerationKey
+		release.ExportContentSHA256 = inputs.ExportContentSHA256
+	}
+	if inputs.ServingKey != "" {
+		release.ServingKey = inputs.ServingKey
+	}
+	return *release != before
+}
+
+// RecordInputs stores the inputs on an existing release entry. It serves
+// releases whose content was proven equal to a build from those inputs.
+func RecordInputs(root, content string, inputs ReleaseInputs) error {
+	unlock, err := lockRelease(root)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	state, ok := LoadReleaseState(root)
+	if !ok {
+		return ErrReleaseState
+	}
+	for i := range state.Releases {
+		if state.Releases[i].ContentSHA256 != content {
+			continue
+		}
+		if !recordInputs(&state.Releases[i], inputs) {
+			return nil
+		}
+		return writeReleaseState(root, state)
+	}
+	return ErrReleaseUnavailable
 }
 
 func findRelease(state ReleaseState, content string) (Release, bool) {
@@ -737,6 +859,13 @@ func readPortalManifest(dir string) (Manifest, error) {
 	return manifest, nil
 }
 
+// ArtifactContent returns the content hash that an artifact's manifest claims.
+// Verify proves it.
+func ArtifactContent(dir string) (string, error) {
+	manifest, err := readPortalManifest(dir)
+	return manifest.ContentSHA256, err
+}
+
 func releaseMetadata(manifest Manifest) Release {
 	if manifest.OfficialRecords == nil {
 		return Release{}
@@ -749,16 +878,50 @@ func releaseMetadata(manifest Manifest) Release {
 	}
 }
 
-func verifyRelease(root, content, siteURL string, officialOnly bool) error {
-	return verifyReleaseDir(releasePath(root, content), siteURL, content, officialOnly)
+func verifyRelease(ctx context.Context, root, content, siteURL string, officialOnly bool) error {
+	return verifyReleaseDir(ctx, releasePath(root, content), siteURL, content, officialOnly)
 }
 
-func verifyReleaseDir(path, siteURL, expected string, officialOnly bool) error {
-	result, err := Verify(path, VerifyOptions{SiteURL: siteURL, OfficialOnly: officialOnly})
+func verifyReleaseDir(ctx context.Context, path, siteURL, expected string, officialOnly bool) error {
+	result, err := Verify(path, VerifyOptions{SiteURL: siteURL, OfficialOnly: officialOnly, Context: ctx})
 	if err != nil {
 		return err
 	}
 	if result.ContentSHA256 != expected {
+		return fmt.Errorf("portal release: content hash mismatch")
+	}
+	return nil
+}
+
+// verifyPlaced proves that dir holds the artifact that was just scanned. Hard
+// links are the same files, so a stat shows whether anybody wrote to them
+// since. Reading them again would check the same bytes twice, and that took a
+// third of a national refresh. If any file is a copy, everything is read.
+func verifyPlaced(opts PromoteOptions, dir, content string, scanned []artifactFile) error {
+	placed, err := walkArtifact(opts.Context, dir)
+	if err != nil {
+		return err
+	}
+	if len(placed) != len(scanned) {
+		return fmt.Errorf("portal release: %d files placed, %d scanned", len(placed), len(scanned))
+	}
+	for i, file := range placed {
+		if file.path != scanned[i].path {
+			return fmt.Errorf("portal release: unexpected file %s", file.path)
+		}
+		if file.inode == (fileInode{}) || file.inode != scanned[i].inode {
+			return verifyReleaseDir(opts.Context, dir, opts.SiteURL, content, opts.OfficialOnly)
+		}
+		if file != scanned[i] {
+			return fmt.Errorf("portal release: %s changed after its scan", file.path)
+		}
+	}
+	// The manifest was read before the scan took its state of the files.
+	manifest, err := readPortalManifest(dir)
+	if err != nil {
+		return err
+	}
+	if digest, err := manifestContentDigest(manifest); err != nil || digest != content {
 		return fmt.Errorf("portal release: content hash mismatch")
 	}
 	return nil
@@ -781,9 +944,12 @@ func validReleaseName(name string) bool {
 	return err == nil
 }
 
-func copyArtifact(src, dst string) error {
+func copyArtifact(ctx context.Context, src, dst string) error {
 	return filepath.WalkDir(src, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
+			return err
+		}
+		if err := stopped(ctx); err != nil {
 			return err
 		}
 		if entry.Type()&fs.ModeSymlink != 0 {
@@ -812,7 +978,7 @@ var linkFile = os.Link
 
 // copyFile places one verified artifact file into a release. On the same
 // filesystem it hardlinks (the generator never rewrites a file in place,
-// and the placed release is verified afterwards); otherwise it copies.
+// and verifyPlaced checks the result); otherwise it copies.
 // Durability comes from one syncFilesystem after the whole tree on Linux,
 // or a per-file fsync elsewhere.
 func copyFile(src, dst string) error {

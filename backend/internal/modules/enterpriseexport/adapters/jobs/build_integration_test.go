@@ -236,8 +236,9 @@ func TestBuildCoalescesCorrectionsAndReconciles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := builder.Handle(ctx, platformjobs.Job{}); !errors.Is(err, ErrBuildBusy) {
-		t.Errorf("busy build = %v, want ErrBuildBusy", err)
+	err = builder.Handle(ctx, platformjobs.Job{})
+	if _, postponed := platformjobs.Postponed(err); !errors.Is(err, ErrBuildBusy) || !postponed {
+		t.Errorf("busy build = %v, want a postponed ErrBuildBusy", err)
 	}
 	release()
 
