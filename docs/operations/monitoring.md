@@ -30,6 +30,20 @@ metrics_dropped_total
 - `jobs_dead` counts dead jobs whose current death has no operator
   acknowledgement (see [dead-job review](#dead-job-review)).
 
+## Log records
+
+One JSON line each, with the route template and never the URL, a query, an
+identifier or a position:
+
+| `code` | Level | Fields | Meaning |
+|---|---|---|---|
+| `http.request` | info | `method route status duration_ms` | Every request, also one whose connection was cut |
+| `http.panic` | error | `method route cause frames` | A handler crashed: the Go type of the cause and the first functions of this repository, with file and line. The value is never logged |
+
+A crash after the first byte of the answer cuts the connection, so half an
+answer never looks complete. An aborted copy from the storage is a cut
+connection, not a crash.
+
 ## PromQL starters
 
 ```promql

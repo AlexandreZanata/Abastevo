@@ -41,6 +41,19 @@ func HTTPMethod(method string) string {
 	}
 }
 
+// Panic is the transport-owned record of a crashed handler: where it happened
+// and the Go type of its cause. The value may hold personal data, so it never
+// gets here; route follows the rule of Request.
+func (l *Logger) Panic(ctx context.Context, method, route, cause string, frames []string) {
+	fields := []any{slog.String("method", HTTPMethod(method)), slog.String("route", route),
+		slog.String("cause", cause), slog.Any("frames", frames)}
+	if !privateRequest(ctx) {
+		l.Error(ctx, "http.panic", "handler panicked", fields...)
+		return
+	}
+	l.root.Log(ctx, slog.LevelError, "handler panicked", append(l.privateAttrs(ctx, "http.panic"), fields...)...)
+}
+
 // Request is the transport-owned access record. route must be the matched
 // source template or "unmatched", never the raw URL. Generic private Info/
 // Warn/Error calls cannot supply these fields or inherit bound-route values.

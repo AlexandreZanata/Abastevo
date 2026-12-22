@@ -14,6 +14,9 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"path/filepath"
+	"runtime"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -303,18 +306,52 @@ func accessLog(logger *telemetry.Logger) func(http.Handler) http.Handler {
 			}
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 			start := time.Now()
+			// Deferred: a cut answer is a request too.
+			defer func() {
+				logger.Request(r.Context(), r.Method, routeTemplate(r), rec.status, time.Since(start))
+			}()
 			next.ServeHTTP(rec, r)
-			logger.Request(r.Context(), r.Method, routeTemplate(r), rec.status, time.Since(start))
 		})
 	}
+}
+
+// ownCode is the module path of this repository in a function name.
+const ownCode = "github.com/AlexandreZanata/brazil-fuel-prices/backend/"
+
+// panicFrames returns the first functions of this repository below the panic
+// of the calling deferred function.
+func panicFrames() []string {
+	pcs := make([]uintptr, 64)
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(2, pcs)])
+	var own []string
+	for crashed := false; len(own) < 4; {
+		frame, more := frames.Next()
+		if frame.Function == "runtime.gopanic" {
+			crashed, own = true, nil
+		} else if name, ok := strings.CutPrefix(frame.Function, ownCode); ok && crashed {
+			own = append(own, fmt.Sprintf("%s %s:%d", name, filepath.Base(frame.File), frame.Line))
+		}
+		if !more {
+			break
+		}
+	}
+	return own
 }
 
 func recoverer(logger *telemetry.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			rec := &statusRecorder{ResponseWriter: w}
 			defer func() {
 				if recovered := recover(); recovered != nil {
-					logger.Error(r.Context(), "http.panic", "handler panicked")
+					if recovered == http.ErrAbortHandler {
+						panic(recovered)
+					}
+					logger.Panic(r.Context(), r.Method, routeTemplate(r), fmt.Sprintf("%T", recovered), panicFrames())
+					if rec.written {
+						// Half an answer left already: cut it, so nobody takes it for a whole one.
+						panic(http.ErrAbortHandler)
+					}
 					if orgapi.IsOrganizationPath(r.URL.Path) {
 						orgapi.WriteError(w, r, orgapi.Unavailable)
 						return
@@ -323,7 +360,7 @@ func recoverer(logger *telemetry.Logger) func(http.Handler) http.Handler {
 						http.StatusInternalServerError)
 				}
 			}()
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(rec, r)
 		})
 	}
 }
