@@ -653,7 +653,7 @@ func TestFuelingSchemaIsForcedRLSAndInsertOnly(t *testing.T) {
 	if _, err := x.f.Admin.Exec(t.Context(), "GRANT UPDATE,DELETE,TRUNCATE ON org_fuelings,org_fueling_warnings,org_fueling_review_entries,org_expenses,org_document_links,org_expense_review_entries TO "+role); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_card_statement_lines,org_trip_cost_links,org_fueling_change_holds,org_fueling_duplicate_decisions,org_fueling_place_links,org_reimbursement_entries TO "+role); err != nil {
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_card_statement_lines,org_trip_cost_links,org_fueling_change_holds,org_fueling_duplicate_decisions,org_fueling_amendments,org_fueling_amendment_ends,org_fueling_place_links,org_reimbursement_entries TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	// Change holds reference the review entries, so a plain TRUNCATE stops at
