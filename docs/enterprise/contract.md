@@ -10086,6 +10086,14 @@ operator path; it does not enable anything by itself.
   offers only what a detector uses today (FT-001..FT-004) and keeps the other
   stored values as they are. Who also holds `find.finding.resolve` checks a
   period from the same screen (B-BR-EMP-664).
+- **B-BR-EMP-671 — The migration job adds the privileges of its release.** After
+  the chain, the job runs only the `GRANT` statements of the same generated
+  inventory (`backend/db/roles/runtime-grants.sql`) for `abastevo_runtime`, in
+  one transaction and only at the schema version they were generated for. It
+  never creates or changes the login and never revokes: the release that still
+  serves during the rollout, or after a rollback, keeps every privilege it had.
+  A database without that login is left alone. The complete script stays the
+  way to create the login and to take a privilege away.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.

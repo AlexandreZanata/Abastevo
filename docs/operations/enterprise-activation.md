@@ -254,13 +254,13 @@ Restoring the activation backup is a separate, explicitly approved recovery
 
 ## After every later release
 
-When `git diff <previous SHA> <new SHA> -- infra/db/runtime-role.sql` is not
-empty, apply the new release's script (steps 0, 1 and 3 only, under the agent
-lock) right after the agent has deployed it, then repeat the
-`permission denied` check. Until then, tables that the release added already
-have ordinary DML through the default privileges; a new privilege on an
-existing table is missing and that path answers unavailable (EDR-364). The
-password and the secret do not change.
+Nothing by hand. The migration job adds the privileges of its release to
+`abastevo_runtime` before the rollout and prints `runtime grants added`
+(B-BR-EMP-671, EDR-411). It never revokes, so a privilege that a release no
+longer needs stays until the complete script runs again. To converge it, follow
+steps 0, 1 and 3 under the agent lock whenever `git diff <SHA> <new SHA> --
+infra/db/runtime-role.sql` removes a grant, then repeat the `permission denied`
+check. The password and the secret do not change.
 
 ## Owed before real organizations
 

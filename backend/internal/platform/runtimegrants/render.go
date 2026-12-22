@@ -197,3 +197,19 @@ func ForRole(script []byte, role string) (string, error) {
 	}
 	return text, nil
 }
+
+// GrantsPath is the additive part of the script that the migration command
+// embeds, relative to the repository root.
+const GrantsPath = "backend/db/roles/runtime-grants.sql"
+
+// Grants keeps only the GRANT statements of a rendered script.
+func Grants(script []byte, schemaVersion string) []byte {
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "-- GENERATED with %s by backend/internal/platform/runtimegrants; do not edit by hand.\n-- Schema version: %s.\n", ScriptPath, schemaVersion)
+	for line := range bytes.Lines(script) {
+		if bytes.HasPrefix(line, []byte("GRANT ")) {
+			b.Write(line)
+		}
+	}
+	return b.Bytes()
+}
