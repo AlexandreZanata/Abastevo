@@ -172,7 +172,9 @@ the real API and the real worker with the production database role. The
 providers are simulated: a proxy that both processes must use answers as Google,
 Play and FCM; a TLS service gives the AdMob keys and forwards the private storage; an
 SMTP server keeps the mail. The processes trust only the authority of the run,
-and a call to any other host fails the run.
+and a call to another host through the proxy fails the run. Clients with their
+own dialer, such as the ANP import and outgoing webhooks, do not use the proxy;
+the settings of the run leave them off.
 
 | Journey | What it proves beyond the status codes | Refused |
 |---|---|---|

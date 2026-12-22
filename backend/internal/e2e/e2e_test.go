@@ -102,6 +102,33 @@ func TestAProcessOfTheStackReachesOnlyTheSimulator(t *testing.T) {
 	}
 }
 
+// Containers reach the simulators by a name that is not a loopback one. The
+// storage and the AdMob keys then still answer without the proxy, which knows
+// the providers only; every other call keeps going through it.
+func TestTheSideServiceNeedsNoProxyUnderAnyName(t *testing.T) {
+	if direct := os.Getenv("E2E_DIRECT_ADDRESS"); direct != "" {
+		for address, want := range map[string]bool{direct: false, "simulators.test.invalid:443": true, hostPlay: true} {
+			request, err := http.NewRequest(http.MethodGet, "https://"+address+"/", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if proxy, err := http.ProxyFromEnvironment(request); err != nil || (proxy != nil) != want {
+				t.Errorf("%s through the proxy %v, want %t: %v", address, proxy, want, err)
+			}
+		}
+		return
+	}
+	stack, err := NewStack(t.Context(), t.TempDir(), StackOptions{ProviderOptions: ProviderOptions{Advertise: "simulators.test.invalid"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestTheSideServiceNeedsNoProxyUnderAnyName$")
+	cmd.Env = append(append(os.Environ(), stack.Env()...), "E2E_DIRECT_ADDRESS="+stack.Provider.sideAddr)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
 // A process of the stack trusts the authority of the run and none of the
 // machine: without the proxy a real provider would still be refused.
 func TestAProcessOfTheStackTrustsOnlyItsAuthority(t *testing.T) {

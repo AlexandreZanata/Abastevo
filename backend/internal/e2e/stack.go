@@ -133,7 +133,9 @@ func secret() string {
 // Env returns the settings of the API and the worker, without the database
 // and the listening address. Every outside call goes to the simulator, and the
 // processes trust only its authority: SSL_CERT_DIR names an empty directory
-// because Go otherwise adds the certificates of the machine.
+// because Go otherwise adds the certificates of the machine. The side service
+// is reached without the proxy: Go does that by itself only for a loopback
+// name, and containers use another one.
 func (s *Stack) Env() []string {
 	at := func(name string) string { return filepath.Join(s.dir, name) }
 	mailHost, mailPort, _ := net.SplitHostPort(s.Provider.mailAddr)
@@ -141,7 +143,8 @@ func (s *Stack) Env() []string {
 	adminHash := sha256.Sum256([]byte(s.adminKey))
 	values := map[string]string{
 		"SSL_CERT_FILE": at("authority.pem"), "SSL_CERT_DIR": at("no-certificates"),
-		"HTTPS_PROXY": proxy, "https_proxy": proxy, "HTTP_PROXY": proxy, "http_proxy": proxy, "NO_PROXY": "", "no_proxy": "",
+		"HTTPS_PROXY": proxy, "https_proxy": proxy, "HTTP_PROXY": proxy, "http_proxy": proxy,
+		"NO_PROXY": s.Provider.sideAddr, "no_proxy": s.Provider.sideAddr,
 
 		"ANPFUEL_ENV":                    "development",
 		"ANPFUEL_SHUTDOWN_DRAIN_DELAY":   "0s", // no load balancer to wait for
