@@ -49447,7 +49447,7 @@ components:
             additionalProperties: false
             required: [area, count]
             properties:
-              area: {type: string, enum: [moderation, station-claims]}
+              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, pilots]}
               count: {type: integer, minimum: 0}
     AdminTeamRole:
       type: object

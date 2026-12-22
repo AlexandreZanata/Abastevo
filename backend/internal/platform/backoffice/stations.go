@@ -91,11 +91,6 @@ func (s Suite) registerStations(r chi.Router) {
 	r.Post("/v1/admin/station-representations/{id}/state", s.changeRepresentation)
 }
 
-func (s Suite) readyClaims(ctx context.Context) (int, error) {
-	n, err := views.New(s.Pool).CountReadyStationClaims(ctx)
-	return int(n), err
-}
-
 // position is one keyset place: a moment and an id.
 func (s Suite) position(cursor, filter string, start time.Time) (time.Time, pgtype.UUID, bool) {
 	if cursor == "" {

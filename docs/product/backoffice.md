@@ -103,8 +103,10 @@ permissions, so nobody can raise their own access or someone else's.
   signature over the whole body and a session of the same account. Editing the
   profile, official replies, prices and agreements stay closed either way.
 - **BO-38** Deleting an account ends its open requests and representations and
-  makes its documents due at once. The daily retention job deletes the bytes
-  first and then marks the record, so a failed deletion is tried again.
+  makes its documents due at once. The private storage sweep runs every
+  minute, deletes the bytes first and then marks the record, so a failed
+  deletion is tried again and no copy outlives its 24 hours by more than one
+  pass.
 
 ## 3. Use cases
 

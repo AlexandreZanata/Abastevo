@@ -36,7 +36,7 @@ type ActPorts struct {
 	// SettleComment hides an invalidated station comment, or returns a
 	// flagged one to visible when the report was refused (B-BR-BO-22).
 	SettleComment func(ctx context.Context, tx pgx.Tx, commentID string, hide bool) error
-	EnqueueJob        func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error
+	EnqueueJob    func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error
 }
 
 // Caller carries the accountable operator identity. It arrives from

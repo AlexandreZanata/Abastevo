@@ -467,6 +467,10 @@ func run() error {
 	accountGrantRevocations := accountapp.GrantRevocations{
 		Store: accountStore, Revoker: accountGrantRevoker, NewNonce: jobs.NewUUIDv4, Now: time.Now,
 	}
+	stationDocuments := stationapp.ProofPorts{Proofs: stationpg.ProofStore{Q: dbstationprofile.New(raw)}, Clock: time.Now}
+	if cfg.R2 != nil {
+		stationDocuments.Bytes = claimdocuments.Storage{Config: cfg.R2}
+	}
 	// retentionPurges runs every inventory category bounded
 	// oldest-first (P07-T05): expired challenges, idempotency windows
 	// and export bytes purge on expiry; long-closed moderation cases
@@ -476,19 +480,7 @@ func run() error {
 	// return (one per client address and operation) are deleted here; a
 	// check only replaces its own subject's window. Evidence media purges
 	// on its hourly sweeper.
-	claimDocuments := stationapp.ProofPorts{Proofs: stationpg.ProofStore{Q: dbstationprofile.New(raw)}, Clock: time.Now}
-	if cfg.R2 != nil {
-		claimDocuments.Bytes = claimdocuments.Storage{Config: cfg.R2}
-	}
 	retentionPurges := []privacyapp.NamedPurge{
-		{Name: "station-claim-documents", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
-			// Without storage there is no document to remove.
-			if claimDocuments.Bytes == nil {
-				return privacyapp.CategoryReport{}, nil
-			}
-			count, err := stationapp.PurgeExpired(ctx, claimDocuments, privacyapp.RetentionBatch)
-			return privacyapp.CategoryReport{Purged: count}, err
-		}},
 		{Name: "company-web-sessions", Purge: func(ctx context.Context) (privacyapp.CategoryReport, error) {
 			count, oldest, err := (&companysession.Store{Pool: raw}).PurgeExpired(ctx, time.Now(), privacyapp.RetentionBatch)
 			return privacyapp.CategoryReport{Purged: count, OldestOverdue: oldest}, err
@@ -1022,14 +1014,14 @@ func run() error {
 		"evidence-sweep": evidencejobs.Sweep{
 			BeginObservation:  evidenceStore.BeginSweepObservation,
 			FinishObservation: evidenceStore.FinishSweepObservation,
-			Run: func(ctx context.Context) (evidenceapp.SweepReport, error) {
+			Run: withStationDocuments(func(ctx context.Context) (evidenceapp.SweepReport, error) {
 				return evidenceapp.Sweep(ctx, evidenceapp.SweepDeps{
 					Clock:   time.Now,
 					Batch:   evidenceapp.DefaultSweepBatch,
 					Store:   evidenceStore,
 					Storage: sweepStoragePorts{deleteKey: erasureDelete},
 				})
-			},
+			}, stationDocuments),
 		},
 	}
 	if cfg.EnterpriseExportEnabled {

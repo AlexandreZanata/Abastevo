@@ -40,9 +40,20 @@ func (s Suite) RegisterRoutes(router chi.Router) {
 
 // Pending lists the counts of the start screen, each behind its power.
 func (s Suite) Pending() []adminhttp.PendingWork {
+	q := views.New(s.Pool)
 	return []adminhttp.PendingWork{
 		{Area: "moderation", Need: admindomain.ModerationRead, Count: s.openCases},
-		{Area: "station-claims", Need: admindomain.ClaimsRead, Count: s.readyClaims},
+		{Area: "station-claims", Need: admindomain.ClaimsRead, Count: count(q.CountReadyStationClaims)},
+		{Area: "contributors", Need: admindomain.ContributorsRead, Count: count(q.CountPendingContributors)},
+		{Area: "forum-comments", Need: admindomain.ForumComments, Count: count(q.CountPendingForumComments)},
+		{Area: "pilots", Need: admindomain.CompaniesRead, Count: count(q.CountWaitingPilots)},
+	}
+}
+
+func count[N int32 | int64](query func(context.Context) (N, error)) func(context.Context) (int, error) {
+	return func(ctx context.Context) (int, error) {
+		n, err := query(ctx)
+		return int(n), err
 	}
 }
 
