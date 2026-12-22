@@ -350,7 +350,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// modules together: the official handler gets station existence as a
 	// closure so modules never cross-read.
 	stations := directoryread.NewReader(pool.Underlying())
-	prices := officialread.NewReader(pool.Underlying())
+	prices := officialread.NewReader(pool.Underlying()).CacheRankingCoverage(
+		cfg.PriceRankingCacheEntries, time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second)
 	communityPrices := communityread.NewReader(pool.Underlying())
 	communityhttp.FeedHandler{Read: communityPrices.Feed, Summary: communityPrices.CitySummary, Secrets: cfg.CursorSecret}.RegisterRoutes(router)
 	directoryhttp.Handler{Stations: stations, Secrets: cfg.CursorSecret}.RegisterRoutes(router)
