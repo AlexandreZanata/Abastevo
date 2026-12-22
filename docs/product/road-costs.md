@@ -1,0 +1,240 @@
+# Road costs: tolls, trips, freight and vehicle running costs
+
+Road costs answer one question: how much does this trip cost, and why. They
+join facts that already have an owner (ANTT, ARTESP, OpenStreetMap, Inmetro,
+ANEEL, ANP, INMET) with the fuel prices Abastevo already serves. Every value
+carries its source and date. A value that nobody published is shown as
+missing, never estimated in silence.
+
+The data is prepared offline by the Rust tool in `tools/station-prep`
+(`prepare_road_costs`, `extract_road_network`, `prepare_road_graph`), reviewed
+as a versioned snapshot in `backend/internal/modules/roadcost/snapshot/` and
+served by the API. Sources and rights are in the
+[source register](../architecture/sources/road-costs.md).
+
+## B-BR-ROAD-01 Toll catalog
+
+- One toll is one place where a charge happens: a plaza or a free-flow gantry.
+  Booths or gantries of the same operator, kind and direction pair less than
+  400 m apart are one toll.
+- A toll keeps every charging point with its position and the travel bearing
+  in which it charges. A charge that exists in one direction only is never
+  added to the other direction.
+- Positions come from OpenStreetMap when a mapped booth exists, otherwise from
+  ANTT. ANTT positions that fall more than 1.5 km from the concession's own
+  road are dropped, not moved.
+- Tolls marked inactive or carrying an inactivation date are excluded.
+
+## B-BR-ROAD-02 Toll price and its status
+
+Prices are integer centavos for three bases: `car` (two axles, single wheel),
+`moto` and `axle` (commercial vehicle, per axle). Precedence:
+
+1. The regulator's current table (`ANTT`, `ARTESP`), when the plaza is
+   identified in it. Status `OFFICIAL`.
+2. The OpenStreetMap value, when the same value exists in the current table of
+   that concession. Status `OFFICIAL`, source `OSM`.
+3. The OpenStreetMap value checked in the last 12 months. Status `COMMUNITY`.
+4. An older or undated OpenStreetMap value. Status `UNCONFIRMED`; the screen
+   says "não confirmado".
+5. No value. Status `UNKNOWN`; the toll is listed and the total says how many
+   tolls have no price. It is never counted as zero.
+
+Weekend prices, when published, are kept apart and apply on Saturday and
+Sunday. Tolls charged by distance travelled (`by_distance`) are listed with a
+notice and never added to the total.
+
+## B-BR-ROAD-03 Tolls on a route
+
+- A toll is on the route when the route passes within 60 m of one of its
+  points and the route's bearing there is within 60 degrees of the point's
+  bearing. A point without bearing matches both directions.
+- Each toll counts once per pass. A round trip is two routes: the return is
+  matched against the reversed bearings, so one-way charges are not doubled.
+- The app matches on the device. The route and the position never leave it.
+
+## B-BR-ROAD-04 Vehicle classes for tolls
+
+| Class | Charge |
+| --- | --- |
+| `MOTORCYCLE` | `moto` |
+| `CAR` | `car` |
+| `CAR_TRAILER_3_AXLES` | `car` x 1.5 |
+| `CAR_TRAILER_4_AXLES` | `car` x 2 |
+| `COMMERCIAL_n` (n = 2..9 axles, truck or bus with double wheels) | `axle` x n |
+
+Halves are rounded up to the centavo. A missing base price makes that toll
+unknown for the class.
+
+## B-BR-ROAD-05 Trip cost
+
+Total = energy + tolls + costs the person typed (parking, food, lodging,
+other). Energy uses the vehicle's consumption (typed, or the Inmetro value of
+the chosen model), split between city and highway, and the price the person
+sees and can change. A margin for load, air conditioning and traffic is an
+explicit percentage chosen by the person, zero by default; the app does not
+invent a correction. The result shows cost per kilometre, per person, refuel
+stops for the tank, and the share of each part.
+
+## B-BR-ROAD-06 Freight floor (piso mínimo)
+
+- Coefficients are the ones of Annex II of ANTT Resolution 5.867/2020 in force
+  (act and date shown). Floor = distance x CCD + CC.
+- Table A: whole combination or single truck. B: tractor unit only. C and D:
+  the same two cases for high-performance operations.
+- An axle count without a column uses the next lower column, or the next
+  higher when there is none (art. 5, paragraph 5).
+- The mandatory empty return, when it applies, is 92% of CCD x return distance
+  (art. 5, paragraph 6).
+- Tolls are always added on top (art. 3, paragraph 3) and shown apart. Profit,
+  taxes and administration are not part of the floor and the screen says so.
+- The diesel cost is information about the trip, never added to the floor.
+- The result is an estimate for negotiation, not a legal opinion.
+
+## B-BR-ROAD-07 Consumption and ethanol parity
+
+- The Inmetro table gives km/l for ethanol and gasoline, city and highway. The
+  person picks the exact version; similar versions are never guessed.
+- With both values known, ethanol pays off when `ethanol price / gasoline
+  price` is below `ethanol km/l / gasoline km/l` of that car. Without them the
+  70% reference stays, labelled as a general reference.
+
+## B-BR-ROAD-08 Free flow and roadside help
+
+- A route with a gantry warns that there is no booth, that payment without a
+  tag is due within 30 days, and links only to the official channel.
+- Each operator shows its own emergency number. Roadside bases come from ANTT.
+- No payment happens in Abastevo and no plate is collected.
+
+## B-BR-ROAD-09 Weather alerts
+
+INMET alerts are shown for the municipality the person already chose. The app
+reads them for that municipality code, creates the notice on the device and
+follows the notification rules in [notifications](notifications.md). Text,
+severity and validity are INMET's, with its name.
+
+## B-BR-ROAD-10 Home charging reference
+
+Cost per kWh = (TUSD + TE + flag surcharge) of the distributor the person
+picks, before taxes. The screen says "referência sem impostos; confira sua
+conta" and lets the person type the value on the bill, which wins.
+
+## B-BR-ROAD-11 Motor oil quality
+
+Results of ANP's lubricant monitoring (PML), by brand and year, with the
+number of samples next to every rate. Fewer than five samples show counts
+only. It informs maintenance; it never ranks brands.
+
+## B-BR-ROAD-12 What is free and what is paid
+
+- Free: toll list, map layer, total on a route, free-flow notice, help
+  numbers, consumption lookup, own-car parity, weather alerts, the site's
+  calculators and pages, and the open data files.
+- Premium: the trip calculator that joins every factor and keeps the plan.
+- Commercial API: managed queries ([decision 030](../decisions/030-abastevo-commercial-api.md)).
+  A catalog query costs 1 call; a trip or freight calculation costs 5.
+
+## Data contract
+
+All payloads are UTF-8 JSON. Money is integer centavos unless the name says
+otherwise. Dates are `YYYY-MM-DD`. `null` means not published.
+
+`GET /v1/road-costs/tolls`
+
+```json
+{"format": "abastevo.road-tolls-v1", "generated_on": "2026-12-21",
+ "license": "ODbL-1.0", "attribution": "...",
+ "tolls": [{"id": "osm-1797706004", "name": "São Miguel do Iguaçu",
+   "kind": "PLAZA", "operator": "EPR Iguaçu", "operator_id": "epr-iguacu",
+   "road": "BR-277", "uf": "PR", "lat": -25.42703, "lon": -54.36410,
+   "points": [[-25.42690, -54.36420, 59], [-25.42716, -54.36400, 239]],
+   "car": 1840, "moto": 0, "axle": 1840,
+   "car_weekend": null, "moto_weekend": null, "axle_weekend": null,
+   "price_source": "ANTT", "price_date": "2026-11-08",
+   "price_status": "OFFICIAL", "by_distance": false}]}
+```
+
+`kind` is `PLAZA` or `FREE_FLOW`. `price_source` is `ANTT`, `ARTESP`, `OSM` or
+`null`. A point is `[lat, lon, bearing or null]`.
+
+`GET /v1/road-costs/operators`
+
+```json
+{"format": "abastevo.road-operators-v1", "generated_on": "2026-12-21",
+ "operators": [{"id": "epr-iguacu", "name": "EPR Iguaçu",
+   "roads": ["BR-277"], "ufs": ["PR"], "phone": "0800 277 0163",
+   "whatsapp": null, "site": "https://…", "free_flow": true,
+   "payment_url": "https://…", "source_url": "https://…",
+   "checked_on": "2026-11-09"}],
+ "bases": [{"operator_id": "epr-iguacu", "operator": "EPR Iguaçu",
+   "road": "BR-277", "uf": "PR", "km": "704.9", "lat": -25.4, "lon": -54.3}],
+ "emergency": [{"name": "Polícia Rodoviária Federal", "number": "191"}],
+ "free_flow_due_days": 30}
+```
+
+`GET /v1/road-costs/vehicles`: `{"format": "abastevo.fuel-economy-v1",
+"edition": "2026", "source_url", "vehicles": [{"id", "category", "brand",
+"model", "version", "engine", "transmission", "propulsion": "COMBUSTION" |
+"HYBRID" | "PLUGIN_HYBRID" | "ELECTRIC", "fuel": "FLEX" | "GASOLINE" |
+"ETHANOL" | "DIESEL" | "ELECTRIC", "ethanol_city", "ethanol_highway",
+"gasoline_city", "gasoline_highway", "mj_km", "range_km"}]}`. Consumption is in
+tenths of km/l (diesel models use the `gasoline_*` fields, as in the source
+table); `mj_km` is hundredths of MJ/km.
+
+`GET /v1/road-costs/energy`: `{"format": "abastevo.home-energy-v1", "flag":
+{"name", "month", "surcharge_e4"}, "distributors": [{"id", "name", "cnpj",
+"kwh_e4", "valid_from", "valid_to", "act"}]}`. `_e4` is ten-thousandths of a
+real per kWh.
+
+`GET /v1/road-costs/motor-oils`: `{"format": "abastevo.motor-oils-v1",
+"years": [{"year", "samples", "nonconforming"}], "brands": [{"brand",
+"holder", "samples", "nonconforming", "last_year"}], "recent_nonconforming":
+[{"brand", "holder", "grade", "level", "batch", "bulletin", "year",
+"summary"}]}`.
+
+`GET /v1/road-costs/freight-floor`: `{"format": "abastevo.freight-floor-v1",
+"act", "effective_from", "diesel_reference_milli", "source_url", "tables":
+[{"code": "A", "combination": true, "high_performance": false, "rows":
+[{"cargo": "GENERAL", "axles": {"5": {"ccd_e4": 68284, "cc": 65756}}}]}]}`.
+
+`GET /v1/road-costs/cities`: `{"cities": [["4106902", "Curitiba", "PR"]]}`,
+only municipalities with a road connection in the graph.
+
+`GET /v1/road-costs/trip?from=4106902&to=3550308&avoid_tolls=false`
+
+```json
+{"from": {"ibge": "4106902", "name": "Curitiba", "uf": "PR"},
+ "to": {"ibge": "3550308", "name": "São Paulo", "uf": "SP"},
+ "distance_m": 408000, "duration_s": 17000, "roads": ["BR-116"],
+ "ufs": ["PR", "SP"], "tolls": [], "totals": {"car": 0, "moto": 0,
+ "axle": 0, "priced": 0, "unknown": 0, "unconfirmed": 0, "by_distance": 0},
+ "generated_on": "2026-12-21"}
+```
+
+`tolls` items have the catalog fields without `points`. `404
+road-costs.no-route` when no road connects the two municipalities.
+
+`GET /v1/road-costs/freight` takes `from` and `to`, or `distance_km`; plus
+`axles` (2..9), `cargo`, `combination` (default true), `high_performance`,
+`empty_return`, `diesel_price_milli`, `diesel_km_l_tenths`:
+
+```json
+{"act": "Portaria SUROC 22/2026", "effective_from": "2026-09-30",
+ "table": "A", "cargo": "GENERAL", "axles": 5, "axles_used": 5,
+ "distance_m": 408000, "displacement": 278599, "loading": 65756,
+ "empty_return": 0, "floor": 344355, "toll": 0, "toll_unknown": 0,
+ "total": 344355, "diesel": null, "trip": null}
+```
+
+`cargo`: `SOLID_BULK`, `LIQUID_BULK`, `REFRIGERATED`, `CONTAINER`, `GENERAL`,
+`NEO_BULK`, `DANGEROUS_SOLID_BULK`, `DANGEROUS_LIQUID_BULK`,
+`DANGEROUS_REFRIGERATED`, `DANGEROUS_CONTAINER`, `DANGEROUS_GENERAL`,
+`PRESSURIZED_BULK`.
+
+`GET /v1/road-costs/weather-alerts?municipality=4106902`: `{"source":
+"INMET", "fetched_at", "stale": false, "alerts": [{"id", "event",
+"severity": "POTENTIAL_DANGER" | "DANGER" | "GREAT_DANGER", "starts_at",
+"ends_at", "risks": [], "instructions": [], "source_url"}]}`.
+
+Every catalog response has an `ETag` and `Cache-Control: public,
+max-age=3600`. Errors use the canonical envelope.
