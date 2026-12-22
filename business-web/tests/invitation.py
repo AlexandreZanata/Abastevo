@@ -53,8 +53,14 @@ def exercise(browser, origin, screenshots):
     page.reload()
     expect(page.locator("#login-view")).to_be_visible()
     expect(card).to_be_hidden()
+    broken = page.locator("#invitation-broken")
+    expect(broken).to_be_hidden()
     page.goto(origin + "/empresas/#invitation=AIN1.%3Cb%3E")
     expect(card).to_be_hidden()
+    expect(broken).to_contain_text("Peça um novo convite")
+    assert "invitation" not in page.url, page.url
+    if screenshots:
+        page.screenshot(path=screenshots / "invitation-broken-1440-light.png")
     context.close()
 
     # A person already working for one company is invited to another.
@@ -85,7 +91,7 @@ def exercise(browser, origin, screenshots):
 
     page.route("**/v1/**", route)
     page.goto(origin + "/empresas/")
-    page.locator("#account-key").fill("synthetic-account-key")
+    page.locator("#account-key").fill("a" * 32)
     page.locator("#account-key").press("Enter")
     notice = page.locator("#suspended-access")
     expect(notice).to_contain_text("está suspenso. Fale com o responsável pela empresa.")

@@ -37,6 +37,7 @@
       </nav>
     </aside>
     <main id="main-content" tabindex="-1">
+      <p id="invitation-broken" class="form-error" role="alert"></p>
       <section id="invitation-card" class="invitation-card" aria-labelledby="invitation-title" hidden>
         <h2 id="invitation-title" tabindex="-1">Você recebeu um convite</h2>
         <ol class="invitation-steps">
@@ -61,7 +62,7 @@
         <div class="login-card">
           <h2 id="login-title">Entre no painel</h2>
           <p id="login-instructions">Entre com sua conta Abastevo para gerenciar sua empresa.</p>
-          <form id="login-form" method="post" autocomplete="off">
+          <form id="login-form" method="post" autocomplete="off" novalidate>
             <label for="account-key">Chave da conta Abastevo</label>
             <input id="account-key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="256" required aria-describedby="key-help login-error">
             <p id="key-help" class="field-help">Cole a chave que você salvou. No aplicativo, procure “Chave da sua conta” no perfil.</p>
@@ -114,11 +115,11 @@
           <button id="setup-retry" class="button-quiet" type="button" hidden>Tentar a mesma operação novamente</button>
           <section id="setup-directory" aria-labelledby="setup-directory-title"><h3 id="setup-directory-title">Retomar um cadastro salvo</h3><p>Estes cadastros foram criados por sua conta e ainda podem ser consultados por você. Uma empresa salva pode estar aguardando habilitação.</p><ul id="setup-directory-list" class="record-list"></ul><button id="setup-directory-more" class="button-quiet" type="button" hidden>Mais cadastros</button></section>
           <section id="setup-create" aria-labelledby="setup-create-title"><h3 id="setup-create-title">Cadastrar uma empresa</h3><p>Confira os dados antes de salvar. Depois, o servidor confirma o que falta para concluir a configuração.</p>
-            <form id="setup-create-form" autocomplete="off"><fieldset id="setup-draft-fields" disabled><legend class="sr-only">Dados da nova empresa</legend>
-              <div class="field-grid"><div><label for="setup-name">Nome da empresa</label><input id="setup-name" maxlength="240" required></div><div><label for="setup-time-zone">Fuso da empresa</label><input id="setup-time-zone" list="setup-time-zones" maxlength="100" required aria-describedby="setup-zone-help"></div><div><label for="setup-unit-name">Nome da primeira unidade</label><input id="setup-unit-name" maxlength="240" required></div></div>
-              <p id="setup-zone-help" class="field-help">Escolha a região que define as datas e os horários dos registros da empresa.</p>
+            <form id="setup-create-form" autocomplete="off" novalidate><fieldset id="setup-draft-fields" disabled><legend class="sr-only">Dados da nova empresa</legend>
+              <div class="field-grid"><div><label for="setup-name">Nome da empresa</label><input id="setup-name" maxlength="240" required></div><div><label for="setup-time-zone">Fuso da empresa</label><select id="setup-time-zone" required aria-describedby="setup-zone-help"><option value="America/Sao_Paulo">Horário de Brasília</option><option value="America/Cuiaba">Cuiabá</option><option value="America/Manaus">Manaus</option><option value="America/Rio_Branco">Rio Branco</option><option value="America/Noronha">Fernando de Noronha</option><option value="America/Bahia">Bahia</option><option value="America/Fortaleza">Fortaleza</option><option>UTC</option></select><p id="setup-zone-help" class="field-help">Escolha a região que define as datas e os horários dos registros da empresa.</p></div><div><label for="setup-unit-name">Nome da primeira unidade</label><input id="setup-unit-name" maxlength="240" required></div></div>
               <fieldset class="setup-kinds"><legend>Atividades da empresa</legend><div class="setup-kind-grid"><label class="check-label"><input id="setup-kind-delivery" type="checkbox" data-setup-kind="DELIVERY">Entregas</label><label class="check-label"><input id="setup-kind-carrier" type="checkbox" data-setup-kind="CARRIER">Transportadora</label><label class="check-label"><input id="setup-kind-services" type="checkbox" data-setup-kind="SERVICES">Serviços</label><label class="check-label"><input id="setup-kind-farm" type="checkbox" data-setup-kind="FARM">Fazenda</label><label class="check-label"><input id="setup-kind-other" type="checkbox" data-setup-kind="OTHER">Outras atividades</label></div></fieldset>
               <p id="pilot-consent" class="terms"></p><label class="check-label"><input id="setup-terms" type="checkbox" aria-describedby="pilot-consent" required>Li e aceito os termos do piloto gratuito.</label>
+              <p id="setup-create-error" class="form-error" role="alert"></p>
               <button id="setup-create-submit" class="button-primary" type="submit" disabled>Solicitar acesso ao piloto</button>
             </fieldset></form>
           </section>
@@ -128,8 +129,8 @@
             <p id="setup-reference" hidden></p>
             <button id="setup-open-workspace" type="button" class="button-primary" hidden>Abrir painel da empresa</button>
             <section aria-labelledby="setup-checklist-title"><h4 id="setup-checklist-title">O que falta para concluir</h4><ul id="setup-checklist" class="setup-checklist"></ul><button id="setup-activate" class="button-primary" type="button" disabled>Concluir configuração</button></section>
-            <form id="setup-settings-form" autocomplete="off"><fieldset id="setup-settings-fields" disabled><legend>Configurações e padrões</legend><p id="setup-settings-access" class="field-help"></p>
-              <div class="field-grid"><div><label for="setup-settings-time-zone">Fuso dos registros</label><input id="setup-settings-time-zone" list="setup-time-zones" maxlength="100" required></div></div>
+            <form id="setup-settings-form" autocomplete="off" novalidate><fieldset id="setup-settings-fields" disabled><legend>Configurações e padrões</legend><p id="setup-settings-access" class="field-help"></p>
+              <div class="field-grid"><div><label for="setup-settings-time-zone">Fuso dos registros</label><select id="setup-settings-time-zone" required></select></div></div>
               <p class="field-help">Viagens, abastecimentos e despesas sempre passam pela revisão de outra pessoa da empresa.</p>
               <h4>Prazos e convites</h4><div class="field-grid"><div><label for="setup-intake-days">Recebimento após fim do vínculo (dias)</label><input id="setup-intake-days" type="number" min="0" max="60" step="1" required></div><div><label for="setup-invitation-days">Validade dos convites (dias)</label><input id="setup-invitation-days" type="number" min="1" max="30" step="1" required></div></div>
               <label class="check-label"><input id="setup-invitation-confirmation" type="checkbox">Exigir confirmação do responsável após o aceite de convites</label>
@@ -141,7 +142,6 @@
             </fieldset></form>
             <section id="setup-history" aria-labelledby="setup-history-title"><div class="section-heading"><h4 id="setup-history-title">Histórico das configurações</h4><button id="setup-history-load" class="button-quiet" type="button">Consultar histórico</button></div><ul id="setup-history-list" class="record-list"></ul><button id="setup-history-more" class="button-quiet" type="button" hidden>Mais revisões</button><section id="setup-history-detail" hidden><h5 id="setup-history-heading" tabindex="-1">Revisão histórica — somente leitura</h5><p>Os valores abaixo pertencem à revisão escolhida. O cadastro e o checklist acima mostram a situação atual.</p><dl id="setup-history-values" class="record-fields"></dl></section></section>
           </section>
-          <datalist id="setup-time-zones"><option value="America/Sao_Paulo" label="Horário de Brasília"></option><option value="America/Cuiaba" label="Cuiabá"></option><option value="America/Manaus" label="Manaus"></option><option value="America/Rio_Branco" label="Rio Branco"></option><option value="America/Noronha" label="Fernando de Noronha"></option><option value="America/Bahia" label="Bahia"></option><option value="America/Fortaleza" label="Fortaleza"></option><option value="UTC" label="UTC"></option></datalist>
         </section>
         <section id="employee-access" class="employee-access" aria-labelledby="employees-title" hidden>
           <div class="section-heading"><div><p class="eyebrow">PESSOAS E ACESSOS</p><h2 id="employees-title" tabindex="-1">Funcionários e convites</h2></div><button id="employees-refresh" class="button-quiet" type="button">Atualizar registros</button></div>

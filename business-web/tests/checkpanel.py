@@ -172,7 +172,7 @@ def session(browser, origin, api, errors):
 
     page.route("**/v1/**", route)
     page.goto(origin + "/empresas/")
-    page.locator("#account-key").fill("synthetic-account-key")
+    page.locator("#account-key").fill("a" * 32)
     page.locator("#account-key").press("Enter")
     expect(page.locator("#organization-select")).to_be_enabled()
     page.locator("#organization-select").select_option(ORG)

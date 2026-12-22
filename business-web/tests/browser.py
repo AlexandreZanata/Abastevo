@@ -559,7 +559,11 @@ def browser_checks(origin, dsn):
         expect(page.locator("#login-view")).to_be_visible()
         page.locator("#account-key").fill("abv_invalid_" + secrets.token_hex(8))
         page.locator("#account-key").press("Enter")
-        expect(page.locator("#login-error")).to_have_text("Chave inválida. Confira e tente novamente.")
+        expect(page.locator("#login-error")).to_contain_text("A chave tem 32 caracteres")
+        page.locator("#account-key").fill("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(32)))
+        page.locator("#account-key").press("Enter")
+        expect(page.locator("#login-error")).to_have_text("Nenhuma conta usa essa chave. Confira se você copiou a chave inteira.")
+        expect(page.locator("#account-key")).to_have_value("")
         assert page.evaluate("document.activeElement.id") == "account-key", "Refused sign-in lost focus"
         assert page.locator("#live-status").inner_text() == "", "Refusal announced twice"
         page.locator("#account-key").fill(account_key)
@@ -735,7 +739,7 @@ def setup_checks(browser, origin, dsn):
 
     def create_draft(name):
         page.locator("#setup-name").fill(name)
-        page.locator("#setup-time-zone").fill("America/Cuiaba")
+        page.locator("#setup-time-zone").select_option("America/Cuiaba")
         page.locator("#setup-unit-name").fill("Unidade sintética de configuração")
         for kind in ["delivery", "carrier", "services", "farm"]:
             page.locator("#setup-kind-" + kind).uncheck()
@@ -952,7 +956,8 @@ def setup_checks(browser, origin, dsn):
     assert page.evaluate("document.activeElement.id") == "setup-billing-primary", "Named choice stole keyboard focus"
     assert page.url.endswith("/empresas/organizacoes/" + org_a + "/configuracao/"), "Named choice changed organization"
     page.locator("#setup-billing-primary").select_option(auditor_member)
-    for field, value in {"setup-settings-time-zone": "America/Sao_Paulo", "setup-intake-days": "7", "setup-invitation-days": "14"}.items():
+    page.locator("#setup-settings-time-zone").select_option("America/Sao_Paulo")
+    for field, value in {"setup-intake-days": "7", "setup-invitation-days": "14"}.items():
         page.locator("#" + field).fill(value)
     page.locator("#setup-invitation-confirmation").check()
     page.locator("#setup-reason").fill("Alteração sintética completa de configuração")

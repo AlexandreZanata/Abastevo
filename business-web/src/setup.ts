@@ -1,4 +1,5 @@
 import { ApiError, type CompanyTransport } from './api.js';
+import { outage, waitMessage } from './forms.js';
 import { isDataMode, isUuid, record } from './model.js';
 
 export const SYNTHETIC_TERMS = Object.freeze({ version: 'enterprise-synthetic-dpa-v1', digest: '590cc4cf31e1909ac9baacb76092897f3dba07b95719953b0f4588b51348f8b3', kind: 'SYNTHETIC' as const });
@@ -31,6 +32,8 @@ export interface SetupState {
   setups: SetupSummary[]; nextSetupCursor: string; members: SetupMember[]; nextMemberCursor: string;
   history: SettingsVersion[]; nextHistoryCursor: string; historical: SettingsVersion | null;
   historicalMembers: ResponsibilityMember[]; message: string; fields: string[];
+  // The text to show below each field of the open form, in screen order.
+  problems: Record<string, string>;
 }
 export interface SetupSource {
   read(account: string, org: string, signal: AbortSignal): Promise<SetupSnapshot>;
@@ -60,6 +63,51 @@ function zone(value: unknown): value is string {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_+/-]{1,128}$/.test(value) || value !== 'UTC' && !value.includes('/') || value.includes('//') || /^(?:posix|right|SystemV)\//.test(value)) return false;
   try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
 }
+// The server compares names trimmed; only the first unit must also be free of
+// invisible characters (BR-ORG-007), which the company name may carry.
+function nameProblem(raw: string, empty: string, strict: boolean): string {
+  const value = raw.trim();
+  if (value.replace(/[\s\p{Cf}]/gu, '') === '') return empty;
+  if ([...value].length > 120) return 'O nome está longo demais. Use até 120 caracteres.';
+  if (!metadata(value)) return 'O nome tem caracteres que não são aceitos. Digite de novo, sem copiar e colar.';
+  return strict && /\p{Cf}/u.test(value) ? 'O nome tem caracteres invisíveis, comuns em emojis e textos copiados. Digite de novo, sem emojis.' : '';
+}
+export const unitName = (raw: string): string => raw.normalize('NFC').trim();
+export function draftProblems(draft: SetupDraft): Record<string, string> {
+  const kinds = new Set(draft.kinds);
+  const found: [string, string][] = [
+    ['name', nameProblem(draft.name, 'Digite o nome da empresa.', false)],
+    ['time_zone', zone(draft.time_zone) ? '' : 'Escolha o fuso da empresa.'],
+    ['unit_name', nameProblem(unitName(draft.unit_name), 'Digite o nome da primeira unidade, como Matriz.', true)],
+    ['kinds', kinds.size > 0 && kinds.size === draft.kinds.length && draft.kinds.every(k => (ORGANIZATION_KINDS as readonly string[]).includes(k)) ? '' : 'Escolha pelo menos uma atividade da empresa.'],
+    ['terms', draft.acceptedTerms ? '' : 'Leia os termos e marque o aceite para continuar.'],
+  ];
+  return Object.fromEntries(found.filter(([, text]) => text !== ''));
+}
+// The registered range and format codes of the server (orgapi SettingsValidation).
+export function settingProblem(field: string, reason = ''): string {
+  const range = /^RANGE_(\d+)_(\d+)$/.exec(reason);
+  if (range) return `Digite um número inteiro de ${range[1]} a ${range[2]}.`;
+  if (reason === 'IANA_TIME_ZONE_REQUIRED') return 'Escolha um fuso da lista.';
+  if (reason === 'LENGTH_1_120') return 'Escreva o motivo da alteração em uma linha, com até 120 caracteres.';
+  if (field.startsWith('responsibilities.')) return 'Escolha uma pessoa com acesso ativo. O responsável e o substituto precisam ser diferentes.';
+  return 'O servidor não aceitou este valor. Confira e tente de novo.';
+}
+function settingsProblems(values: SettingsValues, reason: string): Record<string, string> {
+  const { intake_window_days: intake, invitation_validity_days: invitation } = values.policies;
+  const checks: [string, boolean, string][] = [
+    ['time_zone', zone(values.time_zone), 'IANA_TIME_ZONE_REQUIRED'],
+    ['policies.intake_window_days', bounded(intake, 0, 60), 'RANGE_0_60'],
+    ['policies.invitation_validity_days', bounded(invitation, 1, 30), 'RANGE_1_30'],
+    ...responsibilityKeys.map((key): [string, boolean, string] => {
+      const { primary, substitute } = values.responsibilities[key];
+      return [`responsibilities.${key}.substitute`, substitute === '' || substitute !== primary, 'DISTINCT_SCOPED_MEMBER_OR_EMPTY'];
+    }),
+    ['reason', metadata(reason.trim(), true), 'LENGTH_1_120'],
+  ];
+  return Object.fromEntries(checks.filter(([, valid]) => !valid).map(([field, , code]) => [field, settingProblem(field, code)]));
+}
+const CHECK_FIELDS = 'Confira os campos indicados e tente de novo.';
 function parseValues(raw: unknown): SettingsValues {
   const v = record(raw), review = record(v.review_required), policies = record(v.policies), responsibilities = record(v.responsibilities);
   if (!zone(v.time_zone) || !['KM_PER_L', 'L_PER_100KM'].includes(String(v.consumption_display)) || !['trips', 'fuelings', 'expenses'].every(k => typeof review[k] === 'boolean') ||
@@ -144,7 +192,7 @@ export class OrganizationSetupApi implements SetupSource {
     return { items, next: root.next_cursor };
   }
 }
-const initial = (): SetupState => ({ phase: 'closed', accountId: '', organizationId: '', snapshot: null, setups: [], nextSetupCursor: '', members: [], nextMemberCursor: '', history: [], nextHistoryCursor: '', historical: null, historicalMembers: [], message: '', fields: [] });
+const initial = (): SetupState => ({ phase: 'closed', accountId: '', organizationId: '', snapshot: null, setups: [], nextSetupCursor: '', members: [], nextMemberCursor: '', history: [], nextHistoryCursor: '', historical: null, historicalMembers: [], message: '', fields: [], problems: {} });
 export class OrganizationSetupController {
   #epoch = 0;
   #pending = new AbortController();
@@ -182,21 +230,32 @@ export class OrganizationSetupController {
     if (error instanceof ApiError && error.kind === 'conflict' && error.code !== 'ORG_SETUP_INCOMPLETE') {
       this.#retry = null; this.#confirmed = false; this.#show({ phase: 'failed', snapshot: null, members: [], history: [], historical: null, historicalMembers: [], fields: [], message: error.code === 'OWNER_REQUIRES_PERSONAL_ACCOUNT' ? 'A criação de empresa exige uma conta pessoal.' : 'Esta configuração mudou. Atualize os dados antes de decidir novamente.' }); return;
     }
-    if (error instanceof ApiError && (error.kind === 'invalid' || error.code === 'ORG_SETUP_INCOMPLETE' || error.kind === 'limited')) this.#retry = null;
-    this.#show({ phase: 'failed', fields: error instanceof ApiError ? [...error.fields] : [], message: error instanceof ApiError && error.code === 'ORG_SETUP_INCOMPLETE' ? 'A configuração ainda tem itens pendentes. Confira o checklist.' : error instanceof ApiError && error.kind === 'invalid' ? 'Confira os campos indicados e tente novamente.' : error instanceof ApiError && error.kind === 'limited' ? 'Muitas tentativas. Aguarde antes de tentar novamente.' : 'Não foi possível confirmar a operação. Consulte novamente a mesma tentativa ou atualize os dados.' });
+    const refusal = error instanceof ApiError ? error : new ApiError('unavailable');
+    // The write budget always says how long to wait. The same code without a
+    // wait is the ceiling of three companies still in setup (P7503).
+    const ceiling = refusal.code === 'RATE_LIMITED' && refusal.retryAfter === 0 && this.#retry !== null && this.state.organizationId === '';
+    if (refusal.kind === 'invalid' || refusal.kind === 'limited') this.#retry = null;
+    this.#show({ phase: 'failed', fields: [...refusal.fields],
+      problems: Object.fromEntries(refusal.fields.map(field => [field, settingProblem(field, refusal.reasons[field])])),
+      message: refusal.kind === 'invalid' ? (refusal.fields.length ? CHECK_FIELDS : 'O servidor não aceitou os dados. Confira os campos e tente de novo.') :
+        ceiling ? 'Você já tem três empresas com a configuração pendente, o limite por conta. Conclua uma delas ou aguarde a aprovação antes de cadastrar outra.' :
+        refusal.kind === 'limited' ? waitMessage(refusal.retryAfter) :
+        this.#retry === null ? outage(refusal) :
+        refusal.noAnswer ? 'Sem resposta do servidor, e a operação pode ter sido concluída. Confira a conexão e tente a mesma operação novamente.' :
+        'O serviço está fora do ar no momento. Em alguns minutos, tente a mesma operação novamente.' });
   }
   async #run(work: (epoch: number, signal: AbortSignal) => Promise<void>, retry = false): Promise<void> {
     if (!retry && this.#retry) return;
     this.#cancelProbe(); this.#pending.abort(); this.#pending = new AbortController(); const epoch = ++this.#epoch;
     this.#retry = retry ? () => this.#run(work, true) : null;
-    this.#show({ phase: 'loading', message: '', fields: [] });
+    this.#show({ phase: 'loading', message: '', fields: [], problems: {} });
     try { await work(epoch, this.#pending.signal); } catch (error) { this.#failure(error, epoch); }
   }
   async #read(account: string, org: string, epoch: number, signal: AbortSignal, message = ''): Promise<void> {
     const snapshot = await this.source.read(account, org, signal); if (!this.#current(epoch)) return;
     if (snapshot.context.account_id !== account || snapshot.organization.id !== org) throw new ApiError('denied');
     this.#retry = null; this.#confirmed = true;
-    this.#show({ phase: 'ready', accountId: account, organizationId: org, snapshot, members: [], history: [], historical: null, historicalMembers: [], nextMemberCursor: '', nextHistoryCursor: '', message, fields: [] });
+    this.#show({ phase: 'ready', accountId: account, organizationId: org, snapshot, members: [], history: [], historical: null, historicalMembers: [], nextMemberCursor: '', nextHistoryCursor: '', message, fields: [], problems: {} });
   }
   async open(accountId: string, organizationId?: string): Promise<void> {
     if (this.#retry && accountId === this.state.accountId && (organizationId ?? '') === this.state.organizationId) return;
@@ -220,14 +279,14 @@ export class OrganizationSetupController {
         if (!pending) {
           const unchanged = this.#confirmed && JSON.stringify(snapshot) === JSON.stringify(this.state.snapshot);
           this.#confirmed = true;
-          if (!unchanged) this.#show({ phase: 'ready', snapshot, members: [], nextMemberCursor: '', message: '', fields: [] });
+          if (!unchanged) this.#show({ phase: 'ready', snapshot, members: [], nextMemberCursor: '', message: '', fields: [], problems: {} });
         }
       } else {
         const page = await this.source.setups(account, '', probe.signal);
         if (retained() && !pending) {
           const unchanged = this.#confirmed && JSON.stringify(page.items) === JSON.stringify(this.state.setups) && page.next === this.state.nextSetupCursor;
           this.#confirmed = true;
-          if (!unchanged) this.#show({ phase: 'create', setups: page.items, nextSetupCursor: page.next, fields: [], message: '' });
+          if (!unchanged) this.#show({ phase: 'create', setups: page.items, nextSetupCursor: page.next, fields: [], problems: {}, message: '' });
         }
       }
     } catch (error) {
@@ -255,14 +314,16 @@ export class OrganizationSetupController {
   async create(draft: SetupDraft): Promise<void> {
     if (this.#retry) { this.#show({ message: 'Uma criação anterior ainda não foi confirmada. Consulte a mesma tentativa ou os cadastros salvos.' }); return; }
     const account = this.state.accountId; if (!isUuid(account)) return;
-    if (!metadata(draft.name, true) || !metadata(draft.unit_name, true) || !zone(draft.time_zone) || !draft.acceptedTerms || draft.kinds.length < 1 || draft.kinds.length > 5 || !draft.kinds.every(k => ORGANIZATION_KINDS.includes(k as typeof ORGANIZATION_KINDS[number])) || new Set(draft.kinds).size !== draft.kinds.length) { this.#show({ phase: 'failed', message: 'Confira nome, tipo, fuso, unidade e aceite dos termos do piloto.' }); return; }
-    const body = clone({ schema_version: 1, operation_id: crypto.randomUUID(), name: draft.name.trim(), time_zone: draft.time_zone, kinds: draft.kinds, unit_name: draft.unit_name.trim(), terms: { version: PILOT_TERMS.version, digest: PILOT_TERMS.digest, accepted: true } });
+    const problems = draftProblems(draft);
+    if (Object.keys(problems).length) { this.#show({ phase: 'failed', fields: [], problems, message: CHECK_FIELDS }); return; }
+    const body = clone({ schema_version: 1, operation_id: crypto.randomUUID(), name: draft.name.trim(), time_zone: draft.time_zone, kinds: draft.kinds, unit_name: unitName(draft.unit_name), terms: { version: PILOT_TERMS.version, digest: PILOT_TERMS.digest, accepted: true } });
     await this.#run(async (epoch, signal) => { const result = await this.source.create(account, clone(body), signal); if (!this.#current(epoch)) return; if (!isUuid(result.organization_id)) throw invalid(); await this.#recover(account, result.organization_id, epoch, signal, 'Empresa salva no servidor. A situação atual está confirmada abaixo.'); }, true);
   }
   async save(values: SettingsValues, reason: string): Promise<void> {
     if (!this.canEdit) return;
-    if (!metadata(reason, true)) { this.#show({ phase: 'failed', message: 'Informe um motivo válido de até 120 caracteres.' }); return; }
-    let captured: SettingsValues; try { captured = parseValues(values); } catch { this.#show({ phase: 'failed', message: 'Confira os valores das configurações.' }); return; }
+    const problems = settingsProblems(values, reason);
+    if (Object.keys(problems).length) { this.#show({ phase: 'failed', fields: [], problems, message: CHECK_FIELDS }); return; }
+    let captured: SettingsValues; try { captured = parseValues(values); } catch { this.#show({ phase: 'failed', fields: [], problems: {}, message: 'Confira os valores das configurações.' }); return; }
     const snapshot = this.state.snapshot!, account = this.state.accountId, org = this.state.organizationId;
     for (const key of responsibilityKeys) for (const part of ['primary', 'substitute'] as const) {
       const id = captured.responsibilities[key][part];
@@ -270,7 +331,7 @@ export class OrganizationSetupController {
       const saved = snapshot.responsibility_members.find(m => m.membership_id === id && m.eligible);
       const selected = this.state.members.find(m => m.membership_id === id && !m.profile_pending && metadata(m.display_name, true, 200));
       if (id !== snapshot.context.membership_id && !saved && !selected) {
-        this.#show({ phase: 'failed', fields: [`responsibilities.${key}.${part}`], message: 'Escolha uma pessoa identificada na lista atual. A designação salva foi mantida.' }); return;
+        this.#show({ phase: 'failed', fields: [], problems: { [`responsibilities.${key}.${part}`]: 'Escolha uma pessoa identificada na lista atual.' }, message: 'Escolha uma pessoa identificada na lista atual. A designação salva foi mantida.' }); return;
       }
     }
     const body = clone({ schema_version: 1, operation_id: crypto.randomUUID(), revision: snapshot.settings.revision, values: captured, reason: reason.trim() });

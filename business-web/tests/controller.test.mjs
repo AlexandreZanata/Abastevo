@@ -90,3 +90,23 @@ test('the suspended notice follows the directory and disappears with the session
  f.source.list=async()=>({accountId:uuid(1),organizations:[a],suspended:['Empresa C sintética']});await f.controller.navigate(org(a.id));assert.deepEqual(f.controller.state.suspended,['Empresa C sintética']);
  f.controller.reset();assert.equal(f.controller.state.suspended,undefined);
 });
+test('each sign-in refusal says what happened and only a refused key asks for another key',async()=>{
+ const detail=(retryAfter,noAnswer=false)=>['',[],null,{retryAfter,noAnswer}];
+ for(const [error,message,refused] of [
+  [new ApiError('unauthenticated','account.key-invalid'),/Nenhuma conta usa essa chave/,true],
+  [new ApiError('denied','account.account-suspended'),/suspensa. Fale com o suporte/,false],
+  [new ApiError('denied','account.account-deleted'),/excluída/,false],
+  [new ApiError('limited','account.session-budget-exhausted'),/aparelhos demais. Saia da conta em um deles/,false],
+  [new ApiError('limited',...detail(125)),/Espere 3 minutos/,false],
+  [new ApiError('limited',...detail(30)),/Espere um minuto/,false],
+  [new ApiError('unavailable'),/fora do ar/,false],
+  [new ApiError('unavailable',...detail(0,true)),/Sem resposta do servidor/,false],
+  [new ApiError('unauthenticated'),/data e a hora do aparelho/,false],
+  [new ApiError('denied'),/Não foi possível entrar/,false],
+  [new Error('PRIVATE'),/fora do ar/,false],
+ ]){
+  const f=fixture();f.session.forget();f.session.signIn=async()=>{throw error;};await f.controller.signIn('key',{kind:'overview'});
+  assert.match(f.controller.state.message,message);assert.doesNotMatch(f.controller.state.message,/account\.|PRIVATE/);assert.equal(f.controller.keyRefused,refused);
+  f.controller.reset();assert.equal(f.controller.keyRefused,false);
+ }
+});

@@ -1,6 +1,7 @@
 import { type AccessSource, type AccessState, type EmployeeProfile, EmployeeAccessController } from './employees.js';
 import { type Authority } from './model.js';
 import { ROLES } from './company.js';
+import { reveal, showProblem } from './forms.js';
 import { dateTime } from './format.js';
 
 const STATES: Record<string, string> = { ACTIVE: 'Ativo', INACTIVE: 'Inativo', TERMINATED: 'Desligado', MERGED: 'Unificado', PENDING: 'Pendente', ACCEPTED: 'Aceito', EXPIRED: 'Expirado', REVOKED: 'Revogado', SUPERSEDED: 'Substituído por nova emissão', DECLINED: 'Recusado', WAITING: 'Aguardando confirmação', CONFIRMED: 'Confirmado', REJECTED: 'Recusado pelo responsável', ENDED: 'Encerrado' };
@@ -11,6 +12,7 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
   let identity = '';
   let previousDelivery = false;
   let lastEmployee = '';
+  let issuing = false;
   const controller = new EmployeeAccessController(source, render, sessionLost);
   // The draft is cleared only after the server acknowledged the new employee.
   controller.created = () => { el<HTMLFormElement>('employee-create-form').reset(); };
@@ -97,6 +99,8 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
     for (const control of root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')) control.disabled = busy || state.authority === null;
     el<HTMLButtonElement>('invitation-issue').disabled ||= !canInvite || state.authority?.invitationGrants?.length === 0 || detail?.state !== 'ACTIVE' || detail?.profileRevision === 0;
     el<HTMLButtonElement>('employee-save').disabled ||= !manage;
+    // The status opens the panel, far from the invitation form.
+    if (issuing && !busy) { issuing = false; if (state.phase !== 'ready') el('employee-status').scrollIntoView({ block: 'center' }); }
   }
   el('employee-filter-form').addEventListener('submit', event => { event.preventDefault(); void controller.list(el<HTMLSelectElement>('employee-state').value); });
   el('employees-refresh').addEventListener('click', () => { void controller.list(); });
@@ -107,9 +111,11 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
   el('employee-save').addEventListener('click', () => { if (el<HTMLFormElement>('employee-create-form').reportValidity()) void controller.create(profile(), el<HTMLInputElement>('employee-duplicate-confirm').checked); });
   el('invitation-issue-form').addEventListener('submit', event => {
     event.preventDefault(); const [role, scope] = el<HTMLSelectElement>('invitation-role').value.split(':');
-    if (scope !== 'ORG' && scope !== 'SELF') { el<HTMLSelectElement>('invitation-role').focus(); return; }
+    if (scope !== 'ORG' && scope !== 'SELF') { showProblem(el('invitation-role'), 'Escolha o papel e o alcance do convite.'); reveal(el('invitation-role')); return; }
+    issuing = true;
     void controller.issue([{ role, scope }]);
   });
+  el('invitation-role').addEventListener('change', () => { showProblem(el('invitation-role'), ''); });
   el('admission-confirm').addEventListener('click', () => { if (browser.confirm('Confirmar o acesso desta conta à empresa com os papéis oferecidos?')) void controller.admissionAction('confirm'); });
   el('admission-reject').addEventListener('click', () => { if (browser.confirm('Recusar o aceite desta conta?')) void controller.admissionAction('reject'); });
   el('delivery-close').addEventListener('click', () => { controller.closeDelivery(); el('invitations-title').focus({ preventScroll: true }); });
@@ -123,7 +129,7 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
   });
   function clear(): void {
     identity = ''; lastEmployee = ''; controller.clear();
-    el<HTMLFormElement>('employee-create-form').reset(); el<HTMLSelectElement>('invitation-role').value = '';
+    el<HTMLFormElement>('employee-create-form').reset(); el<HTMLSelectElement>('invitation-role').value = ''; showProblem(el('invitation-role'), '');
   }
   return {
     clear,

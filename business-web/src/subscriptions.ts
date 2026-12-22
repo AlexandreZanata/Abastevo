@@ -235,16 +235,19 @@ export class PlanPanelController {
         ...(canChooseVehicles ? { canChooseVehicles } : {}) });
     } catch (error) {
       if (this.#reading !== read) return;
-      if (error instanceof ApiError && error.kind === 'unauthenticated') {
+      if (error instanceof ApiError && ['unauthenticated', 'fresh'].includes(error.kind)) {
         this.clear();
         this.sessionLost('Sua sessão expirou. Entre novamente.');
         return;
       }
-      if (error instanceof ApiError && error.kind === 'denied') {
+      // A concealed section stays closed; a refused one says so.
+      if (error instanceof ApiError && error.kind === 'denied' && ['', 'NOT_FOUND'].includes(error.code)) {
         this.clear();
         return;
       }
-      this.#show({ phase: 'unavailable', plans: [], message: 'Não foi possível consultar o plano. Tente atualizar.' });
+      this.#show({ phase: 'unavailable', plans: [], message: error instanceof ApiError && error.kind === 'denied'
+        ? 'Seu acesso ao plano da empresa não pôde ser confirmado. Fale com o responsável pela empresa.'
+        : 'Não foi possível consultar o plano. Tente atualizar.' });
     }
   }
 

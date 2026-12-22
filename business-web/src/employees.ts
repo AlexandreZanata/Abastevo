@@ -1,6 +1,7 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { type Authority, type InvitationGrant, isUuid, record } from './model.js';
 import { validGrant } from './company.js';
+import { waitMessage } from './forms.js';
 
 export interface Employee { id: string; state: string; accessState: string; displayName: string; registrationNumber: string; profileRevision: number; homeUnitId: string; workEmail: string; workPhone: string; jobTitle: string }
 export interface Invitation { id: string; employeeId: string; membershipId: string; issuerMembershipId: string; state: string; revision: number; grants: InvitationGrant[]; expiresAt: string; validityDays: number; failedAttempts: number; cause?: string }
@@ -83,6 +84,14 @@ export class EmployeeAccessApi implements AccessSource {
 export type AccessPhase = 'closed' | 'loading' | 'ready' | 'review' | 'failed' | 'denied';
 export interface AccessState { phase: AccessPhase; authority: Authority | null; employees: Employee[]; nextCursor: string; filter: string; employee: Employee | null; invitations: Invitation[]; invitationCursor: string; admission: Admission | null; duplicates: Employee[]; delivery: Delivery | null; message: string }
 const initial = (): AccessState => ({ phase: 'closed', authority: null, employees: [], nextCursor: '', filter: '', employee: null, invitations: [], invitationCursor: '', admission: null, duplicates: [], delivery: null, message: '' });
+// Refusals of one action. The records stay open; the person's access did not change.
+const ACTION_REFUSALS: Record<string, string> = {
+  LIMIT_REACHED: 'O plano da empresa chegou ao limite contratado. Fale com o responsável pelo plano.',
+  ENTITLEMENT_REQUIRED: 'Esta ação não está liberada para a empresa no momento. Fale com o responsável pela empresa.',
+  ORG_SUSPENDED: 'A empresa está suspensa e não aceita alterações. Fale com o responsável pela empresa.',
+  ORG_ARCHIVED: 'A empresa está arquivada e não aceita alterações. Fale com o proprietário para restaurá-la.',
+  EMPLOYEE_HAS_ACCESS: 'Este funcionário já tem acesso à empresa. Atualize os registros para ver a situação atual.',
+};
 export class EmployeeAccessController {
   state = initial();
   #epoch = 0;
@@ -100,15 +109,19 @@ export class EmployeeAccessController {
   #org(): string { const id = this.state.authority?.organization.id; if (!id) throw new ApiError('denied'); return id; }
   #fail(error: unknown, epoch: number): void {
     if (!this.#current(epoch) || error instanceof ApiError && error.kind === 'cancelled') return;
+    const refused = error instanceof ApiError ? ACTION_REFUSALS[error.code] : undefined;
+    if (refused) { this.#retry = null; this.#show({ phase: 'failed', delivery: null, message: refused }); return; }
     if (error instanceof ApiError && ['denied', 'unauthenticated', 'fresh'].includes(error.kind)) {
       const fresh = error.kind === 'fresh' || error.kind === 'unauthenticated';
       this.clear();
       if (fresh && this.sessionLost) { this.sessionLost('Sua confirmação de acesso expirou. Entre novamente.'); return; }
-      this.#show({ phase: 'denied', message: fresh ? 'Confirme seu acesso novamente para continuar. Saia e entre no painel.' : 'Seu acesso a estes registros não pôde ser confirmado. Atualize seus acessos.' }); return;
+      this.#show({ phase: 'denied', message: fresh ? 'Confirme seu acesso novamente para continuar. Saia e entre no painel.' : error.code === 'MEMBERSHIP_SUSPENDED' ? 'Seu acesso a esta empresa está suspenso. Fale com o responsável pela empresa.' : 'Seu acesso a estes registros não pôde ser confirmado. Atualize seus acessos.' }); return;
     }
     if (error instanceof ApiError && error.kind === 'review') { this.#show({ phase: 'review', delivery: null, message: 'Há um possível cadastro duplicado. Confira os registros antes de salvar.' }); return; }
     if (error instanceof ApiError && error.kind === 'conflict') { this.#retry = null; this.#show({ phase: 'failed', delivery: null, admission: null, invitations: [], invitationCursor: '', message: 'Este registro mudou. Atualize antes de escolher uma nova ação.' }); return; }
-    this.#show({ phase: 'failed', delivery: null, message: error instanceof ApiError && error.kind === 'conflict' ? 'Este registro mudou. Atualize antes de escolher uma nova ação.' : error instanceof ApiError && error.kind === 'invalid' ? 'Confira os campos. A matrícula pode já estar cadastrada.' : 'Não foi possível confirmar a operação. Tente novamente para consultar a mesma operação.' });
+    if (error instanceof ApiError && error.kind === 'limited') { this.#show({ phase: 'failed', delivery: null, message: waitMessage(error.retryAfter) }); return; }
+    if (error instanceof ApiError && error.kind === 'invalid') { this.#retry = null; this.#show({ phase: 'failed', delivery: null, message: error.reasons.registration_number === 'DUPLICATE' ? 'Essa matrícula já está em outro cadastro. Confira e tente de novo.' : 'O servidor não aceitou os dados. Confira os campos e tente de novo.' }); return; }
+    this.#show({ phase: 'failed', delivery: null, message: 'Não foi possível confirmar a operação. Tente novamente para consultar a mesma operação.' });
   }
   async #run(work: (epoch: number, signal: AbortSignal) => Promise<void>, retry = true): Promise<void> {
     this.#pending.abort(); this.#pending = new AbortController();
