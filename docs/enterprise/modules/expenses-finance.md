@@ -23,6 +23,7 @@ B-BR-EMP-790 through B-BR-EMP-796, BUC-EMP-404 through BUC-EMP-406, EDR-441 and 
 - `BUDGET_EXCEEDED` says who can act. `AVAILABLE` and `ABOVE_MAXIMUM` carry the lines and only reach a person with both rights and no other part in the record. The others receive `OTHER_PERSON`.
 - `org_budget_guard_approval` compares the exception with the lines, the amounts and the rule of that moment. The exception and its lines are append-only and change no limit and no consumption.
 - `/v1/orgs/{org_id}/budgets/lines/{line_id}/exceptions/list` lists what passed a line. The line list counts them in `exception_count`.
+- The panel keeps the rule on the budget screen. After `AVAILABLE` a review shows the lines and asks for the reason; it sends the refused decision again, unchanged, with a new operation. Any other choice in the decision form closes it.
 - On rollback turn the rule off. The earlier application image refuses every approval above a line, and the recorded exceptions stay.
 
 ## 2. Scope
@@ -158,7 +159,7 @@ Money is integer centavos. An expense of 74 200 approved for 70 000 costs 70 000
 | SCR-APPR-02 | PANEL | See what waits for the member's decision | Member with any review permission | Count of each queue, link to its section (B-BR-EMP-709) | Only permitted queues, no invented total, a failed queue never shown as empty |
 | SCR-APPR-01 | PANEL | Review the current submission | Scoped reviewer | Revision, reasons, levels, approved amount and decision | No self-approval, stale conflict, accessible keyboard actions |
 | SCR-FIN-01 | PANEL | Distinguish cost and settlement | Finance member | Payables, payments and exact remaining amount | No provider-success claim, current scope and explicit errors |
-| SCR-BUDG-01 | PANEL | Manage budget basis | Budget manager | Limit, held, consumed and remaining | Calculated balance cannot be edited, scope and period visible |
+| SCR-BUDG-01 | PANEL | Manage budget basis | Budget manager | Limit, held, consumed and remaining, the overrun rule and what passed each line | Calculated balance cannot be edited, scope and period visible, the change of the rule names the revision on screen |
 
 ## 12. Acceptance, dependencies, risks, phase and microtasks
 

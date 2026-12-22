@@ -106,22 +106,6 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 
-### EMP-BUDG-004 — Overrun policies and exception approval
-- **Meta:** module BUDG · phase F3 · cut - · priority P1 · type API · size S · state TODO
-- **Objective:** Route a budget overrun to an explicit exception only when allowed.
-- **Rules and use cases:** BR-AUTH-001, BR-REV-003, BR-REV-008, BR-AUD-001, REQ-11.3, VAL-14
-- **Depends on:** EMP-BUDG-002, EMP-APPR-002
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: reviewed policy, scoped reason and approval decision · out: allowing overrun by default or bypassing normal approval
-- **Areas:** existing: budgets and approval policies · proposed: exception workflow
-- **Steps:** Exercise deny and review paths, stale policy, wrong approver and repeated decisions.
-- **Deliverable:** A reasoned and audited budget exception API.
-- **Acceptance:** Unapproved overruns do not post. Authorized exceptions follow the configured policy and record the decision.
-- **Negative cases:** Silent overrun, self-approval, duplicate posting or cross-organization policy reuse.
-- **Validation:** V-API, V-SQL, V-AUTHZ, V-ISO, V-IDEM, V-MONEY · migration: prove additive upgrade and recovery if persistent state changes · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-BUDG-006 — Driver and asset limits at submission and after sync
 - **Meta:** module BUDG · phase F3 · cut - · priority P2 · type DOM · size S · state TODO
 - **Objective:** Check driver and asset limits at submission and again at authorized intake.
