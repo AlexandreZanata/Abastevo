@@ -12,7 +12,18 @@ BUC-EMP-102 and VAL-14. The review ledger is the consumption ledger. An approval
 
 B-BR-EMP-60 and B-BR-EMP-62 protect unit and cost-centre archiving. A line remains open through the day before its exclusive end, including a future line. Unit targets use their local calendar and cost centres use the organization calendar. The archive check counts each open line once. Admission checks the target under the same organization lock, so an archived target cannot receive a new open line. Historical references survive archive. Asset lines are associations. A retained orphan cost protects its vehicle's operation history once per signed operation, without adding an expense or consuming capacity. Unknown reference sources still fail closed.
 
-The current phase does not accept a stored available balance, a hold, a change to a line or an overrun exception. The held total is zero until EMP-BUDG-003 supplies that ledger. No payment or transfer occurs. On rollback, close admission of new lines, retain the lines and the review history and keep the approval guard in the database.
+The current phase does not accept a stored available balance, a hold or a change to a line. The held total is zero until EMP-BUDG-003 supplies that ledger. No payment or transfer occurs. On rollback, close admission of new lines, retain the lines and the review history and keep the approval guard in the database.
+
+### Overruns and exceptions
+
+B-BR-EMP-790 through B-BR-EMP-796, BUC-EMP-404 through BUC-EMP-406, EDR-441 and EDR-442. By default an approval above a line stays refused.
+
+- `/v1/orgs/{org_id}/budgets/overrun/read` and `/save` hold the rule of the company: whether an approval may pass a line, and how far above its limit a line may stay. Both need organization-wide `budg.budget.manage`; the change also needs fresh proof and the revision on screen. Every revision stays in `org_budget_overrun_policies`.
+- The three decisions of a review (direct expense, fueling and correction of a fueling) accept `budget_exception`: the revision of the rule, a reason and each line with the amount above its limit. Everything else of the approval stays as it is.
+- `BUDGET_EXCEEDED` says who can act. `AVAILABLE` and `ABOVE_MAXIMUM` carry the lines and only reach a person with both rights and no other part in the record. The others receive `OTHER_PERSON`.
+- `org_budget_guard_approval` compares the exception with the lines, the amounts and the rule of that moment. The exception and its lines are append-only and change no limit and no consumption.
+- `/v1/orgs/{org_id}/budgets/lines/{line_id}/exceptions/list` lists what passed a line. The line list counts them in `exception_count`.
+- On rollback turn the rule off. The earlier application image refuses every approval above a line, and the recorded exceptions stay.
 
 ## 2. Scope
 
