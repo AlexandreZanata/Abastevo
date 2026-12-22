@@ -26,22 +26,6 @@ The [expense and finance specification](../modules/expenses-finance.md) records 
 - **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
 - **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
 
-### EMP-APPR-007 — App: my submissions and returned items
-- **Meta:** module APPR · phase F3 · cut - · priority P1 · type APP · size S · state TODO
-- **Objective:** Show a member their own submissions, returned reasons and pending corrections.
-- **Rules and use cases:** BR-REV-002, BR-REV-005, BR-REV-007, BR-OFFL-010, BR-OFFL-013, BR-TEN-004
-- **Depends on:** EMP-APPR-001, EMP-OFFL-004
-- **Read first:** [shared rules](../business-rules.md) §§4–8, [domain model](../domain-model.md) §§3–5, expense and finance requirements §11 and [validation scenarios](../testing.md) §4
-- **Scope:** in: Android submissions and correction entry with accurate state · out: offline approval or other members' data
-- **Areas:** existing: app sync status and review outcome feed · proposed: own-submissions UI
-- **Steps:** Exercise returned, resubmitted, offline and stale-revision flows in the original context.
-- **Deliverable:** A scoped Android submissions and correction view.
-- **Acceptance:** The member sees the original reason and current revision. Durable pending work is not shown as accepted early.
-- **Negative cases:** Foreign record, correction retagged, missing reason or terminal decision inferred from transport success.
-- **Validation:** V-APP, V-SYNC, V-AUTHZ, V-ISO · migration: none in this task · rollback: close new admission and preserve accepted costs, exact balances, decisions and audit
-- **Risks and assumptions:** The [expense and finance design](../modules/expenses-finance.md) and the owning reviewed policy govern detailed states and choices.
-- **Done when:** The stated outcomes and negative cases pass the applicable profiles at the affected entry points.
-
 ### EMP-EXP-003 — Expense categories configuration
 - **Meta:** module EXP · phase F3 · cut - · priority P1 · type API · size S · state TODO
 - **Objective:** Configure scoped expense categories without losing historical references.

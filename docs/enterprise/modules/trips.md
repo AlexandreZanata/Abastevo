@@ -33,6 +33,8 @@ Only a return opens another field submission. Its expected revision is the
 returned revision. Acceptance advances it once. Later office amendments
 have a separate review and never authorize field resubmission. Keep reviewer
 identities, internal notes and correction evidence out of this projection.
+Before it goes back, the author can add a note at the instant of the finish
+(B-BR-EMP-782, BUC-EMP-402); the server holds any later one for review.
 
 **UC-TRIP-04 — Look at any trip.** A member with `trip.trip.read` lists the
 trips of the reach, whatever their state, with filters by operational state,

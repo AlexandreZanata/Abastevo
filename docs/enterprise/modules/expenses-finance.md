@@ -55,6 +55,7 @@ the cost.
   the member saw. The beneficiary receives `SELF_APPROVAL`, whatever roles
   they hold.
 - `/mine/list` needs `exp.expense.read` and returns only the member's own.
+  The app shows it as "Reembolsos" (B-BR-EMP-780, BUC-EMP-401).
 - A cost that is voided after its payment becomes `OVERPAID` until the
   payment is reversed.
 
