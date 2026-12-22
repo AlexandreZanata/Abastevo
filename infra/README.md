@@ -50,7 +50,7 @@ docker build -f infra/docker/Dockerfile --target api --build-arg REVISION=$(git 
 | `make test-rehearse` | Local release rehearsal on a disposable DB. |
 | `make rehearse-portal`, `make preview-portal`, `make portal-capacity` | Loopback-only portal promotion, HTTPS preview/accessibility and capacity drills. |
 | `make check-portal-capacity`, `make check-preview-probe`, `make check-publication-gate` | Self-tests of those harnesses. |
-| `make preflight-portal-publication`, `make smoke-portal-public` | Portal publication preflight and read-only public smoke (env-driven; see `make help`). |
+| `make preflight-portal-publication`, `make smoke-portal-public` | Portal publication preflight and read-only public smoke (env-driven; see `make help`). On a shared host the smoke needs `PORTAL_RELEASE_MANIFEST`: the release's `portal-manifest.json`, copied from the server. |
 
 `bash scripts/infra-smoke.sh` is the static edge smoke (`--live <host>` at
 deploy time); `BASE_URL=... bash scripts/cache-regression.sh` checks edge cache

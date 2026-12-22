@@ -1,0 +1,200 @@
+# Abastevo: public edge on the VPS host (Caddy 2.11.2, shared with other sites).
+#
+# Installed as /etc/caddy/abastevo.caddy and imported by /etc/caddy/Caddyfile;
+# it owns only the abastevo.com.br names. Change it here first, then follow
+# "Host edge" in docs/operations/edge-cache.md to validate and install it.
+# Cloudflare proxies every name; the origin presents its own certificate, so
+# there is no ACME traffic. Upstreams are the k3s NodePorts, loopback only:
+#   30250 API (+ worker, private storage relay), 30251 static web tier.
+#
+# Hosts:
+#   abastevo.com.br             landing, portal, /empresas/ company app, /v1 API
+#                               (the Android app and the company plane use it)
+#   www.abastevo.com.br         301 to the apex
+#   api.abastevo.com.br         API only (/v1, /health)
+#   admin.abastevo.com.br       admin panel (/admin/) + same-origin /v1 API;
+#                               /v1/admin answers only here (404 elsewhere)
+#   developers.abastevo.com.br  developer portal (/developers/) + same-origin /v1
+
+(abastevo_tls) {
+	tls /etc/caddy/abastevo/origin.crt /etc/caddy/abastevo/origin.key
+}
+
+(abastevo_api) {
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+	}
+	reverse_proxy 127.0.0.1:30250 {
+		header_up X-Real-IP {client_ip}
+		header_up X-Forwarded-For {client_ip}
+		transport http {
+			response_header_timeout 60s
+		}
+	}
+}
+
+abastevo.com.br {
+	import abastevo_tls
+
+	# The admin panel moved to its own host; old links keep working.
+	@adminWeb path /admin /admin/*
+	redir @adminWeb https://admin.abastevo.com.br{uri} 302
+
+	# Canonical Developer Portal host (ADR-030); preserves ?checkout=return.
+	@devWeb path /developers /developers/*
+	redir @devWeb https://developers.abastevo.com.br{uri} 308
+
+	# The admin API answers only on admin.abastevo.com.br.
+	@adminApi path /v1/admin /v1/admin/*
+	handle @adminApi {
+		respond 404
+	}
+
+	# Photo bytes and the private-storage relay carry 3 MiB; JSON keeps 2 MiB.
+	@upload path_regexp ^/v1/uploads/[0-9a-f-]{36}/bytes$
+	handle @upload {
+		request_body {
+			max_size 3MB
+		}
+		import abastevo_api
+	}
+	@storage path_regexp ^/abastevo-dev-photos/[qf]/[0-9a-f]+$
+	handle @storage {
+		request_body {
+			max_size 3MB
+		}
+		import abastevo_api
+	}
+	@api path /v1/* /health/* /abastevo-dev-photos/*
+	handle @api {
+		request_body {
+			max_size 2MB
+		}
+		import abastevo_api
+	}
+
+	# The inventory of every portal file: tens of megabytes, compressed again for
+	# each request. Operators read it on the server through the web tier.
+	handle /portal-manifest.json {
+		respond 404
+	}
+
+	# Everything else is the read-only static web tier.
+	handle {
+		@write not method GET HEAD
+		respond @write 403
+		reverse_proxy 127.0.0.1:30251
+	}
+}
+
+www.abastevo.com.br {
+	import abastevo_tls
+	redir https://abastevo.com.br{uri} 301
+}
+
+admin.abastevo.com.br {
+	import abastevo_tls
+
+	# Same-origin admin panel: the shell uses root-absolute /admin/ paths and
+	# relative /v1 calls (/v1/admin/* plus public lookups such as
+	# /v1/stations/), so this host proxies /v1 like the apex does.
+	@api path /v1/* /health/*
+	handle @api {
+		request_body {
+			max_size 2MB
+		}
+		import abastevo_api
+	}
+
+	@adminWeb {
+		path /admin/*
+		not path /admin/
+	}
+	handle @adminWeb {
+		@write not method GET HEAD
+		respond @write 403
+		reverse_proxy 127.0.0.1:30251
+	}
+
+	handle /robots.txt {
+		header X-Robots-Tag "noindex, nofollow"
+		respond "User-agent: *
+Disallow: /
+" 200
+	}
+
+	# Bare host, /admin, /admin/ and anything else land on the login page.
+	handle {
+		header X-Robots-Tag "noindex, nofollow"
+		redir * /admin/login/ 302
+	}
+}
+
+api.abastevo.com.br {
+	import abastevo_tls
+	# The admin API answers only on admin.abastevo.com.br.
+	@adminApi path /v1/admin /v1/admin/*
+	handle @adminApi {
+		respond 404
+	}
+
+	@api path /v1/* /health/*
+	handle @api {
+		request_body {
+			max_size 2MB
+		}
+		import abastevo_api
+	}
+	handle {
+		respond 404
+	}
+}
+
+developers.abastevo.com.br {
+	tls /etc/caddy/abastevo/developers.crt /etc/caddy/abastevo/developers.key
+
+	# The admin API answers only on admin.abastevo.com.br.
+	@adminApi path /v1/admin /v1/admin/*
+	handle @adminApi {
+		respond 404
+	}
+
+	# Same-origin API calls for /developers/console/ and /developers/playground/.
+	@api path /v1/* /health/*
+	handle @api {
+		request_body {
+			max_size 2MB
+		}
+		import abastevo_api
+	}
+
+	handle /robots.txt {
+		respond "User-agent: *
+Allow: /developers/
+Disallow: /developers/console/
+Disallow: /
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+" 200
+	}
+
+	@root path /
+	redir @root /developers/ 302
+
+	@devWeb path /developers /developers/*
+	handle @devWeb {
+		@write not method GET HEAD
+		respond @write 403
+		reverse_proxy 127.0.0.1:30251
+	}
+
+	handle {
+		respond 404
+	}
+}

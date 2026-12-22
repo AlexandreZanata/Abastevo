@@ -162,6 +162,15 @@ for tool in cosign oras curl jq sha256sum mktemp install date; do
     require_tool "$tool"
 done
 
+# Every smoke address carries its own query, so no edge cache can answer for the
+# release under test.
+smoke_get() {
+    local path="$1" out="${2:-/dev/null}" base="${ABASTEVO_SMOKE_BASE_URL%/}" join="?"
+    [[ "$path" == *"?"* ]] && join="&"
+    curl -fsS --max-time "$ABASTEVO_SMOKE_TIMEOUT" -o "$out" \
+        "$base$path${join}smoke=$(date +%s%N)-$$"
+}
+
 if [[ "$ABASTEVO_APPLY" == "1" || "$COMMAND" == "baseline" ]]; then
     [[ -f "$ABASTEVO_LIBDIR/runtime/k8s.sh" ]] \
         || fail "missing runtime adapter: $ABASTEVO_LIBDIR/runtime/k8s.sh"

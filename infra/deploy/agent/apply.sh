@@ -399,18 +399,18 @@ apply_rollout() {
     apply_log "rollout completed (surge=$APPLY_SURGE, headroom=${headroom}m)"
 }
 
+# The search index is found through the page that uses it. The portal manifest
+# lists every file (tens of megabytes) and is not public.
 apply_smoke() {
-    local base="$ABASTEVO_SMOKE_BASE_URL" timeout="$ABASTEVO_SMOKE_TIMEOUT" shard
-    base="${base%/}"
-    curl -fsS --max-time "$timeout" -o /dev/null "$base/health/ready" || return 1
-    curl -fsS --max-time "$timeout" -o /dev/null "$base/" || return 1
-    curl -fsS --max-time "$timeout" -o /dev/null "$base/consultar/" || return 1
-    curl -fsS --max-time "$timeout" -o /dev/null "$base/v1/stations?limit=1" || return 1
-    curl -fsS --max-time "$timeout" -o "$workdir/portal-manifest.json" \
-        "$base/portal-manifest.json" || return 1
-    shard="$(jq -r '[.files[]?.path | select(startswith("dados/busca/") and endswith(".json"))][0] // empty' "$workdir/portal-manifest.json")"
-    [[ -n "$shard" ]] || return 1
-    curl -fsS --max-time "$timeout" -o /dev/null "$base/$shard" || return 1
+    local page="$workdir/smoke-consultar.html" index="$workdir/smoke-indice.json" data_release
+    smoke_get /health/ready || return 1
+    smoke_get / || return 1
+    smoke_get /consultar/ "$page" || return 1
+    smoke_get "/v1/stations?limit=1" || return 1
+    data_release="$(grep -oE 'data-release="[0-9a-f]{64}"' "$page" | head -n 1 | cut -d'"' -f2)" || return 1
+    [[ -n "$data_release" ]] || return 1
+    smoke_get "/dados/busca/$data_release/indice.json" "$index" || return 1
+    [[ "$(jq -r '.release // empty' "$index" 2>/dev/null)" == "$data_release" ]] || return 1
 }
 
 apply_landing() {

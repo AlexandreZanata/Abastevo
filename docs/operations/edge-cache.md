@@ -5,6 +5,22 @@ payloads never do. The origin owns `Cache-Control`/ETag semantics;
 the edge only stores what the origin marks shared, keyed on
 method+URL, and purges on moderation or schedule.
 
+## The three tiers
+
+Cloudflare proxies every name to the host Caddy
+(`infra/caddy/host/abastevo.caddy`), which sends `/v1` and `/health` to the API
+and everything else to the static web tier (`infra/caddy/staging-web.Caddyfile`,
+mirrored in `infra/k8s/staging/web-caddy-configmap.yaml`).
+
+`/portal-manifest.json` lists every portal file: 36.7 MB, about one second of
+compression per request. The host edge answers 404 for it. Operators and the
+portal rehearsal read it through the web tier or from the release directory.
+
+`python3 infra/caddy/host/test_host_edge.py` runs the host file in a container
+with dummy certificates and stub upstreams; `python3 business-web/tests/caddy.py`
+does the same for the web tier. The host runs a newer Caddy than the pinned
+image, so validate there again before the switch.
+
 ## Allowlist: what caches
 
 | Route | Cache-Control | ETag/304 | Notes |

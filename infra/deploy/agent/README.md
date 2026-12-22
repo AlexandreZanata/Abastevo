@@ -31,8 +31,9 @@ Apply (`ABASTEVO_APPLY=1`), in fixed order:
 3. Migration Job with the signed `migrate` image (`backoffLimit: 0`).
 4. One `kubectl set image` for the `api` and `worker` containers, then
    `rollout status`.
-5. Smoke: `/health/ready`, `/`, `/consultar/`, one station read, the portal
-   manifest and one search shard.
+5. Smoke: `/health/ready`, `/`, `/consultar/`, one station read and the search
+   index that the served `/consultar/` page names. Every address carries its own
+   query, so an edge cache cannot answer for the release under test.
 6. Extract the signed landing layer to `releases/<sha>` and switch the relative
    `current` symlink atomically (last 5 kept); smoke again.
 7. Write `current.json` last, then a `abastevo-deploy-receipt-v1` receipt.

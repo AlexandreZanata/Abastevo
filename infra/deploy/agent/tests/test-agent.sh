@@ -95,22 +95,33 @@ if [[ "$url" == *"/compare/"* ]]; then
     esac
     exit 0
 fi
-case "${SMOKE_MODE:-ok}" in
+# The public site as the smoke sees it. The 36 MB portal manifest is closed at
+# the public edge, and an address without its own query could be a cached copy.
+if [[ -n "${ORAS_FIXTURE_DIR:-}" ]]; then printf '%s\n' "$url" >> "$ORAS_FIXTURE_DIR/smoke-urls"; fi
+[[ "$url" == *"smoke="* ]] || exit 22
+path="${url%%\?*}"
+release="$(printf '0%.0s' {1..64})"
+[[ "$path" != */portal-manifest.json ]] || exit 22
+mode="${SMOKE_MODE:-ok}"
+case "$mode" in
     fail) exit 22 ;;
     after-landing)
         [[ "$(readlink "$ORAS_FIXTURE_DIR/landing/current" || true)" != "releases/1111111111111111111111111111111111111111" ]] || exit 22
-        case "$url" in
-            */portal-manifest.json) printf '{"files":[{"path":"dados/busca/test/SP.json"}]}\n' > "$out" ;;
-            *) printf 'ok\n' > "$out" ;;
-        esac
         ;;
-    ok)
-        case "$url" in
-            */portal-manifest.json) printf '{"files":[{"path":"dados/busca/test/SP.json"}]}\n' > "$out" ;;
-            *) printf 'ok\n' > "$out" ;;
-        esac
-        ;;
+    ok|no-search|stale-search) ;;
     *) exit 1 ;;
+esac
+case "$path" in
+    */consultar/)
+        if [[ "$mode" == "no-search" ]]; then printf '<form class="finder-form">\n' > "$out"
+        else printf '<form data-shard-base="/dados/busca/" data-release="%s">\n<section data-release="%s">\n' "$release" "$release" > "$out"; fi
+        ;;
+    */dados/busca/"$release"/indice.json)
+        if [[ "$mode" == "stale-search" ]]; then printf '{"release":"other"}\n' > "$out"
+        else printf '{"release":"%s"}\n' "$release" > "$out"; fi
+        ;;
+    */dados/busca/*) exit 22 ;;
+    *) printf 'ok\n' > "$out" ;;
 esac
 STUB
 
@@ -774,6 +785,8 @@ else
     failed "apply success receipt exists"
 fi
 assert_eq "apply landing target" "$(readlink "$CASE/landing/current")" "releases/$FIXTURE_SHA"
+assert_eq "smoke never asks for the portal manifest" "$(grep -c 'portal-manifest' "$CASE/smoke-urls" || true)" "0"
+assert_eq "smoke addresses are never repeated" "$(sort "$CASE/smoke-urls" | uniq -d | wc -l)" "0"
 assert_file "apply landing index" "$CASE/landing/releases/$FIXTURE_SHA/index.html"
 assert_file "apply previous landing kept" "$CASE/landing/releases/$FIXTURE_OLD_SHA/index.html"
 assert_eq "apply landing count" "$(find "$CASE/landing/releases" -mindepth 1 -maxdepth 1 -type d | wc -l)" "5"
@@ -933,6 +946,15 @@ assert_eq "smoke failure undo command" "$(grep -c 'rollout undo deployment/abast
 assert_eq "smoke failure current unchanged" "$(sha256sum "$CASE/state/current.json" | cut -d' ' -f1)" "$CURRENT_BEFORE"
 assert_eq "smoke failure landing unchanged" "$(readlink "$CASE/landing/current")" "releases/$FIXTURE_OLD_SHA"
 assert_absent "smoke failure no new landing" "$CASE/landing/releases/$FIXTURE_SHA"
+
+echo "== apply: the smoke follows the page to its search index =="
+for mode in no-search stale-search; do
+    CASE="$(new_case "apply-smoke-$mode")"
+    make_current_old "$CASE"
+    prepare_landing "$CASE" 1
+    SMOKE_MODE="$mode" expect_failure "apply smoke refuses $mode" run_agent_apply "$CASE"
+    assert_eq "$mode landing unchanged" "$(readlink "$CASE/landing/current")" "releases/$FIXTURE_OLD_SHA"
+done
 
 echo "== apply: concurrent lock defers =="
 CASE="$(new_case apply-lock)"
