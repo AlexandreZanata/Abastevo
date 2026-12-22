@@ -17537,6 +17537,427 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceList
+      summary: List the money given to employees in advance
+      description: Requires organization-wide fin.payment.record. By default only the advances with an open amount. Set history to true to include the accounted and the cancelled ones.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseReviewListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Advances from the newest day to the oldest, with the open total and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvancePage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/mine/list:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseOwnAdvanceList
+      summary: List my advances and their entries
+      description: Only the advances of the current member. Set history to true to include the accounted and the cancelled ones.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: exp.expense.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseExpenseReviewListRequest'
+            example:
+              limit: 20
+      responses:
+        '200':
+          description: Own advances with their entries, the open total and a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvancePage'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/give:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceGive
+      summary: Record money given to an employee before the expenses
+      description: Requires fresh proof. Records money that was already given and moves none. An advance is never a cost. The day is today or before. The beneficiary receives 409 SELF_APPROVAL.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAdvanceGiving'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002201
+              employee_id: 7b0e2a54-0000-4000-8000-000000002200
+              amount_centavos: '50000'
+              given_on: '2026-12-10'
+              method: PIX
+              reason: Trip to Santos
+      responses:
+        '200':
+          description: The new advance, whose identifier is the operation, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvanceEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/{advance_id}/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceRead
+      summary: Read one advance, its entries and the costs it can settle
+      description: Requires organization-wide fin.payment.record. The costs are the approved ones that the company still owes to the same employee, oldest first.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: advance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Exact balance, every entry in order and at most 100 costs.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvanceView'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/{advance_id}/settle:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceSettle
+      summary: Settle a cost of the employee with the advance
+      description: Requires fresh proof. Records one payment of the reimbursement and the use of the advance together. The amount is at most the open one and at most what the cost still owes. A cost of another employee returns 422. A stale revision of the advance or of the reimbursement returns 409 CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: advance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAdvanceSettlement'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002202
+              revision: 1
+              expense_id: 7b0e2a54-0000-4000-8000-000000002210
+              expense_revision: 1
+              amount_centavos: '3250'
+      responses:
+        '200':
+          description: Recorded entry with the new revision of the advance, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvanceEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/{advance_id}/return:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceReturn
+      summary: Record money that the employee gave back
+      description: Requires fresh proof. The amount is at most the open one and the day is between the day of the advance and today.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: advance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAdvanceReturn'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002203
+              revision: 2
+              amount_centavos: '28750'
+              returned_on: '2026-12-14'
+              method: CASH
+      responses:
+        '200':
+          description: Recorded entry with the new revision of the advance, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvanceEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/advances/{advance_id}/reverse:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseAdvanceReverse
+      summary: Reverse an entry recorded by mistake
+      description: Requires fresh proof and a reason. Each entry is reversed at most once and stays in the history. Reversing a settlement also reverses its payment of the reimbursement. The giving is reversed only while nothing is settled or returned, otherwise 409 CONFLICT.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fin.payment.record
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: advance_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseAdvanceReversal'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000002204
+              revision: 3
+              entry_id: 7b0e2a54-0000-4000-8000-000000002203
+              reason: Returned by another person
+      responses:
+        '200':
+          description: Recorded entry with the new revision of the advance, or its authorized replay.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseAdvanceEntryResult'
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/reimbursements/list:
     post:
       tags:
@@ -59394,6 +59815,305 @@ components:
           pattern: '^(0|-?[1-9][0-9]*)$'
         over_committed:
           type: boolean
+    EnterpriseAdvanceItem:
+      type: object
+      additionalProperties: false
+      required: [advance_id, employee_id, employee_name, given_on, state, revision, given_centavos, settled_centavos, returned_centavos, open_centavos, employee_open_centavos]
+      properties:
+        advance_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_name:
+          type: string
+          maxLength: 200
+        given_on:
+          type: string
+          format: date
+        state:
+          type: string
+          enum: [PAID, PARTIALLY_ACCOUNTED, ACCOUNTED, CANCELLED]
+          description: Derived from the amounts. PAID has nothing settled or returned, ACCOUNTED has nothing open and CANCELLED had its giving reversed.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Number of recorded entries.
+        given_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        settled_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        returned_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+          description: Always given minus settled minus returned.
+        employee_open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Open amount of every advance of this employee.
+        entries:
+          type: array
+          description: Only in the own list of the employee.
+          items:
+            $ref: '#/components/schemas/EnterpriseAdvanceEntry'
+    EnterpriseAdvancePage:
+      type: object
+      additionalProperties: false
+      required: [items, open_records, open_centavos, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseAdvanceItem'
+        open_records:
+          type: integer
+          format: int64
+          minimum: 0
+        open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Exact open total over the whole list, not only this page.
+        next_cursor:
+          type: string
+          maxLength: 2048
+        data_mode:
+          type: string
+          enum: [SYNTHETIC, PILOT]
+    EnterpriseAdvanceEntry:
+      type: object
+      additionalProperties: false
+      required: [entry_id, kind, part, amount_centavos, happened_on, note, recorded_at]
+      properties:
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        kind:
+          type: string
+          enum: [GIVEN, SETTLEMENT, RETURN, REVERSAL]
+        part:
+          type: string
+          enum: [GIVEN, SETTLEMENT, RETURN]
+          description: The amount that the entry changes. A reversal changes the one of the entry it undoes.
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        happened_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, CASH, PAYROLL, OTHER]
+          description: Absent for a settlement and its reversal, because no money changed hands.
+        note:
+          type: string
+          maxLength: 280
+        reversed_entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        category:
+          type: string
+          enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+        reporting_day:
+          type: string
+          format: date
+        recorded_at:
+          type: string
+          format: date-time
+    EnterpriseAdvanceView:
+      type: object
+      additionalProperties: false
+      required: [advance_id, employee_id, employee_name, given_on, state, revision, given_centavos, settled_centavos, returned_centavos, open_centavos, employee_open_centavos, entries, costs, more_costs]
+      properties:
+        advance_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_name:
+          type: string
+          maxLength: 200
+        given_on:
+          type: string
+          format: date
+        state:
+          type: string
+          enum: [PAID, PARTIALLY_ACCOUNTED, ACCOUNTED, CANCELLED]
+          description: Derived from the amounts. PAID has nothing settled or returned, ACCOUNTED has nothing open and CANCELLED had its giving reversed.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Number of recorded entries.
+        given_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        settled_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        returned_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+        open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,11}|1000000000000)$'
+          description: Always given minus settled minus returned.
+        employee_open_centavos:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
+          description: Open amount of every advance of this employee.
+        entries:
+          type: array
+          description: Every entry in the order it was recorded.
+          items:
+            $ref: '#/components/schemas/EnterpriseAdvanceEntry'
+        costs:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [expense_id, category, reporting_day, remaining_centavos, revision]
+            properties:
+              expense_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              category:
+                type: string
+                enum: [TOLL, PARKING, MAINTENANCE, LEASE, INSURANCE, FINE, OTHER, FUEL]
+              reporting_day:
+                type: string
+                format: date
+              remaining_centavos:
+                type: string
+                pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+              revision:
+                type: integer
+                format: int64
+                minimum: 1
+                description: Revision of the reimbursement, sent as expense_revision.
+        more_costs:
+          type: boolean
+          description: Whether other costs wait beyond the listed ones.
+    EnterpriseAdvanceGiving:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, employee_id, amount_centavos, given_on, method, reason]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        employee_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        given_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, CASH, PAYROLL, OTHER]
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+    EnterpriseAdvanceSettlement:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, expense_id, expense_revision, amount_centavos]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the advance that the member saw.
+        expense_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        expense_revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the reimbursement that the member saw.
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        note:
+          type: string
+          maxLength: 280
+    EnterpriseAdvanceReturn:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, amount_centavos, returned_on, method]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the advance that the member saw.
+        amount_centavos:
+          type: string
+          pattern: '^([1-9][0-9]{0,11}|1000000000000)$'
+        returned_on:
+          type: string
+          format: date
+        method:
+          type: string
+          enum: [PIX, TRANSFER, CASH, PAYROLL, OTHER]
+        note:
+          type: string
+          maxLength: 280
+    EnterpriseAdvanceReversal:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision, entry_id, reason]
+      properties:
+        schema_version:
+          type: integer
+          enum: [1]
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Revision of the advance that the member saw.
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 280
+    EnterpriseAdvanceEntryResult:
+      type: object
+      additionalProperties: false
+      required: [advance_id, entry_id, revision, replayed]
+      properties:
+        advance_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        entry_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+        replayed:
+          type: boolean
     EnterpriseReimbursementItem:
       type: object
       additionalProperties: false
@@ -59523,6 +60243,8 @@ components:
                 type: string
                 maxLength: 280
               reversed_entry_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              advance_id:
                 $ref: '#/components/schemas/EnterpriseUUID'
               recorded_at:
                 type: string

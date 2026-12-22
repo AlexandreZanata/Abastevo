@@ -237,6 +237,7 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/expenses/mine/list",
    "routes": [
+    "POST /v1/orgs/{org_id}/advances/mine/list",
     "POST /v1/orgs/{org_id}/expenses/mine/list",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/read",
     "POST /v1/orgs/{org_id}/reimbursements/mine/list"
@@ -275,6 +276,12 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/reimbursements/list",
    "routes": [
+    "POST /v1/orgs/{org_id}/advances/give",
+    "POST /v1/orgs/{org_id}/advances/list",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/read",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/return",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/reverse",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/settle",
     "POST /v1/orgs/{org_id}/reimbursements/list",
     "POST /v1/orgs/{org_id}/reimbursements/{expense_id}/pay",
     "POST /v1/orgs/{org_id}/reimbursements/{expense_id}/read",
