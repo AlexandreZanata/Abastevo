@@ -20,7 +20,9 @@ import io.mockk.every
 import io.mockk.mockk
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.test.runTest
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -47,8 +49,20 @@ class RealServerAnswersTest {
     private val feed = CityCommunityFeedHttpClient(http, origin)
     private val city = FeedCity("5107925", BrazilianState.MATO_GROSSO, "Cidade Modelo")
 
+    private val expected = mutableListOf<HttpUrl>()
+
     @AfterEach
-    fun stop() = server.shutdown()
+    fun stop() {
+        val sent = generateSequence { server.takeRequest(0, TimeUnit.SECONDS)?.requestUrl }.toList()
+        server.shutdown()
+        assertEquals(expected.map { it.encodedPath }, sent.map { it.encodedPath }, "the client asked another route")
+        expected.zip(sent).forEach { (recorded, asked) ->
+            // The size of a page is a choice of each caller; every other shared parameter decides the answer.
+            (recorded.queryParameterNames intersect asked.queryParameterNames - "limit").forEach {
+                assertEquals(recorded.queryParameter(it), asked.queryParameter(it), "$it of $recorded")
+            }
+        }
+    }
 
     @Test
     fun `the stations of a city`() = runTest {
@@ -75,7 +89,7 @@ class RealServerAnswersTest {
         assertEquals(CURSOR, directory.listInMunicipality("5107925", 1, null).nextCursor)
 
         answer("/v1/stations?q=gama")
-        val gama = directory.search("5107925", "gama", 20, null).items.single()
+        val gama = directory.search("3550308", "gama", 20, null).items.single()
         assertEquals("Auto Posto Gama", gama.displayName)
         assertNull(gama.latitude)
 
@@ -211,6 +225,7 @@ class RealServerAnswersTest {
     /** The next read gets the recorded answer of [request]. */
     private fun answer(request: String) {
         val recorded = checkNotNull(ANSWERS[request]) { "the backend no longer records $request" }
+        expected += server.url(request)
         server.enqueue(MockResponse().setResponseCode(recorded.getInt("status")).setBody(recorded.getJSONObject("body").toString()))
     }
 
