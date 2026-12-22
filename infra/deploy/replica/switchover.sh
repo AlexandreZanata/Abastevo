@@ -109,10 +109,6 @@ replica "$OLD" follow
 on "$OLD" 'k scale "$API" --replicas=1 >/dev/null; k rollout status "$API" --timeout=180s >/dev/null'
 say "10 the schedules and the role of the release agents"
 replica "$NEW" schedules on
-for role in primary follower; do
-  host=$NEW; [ $role = primary ] || host=$OLD
-  # shellcheck disable=SC2016
-  on "$host" "role=$role;"' if [ -n "$AGENT_TIMER" ]; then sed -i "/^ABASTEVO_ROLE=/d" "$AGENT_ENV"; echo "ABASTEVO_ROLE=$role" >> "$AGENT_ENV"; systemctl start "$AGENT_TIMER"; fi'
-done
+replica "$NEW" role primary; replica "$OLD" role follower
 say "done: $(replica "$NEW" status)"
 say "next: point the DNS records to $NEW (docs/operations/two-servers.md)"

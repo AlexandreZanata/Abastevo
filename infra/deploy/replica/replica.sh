@@ -11,6 +11,8 @@
 #   replica.sh hold|unhold     stop and allow writes at the edge of this server
 #   replica.sh edge ROLE       alone, primary or follower: where the edge sends requests
 #   replica.sh schedules on|off   the CronJobs and timers of the primary
+#   replica.sh role ROLE       primary or follower: what the release agent does here
+#   replica.sh takeover        standby: the other server is dead, do everything here
 #   replica.sh last-position   end of the history of a database that was stopped
 #
 # Settings: /etc/abastevo-replica.env (replica.env.example explains them).
@@ -165,6 +167,29 @@ edge() {
   rm -f "$old"; echo "replica: the edge of this server is $1"
 }
 
+role() {
+  [ -n "$AGENT_TIMER" ] || return 0
+  systemctl stop "$AGENT_TIMER"
+  sed -i '/^ABASTEVO_ROLE=/d' "$AGENT_ENV"; echo "ABASTEVO_ROLE=$1" >> "$AGENT_ENV"
+  systemctl start "$AGENT_TIMER"
+}
+
+# Writes of the last moments may be missing: the copy runs a few milliseconds
+# behind. So this is never automatic, and it refuses while the other server
+# still answers: two primaries would each keep a part of the new writes.
+takeover() {
+  local answer
+  answer=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$PEER_URL/health/live" || true)
+  [ "$answer" != 200 ] || die "the other server still answers; use switchover.sh"
+  echo 'select 1' | PGCONNECT_TIMEOUT=5 k exec -i "$DB" -- psql -qAt "$(conninfo) dbname=postgres" 2>/dev/null | grep -q 1 && die "the database of the other server still answers"
+  promote
+  k scale "$STORAGE" --replicas=1 >/dev/null; k rollout status "$STORAGE" --timeout=90s >/dev/null
+  edge alone
+  role primary
+  schedules on
+  echo "replica: this server does everything now. Point the DNS records here, and never start the database of the other server again: take a new copy there (replica.sh copy)."
+}
+
 schedules() {
   local suspend=true; [ "$1" = on ] && suspend=false
   for job in $CRONJOBS; do k patch cronjob "$job" -p "{\"spec\":{\"suspend\":$suspend}}" >/dev/null; done
@@ -179,7 +204,8 @@ schedules() {
 last-position() {
   local image; image=$(k get "$DB" -o jsonpath='{.spec.template.spec.containers[0].image}')
   # containerd keeps an image under its name with the tag or with the digest.
-  image=$(k3s ctr -n k8s.io images ls -q | grep -m1 -F "${image##*@}") || die "the database image is not on this host"
+  image=$(k3s ctr -n k8s.io images ls -q | awk -v digest="${image##*@}" 'index($0, digest) { name = $0 } END { print name }')
+  [ -n "$image" ] || die "the database image is not on this host"
   k3s ctr -n k8s.io run --rm --mount "type=bind,src=$DATA_DIR,dst=/data,options=rbind:ro" --user 999:999 \
     "$image" "abastevo-last-position-$$" sh -c 'pg_controldata -D /data' |
     awk -F': +' '/^Database cluster state/ { state = $2 } /^Latest checkpoint location/ { at = $2 }
@@ -187,9 +213,9 @@ last-position() {
 }
 
 case "${1:-}" in
-  last-position|open|copy|status|follow|promote|media) "$1" ;;
+  last-position|open|copy|status|follow|promote|takeover|media) "$1" ;;
   hold) mkdir -p "$(dirname "$hold")"; touch "$hold"; echo "replica: writes are held" ;;
   unhold) rm -f "$hold"; echo "replica: writes are allowed" ;;
-  edge|schedules) [ $# = 2 ] || die "$1 needs a value"; "$1" "$2" ;;
-  *) sed -n '2,21p' "$0" >&2; exit 2 ;;
+  edge|schedules|role) [ $# = 2 ] || die "$1 needs a value"; "$1" "$2" ;;
+  *) sed -n '2,23p' "$0" >&2; exit 2 ;;
 esac
