@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	identity "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 )
 
@@ -122,13 +123,7 @@ func Subject(address string) (netip.Prefix, bool) {
 	if err != nil {
 		return netip.Prefix{}, false
 	}
-	ip = ip.Unmap().WithZone("")
-	bits := 64
-	if ip.Is4() {
-		bits = 32
-	}
-	prefix, err := ip.Prefix(bits)
-	return prefix, err == nil
+	return identity.ClientNetwork(ip, identity.ClientIPv6Bits), true
 }
 
 func (l *Limiter) spend(r *http.Request) time.Duration {
