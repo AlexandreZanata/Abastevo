@@ -388,6 +388,18 @@ func TestNearbyStationsFollowsEveryCursorToTheEnd(t *testing.T) {
 		t.Fatal(len(full), next, err)
 	}
 	everyPage(a, fmt.Sprintf("/v1/data/stations/nearby?lat=%v&lon=%v&radius_m=15000", lat, lon), full, 130)
+
+	// A cursor is a distance from one centre: from another centre it would
+	// skip every station nearer than that, with a 200.
+	next = a.ok(fmt.Sprintf("/v1/data/stations/nearby?lat=%v&lon=%v&radius_m=15000&limit=100", lat, lon))["next_cursor"].(string)
+	for _, centre := range []string{"lat=-23.56&lon=-46.633308", "lat=-23.55052&lon=-46.63"} {
+		if code, _ := a.get("/v1/data/stations/nearby?" + centre + "&radius_m=15000&limit=100&cursor=" + next); code != http.StatusBadRequest {
+			t.Errorf("a cursor moved to %s gave %d", centre, code)
+		}
+	}
+	if code, _ := a.get("/v1/data/stations/nearby?lat=-23.550520&lon=-46.6333080&radius_m=15000&limit=100&cursor=" + next); code != http.StatusOK {
+		t.Errorf("the same centre in other digits gave %d", code)
+	}
 }
 
 func TestRevisionsFollowsEveryCursorToTheEnd(t *testing.T) {

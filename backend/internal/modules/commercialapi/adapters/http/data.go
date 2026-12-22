@@ -357,8 +357,10 @@ func (h DataHandler) nearbyStations(w http.ResponseWriter, r *http.Request, _ ad
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
-	// Never cache or echo request coordinates (BR-API-010).
-	filter := httpapi.FilterHash(fmt.Sprintf("nearby-exact:%d:%d", radiusM, limit))
+	// Never cache or echo request coordinates (BR-API-010). The cursor holds
+	// their digest: its distance means nothing from another centre.
+	filter := httpapi.FilterHash("nearby-exact", strconv.FormatFloat(lat, 'g', -1, 64), strconv.FormatFloat(lon, 'g', -1, 64),
+		strconv.Itoa(radiusM), strconv.Itoa(limit))
 	cursorVal, err := httpapi.ParseCursor(h.CursorSecret, q.Get("cursor"), filter, h.now())
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
