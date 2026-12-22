@@ -927,12 +927,12 @@
             "notes": "Synthetic location in Sorriso, MT."
           },
           "sha256": "3753a4b9ea2b942cbd2d5d1fe271781a48faff39e7c8cceb46d201e346cd78de",
-          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57",
+          "appSourceCommit": "7fd949469b191f4f873e166aaf4b539ea6983ec6",
           "capturedOn": "2026-12-22"
         },
         {
           "file": "06-route-maneuvers.png",
-          "caption": "\"Manobras\" lists every turn before you leave; scroll the card to read them all.",
+          "caption": "\"Manobras\" opens a numbered list of every turn before you leave.",
           "strings": [
             "map_route_steps"
           ],
@@ -946,9 +946,9 @@
             "city": "sorriso-mt",
             "notes": "Synthetic location in Sorriso, MT."
           },
-          "sha256": "d887c0cdbe9f4531cbe528cfee722116015391f6ee93804b567232355f1edd35",
+          "sha256": "4668ecfcc4c9ab20d6a04d1abfc5265c3da9c49bdfc8463401736a5bb80a9ac5",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
+          "appSourceCommit": "7fd949469b191f4f873e166aaf4b539ea6983ec6"
         },
         {
           "file": "07-turn-by-turn-navigation.png",
@@ -969,7 +969,7 @@
           },
           "sha256": "c8441764b09406ebd51cadfbf727d2c0f7d41d969c3405251657470c77ef88eb",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
+          "appSourceCommit": "7fd949469b191f4f873e166aaf4b539ea6983ec6"
         },
         {
           "file": "08-ev-charger-sheet.png",

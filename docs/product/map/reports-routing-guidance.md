@@ -157,6 +157,11 @@ another maps app for the public station. Send only the destination through
 the system geo handler. If no handler is available, offer a separate explicit
 browser action. Never send the origin, stops, search input or private trips.
 
+B-BR-MAP-ROUTE-03. "Manobras" opens the numbered turns in the same sheet before
+and during guidance, starting at the first turn. Nothing on the route card can
+push them out of sight. Closing the sheet keeps the preview, and a new route
+closes the turns of the old one. Test: `MapRouteOverlayInstrumentedTest`.
+
 BUC-MAP-ROUTE. Select A, then B before A resolves. Verify B is the only route
 target. With location denied, use a manual origin or open another navigator.
 Return to the map and verify the destination and preview are still present.

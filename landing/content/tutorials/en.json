@@ -1444,9 +1444,9 @@
         },
         "tu29-s8": {
           "title": "Maneuvers",
-          "instruction": "Open the maneuvers and scroll the card to read the turns before leaving.",
+          "instruction": "Open the maneuvers list to read the turns before leaving.",
           "expected": "The list shows instructions in route order.",
-          "recovery": "The X at the top closes the route preview.",
+          "recovery": "The X on the panel closes the list, and the route stays on screen.",
           "visual": "Sorriso, MT, route preview with the list of upcoming maneuvers open."
         },
         "tu29-s9": {
@@ -1535,7 +1535,7 @@
         },
         "tu31-s5": {
           "title": "Review the turns",
-          "instruction": "Tap “Directions” and scroll the card to read every turn before you leave.",
+          "instruction": "Tap “Directions” to open the list and read every turn before you leave.",
           "expected": "The list follows the route order.",
           "recovery": "Edit the route to change origin, destination and stops.",
           "visual": "List of route turns."
