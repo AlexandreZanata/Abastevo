@@ -1,9 +1,9 @@
 import { type CompanyTransport, type ContentTransport } from './api.js';
 import { dateTime, money } from './format.js';
 import { type Decision, type Review, REVIEW, reviewElements, STEP } from './reviewqueue.js';
-import { CATEGORIES, ceiling, cents, ExpenseReviews, LISTED, PAYERS } from './expensereviews.js';
+import { mountExpenseSplit } from './expensesplitpanel.js';
+import { CATEGORIES, ceiling, cents, ExpenseReviews, LISTED, PAYERS, typed } from './expensereviews.js';
 
-const local = (value: string) => value.padStart(3, '0').replace(/(\d{2})$/, ',$1');
 const date = (value: string) => value.split('-').reverse().join('/');
 // Before the approval the company's share is a value under review, never a cost.
 const share = (review: Review) => review === 'APPROVED' ? 'Parte da empresa' : review === 'REJECTED' ? 'Parte da empresa não aprovada' : 'Parte da empresa em análise';
@@ -36,6 +36,8 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
   let filtered = '';
   choices('category', CATEGORIES);
   choices('payer', PAYERS);
+  // Where the approved amount counts, for who reviews the whole company (B-BR-EMP-800).
+  const split = mountExpenseSplit(doc, browser, api, sessionLost, el('detail'));
   function draw() {
     const { detail, history, vehicle, listedAt } = controller.state;
     const mine = controller.mine;
@@ -54,6 +56,7 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
     el('begin').hidden = mine || detail?.review !== 'SUBMITTED';
     el('decision').hidden = mine || detail?.review !== 'IN_REVIEW';
     el('correction').hidden = !controller.canCorrect;
+    split.follow(!mine && detail?.review === 'APPROVED' ? detail : null, controller.state.authority);
     if (changed) invalidAmount = false;
     if (!detail) { adjust(); return; }
     el('heading').textContent = CATEGORIES[detail.category] + ' · ' + money(detail.paid) + ' · versão ' + detail.version;
@@ -73,7 +76,7 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
     approvals(detail.approvals, detail.history);
     if (detail.review === 'IN_REVIEW') {
       const top = ceiling(detail);
-      if (changed) approved.value = local(top);
+      if (changed) approved.value = typed(top);
       limit.textContent = top === detail.company ? 'Até ' + money(top) + ', a parte enviada. Um valor menor precisa de motivo.' :
         'Até ' + money(top) + ', o menor valor já aprovado. Explique o motivo: quem enviou a despesa lê só o da última aprovação.';
     }
@@ -82,7 +85,7 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
       el('request').textContent = 'Motivo da devolução — ' + detail.history.at(-1)!.reason;
       if (changed) {
         select('category').value = detail.category; select('payer').value = detail.payer;
-        input('paid').value = local(detail.paid); input('share').value = local(detail.company);
+        input('paid').value = typed(detail.paid); input('share').value = typed(detail.company);
       }
     }
     if (changed) el('heading').focus();
