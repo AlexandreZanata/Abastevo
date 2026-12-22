@@ -2,12 +2,6 @@
   "apiVersion": "apps/v1",
   "kind": "Deployment",
   "metadata": {
-    "annotations": {
-      "abastevo.com/api-source-revision": "537193367af294167f75555a5f0b7ecb776076b1",
-      "abastevo.com/schema-version": "000120",
-      "abastevo.com/source-revision": "537193367af294167f75555a5f0b7ecb776076b1",
-      "abastevo.com/worker-source-revision": "537193367af294167f75555a5f0b7ecb776076b1"
-    },
     "name": "abastevo-temp-api",
     "namespace": "abastevo-temp"
   },
@@ -29,12 +23,6 @@
     },
     "template": {
       "metadata": {
-        "annotations": {
-          "abastevo.com/api-source-revision": "537193367af294167f75555a5f0b7ecb776076b1",
-          "abastevo.com/schema-version": "000120",
-          "abastevo.com/source-revision": "537193367af294167f75555a5f0b7ecb776076b1",
-          "abastevo.com/worker-source-revision": "537193367af294167f75555a5f0b7ecb776076b1"
-        },
         "labels": {
           "app": "abastevo-temp-api"
         }
@@ -114,6 +102,82 @@
               {
                 "name": "ANPFUEL_ENTERPRISE_ENABLED",
                 "value": "true"
+              },
+              {
+                "name": "ANPFUEL_MAIL_MODE",
+                "value": "smtp"
+              },
+              {
+                "name": "ANPFUEL_SMTP_HOST",
+                "value": "${SMTP_HOST}"
+              },
+              {
+                "name": "ANPFUEL_SMTP_PORT",
+                "value": "587"
+              },
+              {
+                "name": "ANPFUEL_SMTP_TLS",
+                "value": "starttls"
+              },
+              {
+                "name": "ANPFUEL_SMTP_PASSWORD_FILE",
+                "value": "/run/secrets/account-smtp/password"
+              },
+              {
+                "name": "ANPFUEL_SMTP_USERNAME",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-recovery-smtp", "key": "username" } }
+              },
+              {
+                "name": "ANPFUEL_SMTP_FROM",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-recovery-smtp", "key": "from" } }
+              },
+              {
+                "name": "ANPFUEL_SMTP_FROM_NAME",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-recovery-smtp", "key": "name" } }
+              },
+              {
+                "name": "ANPFUEL_FORUM_ENABLED",
+                "value": "true"
+              },
+              {
+                "name": "ANPFUEL_STORE_ENVIRONMENT",
+                "value": "production"
+              },
+              {
+                "name": "ANPFUEL_PLAY_PACKAGE_NAME",
+                "value": "com.abastevo"
+              },
+              {
+                "name": "ANPFUEL_PLAY_PRODUCTS",
+                "value": "abastevo_premium:monthly,yearly"
+              },
+              {
+                "name": "ANPFUEL_PLAY_SERVICE_ACCOUNT_FILE",
+                "value": "/var/run/secrets/abastevo-play/service-account.json"
+              },
+              {
+                "name": "ANPFUEL_PLAY_TEST_ACCOUNTS_FILE",
+                "value": "/var/run/secrets/abastevo-play/test-accounts.txt"
+              },
+              {
+                "name": "ANPFUEL_PLAY_PUSH_SUBSCRIPTION",
+                "value": "${PLAY_PUSH_SUBSCRIPTION}"
+              },
+              {
+                "name": "ANPFUEL_PLAY_PUSH_AUDIENCE",
+                "value": "https://abastevo.com.br/v1/premium/provider-notifications"
+              },
+              {
+                "name": "ANPFUEL_PLAY_PUSH_SERVICE_ACCOUNT",
+                "value": "${PLAY_PUSH_SERVICE_ACCOUNT}"
+              },
+              {
+                "name": "ANPFUEL_STORE_TOKEN_KEY",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-play-billing", "key": "ANPFUEL_STORE_TOKEN_KEY" } }
+              },
+              {
+                "name": "ANPFUEL_STORE_BINDING_KEY",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-play-billing", "key": "ANPFUEL_STORE_BINDING_KEY" } }
               },
               {
                 "name": "ANPFUEL_REVENDAS_MODE",
@@ -357,7 +421,7 @@
               }
             ],
             "readinessProbe": {
-              "failureThreshold": 2,
+              "failureThreshold": 5,
               "httpGet": {
                 "path": "/health/ready",
                 "port": 8080,
@@ -381,8 +445,13 @@
             "terminationMessagePolicy": "File",
             "volumeMounts": [
               {
-                "mountPath": "${RST_TOOLS_MOUNT}",
-                "name": "rst-compatible-binaries",
+                "mountPath": "/var/run/secrets/abastevo-play",
+                "name": "abastevo-play-billing",
+                "readOnly": true
+              },
+              {
+                "mountPath": "/run/secrets/account-smtp",
+                "name": "account-smtp",
                 "readOnly": true
               },
               {
@@ -459,6 +528,54 @@
                 "value": "${EXPORT_ROOT}"
               },
               {
+                "name": "ANPFUEL_FORUM_ENABLED",
+                "value": "true"
+              },
+              {
+                "name": "ANPFUEL_STORE_ENVIRONMENT",
+                "value": "production"
+              },
+              {
+                "name": "ANPFUEL_PLAY_PACKAGE_NAME",
+                "value": "com.abastevo"
+              },
+              {
+                "name": "ANPFUEL_PLAY_PRODUCTS",
+                "value": "abastevo_premium:monthly,yearly"
+              },
+              {
+                "name": "ANPFUEL_PLAY_SERVICE_ACCOUNT_FILE",
+                "value": "/var/run/secrets/abastevo-play/service-account.json"
+              },
+              {
+                "name": "ANPFUEL_PLAY_TEST_ACCOUNTS_FILE",
+                "value": "/var/run/secrets/abastevo-play/test-accounts.txt"
+              },
+              {
+                "name": "ANPFUEL_PLAY_PUSH_SUBSCRIPTION",
+                "value": "${PLAY_PUSH_SUBSCRIPTION}"
+              },
+              {
+                "name": "ANPFUEL_PLAY_PUSH_AUDIENCE",
+                "value": "https://abastevo.com.br/v1/premium/provider-notifications"
+              },
+              {
+                "name": "ANPFUEL_PLAY_PUSH_SERVICE_ACCOUNT",
+                "value": "${PLAY_PUSH_SERVICE_ACCOUNT}"
+              },
+              {
+                "name": "ANPFUEL_STORE_TOKEN_KEY",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-play-billing", "key": "ANPFUEL_STORE_TOKEN_KEY" } }
+              },
+              {
+                "name": "ANPFUEL_STORE_BINDING_KEY",
+                "valueFrom": { "secretKeyRef": { "name": "abastevo-play-billing", "key": "ANPFUEL_STORE_BINDING_KEY" } }
+              },
+              {
+                "name": "ANPFUEL_ENTERPRISE_EXPORT_WINDOW_WEEKS",
+                "value": "12"
+              },
+              {
                 "name": "ANPFUEL_ENTERPRISE_PORTAL_REFRESH_ENABLED",
                 "value": "true"
               },
@@ -472,7 +589,7 @@
               },
               {
                 "name": "ANPFUEL_ENTERPRISE_PORTAL_INDEXABLE",
-                "value": "false"
+                "value": "true"
               },
               {
                 "name": "ANPFUEL_ENTERPRISE_PORTAL_SEARCH_JS",
@@ -525,8 +642,8 @@
             "terminationMessagePolicy": "File",
             "volumeMounts": [
               {
-                "mountPath": "${RST_TOOLS_MOUNT}",
-                "name": "rst-compatible-binaries",
+                "mountPath": "/var/run/secrets/abastevo-play",
+                "name": "abastevo-play-billing",
                 "readOnly": true
               },
               {
@@ -545,15 +662,41 @@
         "dnsPolicy": "ClusterFirst",
         "restartPolicy": "Always",
         "schedulerName": "default-scheduler",
-        "securityContext": {},
+        "securityContext": {
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
         "terminationGracePeriodSeconds": 60,
         "volumes": [
           {
-            "hostPath": {
-              "path": "${RST_COMPATIBLE_BINARIES_PATH}",
-              "type": "Directory"
-            },
-            "name": "rst-compatible-binaries"
+            "name": "abastevo-play-billing",
+            "projected": {
+              "defaultMode": 292,
+              "sources": [
+                {
+                  "secret": {
+                    "name": "abastevo-play-billing",
+                    "items": [{ "key": "service-account.json", "path": "service-account.json" }]
+                  }
+                },
+                {
+                  "secret": {
+                    "name": "abastevo-play-testers-20261214",
+                    "optional": true,
+                    "items": [{ "key": "accounts.txt", "path": "test-accounts.txt" }]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "account-smtp",
+            "secret": {
+              "defaultMode": 292,
+              "items": [{ "key": "password", "path": "password" }],
+              "secretName": "abastevo-recovery-smtp"
+            }
           },
           {
             "hostPath": {

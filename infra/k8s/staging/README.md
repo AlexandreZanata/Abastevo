@@ -14,7 +14,9 @@ only patches images and switches the landing release
 | `storage-deployment.yaml`, `storage-service.yaml`, `storage-configmap.yaml`, `storage-networkpolicy.yaml` | Singleton private S3 storage `abastevo-temp-storage` (`Recreate`, ClusterIP only, start script). Only the API pod may connect. |
 | `web-deployment.yaml`, `web-caddy-configmap.yaml` | Web Caddy serving the landing, portal, `/admin/` and `/empresas/`; the ConfigMap mirrors `infra/caddy/staging-web.Caddyfile`. |
 | `db-statefulset.yaml` | StatefulSet `abastevo-temp-db` on the pre-existing PVC `abastevo-temp-postgres-data` (not templated). |
-| `services.yaml`, `resourcequota.yaml` | Services and ResourceQuota `abastevo-temp-quota`. |
+| `db-networkpolicy.yaml` | NetworkPolicy `abastevo-temp-db`: port 5432 answers only the API pod, the three CronJobs and the Jobs of the deploy agent, found by the labels they already have. A manual Job needs one of these labels, for example `app.kubernetes.io/managed-by: abastevo-deploy-agent`. |
+| `services.yaml`, `resourcequota.yaml`, `limitrange.yaml` | Services, ResourceQuota `abastevo-temp-quota` and LimitRange `abastevo-temp-limits`. |
+| not templated | ConfigMap `abastevo-regions` (map regions, 1 MB), built by the command in [owner overview](../../../docs/operations/owner-overview.md). |
 | `registry-sync-cronjob.yaml` | CronJob `abastevo-registry-sync` (daily official registry refresh). |
 | `daily-backup-cronjob.yaml` | CronJob `abastevo-daily-backup`: verified daily database + private media copy with retention ([backup](../../../docs/operations/backup.md#staging-host-k3s)). |
 | `monitoring-cronjob.yaml` | CronJob `abastevo-monitoring`: `ops monitoring eval` every 5 minutes on the read-only monitoring login ([monitoring](../../../docs/operations/monitoring.md#scheduled-evaluator-staging)). |
@@ -24,13 +26,20 @@ only patches images and switches the landing release
 ## Render and compare
 
 Host-specific values (images, host paths, cluster IPs, NodePorts, portal and
-landing roots, site URLs) are `${NAME}` placeholders filled from an
-operator-owned env file outside Git (mode 600); `render.py` replaces only
-those, leaving pod shell variables alone.
+landing roots, site URLs, mail host, Play push subscription and account) are
+`${NAME}` placeholders filled from an operator-owned env file outside Git (mode
+600); `render.py` replaces only those, leaving pod shell variables alone.
+
+Every `*_IMAGE` must carry a sha256 digest. `API_IMAGE` and `WORKER_IMAGE` come
+from the running release and never from the env file, where an old digest would
+roll production back: `STAGING_RELEASE_STATE` names a copy of the agent's
+`current.json`, or a release manifest on a new host. Only the storage image,
+built on the host and never pushed, has no digest; the renderer says so.
 
 ```sh
 make check-infra    # includes python3 infra/k8s/staging/test-manifests.py
 STAGING_RENDER_ENV=/path/outside/git/staging-render.env \
+STAGING_RELEASE_STATE=/path/outside/git/current.json \
   python3 infra/k8s/staging/render.py infra/k8s/staging/*.yaml > /tmp/staging-rendered.yaml
 # on the staging host, with normalize-diff.py copied to a temporary path:
 KUBECTL_EXTERNAL_DIFF=<tmp>/normalize-diff.py kubectl diff -n abastevo-temp -f - < staging-rendered.yaml
@@ -39,7 +48,8 @@ KUBECTL_EXTERNAL_DIFF=<tmp>/normalize-diff.py kubectl diff -n abastevo-temp -f -
 The normalizer drops only server-managed metadata (timestamps, UIDs, resource
 versions, managed fields, status, revision and restart annotations). An empty
 diff means live state equals this directory; check it before assuming a
-manifest change is live.
+manifest change is live. The release annotations that the agent writes are not in
+the files, so they appear as live only.
 
 ## Operator-managed settings
 
@@ -50,6 +60,13 @@ manifest change is live.
   `ANPFUEL_ENTERPRISE_ENABLED=true`; the secret's own `ANPFUEL_DATABASE_URL`
   stays the owner DSN used by the agent's backup/migration Jobs and the
   registry CronJob. Enterprise routes must never run on the owner DSN.
+- `api-deployment.yaml` also needs the Secrets `abastevo-play-billing` (store
+  keys and service account), `abastevo-play-testers-20261214` (optional) and
+  `abastevo-recovery-smtp` (mail login and sender).
+- Every pod runs with the `RuntimeDefault` system call filter. The agent's Jobs
+  read one Secret value, drop every capability (the backup keeps
+  `DAC_OVERRIDE`, its directory belongs to another user) and end before the agent
+  stops waiting.
 - API and worker blank the database owner and storage root variables that
   `envFrom` would otherwise load, drop every capability and mount no service
   account token. The secret's own `ANPFUEL_DATABASE_URL` is overridden the same

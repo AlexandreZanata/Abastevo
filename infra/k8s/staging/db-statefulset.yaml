@@ -19,6 +19,7 @@ spec:
       labels:
         app: abastevo-temp-db
     spec:
+      automountServiceAccountToken: false
       containers:
       - env:
         - name: PGDATA
@@ -73,6 +74,8 @@ spec:
           requests:
             cpu: 100m
             memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
         terminationMessagePath: /dev/termination-log
         terminationMessagePolicy: File
         volumeMounts:
@@ -81,7 +84,9 @@ spec:
       dnsPolicy: ClusterFirst
       restartPolicy: Always
       schedulerName: default-scheduler
-      securityContext: {}
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 30
       volumes:
       - name: data

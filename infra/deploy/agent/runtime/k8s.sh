@@ -43,7 +43,7 @@ runtime_wait_job() {
             complete) return 0 ;;
             failed)
                 log "job $job failed"
-                runtime_kubectl -n "$namespace" logs "job/$job" | runtime_log_tail "$job" || true
+                runtime_kubectl -n "$namespace" logs --pod-running-timeout=5s "job/$job" | runtime_log_tail "$job" || true
                 return 1
                 ;;
         esac
@@ -91,13 +91,24 @@ spec:
     spec:
       automountServiceAccountToken: false
       restartPolicy: Never
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: schema
           image: $image
           imagePullPolicy: IfNotPresent
-          envFrom:
-            - secretRef:
-                name: $secret
+          env:
+            - name: ANPFUEL_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: $secret
+                  key: ANPFUEL_DATABASE_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           command: ["sh", "-c", "psql \"\$ANPFUEL_DATABASE_URL\" -tAc 'SELECT max(version) FROM schema_migrations'"]
 YAML
     then
@@ -132,13 +143,26 @@ spec:
     spec:
       automountServiceAccountToken: false
       restartPolicy: Never
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: backup
           image: $image
           imagePullPolicy: IfNotPresent
-          envFrom:
-            - secretRef:
-                name: $secret
+          env:
+            - name: ANPFUEL_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: $secret
+                  key: ANPFUEL_DATABASE_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              # The dump directory belongs to the agent's user, mode 700.
+              add: ["DAC_OVERRIDE"]
           command:
             - sh
             - -c
@@ -187,13 +211,24 @@ spec:
     spec:
       automountServiceAccountToken: false
       restartPolicy: Never
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: migrate
           image: $image
           imagePullPolicy: IfNotPresent
-          envFrom:
-            - secretRef:
-                name: $secret
+          env:
+            - name: ANPFUEL_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: $secret
+                  key: ANPFUEL_DATABASE_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
 YAML
     then
         return 1
