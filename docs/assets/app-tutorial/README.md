@@ -151,8 +151,8 @@ Landing pages: `/como-usar/postos/`, `/como-usar/offline-e-recuperacao/`
 | 02 | [`map/02-map-filters.png`](map/02-map-filters.png) | "Filtros" chooses the city, the price source (ANP or community), the service (fuel or charging), the product and whether tolls appear. _(sorriso-mt)_ |
 | 03 | [`map/03-station-sheet.png`](map/03-station-sheet.png) | Tap one pin, or choose a station from a cluster. Check the fuel, price, date and source. “Detalhes” shows the address, payment conditions, other prices and “Informar preço”. _(sorriso-mt)_ |
 | 04 | [`map/04-save-favorite.png`](map/04-save-favorite.png) | Use the bookmark beside the station name to save it on this device. Tap it again to remove it. _(sorriso-mt)_ |
-| 05 | [`map/05-route-preview.png`](map/05-route-preview.png) | “Como chegar” opens directions. The map shows driving distance and time after calculation. Use the external navigation button to open just the station destination in another app. _(sorriso-mt)_ |
-| 06 | [`map/06-route-maneuvers.png`](map/06-route-maneuvers.png) | "Manobras" lists every turn before you leave. _(sorriso-mt)_ |
+| 05 | [`map/05-route-preview.png`](map/05-route-preview.png) | “Como chegar” opens directions. The map shows driving distance, time and the tolls on the way after calculation. Use the external navigation button to open just the station destination in another app. _(sorriso-mt)_ |
+| 06 | [`map/06-route-maneuvers.png`](map/06-route-maneuvers.png) | "Manobras" lists every turn before you leave; scroll the card to read them all. _(sorriso-mt)_ |
 | 07 | [`map/07-turn-by-turn-navigation.png`](map/07-turn-by-turn-navigation.png) | "Iniciar navegação" starts offline turn-by-turn guidance with voice, zoom and recentre controls. _(sorriso-mt)_ |
 | 08 | [`map/08-ev-charger-sheet.png`](map/08-ev-charger-sheet.png) | EV chargers come from open sources; the sheet says ANP has no electricity tariffs. _(sorriso-mt)_ |
 

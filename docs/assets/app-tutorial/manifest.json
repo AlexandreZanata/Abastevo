@@ -343,7 +343,8 @@
             "city": "sao-paulo-sp"
           },
           "sha256": "f40f43553a1ac29502084f354d7d979740b818e741ab5e1f7f9545ef71b65b9e",
-          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771",
+          "capturedOn": "2026-12-21"
         },
         {
           "file": "02-more-fuels.png",
@@ -588,7 +589,8 @@
             "city": "sao-paulo-sp"
           },
           "sha256": "32716a294f7a8675a892c830dc10a25b1307e23b428e3fcdb090b75bc67a40ef",
-          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771",
+          "capturedOn": "2026-12-21"
         },
         {
           "file": "07-anp-reference-price.png",
@@ -749,7 +751,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "425cde37586f0cde73eef0e47bb93f9266aaaee925a7b091de0d4800e8cfa5f5"
+          "sha256": "4afd88b1278ea95d4373d4610d2187e59a793a555ec4d7dc997086373abf3f8d",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         },
         {
           "file": "03-offline-pack-active.png",
@@ -766,7 +770,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "029bcbe9adc8cec0e124c189f05b408a899a2be05fa9a91fe30561d38d216487"
+          "sha256": "5b5fdc9fa2a56b96b75f51352b886ce5793d145d2239f49b083ce2af37b069f8",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         },
         {
           "file": "04-offline-map-ready.png",
@@ -784,7 +790,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "2904c4a6719d00ca6a8026d4b24be2efef3719f9c5d506c48e9ac680fdf796e0"
+          "sha256": "6dddad94d701fbbae426539b6ac32d0bc211f7416b60b99f8325a33d06b7f278",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         }
       ]
     },
@@ -815,7 +823,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "e7e494f63e8305319ee7adaa37543f1926fb537ec5d4edd6f10a38d14728e2ec"
+          "sha256": "1bcfebb95a0f00776e3af172707d09217459aa034c2e0797ddc825a4776d79f9",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         },
         {
           "file": "02-map-filters.png",
@@ -862,12 +872,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
-            "city": "sorriso-mt",
-            "notes": "No offline map pack was installed, so the strip of map above the sheet has no streets."
+            "city": "sorriso-mt"
           },
-          "sha256": "140513ae59c7606fac60614eb901ca9ec54c94917dafa1e3251b7cc95e34fe53",
+          "sha256": "c01d921d276bb622982e81083c5387ec859d7ae41cc9a575f408a1c5df4d294f",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
         },
         {
           "file": "04-save-favorite.png",
@@ -883,38 +892,42 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
-            "city": "sorriso-mt",
-            "notes": "No offline map pack was installed, so the strip of map above the sheet has no streets."
+            "city": "sorriso-mt"
           },
-          "sha256": "b024aefad630c1621ca7875ed518ddd43540ef826a9a017f0344662b18cffe8b",
+          "sha256": "af7c4ec3f273f99e28474aaf64576fc8583d99063a12af8e21e75452846c1e4a",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
         },
         {
           "file": "05-route-preview.png",
-          "caption": "“Como chegar” opens directions. The map shows driving distance and time after calculation. Use the external navigation button to open just the station destination in another app.",
+          "caption": "“Como chegar” opens directions. The map shows driving distance, time and the tolls on the way after calculation. Use the external navigation button to open just the station destination in another app.",
           "strings": [
             "map23_start",
             "map_route_edit",
             "map_route_steps",
-            "map_route_external"
+            "map_route_external",
+            "road_route_button_none"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/roadcost/RouteTollsSection.kt"
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/map/GuidanceControls.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/roadcost/RouteTollsSection.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Synthetic location in Sorriso, MT."
           },
-          "sha256": "af1cc42b2337210217f2c1ea83d92ccea1d7fc6bbd841a1afe9d47d6c83070c5",
-          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
+          "sha256": "3753a4b9ea2b942cbd2d5d1fe271781a48faff39e7c8cceb46d201e346cd78de",
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "06-route-maneuvers.png",
-          "caption": "\"Manobras\" lists every turn before you leave.",
+          "caption": "\"Manobras\" lists every turn before you leave; scroll the card to read them all.",
           "strings": [
             "map_route_steps"
           ],
@@ -925,9 +938,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Synthetic location in Sorriso, MT."
           },
-          "sha256": "98ae7033cc7e09c8e16239aaf8aca82fe88e12eb134a527d87d1d3325c4b59ba"
+          "sha256": "d887c0cdbe9f4531cbe528cfee722116015391f6ee93804b567232355f1edd35",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
         },
         {
           "file": "07-turn-by-turn-navigation.png",
@@ -943,9 +959,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Synthetic location in Sorriso, MT."
           },
-          "sha256": "583dc2326063fa6c751116250d145f2485dd411f1c9b108769587b5e26ec3b62"
+          "sha256": "c8441764b09406ebd51cadfbf727d2c0f7d41d969c3405251657470c77ef88eb",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
         },
         {
           "file": "08-ev-charger-sheet.png",
@@ -963,12 +982,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
-            "city": "sorriso-mt",
-            "notes": "No offline map pack was installed, so the strip of map above the sheet has no streets."
+            "city": "sorriso-mt"
           },
-          "sha256": "4e7d8fbc6b1b6986cfc193fbba93139bc0a2ec215fe31396a1e019e9fe2e4427",
+          "sha256": "75afb8bdfe51807cfb00400908647ab2843a78388db0a05eadf3f0da5c19ef08",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
         }
       ]
     },
@@ -1023,7 +1041,8 @@
             "notes": "8–14 Nov 2026 stays active; the newer weeks listed above it were published after the frozen data set."
           },
           "sha256": "ebd8ac319906a4e40b8851531d5b69d164a2fdbd031c79be20ce7267e518343a",
-          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771",
+          "capturedOn": "2026-12-21"
         },
         {
           "file": "03-downloading-week.png",
@@ -1292,7 +1311,8 @@
             "city": "sorriso-mt"
           },
           "sha256": "19449a2177874d94895acf356a6e8fdd9e56b03353da51964967268df568b49a",
-          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771",
+          "capturedOn": "2026-12-21"
         },
         {
           "file": "06-fuel-log.png",
@@ -1897,7 +1917,8 @@
             "notes": "Captured as guest: the public feed needs no account."
           },
           "sha256": "85c495b183e4dedb0e659cd71f463a3236935b5aba7c303ce72e02e3a1f413d6",
-          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771"
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771",
+          "capturedOn": "2026-12-21"
         },
         {
           "file": "02-filter-by-category.png",
