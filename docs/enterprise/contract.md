@@ -7906,12 +7906,20 @@ Evidence.
   enabled (`ENTERPRISE_ATTACHMENT_UPLOAD_ENABLED`) and the rollback switch
   `ENTERPRISE_RECEIPT_CAPTURE_UI_ENABLED` (default on) is on; switching it off
   hides the entry points and keeps every saved attachment and its delivery.
-- **B-BR-EMP-451 — The type is decided by content and the original is kept
-  unmodified.** The selected file is read once, bounded to 5 MiB plus one
-  byte, and judged by its bytes, never by its name or declared type: a JPEG
-  (start-of-image and end-of-image markers) of up to 5 MiB is accepted
-  exactly as read — no re-encoding, cropping, resizing or metadata change;
-  no readable bytes (file gone, access revoked, empty) is "file not found on
+- **B-BR-EMP-451 — The type is decided by content and the original keeps
+  its image without its metadata.** The selected file is read once, bounded
+  to 5 MiB plus one byte, and judged by its bytes, never by its name or
+  declared type: a JPEG (start-of-image and end-of-image markers) of up to
+  5 MiB is accepted with its image data exactly as read — no re-encoding,
+  cropping or resizing — and without its metadata (EDR-450). Every
+  application segment except JFIF, the ICC colour profile and the Adobe
+  colour segment, every comment and every byte after the first end-of-image
+  marker are removed before anything is hashed, shown or saved, so EXIF,
+  XMP and IPTC location never leave the device. Only the EXIF orientation
+  survives, alone in a new segment, so the photo still shows upright. A file
+  with nothing to remove stays byte for byte as read; the saved original,
+  its size and its SHA-256 are those of the cleaned file. A JPEG whose
+  segments cannot be walked is "unsupported in this phase"; no readable bytes (file gone, access revoked, empty) is "file not found on
   the device, choose again"; more than 5 MiB is "too large"; anything else
   (PNG, HEIC, WebP, PDF, a renamed file) is "unsupported in this phase". A
   refused file is never queued, listed or shown as saved. The camera's

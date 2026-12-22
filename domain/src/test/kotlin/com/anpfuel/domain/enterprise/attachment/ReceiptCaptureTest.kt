@@ -11,7 +11,7 @@ import org.junit.jupiter.api.assertThrows
  */
 class ReceiptCaptureTest {
     private fun jpeg(size: Int, fill: Byte = 9): ByteArray = ByteArray(size) { fill }.also {
-        it[0] = 0xff.toByte(); it[1] = 0xd8.toByte(); it[2] = 0xff.toByte(); it[size - 2] = 0xff.toByte(); it[size - 1] = 0xd9.toByte()
+        it[0] = 0xff.toByte(); it[1] = 0xd8.toByte(); it[2] = 0xff.toByte(); it[3] = 0xda.toByte(); it[4] = 0; it[5] = 2; it[size - 2] = 0xff.toByte(); it[size - 1] = 0xd9.toByte()
     }
     private fun refusal(bytes: ByteArray?): ReceiptRefusal? =
         (ReceiptIntake.inspect(bytes, ReceiptSource.IMPORT) as? ReceiptInspection.Refused)?.refusal
@@ -59,6 +59,25 @@ class ReceiptCaptureTest {
         assertArrayEquals(expected, original.bytes())
         assertEquals("ReceiptOriginal(redacted)", original.toString())
         assertFalse(accepted.toString().contains(original.sha256))
+    }
+
+    @Test
+    fun locationMetadataNeverReachesTheOriginal() {
+        val place = "lat=-25.4284;lon=-49.2733".toByteArray()
+        val payload = "Exif".toByteArray() + byteArrayOf(0, 0) + place
+        val exif = byteArrayOf(0xff.toByte(), 0xe1.toByte(), 0, (payload.size + 2).toByte()) + payload
+        val clean = jpeg(96, fill = 5)
+        val input = clean.copyOfRange(0, 2) + exif + clean.copyOfRange(2, clean.size)
+        val original = (ReceiptIntake.inspect(input, ReceiptSource.IMPORT) as ReceiptInspection.Accepted).original
+        assertArrayEquals(clean, original.bytes())
+        assertEquals(clean.size.toLong(), original.size)
+        assertEquals(AttachmentPolicy.sha256(clean), original.sha256)
+    }
+
+    @Test
+    fun aJpegWhoseSegmentsCannotBeWalkedIsUnsupported() {
+        val unwalkable = jpeg(64).also { it[3] = 9; it[4] = 9; it[5] = 9 }
+        assertEquals(ReceiptRefusal.UNSUPPORTED, refusal(unwalkable))
     }
 
     // ---- legibility (EDR-292) ----
