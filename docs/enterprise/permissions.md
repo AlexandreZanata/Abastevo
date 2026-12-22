@@ -11,7 +11,7 @@ Decide, on the server and for every action, whether this account may do this to 
 ## 2. Scope
 
 - **Basic (F1):** fixed system roles, role assignments with organization and own-records scopes, the authorization service, organization context in every request, an entitlement gate, a conformance suite generated from the matrix in §7.3.
-- **Next (F2–F3):** scopes by unit, cost centre, team and asset; temporary delegation and substitutes; auditor role and export gating.
+- **Next (F2–F3):** scopes by unit, cost centre, team and asset; auditor role and export gating.
 - **Later (F6):** custom roles as named bundles of the same permission keys. Justification: fixed roles keep the authorization surface testable while the product is piloted; custom bundles are added when at least three pilot organizations need a combination the fixed roles cannot express, and they never introduce new permission keys.
 - **Out of scope:** attribute-based policies written by customers, per-field permissions, and any permission decided on the client.
 
@@ -22,7 +22,7 @@ Decide, on the server and for every action, whether this account may do this to 
 | Role | Platform (code-defined catalog, versioned) | Key, name, permission keys | A role's permissions change only with a new catalog version. |
 | Permission key | Platform (code-defined) | `<module>.<resource>.<action>` | Defined once in §7.2. |
 | Role assignment | Organization | Membership, role, scope type, scope target, `valid_from`, `valid_to`, assigned by, reason | Belongs to the membership's organization; scope target belongs to the same organization; periods never overlap for the same (membership, role, scope). |
-| Delegation | Organization | A role assignment flagged as delegated, with delegator and end date | End date mandatory; never wider than the delegator's rights at creation. |
+| Delegation | Organization | Source assignment of the delegator, substitute, role, scope, start, end, reason | End date mandatory; never wider than what the delegator holds now; not a role assignment (EDR-423). |
 | Active context | Device and web session | Personal, or one organization | Chosen by the user; never inferred from a record. |
 
 Relations: an account has zero or more memberships; a membership has one or more role assignments; a role assignment points to one scope target. A station authority ([modules/station-claims](modules/station-claims.md)) is the scope target of station roles.
@@ -52,7 +52,7 @@ Relations: an account has zero or more memberships; a membership has one or more
 
 **UC-AUTH-02 — End or change an assignment.** Actor: as UC-AUTH-01. Main flow: set `valid_to` now (or create a new assignment with the new scope and end the old one in one transaction) with a reason. Alternatives: would remove the last `OWNER` → `LAST_OWNER`; actor changing own rights upward → `FORBIDDEN`. Result: effective on the next request (BR-AUTH-014).
 
-**UC-AUTH-03 — Delegate temporarily.** Actor: member with `auth.delegation.manage` who holds the role being delegated. Main flow: choose substitute, role, scope, start and end → server checks BR-AUTH-008 → delegated assignment created → both parties notified. Alternatives: end missing or beyond the maximum → `VALIDATION_FAILED`; substitute would approve their own records → allowed to hold the role, still blocked per record by BR-REV-003. Result: substitute acts until the end date; the delegation ends automatically.
+**UC-AUTH-03 — Delegate temporarily.** Actor: member with `auth.delegation.manage` who holds the role being delegated. Main flow: choose substitute, role, scope, start and end → server checks BR-AUTH-008 → delegation created → the substitute is notified. Alternatives: end missing or beyond the maximum → `VALIDATION_FAILED`; substitute would approve their own records → allowed to hold the role, still blocked per record by BR-REV-003. Result: substitute acts until the end date; the delegation ends automatically.
 
 **UC-AUTH-04 — Switch context.** Actor: any signed-in user. Main flow: open the context switcher → the app lists personal mode and each organization with an active membership → user picks one → the app shows that organization's enterprise home. Alternatives: membership suspended → listed as unavailable with the reason; no connection → last known list, marked "not confirmed"; pending operations of another context stay queued untouched (BR-TEN-004). Result: context changed on this device only.
 
@@ -343,6 +343,15 @@ the responsible employee, with EDR-118 continuity; structural grants stay
 unsupported in the signed intake. A receipt replay needs current
 `fuel.fueling.read` over the stored record and its unit/cost-centre snapshot.
 
+EMP-AUTH-007 interpretation (EDR-423..426, B-BR-EMP-720..728): a delegation
+is an extra live grant derived, at each decision, from the delegator's current
+assignment. `OWNER` and `ADMIN` never pass; they pass `FLEET_MANAGER`,
+`SUPERVISOR` or `APPROVER`, and `OWNER` also `FINANCE`. A fleet manager passes
+the own role or `SUPERVISOR`; the others pass the own role. Rights over own
+records, and every key outside the closed list in `orgaccess/domain`, never
+pass, so a delegation has no effect in the signed intake. A
+`SELF` scope is never a source or a target.
+
 The shared organization lock protects assignment overlap and continuous
 surviving-owner coverage through future expiry. The union of the surviving
 active owners' periods must cover the remaining time without gaps; adjacent
@@ -390,7 +399,7 @@ Example 3. Vehicle V was in unit Norte in March and moved to unit Sul in April. 
 |---|---|---|---|---|---|---|---|
 | SCR-AUTH-01 | PANEL | See who has which access | `auth.role.read` | Members, roles, scopes, end dates, delegations | Filter, open member | BR-AUTH-013 | Empty: "Only you have access so far" with an invite action. Forbidden: standard pattern. |
 | SCR-AUTH-02 | PANEL | Give, change or end a role | `auth.role.assign` | Role catalog with plain descriptions, scope picker, end date, reason | Save, end | BR-AUTH-006, 007, 010 | Errors shown next to the field: `LAST_OWNER`, not grantable, overlap. Asks for fresh authentication when needed. |
-| SCR-AUTH-03 | PANEL | Delegate to a substitute | `auth.delegation.manage` | Own roles, substitute, period | Create, end early | BR-AUTH-008 | End date required; maximum shown. |
+| SCR-AUTH-03 | PANEL | Delegate to a substitute | `auth.delegation.manage` | Own roles, substitute, period; given and received | Create, end early | BR-AUTH-008; B-BR-EMP-720..728 | End date required; maximum shown. |
 | SCR-AUTH-04 | APP | Choose personal mode or an organization | Any signed-in user | Personal mode, organizations with state, pending operations per context | Switch | BR-AUTH-012, BR-TEN-004 | Offline: list marked "not confirmed". Suspended membership: disabled with reason. Screen-reader label announces the active context. |
 | SCR-AUTH-05 | APP, PANEL | Understand own access | Any member | Roles, scopes, end dates | None | — | Empty state not possible (a member has at least one role). |
 | SCR-AUTH-06 | APP, PANEL | Explain a denial | Any member | The action that was denied and who can grant it | Go back | BR-AUTH-013 | Shared "no permission" pattern used by every module. Never shows record data. |

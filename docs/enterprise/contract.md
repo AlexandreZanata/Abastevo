@@ -1255,7 +1255,8 @@ proof and the transactionally enforced three-pending-organization account cap.
   can be read on retry after ending, while current account/proof and original
   binding still hold. Managers cannot use this entry to act for another account.
   Personal sessions, keys, private data and other memberships are untouched.
-  Future managed provisioning/device/delegation/operational producers must extend
+  Delegations need no inventory: they stop with the membership (B-BR-EMP-723).
+  Future managed provisioning/device/operational producers must extend
   this source boundary before activation; absent producers are identified as
   unavailable, never reported as successful revocations or empty live inventories.
   Managed provenance is refused until its full owning workflow exists. Late facts
@@ -10217,6 +10218,64 @@ operator path; it does not enable anything by itself.
   name, serial number, fleet number or plate, up to 80 characters, together
   with the state and kind filters. Case and accents never matter and
   separators do not matter in an identifier. The search never widens the reach.
+- **B-BR-EMP-720 — A delegation passes an own role for a time.** Who holds
+  `auth.delegation.manage` passes a role to another member with a start, a
+  required end and a reason (BR-AUTH-008, UC-AUTH-03). It comes from one live
+  assignment of the delegator: the same role, or `FLEET_MANAGER`, `SUPERVISOR`,
+  `FINANCE` or `APPROVER` when everything that role would pass is inside that
+  assignment; `OWNER` and `ADMIN` themselves never pass. The scope is the one of
+  that assignment or narrower. The start is now or later, and start and end are
+  at most `delegation_maximum_days` of the company settings apart (90 when never
+  changed, never more than 180).
+- **B-BR-EMP-721 — Some rights never pass.** Company ownership, closure and
+  groups, subscription, roles, invitations, memberships, credentials, API keys
+  and integrations, delegation itself, settings, structure and legal entities,
+  the employee register, exports, the audit trail, support access, agreements
+  with stations and reopening a month stay with their holder. Neither does the
+  right over one's own records, which every member has as their own. Each key of
+  the catalog is explicitly on one side; a new key does not pass until decided.
+- **B-BR-EMP-722 — To another active member, once.** The substitute is an
+  `ACTIVE` member of the same company with an active account and is not the
+  delegator. What was received cannot be passed on. The same role, scope and
+  person from the same assignment cannot overlap itself (`CONFLICT`).
+- **B-BR-EMP-723 — It lives only while the right behind it lives.** Every
+  decision reads the delegation again with server time, together with the
+  assignment it comes from and both people. It stops at its end, when revoked,
+  when that assignment ends or expires, and while the delegator or the
+  substitute is suspended, ended or without an active account. No job and no
+  new sign-in is needed. A suspension that is lifted gives it back until its end;
+  a role that was changed or given again does not.
+- **B-BR-EMP-724 — Own rights and received rights add up, and stay apart.** The
+  substitute has the union (BR-AUTH-003) in every read, list and command, with
+  the reach of B-BR-EMP-700. A received role never counts as a held role: it
+  does not let anyone assign it, invite with it or answer for an owner or an
+  administrator. A member without delegations has exactly the same result as
+  before.
+- **B-BR-EMP-725 — Separation of duties holds through a delegation.** Author and
+  beneficiary checks still look at who acts (BR-REV-003). In addition, a
+  delegation never decides a record of the person who gave it: their own trip,
+  fueling, expense, reimbursement, held entry, incident, checklist, work order
+  or finding is `FORBIDDEN` or `SELF_APPROVAL` for the substitute, who can still
+  read it. The same holds for closing, amending or handing over the giver's own
+  trip and for correcting a reading they sent. A right the substitute holds
+  without the delegation, or by the delegation of someone else, is not affected.
+- **B-BR-EMP-726 — The trail names the delegation.** An audited action that the
+  actor's own rights did not allow records the actor and the delegation used
+  (BR-AUD-005), also when it is the opening of a document or of a location. An
+  action the actor could do alone names no delegation.
+- **B-BR-EMP-727 — Creating and ending are commands.** Both need fresh proof and
+  carry an operation identity: the same one again returns the same delegation,
+  another content is `OPERATION_ID_REUSED`. Ending names the revision that was read
+  and a stale one is `CONFLICT`. Each writes one audit event without the reason
+  text and one notice, which cannot be muted, in the company inbox of whoever
+  else is part of it. A suspended company creates none and can still end one.
+- **B-BR-EMP-728 — Who sees and who ends.** The delegator and who may assign roles
+  in the whole company end a delegation at any time. The list shows a member
+  what they gave and received; who may assign roles sees all. The state is
+  computed when read: scheduled, active, without effect or ended. Nothing is
+  deleted. The form offers the names of the active members, and nothing else
+  about them. A substitute who holds no role with `auth.delegation.manage` has
+  no list and learns of the delegation by the notice.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10262,3 +10321,19 @@ operator path; it does not enable anything by itself.
   plate, and reviews the fuelings recorded in Norte. A truck that moved to Sul
   last week left his fleet list, but the trip it made in Norte before that stays
   in his review queue. Ana, who manages the company, sees both.
+- **BUC-EMP-380 — A holiday.** Ana, fleet manager, goes away for two weeks. She
+  passes "supervisor" of Norte to João until the 15th. On the first day João
+  reviews the trips of Norte and closes one that a driver left open; the trail
+  shows João and the delegation. On the 16th, without anyone doing anything, the
+  review queue is gone from his panel.
+- **BUC-EMP-381 — The right goes away first.** Carla, finance, passes "finance" to
+  Bruno for a month. In the second week her role is ended. Bruno's next request
+  is refused, with the panel still open. Giving Carla the role again does not
+  bring the delegation back; she creates another one.
+- **BUC-EMP-382 — Not the manager's own toll.** João, acting for Ana, opens the
+  expenses to review. He approves Bruno's, cannot approve his own and cannot
+  approve Ana's: another reviewer decides it.
+- **BUC-EMP-383 — More than one has.** Ivo, administrator, tries to pass "finance",
+  which records payments he cannot record, and is refused. He passes "approver".
+  He tries 200 days and is told the maximum. The person who received tries to
+  pass it on and is refused.

@@ -59,7 +59,7 @@ personal self-leave, including suspended/no-role members and authenticated
 ended retries. Reviewed actual settings/team flags remain available after source
 reductions. Employee retention/termination, actual role endings, last-owner
 protection and immutable audit/acknowledgements are atomic. Offboarding evidence
-records source coverage and uninstalled managed/device/delegation/operational
+records source coverage and uninstalled managed/device/operational
 and late-intake producers; they must integrate before activation. Personal
 sessions and other organizations remain independent. Native/device revocation
 and managed-account disabling are not certified by this checkpoint.
