@@ -245,9 +245,16 @@ final class ScriptedExchange: SignedHttpExchange, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [URLRequest] = []
     private let respond: @Sendable (URLRequest) -> Reply
+    private let delay: @Sendable (URLRequest) -> UInt64
 
-    init(respond: @escaping @Sendable (URLRequest) -> Reply) {
+    /// `delay` holds the finished answer back for that many nanoseconds.
+    init(delay: @escaping @Sendable (URLRequest) -> UInt64 = { _ in 0 }, respond: @escaping @Sendable (URLRequest) -> Reply) {
+        self.delay = delay
         self.respond = respond
+    }
+
+    func reply(to request: URLRequest) -> Reply {
+        respond(request)
     }
 
     var requests: [URLRequest] {
@@ -257,6 +264,10 @@ final class ScriptedExchange: SignedHttpExchange, @unchecked Sendable {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         lock.withLock { recorded.append(request) }
         let reply = respond(request)
+        let wait = delay(request)
+        if wait > 0 {
+            try await Task.sleep(nanoseconds: wait)
+        }
         guard let url = request.url,
               let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: reply.headers) else {
             throw URLError(.badServerResponse)
@@ -472,7 +483,7 @@ final class SignedRequestTransportTests: XCTestCase {
         XCTAssertEqual(transport.ownerScope(), "account:\(session.accountId):\(IdentityVectors.fingerprint)")
     }
 
-    func testRefusalCarriesCodeAndRetryAfterAndUnauthorizedForcesReproof() async throws {
+    func testRefusalCarriesCodeAndRetryAfterAndKeepsAnAcceptedKey() async throws {
         let exchange = ScriptedExchange { request in
             FakeIdentityBackend.reply(request) { request in
                 if request.url?.path == "/v1/observations" {
@@ -481,7 +492,8 @@ final class SignedRequestTransportTests: XCTestCase {
                 return ScriptedExchange.Reply(429, "{\"error\":{\"code\":\"community.quota-exceeded\"}}", headers: ["Retry-After": "30"])
             }
         }
-        let transport = try makeTransport(sessions: StaticSessions(session: nil), store: IosDeviceIdentityKeychainStore(useMemoryOnly: true), exchange: exchange)
+        let store = IosDeviceIdentityKeychainStore(useMemoryOnly: true)
+        let transport = try makeTransport(sessions: StaticSessions(session: nil), store: store, exchange: exchange)
 
         do {
             _ = try await transport.signedRequest(method: "POST", path: "/v1/uploads", body: Data("{}".utf8), idempotencyKey: "photo:1")
@@ -495,11 +507,12 @@ final class SignedRequestTransportTests: XCTestCase {
         } catch let error as SignedTransportError {
             XCTAssertEqual(error, .refused(status: 401, code: "community.auth-required", retryAfterSeconds: nil))
         }
-        let before = exchange.requests.filter { $0.url?.path == "/v1/contributors" }.count
-        _ = try? await transport.signedRequest(method: "POST", path: "/v1/uploads", body: Data("{}".utf8), idempotencyKey: "photo:2")
-        let after = exchange.requests.filter { $0.url?.path == "/v1/contributors" }.count
-        XCTAssertEqual(before, 1)
-        XCTAssertEqual(after, 2, "a 401 forgets the registration so the next request proves it again")
+        // The server accepts ten registrations an hour, and the outbox repeats a 401 by itself.
+        for _ in 0..<12 {
+            _ = try? await transport.signedRequest(method: "POST", path: "/v1/observations", body: Data("{}".utf8), idempotencyKey: "cmd")
+        }
+        XCTAssertEqual(registrations(exchange), 1, "a key the server accepted is not registered again after a 401")
+        XCTAssertNotNil(store.load())
     }
 
     /// Answers like the identity module: a signed call or a binding needs a key the server knows.
@@ -584,7 +597,79 @@ final class SignedRequestTransportTests: XCTestCase {
         }
         XCTAssertEqual(registrations(exchange), 1)
         XCTAssertEqual(exchange.requests.filter { $0.url?.path == "/v1/uploads" }.count, 2)
-        XCTAssertNil(store.load())
+        XCTAssertNotNil(store.load(), "the server accepted the new registration, so the 401 has another cause")
+    }
+
+    /// A server that cannot look a key up may also answer 401: only a new registration replaces the old one.
+    func testARefusalKeepsTheRecordUntilANewRegistrationSucceeded() async throws {
+        for (owner, refusalCode) in [(nil, "community.auth-required"), (session, "account.key-proof-denied")] {
+            for status in [429, 503, 401] {
+                let server = KeyRegistry()
+                let healthy = server.exchange()
+                let store = IosDeviceIdentityKeychainStore(useMemoryOnly: true)
+                let first = try makeTransport(sessions: StaticSessions(session: owner), store: store, exchange: healthy)
+                _ = try await first.signedRequest(method: "GET", path: "/v1/privacy/training-consent", body: nil)
+                let record = store.load()
+
+                server.isKnown = false
+                let refusing = ScriptedExchange { request in
+                    request.url?.path == "/v1/contributors" ? ScriptedExchange.Reply(status, "{}") : healthy.reply(to: request)
+                }
+                let process = try makeTransport(sessions: StaticSessions(session: owner), store: store, exchange: refusing)
+                do {
+                    _ = try await process.signedRequest(method: "POST", path: "/v1/uploads", body: Data("{}".utf8), idempotencyKey: "k")
+                    XCTFail("Expected a refusal")
+                } catch let error as SignedTransportError {
+                    XCTAssertEqual(error, .refused(status: 401, code: refusalCode, retryAfterSeconds: nil), "the caller sees the refusal of its own call")
+                }
+                XCTAssertEqual(store.load(), record)
+
+                // The database is back, and the quota of new registrations stays spent.
+                server.isKnown = true
+                let before = registrations(refusing)
+                for _ in 0..<3 {
+                    _ = try await process.signedRequest(method: "POST", path: "/v1/uploads", body: Data("{}".utf8), idempotencyKey: "k")
+                }
+                XCTAssertEqual(registrations(refusing), before)
+            }
+        }
+    }
+
+    /// The binding of the second call is refused late, after the first call registered the key again.
+    func testTwoCallsWithAForgottenKeyBothSucceed() async throws {
+        let server = KeyRegistry()
+        let healthy = server.exchange()
+        let store = IosDeviceIdentityKeychainStore(useMemoryOnly: true)
+        let sessions = StaticSessions(session: session)
+        _ = try await makeTransport(sessions: sessions, store: store, exchange: healthy)
+            .signedRequest(method: "GET", path: "/v1/privacy/training-consent", body: nil)
+        server.isKnown = false
+
+        let binds = CallCounter()
+        let exchange = ScriptedExchange(
+            delay: { request in
+                guard request.url?.path == "/v1/accounts/bindings/bind", binds.next() == 2 else { return 0 }
+                return 300_000_000
+            },
+            respond: { healthy.reply(to: $0) }
+        )
+        let process = try makeTransport(sessions: sessions, store: store, exchange: exchange)
+        async let first = process.signedRequest(method: "POST", path: "/v1/uploads", body: Data("{}".utf8), idempotencyKey: "a")
+        async let second = process.signedRequest(method: "POST", path: "/v1/uploads", body: Data("{}".utf8), idempotencyKey: "b")
+        let replies = try await [first.status, second.status]
+        XCTAssertEqual(replies, [200, 200])
+    }
+
+    private final class CallCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var calls = 0
+
+        func next() -> Int {
+            lock.withLock {
+                calls += 1
+                return calls
+            }
+        }
     }
 
     func testAnOutageAndALogoutKeepTheRegistration() async throws {

@@ -23,9 +23,10 @@ import org.json.JSONObject
 
 /**
  * Signed photo operations; fresh server nonce, exact body digest and no
- * redirects. A request goes out again only when the server refused its key:
- * the stored registration was stale, so the key is registered and the refused
- * request, which changed nothing, is signed once more.
+ * redirects. A request goes out again only when the server refused its key and
+ * accepted a new registration of it: the stored one was stale, so the refused
+ * request, which changed nothing, is signed once more. The stored registration
+ * stays until then, because a server in trouble also refuses keys it knows.
  */
 @Singleton
 class PhotoProofTransport internal constructor(
@@ -154,8 +155,7 @@ class PhotoProofTransport internal constructor(
         try { ensureBound(known,owner) }
         catch(refused:AnonymousProofRefused) {
             if(known.proven || refused.code!="account.key-proof-denied") throw refused
-            forget(known)
-            ensureBound(register(fingerprint),owner)
+            ensureBound(registerAgain(fingerprint,refused),owner)
         }
     }
 
@@ -165,15 +165,19 @@ class PhotoProofTransport internal constructor(
         catch(refused:PhotoOperationRefused) {
             val key=registration
             if(refused.status!=401 || key==null || key.proven) throw refused
-            forget(key)
+            registerAgain(key.fingerprint,refused)
             return request()
         }
     }
 
-    private fun forget(stale: Registration) {
-        registrations.forget(origin,stale.fingerprint)
-        registration=null
+    /** Replaces the refused registration, or keeps it and reports [refused] when the server registers nothing now. */
+    private fun registerAgain(fingerprint: String, refused: IOException): Registration {
+        val registered=try { register(fingerprint) } catch(failed:IOException) {
+            refused.addSuppressed(failed)
+            throw refused
+        }
         boundScope=null
+        return registered
     }
 
     private fun register(fingerprint: String): Registration {

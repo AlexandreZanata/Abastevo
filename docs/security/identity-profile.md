@@ -98,10 +98,12 @@ id with the key's fingerprint, outside app backups. Every process start reuses
 that record, because a repeated registration spends the quota that people behind
 one address share. The record is a hint, never proof. When the server refuses it
 (401 on a signed request, or `account.key-proof-denied` on the binding), the
-client registers the key again and signs the refused request once more. An outage
-or a 429 keeps the record. A new key, another account or another origin has its
-own record. Android: `DeviceRegistrationStore` and `PhotoProofTransport`; iOS:
-`SignedRequestTransport`.
+client registers the key again and signs the refused request once more. The record
+stays until the server accepts the new registration: when that fails, the caller
+gets the first refusal. An outage or a 429 keeps the record, and so does a 401
+after the server accepted the key in the same process. A new key, another account
+or another origin has its own record. Android: `DeviceRegistrationStore` and
+`PhotoProofTransport`; iOS: `SignedRequestTransport`.
 
 A 401 judges the proof. When the server cannot check it, for example because the
 database does not answer, the evidence, community, privacy and Premium routes and

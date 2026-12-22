@@ -148,6 +148,55 @@ class DeviceRegistrationReuseTest {
         assertEquals(1, backend.registrations)
     }
 
+    /** A server that cannot look a key up may also answer 401: only a new registration replaces the old one. */
+    @Test
+    fun `a refusal keeps the record until a new registration succeeded`() = runTest {
+        for (refusal in listOf(429, 503, 401)) {
+            stored = null
+            read(newProcess())
+            val record = stored
+            val before = backend.registrations
+            backend.acceptsSignedCalls = false
+            server.dispatcher = refusingRegistrations(refusal)
+
+            val process = newProcess()
+            val refused = runCatching { read(process) }.exceptionOrNull()
+            assertEquals(401, (refused as? PhotoOperationRefused)?.status, "the caller sees the refusal of its own call: $refused")
+            assertEquals(record, stored)
+
+            // The database is back, and the quota of new registrations stays spent.
+            backend.acceptsSignedCalls = true
+            repeat(3) { read(process) }
+            read(newProcess())
+            assertEquals(before, backend.registrations)
+            server.dispatcher = backend
+        }
+    }
+
+    @Test
+    fun `a refused binding keeps the record until a new registration succeeded`() = runTest {
+        signIn("account-a", fingerprint)
+        read(newProcess())
+        val record = stored
+        val known = backend.contributors.toMap()
+        backend.contributors.clear()
+        server.dispatcher = refusingRegistrations(503)
+
+        val process = newProcess()
+        val refused = runCatching { read(process) }.exceptionOrNull()
+        assertEquals("account.key-proof-denied", (refused as? AnonymousProofRefused)?.code, "$refused")
+        assertEquals(record, stored)
+
+        backend.contributors.putAll(known)
+        read(process)
+        assertEquals(1, backend.registrations)
+    }
+
+    private fun refusingRegistrations(status: Int) = object : Dispatcher() {
+        override fun dispatch(request: RecordedRequest) =
+            if (request.path == "/v1/contributors") MockResponse().setResponseCode(status) else backend.dispatch(request)
+    }
+
     @Test
     fun `a new key after a reinstall is registered`() = runTest {
         read(newProcess())

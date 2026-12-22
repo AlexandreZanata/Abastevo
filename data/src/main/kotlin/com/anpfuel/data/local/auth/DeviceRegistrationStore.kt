@@ -31,18 +31,11 @@ class DeviceRegistrationStore internal constructor(
     fun save(origin: String, fingerprint: String, contributorId: String) {
         // A phone holds at most 32 account keys; starting afresh only costs one registration for each.
         val records = records().takeIf { it.length() < MAX_RECORDS } ?: JSONObject()
-        write(records.put(recordKey(origin, fingerprint), contributorId))
-    }
-
-    @Synchronized
-    fun forget(origin: String, fingerprint: String) =
-        write(records().apply { remove(recordKey(origin, fingerprint)) })
-
-    private fun records(): JSONObject = runCatching { JSONObject(readValue() ?: "{}") }.getOrDefault(JSONObject())
-
-    private fun write(records: JSONObject) {
+        records.put(recordKey(origin, fingerprint), contributorId)
         runCatching { writeValue(records.toString()) }
     }
+
+    private fun records(): JSONObject = runCatching { JSONObject(readValue() ?: "{}") }.getOrDefault(JSONObject())
 
     private fun recordKey(origin: String, fingerprint: String) = "$origin $fingerprint"
 

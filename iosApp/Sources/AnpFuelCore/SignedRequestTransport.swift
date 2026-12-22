@@ -258,8 +258,10 @@ final class RedirectRefusal: NSObject, URLSessionTaskDelegate {
 /// A binding runs once per process for each account, key and contributor
 /// triple, as on Android. When the server refuses a stored registration, the
 /// key is registered again and the refused request, which changed nothing, is
-/// signed once more. Any other 401 forgets registration and binding, so the
-/// next request proves them again.
+/// signed once more. The stored registration stays until the server accepted
+/// the new one, because a server in trouble also refuses keys it knows. A 401
+/// after the server accepted the key has another cause: it forgets the binding
+/// only, so the next request binds again.
 public actor SignedRequestTransport {
     public static let maxResponseBytes = 256 * 1024
 
@@ -316,12 +318,8 @@ public actor SignedRequestTransport {
 
     /// Ensures the contributor exists for this key and, with a live session, that it is bound to the account.
     public func ensureIdentity(expectedOwnerScope: String? = nil) async throws -> DeviceIdentityRecord {
-        try await ensureIdentity(expectedOwnerScope: expectedOwnerScope, trustsStored: true)
-    }
-
-    private func ensureIdentity(expectedOwnerScope: String?, trustsStored: Bool) async throws -> DeviceIdentityRecord {
         try requireOwnerScope(expectedOwnerScope)
-        guard let authority else { throw SignedTransportError.originUnavailable }
+        guard authority != nil else { throw SignedTransportError.originUnavailable }
         guard let jwk = signer.ensurePublicJwk(),
               PortableAnonymousProof.isFingerprintShape(jwk.fingerprint) else {
             throw SignedTransportError.identityUnavailable
@@ -329,33 +327,59 @@ public actor SignedRequestTransport {
         let record: DeviceIdentityRecord
         if let current = registered, current.origin == origin, current.fingerprint == jwk.fingerprint {
             record = current
-        } else if trustsStored, let stored = storedIdentity() {
+        } else if let stored = storedIdentity() {
             record = stored
             registered = stored
             isProven = false
         } else {
-            record = try await register(jwk: jwk, authority: authority, expectedOwnerScope: expectedOwnerScope)
-            try requireOwnerScope(expectedOwnerScope)
-            registered = record
-            isProven = true
-            try? identityStore.save(record)
+            record = try await registerKey(expectedOwnerScope: expectedOwnerScope)
         }
+        let wasProven = isProven
+        do {
+            try await bindLiveSession(record: record, expectedOwnerScope: expectedOwnerScope)
+            return record
+        } catch let refusal as SignedTransportError {
+            guard !wasProven, case .refused(status: 401, code: "account.key-proof-denied", _) = refusal else { throw refusal }
+            let renewed = try await registerAgain(after: refusal, expectedOwnerScope: expectedOwnerScope)
+            try await bindLiveSession(record: renewed, expectedOwnerScope: expectedOwnerScope)
+            return renewed
+        }
+    }
+
+    private func bindLiveSession(record: DeviceIdentityRecord, expectedOwnerScope: String?) async throws {
         let session = await sessions.liveSession()
         try requireOwnerScope(expectedOwnerScope)
-        if let session {
-            if let expectedOwnerScope, !expectedOwnerScope.hasPrefix("account:\(session.accountId):") {
-                throw SignedTransportError.sessionRequired
-            }
-            do {
-                try await bind(record: record, session: session)
-                isProven = true
-            } catch SignedTransportError.refused(status: 401, code: "account.key-proof-denied", _) where trustsStored && !isProven {
-                forgetRegistration()
-                return try await ensureIdentity(expectedOwnerScope: expectedOwnerScope, trustsStored: false)
-            }
+        guard let session else { return }
+        if let expectedOwnerScope, !expectedOwnerScope.hasPrefix("account:\(session.accountId):") {
+            throw SignedTransportError.sessionRequired
         }
+        try await bind(record: record, session: session)
+        if registered == record { isProven = true }
         try requireOwnerScope(expectedOwnerScope)
+    }
+
+    private func registerKey(expectedOwnerScope: String?) async throws -> DeviceIdentityRecord {
+        guard let authority else { throw SignedTransportError.originUnavailable }
+        guard let jwk = signer.ensurePublicJwk() else { throw SignedTransportError.identityUnavailable }
+        let record = try await register(jwk: jwk, authority: authority, expectedOwnerScope: expectedOwnerScope)
+        try requireOwnerScope(expectedOwnerScope)
+        registered = record
+        isProven = true
+        boundScope = nil
+        try? identityStore.save(record)
         return record
+    }
+
+    /// Replaces a refused registration, or keeps it and reports `refusal` when the server registers nothing now.
+    private func registerAgain(after refusal: SignedTransportError, expectedOwnerScope: String?) async throws -> DeviceIdentityRecord {
+        // Another request may have registered the key again while this one was under way.
+        if isProven, let registered { return registered }
+        do {
+            return try await registerKey(expectedOwnerScope: expectedOwnerScope)
+        } catch {
+            try requireOwnerScope(expectedOwnerScope)
+            throw refusal
+        }
     }
 
     /// The last registration stored for this origin and key, without network.
@@ -374,11 +398,6 @@ public actor SignedRequestTransport {
         registered = nil
         isProven = false
         boundScope = nil
-    }
-
-    private func forgetRegistration() {
-        forgetProofs()
-        identityStore.clear()
     }
 
     /// Sends a request signed with a fresh SIGN challenge. The body is signed and sent byte for byte.
@@ -406,9 +425,10 @@ public actor SignedRequestTransport {
             authority: authority, expectedOwnerScope: expectedOwnerScope, expectedSessionFamilyId: expectedSessionFamilyId
         )
         do {
-            return try await send(signed, trustsStored: true)
-        } catch is StoredRegistrationRefused {
-            return try await send(signed, trustsStored: false)
+            return try await send(signed, mayRegisterAgain: true)
+        } catch let stale as StoredRegistrationRefused {
+            _ = try await registerAgain(after: stale.refusal, expectedOwnerScope: expectedOwnerScope)
+            return try await send(signed, mayRegisterAgain: false)
         }
     }
 
@@ -423,13 +443,15 @@ public actor SignedRequestTransport {
         let expectedSessionFamilyId: String?
     }
 
-    private struct StoredRegistrationRefused: Error {}
+    private struct StoredRegistrationRefused: Error {
+        let refusal: SignedTransportError
+    }
 
-    private func send(_ call: SignedCall, trustsStored: Bool) async throws -> SignedHttpResponse {
+    private func send(_ call: SignedCall, mayRegisterAgain: Bool) async throws -> SignedHttpResponse {
         let expectedOwnerScope = call.expectedOwnerScope
         let expectedSessionFamilyId = call.expectedSessionFamilyId
         try await requireSessionFamily(expectedSessionFamilyId, ownerScope: expectedOwnerScope)
-        let record = try await ensureIdentity(expectedOwnerScope: expectedOwnerScope, trustsStored: trustsStored)
+        let record = try await ensureIdentity(expectedOwnerScope: expectedOwnerScope)
         let wasProven = isProven
         let challenge = try await requestChallenge(fingerprint: record.fingerprint, purpose: PortableAnonymousProof.purposeSign)
         try await requireSessionFamily(expectedSessionFamilyId, ownerScope: expectedOwnerScope)
@@ -471,10 +493,9 @@ public actor SignedRequestTransport {
         } catch let error as SignedTransportError {
             try await requireSessionFamily(expectedSessionFamilyId, ownerScope: expectedOwnerScope)
             try requireOwnerScope(expectedOwnerScope)
-            if case .refused(let status, _, _) = error, status == 401 {
-                // Another request may have registered the key again while this one was under way.
-                if wasProven || !isProven { forgetRegistration() }
-                if trustsStored, !wasProven { throw StoredRegistrationRefused() }
+            if case .refused(status: 401, _, _) = error {
+                if mayRegisterAgain, !wasProven { throw StoredRegistrationRefused(refusal: error) }
+                boundScope = nil
             }
             throw error
         }
