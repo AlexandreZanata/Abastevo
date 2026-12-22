@@ -50,6 +50,8 @@ type Journey struct {
 func Journeys() []Journey {
 	return []Journey{
 		{"commercial API", commercialAPI},
+		{"Revendas", revendas},
+		{"Pauta", pauta},
 	}
 }
 
