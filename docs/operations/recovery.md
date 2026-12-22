@@ -50,6 +50,15 @@ replay.
    reads before opening traffic).
 7. Smoke the release endpoints, then reopen traffic.
 
+## Sources for a new host
+
+| Part | Source |
+|---|---|
+| Public edge | [`infra/caddy/host`](edge-cache.md#host-edge); certificates and other sites are not in Git |
+| Namespace objects | [`infra/k8s/staging`](../../infra/k8s/staging/README.md), rendered with the release manifest as `STAGING_RELEASE_STATE`; Secrets and the ConfigMap `abastevo-regions` are not in Git |
+| Agent, host check and timers | [`infra/deploy/agent`](../../infra/deploy/agent/README.md#install-and-rbac) and [`infra/deploy/registry`](../../infra/deploy/registry/README.md) |
+| Database and private media | [backup.md](backup.md) |
+
 ## Guarantees and limits
 
 - Ledger rows carry identifiers plus scope only: enough to find
