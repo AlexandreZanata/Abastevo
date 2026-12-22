@@ -6,7 +6,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"math/rand/v2"
+	"net"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -275,4 +278,68 @@ func TestNearbyIndexAnswersWhileItIsReplaced(t *testing.T) {
 	}
 	close(stop)
 	wg.Wait()
+}
+
+// A new pod's first connections can be refused, and a database restart looks the
+// same. The copy must come back with the database, not with the next check.
+func TestNearbyIndexLoadsAsSoonAsTheDatabaseAnswers(t *testing.T) {
+	pool := freshPool(t)
+	seedDirectory(t, pool)
+	target := net.JoinHostPort(pool.Config().ConnConfig.Host, strconv.Itoa(int(pool.Config().ConnConfig.Port)))
+	reserved, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := reserved.Addr().(*net.TCPAddr)
+	reserved.Close() // from here on the address refuses connections
+	cfg := pool.Config()
+	cfg.ConnConfig.Host, cfg.ConnConfig.Port = "127.0.0.1", uint16(address.Port)
+	late, err := pgxpool.NewWithConfig(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(late.Close)
+
+	index := NewNearbyIndex(late)
+	ctx, cancel := context.WithCancel(t.Context())
+	failures, stopped := make(chan error, 100), make(chan struct{})
+	go func() { defer close(stopped); index.Run(ctx, func(err error) { failures <- err }) }()
+	t.Cleanup(func() { cancel(); <-stopped })
+	<-failures
+	if index.Ready() == nil {
+		t.Fatal("ready for readers without a copy")
+	}
+
+	listener, err := net.Listen("tcp", address.String())
+	if err != nil {
+		t.Skipf("the reserved address was taken: %v", err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	go func() {
+		for {
+			client, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			server, err := net.Dial("tcp", target)
+			if err != nil {
+				client.Close()
+				continue
+			}
+			go func() { _, _ = io.Copy(server, client); server.Close() }()
+			go func() { _, _ = io.Copy(client, server); client.Close() }()
+		}
+	}()
+	for deadline := time.Now().Add(5 * time.Second); index.Ready() != nil; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no copy five seconds after the database came back")
+		}
+	}
+	filter, err := application.ValidateNearby(-23.55, -46.63, 3000, 20, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := index.NearbyPage(filter); !ok {
+		t.Fatal("ready, but the database still answers")
+	}
 }

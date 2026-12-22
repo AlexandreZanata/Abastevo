@@ -54,9 +54,11 @@ func DefaultOptions() Options {
 
 // RequestOptions suits a request-serving process. The transport drops a
 // response after 15 seconds, so a statement that outlives it only holds a
-// connection other readers need.
+// connection other readers need. The API divides these connections among its
+// readers (readRooms in cmd/api), and two of them stay free for signed requests.
 func RequestOptions() Options {
 	opts := DefaultOptions()
+	opts.MaxConns = 12
 	opts.StatementTimeout = 15 * time.Second
 	opts.IdleInTransactionTimeout = 30 * time.Second
 	return opts

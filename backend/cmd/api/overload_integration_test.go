@@ -161,8 +161,8 @@ func TestReadinessMeasuresTheDatabaseNotTheRequestQueue(t *testing.T) {
 	h, _ := startAPIProcess(t, dsn.String(), private)
 	h.call(h.req("GET", "/health/ready", nil), 200)
 
-	// Signed requests have no room, so only they can still hold all ten.
-	release := stuck(t, f, "identity_challenges", 13, 10, func(int) *http.Request {
+	// Signed requests have no room, so only they can still hold all twelve.
+	release := stuck(t, f, "identity_challenges", 15, 12, func(int) *http.Request {
 		body, _ := json.Marshal(map[string]string{"fingerprint": newAPIKey(t).fp, "purpose": "REGISTER"})
 		return h.req("POST", "/v1/identity/challenges", body)
 	})
@@ -175,7 +175,7 @@ func TestReadinessMeasuresTheDatabaseNotTheRequestQueue(t *testing.T) {
 	}
 	release()
 	exposed := scrape()
-	if !strings.Contains(exposed, "\ndb_pool_max 10\n") || !strings.Contains(exposed, "# TYPE db_pool_waits_total counter") {
+	if !strings.Contains(exposed, "\ndb_pool_max 12\n") || !strings.Contains(exposed, "# TYPE db_pool_waits_total counter") {
 		t.Fatalf("no pool totals:\n%s", exposed)
 	}
 	for name, least := range map[string]float64{"db_pool_waits_total": 3, "db_pool_wait_seconds_total": 3} {
@@ -193,7 +193,7 @@ func TestReadinessMeasuresTheDatabaseNotTheRequestQueue(t *testing.T) {
 	}
 }
 
-// Ten connections serve every reader. Reads that got stuck in one part of the
+// Few connections serve every reader. Reads that got stuck in one part of the
 // product must leave room for the station screens and for signed requests, and
 // must be told to come back instead of waiting until the connection is cut.
 func TestStuckReadsAreRefusedAndLeaveRoomForTheRest(t *testing.T) {

@@ -95,18 +95,18 @@ func TestEveryAnonymousReadHasARoomOrAReason(t *testing.T) {
 }
 
 func TestStationScreensAndSignedRequestsKeepTheirConnections(t *testing.T) {
-	for _, path := range []string{"/v1/stations", "/v1/stations/nearby", "/v1/stations/x", "/v1/stations/x/prices"} {
+	for _, path := range []string{"/v1/stations", "/v1/stations/x", "/v1/stations/x/prices"} {
 		if got := readRoom(httptest.NewRequest(http.MethodGet, path, nil)); got != roomStations {
 			t.Errorf("%s is in room %q", path, got)
 		}
 	}
-	for path, room := range map[string]string{"/v1/prices/ranking": roomReference, "/v1/charging/observations/history": roomReference, "/v1/road-costs/trip": roomRoutes, "/v1/road-costs/freight": roomRoutes, "/v1/community/drivers/x/photo": roomPhotos,
+	for path, room := range map[string]string{"/v1/stations/nearby": roomNearby, "/v1/prices/ranking": roomReference, "/v1/charging/observations/history": roomReference, "/v1/road-costs/trip": roomRoutes, "/v1/road-costs/freight": roomRoutes, "/v1/community/drivers/x/photo": roomPhotos,
 		"/v1/observations/x/helpfulness": roomCommunity, "/v1/observations/x": "", "/v1/revendas/proposals/x": roomReference} {
 		if got := readRoom(httptest.NewRequest(http.MethodGet, path, nil)); got != room {
 			t.Errorf("%s is in room %q, want %q", path, got, room)
 		}
 	}
-	held := readRooms[roomStations] + readRooms[roomCommunity] + readRooms[roomReference]
+	held := readRooms[roomStations] + readRooms[roomNearby] + readRooms[roomCommunity] + readRooms[roomReference]
 	if free := int(database.RequestOptions().MaxConns) - held; free < 2 {
 		t.Fatalf("anonymous reads leave %d connections for signed requests", free)
 	}

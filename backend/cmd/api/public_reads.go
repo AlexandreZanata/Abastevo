@@ -107,10 +107,11 @@ func unprovenAccountRequest(r *http.Request) bool {
 	return false
 }
 
-// Anonymous reads share the ten request connections by room, so a slow or
-// abused part of the product never takes the station screens with it.
+// Anonymous reads share the request connections by room, so a slow or abused
+// part of the product never takes the station screens with it.
 const (
 	roomStations  = "stations"
+	roomNearby    = "nearby"
 	roomCommunity = "community"
 	roomReference = "reference"
 	roomRoutes    = "routes"
@@ -118,10 +119,12 @@ const (
 )
 
 // readRooms leaves two connections that no anonymous read can hold: signed,
-// account and company requests have no room and are never refused here. Routes
+// account and company requests have no room and are never refused here. A
+// nearby search is answered from memory, but without that copy it costs the
+// database ten times a station screen, so it never shares their room. Routes
 // are calculated in memory, and a driver photo waits for the storage with no
 // connection in hand, so these two are not counted.
-var readRooms = map[string]int{roomStations: 4, roomCommunity: 2, roomReference: 2, roomRoutes: 2, roomPhotos: 16}
+var readRooms = map[string]int{roomStations: 4, roomNearby: 2, roomCommunity: 2, roomReference: 2, roomRoutes: 2, roomPhotos: 16}
 
 // readRoomWait is how long a read queues before it is refused: longer than an
 // ordinary burst, shorter than a person or an installed app waits.
@@ -138,6 +141,8 @@ func readRoom(r *http.Request) string {
 	switch path {
 	case "/v1/stations":
 		return roomStations
+	case "/v1/stations/nearby":
+		return roomNearby
 	case "/v1/contributors", "/v1/contributors/stats":
 		return roomCommunity
 	case "/v1/prices/ranking", "/v1/map/assertions", "/v1/pauta/catalog", "/v1/revendas/catalog":

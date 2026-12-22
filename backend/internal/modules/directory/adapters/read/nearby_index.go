@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -26,6 +27,13 @@ const (
 	// answers again.
 	nearbyMaxAge       = 60 * time.Second
 	nearbyRefreshLimit = 20 * time.Second
+	// nearbyFirstRetry doubles after each failed check. A new pod's first
+	// connections can be refused for a moment, and without a copy every
+	// nearby search costs the database milliseconds.
+	nearbyFirstRetry = 250 * time.Millisecond
+	// nearbyFirstLoadWait is how long a new process holds readers back for its
+	// first copy. Past it they are served, by the database if need be.
+	nearbyFirstLoadWait = 20 * time.Second
 	// nearbyLoadPage is a few milliseconds of work. The API runs on one
 	// processor, and waiting requests go first between two pages.
 	nearbyLoadPage = 250
@@ -42,6 +50,7 @@ const (
 type NearbyIndex struct {
 	pool     *pgxpool.Pool
 	now      func() time.Time
+	started  time.Time
 	snapshot atomic.Pointer[nearbySnapshot]
 }
 
@@ -55,22 +64,44 @@ type nearbySnapshot struct {
 // NewNearbyIndex returns an empty index: every page comes from the database
 // until Run has loaded the stations.
 func NewNearbyIndex(pool *pgxpool.Pool) *NearbyIndex {
-	return &NearbyIndex{pool: pool, now: time.Now}
+	return &NearbyIndex{pool: pool, now: time.Now, started: time.Now()}
+}
+
+// Ready says whether this process should take readers: once the first copy is
+// loaded, or after nearbyFirstLoadWait without one. A new release then never
+// sends the nearby searches of everybody to the database. A copy that gets old
+// later does not close the process.
+func (x *NearbyIndex) Ready() error {
+	if x.snapshot.Load() != nil || x.now().Sub(x.started) >= nearbyFirstLoadWait {
+		return nil
+	}
+	return errors.New("read: the nearby index has no copy yet")
+}
+
+// nextNearbyCheck is the pause after a check, given how many failed in a row.
+func nextNearbyCheck(failures int) time.Duration {
+	if failures == 0 {
+		return nearbyCheckEvery
+	}
+	return min(nearbyFirstRetry<<min(failures-1, 10), nearbyCheckEvery)
 }
 
 // Run keeps the index fresh until ctx ends. report receives each failed check;
 // readers keep the last good copy for as long as it may be used.
 func (x *NearbyIndex) Run(ctx context.Context, report func(error)) {
-	ticker := time.NewTicker(nearbyCheckEvery)
-	defer ticker.Stop()
+	failures := 0
 	for {
-		if err := x.Refresh(ctx); err != nil && ctx.Err() == nil {
+		if err := x.Refresh(ctx); err == nil {
+			failures = 0
+		} else if failures++; ctx.Err() == nil {
 			report(err)
 		}
+		pause := time.NewTimer(nextNearbyCheck(failures))
 		select {
 		case <-ctx.Done():
+			pause.Stop()
 			return
-		case <-ticker.C:
+		case <-pause.C:
 		}
 	}
 }

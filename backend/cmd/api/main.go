@@ -300,7 +300,18 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
-	healthHandler, err := health.New(logger, 0, health.Check{Name: "db", Fn: probes.Ping}, health.Check{Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, probes.Underlying()) }})
+	checks := []health.Check{{Name: "db", Fn: probes.Ping}, {Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, probes.Underlying()) }}}
+	var nearby *directoryread.NearbyIndex
+	if cfg.NearbyIndexEnabled {
+		nearby = directoryread.NewNearbyIndex(pool.Underlying())
+		indexCtx, stopIndex := context.WithCancel(context.Background())
+		defer stopIndex()
+		go nearby.Run(indexCtx, func(err error) {
+			logger.Warn(context.Background(), "directory.nearby-index", "nearby index not refreshed", slog.String("error", err.Error()))
+		})
+		checks = append(checks, health.Check{Name: "nearby-index", Fn: func(context.Context) error { return nearby.Ready() }})
+	}
+	healthHandler, err := health.New(logger, 0, checks...)
 	if err != nil {
 		return err
 	}
@@ -395,14 +406,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	communityPrices := communityread.NewReader(pool.Underlying())
 	communityhttp.FeedHandler{Read: communityPrices.Feed, Summary: communityPrices.CitySummary, Secrets: cfg.CursorSecret}.RegisterRoutes(router)
 	directory := directoryhttp.Handler{Stations: stations, Secrets: cfg.CursorSecret}
-	if cfg.NearbyIndexEnabled {
-		index := directoryread.NewNearbyIndex(pool.Underlying())
-		indexCtx, stopIndex := context.WithCancel(context.Background())
-		defer stopIndex()
-		go index.Run(indexCtx, func(err error) {
-			logger.Warn(context.Background(), "directory.nearby-index", "nearby index not refreshed", slog.String("error", err.Error()))
-		})
-		directory.Pages = index
+	if nearby != nil {
+		directory.Pages = nearby
 	}
 	directory.RegisterRoutes(router)
 	mapdata.Handler{Store: mapdata.NewStore(rawPool), Secrets: cfg.CursorSecret}.RegisterRoutes(router)
