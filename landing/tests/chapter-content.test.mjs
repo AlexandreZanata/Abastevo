@@ -6,10 +6,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from '../scripts/build.mjs';
 
+// What a reader sees: tags and typographic quotes aside, text must match the source.
+const visible = (html) => html.replace(/<\/(p|h2|h3|summary|li)>/g, ' ').replace(/<[^>]+>/g, '')
+  .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/[“”]/g, '"').replace(/\s+/g, ' ');
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const root = path.resolve(__dirname, '..');
-const CHAPTERS = ['escolher-cidade', 'precos-do-posto', 'comunidade', 'conta-e-privacidade', 'fotografar-preco', 'denunciar-abuso', 'veiculos', 'precos-anp', 'semanas-anp', 'historico', 'postos', 'minhas-contribuicoes', 'perfil-do-posto', 'configuracoes', 'offline-e-recuperacao', 'ajuda-e-regras'];
+// Every authored chapter: a folder under static/como-usar with its lesson data.
+const CHAPTERS = fs.readdirSync(path.join(root, 'static', 'como-usar'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(root, 'static', 'como-usar', entry.name, 'lesson.json')))
+  .map((entry) => entry.name)
+  .sort();
 
 test('driver chapters render full text, true overlays and working prev/next', () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-chapters-'));
@@ -22,10 +29,12 @@ test('driver chapters render full text, true overlays and working prev/next', ()
       const page = fs.readFileSync(path.join(outDir, 'como-usar', slug, 'index.html'), 'utf8');
 
       // 1. Full text searchable without JS: every instruction/expected/recovery present.
+      const text = visible(page);
       for (const step of lesson.steps) {
-        assert.ok(page.includes(step.instructionPtBr), `${slug}/${step.stepId} instruction missing`);
-        assert.ok(page.includes(step.expectedPtBr), `${slug}/${step.stepId} expected missing`);
-        assert.ok(page.includes(step.recoveryPtBr), `${slug}/${step.stepId} recovery missing`);
+        const quoted = (value) => value.replace(/[“”]/g, '"');
+        assert.ok(text.includes(quoted(step.instructionPtBr)), `${slug}/${step.stepId} instruction missing`);
+        assert.ok(text.includes(quoted(step.expectedPtBr)), `${slug}/${step.stepId} expected missing`);
+        assert.ok(text.includes(quoted(step.recoveryPtBr)), `${slug}/${step.stepId} recovery missing`);
         if (step.textOnly) {
           assert.ok(page.includes(step.textOnlyReasonPtBr), `${slug}/${step.stepId} text-only reason missing`);
         } else {
@@ -79,8 +88,9 @@ test('chapters carry honest recovery paths and no success promises', () => {
       const items = [...page.matchAll(/<li class="lesson-step" id="([^"]+)"[\s\S]*?<\/li>/g)];
       assert.equal(items.length, lesson.steps.length, `${slug} step count`);
       for (const [item, step] of items.map((m, i) => [m[0], lesson.steps[i]])) {
-        assert.ok(item.includes('Se não funcionar:'), `${slug}/${step.stepId} recovery label`);
-        assert.ok(item.includes(step.recoveryPtBr), `${slug}/${step.stepId} recovery text`);
+        assert.ok(item.includes('<span>Se não funcionar</span>'), `${slug}/${step.stepId} recovery label`);
+        const recovery = item.match(/<details class="lesson-recovery">[\s\S]*?<\/details>/)?.[0] ?? '';
+        assert.ok(visible(recovery).includes(step.recoveryPtBr.replace(/[“”]/g, '"')), `${slug}/${step.stepId} recovery text`);
       }
 
       // 2. Result steps (no target) render no overlay rectangle; text-only
@@ -90,10 +100,10 @@ test('chapters carry honest recovery paths and no success promises', () => {
           assert.doesNotMatch(item, /<rect/, `${slug}/${step.stepId} result must omit target`);
         }
         if (step.textOnly) {
-          assert.doesNotMatch(item, /<img|<svg/, `${slug}/${step.stepId} text-only step must not show pixels`);
+          assert.doesNotMatch(item, /<img|tutorial-frame|tutorial-overlay/, `${slug}/${step.stepId} text-only step must not show pixels`);
           assert.match(item, /Passo sem captura:/, `${slug}/${step.stepId} text-only label`);
         } else {
-          assert.ok(item.includes(`src="${step.image}"`), `${slug}/${step.stepId} image`);
+          assert.ok(item.includes(`src="${step.image}?v=`), `${slug}/${step.stepId} image`);
           assert.match(item, /width="360" height="640"/, `${slug}/${step.stepId} 9:16 dimensions`);
         }
       }
@@ -105,8 +115,8 @@ test('chapters carry honest recovery paths and no success promises', () => {
     // 4. Deletion stays explicit: intent, confirmation and network requirement.
     const tu13 = fs.readFileSync(path.join(outDir, 'como-usar', 'conta-e-privacidade', 'index.html'), 'utf8');
     assert.match(tu13, /confirmação/i);
-    assert.match(tu13, /"Excluir minha conta"/);
-    assert.match(tu13, /Sem conexão a exclusão não é concluída/);
+    assert.match(visible(tu13), /"Excluir minha conta"/);
+    assert.match(visible(tu13), /Sem conexão a exclusão não é concluída/);
 
     // 5. Captures with a known app defect or the emulator camera scene never ship.
     for (const slug of CHAPTERS) {
@@ -117,4 +127,44 @@ test('chapters carry honest recovery paths and no success promises', () => {
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });
   }
+});
+
+test('every chapter is the same reader: all steps listed, linked and readable without JavaScript', () => {
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'abastevo-reader-'));
+  try {
+    build({ projectRoot: root, outDir });
+    for (const slug of CHAPTERS) {
+      const lesson = JSON.parse(fs.readFileSync(path.join(root, 'static', 'como-usar', slug, 'lesson.json'), 'utf8'));
+      const page = fs.readFileSync(path.join(outDir, 'como-usar', slug, 'index.html'), 'utf8');
+      const total = lesson.steps.length;
+      const toc = page.match(/<ol id="lesson-toc-list">([\s\S]*?)<\/ol>/)[1];
+      assert.deepEqual([...toc.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]), lesson.steps.map((step) => step.stepId), slug);
+      assert.ok(lesson.steps.every((step) => toc.includes(`<span>${step.navTitlePtBr}</span>`)), `${slug} short titles`);
+      assert.ok(page.includes(`Passo 1 de ${total}`) && page.includes(`Passo ${total} de ${total}`), `${slug} progress`);
+      assert.match(page, /<a class="lesson-back" href="\/como-usar\/">/);
+      // Script-only controls stay hidden until the script runs; no step does.
+      assert.match(page, /<button type="button" class="lesson-toc-toggle"[^>]* hidden>/);
+      assert.doesNotMatch(page, /<li class="lesson-step"[^>]* hidden/);
+      // Capture dates and data source are kept at the end; lesson codes are not shown.
+      const about = page.match(/<section class="lesson-about">[\s\S]*?<\/section>/)[0];
+      // Real captures cite the public data; rendered examples say they are fictitious.
+      const images = lesson.steps.filter((step) => !step.textOnly);
+      assert.equal(/dados públicos da ANP/.test(about), images.some((step) => !step.demoOnly), `${slug} data source`);
+      if (images.some((step) => step.demoOnly)) assert.match(about, /fictício/, `${slug} labels examples`);
+      assert.equal(/Captura de /.test(about), lesson.steps.some((step) => !step.textOnly), `${slug} capture dates`);
+      assert.doesNotMatch(page.match(/<article[\s\S]*<\/article>/)[0], /\bTU\d\d\b|lesson-availability/, slug);
+      // Only actions carry bold names; screen titles stay regular.
+      assert.doesNotMatch(page, /[Tt]ela <strong>/, slug);
+    }
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test('a chapter that drifts from its lesson.json stops the build', async () => {
+  const { renderPortugueseLesson } = await import('../scripts/content/reader.mjs');
+  const html = fs.readFileSync(path.join(root, 'static', 'como-usar', 'escolher-cidade', 'index.html'), 'utf8');
+  assert.match(renderPortugueseLesson(root, 'escolher-cidade', html), /data-lesson/);
+  const drifted = html.replace('toque em "Escolher minha cidade"', 'toque em "Outro botão"');
+  assert.throws(() => renderPortugueseLesson(root, 'escolher-cidade', drifted), /differs from lesson\.json/);
 });

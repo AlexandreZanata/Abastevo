@@ -261,7 +261,7 @@ func TestGenerateFixturePages(t *testing.T) {
 	}
 	curiosidades := readPortal(t, out, "curiosidades/index.html")
 	for _, want := range []string{
-		"Perguntas aprovadas sobre os dados", "Quantos postos tinham preço",
+		"Curiosidades da pesquisa", "Quantos postos tinham preço",
 		"A pesquisa de 11/10/2026 a 17/10/2026 tem 7 postos",
 		"aumentou R$ 0,300", "ficou igual", "1 de 2 municípios",
 		"Nenhuma observação da revisão foi descartada",
@@ -760,7 +760,7 @@ func TestOfficialRecordsPages(t *testing.T) {
 	index := readPortal(t, out, "fiscalizacao/index.html")
 	indexLower := strings.ToLower(index)
 	for _, want := range []string{
-		"Fiscalização — multas aplicadas", "Edição 2025", "1",
+		"Fiscalização da ANP", "Edição 2025", "1",
 		"não prova adulteração",
 		"não é certidão negativa", "48000.1/2025-11", "48000.2/2025-12",
 		"48000.3/2025-13", "R$ 1.500,00",
@@ -914,7 +914,7 @@ func TestRealOfficialSnapshotPages(t *testing.T) {
 		verified.Pages, verified.Files, verified.Bytes, verified.LargestHTMLGzipBytes,
 		verified.LargestShardGzipBytes, verified.InitialViewGzipBytes, out)
 	index := readPortal(t, out, "fiscalizacao/index.html")
-	if !strings.Contains(index, "Fiscalização — multas aplicadas") || !strings.Contains(index, "Edição 2025") {
+	if !strings.Contains(index, "Fiscalização da ANP") || !strings.Contains(index, "Edição 2025") {
 		t.Errorf("real official index missing identity")
 	}
 	firstLine := strings.SplitN(string(payload), "\n", 2)[0]
@@ -971,7 +971,7 @@ func TestGenerateOfficialOnly(t *testing.T) {
 		t.Fatalf("manifest = %+v, want official-only with official pin", manifest)
 	}
 	index := readPortal(t, out, "fiscalizacao/index.html")
-	for _, want := range []string{"Fiscalização — multas aplicadas", "Edição 2025", `href="/fiscalizacao/"`, `href="/metodologia/"`} {
+	for _, want := range []string{"Fiscalização da ANP", "Edição 2025", `href="/fiscalizacao/"`, `href="/metodologia/"`} {
 		if !strings.Contains(index, want) {
 			t.Errorf("official-only index missing %q", want)
 		}

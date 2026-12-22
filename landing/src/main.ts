@@ -3,6 +3,9 @@
  * Essential content and navigation work completely without JavaScript.
  */
 
+// Search text without case or accents.
+const plain = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
 function setupNavigationHighlight(): void {
   if (typeof window === 'undefined' || !('IntersectionObserver' in window)) {
     return;
@@ -180,6 +183,7 @@ function setupCaptureZoom(): void {
     '.app-gallery img, .tutorial-frame img, .app-capture img',
   );
   if (captures.length === 0 || typeof HTMLDialogElement === 'undefined') return;
+  document.querySelector?.('dialog.capture-zoom')?.remove();
 
   const dialog = document.createElement('dialog');
   dialog.className = 'capture-zoom';
@@ -193,8 +197,11 @@ function setupCaptureZoom(): void {
   const large = document.createElement('img');
   large.width = 360;
   large.height = 640;
+  const frame = document.createElement('div');
+  frame.className = 'capture-zoom-frame';
+  frame.append(large);
   const caption = document.createElement('figcaption');
-  figure.append(large, caption);
+  figure.append(frame, caption);
   dialog.append(close, figure);
   document.body.append(dialog);
 
@@ -210,8 +217,11 @@ function setupCaptureZoom(): void {
     opener = null;
   });
 
-  const open = (img: HTMLImageElement): void => {
-    opener = img;
+  const open = (img: HTMLImageElement, from: HTMLElement = img): void => {
+    opener = from;
+    frame.querySelector('svg')?.remove();
+    const overlay = img.parentElement?.querySelector('svg.tutorial-overlay');
+    if (overlay) frame.append(overlay.cloneNode(true));
     large.srcset = img.srcset;
     large.sizes = '(min-width: 40rem) 420px, 86vw';
     large.src = img.currentSrc || img.src;
@@ -232,6 +242,14 @@ function setupCaptureZoom(): void {
         event.preventDefault();
         open(img);
       }
+    });
+  }
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.lesson-zoom')) {
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      const img = button.parentElement?.querySelector('img');
+      if (img) open(img, button);
     });
   }
 }
@@ -376,6 +394,426 @@ function setupStatePicker(): void {
   sync();
 }
 
+/**
+ * Home shortcut for the 70% rule. It mirrors compareEthanolGasoline in tools.ts
+ * (a test keeps both equal); the full calculator adds the car's own economy.
+ */
+function quickCompare(ethanol: string, gasoline: string): { choice: 'ethanol' | 'gasoline' | 'tie'; percent: number } | null {
+  const price = (raw: string): number => {
+    const text = raw.replace(/R\$|\s/g, '');
+    return /^\d{1,2}([.,]\d{0,3})?$/.test(text) ? Number(text.replace(',', '.')) : 0;
+  };
+  const e = price(ethanol);
+  const g = price(gasoline);
+  if (e <= 0 || g <= 0) return null;
+  const ratio = e / g;
+  const choice = Math.abs(ratio - 0.7) < 0.005 ? 'tie' : ratio < 0.7 ? 'ethanol' : 'gasoline';
+  return { choice, percent: ratio * 100 };
+}
+
+function setupQuickCompare(): void {
+  const box = document.querySelector<HTMLElement>('[data-quick-compare]');
+  const ethanol = box?.querySelector<HTMLInputElement>('input[name="etanol"]');
+  const gasoline = box?.querySelector<HTMLInputElement>('input[name="gasolina"]');
+  const verdict = box?.querySelector<HTMLElement>('[data-quick-verdict]');
+  const ratio = box?.querySelector<HTMLElement>('[data-quick-ratio]');
+  if (!box || !ethanol || !gasoline || !verdict || !ratio) return;
+  const update = (): void => {
+    const result = quickCompare(ethanol.value, gasoline.value);
+    verdict.textContent = (result ? box.dataset[result.choice] : box.dataset['invalid']) ?? '';
+    const percent = result?.percent.toFixed(1).replace('.', box.dataset['decimal'] ?? ',');
+    ratio.textContent = percent ? (box.dataset['ratio'] ?? '').replace('{percent}', `${percent}%`) : '';
+  };
+  for (const input of [ethanol, gasoline]) {
+    input.readOnly = false;
+    input.addEventListener('input', update);
+    input.addEventListener('focus', () => input.select());
+  }
+}
+
+/**
+ * Home state list: search by name or code, region filter on wide screens and
+ * one collapsible group per region on phones. Without JavaScript the plain
+ * list stays.
+ */
+function setupStateBrowser(): void {
+  const box = document.querySelector<HTMLElement>('[data-state-browser]');
+  const list = box?.querySelector<HTMLUListElement>('.state-list');
+  const search = box?.querySelector<HTMLInputElement>('.state-search input');
+  const filters = box?.querySelector<HTMLElement>('.state-filters');
+  const empty = box?.querySelector<HTMLElement>('.state-empty');
+  if (!box || !list || !search || !filters || !empty) return;
+
+  const items = Array.from(list.querySelectorAll<HTMLLIElement>('li'));
+  const buttons = Array.from(filters.querySelectorAll<HTMLButtonElement>('button'));
+  const groups = buttons.filter((button) => button.dataset['region']).map((button) => {
+    const group = document.createElement('details');
+    group.className = 'state-group';
+    const summary = document.createElement('summary');
+    const count = document.createElement('span');
+    const members = items.filter((item) => item.dataset['region'] === button.dataset['region']);
+    count.textContent = String(members.length);
+    summary.append(button.textContent ?? '', count);
+    const sublist = document.createElement('ul');
+    sublist.className = 'state-list';
+    group.append(summary, sublist);
+    return { group, sublist, members };
+  });
+  const accordion = document.createElement('div');
+  accordion.className = 'state-groups';
+  accordion.append(...groups.map(({ group }) => group));
+  list.after(accordion);
+
+  const narrow = window.matchMedia('(max-width: 47.999rem)');
+  let region = '';
+  const update = (): void => {
+    const query = plain(search.value);
+    // A search always answers with a flat list, on every screen.
+    const grouped = narrow.matches && query === '';
+    for (const { sublist, members } of groups) if (grouped) sublist.append(...members);
+    if (!grouped) list.append(...items);
+    accordion.hidden = !grouped;
+    list.hidden = grouped;
+    let visible = 0;
+    for (const item of items) {
+      const name = plain(item.querySelector('.state-name')?.textContent ?? '');
+      const uf = plain(item.querySelector('.state-uf')?.textContent ?? '');
+      const inRegion = narrow.matches || region === '' || item.dataset['region'] === region;
+      item.hidden = !inRegion || (query !== '' && !name.includes(query) && uf !== query);
+      if (!item.hidden) visible += 1;
+    }
+    empty.hidden = visible > 0;
+  };
+
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      region = button.dataset['region'] ?? '';
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+      update();
+    });
+  }
+  search.addEventListener('input', update);
+  narrow.addEventListener('change', update);
+  search.closest<HTMLElement>('.state-search')?.removeAttribute('hidden');
+  filters.hidden = false;
+  update();
+}
+
+/**
+ * Bottom sheets that replace the side lists on phones. The native dialog
+ * brings the focus trap and Escape; this adds the rest.
+ */
+function setupSheets(): void {
+  if (typeof HTMLDialogElement === 'undefined') return;
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const opener = target.closest<HTMLElement>('[data-sheet-open]');
+    if (opener) {
+      const sheet = document.getElementById(opener.dataset['sheetOpen'] ?? '');
+      if (sheet instanceof HTMLDialogElement) sheet.showModal();
+      return;
+    }
+    // The backdrop is the dialog itself; choosing an entry also closes it.
+    const sheet = target.closest<HTMLDialogElement>('dialog.sheet');
+    if (sheet && (target === sheet || target.closest('[data-sheet-close], a'))) sheet.close();
+  });
+  let drag: { sheet: HTMLDialogElement; from: number; by: number } | null = null;
+  document.addEventListener('pointerdown', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest('button') || !target.closest('[data-sheet-drag]')) return;
+    const sheet = target.closest<HTMLDialogElement>('dialog.sheet');
+    if (sheet) drag = { sheet, from: event.clientY, by: 0 };
+  });
+  document.addEventListener('pointermove', (event) => {
+    if (!drag) return;
+    drag.by = Math.max(0, event.clientY - drag.from);
+    drag.sheet.style.transform = `translateY(${drag.by}px)`;
+  });
+  const drop = (): void => {
+    if (!drag) return;
+    drag.sheet.style.transform = '';
+    if (drag.by > 80) drag.sheet.close();
+    drag = null;
+  };
+  document.addEventListener('pointerup', drop);
+  document.addEventListener('pointercancel', drop);
+}
+
+/** Instant search in the guide lists and, on the hub, the subject filter. */
+function setupGuideBrowser(): void {
+  const root = document.querySelector<HTMLElement>('[data-guide-browser]');
+  const search = root?.querySelector<HTMLInputElement>('.browse-search input');
+  if (!root || !search) return;
+  const hub = root.dataset['guideBrowser'] === 'hub';
+  const groups = Array.from(root.querySelectorAll<HTMLElement>('[data-group]'), (group) => ({
+    group,
+    slug: group.dataset['group'] ?? '',
+    rows: Array.from(group.querySelectorAll<HTMLElement>('[data-guide]'), (row) => ({
+      row,
+      text: plain(`${row.textContent} ${row.dataset['keywords'] ?? ''} ${group.querySelector('h2')?.textContent ?? ''}`),
+    })),
+  }));
+  const links = Array.from(root.querySelectorAll<HTMLAnchorElement>('a[data-category]'));
+  const picker = root.querySelector<HTMLElement>('[data-picker-label]');
+  const empty = root.querySelector<HTMLElement>('.guide-empty');
+  const status = root.querySelector<HTMLElement>('[data-guide-count]');
+  const clear = root.querySelector<HTMLElement>('.search-clear');
+  const everywhere = root.querySelector<HTMLAnchorElement>('[data-search-all]');
+  const all = everywhere?.getAttribute('href') ?? '';
+  const known = (slug: string): string => (groups.some((entry) => entry.slug === slug) ? slug : '');
+  let category = hub ? known(location.hash.slice(1)) : '';
+
+  const update = (): void => {
+    const words = plain(search.value).split(/\s+/).filter(Boolean);
+    let found = 0;
+    for (const { group, slug, rows } of groups) {
+      // A search looks through every subject on the page.
+      const inSubject = words.length > 0 || category === '' || slug === category;
+      let shown = 0;
+      for (const { row, text } of rows) {
+        row.hidden = !words.every((word) => text.includes(word));
+        if (!row.hidden) shown += 1;
+      }
+      group.hidden = !inSubject || shown === 0;
+      if (inSubject) found += shown;
+    }
+    if (hub) {
+      const selected = words.length > 0 ? '' : category;
+      for (const link of links) {
+        if (link.dataset['category'] === selected) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      }
+      if (picker) picker.textContent = links.find((link) => link.dataset['category'] === selected)?.textContent?.trim() ?? picker.textContent;
+    }
+    if (empty) empty.hidden = found > 0;
+    if (status) status.textContent = words.length > 0 && found > 0 ? (status.dataset['guideCount'] ?? '').replace('{count}', String(found)) : '';
+    if (clear) clear.hidden = search.value === '';
+    if (everywhere) everywhere.href = `${all}?q=${encodeURIComponent(search.value.trim())}`;
+  };
+
+  const reset = (): void => {
+    search.value = '';
+    update();
+    search.focus();
+  };
+  search.addEventListener('input', update);
+  search.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || search.value === '') return;
+    event.preventDefault();
+    reset();
+  });
+  for (const button of root.querySelectorAll<HTMLElement>('button[data-search-clear]')) button.addEventListener('click', reset);
+  if (hub) {
+    root.addEventListener('click', (event) => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-category]') : null;
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      category = link.dataset['category'] ?? '';
+      search.value = '';
+      history.pushState(null, '', category ? `#${category}` : location.pathname + location.search);
+      update();
+    });
+    window.addEventListener('popstate', () => {
+      category = known(location.hash.slice(1));
+      update();
+    });
+  }
+  search.value = new URLSearchParams(location.search).get('q')?.slice(0, 80) ?? '';
+  search.closest<HTMLElement>('.browse-search')?.removeAttribute('hidden');
+  update();
+}
+
+// Page data that belongs to one calculator and travels with it.
+const PAGE_HEAD = 'meta[name="description"], meta[name="robots"], meta[name^="twitter:"], meta[property^="og:"], link[rel="canonical"], link[rel="alternate"][hreflang], script[type="application/ld+json"], #tool-i18n';
+
+/**
+ * Choosing another calculator loads its own page and puts its content here,
+ * under its own URL. Without the fetch, the link simply navigates.
+ */
+function setupCalculatorSwitch(): void {
+  if (!document.querySelector?.('[data-calc-page]') || !window.history?.pushState) return;
+  let shown = location.pathname;
+  let request = 0;
+  const show = async (url: URL, push: boolean): Promise<void> => {
+    const turn = ++request;
+    try {
+      const response = await fetch(url.pathname, { credentials: 'same-origin' });
+      if (!response.ok) throw new Error(String(response.status));
+      const next = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const main = next.querySelector('main');
+      const current = document.querySelector('main');
+      if (!current || !main?.querySelector('[data-calc-page]')) throw new Error('Not a calculator page');
+      if (turn !== request) return;
+      if (push) history.pushState(null, '', url.href);
+      shown = url.pathname;
+      current.replaceWith(document.adoptNode(main));
+      document.title = next.title;
+      for (const node of Array.from(document.head.querySelectorAll(PAGE_HEAD))) node.remove();
+      document.head.append(...Array.from(next.head.querySelectorAll(PAGE_HEAD), (node) => document.adoptNode(node)));
+      const languages = document.querySelectorAll('.language-picker a');
+      next.querySelectorAll('.language-picker a').forEach((link, index) => languages[index]?.setAttribute('href', link.getAttribute('href') ?? '/'));
+      document.dispatchEvent(new CustomEvent('abastevo:page', { detail: { search: url.search, hash: url.hash } }));
+      // Keep the keyboard where the choice was made.
+      const choosers = Array.from(document.querySelectorAll<HTMLElement>('.calc-nav a[aria-current], [data-sheet-open="sheet-calc"]'));
+      choosers.find((element) => element.offsetParent !== null)?.focus({ preventScroll: true });
+      const body = document.querySelector('.browse-body');
+      if (body && body.getBoundingClientRect().top < 0) body.scrollIntoView();
+    } catch {
+      location.assign(url.href);
+    }
+  };
+  document.addEventListener('click', (event) => {
+    const link = (event.target as Element | null)?.closest?.<HTMLAnchorElement>('a[data-calc]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (!link.hasAttribute('aria-current')) void show(new URL(link.href), true);
+  });
+  window.addEventListener('popstate', () => {
+    if (location.pathname !== shown) void show(new URL(location.href), false);
+  });
+}
+
+/** The tutorial hub: one subject at a time, or a search across all of them. */
+function setupTutorialHub(): void {
+  const root = document.querySelector<HTMLElement>('[data-tutorial-hub]');
+  const search = root?.querySelector<HTMLInputElement>('.browse-search input');
+  if (!root || !search) return;
+  const topics = Array.from(root.querySelectorAll<HTMLElement>('[data-topic-panel]'), (panel) => ({
+    panel,
+    count: panel.querySelector<HTMLElement>('[data-topic-count]'),
+    upcoming: panel.querySelector<HTMLElement>('.next-tutorials'),
+    rows: Array.from(panel.querySelectorAll<HTMLElement>('[data-tutorial]'), (row) => ({
+      row,
+      text: plain(`${row.textContent} ${row.dataset['keywords'] ?? ''}`),
+    })),
+  }));
+  const links = Array.from(root.querySelectorAll<HTMLAnchorElement>('a[data-topic]'));
+  const picker = root.querySelector<HTMLElement>('[data-picker-label]');
+  const empty = root.querySelector<HTMLElement>('.guide-empty');
+  const status = root.querySelector<HTMLElement>('[data-hub-status]');
+  const clear = root.querySelector<HTMLElement>('.search-clear');
+  const fromAddress = (): string => topics.find(({ panel }) => panel.id === location.hash.slice(1))?.panel.id ?? '';
+  const first = topics[0]?.panel.id ?? '';
+  let topic = fromAddress() || first;
+
+  const update = (): void => {
+    const words = plain(search.value).split(/\s+/).filter(Boolean);
+    const searching = words.length > 0;
+    let found = 0;
+    for (const { panel, count, upcoming, rows } of topics) {
+      let shown = 0;
+      for (const { row, text } of rows) {
+        row.hidden = !words.every((word) => text.includes(word));
+        if (!row.hidden) shown += 1;
+      }
+      // A search looks through every subject; results keep their heading.
+      panel.hidden = searching ? shown === 0 : panel.id !== topic;
+      if (upcoming) upcoming.hidden = searching;
+      if (count) count.textContent = (count.dataset[shown === 1 ? 'one' : 'many'] ?? '').replace('{total}', String(shown));
+      found += shown;
+    }
+    for (const link of links) {
+      if (link.dataset['topic'] === topic && picker) picker.textContent = link.textContent?.trim() ?? '';
+      if (link.dataset['topic'] === topic && !searching) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+    if (empty) empty.hidden = !searching || found > 0;
+    if (status) status.textContent = searching && found > 0 ? (status.dataset['hubStatus'] ?? '').replace('{count}', String(found)) : '';
+    if (clear) clear.hidden = search.value === '';
+  };
+
+  const reset = (): void => {
+    search.value = '';
+    update();
+    search.focus();
+  };
+  search.addEventListener('input', update);
+  search.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || search.value === '') return;
+    event.preventDefault();
+    reset();
+  });
+  for (const button of root.querySelectorAll<HTMLElement>('button[data-search-clear]')) button.addEventListener('click', reset);
+  root.addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-topic]') : null;
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    topic = link.dataset['topic'] ?? topic;
+    search.value = '';
+    if (location.hash !== `#${topic}`) history.pushState(null, '', `#${topic}`);
+    update();
+  });
+  window.addEventListener('popstate', () => {
+    topic = fromAddress() || first;
+    update();
+  });
+  search.closest<HTMLElement>('.browse-search')?.removeAttribute('hidden');
+  update();
+  // The browser scrolled before the other subjects were hidden.
+  if (fromAddress()) document.getElementById(topic)?.scrollIntoView();
+}
+
+/**
+ * A tutorial shows one step at a time. The step is in the address, so it can be
+ * shared and the browser's back and forward walk through the steps.
+ */
+function setupLessonReader(): void {
+  const reader = document.querySelector?.<HTMLElement>('[data-lesson]');
+  if (!reader) return;
+  const steps = [...reader.querySelectorAll<HTMLElement>('.lesson-step')];
+  const links = [...reader.querySelectorAll<HTMLAnchorElement>('.lesson-toc a[data-step]')];
+  const toc = reader.querySelector<HTMLElement>('.lesson-toc');
+  const toggle = reader.querySelector<HTMLButtonElement>('.lesson-toc-toggle');
+  const picker = (open: boolean): void => {
+    toggle?.setAttribute('aria-expanded', String(open));
+    toc?.classList.toggle('is-open', open);
+  };
+  const fromAddress = (): HTMLElement | undefined => steps.find((step) => `#${step.id}` === location.hash);
+  const show = (current: HTMLElement | undefined): void => {
+    if (!current) return;
+    for (const step of steps) step.hidden = step !== current;
+    for (const link of links) {
+      if (link.dataset['step'] === current.id) link.setAttribute('aria-current', 'step');
+      else link.removeAttribute('aria-current');
+    }
+  };
+
+  reader.addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-step]') : null;
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const step = steps.find((other) => other.id === link.dataset['step']);
+    if (!step) return;
+    event.preventDefault();
+    if (location.hash !== `#${step.id}`) history.pushState(null, '', `#${step.id}`);
+    show(step);
+    picker(false);
+    // Bring the new step into view when its start has scrolled away.
+    const { top } = step.getBoundingClientRect();
+    // At once: a smooth scroll over content that just changed reads as a jump.
+    if (top < 64 || top > window.innerHeight / 2) step.scrollIntoView({ behavior: 'instant' });
+    step.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+  });
+  const sync = (): void => show(fromAddress() ?? steps[0]);
+  window.addEventListener('popstate', sync);
+  window.addEventListener('hashchange', sync);
+  toggle?.addEventListener('click', () => picker(toggle.getAttribute('aria-expanded') !== 'true'));
+  toggle?.removeAttribute('hidden');
+  reader.setAttribute('data-enhanced', '');
+  sync();
+  // The browser scrolled before the other steps were hidden.
+  fromAddress()?.scrollIntoView({ behavior: 'instant' });
+}
+
+/** Underlines the header entry of the section being read. */
+function setupSectionMark(): void {
+  if (!document.querySelector?.('[data-guide-browser], .guide-article, [data-calc-page], [data-tutorial-hub], [data-lesson]')) return;
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('.topnav a')) {
+    const path = link.pathname;
+    if (!link.hash && path !== '/' && location.pathname.startsWith(path)) link.setAttribute('aria-current', 'page');
+  }
+}
+
 function init(): void {
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
@@ -386,6 +824,14 @@ function init(): void {
       setupBackToTop();
       setupCaptureZoom();
       setupStatePicker();
+      setupQuickCompare();
+      setupStateBrowser();
+      setupSheets();
+      setupGuideBrowser();
+      setupTutorialHub();
+      setupLessonReader();
+      setupCalculatorSwitch();
+      setupSectionMark();
     });
   } else {
     setupMobileNav();
@@ -395,7 +841,21 @@ function init(): void {
     setupBackToTop();
     setupCaptureZoom();
     setupStatePicker();
+    setupQuickCompare();
+    setupStateBrowser();
+    setupSheets();
+    setupGuideBrowser();
+    setupTutorialHub();
+    setupLessonReader();
+    setupCalculatorSwitch();
+    setupSectionMark();
   }
 }
 
 init();
+
+// The calculators swap page content in place and ask for it to be enhanced.
+document.addEventListener?.('abastevo:page', () => {
+  setupPageShare();
+  setupCaptureZoom();
+});

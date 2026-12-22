@@ -15,6 +15,7 @@
     "privacy": "The link opens the calculator without your entries."
   },
   "appInvite": {
+    "hubLink": "Get it on Google Play",
     "guide": {
       "title": "Compare prices before you fill up",
       "body": "Check the ANP weekly survey for prices at surveyed stations in your city. No account needed."
@@ -29,18 +30,34 @@
     }
   },
   "home": {
+    "states": {
+      "search": "Search state or code",
+      "regionsLabel": "Regions",
+      "all": "All regions",
+      "empty": "No state found.",
+      "regions": {
+        "north": "North",
+        "northeast": "Northeast",
+        "centralWest": "Central-West",
+        "southeast": "Southeast",
+        "south": "South"
+      }
+    },
     "api": {
       "body": "Managed REST API with normalized fuel stations, official ANP prices, organized history and regional benchmarks. Free tier with 1,000 calls/month and paid plans from BRL 99.90/month.",
       "action": "Open API portal"
     },
     "empresas": {
-      "body": "Manage vehicles, invite drivers and follow trips. The free pilot requires approval from Abastevo.",
-      "action": "Open Empresas (PT-BR)"
+      "lead": "Register vehicles, invite drivers and follow your fleet’s trips.",
+      "action": "Open dashboard",
+      "pilot": "Request the free pilot",
+      "note": "Access depends on approval by the Abastevo team."
     },
     "revendas": {
-      "title": "Which car costs less to run?",
-      "body": "Compare fuel or charging costs for two vehicles for free. For BRL 79.90 per month, dealers can create branded PDF and image proposals with a QR code.",
-      "action": "Compare cars for free"
+      "lead": "Compare the monthly and yearly cost of two cars running on fuel or charging.",
+      "action": "Compare cars for free",
+      "plan": "Plan for dealers · R$79.90/month",
+      "note": "Create proposals with your brand as PDF or image and share them by QR code."
     },
     "title": "Fuel prices in Brazil by state and city",
     "description": "Compare gasoline, ethanol and diesel prices in Brazil by city and station, in BRL per litre. Check the date of the weekly ANP survey and see driver reports.",
@@ -81,42 +98,6 @@
         "title": "Enforcement",
         "body": "Official fines published by ANP."
       }
-    },
-    "persona": {
-      "title": "For people who refuel every week",
-      "intro": "For anyone who needs clear, real-world fuel data.",
-      "driver": {
-        "title": "Everyday driver",
-        "body": "Compare fuel information with source and date when you refuel regularly."
-      },
-      "rideshare": {
-        "title": "Rideshare driver",
-        "body": "Estimate how much a fill-up costs when you drive a lot."
-      },
-      "fleet": {
-        "title": "Small fleet operator",
-        "body": "Compare prices by city to plan your fuel stops."
-      },
-      "tutorial": "See how to use the app",
-      "guides": "Read the guides"
-    },
-    "data": {
-      "title": "Open data in your browser",
-      "intro": "Find stations, prices and official ANP records on free public pages, without an account or an installation. Each figure shows its period, source and sample.",
-      "search": {
-        "title": "Find stations and prices",
-        "body": "Search by state, municipality, name or CNPJ. Results show the collection date."
-      },
-      "enforcement": {
-        "title": "Official enforcement",
-        "body": "Fines published by ANP, with the source and an explanation of the data limits."
-      },
-      "methodology": {
-        "title": "Methodology",
-        "body": "Where the data comes from, how it is updated and the limits of what it can tell you."
-      },
-      "consult": "Search data",
-      "seeMethodology": "See the methodology"
     },
     "app": {
       "title": "What you can do in the app",
@@ -189,6 +170,69 @@
         "question": "Do I need an account to check prices?",
         "answer": "You can check prices on the website and in the app without an account. Create a free account in the app to post or reply in the forum. No payment can increase confidence in a price or improve a station’s ranking."
       }
+    },
+    "guides": {
+      "read": "Read guide",
+      "cards": {
+        "etanol-ou-gasolina": {
+          "title": "Ethanol or gasoline?\nWhen to use the 70% rule",
+          "summary": "Compare the price per liter and your car’s fuel economy to decide which fuel pays off."
+        },
+        "como-e-formado-o-preco-da-gasolina": {
+          "title": "How is the gasoline price formed?",
+          "summary": "Meet the five parts that make up the price at the pump."
+        },
+        "icms-sobre-combustiveis": {
+          "title": "How does ICMS tax on fuel work?",
+          "summary": "Understand the per-liter charge and the case of hydrous ethanol."
+        },
+        "como-economizar-combustivel": {
+          "title": "How to save fuel day to day",
+          "summary": "What changes with driving, tire pressure and maintenance."
+        },
+        "combustivel-adulterado": {
+          "title": "How to spot adulterated fuel",
+          "summary": "Know which tests to ask for and where to report."
+        },
+        "direitos-do-consumidor-no-posto": {
+          "title": "Your rights at the fuel station",
+          "summary": "See what to check at the pump, at payment and on the receipt."
+        }
+      }
+    },
+    "tools": {
+      "compare": {
+        "title": "Ethanol or gasoline?",
+        "intro": "Compare prices per liter with the 70% rule.",
+        "ethanol": "Ethanol",
+        "gasoline": "Gasoline",
+        "exampleEthanol": "R$4.19",
+        "exampleGasoline": "R$6.29",
+        "ethanolWins": "Ethanol tends to pay off",
+        "gasolineWins": "Gasoline tends to pay off",
+        "tie": "The two are practically even",
+        "ratio": "It costs {percent} of the gasoline price.",
+        "invalid": "Enter both prices to compare.",
+        "more": "Use my car’s fuel economy"
+      },
+      "cards": {
+        "custo-de-viagem": {
+          "title": "Trip cost",
+          "summary": "Add fuel and tolls and split the cost per person."
+        },
+        "consumo-medio": {
+          "title": "Fuel economy",
+          "summary": "Work out km/l, liters per 100 km and cost per kilometer."
+        },
+        "custo-por-km": {
+          "title": "Cost per km",
+          "summary": "Compare a combustion car with an electric one."
+        },
+        "encher-o-tanque": {
+          "title": "How much to fill the tank?",
+          "summary": "See how many liters are missing, the price and the estimated range."
+        }
+      }
     }
   },
   "languageName": "English",
@@ -240,6 +284,32 @@
     }
   },
   "chrome": {
+    "guidesHeading": "Fuel guides",
+    "guidesLead": "Understand prices, choose your fuel and know your rights at the pump.",
+    "subjects": "Topics",
+    "allGuides": "All guides",
+    "chooseSubject": "Choose a topic",
+    "guideSearch": "Search the guides",
+    "guideSearchClear": "Clear search",
+    "guideEmpty": "No guide matches that search.",
+    "guideSearchAll": "Search all guides",
+    "guideCount": "Guides found: {count}",
+    "close": "Close",
+    "calculatorsLead": "Pick a calculator and do the math in your browser.",
+    "calculatorsNav": "Calculators",
+    "chooseOne": "Choose a calculator",
+    "clear": "Clear",
+    "decrease": "One person less",
+    "increase": "One person more",
+    "optional": "Optional",
+    "exampleShort": "E.g. {example}",
+    "calcNames": {
+      "etanol-ou-gasolina": "Ethanol or gasoline?",
+      "custo-de-viagem": "Trip cost",
+      "consumo-medio": "Average consumption",
+      "custo-por-km": "Cost per km",
+      "encher-o-tanque": "Fill the tank"
+    },
     "team": "abastevo Team",
     "skip": "Skip to content",
     "breadcrumb": "Breadcrumb",
@@ -258,8 +328,6 @@
     "languages": "Languages",
     "editorial": "Text by the {team}. This English version was translated and reviewed with AI against the Portuguese original, which prevails. See the {policy} and how to request a correction.",
     "policy": "editorial policy",
-    "guidesTitle": "abastevo guides",
-    "allGuidesOf": "All guides in {category}",
     "categoriesNav": "Guide categories",
     "calculators": "Calculators for the math",
     "guidesExplain": "The guides explain the reasoning; the {tools} do the math with your numbers, no sign-up.",
@@ -268,12 +336,9 @@
     "howGuides": "How the guides are made",
     "howGuidesBody": "The guides are written in Portuguese by the {team}, cite the official source of every fact and show the last review date. The English versions are translated and reviewed with AI. Quoted prices are always examples; for real values, check the {prices} with their collection date. Full rules in the {policy}.",
     "pricesLabel": "reference prices by state",
-    "articles": "Articles",
-    "otherCategories": "Other categories",
     "categoryFooter": "See all {guides}, use the {tools} or check the {prices}.",
     "guidesLabel": "fuel guides",
     "calculatorsTitle": "Fuel calculators",
-    "chooseCalculator": "Choose a calculator",
     "howCalculators": "How the calculators work",
     "howCalculatorsBody": "Every page shows the formula and a worked example step by step, so you can check the math by hand, even with JavaScript off. The interactive version calculates in your browser: the values you type are never sent, stored or linked to you.",
     "estimates": "Results are estimates. Real consumption changes with traffic, load, terrain, tire pressure and driving style, and the price changes from station to station and week to week.",
@@ -283,14 +348,12 @@
     "methodology": "methodology",
     "relatedGuides": "Related guides",
     "toolFallback": "The interactive calculator needs JavaScript. Without it, the math is still simple: follow the formula and the worked example below.",
-    "calculate": "Calculate",
     "toolPrivacy": "The math runs in your browser. Nothing you type is sent or stored.",
     "sampleDetour": "Average and lowest prices per litre from the link for the week ending",
     "samplePrices": "Average prices from the link for the week ending",
     "sampleEdit": "Check the prices at the pump and edit the values if needed.",
     "toolPrices": "Reference prices for the math",
     "toolPricesBody": "Use the price you saw at the pump or check the {prices}, with the collection date. A reference price is a sample from the surveyed week, not a guarantee of today's price at the station.",
-    "otherTools": "Other tools",
     "browserOs": "Any modern browser",
     "browserRequirements": "The interactive calculation uses JavaScript; the formula and the example work without it.",
     "pageUpdated": "Updated on {date} · {team}",
@@ -317,12 +380,14 @@
     "footerDelete": "Delete account",
     "footerTerms": "Terms",
     "homeStatesTitle": "Prices by state",
-    "homeSeePrices": "See prices by state",
+    "homeSeePrices": "See all prices",
     "homeHowCollected": "How prices are collected",
     "homeGuides": "Popular guides",
     "homeAllGuides": "See all guides",
+    "homeAllGuidesShort": "See all",
     "homeTools": "Tools",
     "homeAllTools": "See all tools",
+    "homeAllToolsShort": "See all",
     "guidesHubTitle": "abastevo guides",
     "guidesHubIntro": "Short, checkable texts on how prices are formed, how to choose fuel, how to spend less and what to do when something goes wrong at the station.",
     "toolsHubTitle": "Fuel calculators",
@@ -345,6 +410,8 @@
   },
   "tools": {
     "common": {
+      "empty": "Fill in the fields to see the result.",
+      "missing": "Still needed: {fields}.",
       "review": "Review the highlighted fields to calculate.",
       "unknown": "Unknown tool: {id}",
       "validation": {
@@ -363,31 +430,43 @@
     "etanol-ou-gasolina": {
       "fields": {
         "gasolina": {
-          "label": "Gasoline price (BRL/liter)",
+          "label": "Gasoline price",
           "hint": "In Brazilian reais per liter, with a dot, for example 6.29 or 6.299.",
           "unit": "BRL per liter",
           "example": "6.29"
         },
         "etanol": {
-          "label": "Ethanol price (BRL/liter)",
+          "label": "Ethanol price",
           "hint": "In Brazilian reais per liter, for example 4.19.",
           "unit": "BRL per liter",
           "example": "4.19"
         },
         "consumo_gasolina": {
-          "label": "Consumption on gasoline (km/l, optional)",
+          "label": "Consumption on gasoline",
           "hint": "Fill in both consumption values to use your car's ratio instead of 70%.",
           "unit": "km/l",
           "example": "12.5"
         },
         "consumo_etanol": {
-          "label": "Consumption on ethanol (km/l, optional)",
+          "label": "Consumption on ethanol",
           "hint": "Measured in your own car, tank to tank.",
           "unit": "km/l",
           "example": "8.7"
         }
       },
       "messages": {
+        "viewBest": "Better deal",
+        "viewEthanol": "Ethanol",
+        "viewGasoline": "Gasoline",
+        "viewTie": "Tie",
+        "viewRatio": "Ethanol costs",
+        "viewRatioValue": "{percent} of gasoline",
+        "viewThreshold": "Reference",
+        "viewThresholdOwn": "{percent} (your car)",
+        "viewThresholdRule": "{percent} (rule of thumb)",
+        "viewMaxPrice": "Ethanol pays off up to",
+        "viewKmEthanol": "Per km on ethanol",
+        "viewKmGasoline": "Per km on gasoline",
         "missingConsumption": "To use your car's consumption, fill in both values (gasoline and ethanol) or leave both blank.",
         "ethanolCheaper": "Result: ethanol tends to cost less per kilometer driven.",
         "gasolineCheaper": "Result: gasoline tends to cost less per kilometer driven.",
@@ -402,19 +481,19 @@
     "custo-de-viagem": {
       "fields": {
         "distancia": {
-          "label": "Trip distance (km)",
+          "label": "Distance",
           "hint": "One way. Check \"round trip\" to double it.",
           "unit": "km",
           "example": "430"
         },
         "consumo": {
-          "label": "Vehicle consumption (km/l)",
+          "label": "Consumption",
           "hint": "Kilometers per liter, for example 12.5. See how to measure it in the average consumption guide.",
           "unit": "km/l",
           "example": "12"
         },
         "preco": {
-          "label": "Fuel price (BRL/liter)",
+          "label": "Price per liter",
           "hint": "In Brazilian reais per liter, with a dot, for example 6.29 or 6.299.",
           "unit": "BRL per liter",
           "example": "6.29"
@@ -423,19 +502,25 @@
           "label": "Round trip"
         },
         "pedagio": {
-          "label": "Total tolls (BRL, optional)",
+          "label": "Tolls",
           "hint": "Add up every toll on the route you will drive.",
           "unit": "BRL",
           "example": "45.80"
         },
         "pessoas": {
-          "label": "People to split with (optional)",
+          "label": "People",
           "hint": "Whole number, for example 2.",
           "unit": "people",
           "example": "2"
         }
       },
       "messages": {
+        "viewTotal": "Trip total",
+        "viewFuel": "Fuel ({liters} L)",
+        "viewTolls": "Tolls",
+        "viewDistance": "Distance (round trip)",
+        "viewKm": "{km} km",
+        "viewPerPerson": "Per person",
         "total": "Estimated total cost: {total}.",
         "distance": "Distance considered: {distance} km{trip}.",
         "roundTrip": " (round trip)",
@@ -447,25 +532,31 @@
     "consumo-medio": {
       "fields": {
         "distancia": {
-          "label": "Distance driven (km)",
+          "label": "Distance driven",
           "hint": "Kilometers driven since the last full tank (trip odometer).",
           "unit": "km",
           "example": "412"
         },
         "litros": {
-          "label": "Liters added to fill up (l)",
+          "label": "Liters filled",
           "hint": "Pump liters when you fill the tank again, for example 35.6.",
           "unit": "liters",
           "example": "35.6"
         },
         "preco": {
-          "label": "Price per liter (BRL, optional)",
+          "label": "Price per liter",
           "hint": "To also calculate the cost per kilometer.",
           "unit": "BRL per liter",
           "example": "6.29"
         }
       },
       "messages": {
+        "viewAverage": "Average consumption",
+        "viewKml": "{value} km/l",
+        "viewPer100": "Every 100 km",
+        "viewLiters": "{value} L",
+        "viewSpent": "Spent on this fill-up",
+        "viewPerKm": "Cost per km",
         "average": "Average consumption: {value} km/l.",
         "per100": "The same consumption in liters: {value} liters per 100 km.",
         "costPerKm": "Cost per km: {cost} (spent at the fill-up: {spent})."
@@ -474,37 +565,44 @@
     "custo-por-km": {
       "fields": {
         "preco_combustivel": {
-          "label": "Fuel price (BRL/liter)",
+          "label": "Fuel price",
           "hint": "In Brazilian reais per liter, with a dot, for example 6.29 or 6.299.",
           "unit": "BRL per liter",
           "example": "6.29"
         },
         "consumo": {
-          "label": "Combustion car consumption (km/l)",
+          "label": "Combustion car consumption",
           "hint": "Kilometers per liter, for example 12.5. See how to measure it in the average consumption guide.",
           "unit": "km/l",
           "example": "12"
         },
         "tarifa_kwh": {
-          "label": "Electricity rate (BRL/kWh)",
+          "label": "Electricity rate",
           "hint": "Price per kWh with taxes, from your electricity bill or the charging station, for example 0.95.",
           "unit": "BRL per kWh",
           "example": "0.95"
         },
         "consumo_eletrico": {
-          "label": "Electric car consumption (km/kWh)",
+          "label": "Electric car consumption",
           "hint": "Kilometers per kWh, for example 6.5. With kWh/100 km, divide 100 by that value.",
           "unit": "km/kWh",
           "example": "6.5"
         },
         "km_mes": {
-          "label": "Kilometers per month (optional)",
+          "label": "Kilometers per month",
           "hint": "To estimate each car's monthly energy cost.",
           "unit": "km",
           "example": "1,200"
         }
       },
       "messages": {
+        "viewCheaper": "Cheaper per km",
+        "viewElectric": "Electric",
+        "viewCombustion": "Combustion",
+        "viewTie": "Tie",
+        "viewMonthlyCombustion": "Combustion over {km} km",
+        "viewMonthlyElectric": "Electric over {km} km",
+        "viewDifference": "Difference per km",
         "electricCheaper": "Result: the electric car spends {difference} less per km on energy.",
         "combustionCheaper": "Result: the combustion car spends {difference} less per km on energy.",
         "tie": "Result: both spend practically the same per km on energy.",
@@ -515,16 +613,16 @@
     },
     "encher-o-tanque": {
       "fields": {
-        "alternativo": {"label": "Other station price (BRL/liter, optional)", "hint": "Compare the same fuel and payment terms."},
-        "desvio": {"label": "Total extra distance (km, optional)", "hint": "Enter fuel economy and the extra distance for the entire round trip."},
+        "alternativo": {"label": "Price at the other station", "hint": "Compare the same fuel and payment terms."},
+        "desvio": {"label": "Extra distance", "hint": "Enter fuel economy and the extra distance for the entire round trip."},
         "capacidade": {
-          "label": "Tank capacity (liters)",
+          "label": "Tank capacity",
           "hint": "In the vehicle manual, for example 50.",
           "unit": "liters",
           "example": "50"
         },
         "nivel": {
-          "label": "Current tank level",
+          "label": "Current level",
           "options": {
             "0": "Empty (on reserve)",
             "12.5": "1/8",
@@ -537,19 +635,29 @@
           }
         },
         "preco": {
-          "label": "Fuel price (BRL/liter)",
+          "label": "Price per liter",
           "hint": "In Brazilian reais per liter, with a dot, for example 6.29 or 6.299.",
           "unit": "BRL per liter",
           "example": "6.29"
         },
         "consumo": {
-          "label": "Vehicle consumption (km/l, optional)",
+          "label": "Consumption",
           "hint": "To estimate the range with a full tank.",
           "unit": "km/l",
           "example": "12"
         }
       },
       "messages": {
+        "viewFill": "To fill the tank",
+        "viewLiters": "Liters",
+        "viewLitersValue": "{value} L",
+        "viewFull": "Whole tank",
+        "viewRange": "Range on a full tank",
+        "viewKm": "{value} km",
+        "viewDetour": "Fuel for the detour",
+        "viewSaved": "Savings at the other station",
+        "viewCostlier": "The other station costs more",
+        "viewSame": "Difference between stations",
         "precision": "Use up to three decimal places.",
         "incomplete": "Enter fuel economy, the other price and the extra distance to compare.",
         "saved": "Estimated saving of {amount} at the other station.",

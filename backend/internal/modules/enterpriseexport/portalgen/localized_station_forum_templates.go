@@ -40,29 +40,16 @@ const stationForumTemplates = `
 {{end}}{{end}}
 
 {{define "localizedForum"}}{{$locale := .Locale}}{{$page := .}}{{with .Forum}}
-  {{if .Post}}{{with .Post}}
-    <article class="forum-post">
-      <p class="eyebrow"><a href="{{.CategoryHref}}">{{.Category}}</a></p>
-      <h1 lang="{{.Language}}">{{.Title}}</h1>
-      <p class="post-meta muted">{{msg $locale "forum.by"}} {{if .AboutHref}}<a href="{{.AboutHref}}">{{.Author}}</a>{{else}}{{.Author}}{{end}} · {{msg $locale "forum.published"}} <time datetime="{{.PublishedISO}}">{{.PublishedDay}}</time>{{if .UpdatedISO}} · {{msg $locale "forum.updated"}} <time datetime="{{.UpdatedISO}}">{{.UpdatedDay}}</time>{{end}}</p>
-      {{if .Related}}<ul class="chips" aria-label="{{msg $locale "section.related"}}">{{range .Related}}<li><a class="tag" href="{{.Href}}">{{.Label}}{{if .Note}} <small>({{.Note}})</small>{{end}}</a></li>{{end}}</ul>{{end}}
-      {{if eq .Language "pt-BR"}}<p class="notice">{{msg $locale "forum.original"}}</p>{{end}}
-      <div class="post-body" lang="{{.Language}}"{{if eq .Language "pt-BR"}} data-forum-original{{end}}>{{range .Blocks}}{{if eq .Kind "heading"}}
-        <h2>{{.Text}}</h2>{{else if eq .Kind "bullets"}}
-        <ul>{{range .Items}}<li>{{.}}</li>{{end}}</ul>{{else}}
-        <p>{{range $i, $line := .Lines}}{{if $i}}<br>{{end}}{{$line}}{{end}}</p>{{end}}{{end}}
-      </div>
-    </article>
-    <div class="source"><p>{{msg $locale "forum.source" "author" .Author}}</p></div>
-  {{end}}{{else}}
+  {{if .Post}}{{template "forumReading" .Post}}
+  {{else}}
     <p class="eyebrow">{{if eq .Kind "hub"}}{{.Team}}{{else}}{{.Brand}}{{end}}</p>
     <h1>{{$page.Title}}</h1>
     {{if $page.Lead}}<p class="lead">{{$page.Lead}}</p>{{end}}
     <h2>{{.ListTitle}}</h2>
-    <ul class="station-list forum-list">{{range .Posts}}<li><a href="{{.Route}}" lang="{{.Language}}">{{.Title}}</a> <span class="muted">{{.Category}} · {{.Date}}{{if eq .Language "pt-BR"}} · {{msg $locale "language.portuguese"}}{{end}}</span>{{if .Excerpt}}<br><span class="muted" lang="{{.Language}}">{{.Excerpt}}</span>{{end}}</li>{{end}}</ul>
+    <ul class="station-list forum-list">{{range .Posts}}<li data-forum-item><a href="{{.Route}}" lang="{{.Language}}">{{.Title}}</a> <span class="muted">{{.Category}} · {{.Date}}{{if eq .Language "pt-BR"}} · {{msg $locale "language.portuguese"}}{{end}}</span>{{if .Excerpt}}<br><span class="muted" lang="{{.Language}}">{{.Excerpt}}</span>{{end}}</li>{{end}}</ul>
     {{if .Limit}}<p class="muted">{{.Limit}}</p>{{end}}
     {{if .Categories}}<h2>{{msg $locale "forum.categories"}}</h2><ul class="station-list">{{range .Categories}}<li><a href="{{.Href}}">{{.Label}}</a> <span class="muted">{{.Note}}</span></li>{{end}}</ul>{{end}}
-  {{end}}
   {{if .AppHref}}<p><a href="{{.AppHref}}">{{msg $locale "forum.app"}}</a></p>{{end}}
+  {{end}}
 {{end}}{{end}}
 `

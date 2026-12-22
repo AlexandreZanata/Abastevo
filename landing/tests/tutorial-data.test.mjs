@@ -149,7 +149,7 @@ test('every shipped lesson.json validates', async () => {
       assert.deepEqual(errors, [], `${slug}/lesson.json invalid: ${errors.join('; ')}`);
       count += 1;
     }
-    assert.equal(count, 16, 'every published chapter ships a lesson.json');
+    assert.equal(count, 32, 'every published chapter ships a lesson.json');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

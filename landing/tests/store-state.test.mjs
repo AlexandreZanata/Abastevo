@@ -133,10 +133,15 @@ test('published guides, calculators and lessons link to Play once without sharin
           assert.equal(referral, 'utm_source=abastevo_site&utm_medium=web&utm_campaign=' + family);
           assert.match(links[0][2], /referrerpolicy="no-referrer"/);
           assert.match(links[0][2], /rel="noopener"/);
-          assert.ok(main.includes(dir.startsWith('en/') ? 'View on Google Play'
-            : dir.startsWith('es/') ? 'Ver en Google Play' : 'Ver na Google Play'));
-          const cta = main.indexOf('class="app-invite"');
-          assert.ok(cta > main.indexOf('</h1>'));
+          // The tutorial hub offers the app under its subject list.
+          const hub = family === 'tutorial' && file === 'index.html';
+          const labels = hub
+            ? ['Get it on Google Play', 'Descargar en Google Play', 'Baixar no Google Play']
+            : ['View on Google Play', 'Ver en Google Play', 'Ver na Google Play'];
+          assert.ok(main.includes(labels[dir.startsWith('en/') ? 0 : dir.startsWith('es/') ? 1 : 2]), dir + '/' + file);
+          if (hub) assert.doesNotMatch(main, /class="app-invite"/, 'one invitation on the hub');
+          const cta = main.indexOf(hub ? 'class="hub-play"' : 'class="app-invite"');
+          assert.ok(cta > main.indexOf('</h1>'), `${dir}/${file} invites after the title: ${cta} ${main.indexOf('</h1>')}`);
           if (main.includes('data-tool-result')) {
             assert.ok(cta > main.indexOf('data-tool-result') && cta < main.indexOf('id="precos-de-referencia"'));
           }

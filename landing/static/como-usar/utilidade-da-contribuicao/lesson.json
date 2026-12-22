@@ -1,0 +1,87 @@
+{
+  "lessonId": "TU20",
+  "slug": "utilidade-da-contribuicao",
+  "titlePtBr": "Contribuição útil ou não útil",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu20-s1",
+      "navTitlePtBr": "Vote com o polegar",
+      "image": "/assets/app/price-actions-01-actions-720w.webp",
+      "imageSha256": "6015301a339697f57cb8ff32c366d2f7d3172b282ae1e442d0f050fefe27f481",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Vote com o polegar",
+      "prerequisite": "Cidade escolhida; conta gratuita para votar.",
+      "instructionPtBr": "No cartão do preço, toque no polegar para cima (\"Útil\") ou para baixo (\"Não útil\").",
+      "controlLabelPtBr": "Útil",
+      "expectedPtBr": "O ícone fica preenchido e a contagem atualiza.",
+      "recoveryPtBr": "É preciso uma conta gratuita.",
+      "altPtBr": "Cartão de preço com os polegares de útil e não útil. Exemplo ilustrativo com posto e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 70,
+        "y": 850,
+        "width": 250,
+        "height": 105
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu20-s2",
+      "navTitlePtBr": "Mude ou retire o voto",
+      "image": "/assets/app/price-actions-04-helpful-720w.webp",
+      "imageSha256": "32ffa0cde6365831260aabc45463ae68af923e3d5c8b4f0d1ac13c38de29ca12",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Mude ou retire o voto",
+      "prerequisite": "Cidade escolhida; conta gratuita para votar.",
+      "instructionPtBr": "Toque de novo no polegar preenchido para retirar o voto, ou no outro para trocar.",
+      "controlLabelPtBr": "Útil",
+      "expectedPtBr": "A contagem acompanha; não aparece mensagem de confirmação.",
+      "recoveryPtBr": "Se aparecer \"Não registrado\", toque em \"Tentar novamente\".",
+      "altPtBr": "Cartão com o polegar para cima preenchido e a contagem atualizada. Exemplo ilustrativo com posto e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 85,
+        "y": 845,
+        "width": 130,
+        "height": 110
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu20-s3",
+      "navTitlePtBr": "Saiba o que o voto vale",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "Passo de explicação, sem tela própria no aplicativo.",
+      "state": "Saiba o que o voto vale",
+      "prerequisite": "Cidade escolhida; conta gratuita para votar.",
+      "instructionPtBr": "O voto de utilidade avalia a contribuição. Para dizer que o preço está certo ou errado, use \"Confirmar este preço\" ou \"Denunciar\".",
+      "controlLabelPtBr": "Sua contribuição",
+      "expectedPtBr": "No seu próprio envio aparece \"Sua contribuição\", só com as contagens.",
+      "recoveryPtBr": "\"Contagens em análise pela comunidade\" indica uma revisão em andamento.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

@@ -7,6 +7,7 @@
   "steps": [
     {
       "stepId": "tu26-s1",
+      "navTitlePtBr": "Adicionar veículo",
       "image": "/assets/app/vehicles-01-no-vehicles-720w.webp",
       "imageSha256": "f9f596d0381d80fed52aa5d58947aa45cdac309f2382e1bb9ae7a8ea7d9bbd7f",
       "nativeWidth": 1080,
@@ -35,6 +36,7 @@
     },
     {
       "stepId": "tu26-s2",
+      "navTitlePtBr": "Informar o tanque",
       "image": "/assets/app/vehicles-02-name-and-tank-720w.webp",
       "imageSha256": "d19f33a0c6d06969b9b4b1888c4d1faf8bcfdf2eb7ab7a999b283e35bde8f568",
       "nativeWidth": 1080,
@@ -63,6 +65,7 @@
     },
     {
       "stepId": "tu26-s3",
+      "navTitlePtBr": "Referência e alerta",
       "image": "/assets/app/vehicles-03-fuel-and-price-alert-720w.webp",
       "imageSha256": "1e1351dbe2753dce1d4dff8f6f698d9984552929cd0643e2dc67c928157f4227",
       "nativeWidth": 1080,
@@ -91,6 +94,7 @@
     },
     {
       "stepId": "tu26-s4",
+      "navTitlePtBr": "Salvar o veículo",
       "image": "/assets/app/vehicles-04-vehicle-saved-720w.webp",
       "imageSha256": "d2e0472b0f2bb0e622cae5af5cf4a1ed657eba94ac2d21b463c65e43871b66ad",
       "nativeWidth": 1080,
@@ -119,8 +123,9 @@
     },
     {
       "stepId": "tu26-s5",
+      "navTitlePtBr": "Ver o custo do tanque",
       "image": "/assets/app/vehicles-05-tank-fill-cost-720w.webp",
-      "imageSha256": "3f20f968ed170c2f61e744b98d1b00fef78dc1a6d80672f2d90504510e974471",
+      "imageSha256": "d8ba365690a6efec8bdf6c9599c29566f85af3721486a8a7821824b0ccc1c306",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Tela inicial com o custo do tanque",
@@ -141,12 +146,13 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/components/TankFillCostCard.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-21",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu26-s6",
+      "navTitlePtBr": "Abrir os registros",
       "image": "/assets/app/vehicles-06-fuel-log-720w.webp",
       "imageSha256": "af9dee7192e6f3897a06965b792a08ffa4e3eac2552f9132e9ac053978461f66",
       "nativeWidth": 1080,
@@ -176,6 +182,7 @@
     },
     {
       "stepId": "tu26-s7",
+      "navTitlePtBr": "Lançar abastecimento",
       "image": "/assets/app/vehicles-07-add-fill-up-720w.webp",
       "imageSha256": "e1a6d5a93ad6b3e4371c17bb4758c9045640df2d8e3b538d11c058850a92067c",
       "nativeWidth": 1080,
@@ -204,6 +211,7 @@
     },
     {
       "stepId": "tu26-s8",
+      "navTitlePtBr": "Conferir o lançamento",
       "image": "/assets/app/vehicles-08-fuel-log-entry-720w.webp",
       "imageSha256": "81438c9be38e5dcdf3f95f67ef08c2721cbf60c6e2b1805725fb138973bf8259",
       "nativeWidth": 1080,

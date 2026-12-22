@@ -1,0 +1,125 @@
+{
+  "lessonId": "TU35",
+  "slug": "jogos",
+  "titlePtBr": "Jogar sem internet",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu35-s1",
+      "navTitlePtBr": "Abra os jogos",
+      "image": "/assets/app/games-01-games-hub-720w.webp",
+      "imageSha256": "f17c2e7a0a5de51684afe94e7dce7e1535ee8beccfea73d09b9d3494083cf6b7",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra os jogos",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Toque em \"Perfil\" e em \"Games\".",
+      "controlLabelPtBr": "Escolher Fuel Flight",
+      "expectedPtBr": "Os jogos funcionam sem internet e sem conta; os recordes ficam neste aparelho.",
+      "recoveryPtBr": "Jogue só parado, nunca dirigindo.",
+      "altPtBr": "Tela “Games” com o jogo Fuel Flight e o recorde local.",
+      "target": {
+        "x": 90,
+        "y": 1225,
+        "width": 900,
+        "height": 130
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu35-s2",
+      "navTitlePtBr": "Escolha e ajuste",
+      "image": "/assets/app/games-02-second-game-720w.webp",
+      "imageSha256": "dcd38937df230bbb5548365a14481a10171ee68d03d96cad83e45fd01b6c3e93",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Escolha e ajuste",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Escolha \"Fuel Run\" ou \"Fuel Flight\". Em \"Do seu jeito\", ajuste o som, o movimento do cenário e a bateria.",
+      "controlLabelPtBr": "Silenciar som",
+      "expectedPtBr": "As opções valem para os jogos neste aparelho.",
+      "recoveryPtBr": "\"Economizar bateria (até 30 fps)\" reduz o consumo.",
+      "altPtBr": "Jogo Fuel Run e as opções de som, movimento e bateria.",
+      "target": {
+        "x": 54,
+        "y": 1185,
+        "width": 975,
+        "height": 125
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu35-s3",
+      "navTitlePtBr": "Leia como jogar",
+      "image": "/assets/app/games-03-how-to-play-720w.webp",
+      "imageSha256": "cb3daf3c4c15b5b895a3ca020660bf676196daefeb53fcf2b47a32716cf854dc",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Leia como jogar",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Leia a explicação e toque em \"Começar\".",
+      "controlLabelPtBr": "Começar",
+      "expectedPtBr": "No Fuel Flight, toque na pista para subir e solte para cair.",
+      "recoveryPtBr": "\"Escolher outro jogo\" volta à lista. Fechar a tela descarta a partida em andamento.",
+      "altPtBr": "Painel “Como jogar” com o botão “Começar”.",
+      "target": {
+        "x": 115,
+        "y": 1098,
+        "width": 850,
+        "height": 138
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu35-s4",
+      "navTitlePtBr": "Veja o resultado",
+      "image": "/assets/app/games-04-match-over-720w.webp",
+      "imageSha256": "92253e47bcaa85fb06b1a8a78bf0b3ac65d3fe6ed93cd3b17582d12f0f7334e1",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Veja o resultado",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "No fim aparecem a pontuação e o recorde. \"Reiniciar\" começa outra partida.",
+      "controlLabelPtBr": "Reiniciar",
+      "expectedPtBr": "O recorde pessoal fica salvo no aparelho.",
+      "recoveryPtBr": "Cada partida dura até 3 minutos.",
+      "altPtBr": "Painel “Partida encerrada” com a pontuação e o recorde local.",
+      "target": {
+        "x": 115,
+        "y": 1068,
+        "width": 850,
+        "height": 138
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/games/GamesScreen.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

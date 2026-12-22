@@ -7,13 +7,14 @@
   "steps": [
     {
       "stepId": "tu07-s1",
+      "navTitlePtBr": "Abrir o histórico",
       "image": "/assets/app/history-01-weekly-history-720w.webp",
       "imageSha256": "becefe4c7b6aef0fd97c1148892f2d4a69d708bce1117ee73227250596400021",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Gráfico e lista de semanas",
       "prerequisite": "Duas ou mais semanas baixadas.",
-      "instructionPtBr": "Abra \"Histórico\" pelo atalho no fim da tela inicial ou em \"Perfil\", na entrada \"Histórico de preços ANP\". O gráfico compara a média da cidade nas semanas baixadas.",
+      "instructionPtBr": "Toque em \"Histórico\", no atalho do fim da tela inicial. Você também chega por \"Perfil\", em \"Histórico de preços ANP\". O gráfico compara a média da cidade nas semanas baixadas.",
       "controlLabelPtBr": "Histórico",
       "expectedPtBr": "Abaixo do gráfico, a lista mostra a média de cada semana, da mais recente para a mais antiga.",
       "recoveryPtBr": "Aparece só uma semana? Baixe semanas anteriores em \"Semana de pesquisa\".",
@@ -38,6 +39,7 @@
     },
     {
       "stepId": "tu07-s2",
+      "navTitlePtBr": "Trocar o combustível",
       "image": "/assets/app/history-02-choose-fuel-720w.webp",
       "imageSha256": "cbf39a5f7f1e533846d0d55e85211eb1d284cd4aba1e640c979529879ab0deae",
       "nativeWidth": 1080,
@@ -71,6 +73,7 @@
     },
     {
       "stepId": "tu07-s3",
+      "navTitlePtBr": "Ler as médias",
       "image": "/assets/app/history-03-diesel-s10-trend-720w.webp",
       "imageSha256": "9f0e50eb6c11215e98ad108a81e6fcae3b0dc36199914f3f72343d515db4cad5",
       "nativeWidth": 1080,
@@ -100,6 +103,7 @@
     },
     {
       "stepId": "tu07-s4",
+      "navTitlePtBr": "Tocar em uma barra",
       "image": "/assets/app/history-04-tap-a-week-720w.webp",
       "imageSha256": "5d8095881e5a062968a19da8df915434424b8b37724357d9fd625bb471597d62",
       "nativeWidth": 1080,

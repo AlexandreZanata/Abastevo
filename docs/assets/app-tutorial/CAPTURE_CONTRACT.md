@@ -30,7 +30,7 @@ enforces it.
 
 | Item | Value |
 |---|---|
-| App | Debug build (`./gradlew :app:assembleDebug`), package `com.anpfuel.app.debug`, default API origin `https://abastevo.com.br` |
+| App | Debug build (`./gradlew :app:assembleDebug`), package `com.abastevo.debug`, default API origin `https://abastevo.com.br` |
 | AVD | `abastevo-tutorial-api36`: `system-images;android-36;google_apis;x86_64`, device `pixel_7`, 3072 MB RAM, `hw.keyboard=yes` |
 | Display | `wm size 1080x1920`, `wm density 420`, light theme |
 | Locale | system `pt-BR` (root `setprop persist.sys.locale`), app `pt-BR` (`cmd locale set-app-locales`), time zone `America/Sao_Paulo` |

@@ -225,15 +225,32 @@ as follows; tests in `portalgen` prove each rule on fixtures.
     single-line block of at most 80 UTF-16 units not ending in `.:;,!?…` is a
     subheading; anything else is a paragraph keeping its line breaks. Text is
     always escaped: no HTML, Markdown or clickable links from the body.
-  - *Post page.* H1 title, first publication and update dates (day in
-    America/Sao_Paulo), “Equipe abastevo” attribution linking `/sobre/` when
-    the landing shares the build, optional “Guia completo” link chip from
-    `landing_route` when allowlisted in `LandingRoutes` and the build shares
-    the landing origin, links to the state and city price pages,
-    the fuel hub and the station page only when those pages exist in the same
-    build, “Outras publicações” (same-category ring, same region, then a ring
-    over all posts, so every post receives links from other posts) and the
-    category list. Head: `og:type` `article` with published/modified times;
+  - *Post page.* One reading layout for every portal language: back link and
+    share button, category, H1, the editorial introduction when the post has
+    one, author (“Equipe abastevo” with the mark, linking `/sobre/` when the
+    landing shares the build; any other source by its own name), written
+    publication date and, when the day differs, update date (America/Sao_Paulo);
+    then the body beside “Outras publicações”. The breadcrumb stays for
+    assistive technology and shows on keyboard focus.
+    - *Call to action and related links.* The post's `landing_route` tool or
+      guide (when allowlisted in `LandingRoutes` and the build shares the
+      landing origin), else its city prices, else its state prices, is the one
+      call to action after the body. The state, city, fuel hub and station
+      pages that exist in the same build are listed as related links. No link
+      appears twice.
+    - *Other posts.* Same-category ring, same region, then a ring over all
+      posts, so every post receives links from other posts. Four sit beside the
+      body and the rest follow it, with the category list after them.
+    - *Cover photo.* Optional, landing shared with the build. Registered in
+      `portalgen/forum_covers.go` by the post's 8-character id: files under
+      `landing/static/assets/art/` named with their content hash, listed
+      narrowest first, the widest one's size (close to 2:1) and alt text in
+      pt-BR, en and es. Record the artwork in `provenance.json`. A post without
+      an entry has no photo column and no placeholder.
+    - *Share.* Hidden without JavaScript. Uses the Web Share API with title,
+      introduction and canonical URL, else copies the URL and confirms only
+      after the clipboard accepts it.
+    Head: `og:type` `article` with published/modified times;
     JSON-LD `DiscussionForumPosting` (headline, an excerpt of the visible body
     as text, datePublished, dateModified, author Organization “Equipe
     abastevo” with `{site}/sobre/`, url, isPartOf the `/forum/` hub) plus the
@@ -408,9 +425,10 @@ as follows; tests in `portalgen` prove each rule on fixtures.
 
 ## Navigation and accessibility
 
-- Portal header: `Consultar`, `Preços`, `Metodologia`, `Fiscalização` (gated),
-  `Fórum` (only when the build has editorial posts), plus a link back to the
-  Abastevo app/landing.
+- Portal header: `Consultar`, `Preços`, `Fiscalização` (gated),
+  `Curiosidades`, `Fórum` (only when the build has editorial posts),
+  `Metodologia`, plus a link back to the Abastevo app/landing. Translated
+  pages list the same sections and the data download page.
 - Semantic landmarks, one `<h1>`, skip link, table captions/headers, visible
   focus, keyboard operation, 200% zoom/large font, AA contrast, print styles.
 - Mobile-first responsive layout at the existing 48rem/64rem breakpoints.

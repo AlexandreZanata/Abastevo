@@ -7,6 +7,7 @@
   "steps": [
     {
       "stepId": "tu06-s1",
+      "navTitlePtBr": "Escolher a semana",
       "image": "/assets/app/first-open-06-choose-survey-week-720w.webp",
       "imageSha256": "667883c95563c86f2db28e5c6973c978874c253dc553f75430d7f53c35ca7a6e",
       "nativeWidth": 1080,
@@ -37,6 +38,7 @@
     },
     {
       "stepId": "tu06-s2",
+      "navTitlePtBr": "Abrir o painel",
       "image": "/assets/app/survey-weeks-01-open-week-picker-720w.webp",
       "imageSha256": "4a67f420f9f1b7ee7acaf18f8bc065573f60eb0af0ff4e62b1e53e34e5fd98ea",
       "nativeWidth": 1080,
@@ -69,17 +71,18 @@
     },
     {
       "stepId": "tu06-s3",
+      "navTitlePtBr": "Baixar uma semana",
       "image": "/assets/app/survey-weeks-02-week-list-720w.webp",
-      "imageSha256": "423ef15e106b7e807fc35370ad3b9756ba9d55d2d9cfaf673f894dc1bb641457",
+      "imageSha256": "453630c97ba43bf41788256bf1b494b16d8e6336a9f2920cb140f2b791d93f9c",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de semanas com uma baixada",
       "prerequisite": "Painel \"Semana de pesquisa\" aberto.",
       "instructionPtBr": "Cada semana mostra quando foi atualizada. Toque em \"Baixar\" para guardar uma semana anterior no aparelho.",
       "controlLabelPtBr": "Baixar",
-      "expectedPtBr": "A semana em uso aparece com as marcas \"Atual\" e \"Baixada\"; as demais mostram o botão \"Baixar\".",
+      "expectedPtBr": "A semana mais recente aparece com a marca \"Atual\" e, quando já está no aparelho, \"Baixada\"; as demais mostram o botão \"Baixar\".",
       "recoveryPtBr": "Para baixar uma semana é preciso estar conectado.",
-      "altPtBr": "Painel “Semana de pesquisa” com a semana 8–14 nov. 2026 marcada como “Atual” e “Baixada” e o botão “Baixar” nas semanas 1–7 nov. 2026 e 18–24 out. 2026.",
+      "altPtBr": "Painel “Semana de pesquisa” com a semana 13–19 dez. 2026 marcada como “Atual” e “Baixada” e o botão “Baixar” nas semanas 6–12 dez. 2026 e 29 nov. – 5 dez. 2026.",
       "target": {
         "x": 752,
         "y": 1340,
@@ -92,12 +95,13 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-21",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu06-s4",
+      "navTitlePtBr": "Aguardar o download",
       "image": "/assets/app/survey-weeks-03-downloading-week-720w.webp",
       "imageSha256": "6f4f97da26013145b58871ec5b0f2223b2c243557b56f53386fb2320be8153de",
       "nativeWidth": 1080,
@@ -127,6 +131,7 @@
     },
     {
       "stepId": "tu06-s5",
+      "navTitlePtBr": "Conferir as baixadas",
       "image": "/assets/app/survey-weeks-04-week-downloaded-720w.webp",
       "imageSha256": "1ca549a0c1d2546c4b645b0eb5418365d9ff3a3448f88fcf1719c3cad6c21ad0",
       "nativeWidth": 1080,
@@ -156,6 +161,7 @@
     },
     {
       "stepId": "tu06-s6",
+      "navTitlePtBr": "Ativar a semana",
       "image": "/assets/app/survey-weeks-05-older-week-active-720w.webp",
       "imageSha256": "fe40033b2554fd0c3b3a8b79787a003bf26db231ea8bf0745a299e9c385eabfc",
       "nativeWidth": 1080,

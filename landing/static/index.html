@@ -113,7 +113,6 @@
           <summary class="nav-button" aria-label="Abrir menu de navegação"><span aria-hidden="true"></span></summary>
           <nav class="site-nav" aria-label="Navegação principal">
             <a href="#explorar">Explorar</a>
-            <a href="#dados-abertos">Dados abertos</a>
             <a href="#aplicativo">Aplicativo</a>
             <a href="#perguntas">Perguntas</a>
             <a href="/consultar/">Consultar dados</a>
@@ -230,102 +229,42 @@
       </div>
     </section>
 
-    <section id="revendas" class="home-revendas">
+    <div class="home-products">
       <div class="shell">
-        <div>
-          <p>Abastevo Revendas</p>
-          <h2>{{HOME_TEXT:revendas.title}}</h2>
-          <p>{{HOME_TEXT:revendas.body}}</p>
+        <div class="products">
+          <section id="revendas" class="product">
+            <h2>Abastevo Revendas</h2>
+            <p class="product-lead">{{HOME_TEXT:revendas.lead}}</p>
+            <a class="product-cta" {{HOME_LINK:/revendas/}}>{{HOME_TEXT:revendas.action}} <svg class="home-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+            <a class="product-link" {{HOME_LINK:/revendas/#lojas}}>{{HOME_TEXT:revendas.plan}}</a>
+            <p class="product-note">{{HOME_TEXT:revendas.note}}</p>
+          </section>
+          <section id="empresas" class="product">
+            <h2>Abastevo Empresas</h2>
+            <p class="product-lead">{{HOME_TEXT:empresas.lead}}</p>
+            <a class="product-cta" href="/empresas/">{{HOME_TEXT:empresas.action}} <svg class="home-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+            <a class="product-link" href="/empresas/criar/">{{HOME_TEXT:empresas.pilot}}</a>
+            <p class="product-note">{{HOME_TEXT:empresas.note}}</p>
+          </section>
         </div>
-        <a {{HOME_LINK:/revendas/}}>{{HOME_TEXT:revendas.action}} <span aria-hidden="true">→</span></a>
       </div>
-    </section>
+    </div>
 
-    <section id="empresas" class="home-empresas">
-      <div class="shell">
-        <div>
-          <h2>Abastevo Empresas</h2>
-          <p>{{HOME_TEXT:empresas.body}}</p>
-        </div>
-        <a href="/empresas/">{{HOME_TEXT:empresas.action}} <span aria-hidden="true">→</span></a>
-      </div>
-    </section>
-
-    <section id="api" class="home-empresas home-api">
+    <section id="api" class="home-api">
       <div class="shell">
         <div>
           <h2>Abastevo API</h2>
-          <p>{{HOME_TEXT:api.body}}</p>
+          <p class="product-lead">{{HOME_TEXT:api.body}}</p>
         </div>
-        <a href="https://developers.abastevo.com.br/developers/">{{HOME_TEXT:api.action}} <span aria-hidden="true">→</span></a>
+        <a class="product-link" href="https://developers.abastevo.com.br/developers/">{{HOME_TEXT:api.action}} <svg class="home-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
       </div>
     </section>
 
 <!-- HOME_STATES -->
 
-    <section class="block">
-      <div class="shell feature">
-        <div class="feature-media">
-          <img src="/assets/art/ride-driver-scene-640w.08091f7f.webp" srcset="/assets/art/ride-driver-scene-320w.bc8d7dd5.webp 320w, /assets/art/ride-driver-scene-640w.08091f7f.webp 640w" sizes="(min-width: 64rem) 560px, 92vw" width="1456" height="1092" alt="" loading="lazy" decoding="async">
-        </div>
-        <div class="feature-copy">
-          <h2 class="h2">{{HOME_TEXT:persona.title}}</h2>
-          <p>{{HOME_TEXT:persona.intro}}</p>
-          <ul class="persona-list">
-            <li class="persona">
-              <span class="card-art card-art-driver" aria-hidden="true"><img src="/assets/art/driver-scene-640w.f2c0ed08.webp" srcset="/assets/art/driver-scene-320w.4e37f3bb.webp 320w, /assets/art/driver-scene-640w.f2c0ed08.webp 640w" sizes="72px" width="1456" height="1092" alt="" loading="lazy" decoding="async"></span>
-              <span><strong>{{HOME_TEXT:persona.driver.title}}</strong><span>{{HOME_TEXT:persona.driver.body}}</span></span>
-            </li>
-            <li class="persona">
-              <span class="card-art card-art-ride-driver" aria-hidden="true"><img src="/assets/art/ride-driver-scene-640w.08091f7f.webp" srcset="/assets/art/ride-driver-scene-320w.bc8d7dd5.webp 320w, /assets/art/ride-driver-scene-640w.08091f7f.webp 640w" sizes="72px" width="1456" height="1092" alt="" loading="lazy" decoding="async"></span>
-              <span><strong>{{HOME_TEXT:persona.rideshare.title}}</strong><span>{{HOME_TEXT:persona.rideshare.body}}</span></span>
-            </li>
-            <li class="persona">
-              <span class="card-art card-art-fleet" aria-hidden="true"><img src="/assets/art/fleet-scene-640w.2075e078.webp" srcset="/assets/art/fleet-scene-320w.9966cf64.webp 320w, /assets/art/fleet-scene-640w.2075e078.webp 640w" sizes="72px" width="1456" height="1092" alt="" loading="lazy" decoding="async"></span>
-              <span><strong>{{HOME_TEXT:persona.fleet.title}}</strong><span>{{HOME_TEXT:persona.fleet.body}}</span></span>
-            </li>
-          </ul>
-          <div class="lp-actions">
-            <a class="btn-dark" {{HOME_LINK:/como-usar/}}>{{HOME_TEXT:persona.tutorial}}</a>
-            <a class="text-link" {{HOME_LINK:/guias/}}>{{HOME_TEXT:persona.guides}}</a>
-          </div>
-        </div>
-      </div>
-    </section>
-
 <!-- HOME_GUIDES -->
 
 <!-- HOME_TOOLS -->
-
-    <section id="dados-abertos" class="block">
-      <div class="shell feature feature-reverse">
-        <div class="feature-media">
-          <img src="/assets/art/open-data-scene-640w.107a308d.webp" srcset="/assets/art/open-data-scene-320w.88ac7060.webp 320w, /assets/art/open-data-scene-640w.107a308d.webp 640w" sizes="(min-width: 64rem) 560px, 92vw" width="1448" height="1086" alt="" loading="lazy" decoding="async">
-        </div>
-        <div class="feature-copy">
-          <h2 class="h2">{{HOME_TEXT:data.title}}</h2>
-          <p>{{HOME_TEXT:data.intro}}</p>
-          <ul class="persona-list">
-            <li class="persona">
-              <span class="card-art" aria-hidden="true"><img src="/assets/art/station-search-thumbnail.8868c3d5.webp" width="320" height="240" alt="" loading="lazy" decoding="async"></span>
-              <span><a {{HOME_LINK:/consultar/}}><strong>{{HOME_TEXT:data.search.title}}</strong></a><span>{{HOME_TEXT:data.search.body}}</span></span>
-            </li>
-            <li class="persona">
-              <span class="card-art" aria-hidden="true"><img src="/assets/art/official-inspection-thumbnail.b80e5323.webp" width="320" height="240" alt="" loading="lazy" decoding="async"></span>
-              <span><a {{HOME_LINK:/fiscalizacao/}}><strong>{{HOME_TEXT:data.enforcement.title}}</strong></a><span>{{HOME_TEXT:data.enforcement.body}}</span></span>
-            </li>
-            <li class="persona">
-              <span class="card-art" aria-hidden="true"><img src="/assets/art/methodology-thumbnail.9441c6a9.webp" width="320" height="240" alt="" loading="lazy" decoding="async"></span>
-              <span><a {{HOME_LINK:/metodologia/}}><strong>{{HOME_TEXT:data.methodology.title}}</strong></a><span>{{HOME_TEXT:data.methodology.body}}</span></span>
-            </li>
-          </ul>
-          <div class="lp-actions">
-            <a class="btn-dark" {{HOME_LINK:/consultar/}}>{{HOME_TEXT:data.consult}}</a>
-            <a class="text-link" {{HOME_LINK:/metodologia/}}>{{HOME_TEXT:data.seeMethodology}}</a>
-          </div>
-        </div>
-      </div>
-    </section>
 
     <section id="aplicativo" class="block">
       <div class="shell">
@@ -348,25 +287,25 @@
           </figure>
           <figure class="app-shot" role="listitem">
             <div class="phone-frame">
-              <img src="/assets/app/map-05-route-preview-720w.webp" srcset="/assets/app/map-05-route-preview-360w.webp 360w, /assets/app/map-05-route-preview-720w.webp 720w" sizes="(min-width: 48rem) 240px, 54vw" width="360" height="640" loading="lazy" decoding="async" alt="Mapa de Sorriso, MT, com a rota em azul da posição atual até um posto, o resumo 8 min · 5,1 km e os botões “Iniciar navegação”, “Editar rota” e “Manobras”.">
+              <img src="/assets/app/map-05-route-preview-720w.webp" srcset="/assets/app/map-05-route-preview-360w.webp 360w, /assets/app/map-05-route-preview-720w.webp 720w" sizes="(min-width: 48rem) 240px, 54vw" width="360" height="640" loading="lazy" decoding="async" alt="Mapa de Sorriso, MT, com a rota em azul da posição atual até um posto, o resumo 8 min · 5,1 km e os botões “Iniciar navegação”, “Abrir em outro app de mapas”, “Editar rota” e “Manobras”.">
             </div>
             <figcaption><strong>{{HOME_TEXT:app.features.navigation.title}}</strong> {{HOME_TEXT:app.features.navigation.body}}</figcaption>
           </figure>
           <figure class="app-shot" role="listitem">
             <div class="phone-frame">
-              <img src="/assets/app/vehicles-05-tank-fill-cost-720w.webp" srcset="/assets/app/vehicles-05-tank-fill-cost-360w.webp 360w, /assets/app/vehicles-05-tank-fill-cost-720w.webp 720w, /assets/app/vehicles-05-tank-fill-cost-1080w.webp 1080w" sizes="(min-width: 48rem) 240px, 54vw" width="360" height="640" loading="lazy" decoding="async" alt="Tela inicial em Sorriso, MT, com o cartão “Custo para encher o tanque”: R$ 312,50 para um veículo com tanque de 50 L, o posto de referência e o botão “Ir até o posto”.">
+              <img src="/assets/app/vehicles-05-tank-fill-cost-720w.webp" srcset="/assets/app/vehicles-05-tank-fill-cost-360w.webp 360w, /assets/app/vehicles-05-tank-fill-cost-720w.webp 720w, /assets/app/vehicles-05-tank-fill-cost-1080w.webp 1080w" sizes="(min-width: 48rem) 240px, 54vw" width="360" height="640" loading="lazy" decoding="async" alt="Tela inicial em Sorriso, MT, com o cartão “Custo para encher o tanque”: R$ 312,50 para um veículo com tanque de 50 L, o posto de referência e o botão “Ir até o posto”; abaixo, o cartão de economia da gasolina comum.">
             </div>
             <figcaption><strong>{{HOME_TEXT:app.features.fill.title}}</strong> {{HOME_TEXT:app.features.fill.body}}</figcaption>
           </figure>
           <figure class="app-shot" role="listitem">
             <div class="phone-frame">
-              <img src="/assets/app/survey-weeks-02-week-list-720w.webp" srcset="/assets/app/survey-weeks-02-week-list-360w.webp 360w, /assets/app/survey-weeks-02-week-list-720w.webp 720w, /assets/app/survey-weeks-02-week-list-1080w.webp 1080w" sizes="(min-width: 48rem) 240px, 54vw" width="360" height="640" loading="lazy" decoding="async" alt="Painel “Semana de pesquisa” com a semana 8–14 nov. 2026 marcada como atual e baixada e o botão “Baixar” nas semanas 1–7 nov. 2026 e 18–24 out. 2026.">
+              <img src="/assets/app/survey-weeks-02-week-list-720w.webp" srcset="/assets/app/survey-weeks-02-week-list-360w.webp 360w, /assets/app/survey-weeks-02-week-list-720w.webp 720w, /assets/app/survey-weeks-02-week-list-1080w.webp 1080w" sizes="(min-width: 48rem) 240px, 54vw" width="360" height="640" loading="lazy" decoding="async" alt="Painel “Semana de pesquisa” com a semana 13–19 dez. 2026 marcada como atual e baixada e o botão “Baixar” nas semanas anteriores.">
             </div>
             <figcaption><strong>{{HOME_TEXT:app.features.offline.title}}</strong> {{HOME_TEXT:app.features.offline.body}}</figcaption>
           </figure>
           <figure class="app-shot" role="listitem">
             <div class="phone-frame">
-              <img src="/assets/app/forum-01-forum-feed-720w.webp" srcset="/assets/app/forum-01-forum-feed-360w.webp 360w, /assets/app/forum-01-forum-feed-720w.webp 720w, /assets/app/forum-01-forum-feed-1080w.webp 1080w" sizes="(min-width: 48rem) 240px, 54vw" width="360" height="640" loading="lazy" decoding="async" alt="Tela “Fórum Abastevo” com abas de categoria e duas publicações editoriais: como funciona a pesquisa semanal da ANP e como fazer a conta entre etanol e gasolina.">
+              <img src="/assets/app/forum-01-forum-feed-720w.webp" srcset="/assets/app/forum-01-forum-feed-360w.webp 360w, /assets/app/forum-01-forum-feed-720w.webp 720w, /assets/app/forum-01-forum-feed-1080w.webp 1080w" sizes="(min-width: 48rem) 240px, 54vw" width="360" height="640" loading="lazy" decoding="async" alt="Tela “Fórum Abastevo” com abas de categoria e duas publicações editoriais: como calcular o lucro real por corrida e como planejar as paradas para abastecer em uma viagem longa.">
             </div>
             <figcaption><strong>{{HOME_TEXT:app.features.forum.title}}</strong> {{HOME_TEXT:app.features.forum.body}}</figcaption>
           </figure>

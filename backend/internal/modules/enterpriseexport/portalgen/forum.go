@@ -458,6 +458,8 @@ func (g *generator) forumRelated(post *forumPost) []moduleLink {
 
 type forumListItem struct {
 	Title, Route, Day, Excerpt, CategoryName, CategoryRoute string
+	DayShort                                                string
+	Image                                                   *forumImage
 }
 
 func forumListItems(posts []*forumPost) []forumListItem {
@@ -465,7 +467,8 @@ func forumListItems(posts []*forumPost) []forumListItem {
 	for _, post := range posts {
 		items = append(items, forumListItem{
 			Title: post.Row.Title, Route: post.Route, Day: post.PublishedDay,
-			Excerpt: strings.TrimSpace(post.Row.Excerpt), CategoryName: post.Category.Name, CategoryRoute: post.Category.Route,
+			DayShort: compactDay(post.Published.In(forumZone())),
+			Excerpt:  strings.TrimSpace(post.Row.Excerpt), CategoryName: post.Category.Name, CategoryRoute: post.Category.Route,
 		})
 	}
 	return items
@@ -490,6 +493,21 @@ type forumHubPage struct {
 	Categories []forumCategoryLink
 	Total      int
 	AppHref    string
+	// Posts is split for the hub: one featured, a short list beside it and
+	// the earlier ones below.
+	Featured   *forumListItem
+	More, Rest []forumListItem
+}
+
+const forumBeside = 4
+
+// splitHub lays the posts out without repeating any of them.
+func splitHub[T any](items []T) (featured *T, more, rest []T) {
+	if len(items) == 0 {
+		return nil, nil, nil
+	}
+	cut := min(1+forumBeside, len(items))
+	return &items[0], items[1:cut], items[cut:]
 }
 
 type forumCategoryPage struct {
@@ -503,16 +521,8 @@ type forumCategoryPage struct {
 
 type forumPostPage struct {
 	pageBase
-	Post                       *forumPost
-	PostTitle                  string
-	CategoryName, CategoryHref string
-	Author, AboutHref          string
-	PublishedISO, PublishedDay string
-	UpdatedISO, UpdatedDay     string
-	ShowUpdated                bool
-	Related                    []moduleLink
-	Blocks                     []forumBlock
-	AppHref                    string
+	Post    *forumPost
+	Reading forumReading
 }
 
 func (g *generator) forumLandingHref(path string) string {
@@ -562,6 +572,10 @@ func (g *generator) generateForumHub() error {
 		Posts: forumListItems(g.forum.Posts[:min(forumHubLatest, total)]), Categories: categories, Total: total,
 		AppHref: g.forumLandingHref("/#aplicativo"),
 	}
+	data.Featured, data.More, data.Rest = splitHub(data.Posts)
+	if data.Featured != nil {
+		data.Featured.Image = g.forumImage(g.forum.Posts[0].Category.Code)
+	}
 	data.Modules = []linkModule{g.hubModule("/forum/")}
 	data.FeedHref = g.forumFeedHref()
 	var err error
@@ -608,21 +622,9 @@ func (g *generator) generateForumPost(post *forumPost) error {
 	base.FeedHref = g.forumFeedHref()
 	base.ArticlePublished = post.Published.Format(time.RFC3339)
 	base.ArticleModified = post.Updated.Format(time.RFC3339)
-	base.Modules = []linkModule{
-		{Title: "Outras publicações", Links: g.forumSiblings(post)},
-		{Title: "Categorias do fórum", Links: g.forumCategoryLinks(nil)},
-	}
-	data := forumPostPage{
-		pageBase: base, Post: post, PostTitle: post.Row.Title, CategoryName: post.Category.Name, CategoryHref: post.Category.Route,
-		Author: post.Author, PublishedISO: base.ArticlePublished, PublishedDay: post.PublishedDay,
-		UpdatedISO: base.ArticleModified, UpdatedDay: post.UpdatedDay, ShowUpdated: post.UpdatedDay != post.PublishedDay,
-		Related: g.forumRelated(post), Blocks: post.Blocks, AppHref: g.forumLandingHref("/#aplicativo"),
-	}
-	if post.Author == forumEditorialLabel {
-		data.AboutHref = g.forumLandingHref("/sobre/")
-	}
+	data := forumPostPage{pageBase: base, Post: post, Reading: g.forumReading(post, base)}
 	var err error
-	if data.pageBase, err = g.withStructuredData(data.pageBase, g.discussionNode(data.pageBase, post, data.AboutHref)); err != nil {
+	if data.pageBase, err = g.withStructuredData(data.pageBase, g.discussionNode(data.pageBase, post, data.Reading.AboutHref)); err != nil {
 		return err
 	}
 	return g.writeRoute("forumPost", data)

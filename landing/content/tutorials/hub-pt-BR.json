@@ -1,0 +1,199 @@
+{
+  "reader": {
+    "steps": "Passos",
+    "seeAll": "Ver todos os passos",
+    "progress": "Passo {n} de {total}",
+    "expected": "Resultado esperado",
+    "recovery": "Se não funcionar",
+    "previous": "Anterior",
+    "next": "Próximo passo",
+    "nextTutorial": "Próximo tutorial",
+    "finish": "Concluir leitura",
+    "back": "Todos os tutoriais",
+    "zoom": "Ampliar imagem",
+    "about": "Sobre este tutorial",
+    "capturedStep": "Passo {n}",
+    "capturedSteps": "Passos {first} a {last}"
+  },
+  "hub": {
+    "heading": "Como usar o Abastevo",
+    "lead": "Aprenda a usar o app com tutoriais passo a passo.",
+    "intro": "Os tutoriais usam capturas reais do aplicativo Android em desenvolvimento, feitas em novembro e dezembro de 2026. Cada um mostra o controle exato, o resultado esperado e o que fazer se algo não funcionar.",
+    "sourcesTitle": "Fontes e honestidade",
+    "sources": "Valores nas capturas são referência ANP datada (semana de 8 a 14 de nov. de 2026, salvo indicação no passo) ou estados vazios declarados, nunca preço vivo na bomba. As capturas vêm de um emulador, com localização sintética e dados públicos da ANP. Telas protegidas contra captura e telas com defeito conhecido são descritas em texto, sem imagens inventadas.",
+    "subjects": "Assuntos",
+    "close": "Fechar",
+    "search": "Buscar tutorial",
+    "searchClear": "Limpar busca",
+    "upcoming": "Próximos tutoriais",
+    "empty": "Nenhum tutorial encontrado para essa busca.",
+    "results": "Tutoriais encontrados: {count}",
+    "tutorialCount": "{total} tutoriais",
+    "tutorialCountOne": "{total} tutorial",
+    "stepCount": "{total} passos",
+    "stepCountOne": "{total} passo",
+    "journeys": [
+      {
+        "title": "Cidade e preços"
+      },
+      {
+        "title": "Conta e comunidade"
+      },
+      {
+        "title": "Postos e ajustes"
+      },
+      {
+        "title": "Ajuda e uso offline"
+      }
+    ]
+  },
+  "common": {
+    "planned": "Planejado",
+    "soon": "Em breve",
+    "guides": "Guias educativos",
+    "tools": "Calculadoras",
+    "home": "Voltar ao início",
+    "github": "Ver código no GitHub"
+  },
+  "pending": {
+    "TU18": {
+      "title": "Avaliar, comentar e responder"
+    },
+    "TU24": {
+      "title": "Solicitar representação"
+    },
+    "TU25": {
+      "title": "Gerenciar informações autorizadas"
+    }
+  },
+  "chapters": {
+    "TU01": {
+      "title": "Primeiros passos",
+      "summary": "Termos, apresentação, cidade e primeira pesquisa."
+    },
+    "TU02": {
+      "title": "Escolher sua cidade",
+      "summary": "Localização do aparelho ou escolha manual de estado e município."
+    },
+    "TU03": {
+      "title": "Entender Explorar",
+      "summary": "Cidade, semana, fontes de preço e atalhos."
+    },
+    "TU04": {
+      "title": "Buscar cidades e postos",
+      "summary": "Busca por nome, estado, lista de postos e mapa."
+    },
+    "TU05": {
+      "title": "Consultar os preços da ANP",
+      "summary": "Média semanal por combustível, ordenação e menor preço pesquisado."
+    },
+    "TU06": {
+      "title": "Trocar ou baixar uma semana",
+      "summary": "Abrir o painel de semanas, baixar e ativar uma semana anterior."
+    },
+    "TU07": {
+      "title": "Ver o histórico de preços",
+      "summary": "Gráfico das semanas baixadas, troca de combustível e valor por semana."
+    },
+    "TU08": {
+      "title": "Encontrar um posto no mapa",
+      "summary": "Lista por combustível, busca por nome, mapa, filtros, ficha do posto e navegação."
+    },
+    "TU09": {
+      "title": "Entender os preços de um posto",
+      "summary": "Preços da comunidade e referência ANP em cartões separados."
+    },
+    "TU10": {
+      "title": "Usar a Comunidade",
+      "summary": "Preços da comunidade, fórum e comentários."
+    },
+    "TU11": {
+      "title": "Criar uma conta gratuita",
+      "summary": "Cadastro por e-mail ou Google, com nome público."
+    },
+    "TU12": {
+      "title": "Entrar com chave e guardar backup",
+      "summary": "Entrada com a chave, backup, recuperação e Google."
+    },
+    "TU13": {
+      "title": "Sessão, privacidade e exclusão",
+      "summary": "Termos, conta gratuita, privacidade e exclusão."
+    },
+    "TU14": {
+      "title": "Fotografar um preço",
+      "summary": "Escolher o posto, fotografar e enviar."
+    },
+    "TU15": {
+      "title": "Recortar e revisar valores",
+      "summary": "Recorte da foto e conferência de cada combustível."
+    },
+    "TU16": {
+      "title": "Entender envio e fila",
+      "summary": "Fila, recebimento, recusa e cancelamento."
+    },
+    "TU17": {
+      "title": "Minhas contribuições",
+      "summary": "Envios, fila e cancelamentos guardados só no aparelho."
+    },
+    "TU19": {
+      "title": "Confirmar ou contestar um preço",
+      "summary": "Selo para confirmar e bandeira para denunciar."
+    },
+    "TU20": {
+      "title": "Contribuição útil ou não útil",
+      "summary": "Polegares de útil e não útil."
+    },
+    "TU21": {
+      "title": "Denunciar abuso",
+      "summary": "Denunciar, bloquear e rever bloqueios."
+    },
+    "TU22": {
+      "title": "Sugerir um posto ausente",
+      "summary": "Formulário de sugestão e acompanhamento."
+    },
+    "TU23": {
+      "title": "Consultar perfil do posto",
+      "summary": "Ações do perfil, qualidade, correção e representação do posto."
+    },
+    "TU26": {
+      "title": "Veículos e estimativa do tanque",
+      "summary": "Cadastro do veículo, custo do tanque, alerta de queda e lançamentos."
+    },
+    "TU27": {
+      "title": "Alertas locais",
+      "summary": "Permissão, alerta do veículo e lembretes."
+    },
+    "TU28": {
+      "title": "Configurações",
+      "summary": "Sincronização, idioma, retenção de dados e armazenamento."
+    },
+    "TU29": {
+      "title": "Offline e recuperação",
+      "summary": "Mapa offline, semanas baixadas, rota e navegação."
+    },
+    "TU30": {
+      "title": "Ajuda e regras",
+      "summary": "Regras de contribuição, regras da comunidade e denúncia."
+    },
+    "TU31": {
+      "title": "Baixar o mapa e navegar sem internet",
+      "summary": "Pacote offline, rota, manobras e navegação."
+    },
+    "TU32": {
+      "title": "Central do motorista",
+      "summary": "Turno, ganhos, abastecimentos e despesas."
+    },
+    "TU33": {
+      "title": "Recarregar um carro elétrico",
+      "summary": "Eletropostos no mapa, ficha e colaboração."
+    },
+    "TU34": {
+      "title": "Entender o Premium",
+      "summary": "Plano, assinatura, gestão e restauração."
+    },
+    "TU35": {
+      "title": "Jogar sem internet",
+      "summary": "Fuel Flight e Fuel Run sem conta nem internet."
+    }
+  }
+}
