@@ -77,7 +77,9 @@ recomputes each signature with the configured key and refuses (403) every
 request that is not a valid, unexpired query-signed PUT, GET, HEAD or DELETE of
 one object: header signatures, `X-Amz-*` headers and extra query parameters
 never reach storage, and only the content type, length, `If-None-Match` and
-`Range` are passed on. API and worker must hold the same storage key. The one-day
+`Range` are passed on. API and worker must hold the same storage key. With
+`ANPFUEL_R2_INTERNAL_ENDPOINT` set, API and worker connect to the storage
+Service directly and leave the public path to operator tools. The one-day
 expiry of that bucket applies only to the evidence (`q/`, `f/`), organization
 (`org/`) and training (`training/`) namespaces.
 
