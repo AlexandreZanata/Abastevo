@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from '../scripts/build.mjs';
 import { checkDist } from '../scripts/check.mjs';
-import { ethanolParity, loadRoadData, RoadDataError, searchIndexes, tollsCsv } from '../scripts/content/road-data.mjs';
+import { brandName, ethanolParity, loadRoadData, RoadDataError, searchIndexes, tollsCsv } from '../scripts/content/road-data.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const roadsDir = path.join(root, 'tests', 'fixtures', 'roads');
@@ -66,6 +66,11 @@ test('a toll without an identified state stays in the search and in the open dat
   assert.equal(data.states.flatMap(({ tolls }) => tolls).length, data.tolls.tolls.length - 1);
   assert.equal(searchIndexes(data)['road-tolls.json'].length, data.tolls.tolls.length);
   assert.equal(tollsCsv(data).trim().split('\n').length, data.tolls.tolls.length + 1);
+});
+
+test('brands in capitals are shown with the name the brand uses', () => {
+  const shown = { FIAT: 'Fiat', VW: 'Volkswagen', 'MERCEDES-BENZ': 'Mercedes-Benz', 'LAND ROVER': 'Land Rover', 'CAOA CHERY': 'CAOA Chery', BYD: 'BYD', CITROEN: 'Citroën', Aurora: 'Aurora' };
+  for (const [printed, name] of Object.entries(shown)) assert.equal(brandName(printed), name);
 });
 
 test('a broken snapshot stops the build and names the problem', (t) => {

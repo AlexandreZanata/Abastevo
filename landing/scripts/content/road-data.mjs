@@ -197,7 +197,7 @@ export function loadRoadData(dir) {
   const roads = [...groupBy(placed.filter((toll) => toll.road !== null), (toll) => toll.road)]
     .map(([road, items]) => ({ road, slug: roadSlug(road), count: items.length, ufs: [...new Set(items.map((toll) => toll.uf))].sort() }))
     .sort((a, b) => naturally(a.road, b.road));
-  const brands = [...groupBy(data.vehicles.vehicles, (vehicle) => vehicle.brand)]
+  const brands = [...groupBy(data.vehicles.vehicles, (vehicle) => brandName(vehicle.brand))]
     .map(([name, vehicles]) => ({
       name,
       slug: roadSlug(name),
@@ -218,6 +218,18 @@ export function loadRoadData(dir) {
     roads,
     brands,
   };
+}
+
+// Inmetro prints every brand in capitals, and Volkswagen as "VW". The pages show
+// the name each brand uses; one that is not listed is only recased.
+const BRAND_NAMES = new Map([
+  ['VW', 'Volkswagen'], ['CITROEN', 'Citroën'], ['MCLAREN', 'McLaren'], ['CAOA CHERY', 'CAOA Chery'],
+  ...['BMW', 'BYD', 'GAC', 'GWM', 'JAC', 'MG', 'MINI', 'RAM'].map((name) => [name, name]),
+]);
+
+export function brandName(name) {
+  if (BRAND_NAMES.has(name)) return BRAND_NAMES.get(name);
+  return name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (start) => start.toUpperCase()) : name;
 }
 
 /** km/l ratio of ethanol to gasoline (B-BR-ROAD-07), or null without both. */
@@ -254,7 +266,7 @@ export function searchIndexes(data) {
       toll.car ?? null, toll.moto ?? null, toll.axle ?? null, PRICE_STATUSES.indexOf(toll.price_status), toll.by_distance ? 1 : 0,
     ]),
     'road-vehicles.json': data.brands.flatMap((brand) => brand.vehicles.map((vehicle) => [
-      vehicle.brand, vehicle.model, vehicle.version || '', [vehicle.engine, vehicle.transmission].filter(Boolean).join(' '),
+      brand.name, vehicle.model, vehicle.version || '', [vehicle.engine, vehicle.transmission].filter(Boolean).join(' '),
       vehicle.fuel, ...CONSUMPTION_FIELDS.map((field) => vehicle[field] ?? null), brand.slug,
     ])),
     'road-oils.json': data.motorOils.brands.map((item) => [item.brand, item.holder || '', item.samples, item.nonconforming, item.last_year]),
