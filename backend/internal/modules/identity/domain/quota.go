@@ -60,7 +60,41 @@ var (
 	ErrBadIP         = errors.New("identity: malformed IP")
 )
 
-// HashIPSubject digests an IP under a rotating operator key. Only the
+// Networks that stand for one client. An IPv4 address is one client. An IPv6
+// line owns its whole /64, so the /64 is the client, and many lines and free
+// tunnels own a /48, that is 65,536 of them. A budget that protects something
+// shared by everybody is therefore also spent per /48, WideClientFactor times
+// larger, because a carrier can serve many people from one /48.
+const (
+	ClientIPv6Bits     = 64
+	WideClientIPv6Bits = 48
+	WideClientFactor   = 4
+)
+
+// ClientNetwork groups addr the way per-client limits do: IPv4 (also in its
+// IPv6-mapped form) by address, IPv6 by its first ipv6Bits bits.
+func ClientNetwork(addr netip.Addr, ipv6Bits int) netip.Prefix {
+	addr = addr.Unmap().WithZone("")
+	bits := ipv6Bits
+	if addr.Is4() {
+		bits = addr.BitLen()
+	}
+	prefix, _ := addr.Prefix(bits) // the zero Prefix for an invalid address
+	return prefix
+}
+
+// Widened returns the policy of one IPv6 /48.
+func (p QuotaPolicy) Widened() QuotaPolicy {
+	wide := QuotaPolicy{Version: p.Version, Ops: make(map[string]OperationQuota, len(p.Ops))}
+	for operation, q := range p.Ops {
+		q.Limit *= WideClientFactor
+		wide.Ops[operation] = q
+	}
+	return wide
+}
+
+// HashIPSubject digests the client of an IP under a rotating operator key: the
+// address for IPv4 and the /64 network for IPv6 (ClientNetwork). Only the
 // "ip:<keyid>:<hex>" digest ever reaches storage; raw IPs stay out of the
 // database entirely, and rotation retires old digests with their windows
 // (short retention by construction). Forms normalize before hashing so
@@ -68,18 +102,40 @@ var (
 // forking key-farm identities; scoped zone identifiers refuse because
 // they smuggle interface identity into the subject.
 func HashIPSubject(keyID string, key []byte, ip string) (string, error) {
+	addr, err := parseClientIP(ip)
+	if err != nil {
+		return "", err
+	}
+	if addr.Is4() {
+		return hashSubject(keyID, key, addr.String())
+	}
+	return hashSubject(keyID, key, ClientNetwork(addr, ClientIPv6Bits).String())
+}
+
+// HashWideIPSubject digests the /48 network of an IPv6 address. It returns an
+// empty subject for IPv4, which has no wider budget.
+func HashWideIPSubject(keyID string, key []byte, ip string) (string, error) {
+	addr, err := parseClientIP(ip)
+	if err != nil || addr.Is4() {
+		return "", err
+	}
+	return hashSubject(keyID, key, ClientNetwork(addr, WideClientIPv6Bits).String())
+}
+
+func parseClientIP(ip string) (netip.Addr, error) {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || addr.Zone() != "" {
+		return netip.Addr{}, ErrBadIP
+	}
+	return addr.Unmap(), nil
+}
+
+func hashSubject(keyID string, key []byte, client string) (string, error) {
 	if keyID == "" || len(key) == 0 {
 		return "", ErrBadIP
 	}
-	addr, err := netip.ParseAddr(ip)
-	if err != nil {
-		return "", ErrBadIP
-	}
-	if addr.Zone() != "" {
-		return "", ErrBadIP
-	}
 	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(addr.Unmap().String()))
+	mac.Write([]byte(client))
 	return "ip:" + keyID + ":" + hex.EncodeToString(mac.Sum(nil)), nil
 }
 

@@ -80,7 +80,9 @@ func TestClientAllowancesStayFarBelowGlobalBudgets(t *testing.T) {
 	if MaxCodesPerClientPerHour != 10 {
 		t.Errorf("MaxCodesPerClientPerHour = %d, want 10", MaxCodesPerClientPerHour)
 	}
-	// At least 20 distinct clients are needed to drain either default budget.
+	// Inside one clock hour at least 20 clients are needed to drain either
+	// default budget. Around a full hour ten are enough, because a client
+	// window is a clock hour and the shared budgets roll.
 	if MaxKeyAccountsPerHour/MaxKeyAccountsPerClientPerHour < 20 {
 		t.Error("one client can take more than 5% of the creation budget")
 	}

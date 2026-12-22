@@ -24,6 +24,7 @@ import (
 	accounthttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
+	identitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -171,6 +172,47 @@ func TestCreationClientCapLeavesOtherClientsAndGlobalBudgetOnSQL(t *testing.T) {
 	// Only keyed digests reach storage, never the client address.
 	if got := rig.count(t, "SELECT count(*) FROM identity_rate_windows WHERE subject_digest LIKE '%198.51.100%' OR subject_digest LIKE '%203.0.113%'"); got != 0 {
 		t.Fatalf("%d rate windows store a raw client address", got)
+	}
+}
+
+// An IPv6 line has 2^64 addresses in its /64 and often a whole /48. Neither
+// buys more account creations; another customer's network is not affected.
+func TestIPv6NetworkSharesOneCreationAllowanceOnSQL(t *testing.T) {
+	rig := newAccountRig(t, nil)
+	n := 0
+	create := func(address string) *httptest.ResponseRecorder {
+		n++
+		return rig.create(t, "["+address+"]:40000", "", fmt.Sprintf("line%d", n))
+	}
+	for i := range domain.MaxKeyAccountsPerClientPerHour {
+		if rec := create(fmt.Sprintf("2001:db8:1:1::%x", i+1)); rec.Code != http.StatusCreated {
+			t.Fatalf("creation %d = %d %s", i, rec.Code, rec.Body.String())
+		}
+	}
+	requireRefusal(t, create("2001:db8:1:1:ffff::1"))
+	// Other /64 networks of the same /48 share a second, larger allowance.
+	created := domain.MaxKeyAccountsPerClientPerHour
+	for network := 2; network < 12; network++ {
+		for i := range domain.MaxKeyAccountsPerClientPerHour {
+			if rec := create(fmt.Sprintf("2001:db8:1:%x::%x", network, i+1)); rec.Code == http.StatusCreated {
+				created++
+			} else {
+				requireRefusal(t, rec)
+			}
+		}
+	}
+	if want := identitydomain.WideClientFactor * domain.MaxKeyAccountsPerClientPerHour; created != want {
+		t.Fatalf("one /48 created %d accounts, want %d", created, want)
+	}
+	if rec := create("2001:db8:2:1::1"); rec.Code != http.StatusCreated {
+		t.Fatalf("another /48 was blocked: %d %s", rec.Code, rec.Body.String())
+	}
+	// The refusals reached neither the national budget nor storage.
+	if got := rig.count(t, "SELECT count(*) FROM account_key_admission_events"); got != created+1 {
+		t.Fatalf("national admissions = %d, want %d", got, created+1)
+	}
+	if got := rig.count(t, "SELECT count(*) FROM identity_rate_windows WHERE subject_digest LIKE '%2001:db8%'"); got != 0 {
+		t.Fatalf("%d rate windows store a client network", got)
 	}
 }
 

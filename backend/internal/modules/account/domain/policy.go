@@ -49,18 +49,19 @@ const (
 	// across all usernames per rolling hour.
 	MaxKeyAccountsPerHour = 100
 	// MaxKeyAccountsPerClientPerHour caps account-creating requests
-	// (legacy username and email sign-up) from one client address per
-	// clock hour. Spent before any creation work, so a refusal never
-	// touches MaxKeyAccountsPerHour: draining the national budget needs
-	// at least 20 client addresses instead of one. Five still covers a
-	// household or a carrier NAT address at launch volume, where the
-	// whole country shares 100 creations per hour.
+	// (legacy username and email sign-up) from one client per clock hour:
+	// one IPv4 address or one IPv6 /64, with four times as much for a whole
+	// IPv6 /48 (identity domain, WideClientFactor). Spent before any
+	// creation work, so a refusal never touches MaxKeyAccountsPerHour.
+	// Five covers a household or a carrier NAT address at launch volume.
+	// The client window is a clock hour and the shared budgets roll, so
+	// around a full hour one client counts twice in them.
 	MaxKeyAccountsPerClientPerHour = 5
-	// MaxCodesPerClientPerHour caps email code requests from one client
-	// address per clock hour, spent before the per-address and aggregate
-	// mail budgets. Ten covers one user's full per-address resend budget
-	// plus a recovery, while draining the default 200 codes per hour, or
-	// mailing third parties at that rate, needs at least 20 addresses.
+	// MaxCodesPerClientPerHour caps email code requests from one client in
+	// the same way, spent before the per-address and aggregate mail
+	// budgets. Ten covers one user's full per-address resend budget plus a
+	// recovery. Draining the default 200 codes takes at least ten IPv4
+	// addresses or three IPv6 /48 networks.
 	MaxCodesPerClientPerHour = 10
 	// MaxLiveSessionsPerAccount caps live (non-revoked,
 	// non-absolutely-expired) session families per account.

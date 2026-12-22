@@ -1,6 +1,9 @@
 package domain
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
@@ -92,6 +95,67 @@ func TestHashIPSubjectNormalizesForms(t *testing.T) {
 	for _, bad := range []string{"fe80::1%eth0", "192.0.2.10 ", " 192.0.2.10", "::ffff:999.0.0.1"} {
 		if _, err := HashIPSubject("k1", key, bad); err == nil {
 			t.Errorf("ambiguous input accepted: %q", bad)
+		}
+	}
+}
+
+// One IPv6 line owns a whole /64, so it has one allowance like one IPv4
+// address. The digests of IPv4 clients stay as they were.
+func TestHashIPSubjectGroupsIPv6Networks(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	subject := func(ip string) string {
+		t.Helper()
+		s, err := HashIPSubject("k1", key, ip)
+		if err != nil {
+			t.Fatalf("%s: %v", ip, err)
+		}
+		return s
+	}
+	if subject("2001:db8:1:2::1") != subject("2001:db8:1:2:ffff::2") {
+		t.Error("two addresses of one /64 get two budgets")
+	}
+	if subject("2001:db8:1:2::1") == subject("2001:db8:1:3::1") {
+		t.Error("two /64 networks share one budget")
+	}
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte("192.0.2.10"))
+	if want := "ip:k1:" + hex.EncodeToString(mac.Sum(nil)); subject("192.0.2.10") != want {
+		t.Errorf("IPv4 digest changed: %q", subject("192.0.2.10"))
+	}
+}
+
+// The wider budget is per /48 and exists only for IPv6. Its digest never
+// equals the /64 one, so both can count the same request.
+func TestHashWideIPSubject(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	first, err := HashWideIPSubject("k1", key, "2001:db8:1:2::1")
+	if err != nil || first == "" {
+		t.Fatalf("wide = %q, %v", first, err)
+	}
+	if same, _ := HashWideIPSubject("k1", key, "2001:db8:1:ffff::9"); same != first {
+		t.Error("two networks of one /48 get two wide budgets")
+	}
+	if other, _ := HashWideIPSubject("k1", key, "2001:db8:2:2::1"); other == first {
+		t.Error("two /48 networks share a wide budget")
+	}
+	if narrow, _ := HashIPSubject("k1", key, "2001:db8:1::1"); narrow == first {
+		t.Error("the /64 and /48 digests collide")
+	}
+	for _, v4 := range []string{"192.0.2.10", "::ffff:192.0.2.10"} {
+		if got, err := HashWideIPSubject("k1", key, v4); got != "" || err != nil {
+			t.Errorf("%s has a wide budget: %q %v", v4, got, err)
+		}
+	}
+	for _, bad := range []string{"", "not-an-ip", "fe80::1%eth0"} {
+		if _, err := HashWideIPSubject("k1", key, bad); err == nil {
+			t.Errorf("bad address accepted: %q", bad)
+		}
+	}
+	policy := DefaultQuotaPolicy()
+	wide := policy.Widened()
+	for operation, q := range policy.Ops {
+		if wide.Ops[operation].Limit != WideClientFactor*q.Limit || wide.Ops[operation].Window != q.Window {
+			t.Errorf("%s widened to %+v", operation, wide.Ops[operation])
 		}
 	}
 }

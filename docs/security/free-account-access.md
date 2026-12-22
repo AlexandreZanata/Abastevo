@@ -127,10 +127,15 @@ per rolling hour) are shared by everyone, and the creation routes need no
 proof. Without a per-client bound one client could exhaust sign-up or mail
 for the whole country every hour, and send that mail to third parties.
 
-- Each client address may make 5 account-creating requests per clock hour,
-  shared by `POST /v1/accounts/keys` and `/v1/accounts/keys/signup`, and 10
-  email code requests per clock hour. Every well-formed request counts,
-  whatever its outcome. Malformed bodies are refused first and cost nothing.
+- Each client may make 5 account-creating requests per clock hour, shared
+  by `POST /v1/accounts/keys` and `/v1/accounts/keys/signup`, and 10 email
+  code requests per clock hour. Every well-formed request counts, whatever
+  its outcome. Malformed bodies are refused first and cost nothing.
+- A client is one IPv4 address or one IPv6 /64, because an IPv6 line owns
+  its whole /64. Many lines and free tunnels own a /48, so all /64 networks
+  of one /48 also share a second allowance four times as large. Every other
+  limit per client address groups IPv6 by /64 with the same function
+  (`ClientNetwork` in the identity domain).
 - The allowance is spent before any account work: before key generation,
   code consumption, the per-address checks and the national budgets. A
   refused request therefore consumes nothing from the national budgets,
@@ -140,13 +145,16 @@ for the whole country every hour, and send that mail to third parties.
   only, so code requests keep the identical 202 for every address and no
   registration oracle appears. If the allowance cannot be checked the
   request fails closed with 503 `account.unavailable`.
-- Why these numbers: draining either default national budget now needs at
-  least 20 client addresses. Ten codes cover one person's full
-  per-address resend budget (5) plus a recovery. Five creations cover a
-  household or a carrier NAT address at launch volume, when the whole
-  country shares 100 creations per hour. Values change only with a new
-  threat analysis (`MaxKeyAccountsPerClientPerHour`,
-  `MaxCodesPerClientPerHour` in the account policy).
+- Why these numbers: ten codes cover one person's full per-address resend
+  budget (5) plus a recovery. Five creations cover a household or a carrier
+  NAT address at launch volume, when the whole country shares 100 creations
+  per hour. The client window is a clock hour while the national budgets
+  roll, so around a full hour one client counts twice. Draining a default
+  national budget therefore takes at least 10 IPv4 addresses, or 3 IPv6 /48
+  networks. This makes the attack visible and expensive, not impossible.
+  Values change only with a new threat analysis
+  (`MaxKeyAccountsPerClientPerHour`, `MaxCodesPerClientPerHour` in the
+  account policy).
 - The client address comes from the trusted-proxy resolver used by the
   identity quotas: forwarding headers count only from peers listed in
   `ANPFUEL_TRUSTED_PROXIES`, and only the address the trusted proxy
@@ -232,8 +240,9 @@ never to make a failing test pass. Executable mirror:
   sessions keep working. Guessing without pause succeeds about 0.014 % of
   the time per day for one address.
 - Per-client admission (A01/A02): 5 account-creating and 10 code requests
-  per client address per clock hour, spent before the national budgets of
-  100 creations and 200 codes (default) per rolling hour.
+  per client (IPv4 address or IPv6 /64, four times that per IPv6 /48) per
+  clock hour, spent before the national budgets of 100 creations and 200
+  codes (default) per rolling hour.
 - Sessions (A04): access TTL 900s, rotating refresh families, absolute
   30-day ceiling; refresh reuse revokes the whole family.
 - Session budget (A04): at most 10 live families per account; a new login
