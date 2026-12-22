@@ -26,8 +26,13 @@ const (
 	PlayPackage    = "com.abastevo"
 	PlayProduct    = "abastevo_premium"
 	PlayPlan       = "monthly"
-	AdUnit         = "ca-app-pub-0000000000000000/0000000000"
-	pushProject    = "abastevo-e2e"
+
+	// Google pushes the notices of Play as this account to this audience.
+	playSubscription = "projects/abastevo-e2e/subscriptions/play"
+	playPushAudience = "https://test.invalid/v1/premium/provider-notifications"
+	playPushAccount  = "play-push@abastevo-e2e.iam.gserviceaccount.com"
+	AdUnit           = "ca-app-pub-0000000000000000/0000000000"
+	pushProject      = "abastevo-e2e"
 
 	// shopOrigin is fixed in the product code: Pauta and Revendas accept their
 	// own pages only. It is a header value here, never an address.
@@ -171,6 +176,9 @@ func (s *Stack) Env() []string {
 		"ANPFUEL_PLAY_PACKAGE_NAME":         PlayPackage,
 		"ANPFUEL_PLAY_PRODUCTS":             PlayProduct + ":" + PlayPlan,
 		"ANPFUEL_PLAY_SERVICE_ACCOUNT_FILE": at("service-account.json"),
+		"ANPFUEL_PLAY_PUSH_SUBSCRIPTION":    playSubscription,
+		"ANPFUEL_PLAY_PUSH_AUDIENCE":        playPushAudience,
+		"ANPFUEL_PLAY_PUSH_SERVICE_ACCOUNT": playPushAccount,
 		"ANPFUEL_FCM_SERVICE_ACCOUNT_FILE":  at("service-account.json"),
 
 		"ANPFUEL_DATA_API_ENABLED":               "true",
