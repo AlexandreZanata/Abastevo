@@ -36,5 +36,7 @@ jobs:
         with:
           pages: landing developer-web
           requirements: landing/tests/requirements.txt
+      - name: PDF tools for the printed proposal
+        run: sudo apt-get install --yes --no-install-recommends poppler-utils
       - name: Every page with synthetic data
         run: '"$PANEL_PYTHON" scripts/panel-browser-tests.py sites'
