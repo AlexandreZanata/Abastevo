@@ -17,6 +17,8 @@ export const PARTS_SCHEMA = 'abastevo-search-parts-v1';
 export const MAX_QUERY = 80;
 export const MAX_RESULTS = 50;
 export const MAX_TABLE_ROWS = 100;
+/** Stations listed before the visitor asks for the rest. */
+export const INITIAL_RESULTS = 5;
 const MAX_SUGGESTIONS = 8;
 
 export const UF_NAMES: Record<string, string> = {
@@ -86,6 +88,14 @@ export interface SearchRuntime {
   search?: string;
   /** Navigation hook (tests); defaults to location.assign. */
   navigate?: (href: string) => void;
+  /** Sharing hook (tests); defaults to navigator. */
+  share?: ShareTarget;
+}
+
+/** The parts of Navigator the share button uses. */
+export interface ShareTarget {
+  share?: (data: { title: string; text?: string; url: string }) => Promise<void>;
+  clipboard?: { writeText: (text: string) => Promise<void> };
 }
 
 /** Reads a landing hand-off (`uf`, `q`); an unknown UF prefills nothing. */
@@ -419,6 +429,8 @@ interface Finder {
   query(): string;
   setScope(scope: SearchScope | null): void;
   setQuery(value: string): void;
+  /** Drops the open and the pending suggestions. */
+  dismiss(): void;
 }
 
 /** Combobox over one text input: suggests states, cities and (optionally) stations. */
@@ -559,7 +571,8 @@ function setupFinder(root: Element, doc: Document, store: SearchStore, options: 
       close();
     }
   });
-  input.addEventListener('blur', () => setTimeout(close, 150));
+  // The delay lets a click on a suggestion land; focus that came back keeps the list.
+  input.addEventListener('blur', () => setTimeout(() => { if (doc.activeElement !== input) close(); }, 150));
 
   const api: Finder = {
     scope: () => scope,
@@ -570,6 +583,12 @@ function setupFinder(root: Element, doc: Document, store: SearchStore, options: 
     },
     setQuery: (value) => {
       input.value = value.slice(0, MAX_QUERY);
+    },
+    dismiss: () => {
+      ticket++;
+      if (debounce) clearTimeout(debounce);
+      items = [];
+      close();
     },
   };
   renderChip();
@@ -602,35 +621,108 @@ function resultHref(prefix: string | undefined, id: string, fallback: string, id
   return (localized ? prefix : fallback) + encodeURIComponent(id) + '/';
 }
 
-function stationItem(doc: Document, station: SearchStation, locale: PortalSearchLocale | undefined, prefix: string | undefined): HTMLElement {
+const PRICE_UNITS: Record<string, string> = { L: '/L', M3: '/m³', KG_13: '/13 kg' };
+const MONTHS_PT = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
+
+/** Two decimals, or three when the source price carries a tenth of a cent. */
+export function formatShelfPrice(milli: number): string {
+  const full = formatMilliBRL(milli);
+  return milli % 10 === 0 ? full.slice(0, -1) : full;
+}
+
+function collectionDay(value: string | undefined, locale: PortalSearchLocale | undefined): string {
+  if (locale) return localizedCollectionDate(value, locale);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '');
+  return match ? `${Number(match[3])} ${MONTHS_PT[Number(match[2]) - 1] ?? match[2]} ${match[1]}` : '';
+}
+
+function cityState(station: SearchStation): string {
+  return [station.mn, station.u].filter(Boolean).join(', ');
+}
+
+interface StationRow {
+  locale?: PortalSearchLocale;
+  prefix?: string;
+  /** Set once the fuel's price file is loaded. */
+  price?: { row?: PriceRow; unit: string };
+  inCity: boolean;
+  showCNPJ: boolean;
+  showAddress: boolean;
+}
+
+function stationItem(doc: Document, station: SearchStation, row: StationRow): HTMLElement {
+  const { locale } = row;
   const item = doc.createElement('li');
+  item.className = 'station-row';
   const link = doc.createElement('a');
-  link.href = resultHref(prefix, station.i, '/postos/', stationIDPattern);
+  link.href = resultHref(row.prefix, station.i, '/postos/', stationIDPattern);
   link.textContent = station.n;
   item.append(link);
   appendLegalName(doc, item, station.n, station.ln);
   const meta = doc.createElement('span');
-  meta.className = 'muted';
-  const fuelCount = station.p ? Object.keys(station.p).length : station.f ?? 0;
-  const priceText = fuelCount
-    ? searchText(locale, fuelCount === 1 ? 'fuelOne' : 'fuelMany',
-        '{count} ' + plural(fuelCount, 'combustível com preço', 'combustíveis com preço'),
-        { count: locale?.number(fuelCount) ?? String(fuelCount) })
-    : searchText(locale, 'noPrice', 'sem preço nesta pesquisa');
-  const where = station.a || place(station);
-  meta.textContent = ` — ${formatCNPJ(station.c, locale?.copy.cnpjMissing)}${where ? ` · ${where}` : ''} · ${priceText}`;
+  meta.className = 'muted row-meta';
+  const where = row.inCity ? cityState(station) || station.a : station.a || cityState(station);
+  const date = collectionDay(row.price?.row?.d, locale);
+  const parts = [where ?? '', row.showAddress && where !== station.a ? station.a ?? '' : '',
+    date ? searchText(locale, 'collected', 'Coleta em {date}', { date }) : '',
+    row.showCNPJ ? formatCNPJ(station.c, locale?.copy.cnpjMissing) : ''];
+  if (!row.price) {
+    const fuels = station.p ? Object.keys(station.p).length : station.f ?? 0;
+    parts.push(fuels
+      ? searchText(locale, fuels === 1 ? 'fuelOne' : 'fuelMany',
+          '{count} ' + plural(fuels, 'combustível com preço', 'combustíveis com preço'),
+          { count: locale?.number(fuels) ?? String(fuels) })
+      : searchText(locale, 'noPrice', 'sem preço nesta pesquisa'));
+  }
+  meta.textContent = parts.filter(Boolean).join(' · ');
   item.append(meta);
+  const price = doc.createElement('span');
+  price.className = 'row-price';
+  if (row.price?.row) {
+    price.textContent = locale?.price(row.price.row.v) ?? formatShelfPrice(row.price.row.v);
+    const unit = doc.createElement('small');
+    unit.textContent = PRICE_UNITS[row.price.unit] ?? '';
+    price.append(unit);
+  } else if (row.price) {
+    price.className = 'row-price none';
+    price.textContent = searchText(locale, 'noPrice', 'sem preço nesta pesquisa');
+  }
+  item.append(price);
   return item;
+}
+
+/** Priced stations by price, then the others; ties keep the name order. */
+function sortByPrice(stations: SearchStation[], prices: Map<string, PriceRow>, order: string): SearchStation[] {
+  if (order === 'name' || prices.size === 0) return stations;
+  const sign = order === 'desc' ? -1 : 1;
+  return [...stations].sort((a, b) => {
+    const x = prices.get(a.i)?.v;
+    const y = prices.get(b.i)?.v;
+    if (x === undefined || y === undefined) return Number(x === undefined) - Number(y === undefined);
+    return sign * (x - y);
+  });
 }
 
 function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, runtime: SearchRuntime): void {
   const status = form.querySelector<HTMLElement>('[data-finder-status]');
   const results = form.querySelector<HTMLElement>('[data-finder-results]');
   if (!status || !results) return;
+  const head = form.querySelector<HTMLElement>('[data-finder-head]');
+  const heading = form.querySelector<HTMLElement>('[data-finder-title]');
+  const counter = form.querySelector<HTMLElement>('[data-finder-count]');
+  const fuel = form.querySelector<HTMLSelectElement>('[data-finder-fuel]');
+  const order = form.querySelector<HTMLSelectElement>('[data-finder-order]');
+  const showAll = form.querySelector<HTMLButtonElement>('[data-finder-all]');
+  const clear = form.querySelector<HTMLButtonElement>('[data-finder-clear]');
   const navigate = runtime.navigate ?? ((href: string) => location.assign(href));
   const locale = portalSearchLocale(form);
   const prefix = locale ? form.dataset.stationPrefix : undefined;
   let ticket = 0;
+  let expanded = false;
+  let view: { matches: SearchStation[]; cap: number; scope: SearchScope | null; query: string } | null = null;
+  let prices = new Map<string, PriceRow>();
+  let priced = '';
+  let unit = '';
   const finder = setupFinder(form, doc, store, {
     stations: true,
     locale,
@@ -639,41 +731,113 @@ function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, ru
   });
   if (!finder) return;
 
-  const show = (stations: SearchStation[], total: number, scope: SearchScope | null): void => {
+  const say = (text: string, quiet = false): void => {
+    status.textContent = text;
+    status.className = quiet ? 'search-label' : '';
+  };
+  const reset = (): void => {
+    view = null;
+    if (head) head.hidden = true;
+    if (showAll) showAll.hidden = true;
+  };
+  const syncClear = (): void => {
+    if (clear) clear.hidden = !finder.query() && !finder.scope();
+  };
+  const loadPrices = async (): Promise<void> => {
+    const code = fuel?.value ?? '';
+    if (!code || code === priced) return;
+    try {
+      const shard = await store.prices(code);
+      if (fuel?.value !== code) return;
+      prices = new Map(shard.rows.map((row) => [row.i, row]));
+      priced = code;
+      unit = shard.unit;
+    } catch {
+      // Without the price file the stations are still listed.
+      prices = new Map();
+      priced = '';
+    }
+  };
+
+  const paint = (): void => {
+    if (!view) return;
+    const { matches, cap, scope, query } = view;
+    const sorted = sortByPrice(matches, prices, order?.value ?? 'name');
+    const shown = sorted.slice(0, showAll && !expanded ? Math.min(INITIAL_RESULTS, cap) : cap);
+    const names = new Map<string, number>();
+    for (const station of shown) names.set(station.n, (names.get(station.n) ?? 0) + 1);
+    results.replaceChildren(...shown.map((station) => stationItem(doc, station, {
+      locale, prefix,
+      price: priced ? { row: prices.get(station.i), unit } : undefined,
+      inCity: scope?.kind === 'city', showCNPJ: isCNPJQuery(query), showAddress: (names.get(station.n) ?? 0) > 1,
+    })));
+    const total = matches.length;
+    const number = (value: number): string => locale?.number(value) ?? String(value);
     const area = searchArea(locale, scope);
-    const count = locale?.number(total) ?? String(total);
-    results.replaceChildren(...stations.map((station) => stationItem(doc, station, locale, prefix)));
-    if (stations.length === 0) {
+    if (head) head.hidden = total === 0;
+    if (showAll) {
+      showAll.hidden = shown.length >= Math.min(total, cap);
+      showAll.textContent = searchText(locale, 'showAll', 'Ver os {count} postos', { count: number(Math.min(total, cap)) });
+      const arrow = doc.createElement('span');
+      arrow.className = 'ico ico-arrow';
+      arrow.setAttribute('aria-hidden', 'true');
+      showAll.append(arrow);
+    }
+    if (total === 0) {
       const empty = doc.createElement('li');
       empty.textContent = searchText(locale, 'emptyItem', 'Nenhum posto encontrado.');
       results.append(empty);
-      status.textContent = searchText(locale, 'empty', 'Nenhum posto encontrado {area}.', { area });
+      say(searchText(locale, 'empty', 'Nenhum posto encontrado {area}.', { area }), Boolean(head));
       return;
     }
-    status.textContent = total > stations.length
-      ? searchText(locale, 'some', 'Mostrando {shown} de {total} postos {area}. Refine pelo nome ou CNPJ.',
-          { shown: locale?.number(stations.length) ?? String(stations.length), total: count, area })
-      : searchText(locale, total === 1 ? 'one' : 'many',
-          '{total} ' + plural(total, 'posto encontrado', 'postos encontrados') + ' {area}.', { total: count, area });
+    if (heading) {
+      heading.textContent = scope
+        ? searchText(locale, 'title', 'Postos em {place}', { place: scope.label })
+        : searchText(locale, 'titleSearch', 'Resultados para “{query}”', { query: query.trim() });
+    }
+    if (counter) {
+      counter.textContent = priced
+        ? searchText(locale, 'inSample', '{count} na amostra', { count: number(matches.filter((station) => prices.has(station.i)).length) })
+        : '';
+    }
+    if (total > cap) {
+      say(searchText(locale, 'some', 'Mostrando {shown} de {total} postos {area}. Refine pelo nome ou CNPJ.',
+        { shown: number(shown.length), total: number(total), area }));
+    } else {
+      say(searchText(locale, total === 1 ? 'one' : 'many',
+        '{total} ' + plural(total, 'posto encontrado', 'postos encontrados') + ' {area}.', { total: number(total), area }), Boolean(head));
+    }
+  };
+
+  const show = async (id: number, matches: SearchStation[], cap: number, scope: SearchScope | null, query: string): Promise<void> => {
+    if (fuel?.value && fuel.value !== priced) {
+      await loadPrices();
+      if (id !== ticket) return;
+    }
+    view = { matches, cap, scope, query };
+    expanded = false;
+    paint();
   };
 
   const render = async (): Promise<void> => {
     const id = ++ticket;
     const scope = finder.scope();
     const query = finder.query();
+    syncClear();
     try {
       if (scope && scope.kind === 'city') {
-        status.textContent = searchText(locale, 'loading', 'Carregando postos de {place}...', { place: scope.label });
+        say(searchText(locale, 'loading', 'Carregando postos de {place}...', { place: scope.label }));
         const shard = await store.city(scope.code);
         if (id !== ticket) return;
         const all = filterStations(shard.stations, query, null, shard.stations.length || 1);
-        show(all.slice(0, MAX_TABLE_ROWS), all.length, scope);
+        await show(id, all, MAX_TABLE_ROWS, scope, query);
         return;
       }
       if (scope && scope.kind === 'uf' && searchTokens(query).length === 0 && !isCNPJQuery(query)) {
         const index = await store.index();
         if (id !== ticket) return;
         const cities = index.municipalities.filter((city) => city.u === scope.uf).sort((a, b) => b.k - a.k).slice(0, 24);
+        reset();
         results.replaceChildren(...cities.map((city) => {
           const item = doc.createElement('li');
           const button = doc.createElement('button');
@@ -687,45 +851,69 @@ function setupConsultar(form: HTMLElement, doc: Document, store: SearchStore, ru
           item.append(button);
           return item;
         }));
-        status.textContent = searchText(locale, 'pickCity', 'Escolha uma cidade de {place} ou digite o nome do posto.', { place: scope.label });
+        say(searchText(locale, 'pickCity', 'Escolha uma cidade de {place} ou digite o nome do posto.', { place: scope.label }));
         return;
       }
       if (scope && scope.kind === 'uf') {
-        status.textContent = searchText(locale, 'loading', 'Carregando postos de {place}...', { place: scope.label });
+        say(searchText(locale, 'loading', 'Carregando postos de {place}...', { place: scope.label }));
         const shard = await store.uf(scope.uf);
         if (id !== ticket) return;
         const all = filterStations(shard.stations, query, null, shard.stations.length || 1);
-        show(all.slice(0, MAX_RESULTS), all.length, scope);
+        await show(id, all, MAX_RESULTS, scope, query);
         return;
       }
       if (normalizeSearchText(query).length === 0) {
+        reset();
         results.replaceChildren();
-        status.textContent = searchText(locale, 'enterQuery', 'Digite o nome do posto, parte do CNPJ, uma cidade ou um estado.');
+        say(searchText(locale, 'enterQuery', 'Digite o nome do posto, parte do CNPJ, uma cidade ou um estado.'));
         return;
       }
       const index = await store.index();
       const key = prefixKeyFor(query, index);
       if (!key) {
+        reset();
         results.replaceChildren();
-        status.textContent = searchText(locale, 'shortQuery', 'Digite ao menos 3 letras de um termo do nome (ex.: Shell, Ipiranga) ou 3 dígitos do CNPJ, ou escolha uma cidade.');
+        say(searchText(locale, 'shortQuery', 'Digite ao menos 3 letras de um termo do nome (ex.: Shell, Ipiranga) ou 3 dígitos do CNPJ, ou escolha uma cidade.'));
         return;
       }
-      status.textContent = searchText(locale, 'searching', 'Buscando em todo o Brasil...');
+      say(searchText(locale, 'searching', 'Buscando em todo o Brasil...'));
       const shard = await store.prefix(key);
       if (id !== ticket) return;
       const all = filterStations(shard.stations, query, null, shard.stations.length || 1);
-      show(all.slice(0, MAX_RESULTS), all.length, null);
+      await show(id, all, MAX_RESULTS, null, query);
     } catch (error) {
       if (id !== ticket) return;
       if ((error as { name?: string }).name === 'AbortError') return;
+      reset();
       results.replaceChildren();
-      status.textContent = searchText(locale, 'unavailable', 'Índice de busca indisponível. Use a navegação por estado abaixo.');
+      say(searchText(locale, 'unavailable', 'Índice de busca indisponível. Use a navegação por estado abaixo.'));
     }
   };
 
   form.addEventListener('submit', (event: Event) => {
     event.preventDefault();
     void render();
+  });
+  form.addEventListener('input', syncClear);
+  clear?.addEventListener('click', () => {
+    ticket++;
+    finder.setScope(null);
+    finder.setQuery('');
+    finder.dismiss();
+    reset();
+    results.replaceChildren();
+    say('');
+    syncClear();
+    form.querySelector<HTMLInputElement>('[data-finder-input]')?.focus();
+  });
+  fuel?.addEventListener('change', () => {
+    const selected = view;
+    void loadPrices().then(() => { if (view === selected) paint(); });
+  });
+  order?.addEventListener('change', paint);
+  showAll?.addEventListener('click', () => {
+    expanded = true;
+    paint();
   });
 
   const search = runtime.search ?? (typeof location === 'undefined' ? '' : location.search);
@@ -929,13 +1117,13 @@ function setupFiscal(section: HTMLElement, doc: Document, store: SearchStore, ru
         item.append(link);
         appendLegalName(doc,item,row.n ?? '',row.ln);
         const meta = doc.createElement('span');
-        meta.className = 'muted';
+        meta.className = 'muted row-meta';
         const statusLabel = locale?.copy['status.' + row.st.trim().toLowerCase()];
         const publishedStatus = statusLabel && statusLabel !== row.st ? `${statusLabel} (${row.st})` : row.st;
         const isoDate = row.d?.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3-$2-$1');
         const parts = [publishedStatus, row.a, localizedCollectionDate(isoDate, locale) || row.d, place(row),
           row.n ? formatCNPJ(row.c) : searchText(locale, 'noStation', 'sem posto vinculado')];
-        meta.textContent = ` · ${parts.filter(Boolean).join(' · ')}`;
+        meta.textContent = parts.filter(Boolean).join(' · ');
         item.append(meta);
         return item;
       }));
@@ -960,6 +1148,11 @@ function setupFiscal(section: HTMLElement, doc: Document, store: SearchStore, ru
       status.textContent = searchText(locale, 'unavailable', 'Busca de registros indisponível nesta publicação. A lista paginada abaixo continua disponível.');
     }
   };
+  section.querySelector<HTMLElement>('[data-fiscal-form]')?.addEventListener('submit', (event: Event) => {
+    event.preventDefault();
+    interacted = true;
+    void render();
+  });
   state?.addEventListener('change', () => {
     interacted = true;
     finder.setScope(VALID_UFS.has(state.value) ? {kind:'uf',uf:state.value,label:`${UF_NAMES[state.value]} (${state.value})`} : null);
@@ -997,6 +1190,197 @@ function setupFiscal(section: HTMLElement, doc: Document, store: SearchStore, ru
   }, () => { void render(); });
 }
 
+/** Keeps the current section of the portal navigation in view on narrow screens. */
+function revealCurrentSection(doc: Document): void {
+  const rail = doc.querySelector<HTMLElement>('.portal-nav-inner');
+  const current = rail?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!rail || !current || rail.scrollWidth <= rail.clientWidth) return;
+  const offset = current.getBoundingClientRect().left - rail.getBoundingClientRect().left;
+  rail.scrollLeft += offset - (rail.clientWidth - current.offsetWidth) / 2;
+}
+
+/** A table row with a destination opens it, like the link inside it. */
+function setupRowsAndPickers(doc: Document, navigate: (href: string) => void): void {
+  doc.addEventListener('click', (event: Event) => {
+    const target = event.target as Element | null;
+    if (!target?.closest) return;
+    for (const picker of Array.from(doc.querySelectorAll<HTMLDetailsElement>('details.picker[open]'))) {
+      if (!picker.contains(target)) picker.open = false;
+    }
+    const href = target.closest('tr[data-href]')?.getAttribute('data-href');
+    if (!href || !/^\/(?!\/)/.test(href) || target.closest('a, button, input, select, summary')) return;
+    if (doc.defaultView?.getSelection()?.toString()) return;
+    navigate(href);
+  });
+  doc.addEventListener('keydown', (event: Event) => {
+    if ((event as KeyboardEvent).key !== 'Escape') return;
+    const picker = doc.querySelector<HTMLDetailsElement>('details.picker[open]');
+    if (!picker) return;
+    picker.open = false;
+    picker.querySelector('summary')?.focus();
+  });
+}
+
+/** The methodology index folds on phones and marks the section being read. */
+function setupDocIndex(doc: Document): void {
+  const index = doc.querySelector<HTMLDetailsElement>('[data-doc-index]');
+  const view = doc.defaultView;
+  if (!index || !view) return;
+  const narrow = view.matchMedia('(max-width: 59.999rem)');
+  const links = Array.from(index.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'));
+  const sections = links.map((link) => doc.getElementById(link.hash.slice(1)));
+  if (narrow.matches) index.open = false;
+  narrow.addEventListener('change', () => { index.open = !narrow.matches; });
+  let pending = false;
+  const mark = (): void => {
+    pending = false;
+    const atEnd = view.innerHeight + view.scrollY >= doc.documentElement.scrollHeight - 2;
+    let current = 0;
+    sections.forEach((section, i) => {
+      if (section && (section.getBoundingClientRect().top <= 140 || (atEnd && i === sections.length - 1))) current = i;
+    });
+    links.forEach((link, i) => {
+      if (i === current) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    });
+  };
+  view.addEventListener('scroll', () => {
+    if (pending) return;
+    pending = true;
+    view.requestAnimationFrame(mark);
+  }, { passive: true });
+  links.forEach((link) => link.addEventListener('click', () => { if (narrow.matches) index.open = false; }));
+  mark();
+}
+
+interface ForumEntry { title: string; href: string; meta: string; text: string }
+
+function forumEntries(root: ParentNode): ForumEntry[] {
+  return Array.from(root.querySelectorAll<HTMLElement>('[data-forum-item]')).flatMap((item) => {
+    const link = item.querySelector<HTMLAnchorElement>('a[href]');
+    const href = link?.getAttribute('href') ?? '';
+    if (!link || !/^\/(?!\/)/.test(href)) return [];
+    const meta = item.querySelector<HTMLElement>('.row-meta, .post-meta, .muted')?.textContent?.trim() ?? '';
+    const title = link.textContent?.trim() ?? '';
+    return [{ title, href, meta, text: normalizeSearchText(`${title} ${meta}`) + ' ' + normalizeSearchText(item.textContent ?? '') }];
+  });
+}
+
+/** Every token of the query, ignoring case and accents. */
+export function matchForum(entries: ForumEntry[], query: string): ForumEntry[] {
+  const tokens = searchTokens(query);
+  return entries.filter((entry) => tokens.every((token) => entry.text.includes(token)));
+}
+
+/** Filters the publications on the page; older ones come from the category pages. */
+function setupForumSearch(doc: Document, fetcher: typeof fetch): void {
+  const root = doc.querySelector<HTMLElement>('[data-portal-forum]');
+  if (!root) return;
+  const box = root.querySelector<HTMLElement>('[data-forum-search]');
+  const input = root.querySelector<HTMLInputElement>('[data-forum-query]');
+  const browse = root.querySelector<HTMLElement>('[data-forum-browse]');
+  const results = root.querySelector<HTMLElement>('[data-forum-results]');
+  const status = root.querySelector<HTMLElement>('[data-forum-status]');
+  if (!box || !input || !browse || !results || !status) return;
+  const entries = forumEntries(browse);
+  const known = new Set(entries.map((entry) => entry.href));
+  let archive: Promise<void> | undefined;
+  const loadArchive = (): Promise<void> => {
+    archive ??= (async () => {
+      if (known.size >= Number(root.dataset.forumTotal ?? 0)) return;
+      const links = Array.from(browse.querySelectorAll<HTMLAnchorElement>('a[data-forum-category]'));
+      for (const link of links) {
+        const href = link.getAttribute('href') ?? '';
+        if (!/^\/(?!\/)/.test(href)) continue;
+        try {
+          const response = await fetcher(href, { credentials: 'omit' });
+          if (!response.ok) continue;
+          const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+          for (const entry of forumEntries(page)) {
+            if (known.has(entry.href)) continue;
+            known.add(entry.href);
+            entries.push(entry);
+          }
+        } catch {
+          // The listed publications stay searchable.
+        }
+      }
+    })();
+    return archive;
+  };
+  const render = (): void => {
+    const query = input.value.trim();
+    browse.hidden = query !== '';
+    results.hidden = query === '';
+    if (!query) {
+      status.textContent = '';
+      return;
+    }
+    const found = matchForum(entries, query);
+    results.replaceChildren(...found.map((entry) => {
+      const item = doc.createElement('li');
+      const link = doc.createElement('a');
+      link.href = entry.href;
+      link.textContent = entry.title;
+      const meta = doc.createElement('span');
+      meta.className = 'row-meta';
+      meta.textContent = entry.meta;
+      item.append(link, meta);
+      return item;
+    }));
+    status.textContent = found.length === 0 ? root.dataset.forumNone ?? 'Nenhuma publicação encontrada.' : '';
+  };
+  input.addEventListener('input', () => {
+    render();
+    void loadArchive().then(render);
+  });
+  box.hidden = false;
+  render();
+}
+
+/** Behaviour of the section pages that is not a search over data files. */
+// The share button ships hidden: without this script there is nothing it can
+// do. "Copied" is only said after the clipboard accepted the link.
+function setupPostShare(doc: Document, target: ShareTarget | undefined): void {
+  const button = doc.querySelector<HTMLButtonElement>('[data-post-share]');
+  const status = doc.querySelector<HTMLElement>('[data-post-share-status]');
+  if (!button || !status || !target || (!target.share && !target.clipboard)) return;
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    const view = doc.defaultView;
+    const url = button.dataset.url || (view ? `${view.location.origin}${view.location.pathname}` : '');
+    const { title = '', text = '' } = button.dataset;
+    status.textContent = '';
+    if (!url) return;
+    if (target.share) {
+      try {
+        await target.share({ title, ...(text ? { text } : {}), url });
+        return;
+      } catch (error) {
+        // Closing the share sheet is not a failure; anything else falls back.
+        if ((error as Error | null)?.name === 'AbortError') return;
+      }
+    }
+    try {
+      await target.clipboard!.writeText(url);
+      status.textContent = button.dataset.copied ?? '';
+    } catch {
+      status.textContent = button.dataset.failed ?? '';
+    }
+  });
+}
+
+export function setupPortalChrome(runtime: SearchRuntime = {}): void {
+  const doc = runtime.document ?? (typeof document === 'undefined' ? undefined : document);
+  if (!doc) return;
+  const fetcher = runtime.fetch ?? (typeof fetch === 'undefined' ? undefined : fetch);
+  revealCurrentSection(doc);
+  setupRowsAndPickers(doc, runtime.navigate ?? ((href: string) => location.assign(href)));
+  setupDocIndex(doc);
+  setupPostShare(doc, runtime.share ?? (typeof navigator === 'undefined' ? undefined : (navigator as ShareTarget)));
+  if (fetcher) setupForumSearch(doc, fetcher);
+}
+
 /** Wires every search widget present on the page. */
 export function setupPortalSearch(runtime: SearchRuntime = {}): void {
   const doc = runtime.document ?? (typeof document === 'undefined' ? undefined : document);
@@ -1017,9 +1401,13 @@ export function setupPortalSearch(runtime: SearchRuntime = {}): void {
 }
 
 if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setupPortalSearch());
-  } else {
+  const start = (): void => {
     setupPortalSearch();
+    setupPortalChrome();
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
   }
 }

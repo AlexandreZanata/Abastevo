@@ -138,6 +138,35 @@ func SettingsMembersPolicy() access.Policy {
 	return access.Policy{Permission: "org.settings.manage", Capability: "organizations", Effect: access.Read, Fresh: true}
 }
 
+// PlaceKind names what a record can be put in.
+type PlaceKind string
+
+const (
+	UnitPlace       PlaceKind = "UNIT"
+	CostCentrePlace PlaceKind = "COST_CENTRE"
+)
+
+// PlacesFilter asks for the active places of one kind (B-BR-EMP-730).
+type PlacesFilter struct {
+	Kind    PlaceKind
+	AfterID string
+	Limit   int
+}
+
+func (f PlacesFilter) Validate() error {
+	if f.Kind != UnitPlace && f.Kind != CostCentrePlace || f.Limit < 1 || f.Limit > 100 || f.AfterID != "" && !canonicalID(f.AfterID) {
+		return d.ErrInvalid
+	}
+	return nil
+}
+
+type Place struct{ ID, Name, Code string }
+type PlacesPage struct {
+	privateOnboarding
+	Places []Place
+	NextID string
+}
+
 type SettingsPage struct {
 	privateOnboarding
 	Versions     []d.Settings
@@ -148,6 +177,7 @@ type SettingsRepository interface {
 	ReadSettings(context.Context, kernel.OrgScope, CompanyActor, string, int64) (SettingsRead, error)
 	ListSettings(context.Context, kernel.OrgScope, CompanyActor, string, SettingsFilter) (SettingsPage, error)
 	ListResponsibilityMembers(context.Context, kernel.OrgScope, CompanyActor, string, SettingsMembersFilter) (SettingsMembersPage, error)
+	ListPlaces(context.Context, kernel.OrgScope, CompanyActor, string, PlacesFilter) (PlacesPage, error)
 }
 type SettingsIntake struct {
 	privateOnboarding
@@ -218,6 +248,20 @@ func (s SettingsService) List(ctx context.Context, scope kernel.OrgScope, actor 
 		return SettingsPage{}, e
 	}
 	return s.Repository.ListSettings(ctx, scope, actor, decision.Subject().MembershipID(), f)
+}
+
+// Places names the active units or cost centres for a form of the panel.
+func (s SettingsService) Places(ctx context.Context, scope kernel.OrgScope, actor CompanyActor, decision access.Decision, f PlacesFilter) (PlacesPage, error) {
+	if !s.Enabled {
+		return PlacesPage{}, ErrSurfaceDisabled
+	}
+	if e := f.Validate(); e != nil {
+		return PlacesPage{}, e
+	}
+	if e := s.check(ctx, scope, actor, decision, false); e != nil {
+		return PlacesPage{}, e
+	}
+	return s.Repository.ListPlaces(ctx, scope, actor, decision.Subject().MembershipID(), f)
 }
 
 func (s SettingsService) Members(ctx context.Context, scope kernel.OrgScope, actor CompanyActor, decision access.Decision, f SettingsMembersFilter) (SettingsMembersPage, error) {

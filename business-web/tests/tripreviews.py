@@ -8,7 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-from checkpanel import ACCOUNT, AT, DIST, MEMBER, ORG, STORED, VEHICLE, Dist, Synthetic, error, session, uid
+from checkpanel import ACCOUNT, AT, DIST, MEMBER, ORG, PHOTO, STORED, VEHICLE, Dist, Synthetic, error, session, uid
 
 SECOND = uid(90)
 DRIVER = uid(91)
@@ -16,6 +16,8 @@ TRIP = uid(92)
 FUEL = uid(93)
 BASE = f"/v1/orgs/{ORG}/"
 DATA = {"data_mode": "SYNTHETIC"}
+KEPT = "Duas viagens no mesmo dia"
+VOIDED = "Registrado no veículo errado"
 
 
 def event(sequence, kind, state, reason="", **extra):
@@ -28,6 +30,7 @@ class Reviews(Synthetic):
     def __init__(self):
         super().__init__(["trip.trip.review", "fuel.fueling.review", "doc.document.view_content", "meter.reading.correct",
                           "fleet.asset.read", "idn.employee.read"])
+        self.matches = []
         self.companies = [{"id": ORG, "membership_id": MEMBER, "name": "Transportes Exemplo"},
                           {"id": SECOND, "membership_id": uid(94), "name": "Entregas Modelo"}]
         self.trip = dict(trip_id=TRIP, asset_id=VEHICLE, driver_employee_id=DRIVER, reporting_day="2026-11-16",
@@ -36,6 +39,7 @@ class Reviews(Synthetic):
                          paid_centavos="97350", reporting_day="2026-11-16", sequence=1, state="SUBMITTED")
         self.trip_history = [event(1, "SUBMIT", "SUBMITTED", actor_membership_id=uid(95), revision=1)]
         self.fuel_history = [event(1, "SUBMIT", "SUBMITTED", warning_notes={}, fuel_entered_tank=None)]
+        self.similar = []
         self.operations = set()
         self.track = dict(summary=None, points=[], simplified_lines=[], gaps=[])
 
@@ -86,8 +90,10 @@ class Reviews(Synthetic):
             return 200, dict(**DATA, items=[self.fuel] if visible else [], next_cursor="")
         if tail == f"fuelings/{FUEL}/review/read":
             return 200, dict(**self.fuel, history=self.fuel_history, warnings=["ARITHMETIC_MISMATCH"],
-                             suspected_duplicate=False, attachments=[dict(document_id=STORED, storage_state="STORED")])
-        if not tail.endswith("/review/decide"):
+                             voidable=self.fuel["state"] == "APPROVED",
+                             suspected_duplicate=any(not pair["decided"] for pair in self.similar), duplicates=self.similar, attachments=[dict(document_id=STORED, storage_state="STORED")],
+                             **(dict(receipt_matches=self.matches) if self.matches else {}))
+        if not tail.endswith(("/review/decide", "/review/keep-both", "/void")):
             return super().answer(path, body, csrf)
         if body["operation_id"] in self.operations:
             return error(409, "OPERATION_ID_REUSED")
@@ -99,6 +105,20 @@ class Reviews(Synthetic):
             self.trip["review_state"] = "RETURNED"
             return 200, dict(**DATA, trip_id=TRIP, revision=1, decision="RETURN", review_state="RETURNED",
                              reason=body["reason"], recorded_at=AT, replayed=False)
+        if tail == f"fuelings/{FUEL}/review/keep-both":
+            assert body == dict(schema_version=1, operation_id=body["operation_id"], revision=self.fuel["sequence"],
+                                other_fueling_id=self.similar[0]["fueling_id"], other_revision=1, reason=KEPT)
+            self.similar[0].update(decided=True, reason=KEPT)
+            return 200, dict(state=self.fuel["state"], sequence=self.fuel["sequence"], replayed=False)
+        if tail == f"fuelings/{FUEL}/void":
+            assert self.fuel["state"] == "APPROVED"
+            assert body == dict(schema_version=1, operation_id=body["operation_id"], revision=self.fuel["sequence"],
+                                reason=VOIDED, fuel_entered_tank=False)
+            self.fuel.update(state="VOIDED", sequence=self.fuel["sequence"] + 1)
+            values = {key: self.fuel[key] for key in ("quantity", "paid_centavos", "revision", "fill", "receipt_document_id")}
+            self.fuel_history.append(event(self.fuel["sequence"], "VOID", "VOIDED", VOIDED, warning_notes={},
+                                           fuel_entered_tank=False, **values))
+            return 200, dict(state="VOIDED", sequence=self.fuel["sequence"], replayed=False)
         if tail == f"fuelings/{FUEL}/review/decide":
             assert body["revision"] == self.fuel["sequence"]
             kind = body["decision"]
@@ -201,11 +221,49 @@ def exercise(browser, origin, screenshots):
     expect(page.locator("#fuels-fields")).to_contain_text("150 L")
     assert not any("/content/" in path for path in api.calls)
     with page.expect_download() as download:
-        page.locator("#fuels-attachments button").click()
+        page.get_by_role("button", name="Baixar comprovante 1").click()
     assert download.value.suggested_filename == "comprovante-1.jpg"
     assert Path(download.value.path()).read_bytes() == b"\xff\xd8\xff\xd9"
+    # B-BR-EMP-843: the same receipt on another cost is a signal, and only a cost this member reviews can be opened.
+    same = page.locator("#fuels-receipt-matches")
+    expect(same).to_be_hidden()
+    api.matches = [dict(kind="EXPENSE", cost_id=uid(97), reporting_day="2026-11-17", state="IN_REVIEW", paid_centavos="97350", same_document=False),
+                   dict(kind="FUELING", cost_id=uid(96), reporting_day="", state="APPROVED", paid_centavos="97350", same_document=True)]
+    page.locator("#fuels-reload").click()
+    expect(same).to_contain_text("Despesa · 17/11/2026 · R$ 973,50 · Em análise · Arquivo idêntico enviado de novo")
+    expect(same).to_contain_text("Abastecimento · Data contábil pendente · R$ 973,50 · Aprovado · Mesmo arquivo ligado aos dois")
+    expect(same.get_by_role("button")).to_have_text(["Abrir abastecimento"])
+    api.matches = []
+    page.locator("#fuels-reload").click()
+    expect(same).to_be_hidden()
+    # B-BR-EMP-842: a file that is no picture says so, a picture is drawn, and both openings are audited.
+    receipt, see = page.locator("#fuels-receipt"), page.locator("#fuels-attachments").get_by_role("button", name="Ver comprovante 1")
+    expect(receipt).to_be_hidden()
+    see.click()
+    expect(page.locator("#fuels-receipt-title")).to_be_focused()
+    expect(receipt).to_contain_text("Não foi possível mostrar esta imagem")
+    expect(receipt.locator("canvas")).to_be_hidden()
+    api.photo = PHOTO
+    see.click()
+    expect(receipt).to_contain_text("Confira a foto com os valores informados")
+    expect(receipt.get_by_role("img", name="Foto do comprovante 1")).to_be_visible()
+    red, green, blue = receipt.locator("canvas").evaluate("(c) => [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].slice(0, 3)")
+    assert red > 150 and green < 90 and blue < 90, (red, green, blue)
+    # Both layers of the synthetic API note a call it passes on, so each of the three openings counts twice.
+    assert sum(path.endswith("/content/access") for path in api.calls) == 6, api.calls
+    enlarge = receipt.get_by_role("button", name="Ampliar")
+    enlarge.click()
+    expect(receipt.get_by_role("button", name="Ajustar à largura")).to_have_attribute("aria-pressed", "true")
+    viewport_checks(page, "fuels", screenshots and screenshots / "receipt")
+    receipt.get_by_role("button", name="Fechar comprovante").click()
+    expect(receipt).to_be_hidden()
+    expect(page.locator("#fuels-heading")).to_be_focused()
+    assert receipt.locator("canvas").evaluate("(c) => c.width") == 0, "a closed receipt leaves the page"
+    see.click()
+    expect(receipt).to_be_visible()
     api.corrected()
     page.locator("#fuels-list button").click()
+    expect(receipt).to_be_hidden()
     expect(page.locator("#fuels-heading")).to_contain_text("versão 2")
     expect(page.locator("#fuels-list li")).to_contain_text("960,52")
     expect(page.locator("#fuels-history")).to_contain_text("973,50")
@@ -213,7 +271,20 @@ def exercise(browser, origin, screenshots):
     expect(page.locator("#fuels-history li").last).to_contain_text("148 L")
     expect(page.locator("#fuels-history li").last).to_contain_text("Comprovante 1")
     expect(page.locator("#fuels-fields")).to_contain_text("Parcial")
+    expect(page.locator("#fuels-similar-section")).to_be_hidden()
+    api.similar = [dict(fueling_id=uid(96), revision=1, state="APPROVED", occurred_at=AT, quantity="148000",
+                        paid_centavos="96052", decided=False, reason="")]
     page.locator("#fuels-begin").click()
+    similar = page.locator("#fuels-similar li")
+    expect(similar).to_contain_text("960,52")
+    expect(page.locator("#fuels-approve")).to_be_disabled()
+    viewport_checks(page, "fuels", screenshots and screenshots / "similar")
+    similar.get_by_role("button", name="Manter os dois").click()
+    expect(similar.locator("input")).to_be_focused()
+    similar.locator("input").fill(KEPT)
+    similar.get_by_role("button", name="Manter os dois").click()
+    expect(similar).to_contain_text("Os dois são válidos — " + KEPT)
+    expect(similar.locator("form")).to_have_count(0)
     page.locator("#fuels-action").select_option("APPROVE")
     page.locator("#fuels-decision button").click()
     note = page.locator("#fuels-note-ARITHMETIC_MISMATCH")
@@ -226,8 +297,21 @@ def exercise(browser, origin, screenshots):
     page.locator("#fuels-list button").click()
     expect(page.locator("#fuels-fields")).to_contain_text("Aprovado")
     expect(page.locator("#fuels-decision")).to_be_hidden()
-    assert len(api.operations) == 3
+    assert len(api.operations) == 4
     viewport_checks(page, "fuels", screenshots)
+    void = page.locator("#fuels-void")
+    expect(void).to_be_visible()
+    void.get_by_role("button").click()
+    expect(page.locator("#fuels-void-reason")).to_be_focused()
+    page.locator("#fuels-void-reason").fill(VOIDED)
+    page.locator("#fuels-void-tank").select_option("no")
+    void.get_by_role("button").click()
+    expect(page.locator("#fuels-fields")).to_contain_text("Anulado")
+    expect(page.locator("#fuels-history li").last).to_contain_text("Anulação")
+    expect(page.locator("#fuels-history li").last).to_contain_text(VOIDED)
+    expect(void).to_be_hidden()
+    expect(page.locator("#fuels-begin")).to_be_hidden()
+    assert len(api.operations) == 5
     api.corrected(cancel=True)
     page.locator("#fuels-all").click()
     expect(page.locator("#fuels-list li")).to_contain_text("Cancelado")

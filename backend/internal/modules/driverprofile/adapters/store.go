@@ -29,10 +29,10 @@ var (
 	ErrPhotoGone = errors.New("the reported driver photo is no longer published: close the case with RESOLVE")
 )
 
-// QuotaError refuses a new report until the rolling window frees a slot.
+// QuotaError refuses a new report or upload until the account regains a slot.
 type QuotaError struct{ RetryAfterSeconds int }
 
-func (e *QuotaError) Error() string { return "driver photo report quota exceeded" }
+func (e *QuotaError) Error() string { return "driver photo quota exceeded" }
 
 // Photos uses private objects with server-generated keys. The signed
 // transport and the API both keep storage identifiers out of responses.

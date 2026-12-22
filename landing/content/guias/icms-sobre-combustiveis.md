@@ -89,7 +89,7 @@ Para acompanhar o efeito dessas diferenças com dados oficiais, consulte os [pre
 
 ## Como fazer no aplicativo
 
-O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. O aplicativo não separa o ICMS das outras parcelas, mas permite acompanhar o preço final semana a semana:
+O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 22 de dezembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. O aplicativo não separa o ICMS das outras parcelas, mas permite acompanhar o preço final semana a semana:
 
 1. Toque na semana ao lado do nome da cidade para abrir "Semana de pesquisa" e baixe semanas anteriores.
 2. Toque em uma semana baixada para torná-la ativa: a linha "Referência ANP" passa a mostrar aquele período.

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three-step price contribution: station, photo and review. -->
+<resources>
+    <string name="capture_step_station">Estación</string>
+    <string name="capture_step_photo">Foto</string>
+    <string name="capture_step_review">Revisar</string>
+    <string name="capture_step_progress">Paso %1$d de 3: %2$s</string>
+    <string name="capture_which_station">¿En qué estación estás?</string>
+    <string name="capture_confirm_station">¿Es esta la estación?</string>
+    <string name="capture_nearest_distance">La más cercana · %1$s</string>
+    <string name="capture_other_stations">Otras estaciones en %1$s</string>
+    <string name="capture_city_stations">Estaciones en %1$s</string>
+    <string name="capture_more_stations">Mostrar más estaciones</string>
+    <string name="capture_unit_liter">por litro</string>
+    <string name="capture_unit_cubic">por m³</string>
+    <string name="capture_unit_cylinder">por bombona de 13 kg</string>
+    <string name="capture_which_fuel">¿Qué combustible es?</string>
+    <string name="capture_missing_name">Leímos el precio, falta el nombre</string>
+    <string name="capture_other_fuel">Otro</string>
+    <string name="capture_ignore_price">Ignorar %1$s</string>
+    <string name="capture_enlarge">Ampliar</string>
+    <string name="capture_new_photo">Nueva foto</string>
+    <string name="capture_torch_on">Encender linterna</string>
+    <string name="capture_torch_off">Apagar linterna</string>
+    <plurals name="capture_prices_in_photo">
+        <item quantity="one">%d precio en la foto</item>
+        <item quantity="many">%d precios en la foto</item>
+        <item quantity="other">%d precios en la foto</item>
+    </plurals>
+    <plurals name="capture_unnamed_left">
+        <item quantity="one">%d precio sin nombre no se enviará.</item>
+        <item quantity="many">%d precios sin nombre no se enviarán.</item>
+        <item quantity="other">%d precios sin nombre no se enviarán.</item>
+    </plurals>
+</resources>

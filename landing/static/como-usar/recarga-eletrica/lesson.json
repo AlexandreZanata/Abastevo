@@ -1,0 +1,87 @@
+{
+  "lessonId": "TU33",
+  "slug": "recarga-eletrica",
+  "titlePtBr": "Recarregar um carro elétrico",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu33-s1",
+      "navTitlePtBr": "Mostre os eletropostos",
+      "image": "/assets/app/map-02-map-filters-720w.webp",
+      "imageSha256": "17dfc4774a0bf36f17bef6d338a36d8f83de9ca6f966c1ac300fe02d20bbd090",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Mostre os eletropostos",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Na aba \"Mapa\", toque em \"Filtros\", em \"Serviço\" deixe \"Recarga\" marcado e toque em \"Aplicar\".",
+      "controlLabelPtBr": "Recarga",
+      "expectedPtBr": "Os eletropostos aparecem com um ícone próprio, ao lado dos postos.",
+      "recoveryPtBr": "Se quiser, filtre por conector. A cobertura vem de fontes abertas e é parcial.",
+      "altPtBr": "Painel “Filtros” com a fonte dos preços, o serviço de recarga e os pedágios.",
+      "target": {
+        "x": 452,
+        "y": 929,
+        "width": 310,
+        "height": 146
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingCommunityScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu33-s2",
+      "navTitlePtBr": "Abra um eletroposto",
+      "image": "/assets/app/map-08-ev-charger-sheet-720w.webp",
+      "imageSha256": "7a8dccd8c77ac4fdcee84681b8a59cc9ebc1457773c019587bda733f6180ae62",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra um eletroposto",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Toque no ícone de recarga no mapa e depois em \"Detalhes\".",
+      "controlLabelPtBr": "Colaborar",
+      "expectedPtBr": "A ficha avisa: \"A ANP não fornece tarifas elétricas.\" Dela você abre \"Ver Comunidade\" e \"Como chegar\". O ícone de lápis serve para colaborar, e o de loja abre o perfil.",
+      "recoveryPtBr": "Confirme tarifa e disponibilidade no local antes de contar com a recarga.",
+      "altPtBr": "Ficha de um eletroposto com o aviso sobre tarifas, o botão “Ver Comunidade”, os ícones de colaborar e de perfil e o botão “Como chegar”.",
+      "target": {
+        "x": 34,
+        "y": 1506,
+        "width": 142,
+        "height": 142
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingCommunityScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu33-s3",
+      "navTitlePtBr": "Colabore e planeje",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "Passo descrito em texto: nada foi enviado para fazer este tutorial.",
+      "state": "Colabore e planeje",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Em \"Colaborar\", informe como está a recarga. Com um veículo elétrico salvo, \"Buscar recargas\" leva aos pontos e permite adicionar um eletroposto que falta.",
+      "controlLabelPtBr": "Colaborar",
+      "expectedPtBr": "Sua colaboração ajuda o próximo motorista.",
+      "recoveryPtBr": "Para colaborar é preciso uma conta gratuita. Informe só o que você viu.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingCommunityScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

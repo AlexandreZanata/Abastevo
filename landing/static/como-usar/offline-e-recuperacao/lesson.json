@@ -7,6 +7,7 @@
   "steps": [
     {
       "stepId": "tu29-s1",
+      "navTitlePtBr": "Baixar o mapa",
       "image": "/assets/app/map-offline-01-download-suggestion-720w.webp",
       "imageSha256": "cef0eee6eadcadfd875e3b14227077b9e70664f0804b6cb34e0fb770e54bdbca",
       "nativeWidth": 1080,
@@ -35,8 +36,9 @@
     },
     {
       "stepId": "tu29-s2",
+      "navTitlePtBr": "Acompanhar o download",
       "image": "/assets/app/map-offline-02-download-progress-720w.webp",
-      "imageSha256": "bf5d43e841b3a8a3a262e2289793ce321adcabd6eb37546a866d5463c2de8943",
+      "imageSha256": "eef5a04cc2f6ab7dff328724f07f1bf6a0b4bf354c0a0f3dd11551a89522cb73",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Download do mapa em andamento",
@@ -45,10 +47,10 @@
       "controlLabelPtBr": "Downloads",
       "expectedPtBr": "A marca \"Somente Wi-Fi\" indica que o download não usa dados móveis.",
       "recoveryPtBr": "Por padrão, o download só acontece no Wi-Fi.",
-      "altPtBr": "Tela “Downloads” com o pacote de Mato Grosso em 46 por cento, 54 MB de 116 MB, a marca “Somente Wi-Fi” e os pacotes “Mapa da região” e “Mapa-base mundial”.",
+      "altPtBr": "Tela “Downloads” com o pacote de Mato Grosso em 66 por cento, 77 MB de 116 MB, a marca “Somente Wi-Fi” e os pacotes “Mapa da região” e “Mapa-base mundial”.",
       "target": {
         "x": 34,
-        "y": 1042,
+        "y": 873,
         "width": 1012,
         "height": 300
       },
@@ -63,6 +65,7 @@
     },
     {
       "stepId": "tu29-s3",
+      "navTitlePtBr": "Conferir o pacote",
       "image": "/assets/app/map-offline-03-offline-pack-active-720w.webp",
       "imageSha256": "e5864398c069c027ed09af40a716070bba8c79158bd8360c96d61002cd4dee50",
       "nativeWidth": 1080,
@@ -91,8 +94,9 @@
     },
     {
       "stepId": "tu29-s4",
+      "navTitlePtBr": "Usar o mapa offline",
       "image": "/assets/app/map-offline-04-offline-map-ready-720w.webp",
-      "imageSha256": "d3e9adf23da920a5bbf949da80035240b5ce669de22cb00113228ba40bd205ce",
+      "imageSha256": "4f5417f6a921f7b8814eafdec25f54f97928a3f6f9f77f0fb6b3e765f3d7ebd1",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Mapa desenhado a partir do pacote offline",
@@ -114,8 +118,9 @@
     },
     {
       "stepId": "tu29-s5",
+      "navTitlePtBr": "Baixar semanas",
       "image": "/assets/app/survey-weeks-02-week-list-720w.webp",
-      "imageSha256": "423ef15e106b7e807fc35370ad3b9756ba9d55d2d9cfaf673f894dc1bb641457",
+      "imageSha256": "453630c97ba43bf41788256bf1b494b16d8e6336a9f2920cb140f2b791d93f9c",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de semanas",
@@ -124,7 +129,7 @@
       "controlLabelPtBr": "Baixar",
       "expectedPtBr": "A semana baixada passa a mostrar a marca \"Baixada\".",
       "recoveryPtBr": "Para baixar uma semana é preciso estar conectado.",
-      "altPtBr": "Painel “Semana de pesquisa” com a semana 8–14 nov. 2026 marcada como “Atual” e “Baixada” e o botão “Baixar” nas semanas 1–7 nov. 2026 e 18–24 out. 2026.",
+      "altPtBr": "Painel “Semana de pesquisa” com a semana 13–19 dez. 2026 marcada como “Atual” e “Baixada” e o botão “Baixar” nas semanas 6–12 dez. 2026 e 29 nov. – 5 dez. 2026.",
       "target": {
         "x": 752,
         "y": 1340,
@@ -137,14 +142,15 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-21",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu29-s6",
+      "navTitlePtBr": "Consultar sem internet",
       "image": "/assets/app/survey-weeks-04-week-downloaded-720w.webp",
-      "imageSha256": "1ca549a0c1d2546c4b645b0eb5418365d9ff3a3448f88fcf1719c3cad6c21ad0",
+      "imageSha256": "461f9ebeb79517dd8ad55b23c62a484ce869edd96477ad105bc1ccda1c4b6f71",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Semanas baixadas",
@@ -153,12 +159,12 @@
       "controlLabelPtBr": "Baixada",
       "expectedPtBr": "Sem conexão, o app continua mostrando as semanas guardadas, sempre com a data da pesquisa.",
       "recoveryPtBr": "Semana sem a marca? Conecte-se e toque em \"Baixar\".",
-      "altPtBr": "Painel “Semana de pesquisa” com as semanas 8–14 nov. 2026 e 1–7 nov. 2026 marcadas como “Baixada”.",
+      "altPtBr": "Painel “Semana de pesquisa” com as semanas 8–14 nov., 1–7 nov. e 18–24 out. 2026 marcadas como “Baixada”.",
       "target": {
         "x": 722,
-        "y": 1342,
+        "y": 1189,
         "width": 286,
-        "height": 108
+        "height": 106
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -166,26 +172,27 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu29-s7",
+      "navTitlePtBr": "Traçar a rota",
       "image": "/assets/app/map-05-route-preview-720w.webp",
-      "imageSha256": "2df54ebd8fada9c514abe4fa44899e7f344a4c0282ae8c1e3bb13772070add07",
+      "imageSha256": "45b1ca1523e11fae58d761a027874b7a74a9092171cbad42df584dafe314597f",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Prévia da rota",
       "prerequisite": "Pacote offline ativo e localização permitida.",
-      "instructionPtBr": "Na ficha de um posto, \"Rota e ir\" traça o caminho a partir da posição atual e mostra o tempo e a distância.",
+      "instructionPtBr": "Na ficha de um posto no mapa, \"Como chegar\" traça o caminho a partir da posição atual e mostra o tempo e a distância.",
       "controlLabelPtBr": "Iniciar navegação",
-      "expectedPtBr": "No exemplo: \"8 min · 5,1 km\". \"Editar rota\" ajusta o trajeto e \"Iniciar navegação\" começa a orientação.",
+      "expectedPtBr": "No exemplo: \"8 min · 5,1 km\" e \"Sem pedágio na rota\". \"Editar rota\" ajusta o trajeto e \"Iniciar navegação\" começa a orientação.",
       "recoveryPtBr": "Sem a permissão de localização não há ponto de partida; libere a localização nas configurações do Android.",
-      "altPtBr": "Mapa de Sorriso, MT, com a rota em azul da posição atual até um posto, o resumo 8 min · 5,1 km e os botões “Iniciar navegação”, “Editar rota” e “Manobras”.",
+      "altPtBr": "Mapa de Sorriso, MT, com a rota em azul da posição atual até um posto, o resumo 8 min · 5,1 km, a linha “Sem pedágio na rota” e os botões “Iniciar navegação”, “Abrir em outro app de mapas”, “Editar rota” e “Manobras”.",
       "target": {
         "x": 64,
-        "y": 1326,
+        "y": 1180,
         "width": 950,
         "height": 144
       },
@@ -195,28 +202,29 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/map/GuidanceControls.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-21",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu29-s8",
+      "navTitlePtBr": "Ler as manobras",
       "image": "/assets/app/map-06-route-maneuvers-720w.webp",
-      "imageSha256": "8b0b0d733a9e3a9502c5857e623fc4e1c6135ccc9b1d7a4246bbf6420d6a207c",
+      "imageSha256": "a8fcd560c160514aa1ecd171d8d6bbfe7a7cf16b055ee23251e34b2d3705b482",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de manobras da rota",
       "prerequisite": "Prévia da rota aberta.",
-      "instructionPtBr": "Toque em \"Manobras\" para ler cada conversão antes de sair.",
+      "instructionPtBr": "Toque em \"Manobras\" e role o cartão para ler cada conversão antes de sair.",
       "controlLabelPtBr": "Manobras",
       "expectedPtBr": "A lista mostra as instruções na ordem do trajeto.",
       "recoveryPtBr": "O X no topo fecha a prévia da rota.",
       "altPtBr": "Prévia da rota com a lista “Manobras” aberta, mostrando as instruções de conversão do trajeto em Sorriso, MT.",
       "target": {
-        "x": 420,
-        "y": 1104,
-        "width": 256,
-        "height": 112
+        "x": 412,
+        "y": 936,
+        "width": 288,
+        "height": 142
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -229,13 +237,14 @@
     },
     {
       "stepId": "tu29-s9",
+      "navTitlePtBr": "Navegar e parar",
       "image": "/assets/app/map-07-turn-by-turn-navigation-720w.webp",
-      "imageSha256": "2407da5bcf55a8b784a3687364d8e6f7f7fb0cde0a6d23d002d1267e2dd30c9c",
+      "imageSha256": "2cee8fffc2e39dc10b2de02b7c9194c0648a38d3593587296fae87f76ad32fcb",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Navegação em andamento",
       "prerequisite": "Botão \"Iniciar navegação\" tocado.",
-      "instructionPtBr": "\"Iniciar navegação\" começa a orientação curva a curva com o mapa offline. Há botões de zoom, de voz e para recentralizar o mapa.",
+      "instructionPtBr": "Toque em \"Iniciar navegação\" para começar a orientação curva a curva com o mapa offline. Há botões de zoom, de voz e para recentralizar o mapa.",
       "controlLabelPtBr": "Parar navegação",
       "expectedPtBr": "O topo mostra a próxima instrução e a distância até ela; a parte de baixo, o tempo e a distância restantes.",
       "recoveryPtBr": "\"Parar navegação\" encerra a orientação a qualquer momento.",

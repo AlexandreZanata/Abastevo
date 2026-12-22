@@ -6,11 +6,12 @@ summary: Compare os preços na bomba pela regra dos 70% ou pelo consumo real do 
 slug: etanol-ou-gasolina
 primaryQuery: calculadora etanol ou gasolina
 datePublished: 2026-11-14
-dateModified: 2026-11-17
+dateModified: 2026-12-21
 related:
   - /guias/etanol-ou-gasolina/
   - /guias/como-calcular-consumo-medio/
   - /guias/gasolina-comum-ou-aditivada/
+  - /consumo-de-carros/
   - /precos/
 ---
 
@@ -29,6 +30,8 @@ relação = preço do etanol ÷ preço da gasolina
 - O preço-limite do etanol é o preço da gasolina multiplicado por 0,70.
 
 Os 70% são uma média. Se você mediu o consumo do seu carro com os dois combustíveis, a referência passa a ser a relação entre os consumos (km/l com etanol ÷ km/l com gasolina), que é mais precisa para aquele veículo. Veja como medir no guia [como calcular o consumo médio do carro](/guias/como-calcular-consumo-medio/).
+
+Não mediu? Escolha a versão exata do seu carro no campo “Seu carro”: a calculadora usa os valores da tabela do Inmetro. Eles também estão na página de [consumo dos carros](/consumo-de-carros/).
 
 ## Exemplo resolvido
 
@@ -62,4 +65,4 @@ O aplicativo Android do abastevo, em desenvolvimento, mostra os dois preços de 
 ![Lista “Preços na sua cidade” em São Paulo, SP, com o filtro em “Menor preço” e cartões de etanol, gasolina comum e gasolina aditivada.](/assets/app/fuel-prices-05-lowest-price-720w.webp "Passo 2: os mesmos cartões com “Menor preço”.")
 ![Tela “Publicação” com um texto editorial do abastevo sobre como fazer a conta entre etanol e gasolina antes de abastecer.](/assets/app/forum-03-read-article-720w.webp "Passo 3: publicação editorial no “Fórum Abastevo”.")
 
-No exemplo da primeira captura, a média do etanol dividida pela da gasolina comum é 4,09 ÷ 6,34 ≈ 0,65. As capturas são de 17 de novembro de 2026. Veja o tutorial [Consultar a tabela ANP](/como-usar/precos-anp/).
+No exemplo da primeira captura, a média do etanol dividida pela da gasolina comum é 4,09 ÷ 6,34 ≈ 0,65. As capturas são de 17 de novembro, 21 de dezembro e 22 de dezembro de 2026. Veja o tutorial [Consultar a tabela ANP](/como-usar/precos-anp/).

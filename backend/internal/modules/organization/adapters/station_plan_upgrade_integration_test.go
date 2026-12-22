@@ -10,7 +10,7 @@ import (
 	"testing/fstest"
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -54,7 +54,7 @@ WHERE g.station_id=$1 AND g.status='active'`, station).Scan(&view); err != nil {
 		t.Fatal(err)
 	}
 	files[filename] = &fstest.MapFile{Data: append(slices.Clone(raw), []byte("\nSELECT 1/0;\n")...)}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, files); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, files); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatalf("forced failure did not occur after the migration: %v", err)
 	}
 	var clean bool
@@ -63,7 +63,7 @@ WHERE g.station_id=$1 AND g.status='active'`, station).Scan(&view); err != nil {
 		t.Fatalf("failed migration changed the station's previous proof: %v", err)
 	}
 	files[filename] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), f.AdminDSN, files); err != nil || !slices.Equal(applied, []string{"000284"}) || read() != before {
+	if applied, err := migratetest.Apply(t.Context(), f.AdminDSN, files); err != nil || !slices.Equal(applied, []string{"000284"}) || read() != before {
 		t.Fatalf("station meter recovery changed the earlier authority: %v / %v", applied, err)
 	}
 	var implicit bool

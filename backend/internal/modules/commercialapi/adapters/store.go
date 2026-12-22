@@ -234,7 +234,7 @@ func (s *Store) GetWorkspaceByAccount(ctx context.Context, accountID string) (Wo
 		v := pilotUntil.Time.UTC().Format(time.RFC3339)
 		ws.PilotUntil = &v
 	}
-	plan, termStart, termEnd, err := s.resolveEffectivePlan(ctx, ws.ID, ws.TermStart, ws.TermEnd, pilotCode, pilotUntil)
+	plan, termStart, termEnd, err := s.resolveEffectivePlan(ctx, s.Pool, ws.ID, ws.TermStart, ws.TermEnd, pilotCode, pilotUntil)
 	if err != nil {
 		return Workspace{}, err
 	}
@@ -244,7 +244,7 @@ func (s *Store) GetWorkspaceByAccount(ctx context.Context, accountID string) (Wo
 	return ws, nil
 }
 
-func (s *Store) resolveEffectivePlan(ctx context.Context, workspaceID string, wsStart, wsEnd time.Time, pilotCode pgtype.Text, pilotUntil pgtype.Timestamptz) (domain.Plan, time.Time, time.Time, error) {
+func (s *Store) resolveEffectivePlan(ctx context.Context, db rowQuerier, workspaceID string, wsStart, wsEnd time.Time, pilotCode pgtype.Text, pilotUntil pgtype.Timestamptz) (domain.Plan, time.Time, time.Time, error) {
 	now := s.now()
 	plan, _ := domain.LookupPlan(domain.PlanDeveloper)
 	termStart, termEnd := domain.NextMonthTerm(now)
@@ -257,7 +257,7 @@ func (s *Store) resolveEffectivePlan(ctx context.Context, workspaceID string, ws
 		}
 	}
 	if s.Billing != nil {
-		st, err := s.Billing.StatusByWorkspace(ctx, workspaceID)
+		st, err := s.Billing.statusByWorkspace(ctx, db, workspaceID)
 		if err == nil && st.Active {
 			if p, perr := domain.LookupPlan(st.PlanCode); perr == nil {
 				if p.MonthlyCalls >= plan.MonthlyCalls {
@@ -380,7 +380,7 @@ func (s *Store) IssueKey(ctx context.Context, workspaceID, label string, scopes,
 	if state != "ACTIVE" {
 		return domain.KeyMetadata{}, "", ErrWorkspaceClosed
 	}
-	plan, _, _, err := s.resolveEffectivePlan(ctx, workspaceID, wsStart, wsEnd, pilotCode, pilotUntil)
+	plan, _, _, err := s.resolveEffectivePlan(ctx, tx, workspaceID, wsStart, wsEnd, pilotCode, pilotUntil)
 	if err != nil {
 		return domain.KeyMetadata{}, "", err
 	}
@@ -494,7 +494,7 @@ func (s *Store) RotateKey(ctx context.Context, workspaceID, keyID, label string,
 	if wsState != "ACTIVE" {
 		return domain.KeyMetadata{}, "", ErrWorkspaceClosed
 	}
-	plan, _, _, err := s.resolveEffectivePlan(ctx, workspaceID, wsStart, wsEnd, pilotCode, pilotUntil)
+	plan, _, _, err := s.resolveEffectivePlan(ctx, tx, workspaceID, wsStart, wsEnd, pilotCode, pilotUntil)
 	if err != nil {
 		return domain.KeyMetadata{}, "", err
 	}
@@ -631,7 +631,7 @@ func (s *Store) UpdateKeyAllowlist(ctx context.Context, workspaceID, keyID strin
 	`, wsID).Scan(&pilotCode, &pilotUntil, &wsStart, &wsEnd); err != nil {
 		return ErrWorkspaceNotFound
 	}
-	plan, _, _, err := s.resolveEffectivePlan(ctx, workspaceID, wsStart, wsEnd, pilotCode, pilotUntil)
+	plan, _, _, err := s.resolveEffectivePlan(ctx, s.Pool, workspaceID, wsStart, wsEnd, pilotCode, pilotUntil)
 	if err != nil {
 		return err
 	}
@@ -704,9 +704,11 @@ func (s *Store) loadAuthEntry(ctx context.Context, keyID string) (AuthEntry, err
 	err = s.Pool.QueryRow(ctx, `
 		SELECT k.id, k.workspace_id, k.family_id, k.label, k.scopes, k.verifier,
 		       k.ip_allowlist, k.state, k.revision, k.issued_at, k.expires_at, k.overlap_until,
-		       w.state, w.pilot_plan_code, w.pilot_until, w.term_start, w.term_end
+		       CASE WHEN a.status = 'active' THEN w.state ELSE 'SUSPENDED' END,
+		       w.pilot_plan_code, w.pilot_until, w.term_start, w.term_end
 		FROM commercial_api_keys k
 		JOIN commercial_api_workspaces w ON w.id = k.workspace_id
+		JOIN accounts a ON a.id = w.account_id
 		WHERE k.id = $1
 	`, kID).Scan(
 		&kID, &wid, &fid, &entry.Key.Label, &entry.Key.Scopes, &entry.Verifier,
@@ -728,7 +730,7 @@ func (s *Store) loadAuthEntry(ctx context.Context, keyID string) (AuthEntry, err
 	if overlap.Valid {
 		entry.Key.OverlapUntil = overlap.Time.UTC()
 	}
-	plan, termStart, termEnd, err := s.resolveEffectivePlan(ctx, entry.Key.WorkspaceID, wsStart, wsEnd, pilotCode, pilotUntil)
+	plan, termStart, termEnd, err := s.resolveEffectivePlan(ctx, s.Pool, entry.Key.WorkspaceID, wsStart, wsEnd, pilotCode, pilotUntil)
 	if err != nil {
 		return AuthEntry{}, err
 	}
@@ -747,9 +749,10 @@ func (s *Store) loadAuthEntry(ctx context.Context, keyID string) (AuthEntry, err
 	return entry, nil
 }
 
-// RecordBillableCall increments a sharded bucket and daily aggregate without
-// holding a single hot-row lock on the workspace.
-func (s *Store) RecordBillableCall(ctx context.Context, entry AuthEntry, endpointGroup, statusClass string, billable bool) {
+// RecordCall increments a sharded bucket and daily aggregate without holding
+// a single hot-row lock on the workspace. units is what the answer costs in
+// monthly calls; zero records the request in the daily breakdown only.
+func (s *Store) RecordCall(ctx context.Context, entry AuthEntry, endpointGroup, statusClass string, units int64) {
 	if s.Pool == nil {
 		return
 	}
@@ -759,23 +762,23 @@ func (s *Store) RecordBillableCall(ctx context.Context, entry AuthEntry, endpoin
 	}
 	now := s.now()
 	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	if billable {
+	if units > 0 {
 		shard := int16(s.shardSeq.Add(1) % usageShards)
 		if _, err := s.Pool.Exec(ctx, `
 			INSERT INTO commercial_api_usage_buckets (workspace_id, term_start, shard, calls)
-			VALUES ($1, $2, $3, 1)
+			VALUES ($1, $2, $3, $4)
 			ON CONFLICT (workspace_id, term_start, shard)
-			DO UPDATE SET calls = commercial_api_usage_buckets.calls + 1
-		`, wsID, entry.TermStart, shard); err == nil {
-			s.AuthCache.AddLocalUsage(entry.Key.ID, 1)
+			DO UPDATE SET calls = commercial_api_usage_buckets.calls + EXCLUDED.calls
+		`, wsID, entry.TermStart, shard, units); err == nil {
+			s.AuthCache.AddLocalUsage(entry.Key.ID, units)
 		}
 	}
 	_, _ = s.Pool.Exec(ctx, `
 		INSERT INTO commercial_api_usage_daily (workspace_id, term_start, day, endpoint_group, status_class, calls)
-		VALUES ($1, $2, $3, $4, $5, 1)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (workspace_id, term_start, day, endpoint_group, status_class)
-		DO UPDATE SET calls = commercial_api_usage_daily.calls + 1
-	`, wsID, entry.TermStart, day, endpointGroup, statusClass)
+		DO UPDATE SET calls = commercial_api_usage_daily.calls + EXCLUDED.calls
+	`, wsID, entry.TermStart, day, endpointGroup, statusClass, max(units, 1))
 	if kID, kErr := parseUUID(entry.Key.ID); kErr == nil {
 		_, _ = s.Pool.Exec(ctx, `
 			INSERT INTO commercial_api_key_activity (key_id, last_used_at)
@@ -809,7 +812,7 @@ func (s *Store) Usage(ctx context.Context, workspaceID string) (UsageSummary, er
 	if err != nil {
 		return UsageSummary{}, ErrUnavailable
 	}
-	plan, termStart, termEnd, err := s.resolveEffectivePlan(ctx, workspaceID, wsStart, wsEnd, pilotCode, pilotUntil)
+	plan, termStart, termEnd, err := s.resolveEffectivePlan(ctx, s.Pool, workspaceID, wsStart, wsEnd, pilotCode, pilotUntil)
 	if err != nil {
 		return UsageSummary{}, err
 	}

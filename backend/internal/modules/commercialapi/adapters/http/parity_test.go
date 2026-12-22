@@ -36,11 +36,12 @@ func TestCommercialOpenAPIParityAndSandbox(t *testing.T) {
 
 	r := chi.NewRouter()
 	h := apihttp.DataHandler{
-		Store:         &adapters.Store{},
-		Reader:        &adapters.DataReader{},
-		Limiter:       adapters.NewTokenBucket(128, nil),
-		CursorSecret:  []byte("0123456789abcdef0123456789abcdef"),
-		SandboxPerMin: 60,
+		Store:          &adapters.Store{},
+		Reader:         &adapters.DataReader{},
+		Limiter:        adapters.NewTokenBucket(128, nil),
+		SandboxLimiter: adapters.NewTokenBucket(128, nil),
+		CursorSecret:   []byte("0123456789abcdef0123456789abcdef"),
+		SandboxPerMin:  60,
 	}
 	h.RegisterRoutes(r)
 

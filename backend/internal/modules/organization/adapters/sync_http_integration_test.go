@@ -17,6 +17,7 @@ import (
 	accountpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
 	identity "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	d "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/domain"
 	eventpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgevent/adapters"
 	event "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgevent/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
@@ -471,6 +472,69 @@ func TestOrganizationSyncLateSourceDenialWithholdsCommittedPrefix(t *testing.T) 
 	for _, table := range []string{"org_sync_operations", "org_sync_acknowledgements", "org_sync_effects", "org_sync_test_records"} {
 		if got := syncCount(t, fx.syncFixtureState, table); got != 1 {
 			t.Fatal("late source denial rolled back or duplicated a committed prefix", table, got)
+		}
+	}
+}
+
+// B-BR-EMP-652, BUC-EMP-358. A pilot batch mixes allowed facts with excluded
+// ones. Only the excluded ones end, their content is not stored, and a resend
+// returns the same receipts.
+func TestPilotSyncRefusesOnlyTheExcludedOperation(t *testing.T) {
+	fx := syncHTTPFixture(t)
+	tx, err := fx.f.Admin.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(t.Context())) }()
+	for _, statement := range []string{"SET LOCAL session_replication_role='replica'",
+		"UPDATE org_onboarding_commands SET terms_kind='PILOT',terms_version='" + d.PilotTermsVersion + "',terms_digest='" + d.PilotTermsDigest + "' WHERE kind='CREATED' AND org_id='" + fx.scope.OrgID().String() + "'"} {
+		if tag, err := tx.Exec(t.Context(), statement); err != nil || strings.HasPrefix(statement, "UPDATE") && tag.RowsAffected() != 1 {
+			t.Fatal("pilot fixture", err)
+		}
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	fact := func(edit func(map[string]any)) protocol.Operation {
+		return syncHTTPOperation(t, fx.deviceFixtureState, fx.source.EnrollmentID, func(value map[string]any) {
+			value["type"], value["entity"] = syncTestType, map[string]any{"type": "setting", "id": fx.target, "expected_revision": nil}
+			value["payload"] = map[string]any{"value": "Synthetic allowed fact"}
+			if edit != nil {
+				edit(value)
+			}
+		})
+	}
+	first := fact(nil)
+	plate := fact(func(value map[string]any) {
+		value["payload"] = map[string]any{"value": "Synthetic fact", "plate": "SYN0A00"}
+	})
+	photo := fact(func(value map[string]any) {
+		value["attachments"] = []any{map[string]any{"id": onboardingID(t), "sha256": strings.Repeat("a", 64), "bytes": 1024, "mime": "image/jpeg"}}
+	})
+	last := fact(nil)
+	batch := []protocol.Operation{first, plate, photo, last}
+	receipts := syncHTTPCall(t, fx, http.StatusOK, batch...)
+	for i, want := range []string{protocol.Accepted, protocol.Rejected, protocol.Rejected, protocol.Accepted} {
+		ack, err := protocol.ParseAcknowledgement(receipts[i], batch[i])
+		if err != nil || ack.Result() != want || want == protocol.Rejected && ack.Code() != "MALFORMED" {
+			t.Fatalf("pilot outcome %d result=%s code=%s", i, ack.Result(), ack.Code())
+		}
+	}
+	for table, want := range map[string]int{"org_sync_operations": 4, "org_sync_acknowledgements": 4, "org_sync_effects": 2, "org_sync_test_records": 2} {
+		if got := syncCount(t, fx.syncFixtureState, table); got != want {
+			t.Fatalf("pilot batch %s got %d want %d", table, got, want)
+		}
+	}
+	for _, table := range []string{"org_sync_operations", "org_sync_acknowledgements", "org_audit_events"} {
+		var leaked bool
+		if err := fx.f.Admin.QueryRow(t.Context(), "SELECT EXISTS(SELECT 1 FROM "+table+" r WHERE to_jsonb(r)::text LIKE '%SYN0A00%')").Scan(&leaked); err != nil || leaked {
+			t.Fatal("excluded content reached", table, err)
+		}
+	}
+	again := syncHTTPCall(t, fx, http.StatusOK, batch...)
+	for i := range receipts {
+		if !bytes.Equal(receipts[i], again[i]) {
+			t.Fatal("a resend changed a pilot receipt")
 		}
 	}
 }

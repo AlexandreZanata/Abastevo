@@ -84,3 +84,7 @@ WHERE id = @id AND state = 'active';
 UPDATE claim_declarations
 SET state = 'expired'
 WHERE id = @id AND state = 'active';
+
+-- name: CancelAccountClaims :execrows
+UPDATE profile_claims SET state = 'cancelled', updated_at = now()
+WHERE account_id = @account_id AND state NOT IN ('approved', 'denied', 'cancelled', 'expired');

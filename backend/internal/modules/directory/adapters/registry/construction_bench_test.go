@@ -35,7 +35,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 // constructionDB holds an isolated fresh database with per-stage timings.
@@ -75,7 +75,7 @@ func timedFreshStore(b *testing.B) *constructionDB {
 	createMS := time.Since(stage).Seconds() * 1000
 	parsed.Path = "/" + name
 	stage = time.Now()
-	if _, err := migrate.Apply(ctx, parsed.String(), dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, parsed.String(), dbmigrations.Files); err != nil {
 		b.Fatalf("migrate: %v", err)
 	}
 	migrateMS := time.Since(stage).Seconds() * 1000

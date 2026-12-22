@@ -1,6 +1,7 @@
 package application
 
 import (
+	"math"
 	"testing"
 )
 
@@ -53,6 +54,10 @@ func TestValidateNearby(t *testing.T) {
 		{"lat over", 91, 0, 3000, 20, ""},
 		{"lat under", -91, 0, 3000, 20, ""},
 		{"lon over", 0, 181, 3000, 20, ""},
+		{"lat not a number", math.NaN(), 0, 3000, 20, ""},
+		{"lon not a number", 0, math.NaN(), 3000, 20, ""},
+		{"lat infinite", math.Inf(1), 0, 3000, 20, ""},
+		{"key not a number", 0, 0, 3000, 20, "NaN:d6c74c23-63db-4c24-a2e5-408cb23bad26"},
 		{"radius small", 0, 0, 99, 20, ""},
 		{"radius big", 0, 0, 15001, 20, ""},
 		{"bad key", 0, 0, 3000, 20, "nope"},

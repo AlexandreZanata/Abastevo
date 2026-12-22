@@ -1,0 +1,186 @@
+{
+  "lessonId": "TU15",
+  "slug": "revisar-precos",
+  "titlePtBr": "Recortar e revisar valores",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098",
+  "steps": [
+    {
+      "stepId": "tu15-s1",
+      "navTitlePtBr": "Comece pela conferência",
+      "image": "/assets/app/photo-review-01-photo-720w.webp",
+      "imageSha256": "4a37806a63bc2ee953038d10194944231bb311b9cd17e26ad1cefaffff8f2e0a",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Comece pela conferência",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Depois da foto, o app abre \"Confira os preços\". Nada é enviado até você tocar no botão de envio.",
+      "controlLabelPtBr": "Confira os preços",
+      "expectedPtBr": "No topo aparecem a miniatura da foto, o nome do posto, quantos preços há e os botões \"Ampliar\" e \"Nova foto\".",
+      "recoveryPtBr": "\"Trocar posto\", no fim da lista, pede confirmação e descarta a foto e os preços editados.",
+      "altPtBr": "Etapa 3 com o cartão da foto do “Posto Exemplo”, os botões “Ampliar” e “Nova foto” e a lista de combustíveis. Exemplo ilustrativo com postos e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 44,
+        "y": 434,
+        "width": 992,
+        "height": 320
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu15-s2",
+      "navTitlePtBr": "Amplie e recorte a foto",
+      "image": "/assets/app/contribute-price-06-photo-attached-720w.webp",
+      "imageSha256": "3eb8d733ae2edd9916f1068f4eb575e2a1ddd6eac1031515591d5ee56677169b",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Amplie e recorte a foto",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Toque em \"Ampliar\". Aproxime e arraste a foto com os dedos e toque em \"Recortar na moldura\".",
+      "controlLabelPtBr": "Recortar na moldura",
+      "expectedPtBr": "O app lê os preços no recorte.",
+      "recoveryPtBr": "Dois toques desfazem o zoom. \"Ler de novo\" repete a leitura, e o X no topo fecha a foto sem recortar.",
+      "altPtBr": "Foto da placa ampliada, com a moldura de recorte e os botões “Recortar na moldura” e “Ler de novo”. Exemplo ilustrativo com postos e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 42,
+        "y": 1522,
+        "width": 996,
+        "height": 122
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu15-s3",
+      "navTitlePtBr": "Corrija um preço",
+      "image": "/assets/app/photo-review-02-values-720w.webp",
+      "imageSha256": "8084c86a942f04ad8af1b9468b832289c2105714dee1f20917b331145f276feb",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Corrija um preço",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Toque no preço que está diferente da placa e digite o valor certo. Enquanto você edita, o lápis vira um X, que remove aquele combustível.",
+      "controlLabelPtBr": "Preço do combustível",
+      "expectedPtBr": "Só os combustíveis que ficaram na lista, com preço, são enviados.",
+      "recoveryPtBr": "Se aparecer \"Confira este valor (ex.: 5,89)\", o número não parece um preço: digite de novo.",
+      "altPtBr": "Linha da “Gasolina Podium” em edição, com o valor digitado e o X para remover o combustível. Exemplo ilustrativo com postos e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 44,
+        "y": 1110,
+        "width": 992,
+        "height": 160
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu15-s4",
+      "navTitlePtBr": "Diga qual é o combustível",
+      "image": "/assets/app/photo-review-04-choose-fuel-720w.webp",
+      "imageSha256": "05aa2ed051aca6f565a185ddb1fd36d967b257aaceffb5b0400651aaab071248",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Diga qual é o combustível",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Quando o app lê um preço sem nome, ele pergunta \"Qual combustível é este?\". Toque em uma das sugestões ou em \"Outro\".",
+      "controlLabelPtBr": "Qual combustível é este?",
+      "expectedPtBr": "O preço entra na lista com o combustível escolhido. Sem resposta, ele fica fora do envio.",
+      "recoveryPtBr": "Se o número não é um preço de combustível, ignore-o no X.",
+      "altPtBr": "Cartão “Qual combustível é este?” com o valor lido, as sugestões “Gasolina aditivada” e “Diesel S500” e o botão “Outro”. Exemplo ilustrativo com postos e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 42,
+        "y": 1022,
+        "width": 996,
+        "height": 460
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    },
+    {
+      "stepId": "tu15-s5",
+      "navTitlePtBr": "Confirme o preço padrão",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "Passo descrito em texto: o aviso só aparece quando a foto mostra uma condição de preço.",
+      "state": "Confirme o preço padrão",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Se aparecer o aviso de preço com restrições, informe apenas o preço disponível sem forma de pagamento, aplicativo ou cadastro e marque \"Conferi que estes são os preços padrão.\", acima do botão de envio.",
+      "controlLabelPtBr": "Conferi que estes são os preços padrão.",
+      "expectedPtBr": "O envio é liberado com a caixa marcada. Qualquer edição de preço desmarca a caixa, para você conferir de novo.",
+      "recoveryPtBr": "Se o preço só vale com aplicativo ou cadastro, não o envie como preço padrão.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu15-s6",
+      "navTitlePtBr": "Envie",
+      "image": "/assets/app/photo-review-03-send-720w.webp",
+      "imageSha256": "55c69892f89b8d2facaa4570b42b2e9fe8787e21ec118432c5348b0433359c1e",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Envie",
+      "prerequisite": "Posto escolhido e foto tirada.",
+      "instructionPtBr": "Toque em \"Enviar 5 preços\". Se faltou algum combustível, use antes \"Adicionar combustível\".",
+      "controlLabelPtBr": "Enviar 5 preços",
+      "expectedPtBr": "O app salva os preços e começa o envio.",
+      "recoveryPtBr": "O botão só funciona com foto anexada e ao menos um preço. A foto precisa ser enviada em até 24 horas.",
+      "altPtBr": "Fim da conferência com “Adicionar combustível”, “Trocar posto” e o botão “Enviar 5 preços”. Exemplo ilustrativo com postos e preços fictícios; nada foi enviado.",
+      "target": {
+        "x": 42,
+        "y": 1690,
+        "width": 996,
+        "height": 134
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+        "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": true
+    }
+  ]
+}

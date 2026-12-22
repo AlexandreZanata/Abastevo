@@ -7,6 +7,7 @@ import (
 )
 
 func TestSampleMeanRoundsHalfUpAndNeedsFiveStations(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		sum      int64
 		stations int
@@ -36,6 +37,7 @@ func TestSampleMeanRoundsHalfUpAndNeedsFiveStations(t *testing.T) {
 }
 
 func TestSummaryTablesShowTheMeanOnlyFromFiveStations(t *testing.T) {
+	t.Parallel()
 	pages := portalPages(t, generatePricePortal(t, nil))
 	city := sectionAfter(pages["precos/mt/cuiaba/index.html"], "<h2>Resumo por combustível</h2>")
 	// Combustível, Unidade, Amostra, Observações, Mínimo, Máximo, Média, Dispersão, Amostra.
@@ -62,6 +64,7 @@ func TestSummaryTablesShowTheMeanOnlyFromFiveStations(t *testing.T) {
 }
 
 func TestFuelHubTablesCarryTheMean(t *testing.T) {
+	t.Parallel()
 	hub := portalPages(t, generatePricePortal(t, nil))["precos/gasolina-comum/index.html"]
 	states := sectionAfter(hub, "<h2>Por estado</h2>")
 	if got := tableRow(states, "Mato Grosso (MT)"); !reflect.DeepEqual(got, []string{"Mato Grosso (MT)", "10 postos", "R$ 6,000", "R$ 6,500", "R$ 6,230", "R$ 0,500"}) {
@@ -82,6 +85,7 @@ func TestFuelHubTablesCarryTheMean(t *testing.T) {
 }
 
 func TestComparisonShowsMovementOnlyForTheSameStationSample(t *testing.T) {
+	t.Parallel()
 	pages := portalPages(t, generatePricePortal(t, nil))
 	const heading = "<h2>Comparação com a pesquisa anterior</h2>"
 	city := sectionAfter(pages["precos/mt/cuiaba/index.html"], heading)
@@ -135,6 +139,7 @@ func TestComparisonShowsMovementOnlyForTheSameStationSample(t *testing.T) {
 }
 
 func TestMethodologyExplainsTheMeanAndThePortalStaysValid(t *testing.T) {
+	t.Parallel()
 	out := generatePricePortal(t, nil)
 	methodology := readPortal(t, out, "metodologia/index.html")
 	if !strings.Contains(methodology, `id="media-da-amostra"`) || !strings.Contains(methodology, "Só aparece quando a amostra tem pelo menos 5 postos.") {
@@ -149,6 +154,7 @@ func TestMethodologyExplainsTheMeanAndThePortalStaysValid(t *testing.T) {
 }
 
 func TestDerivedPricePagesLinkTheOfficialANPSource(t *testing.T) {
+	t.Parallel()
 	out := generatePricePortal(t, nil)
 	for _, route := range []string{"precos/index.html", "precos/mt/index.html", "precos/mt/cuiaba/index.html", "precos/etanol-ou-gasolina/index.html"} {
 		page := readPortal(t, out, route)

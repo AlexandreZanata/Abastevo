@@ -28,7 +28,7 @@ import (
 	subadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/adapters"
 	subdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 const (
@@ -87,7 +87,7 @@ func pay19FreshPool(t *testing.T) *pgxpool.Pool {
 		}
 	})
 	u.Path = "/" + name
-	if _, err := migrate.Apply(ctx, u.String(), dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, u.String(), dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(ctx, u.String())

@@ -122,22 +122,6 @@ The [subscription design](../modules/subscriptions.md) records the separate plan
 - **Risks and assumptions:** The [subscription design](../modules/subscriptions.md) and billing approvals govern detailed transitions, fiscal scope and activation. This recovery does not admit a provider or price.
 - **Done when:** The stated result and denials pass the listed validation profiles.
 
-### EMP-SUBS-008 — Panel: plan and billing
-- **Meta:** module SUBS · phase F8 · cut - · priority P1 · type WEB · size M · state TODO
-- **Objective:** Present scoped plan, capabilities, limits and billing status in the company panel.
-- **Rules and use cases:** EDR-024, BR-AUTH-009, BR-TRUTH-001, REQ-16.2
-- **Depends on:** EMP-SUBS-006, EMP-SUBS-007, EMP-PLAT-008
-- **Read first:** [decision register](../decisions.md), [state model](../state-model.md), [product vision](../product-vision.md) and [journeys](../journeys.md)
-- **Scope:** in: authorized company billing views · out: purchase links in Android and provider activation
-- **Areas:** existing: account entitlements, scoped capabilities and payment policy · proposed: independent organization catalog, billing state and consumers
-- **Steps:** Pin the stated acceptance and denial cases before changing the owning entry point. Verify the affected consumers.
-- **Deliverable:** Plan state and pending changes come from server records. Personal tier remains separate.
-- **Acceptance:** Plan state and pending changes come from server records. Personal tier remains separate.
-- **Negative cases:** Wrong organization, payment success inferred, unapproved price displayed or action hidden instead of checked.
-- **Validation:** V-WEB, V-AUTHZ, V-ISO, V-PRIV · migration: rehearse additive upgrade and recovery if persistent state changes · rollback: close the new entry and preserve accepted evidence
-- **Risks and assumptions:** The [subscription design](../modules/subscriptions.md) and billing approvals govern detailed transitions, fiscal scope and activation. This recovery does not admit a provider or price.
-- **Done when:** The stated result and denials pass the listed validation profiles.
-
 ### EMP-SUBS-009 — Usage metering: active vehicles, stations, storage and API volume
 - **Meta:** module SUBS · phase F8 · cut - · priority P1 · type JOB · size M · state TODO
 - **Objective:** Meter approved organization resources and usage from named sources.
@@ -183,22 +167,6 @@ The [subscription design](../modules/subscriptions.md) records the separate plan
 - **Acceptance:** A billing record distinguishes internal status from fiscal verification and preserves exact totals.
 - **Negative cases:** Provider confirmation invented, undisclosed real-data use or duplicate financial record.
 - **Validation:** V-DOC, V-API, V-SQL, V-IDEM, V-MONEY · migration: rehearse additive upgrade and recovery if persistent state changes · rollback: close the new entry and preserve accepted evidence
-- **Risks and assumptions:** The [subscription design](../modules/subscriptions.md) and billing approvals govern detailed transitions, fiscal scope and activation. This recovery does not admit a provider or price.
-- **Done when:** The stated result and denials pass the listed validation profiles.
-
-### EMP-PUB-001 — Personal and enterprise separation in app storage and interface
-- **Meta:** module PUB · phase F1 · cut C1 · priority P0 · type APP · size M · state TODO
-- **Objective:** Keep personal and company records separate across local storage and UI.
-- **Rules and use cases:** BR-TEN-004, BR-TEN-010, BR-SRC-003, BR-PRIV-016, REQ-01.4
-- **Depends on:** EMP-PLAT-011
-- **Read first:** [decision register](../decisions.md), [state model](../state-model.md), [product vision](../product-vision.md) and [journeys](../journeys.md)
-- **Scope:** in: explicit context and partitioned state · out: sharing queues or record ownership
-- **Areas:** existing: account entitlements, scoped capabilities and payment policy · proposed: independent organization catalog, billing state and consumers
-- **Steps:** Pin the stated acceptance and denial cases before changing the owning entry point. Verify the affected consumers.
-- **Deliverable:** Personal mode and each organization load only their authorized stores.
-- **Acceptance:** Personal mode and each organization load only their authorized stores.
-- **Negative cases:** Personal data appears in company mode or a queued operation changes context.
-- **Validation:** V-APP, V-SYNC, V-ISO, V-PRIV · migration: rehearse additive upgrade and recovery if persistent state changes · rollback: close the new entry and preserve accepted evidence
 - **Risks and assumptions:** The [subscription design](../modules/subscriptions.md) and billing approvals govern detailed transitions, fiscal scope and activation. This recovery does not admit a provider or price.
 - **Done when:** The stated result and denials pass the listed validation profiles.
 

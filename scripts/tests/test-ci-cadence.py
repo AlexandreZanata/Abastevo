@@ -5,15 +5,24 @@ installation. Validate workflow YAML independently when its shape changes.
 """
 from pathlib import Path
 import re
+import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-CONDITION = "    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}"
+READY = "github.event_name != 'pull_request' || github.event.pull_request.draft == false"
+SCOPE = f"    if: ${{{{ {READY} }}}}"
+CHECKS = f"    if: ${{{{ ({READY}) && needs.scope.outputs.verified != 'true' }}}}"
+REQUIRED = f"    if: ${{{{ always() && ({READY}) }}}}"
+
+
+def jobs(workflow):
+    return dict(re.findall(r'(?ms)^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|\Z)', workflow.split('\njobs:\n', 1)[1]))
 
 
 class CadenceTests(unittest.TestCase):
     def test_backups_and_drafts_do_not_execute_jobs(self):
-        for name, job_count in (('quick', 1), ('backend', 2), ('ci', 1)):
+        for name, checks in (('quick', ['parts']), ('backend', ['integration']), ('ci', ['test', 'size'])):
             workflow = (ROOT / f'.github/workflows/{name}.yml').read_text()
             with self.subTest(workflow=name):
                 push = workflow.split('  push:\n', 1)[1].split('\n  pull_request:', 1)[0]
@@ -25,9 +34,51 @@ class CadenceTests(unittest.TestCase):
                 self.assertIn('synchronize', types)
                 self.assertIn('permissions:\n  contents: read\n', workflow)
                 self.assertIn('  cancel-in-progress: true\n', workflow)
-                jobs = re.findall(r'(?m)^  [a-z]+:\n(    if: [^\n]+)', workflow.split('\njobs:\n', 1)[1])
-                self.assertEqual(len(jobs), job_count)
-                self.assertTrue(all(condition == CONDITION for condition in jobs))
+                found = jobs(workflow)
+                self.assertEqual(set(found), {'scope', *checks, 'record'} | ({'quick'} if name == 'quick' else set()))
+                self.assertIn(SCOPE + '\n', found['scope'])
+                for check in checks:
+                    self.assertIn('    needs: scope\n' + CHECKS + '\n', found[check])
+                # Without a condition the record is skipped unless every check passed.
+                self.assertIn(f'    needs: [{", ".join(checks)}]\n', found['record'])
+                self.assertNotRegex(found['record'], r'(?m)^    if:')
+                self.assertNotIn('continue-on-error', workflow)
+
+    def test_the_release_build_is_checked_before_the_merge_without_a_secret(self):
+        size = jobs((ROOT / '.github/workflows/ci.yml').read_text())['size']
+        self.assertIn('./gradlew :app:assembleRelease :app:verifyReleaseApkSize ', size)
+        self.assertNotIn('secrets.', size)
+
+    def test_only_main_asks_for_an_earlier_result(self):
+        for name in ('quick', 'backend', 'ci'):
+            found = jobs((ROOT / f'.github/workflows/{name}.yml').read_text())
+            with self.subTest(workflow=name):
+                self.assertIn(f'run: python3 scripts/ci-verified-tree.py check --workflow {name}\n', found['scope'])
+                self.assertIn(f'run: python3 scripts/ci-verified-tree.py record --workflow {name}\n', found['record'])
+                self.assertIn('      verified: ${{ steps.tree.outputs.verified }}\n', found['scope'])
+        self.assertIn('REUSED_ON = {"ios": ("push", "pull_request")}\n', (ROOT / 'scripts/ci-verified-tree.py').read_text())
+
+    def test_caches_are_written_on_main_and_hold_no_test_result(self):
+        for name in ('quick', 'backend', 'ci'):
+            workflow = (ROOT / f'.github/workflows/{name}.yml').read_text()
+            with self.subTest(workflow=name):
+                self.assertIn('actions/cache/restore@', workflow)
+                self.assertNotIn('actions/cache/save@', workflow)
+                self.assertNotRegex(workflow, r'(?m)^ +cache: (true|gradle)$')
+        cache = (ROOT / '.github/workflows/ci-cache.yml').read_text()
+        self.assertNotIn('pull_request', cache.split('\njobs:\n', 1)[0])
+        for command in re.findall(r'go test [^\n]*', cache):
+            self.assertIn("-run '^$'", command)
+        self.assertIn('AbstractTestTask>().configureEach { enabled = false }', cache)
+        # Workflows with signing keys or registry access build from nothing.
+        for name in ('release-staging', 'android-play-deploy', 'android-release'):
+            self.assertNotIn('actions/cache', (ROOT / f'.github/workflows/{name}.yml').read_text())
+
+    def test_every_action_is_pinned_by_commit(self):
+        for path in [*(ROOT / '.github').rglob('*.yml')]:
+            for used in re.findall(r'(?m)^\s*(?:- )?uses: (\S+)', path.read_text()):
+                with self.subTest(path=path.name, used=used):
+                    self.assertRegex(used, r'^(\./\S+|\S+@[0-9a-f]{40})$')
 
     def test_required_ready_check_has_no_path_filter(self):
         quick = (ROOT / '.github/workflows/quick.yml').read_text()
@@ -35,7 +86,20 @@ class CadenceTests(unittest.TestCase):
         self.assertNotIn('paths:', events)
         self.assertNotIn('paths-ignore:', events)
         self.assertIn('    name: Quick verification\n', quick)
-        self.assertIn('        run: make quick-verify\n', quick)
+        found = jobs(quick)
+        self.assertIn('        run: make quick-verify PART=${{ matrix.part }}\n', found['parts'])
+        self.assertIn('    name: Quick verification\n', found['quick'])
+        self.assertIn('    needs: [scope, parts]\n' + REQUIRED + '\n', found['quick'])
+        self.assertIn('          test "$SCOPE" = success\n', found['quick'])
+        self.assertIn('          test "$PARTS" = success || { test "$PARTS" = skipped && test "$VERIFIED" = true; }\n', found['quick'])
+
+    def test_the_parts_of_the_quick_gate_are_the_whole_gate(self):
+        quick = (ROOT / '.github/workflows/quick.yml').read_text()
+        script = (ROOT / 'scripts/quick-verify.sh').read_text()
+        parts = re.search(r'(?m)^        part: \[(.*)\]$', quick).group(1).split(', ')
+        self.assertEqual(sorted(parts), sorted(set(re.findall(r'\bruns ([a-z]+)\b', script))))
+        self.assertIn(f"    all|{'|'.join(parts)}) ;;\n", script)
+        self.assertIn('PART="${PART:-all}"', script)
 
     def test_release_gate_workflows_run_on_every_main_push(self):
         # release-staging waits for quick, CI and backend on the exact main
@@ -49,6 +113,47 @@ class CadenceTests(unittest.TestCase):
         release = (ROOT / '.github/workflows/release-staging.yml').read_text()
         for name in ('quick', 'ci', 'backend'):
             self.assertIn(f'.github/workflows/{name}.yml', release)
+
+
+    def test_ios_reuses_a_result_only_for_the_files_that_start_it(self):
+        workflow = (ROOT / '.github/workflows/ios.yml').read_text()
+        events, found = workflow.split('\npermissions:', 1)[0], jobs(workflow)
+        paths = [re.findall(r"(?m)^      - '(.*)'$", part) for part in events.split('\n  push:\n')]
+        self.assertEqual(paths[0], paths[1])
+        script = (ROOT / 'scripts/ci-verified-tree.py').read_text()
+        only = re.findall(r'"([^"]+)"', script.split('ONLY = {"ios": (', 1)[1].split(')}', 1)[0])
+        self.assertEqual(sorted(only), sorted(path.removesuffix('**') for path in paths[0]))
+        self.assertNotIn('*', ''.join(only))
+        self.assertEqual(set(found), {'scope', 'xcode', 'archive', 'devices', 'record'})
+        self.assertIn(SCOPE + '\n', found['scope'])
+        self.assertIn('run: python3 scripts/ci-verified-tree.py check --workflow ios\n', found['scope'])
+        for check in ('xcode', 'archive', 'devices'):
+            self.assertIn('    needs: scope\n' + CHECKS + '\n', found[check])
+        self.assertIn('    needs: [xcode, archive, devices]\n', found['record'])
+        self.assertNotRegex(found['record'], r'(?m)^    if:')
+        self.assertNotIn('continue-on-error', workflow)
+        # Five macOS jobs run at a time; a sixth would wait for one to end.
+        legs = re.search(r'(?m)^        leg: \[(.*?)\]$', workflow).group(1).split(', ')
+        self.assertLessEqual(len(legs) + 2, 5)
+
+    def test_ios_legs_cover_every_test_once(self):
+        workflow = (ROOT / '.github/workflows/ios.yml').read_text()
+        legs = re.search(r'(?m)^        leg: \[(.*?)\]$', workflow).group(1).split(', ')
+        listed = {}
+        for leg in legs:
+            flags = subprocess.run([sys.executable, str(ROOT / 'scripts/ios-test-leg.py'), leg], check=True, capture_output=True, text=True).stdout.split()
+            listed[leg] = flags
+        rest = [flag.removeprefix('-skip-testing:') for flag in listed.pop('rest')]
+        chosen = [flag.removeprefix('-only-testing:') for flags in listed.values() for flag in flags]
+        self.assertTrue(all(listed.values()))
+        # Every test a leg names runs there alone, and "rest" skips exactly those.
+        self.assertEqual(len(chosen), len(set(chosen)))
+        self.assertEqual(sorted(rest), sorted(chosen))
+        for name in chosen:
+            target, suite, test = name.split('/')
+            source = (ROOT / f'iosApp/Tests/{target}/{suite}.swift').read_text()
+            self.assertIn(f'    func {test}() throws {{\n', source)
+        self.assertIn('      fail-fast: false\n', workflow)
 
 
 if __name__ == '__main__':

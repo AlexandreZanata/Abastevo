@@ -50,6 +50,9 @@ def run():
         portal = Path(portal_directory)
         shutil.copytree(ROOT / "business-web/dist", tree / "empresas")
         (tree / "index.html").write_text("Synthetic landing sentinel")
+        association = tree / ".well-known" / "apple-app-site-association"
+        association.parent.mkdir()
+        association.write_text('{"applinks":{"details":[]}}')
         (tree / "revendas").mkdir()
         (tree / "revendas/index.html").write_text("Comparison sentinel" * 100)
         (tree / "404.html").write_text("Synthetic public 404 sentinel")
@@ -142,6 +145,9 @@ def run():
             assert headers["Cache-Control"].endswith(", no-transform")
             assert gzip.decompress(body) == b"Comparison sentinel" * 100
             assert request("/")[2] == b"Synthetic landing sentinel"
+            code, headers, raw = request("/.well-known/apple-app-site-association")
+            assert code == 200 and raw == association.read_bytes()
+            assert headers.get_content_type() == "application/json", "AASA requires JSON without a redirect"
             assert request("/admin/login/")[2] == b"Synthetic admin sentinel"
             for path in ["/", "/admin/login/"]:
                 _, headers, _ = request(path)

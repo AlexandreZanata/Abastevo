@@ -1,0 +1,120 @@
+{
+  "lessonId": "TU22",
+  "slug": "sugerir-posto",
+  "titlePtBr": "Sugerir um posto ausente",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu22-s1",
+      "navTitlePtBr": "Abra a lista de postos",
+      "image": "/assets/app/stations-01-stations-for-fuel-720w.webp",
+      "imageSha256": "8c967aafdc5301a6319b7cb2ed222635e588a67e75e2b623a40a7597175abe78",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra a lista de postos",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Em \"Explorar\", toque em \"Postos\" e role até o fim da lista.",
+      "controlLabelPtBr": "Postos",
+      "expectedPtBr": "Depois de \"Diretório da comunidade (beta)\" aparece \"Sugerir posto ausente\".",
+      "recoveryPtBr": "O botão não aparece em todas as cidades: ele depende do diretório do servidor.",
+      "altPtBr": "Tela “Postos” com a lista de postos pesquisados.",
+      "target": {
+        "x": 36,
+        "y": 672,
+        "width": 1008,
+        "height": 388
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/suggest/SuggestStationScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu22-s2",
+      "navTitlePtBr": "Abra o formulário",
+      "image": "/assets/app/suggest-01-suggest-form-720w.webp",
+      "imageSha256": "fb60a4933ccf63415c048747a616245f636e9d37b853eca3b0400eb7ad703e0f",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra o formulário",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Entre na sua conta em \"Perfil\" e toque em \"Sugerir posto ausente\".",
+      "controlLabelPtBr": "Sugerir um posto",
+      "expectedPtBr": "Abre \"Sugerir um posto\".",
+      "recoveryPtBr": "Sem conta o formulário abre, mas o envio responde \"Entre para sugerir um posto.\".",
+      "altPtBr": "Formulário “Sugerir um posto” com os campos de nome, município, estado e CNPJ.",
+      "target": {
+        "x": 40,
+        "y": 150,
+        "width": 620,
+        "height": 95
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/suggest/SuggestStationScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu22-s3",
+      "navTitlePtBr": "Preencha os dados",
+      "image": "/assets/app/suggest-01-suggest-form-720w.webp",
+      "imageSha256": "fb60a4933ccf63415c048747a616245f636e9d37b853eca3b0400eb7ad703e0f",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Preencha os dados",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Informe \"Nome do posto\", \"Código IBGE do município\" com 7 dígitos, \"Estado (UF)\" e, se tiver, \"CNPJ (opcional)\".",
+      "controlLabelPtBr": "Nome do posto",
+      "expectedPtBr": "Confira tudo antes de enviar.",
+      "recoveryPtBr": "Com \"Confira os campos e tente de novo.\", revise o código do município, a UF e o CNPJ.",
+      "altPtBr": "Campos do formulário de sugestão de posto.",
+      "target": {
+        "x": 40,
+        "y": 330,
+        "width": 1000,
+        "height": 775
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/suggest/SuggestStationScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu22-s4",
+      "navTitlePtBr": "Envie e acompanhe",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "Passo descrito em texto: nenhuma sugestão foi enviada para fazer este tutorial.",
+      "state": "Envie e acompanhe",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Toque em \"Enviar sugestão\". Em \"Minhas sugestões\" você vê o estado de cada envio e pode usar \"Cancelar sugestão\".",
+      "controlLabelPtBr": "Enviar sugestão",
+      "expectedPtBr": "O app responde \"Sugestão recebida. Fica privada até a revisão.\".",
+      "recoveryPtBr": "Há um limite diário de sugestões. Para corrigir um posto que já existe, use \"Sugerir correção\" na página do posto.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/suggest/SuggestStationScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

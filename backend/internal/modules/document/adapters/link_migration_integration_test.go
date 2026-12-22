@@ -18,6 +18,7 @@ import (
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -98,7 +99,7 @@ func TestDocumentLinkMigrationPopulatedUpgradeFailureRecoveryAndPreviousCompatib
 	}
 	current[linkMigration] = &fstest.MapFile{Data: raw}
 	broken := fstest.MapFS{linkMigration: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); err == nil {
 		t.Fatal("broken document link migration succeeded")
 	}
 	var clean bool
@@ -108,7 +109,7 @@ func TestDocumentLinkMigrationPopulatedUpgradeFailureRecoveryAndPreviousCompatib
 		AND NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version=$1)`, version).Scan(&clean); err != nil || !clean || usage() != beforeUsage || snapshot() != before {
 		t.Fatal("failed document link migration left schema, ledger, usage source or data changes", err)
 	}
-	applied, err := migrate.Apply(ctx, f.AdminDSN, current)
+	applied, err := migratetest.Apply(ctx, f.AdminDSN, current)
 	if err != nil || len(applied) != 1 || applied[0] != version {
 		t.Fatalf("document link migration retry failed: %v, %v", applied, err)
 	}
@@ -118,7 +119,7 @@ func TestDocumentLinkMigrationPopulatedUpgradeFailureRecoveryAndPreviousCompatib
 	if err := migrate.Check(ctx, f.Admin, current); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
 		t.Fatalf("document link migration repeated work: %v, %v", applied, err)
 	}
 	if snapshot() != before {
@@ -152,7 +153,7 @@ func TestDocumentLinkMigrationPopulatedUpgradeFailureRecoveryAndPreviousCompatib
 	}
 	// The current store also writes the EMP-CHECK-003 typed reference
 	// (000230), so the rehearsal reaches the embedded head before linking.
-	if _, err := migrate.Apply(ctx, f.AdminDSN, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, dbmigrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 209 rehearsal", err)
 	}
 	if _, err := f.Admin.Exec(ctx, "GRANT SELECT, INSERT ON org_document_links TO "+role+"; GRANT SELECT(org_id,id) ON org_employee_identities TO "+role); err != nil {

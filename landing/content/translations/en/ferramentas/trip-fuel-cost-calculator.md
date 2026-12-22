@@ -1,18 +1,20 @@
 ---
 title: "Trip fuel cost calculator for driving in Brazil"
 headline: "Trip fuel cost calculator"
-description: "Estimate how much you will spend on fuel on a car trip: distance, consumption, price per liter, round trip, tolls and splitting the cost between people."
+description: "Work out what a car trip in Brazil costs: find the distance and tolls between two cities, add the fuel and split the total between people."
 summary: "What the trip costs in fuel and tolls, with the cost split between passengers."
 slug: trip-fuel-cost-calculator
 primaryQuery: "trip fuel cost calculator"
 datePublished: 2026-11-21
-dateModified: 2026-11-21
+dateModified: 2026-12-21
 translationOf: /ferramentas/custo-de-viagem/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-21
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-21
 related:
+  - /en/tolls/
+  - /en/free-flow-tolls/
   - /en/guides/save-fuel/
   - /en/guides/measure-fuel-economy/
   - /en/guides/why-fuel-prices-vary-by-city/
@@ -29,6 +31,16 @@ liters = distance ÷ consumption (km/l)
 fuel cost = liters × price per liter
 total cost = fuel cost + tolls
 ```
+
+Under **Find distance and tolls**, choose the cities and the vehicle. The
+distance and the toll total go straight into the calculation, and you can
+change both. If the search does not respond, type everything yourself: the math
+is the same.
+
+The toll total follows the direction of the route. On a round trip each
+direction is searched on its own, because some plazas charge one way only. A
+toll with no published price is listed, left out of the total and flagged. See
+the prices and sources in [tolls in Brazil](/en/tolls/).
 
 With **Round trip** checked, the distance is doubled. Tolls are counted as you
 enter them: add up every toll plaza on the route you will drive (outbound,
@@ -82,7 +94,7 @@ the stretch to the station:
    distance of your route in the calculator on this page.
 
 The captures are on the Portuguese page, show the Portuguese interface and
-were taken on November 17, 2026. Their example is an estimate for a 50 L tank
+were taken on December 21 and December 22, 2026. Their example is an estimate for a 50 L tank
 in Sorriso, Mato Grosso, with the reference from ANP, Brazil's oil and fuels
 regulator, for November 8 to 14, 2026, and a route to a station summarized as
 8 min · 5.1 km. See the tutorials

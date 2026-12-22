@@ -8,4 +8,5 @@
     <string name="auth_error_code_cooldown">Espera un momento antes de pedir otro código.</string>
     <string name="auth_google_proof_unavailable">Para confirmar tu identidad, usa una versión de la aplicación que permita acceder con Google.</string>
     <string name="auth_error_revendas_renewal">Tu cuenta sigue activa. En el área de la tienda de Abastevo Revendas, abre Gestionar suscripción y elige Cancelar suscripción. Cuando se confirme la cancelación programada, intenta eliminar tu cuenta de nuevo.</string>
+    <string name="auth_error_pauta_renewal">Tu cuenta sigue activa. En la página de Abastevo Pauta, abre Gestionar suscripción y elige Cancelar suscripción. Cuando se confirme la cancelación programada, intenta eliminar tu cuenta de nuevo.</string>
 </resources>

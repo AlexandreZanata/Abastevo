@@ -7,12 +7,12 @@ category: direitos-e-qualidade
 tags: [derechos-del-consumidor, precio, comprobante, anp]
 primaryQuery: "derechos del consumidor en una estación de servicio de brasil"
 datePublished: 2026-11-22
-dateModified: 2026-11-22
+dateModified: 2026-12-21
 translationOf: /guias/direitos-do-consumidor-no-posto/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-21
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-21
 related:
   - /es/guias/identificar-y-denunciar-combustible-adulterado/
   - /es/guias/como-leer-los-precios/
@@ -82,13 +82,13 @@ Los [precios regionales](/es/precios/) muestran una referencia de la muestra sem
 
 ## En la aplicación
 
-La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/direitos-do-consumidor-no-posto/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre de 2026 y muestran la interfaz y la referencia fechada de la ANP. Tus aportes ayudan a otros conductores. Para reclamos, usa los canales oficiales.
+La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/direitos-do-consumidor-no-posto/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre y el 21 de diciembre de 2026 y muestran pantallas reales de la aplicación; las de aportes usan estaciones ficticias. Tus aportes ayudan a otros conductores. Para reclamos, usa los canales oficiales.
 
-1. En **Comunidad**, toca **Aportar precio**, elige la estación y usa **Fotografiar precios** para registrar el cartel sin incluir personas ni placas de vehículos.
+1. En **Comunidad**, toca **Informar precio**, elige la estación y usa **Fotografiar precios** para registrar el cartel sin incluir personas ni placas de vehículos.
 2. En el perfil de la estación, **Sugerir una corrección** envía el nuevo nombre o dirección para revisión antes de modificar el mapa.
 3. En **Perfil**, **Ayuda y reglas de la comunidad** resume cómo contribuir y denunciar contenido en la app.
 
-Las capturas muestran la elección de una estación en Sorriso, MT, las opciones para cambiar la estación y tomar la foto, y el formulario de corrección con nombre, calle y número y cierre definitivo. También muestran las tarjetas de contribución, reglas, denuncia y apelación. Consulta [Fotografiar un precio](/es/como-usar/fotografiar-un-precio/) y [Consultar el perfil de la estación](/es/como-usar/consultar-el-perfil-de-una-estacion/).
+Las capturas muestran la estación más cercana en Sorriso, MT, en primer lugar con el botón de foto, otra estación elegida por nombre, y el formulario de corrección con nombre, calle y número y cierre definitivo. También muestran las tarjetas de contribución, reglas, denuncia y apelación. Consulta [Fotografiar un precio](/es/como-usar/fotografiar-un-precio/) y [Consultar el perfil de la estación](/es/como-usar/consultar-el-perfil-de-una-estacion/).
 
 ## Fuentes
 

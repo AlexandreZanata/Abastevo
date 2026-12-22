@@ -157,7 +157,7 @@ func TestEnterpriseCapabilityCommandOnTheRuntimeRole(t *testing.T) {
 	if err := runEnterprise([]string{"capability", "set", "--org", other, "--capability", "organizations", "--enabled", "--operation-id", "7b0e2a54-0000-4000-8000-0000000e00e1", "--expected-revision", "0"}, env, &out); err != nil {
 		t.Fatal("entry point", err)
 	}
-	want := "organization " + other + " capability organizations enabled=true revision=1 replayed=false\n"
+	want := "organization " + other + " mode=SYNTHETIC capability organizations enabled=true revision=1 replayed=false\n"
 	if out.String() != want || strings.Contains(out.String(), secret) || strings.Contains(out.String(), role) {
 		t.Fatalf("entry output %q", out.String())
 	}

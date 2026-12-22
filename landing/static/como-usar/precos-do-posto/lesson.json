@@ -7,13 +7,14 @@
   "steps": [
     {
       "stepId": "tu09-s1",
+      "navTitlePtBr": "Abrir o perfil",
       "image": "/assets/app/stations-05-station-profile-720w.webp",
-      "imageSha256": "3dbda3402d32d46cec29f729c69b1685ec456b86d4617339fb73fb3677279b48",
+      "imageSha256": "9f2796aeedef1d07e08ea7f1aa6673e5a6376780faed198fb39f5f8ab4a3fe8b",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Perfil do posto",
       "prerequisite": "Um posto aberto pela lista ou pelo mapa.",
-      "instructionPtBr": "Toque em um posto na lista ou em \"Ver perfil\" na ficha do mapa. O \"Perfil do posto\" mostra o nome, a bandeira e o endereço público.",
+      "instructionPtBr": "Toque em um posto na lista. No mapa, abra \"Detalhes\" na ficha do posto e toque no ícone de loja. O \"Perfil do posto\" mostra o nome, a bandeira e o endereço público.",
       "controlLabelPtBr": "Perfil do posto",
       "expectedPtBr": "Logo abaixo ficam as ações \"Rota e ir\" e \"Atualizar preço\"; role a tela para ver os preços.",
       "recoveryPtBr": "A seta no topo volta para a lista ou para o mapa.",
@@ -35,14 +36,15 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationDetailSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationPageScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu09-s2",
+      "navTitlePtBr": "Preços da comunidade",
       "image": "/assets/app/stations-06-community-and-anp-prices-720w.webp",
-      "imageSha256": "d87772a567da9c68ab22d17bb6b3ea5de3b33b0cb034b523b6767e476fbdbd69",
+      "imageSha256": "9fe830017a8416151b26317a49e3173acb78a9f1830e5b5f413206e3d6fb7dae",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Cartões de comunidade e ANP",
@@ -54,9 +56,9 @@
       "altPtBr": "Perfil do posto com gasolina comum escolhida, o cartão “Preços da comunidade (beta)” sem preço recente e, separado, o cartão “Preço de referência ANP” com R$ 5,77.",
       "target": {
         "x": 46,
-        "y": 746,
-        "width": 986,
-        "height": 510
+        "y": 771,
+        "width": 988,
+        "height": 512
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -67,28 +69,29 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationFeedbackSection.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationPageScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-21",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu09-s3",
+      "navTitlePtBr": "Referência da ANP",
       "image": "/assets/app/stations-07-anp-reference-price-720w.webp",
-      "imageSha256": "d978e8b62418bda3868c49e83f25e8bed3194eaf8b062628442eee7313e9d77c",
+      "imageSha256": "c5bebca1bae4984e8072919c0f4e8e2e2b1caef616e5eeade22ff408bba5d4a5",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Cartão de referência ANP",
       "prerequisite": "Perfil do posto aberto.",
       "instructionPtBr": "Logo abaixo, o cartão \"Preço de referência ANP\" traz o valor da pesquisa oficial, a data da coleta e a semana.",
       "controlLabelPtBr": "Preço de referência ANP",
-      "expectedPtBr": "No exemplo: R$ 5,77 por litro, \"Coleta: 10 de nov. de 2026\", semana de 8 a 14 de nov. de 2026.",
+      "expectedPtBr": "No exemplo: R$ 5,77 por litro, \"Coleta: 10 de nov. de 2026\", semana de 8 a 14 de nov. de 2026. Como já existe pesquisa mais nova, o cartão avisa: \"Pesquisa desatualizada — confira o preço na bomba.\"",
       "recoveryPtBr": "O valor é da semana pesquisada; confirme o preço na bomba antes de abastecer.",
-      "altPtBr": "Cartão “Preço de referência ANP” com R$ 5,77 por litro, “Coleta: 10 de nov. de 2026” e a semana de 8 a 14 de nov. de 2026; abaixo, o botão “Consultar análises de qualidade”.",
+      "altPtBr": "Cartão “Preço de referência ANP” com R$ 5,77 por litro, “Coleta: 10 de nov. de 2026” a semana e o aviso “Pesquisa desatualizada — confira o preço na bomba.”; abaixo, o botão “Consultar análises de qualidade”.",
       "target": {
         "x": 46,
-        "y": 594,
-        "width": 986,
-        "height": 650
+        "y": 632,
+        "width": 988,
+        "height": 816
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -96,14 +99,15 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationDetailSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationPageScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu09-s4",
+      "navTitlePtBr": "Alternar a fonte",
       "image": "/assets/app/fuel-prices-06-community-prices-720w.webp",
-      "imageSha256": "2df48c755613f41f42fe1752095f4b909c06490257797b2b5a89124a90b283b9",
+      "imageSha256": "2a807986b86f0df63e08ddb000f04ae6d0ae54cb5c537095a82e46811432c1df",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de preços da comunidade vazia",
@@ -115,9 +119,9 @@
       "altPtBr": "Tela inicial em Sorriso, MT, com o seletor em “Comunidade”, o título “Preços da comunidade”, o aviso “Sem preços comunitários atuais” e o botão “Colaborar com preço”.",
       "target": {
         "x": 528,
-        "y": 568,
-        "width": 518,
-        "height": 144
+        "y": 570,
+        "width": 522,
+        "height": 140
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -127,7 +131,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/profile/MyContributionsScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     }

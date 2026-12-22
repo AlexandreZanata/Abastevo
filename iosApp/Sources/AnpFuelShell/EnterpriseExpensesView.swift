@@ -201,9 +201,11 @@ private struct EnterpriseExpenseView: View {
             EnterpriseChosenAsset(asset: asset, warningAccepted: warningAccepted) { assetId = nil }
             EnterpriseCostTripPicker(trips: trips, selected: $linkedTripId)
             EnterpriseExpenseFields(draft: $draft)
-            Text(String(localized: "android.enterprise_expenses_receipt_optional")).font(.titleSmall)
-            EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) {
-                enterprise.expenseSnapshot(company)?.locked == false
+            if enterprise.allowsCompanyPhotos {
+                Text(String(localized: "android.enterprise_expenses_receipt_optional")).font(.titleSmall)
+                EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) {
+                    enterprise.expenseSnapshot(company)?.locked == false
+                }
             }
             if let notice { Text(notice).foregroundStyle(AbastevoTheme.errorRed) }
             Button(String(localized: "android.enterprise_expenses_save"), action: save)
@@ -345,7 +347,7 @@ private struct EnterpriseExpenseDetail: View {
         ForEach(snapshot.attachments.filter { item.ownsExpenseReceipt($0) }) { photo in
             Text(EnterpriseCoordinator.attachmentLabel(photo, orphan: item.holdsOrphanCost)).font(.bodySmall)
         }
-        if !snapshot.locked, item.status != .rejected, enterprise.offersNewWork {
+        if !snapshot.locked, item.status != .rejected, enterprise.allowsCompanyPhotos {
             Group {
                 Text(String(localized: "android.enterprise_expenses_receipt_title")).font(.titleSmall)
                 EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) {

@@ -205,3 +205,24 @@ five stations for each liquid, and compare exact cost per kilometre.
 Skip ties and duplicate, stale or incomplete pairs. Recheck the account,
 OS access and consent before posting. Limit to one notice per period,
 without a private amount, plate or account name on the lock screen.
+
+## B-BR-NOTIF-10 / BUC-NOTIF-10 — Weather alerts of the chosen city
+
+- Off by default. The switch is in Notifications and in Settings, free and
+  without an account. Only an explicit tap turns it on, and only that tap may
+  ask for Android's notification permission. Without the permission the notices
+  still reach the inbox, and the card says so.
+- While it is on, a periodic job (every 3 hours, network required, battery not
+  low) asks our server for the INMET alerts of the municipality the person
+  chose, by its public IBGE code. It never reads the device location. While it
+  is off, no job is scheduled. Without a chosen city nothing is requested and
+  the card asks for one.
+- One notice per INMET alert id. When INMET changes an alert, the saved notice
+  follows it and the phone does not ring again. Alerts that ended are not
+  announced, leave the inbox and are cleared from the notification shade.
+- Notices use their own "Weather alerts" channel. Severity (potential danger,
+  danger, great danger) is written in the title and has its own icon; color is
+  never the only sign.
+- The detail shows INMET's period, risks and instructions as published, with
+  the source. Its link opens only `inmet.gov.br`.
+- A failed read keeps what is already saved and waits for the next period.

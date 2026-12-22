@@ -12,7 +12,7 @@ import (
 	"time"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func TestOriginalCleanupActualQueryUsesHotIndexAndExcludesLiveUpload(t *testing.T) {
@@ -99,7 +99,7 @@ func TestOriginalCleanupIndexOnlyUpgradeRetainsLiveLease(t *testing.T) {
 	if _, _, err := s.ClaimUpload(ctx, sess.ID, "upgrade-live", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 1 || applied[0] != "000071" {
+	if applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 1 || applied[0] != "000071" {
 		t.Fatal(applied, err)
 	}
 	if rows, err := s.ExpireIdleSessions(ctx, sess.CreatedAt.Add(22*time.Hour), 1); err != nil || len(rows) != 1 {
@@ -108,7 +108,7 @@ func TestOriginalCleanupIndexOnlyUpgradeRetainsLiveLease(t *testing.T) {
 	if allowed, err := s.CanDeleteQuarantine(ctx, sess.ID); err != nil || allowed {
 		t.Fatal("upgrade lost writer fence", allowed, err)
 	}
-	if applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
 		t.Fatal(applied, err)
 	}
 }

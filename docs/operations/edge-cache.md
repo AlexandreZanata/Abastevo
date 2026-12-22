@@ -14,6 +14,9 @@ method+URL, and purges on moderation or schedule.
 | `GET /v1/stations/{id}/prices` | `public, max-age=60` | yes | Community section carries `expires_at`; clients must honor projection expiry over the TTL |
 | `GET /v1/stations/{id}/official-prices?...` | `public, max-age=60` | yes | Revision-aware history |
 | `GET /v1/stations/nearby?...` | `no-store` | n/a | Request position never cached, logged or echoed |
+| `GET /v1/road-costs/{catalog}` | `public, max-age=3600` | yes | Snapshot shipped with the server; carries no identity |
+| `GET /v1/road-costs/trip?...`, `/freight?...` | `public, max-age=3600` | n/a | Municipality codes only, never a position |
+| `GET /v1/road-costs/weather-alerts?...` | `public, max-age=300` | n/a | One municipality code |
 | All writes/owner reads/uploads/exports | `no-store` | n/a | Signed and owner-scoped |
 | All error envelopes | `no-store` | n/a | Owner data never sits in shared caches |
 
@@ -42,6 +45,25 @@ at query time regardless of worker health (B-BR-008).
    proxy ranges only (mirrors `Caddyfile`).
 4. CDN outage serves from origin, never from a disabled-security
    shortcut.
+
+## In-process shared cache
+
+The API keeps its own small shared cache for the same public reads, so hot
+stations and city lists stay cheap even when the edge does not cache.
+
+- `ANPFUEL_PUBLIC_CACHE_MB` is its byte budget (`0` disables it and is the
+  recovery). Entries live 15 s at most, never longer than the origin's
+  `max-age`, and replies carry `Age`.
+- Only `/v1/stations*` (never `nearby`), `/v1/quality/*` and `/v1/charging/*`
+  responses marked `public` with a positive `max-age` are kept.
+- A request with any header outside a neutral allowlist (signature, session,
+  `Origin`, `Range`, unknown names) or with `no-cache`/`max-age=0` always
+  reaches storage. Identical concurrent misses run once.
+
+`ANPFUEL_PUBLIC_READS_PER_SECOND` bounds the costly anonymous reads that miss
+the cache, per client address (`/64` for IPv6) with a six-second burst; `0`
+disables it. Refusals are `429` with `Retry-After`. It needs a correct
+`ANPFUEL_TRUSTED_PROXIES`, otherwise every reader shares one allowance.
 
 ## Purge procedure
 

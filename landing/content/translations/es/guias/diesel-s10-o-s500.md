@@ -159,7 +159,7 @@ Pix o tarjeta.
 ## En la app
 
 La app Android de abastevo está en desarrollo. Las capturas de la guía en
-portugués son reales, se tomaron el 17 de noviembre de 2026 y muestran la
+portugués son reales, se tomaron el 22 de diciembre de 2026 y muestran la
 referencia de la ANP de la semana indicada, no el precio en el surtidor. Las capturas muestran la interfaz en portugués. Para
 comparar el costo de los dos tipos en la misma semana, como recomienda esta
 guía:

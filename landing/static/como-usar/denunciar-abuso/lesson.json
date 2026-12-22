@@ -7,6 +7,7 @@
   "steps": [
     {
       "stepId": "tu21-s1",
+      "navTitlePtBr": "Denunciar",
       "textOnly": true,
       "state": "Menu de ações de um conteúdo",
       "prerequisite": "Conta gratuita conectada; tópico ou comentário de outra pessoa aberto.",
@@ -27,10 +28,11 @@
     },
     {
       "stepId": "tu21-s2",
+      "navTitlePtBr": "Bloquear usuário",
       "textOnly": true,
       "state": "Confirmação de bloqueio",
       "prerequisite": "Menu \"Mais ações\" aberto.",
-      "instructionPtBr": "No mesmo menu, \"Bloquear usuário\" abre a pergunta \"Bloquear este usuário?\". Confirme em \"Bloquear\".",
+      "instructionPtBr": "No mesmo menu, toque em \"Bloquear usuário\". Na pergunta \"Bloquear este usuário?\", confirme em \"Bloquear\".",
       "controlLabelPtBr": "Bloquear usuário",
       "expectedPtBr": "O conteúdo daquela pessoa no fórum e nos comentários de postos fica oculto para você. Ela não é avisada, e as outras pessoas continuam vendo o conteúdo.",
       "recoveryPtBr": "Bloqueou por engano? Desfaça em \"Usuários bloqueados\".",
@@ -47,8 +49,9 @@
     },
     {
       "stepId": "tu21-s3",
+      "navTitlePtBr": "Rever bloqueios",
       "image": "/assets/app/forum-08-blocked-users-720w.webp",
-      "imageSha256": "0f8b0d3c9b3bee9813eb345f1cf7b5d523e2add91459c133ebe39df1e60dee84",
+      "imageSha256": "cf09ff5299737f1b74bce6bb8eaeb0ab9af672839948b7e90e1809edee1eeef3",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de bloqueados vazia",
@@ -70,19 +73,20 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/safety/BlockedUsersScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu21-s4",
+      "navTitlePtBr": "Ler as regras",
       "image": "/assets/app/help-and-privacy-01-help-and-community-rules-720w.webp",
       "imageSha256": "6d841156f3dd4ead86e9070d22b50642c6563698b31258eca9cdfcf7ff7aa31b",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Regras de denúncia na ajuda",
       "prerequisite": "Aba \"Perfil\" aberta.",
-      "instructionPtBr": "As regras ficam em \"Perfil\", na entrada \"Ajuda e regras da comunidade\". Leia o cartão \"Denúncia e recurso\".",
+      "instructionPtBr": "Em \"Perfil\", toque em \"Ajuda e regras da comunidade\" e leia o cartão \"Denúncia e recurso\".",
       "controlLabelPtBr": "Denúncia e recurso",
       "expectedPtBr": "O cartão resume: qualquer conta ativa pode denunciar abuso, moderadores revisam cada caso e, se você discordar da decisão, uma nova denúncia com o novo motivo vira um novo caso revisado.",
       "recoveryPtBr": "Fora do app, as regras completas estão nos Termos de uso e moderação deste site.",

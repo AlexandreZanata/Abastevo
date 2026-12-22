@@ -168,7 +168,7 @@ Pix o tarjeta.
 ## En la app
 
 La app Android de abastevo está en desarrollo. Las capturas de la guía en
-portugués son reales, se tomaron el 17 de noviembre de 2026 y muestran la
+portugués son reales, se tomaron el 22 de diciembre de 2026 y muestran la
 referencia de la ANP, el regulador brasileño del petróleo y los combustibles,
 de la semana indicada, no el precio en el surtidor. Las capturas muestran la interfaz en portugués. La app no separa el ICMS de los
 demás componentes, pero permite seguir el precio final semana a semana:

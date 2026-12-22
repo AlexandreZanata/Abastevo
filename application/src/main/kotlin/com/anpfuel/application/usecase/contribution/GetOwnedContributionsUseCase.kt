@@ -26,6 +26,8 @@ data class OwnedContributionStatus(
     val state: ContributionState?,
     val reason: String? = null,
     val fuelProduct: FuelProduct? = null,
+    /** Whether [CancelOwnedContributionUseCase] can still stop this command. */
+    val canCancel: Boolean = false,
 )
 
 data class OwnedContributionsPage(val items: List<OwnedContributionStatus>, val nextOffset: Int?, val scopeKey: String?)
@@ -53,7 +55,8 @@ class GetOwnedContributionsUseCase(
             val local = when (owned.phase) {
                 OwnedContributionPhase.QUEUED -> ContributionLocalPhase.NOT_SENT
                 OwnedContributionPhase.IN_FLIGHT -> ContributionLocalPhase.IN_FLIGHT
-                OwnedContributionPhase.FAILED -> ContributionLocalPhase.TRANSPORT_FAILED
+                OwnedContributionPhase.FAILED ->
+                    if (owned.isRefused) ContributionLocalPhase.REFUSED else ContributionLocalPhase.TRANSPORT_FAILED
                 OwnedContributionPhase.CANCELLED -> ContributionLocalPhase.CANCELLED
                 OwnedContributionPhase.ACKNOWLEDGED -> ContributionLocalPhase.ACKNOWLEDGED
             }
@@ -64,6 +67,7 @@ class GetOwnedContributionsUseCase(
                 state = ContributionStateRule.resolve(local, owned.remoteStatus, ContributionReview.NONE),
                 reason = owned.reason,
                 fuelProduct = owned.fuelProduct,
+                canCancel = owned.isCancellable,
             )
         }
         // Advance by rows actually read, including filtered foreign rows: no owner is hidden behind an empty page.
@@ -83,7 +87,7 @@ class CancelOwnedContributionUseCase(
             val command = outbox.findOwned(commandId)
                 ?.takeIf { it.scope == scope }
                 ?: throw DomainException("owned contribution unavailable")
-            if (command.remoteStatus != null) throw DomainException("already submitted contribution cannot be cancelled locally")
+            if (!command.isCancellable) throw DomainException("contribution can no longer be cancelled locally")
         }
         outbox.cancel(commandId)
     }

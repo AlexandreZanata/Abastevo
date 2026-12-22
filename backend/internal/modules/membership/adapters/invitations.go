@@ -215,7 +215,7 @@ func (s *InvitationStore) WriteInvitation(ctx context.Context, scope kernel.OrgS
 				return permissions.DenyPermission("idn.invitation.manage")
 			}
 			roleKeys := []permissions.Role{}
-			for _, a := range facts.Assignments {
+			for _, a := range permissions.OwnAssignments(facts.Assignments) {
 				v, e := a.Snapshot(scope)
 				if e != nil {
 					return e

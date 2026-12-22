@@ -31,6 +31,12 @@ enum class MapStationType {
     FUEL_AND_CHARGING,
 }
 
+/** Where a toll is charged; a toll shares the overlay but is never a station. */
+enum class MapTollKind(internal val symbol: String, internal val selectedSymbol: String) {
+    PLAZA(TOLL_PLAZA_SYMBOL, TOLL_PLAZA_SELECTED_SYMBOL),
+    FREE_FLOW(TOLL_FREE_FLOW_SYMBOL, TOLL_FREE_FLOW_SELECTED_SYMBOL),
+}
+
 data class MapOverlayMarker(
     val uuid: String,
     val latitude: Double,
@@ -43,6 +49,8 @@ data class MapOverlayMarker(
     val hasValidCoordinates: Boolean = true,
     val confirmedByTwoSources: Boolean = false,
     val legalName: String? = null,
+    /** Set only by [tollMarker]; such a marker offers neither fuel nor charging. */
+    val toll: MapTollKind? = null,
 ) {
     val canRouteByCoordinates: Boolean
         get() = hasValidCoordinates &&
@@ -51,7 +59,19 @@ data class MapOverlayMarker(
             locationQuality.isPin
 }
 
+/** A toll pin. [uuid] is the caller's stable identity for it. */
+fun tollMarker(uuid: String, latitude: Double, longitude: Double, title: String, kind: MapTollKind) = MapOverlayMarker(
+    uuid = uuid,
+    latitude = latitude,
+    longitude = longitude,
+    title = title,
+    fuel = false,
+    locationQuality = MapStationLocationQuality.OSM_MAPPED,
+    toll = kind,
+)
+
 sealed interface MapOverlaySelection {
+    /** One pin, station or toll, by its marker UUID. */
     data class Station(val uuid: String) : MapOverlaySelection
     data class Cluster(val members: List<MapOverlayMarker>) : MapOverlaySelection
 }
@@ -116,7 +136,7 @@ fun prepareOverlay(
     for (marker in markers) {
         val uuid = marker.uuid.lowercase(Locale.ROOT)
         if (!CANONICAL_UUID.matches(uuid) || marker.latitude !in -90.0..90.0 || marker.longitude !in -180.0..180.0 ||
-            (!marker.fuel && !marker.charging)
+            (!marker.fuel && !marker.charging && marker.toll == null)
         ) {
             rejected++
             continue
@@ -146,6 +166,11 @@ fun prepareOverlay(
     val clusters = mutableListOf<MutableCluster>()
 
     for (marker in pinnable) {
+        if (marker.toll != null) {
+            // B-BR-MAP-TOLL-01: a toll never joins a station cluster, nor starts one.
+            clusters += MutableCluster(marker)
+            continue
+        }
         val cell = cellOf(marker.latitude, marker.longitude, latStep, lonStep)
         var nearest: MutableCluster? = null
         var nearestDistance = Double.MAX_VALUE
@@ -185,6 +210,7 @@ fun overlayListItems(
     unpinned: List<MapOverlayMarker> = emptyList(),
 ): List<MapOverlayListItem> = (clusters
     .flatMap { it.markers } + unpinned)
+    .filter { it.toll == null }
     .distinctBy { it.uuid }
     .sortedWith(compareBy({ it.title.lowercase(Locale.ROOT) }, { it.uuid }))
     .map { marker ->
@@ -270,6 +296,7 @@ internal fun overlayPins(clusters: List<MapOverlayCluster>, hiddenUuid: String? 
                         latitude = marker.latitude,
                         longitude = marker.longitude,
                         style = when {
+                            marker.toll != null -> "blue"
                             marker.fuel && marker.charging -> "purple"
                             marker.charging -> "teal"
                             // Approximate tiers (anp-reported, address-point) stay visually distinct.
@@ -277,11 +304,13 @@ internal fun overlayPins(clusters: List<MapOverlayCluster>, hiddenUuid: String? 
                             else -> "orange"
                         },
                         icon = when {
+                            marker.toll != null -> "Information"
                             marker.fuel && marker.charging -> "Gas"
                             marker.charging -> "ChargingStation"
                             else -> "Gas"
                         },
-                        customImage = if (marker.charging && !marker.fuel) STATION_EV_SYMBOL else STATION_FUEL_SYMBOL,
+                        customImage = marker.toll?.symbol
+                            ?: if (marker.charging && !marker.fuel) STATION_EV_SYMBOL else STATION_FUEL_SYMBOL,
                     )
                 },
                 marker.pinLabel(),
@@ -406,7 +435,7 @@ private fun MapOverlayMarker.pinLabel(): String =
 
 private fun describe(marker: MapOverlayMarker): String = listOf(
     marker.title,
-    typeLabel(marker, MapOverlayLabels()),
+    if (marker.toll != null) "Toll" else typeLabel(marker, MapOverlayLabels()),
     locationLabel(marker.locationQuality, MapOverlayLabels()),
 ).filter { it.isNotBlank() }.joinToString(" - ")
 
@@ -445,6 +474,11 @@ internal const val STATION_EV_SYMBOL = "abastevo-station-ev"
 internal const val STATION_FUEL_SELECTED_SYMBOL = "abastevo-station-fuel-selected"
 internal const val STATION_EV_SELECTED_SYMBOL = "abastevo-station-ev-selected"
 
+internal const val TOLL_PLAZA_SYMBOL = "abastevo-toll-plaza"
+internal const val TOLL_FREE_FLOW_SYMBOL = "abastevo-toll-free-flow"
+internal const val TOLL_PLAZA_SELECTED_SYMBOL = "abastevo-toll-plaza-selected"
+internal const val TOLL_FREE_FLOW_SELECTED_SYMBOL = "abastevo-toll-free-flow-selected"
+
 internal const val HIGHLIGHT_CATEGORY_NAME = "Abastevo selection v1:"
 
 internal fun highlightCategoryName(generation: Long): String = "${HIGHLIGHT_CATEGORY_NAME}g$generation:"
@@ -465,9 +499,18 @@ internal fun buildHighlightKml(marker: MapOverlayMarker, categoryName: String): 
         description = describe(marker),
         latitude = marker.latitude,
         longitude = marker.longitude,
-        style = if (marker.charging && !marker.fuel) "teal" else "orange",
-        icon = if (marker.charging && !marker.fuel) "ChargingStation" else "Gas",
-        customImage = if (marker.charging && !marker.fuel) STATION_EV_SELECTED_SYMBOL else STATION_FUEL_SELECTED_SYMBOL,
+        style = when {
+            marker.toll != null -> "blue"
+            marker.charging && !marker.fuel -> "teal"
+            else -> "orange"
+        },
+        icon = when {
+            marker.toll != null -> "Information"
+            marker.charging && !marker.fuel -> "ChargingStation"
+            else -> "Gas"
+        },
+        customImage = marker.toll?.selectedSymbol
+            ?: if (marker.charging && !marker.fuel) STATION_EV_SELECTED_SYMBOL else STATION_FUEL_SELECTED_SYMBOL,
     )
     appendLine("  </Document>")
     appendLine("</kml>")

@@ -1,12 +1,23 @@
 {
-  "lastmod": "2026-12-14",
+  "lastmod": "2026-12-22",
   "common": {
+    "reader": {
+      "steps": "Pasos",
+      "seeAll": "Ver todos los pasos",
+      "progress": "Paso {n} de {total}",
+      "expected": "Resultado esperado",
+      "recovery": "Si el paso falla",
+      "previous": "Anterior",
+      "next": "Siguiente paso",
+      "nextTutorial": "Siguiente tutorial",
+      "finish": "Terminar la lectura",
+      "about": "Sobre este tutorial"
+    },
     "translationNote": "Traducción y revisión con IA. Prevalece el original en portugués.",
     "metaLabel": "Tutorial",
     "available": "Disponible",
     "planned": "Planificado",
     "soon": "Próximamente",
-    "chapters": "Ver capítulos",
     "all": "Todos los tutoriales",
     "step": "Paso",
     "expected": "Resultado esperado",
@@ -25,79 +36,47 @@
     "context": "Lección",
     "stepCount": "{total} pasos",
     "describedCount": "{total} sin captura",
-    "portuguese": "Las capturas originales en portugués se tomaron en noviembre y diciembre de 2026 en un emulador, con datos públicos de la ANP."
+    "portuguese": "Las capturas originales en portugués se tomaron en noviembre y diciembre de 2026 en un emulador, con datos públicos de la ANP.",
+    "fictitious": "La excepción son las pantallas señaladas como ejemplo ilustrativo, que usan estaciones y precios ficticios."
   },
   "hub": {
     "title": "Cómo usar la aplicación Abastevo",
     "description": "Aprende a usar Abastevo en Android paso a paso. Elige ciudad, consulta los precios de la ANP, usa la comunidad y navega sin conexión.",
+    "heading": "Cómo usar Abastevo",
+    "lead": "Aprende a usar la aplicación con tutoriales paso a paso.",
     "intro": "Sigue los tutoriales de la app Android de Abastevo en desarrollo. Cada capítulo explica qué control usar, qué resultado esperar y qué hacer si algo falla. Los enlaces a las capturas originales abren la versión en portugués.",
-    "statuses": "Los capítulos marcados como Disponible incluyen las instrucciones completas. Los marcados como Próximamente o Planificado aparecen sin enlace hasta su publicación.",
-    "start": "Por dónde empezar",
+    "sourcesTitle": "Fuentes y contexto de las capturas",
+    "sources": "Las capturas originales en portugués se tomaron en noviembre y diciembre de 2026 en un emulador, con ubicación simulada y datos públicos de la ANP. Muestran la encuesta del 8 al 14 de noviembre de 2026, salvo indicación en el paso, o un estado vacío declarado. Consulta la estación para saber el precio actual en el surtidor. Las pantallas protegidas o con fallos conocidos se describen en texto.",
+    "subjects": "Temas",
+    "close": "Cerrar",
+    "search": "Buscar tutorial",
+    "searchClear": "Borrar búsqueda",
+    "upcoming": "Próximos tutoriales",
+    "empty": "Ningún tutorial coincide con tu búsqueda.",
+    "results": "Tutoriales encontrados: {count}",
+    "tutorialCount": "{total} tutoriales",
+    "tutorialCountOne": "{total} tutorial",
+    "stepCount": "{total} pasos",
+    "stepCountOne": "{total} paso",
     "journeys": [
       {
-        "title": "Conductores, ciudades y semanas",
-        "description": "Elige ciudad, usa Explorar y lee la tabla y el historial de la ANP."
+        "title": "Ciudad y precios"
       },
       {
-        "title": "Comunidad, cuenta y precios",
-        "description": "Crea una cuenta con nombre público y correo verificado, aporta precios y sigue tus envíos."
+        "title": "Cuenta y comunidad"
       },
       {
-        "title": "Estaciones y ajustes",
-        "description": "Consulta el perfil de estaciones y administra vehículos, alertas y ajustes."
+        "title": "Estaciones y ajustes"
       },
       {
-        "title": "Ayuda y uso sin conexión",
-        "description": "Recupérate sin internet y consulta las reglas de la comunidad."
+        "title": "Ayuda y uso sin conexión"
       }
-    ],
-    "sourcesTitle": "Fuentes y contexto de las capturas",
-    "sources": "Las capturas originales en portugués se tomaron en noviembre y diciembre de 2026 en un emulador, con ubicación simulada y datos públicos de la ANP. Muestran la encuesta del 8 al 14 de noviembre de 2026, salvo indicación en el paso, o un estado vacío declarado. Consulta la estación para saber el precio actual en el surtidor. Las pantallas protegidas o con fallos conocidos se describen en texto."
+    ]
   },
   "pending": {
-    "TU01": {
-      "title": "Primeros pasos",
-      "summary": "Sincronización inicial y elección de ciudad."
-    },
-    "TU03": {
-      "title": "Entender Explorar",
-      "summary": "Tarjetas de combustible y controles del tema."
-    },
-    "TU04": {
-      "title": "Buscar ciudades y estaciones",
-      "summary": "La opción de búsqueda aún no se ha observado en el dispositivo."
-    },
-    "TU11": {
-      "title": "Crear una cuenta gratuita",
-      "summary": "La pantalla de registro se verificó. Android bloquea las capturas de esta pantalla."
-    },
-    "TU12": {
-      "title": "Entrar con la clave y guardar un respaldo",
-      "summary": "Android protege las pantallas de claves con FLAG_SECURE y bloquea las capturas."
-    },
-    "TU15": {
-      "title": "Recortar la foto y revisar los valores",
-      "summary": "Requiere una imagen sintética de un cartel de precios creada para la prueba."
-    },
-    "TU16": {
-      "title": "Entender el envío y la cola",
-      "summary": "Los estados de la cola requieren envíos de prueba en un entorno descartable."
-    },
     "TU18": {
       "title": "Valorar, comentar y responder",
       "summary": "Requiere una cuenta. Las capturas se hacen sin enviar aportes."
-    },
-    "TU19": {
-      "title": "Confirmar o impugnar un precio",
-      "summary": "Requiere una cuenta. Las capturas se hacen sin emitir votos."
-    },
-    "TU20": {
-      "title": "Marcar un aporte como útil o no útil",
-      "summary": "En el tutorial original, la implementación en Android figura pendiente."
-    },
-    "TU22": {
-      "title": "Sugerir una estación que falta",
-      "summary": "La opción no se observó en las pantallas alcanzadas durante la prueba."
     },
     "TU24": {
       "title": "Solicitar la representación de una estación",
@@ -106,13 +85,66 @@
     "TU25": {
       "title": "Administrar información autorizada",
       "summary": "La opción aún no se ha observado. El alcance aprobado está pendiente."
-    },
-    "TU27": {
-      "title": "Alertas locales",
-      "summary": "El interruptor se observó desactivado. El permiso del sistema operativo está pendiente."
     }
   },
   "chapters": {
+    "TU01": {
+      "slug": "primeros-pasos",
+      "title": "Primeros pasos",
+      "description": "Cómo empezar con Abastevo: términos de uso, presentación, elección de ciudad y primera descarga de la encuesta de la ANP.",
+      "summary": "Términos, presentación, ciudad y primera encuesta.",
+      "related": {
+        "/como-usar/escolher-cidade/": "Elegir ciudad",
+        "/como-usar/explorar/": "Entender la pantalla Explorar",
+        "/termos/": "Términos de uso y moderación",
+        "/privacidade/": "Política de privacidad",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu01-s1": {
+          "title": "Lee antes de empezar",
+          "instruction": "La primera apertura muestra “Antes de empezar”. Si quieres, pulsa “Leer los Términos de Uso” o “Leer la Política de Privacidad”; ambos se abren en el navegador.",
+          "expected": "Nada se habilita antes de aceptar.",
+          "recovery": "“No acepto · salir de la app” cierra la aplicación sin guardar nada.",
+          "visual": "Pantalla inicial con enlaces a los términos y a la privacidad, la casilla de aceptación y el botón para continuar."
+        },
+        "tu01-s2": {
+          "title": "Acepta los términos",
+          "instruction": "Marca la casilla que dice que aceptas los Términos de Uso y que leíste la Política de Privacidad, y pulsa “Aceptar y continuar”.",
+          "expected": "El botón solo funciona con la casilla marcada. Después aparece el paso 1 de 5.",
+          "recovery": "Si la aplicación no puede registrar la aceptación, pulsa “Aceptar y continuar” otra vez.",
+          "visual": "Pantalla de términos con la casilla marcada y el botón para continuar activo."
+        },
+        "tu01-s3": {
+          "title": "Elige cómo empezar",
+          "instruction": "En la bienvenida, pulsa “Consultar precios” para ir directo a tu ciudad, o “Conocer la aplicación” para ver la presentación.",
+          "expected": "Consultar precios es gratis y no pide registro.",
+          "recovery": "“Omitir” lleva a la última página de la presentación; la elección de ciudad viene después.",
+          "visual": "Bienvenida con los botones para consultar precios y conocer la aplicación."
+        },
+        "tu01-s4": {
+          "title": "Conoce la aplicación",
+          "instruction": "En la presentación, usa “Siguiente” y “Volver”. Explica el uso sin internet, las contribuciones y los vehículos.",
+          "expected": "En la última página, “Empezar” o “Omitir por ahora” cierran la presentación.",
+          "recovery": "Todo lo que muestra sigue disponible después.",
+          "visual": "Página sobre el uso sin internet, con los botones para volver y avanzar."
+        },
+        "tu01-s5": {
+          "title": "Indica tu ciudad",
+          "instruction": "En “¿Dónde sueles repostar?”, pulsa “Elegir mi ciudad” o “Usar mi ubicación”. La encuesta más reciente de la ANP empieza a descargarse.",
+          "expected": "La tarjeta de la encuesta muestra “Precios listos en este dispositivo” al terminar.",
+          "recovery": "“Omitir por ahora” abre la aplicación sin ciudad; puedes elegirla luego en “Explorar”.",
+          "visual": "Paso de ciudad con la tarjeta de la encuesta y los botones para elegirla o usar la ubicación."
+        },
+        "tu01-s6": {
+          "title": "Cambia de semana si quieres",
+          "instruction": "Antes de elegir la ciudad, pulsa “Cambiar semana” para usar una encuesta anterior. Una semana antigua pide confirmar la descarga.",
+          "expected": "La semana elegida aparece en la tarjeta de la encuesta.",
+          "recovery": "Sin internet no se puede acceder a la ANP; reconéctate y pulsa “Reintentar”.",
+          "visual": "Lista de semanas de la encuesta para elegir una anterior."
+        }
+      }
+    },
     "TU02": {
       "slug": "elegir-ciudad",
       "title": "Elegir ciudad",
@@ -165,7 +197,119 @@
           "instruction": "La pantalla de inicio muestra arriba la ciudad y la semana activa. Toca el nombre para cambiar de ciudad más adelante.",
           "expected": "Los precios, las estaciones y el mapa usan la ciudad elegida. El ejemplo muestra São Paulo, SP, del 8 al 14 de noviembre de 2026.",
           "recovery": "La ciudad queda guardada en el dispositivo para la próxima vez que abras la app.",
-          "visual": "Inicio con SÃO PAULO, SP, del 8 al 14 de noviembre de 2026, el selector ANP y Comunidad y “Precios en tu ciudad”."
+          "visual": "Inicio con SÃO PAULO, SP, del 8 al 14 de noviembre de 2026, una diferencia de R$ 42,50 entre el menor precio y el promedio en 50 litros, y botones para ver estaciones y simular."
+        }
+      }
+    },
+    "TU03": {
+      "slug": "pantalla-explorar",
+      "title": "Entender la pantalla Explorar",
+      "description": "Cómo leer la pantalla Explorar de Abastevo: ciudad, semana, precios de la ANP y de la comunidad, filtros y accesos.",
+      "summary": "Ciudad, semana, fuentes y accesos.",
+      "related": {
+        "/como-usar/precos-anp/": "Consultar la tabla de la ANP",
+        "/como-usar/buscar/": "Buscar ciudades y estaciones",
+        "/como-usar/semanas-anp/": "Cambiar o descargar una semana",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu03-s1": {
+          "title": "Reconoce la parte superior",
+          "instruction": "Pulsa “Explorar” en la barra inferior. Arriba están la campana de avisos, el perfil, la ciudad y la semana de la encuesta.",
+          "expected": "Pulsar la ciudad abre el selector; pulsar la semana abre la lista de semanas.",
+          "recovery": "Sin ciudad elegida, usa “Elegir mi ciudad”.",
+          "visual": "Pantalla Explorar con la cabecera, la ciudad, la semana y las tarjetas de precio medio por combustible."
+        },
+        "tu03-s2": {
+          "title": "Mira el depósito y el ahorro",
+          "instruction": "Con un vehículo guardado, primero aparece el coste de llenar el depósito y “Ir a la estación” abre la ruta. Cuando hay datos, otra tarjeta muestra cuánto baja el menor precio respecto a la media.",
+          "expected": "“Ver estaciones” abre la lista y “Simular” indica si el desvío compensa.",
+          "recovery": "Sin vehículo, la aplicación te invita a aportar un precio.",
+          "visual": "Explorar con el coste de llenar el depósito y la diferencia entre el menor precio y la media."
+        },
+        "tu03-s3": {
+          "title": "Elige la fuente",
+          "instruction": "Usa “ANP” o “Comunidad”. ANP es la encuesta semanal oficial; la comunidad son precios recientes enviados por conductores.",
+          "expected": "Las dos fuentes siempre van separadas.",
+          "recovery": "Sin envíos recientes la aplicación lo avisa y propone aportar un precio.",
+          "visual": "Explorar en precios de la comunidad, avisando de que no hay actuales."
+        },
+        "tu03-s4": {
+          "title": "Ordena las tarjetas",
+          "instruction": "En “Precios en tu ciudad”, pulsa “Filtros” y elige precio medio, menor o mayor.",
+          "expected": "Cada tarjeta pasa a mostrar el valor elegido.",
+          "recovery": "Vuelve a la media para ver el promedio de la encuesta.",
+          "visual": "Panel de orden con precio medio, menor y mayor."
+        },
+        "tu03-s5": {
+          "title": "Abre un combustible",
+          "instruction": "Desplázate para ver todos y pulsa una tarjeta para abrir las estaciones encuestadas.",
+          "expected": "La lista de estaciones se abre con ese combustible.",
+          "recovery": "Si la ciudad no tuvo encuesta esa semana, la aplicación lo avisa; cambia de semana o ciudad.",
+          "visual": "Tarjetas de diésel, gas natural y GLP en Explorar."
+        },
+        "tu03-s6": {
+          "title": "Usa los accesos",
+          "instruction": "Al final de la lista, usa “Ver en el mapa” o los accesos de ubicación, historial, estaciones, vehículos y ajustes.",
+          "expected": "Cada acceso abre su pantalla.",
+          "recovery": "Con datos antiguos o un error, pulsa “Sincronizar ahora”. Sin internet, se muestran los datos guardados con un aviso.",
+          "visual": "Final de Explorar con el botón del mapa y los accesos."
+        }
+      }
+    },
+    "TU04": {
+      "slug": "buscar-ciudades-y-estaciones",
+      "title": "Buscar ciudades y estaciones",
+      "description": "Cómo encontrar una ciudad por nombre o estado en la app Abastevo y una estación por nombre, en la lista o en el mapa.",
+      "summary": "Búsqueda por nombre, estado, lista y mapa.",
+      "related": {
+        "/como-usar/escolher-cidade/": "Elegir ciudad",
+        "/como-usar/postos/": "Encontrar una estación y navegar hasta ella",
+        "/como-usar/explorar/": "Entender la pantalla Explorar",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu04-s1": {
+          "title": "Abre la búsqueda de ciudad",
+          "instruction": "Pulsa el nombre de la ciudad arriba en “Explorar” o el acceso de ubicación.",
+          "expected": "Se abre el selector con el buscador y la lista de estados.",
+          "recovery": "“Usar ubicación actual” intenta detectar la ciudad; si falla, elígela a mano.",
+          "visual": "Selector de ubicación con el buscador y la lista de estados."
+        },
+        "tu04-s2": {
+          "title": "Escribe el nombre",
+          "instruction": "En el buscador, escribe al menos 2 letras y pulsa la ciudad.",
+          "expected": "La elección es inmediata. Si la ciudad no tiene semana descargada, se abre el panel de semanas.",
+          "recovery": "Si no hay resultados, revisa la ortografía o busca por estado.",
+          "visual": "Búsqueda con parte del nombre escrita y los resultados."
+        },
+        "tu04-s3": {
+          "title": "O elige por estado",
+          "instruction": "Pulsa el estado y, en la lista de municipios, usa “Buscar municipio”.",
+          "expected": "Pulsar el municipio termina la elección.",
+          "recovery": "Si el estado no tiene municipios con precio esa semana, se avisa y puedes cambiar.",
+          "visual": "Lista de municipios de un estado con su buscador."
+        },
+        "tu04-s4": {
+          "title": "Abre la lista de estaciones",
+          "instruction": "En “Explorar”, pulsa el acceso de estaciones o una tarjeta de combustible.",
+          "expected": "La lista muestra ese combustible, del precio menor al mayor.",
+          "recovery": "Si pide descargar los precios por estación, hazlo antes de buscar.",
+          "visual": "Lista de estaciones con el selector y el buscador por nombre."
+        },
+        "tu04-s5": {
+          "title": "Busca por nombre",
+          "instruction": "En “Buscar por nombre de estación”, escribe parte del nombre.",
+          "expected": "Solo quedan las estaciones que coinciden.",
+          "recovery": "Si ninguna coincide, borra la búsqueda o cambia el combustible.",
+          "visual": "Lista filtrada por el texto escrito."
+        },
+        "tu04-s6": {
+          "title": "Busca en el mapa",
+          "instruction": "En la pestaña “Mapa”, pulsa “Buscar estaciones…”, escribe al menos 2 letras y confirma.",
+          "expected": "Un solo resultado abre la ruta; varios abren un selector.",
+          "recovery": "La búsqueda cubre la ciudad actual; sin resultados, cambia de ciudad.",
+          "visual": "Mapa con las estaciones de la ciudad y el buscador arriba."
         }
       }
     },
@@ -247,23 +391,23 @@
         "tu06-s3": {
           "title": "Descargar",
           "instruction": "Cada semana indica cuándo se actualizó. Toca “Descargar” para guardar una semana anterior en el dispositivo.",
-          "expected": "La semana en uso figura como “Actual” y “Descargada”. Las otras ofrecen “Descargar”.",
+          "expected": "La semana más reciente figura como “Actual” y, cuando ya está en el dispositivo, “Descargada”. Las otras ofrecen “Descargar”.",
           "recovery": "Necesitas conexión para descargar una semana.",
-          "visual": "Del 8 al 14 de noviembre de 2026 figura como actual y descargada. Del 1 al 7 de noviembre y del 18 al 24 de octubre de 2026 tienen botón de descarga."
+          "visual": "Del 13 al 19 de diciembre de 2026 figura como actual y descargada. Del 6 al 12 de diciembre y del 29 de noviembre al 5 de diciembre de 2026 tienen botón de descarga."
         },
         "tu06-s4": {
           "title": "Descargando semana",
           "instruction": "“Descargando semana” muestra el progreso mientras la app descarga e importa los datos de la ANP. Espera o toca “Cancelar”.",
           "expected": "Cuando termina, la semana queda marcada como “Descargada”.",
           "recovery": "Al cancelar no se guarda nada. Toca “Descargar” para volver a intentarlo.",
-          "visual": "Barra de progreso para los datos de la ANP del 1 al 7 de noviembre de 2026, con el enlace para cancelar."
+          "visual": "Barra de progreso para los datos de la ANP del 1 al 7 de noviembre de 2026, con el botón para cancelar."
         },
         "tu06-s5": {
           "title": "Descargada",
           "instruction": "Una semana marcada como “Descargada” está guardada en el dispositivo y se puede consultar sin conexión.",
-          "expected": "En el ejemplo están descargadas las semanas del 8 al 14 y del 1 al 7 de noviembre de 2026.",
+          "expected": "En el ejemplo están descargadas las semanas del 8 al 14 y del 1 al 7 de noviembre y la del 18 al 24 de octubre de 2026.",
           "recovery": "Para liberar espacio, busca la opción de borrar todos los datos importados en Ajustes.",
-          "visual": "Las dos semanas de noviembre están descargadas. Del 18 al 24 de octubre de 2026 todavía muestra un botón de descarga."
+          "visual": "Tres semanas están marcadas como descargadas. Las demás todavía muestran un botón de descarga."
         },
         "tu06-s6": {
           "title": "Semana activa en la parte superior",
@@ -291,21 +435,21 @@
           "instruction": "Abre “Historial de precios” desde el final de la pantalla de inicio o entra a “Historial de precios ANP” desde “Perfil”. El gráfico compara el promedio de la ciudad por semana descargada.",
           "expected": "La lista debajo muestra los promedios de la semana más reciente a la más antigua.",
           "recovery": "Si solo aparece una, descarga semanas anteriores en “Semana de encuesta”.",
-          "visual": "Cuatro barras de gasolina regular en Sorriso, MT, con R$ 6,71 del 8 al 14 de noviembre, R$ 6,59 del 1 al 7 de noviembre y R$ 6,75 del 18 al 24 de octubre de 2026."
+          "visual": "Cuatro barras de gasolina regular en Sorriso, MT, y la lista con R$ 6,71 del 8 al 14 y R$ 6,59 del 1 al 7 de noviembre de 2026."
         },
         "tu07-s2": {
           "title": "Combustible",
           "instruction": "Toca “Combustible” y elige otro para el gráfico.",
-          "expected": "La lista incluye etanol, gasolina regular, gasolina con aditivos, diésel S500 y S10, GNC, GLP (13 kg) y gasolina prémium.",
+          "expected": "La lista incluye etanol, gasolina regular, gasolina con aditivos, diésel S500 y S10, GNC, GLP (13 kg) y gasolina Podium.",
           "recovery": "Toca fuera de la lista para cerrarla sin cambiar el combustible.",
           "visual": "Lista de combustibles con gasolina regular seleccionada y los otros siete productos disponibles."
         },
         "tu07-s3": {
           "title": "Diésel S10",
           "instruction": "Elige “Diésel S10”. El gráfico y la lista pasan a mostrar su promedio para las mismas semanas.",
-          "expected": "En el ejemplo, la referencia ANP es R$ 7,60 del 8 al 14 de noviembre, R$ 7,63 del 1 al 7 de noviembre y R$ 7,70 del 18 al 24 de octubre de 2026.",
+          "expected": "En el ejemplo, la referencia ANP es R$ 7,60 del 8 al 14 y R$ 7,63 del 1 al 7 de noviembre de 2026.",
           "recovery": "Si falta un valor, puede que ese combustible no se haya incluido en la encuesta de esa ciudad en ese período.",
-          "visual": "Gráfico de diésel S10 en Sorriso, MT, y lista semanal con los valores R$ 7,60, R$ 7,63 y R$ 7,70 para esas fechas."
+          "visual": "Gráfico de diésel S10 en Sorriso, MT, y lista semanal con R$ 7,60 y R$ 7,63 para esas fechas."
         },
         "tu07-s4": {
           "title": "Barra de la semana",
@@ -347,14 +491,14 @@
           "instruction": "Para cambiar sin volver atrás, toca “Combustible” arriba de la lista y elige otro producto.",
           "expected": "La lista se actualiza para ese combustible.",
           "recovery": "Toca fuera de la lista para cerrarla sin cambios.",
-          "visual": "Selector sobre Estaciones con etanol seleccionado, gasolina regular y con aditivos, diésel S500 y S10, GNC, GLP (13 kg) y gasolina prémium."
+          "visual": "Selector sobre Estaciones con etanol seleccionado, gasolina regular y con aditivos, diésel S500 y S10, GNC, GLP (13 kg) y gasolina Podium."
         },
         "tu08-s4": {
           "title": "Buscar por nombre de estación",
           "instruction": "Escribe parte del nombre en el campo de búsqueda para filtrar las estaciones.",
           "expected": "Solo quedan las coincidencias. En el ejemplo se busca jardim para gasolina regular.",
           "recovery": "Borra el texto para volver a ver todas las estaciones.",
-          "visual": "Búsqueda de jardim para gasolina regular en São Paulo, SP, con un resultado a R$ 5,49 relevado el 9 de noviembre de 2026."
+          "visual": "Búsqueda de jardim para gasolina regular en São Paulo, SP, con un resultado a R$ 5,49."
         },
         "tu08-s5": {
           "title": "Mapa",
@@ -365,17 +509,17 @@
         },
         "tu08-s6": {
           "title": "Filtros",
-          "instruction": "En “Filtros”, elige ciudad, “Fuente de precios” (“ANP” o “Comunidad”), “Servicio” (“Combustible” o “Recarga”) y “Producto de combustible”. Toca “Aplicar”.",
+          "instruction": "En “Filtros”, elige ciudad, “Fuente de precios” (“ANP” o “Comunidad”), “Servicio” (“Combustible” o “Recarga”) y “Producto de combustible”. En “Carretera”, “Peajes” muestra u oculta los peajes. Toca “Aplicar”.",
           "expected": "El mapa muestra solo los resultados de los filtros elegidos.",
           "recovery": "“Cancelar” cierra el panel sin cambios.",
-          "visual": "Filtros de Sorriso con fuente ANP, Combustible y Recarga, gasolina regular y los botones Cancelar y Aplicar."
+          "visual": "Filtros de Sorriso con fuente ANP, Combustible y Recarga, peajes, gasolina regular y los botones Cancelar y Aplicar."
         },
         "tu08-s7": {
-          "title": "Ruta e ir",
-          "instruction": "Toca una estación para ver el precio, “Fuente del precio”, semana de encuesta y fecha de recolección. “Ruta e ir” traza el camino. “Ver perfil” abre la página de la estación.",
-          "expected": "El ejemplo muestra gasolina regular a R$ 6,25 por litro del 8 al 14 de noviembre de 2026, relevada el 10 de noviembre. Es la referencia ANP de esa semana.",
-          "recovery": "La primera vez, “Ruta e ir” abre el diálogo de permisos de ubicación de Android.",
-          "visual": "Ficha en Sorriso, MT, con fuente ANP, R$ 6,25 por litro, semana y fecha, y acciones de ruta, perfil, informar precio y favoritos."
+          "title": "Cómo llegar",
+          "instruction": "Toca una estación para ver el precio y la fecha de recolección. “Detalles” muestra los otros combustibles, la ubicación y la fuente de los datos. “Cómo llegar” traza el camino y el icono de tienda abre el perfil de la estación.",
+          "expected": "El ejemplo muestra gasolina regular a R$ 6,25 por litro, con fecha del 10 de noviembre de 2026. “Estudio anterior” indica que el precio es de una semana que ya terminó.",
+          "recovery": "La primera vez, “Cómo llegar” abre el diálogo de permisos de ubicación de Android.",
+          "visual": "Ficha de Posto Dallas en Sorriso, MT, con R$ 6,25 por litro, 10 de noviembre de 2026, pestañas de precios, ubicación y fuente, la ANP como fuente y el botón “Cómo llegar”."
         }
       }
     },
@@ -393,7 +537,7 @@
       "steps": {
         "tu09-s1": {
           "title": "Perfil de la estación",
-          "instruction": "Toca la estación en la lista o “Ver perfil” en su ficha del mapa. El perfil muestra el nombre, la marca y la dirección pública.",
+          "instruction": "Toca la estación en la lista. En el mapa, abre “Detalles” en la ficha y toca el icono de tienda. El perfil muestra el nombre, la marca y la dirección pública.",
           "expected": "Debajo aparecen “Ruta e ir” y la opción de actualizar el precio. Desplázate para ver los precios.",
           "recovery": "La flecha de arriba te lleva a la lista o al mapa.",
           "visual": "Perfil con ilustración de Abastevo, nombre, marca VIBRA, dirección pública en São Paulo, SP, y acciones de ruta y actualización."
@@ -408,9 +552,9 @@
         "tu09-s3": {
           "title": "Precio de referencia ANP",
           "instruction": "La tarjeta “Precio de referencia ANP” muestra el valor oficial, la fecha de recolección y la semana.",
-          "expected": "El ejemplo muestra R$ 5,77 por litro, relevado el 10 de noviembre de 2026 para la semana del 8 al 14 de noviembre de 2026.",
+          "expected": "El ejemplo muestra R$ 5,77 por litro, relevado el 10 de noviembre de 2026 para la semana del 8 al 14 de noviembre de 2026. Como ya hay una encuesta más nueva, la tarjeta avisa: “Encuesta antigua · verifica el precio del surtidor.”",
           "recovery": "Confirma el precio actual del surtidor antes de cargar.",
-          "visual": "Tarjeta ANP a R$ 5,77 por litro con fecha y semana, seguida de la opción para consultar análisis de calidad."
+          "visual": "Tarjeta ANP a R$ 5,77 por litro con fecha, semana y aviso de encuesta antigua, seguida de la opción para consultar análisis de calidad."
         },
         "tu09-s4": {
           "title": "Comunidad",
@@ -435,24 +579,24 @@
       "steps": {
         "tu10-s1": {
           "title": "Comunidad",
-          "instruction": "Toca “Comunidad” en la barra inferior. La pestaña reúne “Aportar precio”, “Foro Abastevo” y “Precios de la comunidad”.",
+          "instruction": "Toca “Comunidad” en la barra inferior. La pestaña reúne el botón para informar un precio, “Foro Abastevo” y “Precios de la comunidad”.",
           "expected": "Puedes leer sin cuenta. Para calificar, comentar y votar necesitas una cuenta gratuita.",
           "recovery": "Toca el botón para actualizar junto a “Precios de la comunidad” y vuelve a cargar la lista.",
-          "visual": "Comunidad en Sorriso, MT, con el mensaje de ayuda entre conductores, el botón de aporte, el foro y la sección de precios comunitarios."
+          "visual": "Comunidad en Sorriso, MT, con la tarjeta para informar un precio, el foro, la clasificación y los precios comunitarios."
         },
         "tu10-s2": {
           "title": "Más recientes",
           "instruction": "En “Precios de la comunidad”, elige el orden, como “Más recientes”, y el combustible.",
           "expected": "Si no hay precios recientes, la aplicación lo indica e invita a aportar. Las reglas de verificación comunitaria explican cómo se comprueban.",
           "recovery": "Prueba otro combustible o consulta la referencia de la ANP en “Explorar”.",
-          "visual": "Filtros de más recientes y gasolina regular, aviso de que no hay precios recientes, botón de aporte y enlace a las reglas."
+          "visual": "Filtros de más recientes y gasolina regular, aviso de que no hay precios recientes, botón de aporte y botón de las reglas."
         },
         "tu10-s3": {
           "title": "Foro Abastevo",
-          "instruction": "Toca “Foro Abastevo” para leer publicaciones. Cada elemento muestra autor, categoría y tiempo desde la publicación.",
+          "instruction": "Toca “Foro Abastevo” para leer publicaciones. Cada elemento muestra autor, categoría y cuándo se publicó.",
           "expected": "Las publicaciones del equipo tienen un sello de verificado y la categoría “Editorial”.",
           "recovery": "Toca actualizar arriba para volver a cargar la lista.",
-          "visual": "Foro con Todos, Combustibles y Electromovilidad y dos publicaciones editoriales sobre la ANP y etanol o gasolina."
+          "visual": "Foro con Todos, Combustibles y Electromovilidad y dos publicaciones editoriales sobre la ganancia real por viaje en aplicaciones y la planificación de paradas en viajes largos."
         },
         "tu10-s4": {
           "title": "Combustibles",
@@ -491,6 +635,112 @@
         }
       }
     },
+    "TU11": {
+      "slug": "crear-cuenta-gratuita",
+      "title": "Crear una cuenta gratuita",
+      "description": "Cómo crear la cuenta gratuita de Abastevo con correo o Google, confirmar el código, elegir un nombre y guardar tu clave.",
+      "summary": "Registro con correo o Google y nombre público.",
+      "related": {
+        "/como-usar/chave-e-backup/": "Entrar con la clave y guardar una copia",
+        "/como-usar/conta-e-privacidade/": "Cuenta, privacidad y eliminación",
+        "/termos/": "Términos de uso y moderación",
+        "/privacidade/": "Política de privacidad",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu11-s1": {
+          "title": "Abre el registro",
+          "instruction": "Pulsa “Perfil” y luego “Entrar o crear una cuenta gratuita”.",
+          "expected": "Se abre la pantalla de cuenta gratuita. Los precios se consultan sin cuenta.",
+          "recovery": "La misma entrada está en los ajustes, en cuenta.",
+          "visual": "Perfil de visitante con el botón para entrar o crear una cuenta."
+        },
+        "tu11-s2": {
+          "title": "Elige cómo registrarte",
+          "instruction": "Pulsa “Crear cuenta por correo” o, si aparece, “Continuar con Google”.",
+          "expected": "Por correo, la pantalla pide un nombre público y un correo.",
+          "recovery": "Si ya tienes una clave, entra primero con “Entrar con la clave”.",
+          "visual": "La aplicación bloquea las capturas en las pantallas de cuenta."
+        },
+        "tu11-s3": {
+          "title": "Escribe nombre y correo",
+          "instruction": "Escribe el nombre público, visible en el foro y los comentarios, y el correo, que es privado. Después pulsa “Enviar código”.",
+          "expected": "La pantalla pide revisar tu correo.",
+          "recovery": "El nombre necesita de 2 a 40 caracteres, al menos dos letras, como máximo cuatro dígitos y no puede ser reservado.",
+          "visual": "La aplicación bloquea las capturas en las pantallas de cuenta."
+        },
+        "tu11-s4": {
+          "title": "Confirma el código",
+          "instruction": "Escribe el código de 6 dígitos del correo y pulsa “Verificar código”.",
+          "expected": "La aplicación avisa de que tu cuenta está lista.",
+          "recovery": "El código dura 10 minutos. Si es incorrecto o venció, pide otro con “Reenviar código”.",
+          "visual": "La aplicación bloquea las capturas en las pantallas de cuenta."
+        },
+        "tu11-s5": {
+          "title": "Guarda tu clave",
+          "instruction": "Copia o exporta la clave a un lugar privado y pulsa “Continuar a abastevo”.",
+          "expected": "Vuelves a donde estabas, ya conectado.",
+          "recovery": "Si pierdes la clave, usa “Perdí mi clave” con tu correo.",
+          "visual": "La aplicación bloquea las capturas en las pantallas de cuenta."
+        }
+      }
+    },
+    "TU12": {
+      "slug": "entrar-con-clave",
+      "title": "Entrar con la clave y guardar una copia",
+      "description": "Cómo entrar en Abastevo con la clave de la cuenta, guardar una copia, recuperar el acceso por correo y vincular Google.",
+      "summary": "Entrada con clave, copia, recuperación y Google.",
+      "related": {
+        "/como-usar/criar-conta/": "Crear una cuenta gratuita",
+        "/como-usar/conta-e-privacidade/": "Cuenta, privacidad y eliminación",
+        "/excluir-conta/": "Eliminar la cuenta y los datos",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu12-s1": {
+          "title": "Abre la entrada con clave",
+          "instruction": "En “Perfil”, pulsa “Entrar o crear una cuenta gratuita” y luego “Entrar con la clave”.",
+          "expected": "Se abre la pantalla de bienvenida de regreso.",
+          "recovery": "Con Google, pulsa “Continuar con Google” en la misma pantalla si aparece.",
+          "visual": "Perfil de visitante con el botón de entrar."
+        },
+        "tu12-s2": {
+          "title": "Pega la clave",
+          "instruction": "Pega la clave en “Clave de la cuenta” y pulsa “Entrar con la clave”.",
+          "expected": "Vuelves a la pantalla anterior, conectado.",
+          "recovery": "Si la clave es incorrecta, cópiala entera, sin espacios.",
+          "visual": "La aplicación bloquea las capturas en las pantallas de cuenta."
+        },
+        "tu12-s3": {
+          "title": "Encuentra tu clave",
+          "instruction": "En “Perfil”, pulsa “Gestionar cuenta”. La tarjeta de la clave la muestra oculta.",
+          "expected": "El ícono del ojo pide desbloquear el teléfono y la clave se oculta a los 60 segundos.",
+          "recovery": "Sin bloqueo de pantalla, configura uno en Android antes de mostrarla o exportarla.",
+          "visual": "La aplicación bloquea las capturas en las pantallas de cuenta."
+        },
+        "tu12-s4": {
+          "title": "Haz una copia",
+          "instruction": "Pulsa “Copiar clave” o “Exportar clave”, lee el aviso y pulsa “Continuar”.",
+          "expected": "La clave copiada sale del portapapeles en un minuto; la exportada es un archivo que solo tú debes guardar.",
+          "recovery": "No envíes la clave a nadie: quien la tenga entra en tu cuenta.",
+          "visual": "La aplicación bloquea las capturas en las pantallas de cuenta."
+        },
+        "tu12-s5": {
+          "title": "Recupera el acceso",
+          "instruction": "Si pierdes la clave, pulsa “Perdí mi clave”, indica tu correo y luego el código recibido.",
+          "expected": "Recibes una clave nueva; la anterior deja de funcionar y los demás aparatos se desconectan.",
+          "recovery": "Si ninguna cuenta usa ese correo, revisa la dirección.",
+          "visual": "La aplicación bloquea las capturas en las pantallas de cuenta."
+        },
+        "tu12-s6": {
+          "title": "Prepara la recuperación",
+          "instruction": "En “Gestionar cuenta”, añade o cambia el correo de recuperación y, si quieres, usa “Vincular Google”.",
+          "expected": "La aplicación pide volver a entrar antes de cambiar el acceso.",
+          "recovery": "Salir de todos los aparatos cierra las sesiones y borra los datos locales de la cuenta, incluida la cola de envío.",
+          "visual": "La aplicación bloquea las capturas en las pantallas de cuenta."
+        }
+      }
+    },
     "TU13": {
       "slug": "cuenta-privacidad-y-eliminacion",
       "title": "Cuenta, privacidad y eliminación",
@@ -520,10 +770,10 @@
         },
         "tu13-s3": {
           "title": "Iniciar sesión o crear cuenta gratuita",
-          "instruction": "Puedes consultar precios sin cuenta. En “Perfil”, toca “Entrar o crear una cuenta gratuita” para calificar, comentar y votar. También puedes abrir “Plan y beneficios Premium” para ver el límite de vehículos antes de iniciar sesión.",
+          "instruction": "Puedes consultar precios sin cuenta. En “Perfil”, toca “Entrar o crear una cuenta gratuita” para calificar, comentar y votar. También puedes abrir “Abastevo Premium” para ver el límite de vehículos antes de iniciar sesión.",
           "expected": "El botón abre “Cuenta gratuita”.",
           "recovery": "Si ya tienes una cuenta, usa el mismo método de acceso que antes. Si vinculaste Google, toca “Continuar con Google” y elige la misma cuenta.",
-          "visual": "Perfil en modo invitado con el botón “Entrar o crear una cuenta gratuita”. Debajo, la tarjeta “Plan y beneficios Premium” muestra el límite de tres vehículos en este dispositivo."
+          "visual": "Perfil en modo invitado con el botón “Entrar o crear una cuenta gratuita”. Debajo, la tarjeta “Abastevo Premium” muestra el límite de tres vehículos en este dispositivo."
         },
         "tu13-s4": {
           "title": "Crear cuenta",
@@ -534,17 +784,17 @@
         },
         "tu13-s5": {
           "title": "Sesión iniciada",
-          "instruction": "Después de crear la cuenta, “Perfil” muestra “Sesión iniciada” y el estado de cuenta gratuita activa.",
+          "instruction": "Después de crear la cuenta, abre “Perfil” y toca “Administrar cuenta”. La pantalla muestra “Sesión iniciada” y la cuenta gratuita activa.",
           "expected": "Ya puedes comentar en el foro y aportar precios. Las funciones pagas nunca afectan la clasificación ni la confianza.",
           "recovery": "La cuenta permanece en el dispositivo hasta que cierres sesión o la elimines.",
-          "visual": "Perfil con sesión iniciada, cuenta gratuita activa, plan y beneficios Premium, panel del conductor y relatos privados."
+          "visual": "Las pantallas de cuenta están protegidas para que la clave nunca aparezca en una captura."
         },
         "tu13-s6": {
           "title": "Privacidad",
-          "instruction": "En “Perfil”, abre “Privacidad”. La pantalla resume las reglas, enlaza a la política completa y a la eliminación de cuenta en el sitio, e indica cuándo aceptaste los términos en este dispositivo.",
-          "expected": "El resumen dice que el GPS preciso no se publica y que las fotos son evidencia temporal de verificación.",
+          "instruction": "En “Perfil”, abre “Privacidad”. “En la comunidad” resume las reglas. “Documentos y aceptación” reúne la “Política de privacidad”, los “Términos de uso” y la fecha en que los aceptaste en este dispositivo. En “Cuenta y datos” están “Sus derechos de privacidad” y la eliminación de la cuenta en el sitio web.",
+          "expected": "El resumen dice que tu ubicación exacta no se publica y que las fotos de verificación son temporales.",
           "recovery": "Los documentos también están en el sitio, en Privacidad y Términos.",
-          "visual": "Resumen de Privacidad y participación con enlaces a la política completa, eliminación de cuenta y fecha de aceptación."
+          "visual": "Pantalla de privacidad con las reglas de la comunidad, los dos documentos con la fecha de aceptación, tus derechos y la eliminación de cuenta en el sitio web."
         },
         "tu13-s7": {
           "title": "Eliminar mi cuenta",
@@ -566,62 +816,169 @@
       "slug": "fotografiar-un-precio",
       "title": "Fotografiar un precio",
       "description": "Aporta un precio en Abastevo. Elige la estación, fotografía el cartel, revisa los valores detectados y envíalos para su verificación.",
-      "summary": "7 pasos, 3 descritos sin captura, para elegir una estación, fotografiar y enviar precios.",
+      "summary": "Elegir la estación, fotografiar y enviar.",
       "related": {
+        "/como-usar/revisar-precos/": "Recortar y revisar los valores",
+        "/como-usar/envio-e-fila/": "Entender el envío y la cola",
         "/guias/direitos-do-consumidor-no-posto/": "Derechos del consumidor en la estación",
-        "/como-usar/minhas-contribuicoes/": "Seguir tus contribuciones",
+        "/como-usar/minhas-contribuicoes/": "Mis aportes",
         "/como-usar/": "Todos los tutoriales",
         "/guias/": "Guías educativas"
       },
       "steps": {
         "tu14-s1": {
-          "title": "Elegir ciudad",
-          "instruction": "En “Comunidad”, toca “Aportar precio”. La pantalla “Fotografiar precios” te pide elegir la estación. Revisa la ciudad y toca “Elegir ciudad” si necesitas cambiarla.",
-          "expected": "La app lista estaciones de la ciudad con sus direcciones públicas.",
-          "recovery": "Si te pide iniciar sesión, crea una cuenta gratuita en “Perfil”. La consulta de precios sigue disponible sin cuenta.",
-          "visual": "Pantalla “Elige la estación de este precio” en Sorriso, MT, con selector de ciudad, nombre y lista de estaciones."
+          "title": "Empieza por la estación",
+          "instruction": "En la pestaña “Comunidad”, pulsa “Informar precio”. La pantalla pregunta “¿En qué estación estás?” y, con la ubicación activada, muestra primero la más cercana.",
+          "expected": "La estación más cercana aparece destacada con el botón “Fotografiar precios”. Las demás quedan en “Otras estaciones en” y la ciudad.",
+          "recovery": "Sin ubicación, pulsa “Usar mi ubicación” o elige una estación de la lista. Para cambiar de ciudad, toca su nombre arriba.",
+          "visual": "Pantalla “Informar precio” en el paso 1, con la búsqueda, la estación más cercana, el botón de foto y otras estaciones de Sorriso, MT. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu14-s2": {
-          "title": "Nombre de la estación",
-          "instruction": "Usa “Nombre de la estación” y toca el resultado correcto.",
-          "expected": "La lista muestra solo las estaciones que coinciden.",
-          "recovery": "Si no la encuentras, revisa la ciudad elegida.",
-          "visual": "La búsqueda dallas devuelve una estación con dirección pública en Sorriso, MT."
+          "title": "Busca otra estación",
+          "instruction": "¿Estás en otra estación? Escribe parte del nombre en “Buscar estación por nombre” y toca el resultado correcto.",
+          "expected": "Solo aparecen las estaciones que coinciden, con dirección y distancia.",
+          "recovery": "Si aparece “No se encontraron estaciones.”, revisa la escritura y la ciudad de arriba.",
+          "visual": "Búsqueda con texto escrito y una estación como resultado, con dirección y distancia. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu14-s3": {
-          "title": "Fotografiar precios",
-          "instruction": "Después de elegir la estación, toca “Fotografiar precios”. Si te equivocaste, usa “Cambiar estación”.",
-          "expected": "Se abre la cámara del dispositivo.",
-          "recovery": "Revisa el nombre antes de tomar la foto. La imagen corresponde a la estación elegida.",
-          "visual": "Estación elegida resaltada, con “Cambiar estación” y “Fotografiar precios”."
+          "title": "Pulsa para fotografiar",
+          "instruction": "Comprueba el nombre en la tarjeta de la estación y pulsa “Fotografiar precios”. Para cambiarla, toca otra de la lista.",
+          "expected": "Con conexión, la cámara se abre dentro de la aplicación.",
+          "recovery": "Si pide elegir la estación y revisar la conexión, comprueba internet y reintenta.",
+          "visual": "Pantalla “Informar precio” con la estación elegida en la tarjeta y el botón para fotografiar. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu14-s4": {
           "title": "Permiso de cámara",
           "instruction": "La primera vez, Android pregunta si la app puede tomar fotos. Elige “Mientras usas la aplicación” o “Solo esta vez”.",
           "expected": "Si permites el acceso, se abre la cámara.",
-          "recovery": "Si eliges “No permitir”, todavía puedes aportar un precio sin foto.",
+          "recovery": "Sin foto no se envía nada. Si elegiste “No permitir”, activa la cámara en los ajustes de Android y reintenta.",
           "visual": "Diálogo de Android para tomar fotos y videos, con las dos opciones de permitir y “No permitir”."
         },
         "tu14-s5": {
-          "title": "Cámara del dispositivo",
-          "instruction": "Cuando se abra la cámara, fotografía solo el cartel, de frente y con los valores legibles. Evita personas y matrículas.",
-          "expected": "La foto aparece adjunta en “Fotografiar precios”.",
-          "recovery": "Si quedó borrosa o cortada, toca “Tomar otra foto”.",
-          "visual": "La cámara del emulador muestra una escena de prueba sin un cartel de precios real."
+          "title": "Fotografía el cartel",
+          "instruction": "La cámara muestra el nombre de la estación arriba. Apunta al cartel y, cuando diga “Cartel encontrado: toma la foto”, pulsa el botón redondo. Evita personas y matrículas.",
+          "expected": "La foto pasa al paso 3, “Revisar”.",
+          "recovery": "¿Estación equivocada? Pulsa “Cambiar estación” arriba. Si la foto falla, repite.",
+          "visual": "Cámara de la aplicación en el paso 2, con el cartel encuadrado, el aviso de cartel encontrado y el botón redondo. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu14-s6": {
-          "title": "Recortar al encuadre",
-          "instruction": "Con la foto adjunta, usa “Recortar al encuadre” para centrar los precios o toca “Volver a leer esta foto”.",
-          "expected": "El aviso indica que la foto se guarda con el precio en la bandeja de salida. La app intenta leer los valores.",
-          "recovery": "Si no puede leerlos, escribe los precios manualmente.",
-          "visual": "La escena de prueba del emulador no contiene un cartel de precios real para este paso."
+          "title": "Revisa los precios",
+          "instruction": "En “Revisa los precios”, compara cada línea con el cartel. Toca el valor que haya que corregir o “Ampliar” para ver la foto grande.",
+          "expected": "Cada línea muestra el combustible, el precio y la unidad, y arriba se indica cuántos precios hay en la foto.",
+          "recovery": "¿La foto salió mal? Pulsa “Nueva foto” y repite.",
+          "visual": "Paso 3, revisión de precios, con la miniatura de la foto, los botones para ampliar y repetir y una línea por combustible. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu14-s7": {
-          "title": "Añadir combustible",
-          "instruction": "Revisa los valores leídos o toca “Añadir combustible” y escribe el precio de cada combustible de la foto. Luego toca el botón de envío.",
-          "expected": "Los combustibles sin precio quedan fuera. El aporte pasa a la cola de verificación comunitaria y aparece en “Mis aportes”.",
-          "recovery": "Si falla el envío, la app te avisa y no envía nada. Vuelve a intentarlo.",
-          "visual": "En la versión en portugués documentada, el botón de envío usa el plural para un solo precio. El paso queda en texto hasta poder capturar la pantalla corregida."
+          "title": "Envía los precios",
+          "instruction": "Usa “Añadir combustible” para el que falte y pulsa “Enviar 5 precios”. El número indica cuántos precios están rellenados.",
+          "expected": "La aplicación guarda los precios y empieza a enviarlos; puedes seguirlo en tus contribuciones.",
+          "recovery": "Si se cae la conexión tras guardar, los precios quedan en cola y se reintentan.",
+          "visual": "Final de la revisión con las acciones para añadir combustible y cambiar de estación y el botón de envío. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
+        }
+      }
+    },
+    "TU15": {
+      "slug": "revisar-precios-de-la-foto",
+      "title": "Recortar y revisar los valores",
+      "description": "Cómo recortar la foto del cartel de precios en Abastevo, revisar cada combustible leído y corregir los valores antes de enviar.",
+      "summary": "Recorte de la foto y revisión de cada combustible.",
+      "related": {
+        "/como-usar/fotografar-preco/": "Fotografiar un precio",
+        "/como-usar/envio-e-fila/": "Entender el envío y la cola",
+        "/termos/": "Términos de uso y moderación",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu15-s1": {
+          "title": "Empieza por la revisión",
+          "instruction": "Después de la foto se abre “Revisa los precios”. No se envía nada hasta pulsar el botón de envío.",
+          "expected": "Arriba aparecen la miniatura de la foto, el nombre de la estación, cuántos precios hay y los botones para ampliar y repetir.",
+          "recovery": "“Cambiar estación”, al final de la lista, pide confirmación y descarta la foto y los precios editados.",
+          "visual": "Paso 3 con la tarjeta de la foto de la estación, los botones para ampliar y repetir y la lista de combustibles. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
+        },
+        "tu15-s2": {
+          "title": "Amplía y recorta la foto",
+          "instruction": "Pulsa “Ampliar”. Amplía y arrastra la foto con los dedos y pulsa “Recortar al encuadre”.",
+          "expected": "La aplicación lee los precios del recorte.",
+          "recovery": "Dos toques restablecen el zoom. “Volver a leer esta foto” repite la lectura y la X cierra sin recortar.",
+          "visual": "Foto del cartel ampliada, con el marco de recorte y los botones para recortar y volver a leer. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
+        },
+        "tu15-s3": {
+          "title": "Corrige un precio",
+          "instruction": "Toca el precio que no coincide con el cartel y escribe el valor correcto. Mientras editas, el lápiz pasa a ser una X que quita ese combustible.",
+          "expected": "Solo se envían los combustibles que quedan en la lista con precio.",
+          "recovery": "Si pide revisar el valor, el número no parece un precio: escríbelo otra vez.",
+          "visual": "Línea de la gasolina Podium en edición, con el valor escrito y la X para quitar el combustible. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
+        },
+        "tu15-s4": {
+          "title": "Di qué combustible es",
+          "instruction": "Cuando la aplicación lee un precio sin nombre, pregunta “¿Qué combustible es?”. Toca una sugerencia u “Otro”.",
+          "expected": "El precio entra en la lista con el combustible elegido. Sin respuesta, no se envía.",
+          "recovery": "Si el número no es un precio de combustible, descártalo con la X.",
+          "visual": "Tarjeta que pregunta a qué combustible corresponde el valor, con dos sugerencias y la opción de otro. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
+        },
+        "tu15-s5": {
+          "title": "Confirma el precio estándar",
+          "instruction": "Si aparece el aviso de precio con condiciones, informa solo el precio disponible sin forma de pago, aplicación ni registro, y marca la casilla sobre el botón de envío.",
+          "expected": "El envío se permite con la casilla marcada. Editar cualquier precio la desmarca para que revises.",
+          "recovery": "No envíes como estándar un precio solo para aplicación o socios.",
+          "visual": "Descrito en texto: el aviso solo aparece si la foto muestra una condición."
+        },
+        "tu15-s6": {
+          "title": "Envía",
+          "instruction": "Pulsa “Enviar 5 precios”. Si falta algún combustible, usa antes “Añadir combustible”.",
+          "expected": "La aplicación guarda los precios y empieza a enviarlos.",
+          "recovery": "El botón requiere una foto y al menos un precio. La foto debe enviarse en 24 horas.",
+          "visual": "Final de la revisión con las acciones para añadir combustible y cambiar de estación y el botón de envío. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
+        }
+      }
+    },
+    "TU16": {
+      "slug": "envio-y-cola",
+      "title": "Entender el envío y la cola",
+      "description": "Qué pasa tras enviar precios en Abastevo: cola de envío, recepción en el servidor, rechazo, seguimiento y cancelación.",
+      "summary": "Cola, recepción, rechazo y cancelación.",
+      "related": {
+        "/como-usar/revisar-precos/": "Recortar y revisar los valores",
+        "/como-usar/minhas-contribuicoes/": "Mis aportes",
+        "/como-usar/offline-e-recuperacao/": "Mapas sin conexión y recuperación",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu16-s1": {
+          "title": "Espera a que guarde",
+          "instruction": "Al enviar, la aplicación guarda los precios revisados y avisa de que quedaron guardados. Pulsa para volver a la comunidad o quédate en la pantalla.",
+          "expected": "El envío sigue solo.",
+          "recovery": "Si se cae la conexión tras guardar, los precios quedan en cola y se reintentan.",
+          "visual": "Aviso de precios guardados con la cantidad en cola. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+        },
+        "tu16-s2": {
+          "title": "Confirma la recepción",
+          "instruction": "Si te quedas, la pantalla cambia sola a “Precios enviados” cuando el servidor los recibe.",
+          "expected": "Recibido por el servidor no es lo mismo que validado.",
+          "recovery": "No envíes la misma foto otra vez; síguela en tus contribuciones.",
+          "visual": "Aviso de precios enviados con la validación en curso. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+        },
+        "tu16-s3": {
+          "title": "Entiende un rechazo",
+          "instruction": "Cuando aparece “Algunos precios fueron rechazados”, los demás se recibieron. Si no se acepta ninguno, el aviso es “Precios rechazados”.",
+          "expected": "El aviso indica cuántos precios se recibieron y qué hacer, como tomar otra foto en la estación.",
+          "recovery": "Revisa el panel de precios y, si hace falta, envía de nuevo con otra foto.",
+          "visual": "Aviso de precios rechazados, con el total recibido y lo que hay que hacer. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
+        },
+        "tu16-s4": {
+          "title": "Sigue tus envíos",
+          "instruction": "Pulsa “Perfil” y luego “Mis aportes”.",
+          "expected": "La lista solo está en este teléfono. Los totales muestran lo que está en cola y lo cancelado.",
+          "recovery": "Si no carga, pulsa “Reintentar”.",
+          "visual": "Pantalla de contribuciones todavía sin envíos en este teléfono."
+        },
+        "tu16-s5": {
+          "title": "Cancela lo que no salió",
+          "instruction": "En un elemento en cola, pulsa ✕ para cancelar el envío.",
+          "expected": "Queda como cancelado y nunca enviado, sin pedir confirmación.",
+          "recovery": "Solo se cancela lo que el servidor no ha recibido. No hay botón de reintento: la cola lo hace sola.",
+          "visual": "Descrito en texto: no se envió ningún precio para este tutorial."
         }
       }
     },
@@ -647,9 +1004,86 @@
         "tu17-s2": {
           "title": "Aportar precio",
           "instruction": "Toca “Aportar precio” en esta pantalla para iniciar un envío.",
-          "expected": "Se abre “Fotografiar precios” para elegir la estación.",
+          "expected": "Se abre “Informar precio” para elegir la estación.",
           "recovery": "Después de enviarlo, vuelve a esta pantalla para verlo en la lista.",
           "visual": "Mis aportes con dos botones para empezar un aporte de precio."
+        }
+      }
+    },
+    "TU19": {
+      "slug": "confirmar-o-disputar-precio",
+      "title": "Confirmar o disputar un precio",
+      "description": "Cómo confirmar un precio de la comunidad en Abastevo cuando coincide con el surtidor, o señalar lo que está mal y el motivo.",
+      "summary": "Sello para confirmar y bandera para denunciar.",
+      "related": {
+        "/como-usar/utilidade-da-contribuicao/": "Contribución útil o no útil",
+        "/como-usar/comunidade/": "Usar la Comunidad",
+        "/como-usar/denunciar-abuso/": "Denunciar abusos",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu19-s1": {
+          "title": "Encuentra el precio",
+          "instruction": "Pulsa “Comunidad”, elige el orden y el combustible. La tarjeta tiene una fila de acciones.",
+          "expected": "Las acciones solo aparecen si hay un precio de la comunidad.",
+          "recovery": "Sin precios recientes, la aplicación te invita a informar uno.",
+          "visual": "Tarjeta de un precio con la fila de iconos para valorar, confirmar y denunciar. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+        },
+        "tu19-s2": {
+          "title": "Confirma el precio",
+          "instruction": "Si el precio coincide con lo que viste, pulsa el sello. Es un solo toque y no se puede deshacer.",
+          "expected": "El sello se rellena y la aplicación avisa de que recibió la acción.",
+          "recovery": "Necesitas una cuenta gratuita. No puedes confirmar tu propio envío, y se aceptan confirmaciones hasta 48 horas.",
+          "visual": "Tarjeta con el sello de confirmación relleno y el aviso de acción recibida. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+        },
+        "tu19-s3": {
+          "title": "Señala un problema",
+          "instruction": "Pulsa la bandera y elige el motivo, como precio cambiado o estación incorrecta.",
+          "expected": "La elección se envía al instante y la bandera se rellena.",
+          "recovery": "Volver cierra sin enviar. Los otros motivos cubren combustible, condición, foto y otros problemas.",
+          "visual": "Ventana de denuncia con los motivos. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+        },
+        "tu19-s4": {
+          "title": "Sin cuenta, entra primero",
+          "instruction": "Una tarjeta pide entrar con una cuenta gratuita antes de votar.",
+          "expected": "Consultar precios sigue siendo anónimo.",
+          "recovery": "Si una acción falla, la aplicación lo avisa y permite reintentar.",
+          "visual": "Tarjeta de precio que pide una cuenta gratuita para votar. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+        }
+      }
+    },
+    "TU20": {
+      "slug": "util-o-no-util",
+      "title": "Contribución útil o no útil",
+      "description": "Cómo marcar un precio de la comunidad como útil o no útil en Abastevo, cambiar o retirar el voto y entender qué significa.",
+      "summary": "Pulgares de útil y no útil.",
+      "related": {
+        "/como-usar/confirmar-ou-contestar/": "Confirmar o disputar un precio",
+        "/como-usar/comunidade/": "Usar la Comunidad",
+        "/como-usar/criar-conta/": "Crear una cuenta gratuita",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu20-s1": {
+          "title": "Vota con el pulgar",
+          "instruction": "En la tarjeta, pulsa el pulgar arriba (útil) o abajo (no útil).",
+          "expected": "El icono se rellena y el recuento se actualiza.",
+          "recovery": "Necesitas una cuenta gratuita.",
+          "visual": "Tarjeta de precio con los pulgares de útil y no útil. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+        },
+        "tu20-s2": {
+          "title": "Cambia o quita el voto",
+          "instruction": "Pulsa otra vez el pulgar relleno para quitar el voto, o el otro para cambiarlo.",
+          "expected": "El recuento acompaña; no hay mensaje de confirmación.",
+          "recovery": "Si indica que no se registró, reintenta.",
+          "visual": "Tarjeta con el pulgar arriba relleno y el recuento actualizado. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+        },
+        "tu20-s3": {
+          "title": "Saber qué significa",
+          "instruction": "El voto de utilidad valora la contribución. Para decir que el precio es correcto o no, confírmalo o denúncialo.",
+          "expected": "En tu propio envío solo ves los recuentos.",
+          "recovery": "Un aviso de recuentos en revisión indica que se está comprobando.",
+          "visual": "Paso explicativo, sin pantalla propia."
         }
       }
     },
@@ -692,6 +1126,48 @@
           "expected": "Cualquier cuenta activa puede denunciar abusos. Moderación revisa cada caso. Si no estás de acuerdo, una nueva denuncia con otro motivo abre un nuevo caso para revisión.",
           "recovery": "Fuera de la app, lee los Términos de uso y moderación en este sitio.",
           "visual": "Ayuda y reglas de la comunidad con “Aporta correctamente”, “Reglas de la comunidad” y “Denunciar y apelar”."
+        }
+      }
+    },
+    "TU22": {
+      "slug": "sugerir-estacion",
+      "title": "Sugerir una estación que falta",
+      "description": "Cómo sugerir en Abastevo una estación que falta: dónde está el botón, qué datos de la estación indicar y cómo seguirla.",
+      "summary": "Formulario de sugerencia y seguimiento.",
+      "related": {
+        "/como-usar/postos/": "Encontrar una estación y navegar hasta ella",
+        "/como-usar/perfil-do-posto/": "Consultar el perfil de una estación",
+        "/como-usar/criar-conta/": "Crear una cuenta gratuita",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu22-s1": {
+          "title": "Abre la lista de estaciones",
+          "instruction": "En “Explorar”, pulsa el acceso de estaciones y baja hasta el final.",
+          "expected": "Después del directorio de la comunidad aparece “Sugerir estación que falta”.",
+          "recovery": "El botón no aparece en todas las ciudades: depende del directorio del servidor.",
+          "visual": "Lista con las estaciones encuestadas."
+        },
+        "tu22-s2": {
+          "title": "Abre el formulario",
+          "instruction": "Entra en tu cuenta en “Perfil” y pulsa “Sugerir estación que falta”.",
+          "expected": "Se abre el formulario de sugerencia.",
+          "recovery": "Sin cuenta el formulario se abre, pero al enviar pide entrar.",
+          "visual": "Formulario con nombre, municipio, estado y CNPJ."
+        },
+        "tu22-s3": {
+          "title": "Completa los datos",
+          "instruction": "Indica el nombre, el código IBGE del municipio con 7 dígitos, el estado y, si lo tienes, el CNPJ.",
+          "expected": "Revisa todo antes de enviar.",
+          "recovery": "Si se rechazan los campos, revisa el código, el estado y el CNPJ.",
+          "visual": "Campos del formulario de sugerencia."
+        },
+        "tu22-s4": {
+          "title": "Envía y haz seguimiento",
+          "instruction": "Pulsa “Enviar sugerencia”. En “Mis sugerencias” ves el estado de cada una y puedes cancelarla.",
+          "expected": "La aplicación confirma la recepción y la mantiene privada hasta la revisión.",
+          "recovery": "Hay un límite diario. Para corregir una estación existente, usa “Sugerir una corrección” en su página.",
+          "visual": "Descrito en texto: no se envió ninguna sugerencia para este tutorial."
         }
       }
     },
@@ -772,10 +1248,10 @@
         },
         "tu26-s3": {
           "title": "Avisar cuando baje el precio",
-          "instruction": "Elige el tipo de combustible y la “Referencia de precio”, “Estación más barata” o “Estación específica”. Activa “Avisar cuando baje el precio” si quieres un aviso.",
+          "instruction": "Elige el tipo de combustible. Si lo sabes, completa “Consumo (opcional)” o toca “Buscar mi modelo”. En “Referencia de precio”, marca “Estación más barata” o “Estación específica”. Activa “Avisar cuando baje el precio” si quieres un aviso.",
           "expected": "La app puede mostrar una notificación local tras la importación semanal si baja el precio seguido.",
           "recovery": "Sincroniza los datos semanales para que la app pueda comprobar si bajó el precio.",
-          "visual": "Formulario con gasolina regular, “Estación más barata” y alerta de baja de precio activada."
+          "visual": "Formulario con los campos de consumo, “Estación más barata” y la alerta de baja de precio activada."
         },
         "tu26-s4": {
           "title": "Vehículo guardado",
@@ -814,6 +1290,55 @@
         }
       }
     },
+    "TU27": {
+      "slug": "alertas-de-precios",
+      "title": "Alertas locales de precio",
+      "description": "Cómo activar las alertas de precio en Abastevo: permiso de Android, alerta del vehículo, recordatorios y cuándo llegan.",
+      "summary": "Permiso, alerta del vehículo y recordatorios.",
+      "related": {
+        "/como-usar/veiculos/": "Vehículos y estimación del tanque",
+        "/como-usar/configuracoes/": "Ajustes",
+        "/como-usar/explorar/": "Entender la pantalla Explorar",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu27-s1": {
+          "title": "Abre las notificaciones",
+          "instruction": "Pulsa la campana arriba en “Explorar”.",
+          "expected": "Se abre la pantalla de notificaciones con las tarjetas “Alertas del tiempo” y de avisos de precio. Las alertas del tiempo vienen del INMET, valen para la ciudad elegida y no usan tu ubicación.",
+          "recovery": "Los avisos quedan ahí aunque no des el permiso.",
+          "visual": "Pantalla de notificaciones con el interruptor de alertas del tiempo, la tarjeta de avisos de precio y el botón de activar."
+        },
+        "tu27-s2": {
+          "title": "Permite los avisos",
+          "instruction": "Pulsa “Activar notificaciones” y acepta la solicitud de Android.",
+          "expected": "La aplicación indica que los avisos están activos.",
+          "recovery": "Si lo rechazaste antes, pulsa “Abrir ajustes de Android” y luego notificaciones.",
+          "visual": "Tarjeta de avisos con el botón para activar."
+        },
+        "tu27-s3": {
+          "title": "Alerta de tu vehículo",
+          "instruction": "En “Perfil”, abre tus vehículos, añade uno, elige el combustible y activa “Avisar cuando baje el precio”.",
+          "expected": "La alerta sigue la estación más barata o una concreta.",
+          "recovery": "Los coches totalmente eléctricos no tienen este interruptor.",
+          "visual": "Formulario del vehículo con los campos de consumo, la referencia de precio y la alerta activada."
+        },
+        "tu27-s4": {
+          "title": "Crea recordatorios",
+          "instruction": "En notificaciones, pulsa “Mis recordatorios”, marca lo que quieras y pulsa “Guardar recordatorios”.",
+          "expected": "Hay un recordatorio mensual de gastos y un aviso de cuándo conviene el etanol, con tus km por litro.",
+          "recovery": "Este panel no pide el permiso de Android: activa antes los avisos.",
+          "visual": "Panel de recordatorios con el mensual y el de etanol."
+        },
+        "tu27-s5": {
+          "title": "Saber cuándo llegan",
+          "instruction": "Los avisos se evalúan tras cada sincronización semanal; no son en tiempo real.",
+          "expected": "El aviso de bajada en la ciudad compara la semana nueva con la anterior, así que la primera importación solo crea la base.",
+          "recovery": "Si tardan, revisa en los ajustes las reglas de sincronización y Wi-Fi.",
+          "visual": "Paso explicativo, sin pantalla propia."
+        }
+      }
+    },
     "TU28": {
       "slug": "configuracion",
       "title": "Ajustes",
@@ -829,9 +1354,9 @@
         "tu28-s1": {
           "title": "Sincronizar ahora",
           "instruction": "Abre “Ajustes” desde el acceso de inicio o desde los ajustes de la aplicación en “Perfil”. “Sincronizar ahora” busca los datos más recientes. “Cambiar semana de encuesta” abre la lista.",
-          "expected": "En Preferencias puedes sincronizar detalles en segundo plano, “Descargar automáticamente la semana más reciente”, elegir “Sincronización automática solo con Wi‑Fi” y “Mostrar historial de precios”.",
+          "expected": "En Preferencias puedes sincronizar detalles en segundo plano, “Descargar automáticamente la semana más reciente”, elegir “Sincronización automática solo con Wi‑Fi”, “Permitir descargas de mapas con datos móviles” y “Mostrar historial de precios”.",
           "recovery": "Si activas solo Wi‑Fi, la sincronización automática espera esa conexión.",
-          "visual": "Ajustes con sincronización inmediata, cambio de semana y cuatro preferencias activadas."
+          "visual": "Ajustes con sincronización inmediata, cambio de semana y cinco preferencias: cuatro activadas y la descarga de mapas con datos móviles desactivada."
         },
         "tu28-s2": {
           "title": "Idioma",
@@ -880,7 +1405,7 @@
           "instruction": "“Descargas” muestra el progreso total y los paquetes, como “Mapa de la región” y el mapa base mundial.",
           "expected": "“Solo Wi-Fi” indica que la descarga no usa datos móviles.",
           "recovery": "De forma predeterminada, necesitas Wi-Fi para descargar.",
-          "visual": "Paquete de Mato Grosso al 46%, 54 MB de 116 MB, con Solo Wi-Fi, mapa de la región y mapa base mundial."
+          "visual": "Paquete de Mato Grosso al 66%, 77 MB de 116 MB, con Solo Wi-Fi, mapa de la región y mapa base mundial."
         },
         "tu29-s3": {
           "title": "Buscar actualizaciones",
@@ -901,25 +1426,25 @@
           "instruction": "Para usar precios sin internet, abre “Semana de encuesta” y toca “Descargar” en las semanas que quieras guardar.",
           "expected": "Cuando se guarda, la semana figura como “Descargada”.",
           "recovery": "Conéctate a internet antes de descargar.",
-          "visual": "Del 8 al 14 de noviembre de 2026 figura como actual y descargada. Del 1 al 7 de noviembre y del 18 al 24 de octubre de 2026 muestran Descargar."
+          "visual": "Del 13 al 19 de diciembre de 2026 figura como actual y descargada. Del 6 al 12 de diciembre y del 29 de noviembre al 5 de diciembre de 2026 muestran Descargar."
         },
         "tu29-s6": {
           "title": "Descargada",
           "instruction": "Las semanas marcadas como “Descargada” se pueden consultar sin internet, con promedios, estaciones encuestadas e historial.",
           "expected": "Las semanas guardadas siguen visibles sin conexión, con su fecha de encuesta.",
           "recovery": "Si la semana no está descargada, conéctate y toca “Descargar”.",
-          "visual": "Panel con las semanas del 8 al 14 y del 1 al 7 de noviembre de 2026 marcadas como descargadas."
+          "visual": "Panel con las semanas del 8 al 14 y del 1 al 7 de noviembre y del 18 al 24 de octubre de 2026 marcadas como descargadas."
         },
         "tu29-s7": {
           "title": "Iniciar navegación",
-          "instruction": "En la ficha de una estación, “Ruta e ir” traza el camino desde tu ubicación y muestra tiempo y distancia.",
-          "expected": "El ejemplo muestra 8 min · 5,1 km. Edita la ruta para ajustarla o inicia la navegación para recibir indicaciones.",
+          "instruction": "En la ficha de una estación en el mapa, “Cómo llegar” traza el camino desde tu ubicación y muestra tiempo y distancia.",
+          "expected": "El ejemplo muestra 8 min · 5,1 km y una ruta sin peajes. Edita la ruta para ajustarla o inicia la navegación para recibir indicaciones.",
           "recovery": "Si falta el punto de partida, concede el permiso de ubicación en los ajustes de Android.",
-          "visual": "Ruta azul en Sorriso, MT, con 8 min · 5,1 km y acciones para iniciar navegación, editar la ruta o ver maniobras."
+          "visual": "Ruta azul en Sorriso, MT, con 8 min · 5,1 km, la línea sin peajes y acciones para iniciar navegación, editar la ruta o ver maniobras."
         },
         "tu29-s8": {
           "title": "Maniobras",
-          "instruction": "Abre “Maniobras” para leer los giros antes de salir.",
+          "instruction": "Abre “Maniobras” y desplaza la tarjeta para leer los giros antes de salir.",
           "expected": "La lista muestra las instrucciones en orden de recorrido.",
           "recovery": "La X de arriba cierra la vista previa.",
           "visual": "Vista previa en Sorriso, MT, con la lista de maniobras abierta."
@@ -965,6 +1490,223 @@
           "expected": "Cualquier cuenta activa puede denunciar abusos. Las denuncias no eliminan contenido por sí solas. Moderación revisa cada caso.",
           "recovery": "Si no estás de acuerdo con una decisión, presenta otra denuncia con un nuevo motivo para que se revise como un nuevo caso.",
           "visual": "Tarjeta de Denunciar y apelar destacada debajo de Aporta correctamente y Reglas de la comunidad."
+        }
+      }
+    },
+    "TU31": {
+      "slug": "mapa-sin-conexion-y-navegacion",
+      "title": "Descargar el mapa y navegar sin internet",
+      "description": "Cómo descargar el mapa en Abastevo, trazar la ruta a una estación, ver las maniobras y navegar paso a paso sin conexión.",
+      "summary": "Mapa sin conexión, ruta y navegación.",
+      "related": {
+        "/como-usar/postos/": "Encontrar una estación y navegar hasta ella",
+        "/como-usar/offline-e-recuperacao/": "Mapas sin conexión y recuperación",
+        "/como-usar/configuracoes/": "Ajustes",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu31-s1": {
+          "title": "Descarga tu región",
+          "instruction": "En la pestaña “Mapa”, pulsa “Descargar” en el aviso del mapa del estado.",
+          "expected": "Se abre la pantalla de descargas con el tamaño.",
+          "recovery": "El botón de descarga al pie del mapa abre la misma pantalla.",
+          "visual": "Mapa de Sorriso con el aviso para descargar el mapa del estado."
+        },
+        "tu31-s2": {
+          "title": "Sigue la descarga",
+          "instruction": "Mira el progreso de cada paquete. Con solo Wi-Fi, la descarga espera una red Wi-Fi.",
+          "expected": "El total avanza hasta completar los paquetes.",
+          "recovery": "Si falla, revisa la conexión y descarga otra vez.",
+          "visual": "Pantalla de descargas con el progreso total y por paquete."
+        },
+        "tu31-s3": {
+          "title": "Comprueba el paquete activo",
+          "instruction": "Al terminar, la región aparece activa. Pulsa “OK”.",
+          "expected": "El mapa y las rutas de la región funcionan sin internet.",
+          "recovery": "Busca actualizaciones de vez en cuando.",
+          "visual": "Pantalla de descargas con el mapa del estado activo."
+        },
+        "tu31-s4": {
+          "title": "Traza la ruta",
+          "instruction": "Pulsa una estación en el mapa y luego cómo llegar.",
+          "expected": "Aparecen la distancia, el tiempo, los peajes del camino y el trayecto.",
+          "recovery": "Si faltan mapas, descarga antes la región. El destino es aproximado: comprueba la entrada.",
+          "visual": "Vista de la ruta con tiempo, distancia y el botón de iniciar."
+        },
+        "tu31-s5": {
+          "title": "Revisa las maniobras",
+          "instruction": "Pulsa “Indicaciones” y desplaza la tarjeta para leer todos los giros antes de salir.",
+          "expected": "La lista sigue el orden del trayecto.",
+          "recovery": "Edita la ruta para cambiar origen, destino y paradas.",
+          "visual": "Lista de maniobras de la ruta."
+        },
+        "tu31-s6": {
+          "title": "Inicia la navegación",
+          "instruction": "Pulsa iniciar navegación. Para terminar, detener.",
+          "expected": "El siguiente giro aparece arriba, con voz y seguimiento.",
+          "recovery": "Se necesita ubicación precisa y GPS. Sigue las señales y no manipules el teléfono al conducir.",
+          "visual": "Navegación paso a paso con la siguiente instrucción y el botón de parar."
+        }
+      }
+    },
+    "TU32": {
+      "slug": "central-del-conductor",
+      "title": "Central del conductor",
+      "description": "Cómo usar la central del conductor de Abastevo para turnos y ganancias, anotar repostajes y gastos y ver el resumen mensual.",
+      "summary": "Turnos, ganancias, repostajes y gastos.",
+      "related": {
+        "/como-usar/veiculos/": "Vehículos y estimación del tanque",
+        "/como-usar/premium/": "Entender el Premium",
+        "/como-usar/configuracoes/": "Ajustes",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu32-s1": {
+          "title": "Abre la central",
+          "instruction": "Pulsa “Perfil” y luego la central del conductor.",
+          "expected": "Aparecen el vehículo en uso, las entradas rápidas, el control del trabajo y la “Calculadora de viaje”, que forma parte de Premium.",
+          "recovery": "Sin vehículo, pide añadir uno primero.",
+          "visual": "Central del conductor con el vehículo en uso y los accesos rápidos."
+        },
+        "tu32-s2": {
+          "title": "Registra turno y ganancias",
+          "instruction": "En turno y ganancias, indica el cuentakilómetros inicial y pulsa iniciar. Anota la plataforma y el neto del día.",
+          "expected": "El turno queda activo hasta que lo cierres.",
+          "recovery": "El botón de iniciar requiere el cuentakilómetros.",
+          "visual": "Descrito en texto: la pantalla de turno aún se está ajustando."
+        },
+        "tu32-s3": {
+          "title": "Anota gastos",
+          "instruction": "En el registro del vehículo, elige repostaje o gasto.",
+          "expected": "Los registros quedan en este teléfono.",
+          "recovery": "El consumo en km/L es opcional y mejora las estimaciones.",
+          "visual": "Registro del vehículo con los botones de repostaje y gasto."
+        },
+        "tu32-s4": {
+          "title": "Registra un repostaje",
+          "instruction": "Indica litros, si el depósito quedó lleno o parcial, el total y el cuentakilómetros, y guarda.",
+          "expected": "La entrada se añade con fecha y hora.",
+          "recovery": "Si no sabes cómo quedó el depósito, elige desconocido.",
+          "visual": "Formulario de nueva entrada con litros, total y kilometraje."
+        },
+        "tu32-s5": {
+          "title": "Sigue el resultado",
+          "instruction": "En la lista ves la entrada. La vista mensual tiene los indicadores del mes.",
+          "expected": "Los totales ayudan a comparar lo que entró y lo que salió.",
+          "recovery": "Reiniciar el segmento recalcula el consumo.",
+          "visual": "Lista de entradas con un repostaje registrado."
+        }
+      }
+    },
+    "TU33": {
+      "slug": "recarga-electrica",
+      "title": "Recargar un coche eléctrico",
+      "description": "Cómo encontrar puntos de recarga en el mapa de Abastevo, ver la ficha de cada punto, trazar la ruta hasta él y colaborar.",
+      "summary": "Puntos de recarga, ficha y colaboración.",
+      "related": {
+        "/como-usar/mapa-offline-e-navegacao/": "Descargar el mapa y navegar sin internet",
+        "/como-usar/veiculos/": "Vehículos y estimación del tanque",
+        "/como-usar/postos/": "Encontrar una estación y navegar hasta ella",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu33-s1": {
+          "title": "Muestra los puntos de recarga",
+          "instruction": "En la pestaña “Mapa”, abre los filtros, deja marcada la recarga y aplica.",
+          "expected": "Los puntos aparecen con su propio icono.",
+          "recovery": "Puedes filtrar por conector. La cobertura viene de fuentes abiertas y es parcial.",
+          "visual": "Panel de filtros con fuente, servicio de recarga y peajes."
+        },
+        "tu33-s2": {
+          "title": "Abre un punto",
+          "instruction": "Pulsa el icono de recarga en el mapa y después “Detalles”.",
+          "expected": "La ficha avisa de que la ANP no suministra tarifas eléctricas. Desde ella puedes abrir “Ver Comunidad” y “Cómo llegar”. El icono de lápiz sirve para colaborar y el de tienda abre el perfil.",
+          "recovery": "Confirma la tarifa y la disponibilidad en el lugar.",
+          "visual": "Ficha de un punto de recarga con el aviso de tarifas, “Ver Comunidad”, los iconos de colaborar y de perfil y el botón “Cómo llegar”."
+        },
+        "tu33-s3": {
+          "title": "Colabora y planifica",
+          "instruction": "Usa colaborar para informar del punto. Con un vehículo eléctrico guardado, busca recargas y añade la que falte.",
+          "expected": "Tu aporte ayuda al siguiente conductor.",
+          "recovery": "Para colaborar necesitas una cuenta gratuita. Informa solo lo que viste.",
+          "visual": "Descrito en texto: no se envió nada para este tutorial."
+        }
+      }
+    },
+    "TU34": {
+      "slug": "plan-premium",
+      "title": "Entender el Premium",
+      "description": "Cómo funciona el Premium de Abastevo: qué ve un visitante, la suscripción en Google Play, la gestión y cómo restaurar la compra.",
+      "summary": "Plan, suscripción, gestión y restauración.",
+      "related": {
+        "/como-usar/central-do-motorista/": "Central del conductor",
+        "/como-usar/veiculos/": "Vehículos y estimación del tanque",
+        "/termos/": "Términos de uso y moderación",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu34-s1": {
+          "title": "Abre el Premium",
+          "instruction": "Pulsa “Perfil” y luego la tarjeta Premium.",
+          "expected": "Sin cuenta, la pantalla pide entrar. Tus datos siguen accesibles.",
+          "recovery": "Consultar precios, contribuir y participar no dependen de pagar.",
+          "visual": "Pantalla Premium para visitantes, que pide entrar antes de ver el plan."
+        },
+        "tu34-s2": {
+          "title": "Suscríbete si quieres",
+          "instruction": "Entra en tu cuenta y elige el plan. La compra se hace en Google Play, que muestra precio y condiciones antes de confirmar.",
+          "expected": "El primer vehículo es gratis; el Premium permite hasta 3 en este teléfono.",
+          "recovery": "Si no hay planes disponibles, prueba más tarde.",
+          "visual": "Descrito en texto: el precio lo da Google Play y no se reproduce aquí."
+        },
+        "tu34-s3": {
+          "title": "Gestiona o restaura",
+          "instruction": "Con la cuenta conectada, gestiona o cancela en Google Play y restaura la compra al cambiar de teléfono.",
+          "expected": "La aplicación confirma cada suscripción de tu cuenta.",
+          "recovery": "Se cancela en Google Play; desinstalar no cancela.",
+          "visual": "Descrito en texto: estas opciones necesitan una cuenta conectada."
+        }
+      }
+    },
+    "TU35": {
+      "slug": "juegos-sin-conexion",
+      "title": "Jugar sin internet",
+      "description": "Cómo abrir y jugar los juegos Fuel Flight y Fuel Run en Abastevo, ajustar sonido y movimiento y seguir tu mejor puntuación.",
+      "summary": "Fuel Flight y Fuel Run sin cuenta ni internet.",
+      "related": {
+        "/como-usar/offline-e-recuperacao/": "Mapas sin conexión y recuperación",
+        "/como-usar/configuracoes/": "Ajustes",
+        "/como-usar/ajuda-e-regras/": "Ayuda y reglas de la comunidad",
+        "/como-usar/": "Todos los tutoriales"
+      },
+      "steps": {
+        "tu35-s1": {
+          "title": "Abre los juegos",
+          "instruction": "Pulsa “Perfil” y luego “Juegos”.",
+          "expected": "Funcionan sin internet y sin cuenta; los récords quedan en el teléfono.",
+          "recovery": "Juega solo detenido, nunca conduciendo.",
+          "visual": "Pantalla de juegos con Fuel Flight y el récord local."
+        },
+        "tu35-s2": {
+          "title": "Elige y ajusta",
+          "instruction": "Elige Fuel Run o Fuel Flight. Ajusta sonido, movimiento y ahorro de batería.",
+          "expected": "Las opciones valen para los juegos en este teléfono.",
+          "recovery": "El ahorro reduce los fotogramas.",
+          "visual": "Fuel Run con opciones de sonido, movimiento y batería."
+        },
+        "tu35-s3": {
+          "title": "Lee cómo jugar",
+          "instruction": "Lee la explicación y pulsa empezar.",
+          "expected": "En Fuel Flight, toca la pista para subir y suelta para bajar.",
+          "recovery": "Puedes elegir otro juego. Salir descarta la partida.",
+          "visual": "Panel de cómo jugar con el botón de empezar."
+        },
+        "tu35-s4": {
+          "title": "Mira el resultado",
+          "instruction": "Al final aparecen la puntuación y el récord. Reiniciar empieza otra partida.",
+          "expected": "El récord personal se guarda en el teléfono.",
+          "recovery": "Cada partida dura hasta 3 minutos.",
+          "visual": "Panel de fin de partida con la puntuación y el récord."
         }
       }
     }

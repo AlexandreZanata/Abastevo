@@ -86,8 +86,7 @@ compliance with open data legislation.
 ## In the app
 
 The abastevo Android app is in development. The captures that illustrate this
-section are on the Portuguese page: they are real, were taken on November 17,
-2026, and show the ANP reference of the week indicated, not the pump price. To
+section are on the Portuguese page: they are real, were taken on December 21 and December 22, 2026, and show the ANP reference of the week indicated, not the pump price. To
 see the weekly survey inside the app:
 
 1. On the home screen, the "ANP reference" line, below "Prices in your city",

@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 private fun rid(n: Int) = "7d0c0000-0000-4000-8000-" + n.toString().padStart(12, '0')
 
 private fun receiptJpeg(size: Int = 160, fill: Byte = 11): ByteArray = ByteArray(size) { fill }.also {
-    it[0] = 0xff.toByte(); it[1] = 0xd8.toByte(); it[2] = 0xff.toByte(); it[size - 2] = 0xff.toByte(); it[size - 1] = 0xd9.toByte()
+    it[0] = 0xff.toByte(); it[1] = 0xd8.toByte(); it[2] = 0xff.toByte(); it[3] = 0xda.toByte(); it[4] = 0; it[5] = 2; it[size - 2] = 0xff.toByte(); it[size - 1] = 0xd9.toByte()
 }
 private val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a) + ByteArray(40)
 

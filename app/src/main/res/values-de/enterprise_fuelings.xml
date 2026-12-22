@@ -81,7 +81,7 @@
     <string name="enterprise_fuelings_product_ethanol">Ethanol</string>
     <string name="enterprise_fuelings_product_gasoline_regular">Normalbenzin</string>
     <string name="enterprise_fuelings_product_gasoline_additived">Benzin mit Additiven</string>
-    <string name="enterprise_fuelings_product_gasoline_premium">Premiumbenzin</string>
+    <string name="enterprise_fuelings_product_gasoline_premium">Podium-Benzin</string>
     <string name="enterprise_fuelings_product_diesel_s10">Diesel S10</string>
     <string name="enterprise_fuelings_product_diesel_s500">Diesel S500</string>
     <string name="enterprise_fuelings_product_cng">Erdgas (CNG)</string>

@@ -6,6 +6,7 @@ import (
 )
 
 func TestLocalizedStationPagesPreserveSurveyHistoryAndSourceFacts(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	id := seoID(1)
 	for _, check := range []struct {
@@ -47,6 +48,7 @@ func TestLocalizedStationPagesPreserveSurveyHistoryAndSourceFacts(t *testing.T) 
 }
 
 func TestLocalizedForumUsesReviewedTaxonomyAndMarksOriginalPostBody(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	for _, check := range []struct{ locale, hub, category, by, original string }{
 		{"en", "en/forum/", "Fuels", "By", "This post is displayed in its original Portuguese."},
@@ -62,7 +64,7 @@ func TestLocalizedForumUsesReviewedTaxonomyAndMarksOriginalPostBody(t *testing.T
 			}
 			post := readPortal(t, out, check.hub+strings.TrimPrefix(forumPost1, "forum/"))
 			for _, want := range []string{
-				check.by + ` <a href="/` + check.locale + `/`, check.original,
+				`<span class="visually-hidden">` + check.by + ` </span><a class="post-author" href="/` + check.locale + `/`, check.original,
 				`<div class="post-body" lang="pt-BR" data-forum-original>`,
 				"<p>O etanol compensa quando custa até 70% da gasolina.</p>",
 				`<meta property="og:type" content="article">`, `content="noindex,follow"`,

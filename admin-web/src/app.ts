@@ -1,44 +1,39 @@
-// Page wiring for the admin panel. All data is rendered with textContent
-// and createElement only.
-//
-// Single shell across admin routes: the CSRF token lives in a module variable, so
-// in-app transitions use history.pushState and never reload the document.
-// Every full load starts unauthenticated: without the in-memory token the
-// only honest state is the login view.
+// Keep CSRF in memory across in-app navigation. Full page loads require login.
 
 import {
   AdminApi,
   ApiError,
   errorMessage,
   isUnauthorized,
-  type AccountDetail,
-  type AccountSummary,
   type AuditEvent,
   type ClaimView,
   type ForumCommentReview,
   type ForumPostDetail,
   type ForumPostSummary,
-  type GrantView,
   type SnapshotContributor,
-  type StaffAssignment,
+  type Whoami,
 } from './api.js';
+import { bindAccounts } from './accounts.js';
+import { AFFILIATES_PATH, AffiliateView } from './affiliates.js';
+import { INDICATORS_PATH, IndicatorsView } from './indicators.js';
 import { USAGE_PATH, UsageView } from './usage.js';
-import { SupportDesk, SupportFormatError, type SupportState } from './support.js';
+import { STATIONS_PATH, StationLookup } from './stations.js';
+import { CompaniesView, PILOTS_PATH } from './companies.js';
+import { MODERATION_PATH, ModerationView } from './moderation.js';
+import { ClaimsView } from './claims.js';
+import { TEAM_PATH, TeamView } from './team.js';
+import { OVERVIEW_PATH, OverviewView } from './overview.js';
+import { SUPPORT_PATH, SupportView } from './supportview.js';
+import { clear as clearChildren, node as el, setAlert, text, when as formatDateTime } from './dom.js';
 import {
-  defaultEndDate,
-  endDateError,
   forumBodyError,
   forumExcerptError,
   forumLandingRouteError,
   forumTitleError,
   githubLoginError,
   isClaimState,
-  isRole,
-  isTier,
   isUuid,
   reasonError,
-  searchError,
-  toEndOfDayIso,
 } from './validators.js';
 
 const LOGOUT_REASON = 'admin logout via web panel';
@@ -47,69 +42,74 @@ const ACCOUNTS_PATH = '/admin/accounts/';
 const CONTRIBUTORS_PATH = '/admin/contributors/';
 const FORUM_PATH = '/admin/forum/';
 const AUDIT_PATH = '/admin/audit/';
-const STATIONS_PATH = '/admin/stations/';
-const SUPPORT_PATH = '/admin/support/';
 let selectedForumPost: ForumPostDetail | null = null;
 let forumCursor = '';
 let forumCommentsCursor = '';
 let forumFilterStatus = 'all';
 let forumFilterCategory = '';
-const ADDRESS_SOURCE_LABELS = new Map([
-  ['anp', 'ANP (anp)'],
-  ['rfb', 'Receita Federal (rfb)'],
-  ['osm', 'OpenStreetMap (osm)'],
-  ['cnefe', 'CNEFE (cnefe)'],
-  ['municipality', 'Município (municipality)'],
-]);
-let stationLookupGeneration = 0;
 
 // Arrow wrapper: the DOM fetch requires the window receiver.
 const sameOriginFetch = (input: string, init?: RequestInit): Promise<Response> => fetch(input, init);
-
-let selected: AccountDetail | null = null;
 
 const api = new AdminApi(sameOriginFetch, () => {
   goLogin();
 });
 
-const support = new SupportDesk(api, renderSupport, () => crypto.randomUUID());
+const supportView = new SupportView(api);
 const usageView = new UsageView(api);
+const stationLookup = new StationLookup(api);
+const companiesView = new CompaniesView(api, allows);
+const moderationView = new ModerationView(api);
+const claimsView = new ClaimsView(api, allows);
+const teamView = new TeamView(api);
+const overviewView = new OverviewView(api, navigate);
+const indicatorsView = new IndicatorsView(api);
+const affiliateView = new AffiliateView(api);
+const clearAccounts = bindAccounts(api, () => access.owner);
 
-function el<T extends HTMLElement>(id: string): T {
-  const node = document.getElementById(id);
-  if (node === null) {
-    throw new Error(`missing element #${id}`);
-  }
-  return node as T;
+// What the session may open. The server decides; the panel only hides what
+// would be refused. "owner" is not a permission of any role.
+let access: { owner: boolean; permissions: string[] } = { owner: false, permissions: [] };
+const ROUTE_NEEDS: Record<string, string> = {
+  [ACCOUNTS_PATH]: 'accounts.read',
+  [CONTRIBUTORS_PATH]: 'contributors.read',
+  [FORUM_PATH]: 'forum.read',
+  [MODERATION_PATH]: 'moderation.read',
+  [PILOTS_PATH]: 'companies.read',
+  [SUPPORT_PATH]: 'companies.support',
+  [AUDIT_PATH]: 'audit.read',
+  [USAGE_PATH]: 'usage.read',
+  [TEAM_PATH]: 'owner',
+  [INDICATORS_PATH]: 'owner',
+  [AFFILIATES_PATH]: 'owner',
+};
+const SECTION_NEEDS: Record<string, string> = {
+  'grant-section': 'accounts.benefits',
+  'roles-section': 'accounts.badges',
+  'link-section': 'contributors.manage',
+  'visibility-section': 'contributors.manage',
+  'forum-create-section': 'forum.publish',
+  'forum-comments-card': 'forum.comments',
+  'claims-section': 'claims.read',
+  'representations-section': 'claims.read',
+  'account-all': 'owner',
+};
+
+function allows(permission: string | undefined): boolean {
+  return permission === undefined || access.owner || access.permissions.includes(permission);
 }
 
-function setAlert(id: string, message: string): void {
-  const node = el<HTMLParagraphElement>(id);
-  node.textContent = message;
-}
-
-function clearChildren(node: HTMLElement): void {
-  while (node.firstChild !== null) {
-    node.removeChild(node.firstChild);
-  }
-}
-
-function text(tag: string, content: string): HTMLElement {
-  const node = document.createElement(tag);
-  node.textContent = content;
-  return node;
-}
-
-function formatDateTime(raw: string | null): string {
-  if (raw === null || raw === '') {
-    return '—';
-  }
-  const date = new Date(raw);
-  if (Number.isNaN(date.getTime())) {
-    return raw;
-  }
-  return date.toLocaleString('pt-BR');
-}
+const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
+  [OVERVIEW_PATH]: ['view-overview', () => void overviewView.load()],
+  [MODERATION_PATH]: ['view-moderation', () => moderationView.load()],
+  [TEAM_PATH]: ['view-team', () => void teamView.load()],
+  [STATIONS_PATH]: ['view-stations', () => claimsView.load()],
+  [SUPPORT_PATH]: ['view-support'],
+  [USAGE_PATH]: ['view-usage', () => void usageView.load()],
+  [PILOTS_PATH]: ['view-pilots', () => companiesView.load()],
+  [INDICATORS_PATH]: ['view-indicators', () => void indicatorsView.load()],
+  [AFFILIATES_PATH]: ['view-affiliates', () => void affiliateView.load()],
+};
 
 function navigate(path: string): void {
   window.history.pushState({}, '', path);
@@ -118,12 +118,10 @@ function navigate(path: string): void {
 
 function goLogin(): void {
   api.clearSession();
+  access = { owner: false, permissions: [] };
   navigate(LOGIN_PATH);
 }
 
-function goAccounts(): void {
-  navigate(ACCOUNTS_PATH);
-}
 
 function wireNav(): void {
   const nav = el<HTMLElement>('main-nav');
@@ -133,12 +131,12 @@ function wireNav(): void {
       return;
     }
     event.preventDefault();
-    navigate(anchor.getAttribute('data-route') ?? ACCOUNTS_PATH);
+    navigate(anchor.getAttribute('data-route') ?? OVERVIEW_PATH);
   });
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-team', 'view-indicators', 'view-affiliates']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -149,9 +147,7 @@ function showLogin(): void {
   el<HTMLElement>('main-nav').hidden = true;
   el<HTMLElement>('session-info').hidden = true;
   el<HTMLButtonElement>('logout-button').hidden = true;
-  selected = null;
   selectedForumPost = null;
-  resetRoleEvents();
 }
 
 function showAuthed(viewId: string): void {
@@ -160,8 +156,13 @@ function showAuthed(viewId: string): void {
   const nav = el<HTMLElement>('main-nav');
   nav.hidden = false;
   const path = window.location.pathname;
-  for (const link of nav.querySelectorAll('a[data-route]')) {
-    link.setAttribute('aria-current', link.getAttribute('data-route') === path ? 'page' : 'false');
+  for (const link of nav.querySelectorAll<HTMLElement>('a[data-route]')) {
+    const target = link.getAttribute('data-route') ?? '';
+    link.setAttribute('aria-current', target === path ? 'page' : 'false');
+    link.hidden = !allows(ROUTE_NEEDS[target]);
+  }
+  for (const [id, permission] of Object.entries(SECTION_NEEDS)) {
+    el<HTMLElement>(id).hidden = !allows(permission);
   }
   el<HTMLElement>('session-info').hidden = false;
   el<HTMLButtonElement>('logout-button').hidden = false;
@@ -171,21 +172,17 @@ function route(): void {
   // The CSRF token never survives a full load, so the authed views are only
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
+  stationLookup.leave();
+  for (const view of [supportView, companiesView, moderationView, claimsView, teamView, overviewView, indicatorsView, affiliateView]) view.leave();
+  clearAccounts();
+  if (api.hasSession() && !allows(ROUTE_NEEDS[window.location.pathname])) {
+    window.history.replaceState({}, '', OVERVIEW_PATH);
+  }
   const path = window.location.pathname;
-  ++stationLookupGeneration;
-  clearStationResult();
-  leaveSupport();
-  if (api.hasSession() && path === STATIONS_PATH) {
-    showAuthed('view-stations');
-    return;
-  }
-  if (api.hasSession() && path === SUPPORT_PATH) {
-    showAuthed('view-support');
-    return;
-  }
-  if (api.hasSession() && path === USAGE_PATH) {
-    showAuthed('view-usage');
-    void usageView.load();
+  const simple = api.hasSession() ? SIMPLE_VIEWS[path] : undefined;
+  if (simple !== undefined) {
+    showAuthed(simple[0]);
+    simple[1]?.();
     return;
   }
   if (api.hasSession() && (path === ACCOUNTS_PATH || path === CONTRIBUTORS_PATH || path === FORUM_PATH || path === AUDIT_PATH)) {
@@ -214,99 +211,6 @@ function route(): void {
   showLogin();
 }
 
-function clearStationResult(): void {
-  el<HTMLElement>('station-result').hidden = true;
-  for (const id of ['station-display-name', 'station-legal-name', 'station-address-source']) {
-    el<HTMLElement>(id).textContent = '';
-  }
-  setAlert('station-error', '');
-  el<HTMLElement>('station-status').textContent = '';
-}
-
-function wireStationLookup(): void {
-  el<HTMLFormElement>('station-lookup').addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!api.hasSession() || window.location.pathname !== STATIONS_PATH) return;
-    const ticket = ++stationLookupGeneration;
-    clearStationResult();
-    const id = el<HTMLInputElement>('station-id').value.trim().toLowerCase();
-    if (!isUuid(id)) {
-      setAlert('station-error', 'Informe um UUID de posto válido.');
-      return;
-    }
-    const status = el<HTMLElement>('station-status');
-    status.textContent = 'Consultando posto…';
-    void (async () => {
-      try {
-        const facts = await api.stationFacts(id);
-        if (ticket !== stationLookupGeneration) return;
-        if (facts.station_id !== id || typeof facts.display_name !== 'string' || facts.display_name.trim() === '') {
-          setAlert('station-error', 'Resposta inválida do diretório.');
-          return;
-        }
-        el<HTMLElement>('station-display-name').textContent = facts.display_name;
-        el<HTMLElement>('station-legal-name').textContent =
-          typeof facts.legal_name === 'string' && facts.legal_name.trim() !== '' ? facts.legal_name : 'Não informada';
-        el<HTMLElement>('station-address-source').textContent =
-          ADDRESS_SOURCE_LABELS.get(facts.address_source ?? '') ?? 'Não informada';
-        el<HTMLElement>('station-result').hidden = false;
-      } catch (error) {
-        if (ticket !== stationLookupGeneration) return;
-        setAlert('station-error', error instanceof ApiError && error.status === 404
-          ? 'Posto não encontrado.'
-          : errorMessage(error));
-      } finally {
-        if (ticket === stationLookupGeneration) status.textContent = '';
-      }
-    })();
-  });
-}
-
-// Company data never outlives the view: every route change clears it.
-function leaveSupport(): void {
-  el<HTMLInputElement>('support-company').value = '';
-  support.clear();
-}
-
-const SUPPORT_NOTICES: Record<SupportState['notice'], string> = {
-  '': '',
-  REQUESTED: 'Pedido registrado. Informe a referência à empresa e consulte depois que ela autorizar.',
-  READ: 'Consulta registrada na auditoria da empresa.',
-  EXPIRED: 'O prazo autorizado terminou. As quantidades foram removidas.',
-};
-
-function renderSupport(state: SupportState): void {
-  const { counts } = state;
-  el<HTMLElement>('support-current').hidden = state.requestId === '';
-  el<HTMLElement>('support-reference').textContent = state.requestId;
-  el<HTMLElement>('support-scope').textContent = state.orgId;
-  el<HTMLButtonElement>('support-read').disabled = state.busy;
-  el<HTMLElement>('support-result').hidden = counts === null;
-  el<HTMLElement>('support-total').textContent = counts === null ? '' : String(counts.total);
-  el<HTMLElement>('support-linked').textContent = counts === null ? '' : String(counts.linked);
-  el<HTMLElement>('support-unmatched').textContent = counts === null ? '' : String(counts.unmatched);
-  el<HTMLElement>('support-expiry').textContent = counts === null ? '' : formatDateTime(counts.expiresAt);
-  el<HTMLElement>('support-status').textContent = state.busy ? 'Aguardando o servidor…' : SUPPORT_NOTICES[state.notice];
-  setAlert('support-error', state.error === null || isUnauthorized(state.error) ? ''
-    : state.error instanceof SupportFormatError ? 'Resposta inesperada. Nenhum dado foi exibido.'
-    : errorMessage(state.error));
-}
-
-function wireSupport(): void {
-  el<HTMLFormElement>('support-request').addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!api.hasSession() || window.location.pathname !== SUPPORT_PATH) return;
-    const orgId = el<HTMLInputElement>('support-company').value.trim().toLowerCase();
-    if (!isUuid(orgId)) {
-      setAlert('support-error', 'Informe o código da empresa, no formato exibido no painel dela.');
-      return;
-    }
-    void support.request(orgId);
-  });
-  el<HTMLButtonElement>('support-read').addEventListener('click', () => { void support.read(); });
-  el<HTMLButtonElement>('support-end').addEventListener('click', leaveSupport);
-}
-
 async function refreshContributors(): Promise<void> {
   const stateSelect = el<HTMLSelectElement>('claims-state');
   claimsState = isClaimState(stateSelect.value) ? stateSelect.value : '';
@@ -315,139 +219,11 @@ async function refreshContributors(): Promise<void> {
   await loadClaims(false);
 }
 
-function renderHeader(fingerprint: string, expiresAt: string): void {
-  el<HTMLElement>('session-fingerprint').textContent = fingerprint;
+function renderHeader({ fingerprint, expiresAt, name }: Whoami): void {
+  el<HTMLElement>('session-fingerprint').textContent = name === '' ? fingerprint : name;
   const expiry = el<HTMLTimeElement>('session-expiry');
   expiry.dateTime = expiresAt;
   expiry.textContent = formatDateTime(expiresAt);
-}
-
-function renderResults(items: AccountSummary[]): void {
-  const list = el<HTMLUListElement>('results');
-  clearChildren(list);
-  if (items.length === 0) {
-    const empty = document.createElement('li');
-    empty.textContent = 'Nenhuma conta encontrada.';
-    list.appendChild(empty);
-    return;
-  }
-  for (const item of items) {
-    const row = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    const name = item.display_name ? `${item.display_name} · ${item.alias}` : item.alias;
-    button.textContent = `${name} (${item.status})`;
-    button.addEventListener('click', () => {
-      if (!isUuid(item.account_id)) {
-        setAlert('detail-error', 'Identificador de conta inválido.');
-        return;
-      }
-      void loadDetail(item.account_id);
-    });
-    row.appendChild(button);
-    list.appendChild(row);
-  }
-}
-
-function storeSubscriptionLabel(summary: AccountDetail['paid']): string {
-  if (summary?.state === 'NONE') return 'Sem confirmação de assinatura ativa';
-  if (summary?.state !== 'ACTIVE') return 'Status indisponível';
-
-  const until = summary.valid_until;
-  const missingValidity = 'Ativa · validade não confirmada';
-  if (typeof until !== 'string' || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(until)) {
-    return missingValidity;
-  }
-  // Date.parse can silently roll an impossible date into the following month.
-  const day = until.slice(0, 10);
-  if (Number.isNaN(Date.parse(until)) || new Date(day).toISOString().slice(0, 10) !== day) {
-    return missingValidity;
-  }
-  return `Ativa até ${formatDateTime(until)}`;
-}
-
-function renderDetail(detail: AccountDetail): void {
-  // Role events belong to one account: their revoke buttons act on that
-  // account's assignments, so they must not survive a switch.
-  if (selected === null || selected.account_id !== detail.account_id) {
-    resetRoleEvents();
-  }
-  selected = detail;
-  el<HTMLElement>('detail-alias').textContent = detail.display_name
-    ? `${detail.display_name} · ${detail.alias}`
-    : detail.alias;
-  el<HTMLElement>('detail-status').textContent = detail.status;
-  el<HTMLElement>('detail-created').textContent = formatDateTime(detail.created_at);
-  el<HTMLElement>('detail-paid').textContent = storeSubscriptionLabel(detail.paid);
-  const grants = el<HTMLUListElement>('grants');
-  clearChildren(grants);
-  if (detail.grants.length === 0) {
-    const empty = document.createElement('li');
-    empty.textContent = 'Nenhum benefício concedido.';
-    grants.appendChild(empty);
-    return;
-  }
-  for (const grant of detail.grants) {
-    grants.appendChild(renderGrant(detail, grant));
-  }
-}
-
-function renderGrant(detail: AccountDetail, grant: GrantView): HTMLLIElement {
-  const row = document.createElement('li');
-  const duration = grant.end_at ? `válido até ${formatDateTime(grant.end_at)}` : 'sem data final';
-  row.appendChild(text('strong', `${grant.tier} · ${grant.state}`));
-  row.appendChild(text('span', ` · ${duration}`));
-  if (grant.state === 'ACTIVE') {
-    const revokeForm = document.createElement('form');
-    revokeForm.className = 'inline-form';
-    const reasonInput = document.createElement('input');
-    reasonInput.type = 'text';
-    reasonInput.name = 'revoke-reason';
-    reasonInput.placeholder = 'Motivo da revogação';
-    reasonInput.setAttribute('aria-label', 'Motivo da revogação');
-    const revokeButton = document.createElement('button');
-    revokeButton.type = 'submit';
-    revokeButton.textContent = 'Revogar';
-    revokeForm.appendChild(reasonInput);
-    revokeForm.appendChild(revokeButton);
-    revokeForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const reason = reasonInput.value;
-      const invalid = reasonError(reason);
-      if (invalid !== null) {
-        setAlert('revoke-grant-error', invalid);
-        return;
-      }
-      if (!window.confirm(`Revogar grant ${grant.tier} de ${detail.alias}?`)) {
-        return;
-      }
-      void (async () => {
-        try {
-          await api.revokeGrant(grant.id, reason.trim());
-          setAlert('revoke-grant-error', '');
-          await loadDetail(detail.account_id);
-        } catch (error) {
-          if (!isUnauthorized(error)) {
-            setAlert('revoke-grant-error', errorMessage(error));
-          }
-        }
-      })();
-    });
-    row.appendChild(revokeForm);
-  }
-  return row;
-}
-
-async function loadDetail(accountId: string): Promise<void> {
-  setAlert('detail-error', '');
-  setAlert('revoke-grant-error', '');
-  try {
-    renderDetail(await api.getAccount(accountId));
-  } catch (error) {
-    if (!isUnauthorized(error)) {
-      setAlert('detail-error', errorMessage(error));
-    }
-  }
 }
 
 function wireLogin(): void {
@@ -473,91 +249,48 @@ function wireLogin(): void {
       }
       try {
         const session = await api.whoami();
-        renderHeader(session.fingerprint, session.expiresAt);
+        access = { owner: session.owner, permissions: session.permissions };
+        renderHeader(session);
       } catch {
         return;
       }
-      goAccounts();
+      navigate(OVERVIEW_PATH);
     })();
+  });
+  wireInvitation(keyInput);
+}
+
+// An employee exchanges the invitation for a personal key, shown only here.
+function wireInvitation(keyInput: HTMLInputElement): void {
+  const invitation = el<HTMLInputElement>('invitation');
+  const result = el<HTMLElement>('invitation-result');
+  const key = el<HTMLInputElement>('personal-key');
+  el<HTMLFormElement>('invitation-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    setAlert('invitation-error', '');
+    void (async () => {
+      try {
+        const accepted = await api.acceptInvitation(invitation.value.trim());
+        key.value = accepted.key;
+        el<HTMLElement>('personal-key-name').textContent = accepted.name;
+        result.hidden = false;
+      } catch (error) {
+        setAlert('invitation-error', error instanceof ApiError && error.status === 401 ? 'Convite inválido, usado ou vencido. Peça um novo ao dono.' : errorMessage(error));
+      } finally {
+        invitation.value = '';
+      }
+    })();
+  });
+  el<HTMLButtonElement>('personal-key-use').addEventListener('click', () => {
+    keyInput.value = key.value;
+    key.value = '';
+    result.hidden = true;
+    keyInput.focus();
   });
 }
 
-function wireAccounts(): void {
-  const searchForm = el<HTMLFormElement>('search-form');
-  const queryInput = el<HTMLInputElement>('search-q');
-  const logoutButton = el<HTMLButtonElement>('logout-button');
-
-  searchForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const invalid = searchError(queryInput.value);
-    if (invalid !== null) {
-      setAlert('search-error', invalid);
-      return;
-    }
-    setAlert('search-error', '');
-    void (async () => {
-      try {
-        renderResults(await api.searchAccounts(queryInput.value.trim()));
-      } catch (error) {
-        if (!isUnauthorized(error)) {
-          setAlert('search-error', errorMessage(error));
-        }
-      }
-    })();
-  });
-
-  const grantForm = el<HTMLFormElement>('grant-form');
-  const tierSelect = el<HTMLSelectElement>('grant-tier');
-  const endInput = el<HTMLInputElement>('grant-end');
-  const noEndCheckbox = el<HTMLInputElement>('grant-no-end');
-  endInput.value = defaultEndDate();
-  grantForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (selected === null) {
-      setAlert('grant-error', 'Selecione uma conta primeiro.');
-      return;
-    }
-    if (!isTier(tierSelect.value)) {
-      setAlert('grant-error', 'Tier inválido.');
-      return;
-    }
-    const endRaw = noEndCheckbox.checked ? '' : endInput.value;
-    const endInvalid = endDateError(endRaw);
-    if (endInvalid !== null) {
-      setAlert('grant-error', endInvalid);
-      return;
-    }
-    const reasonInput = el<HTMLTextAreaElement>('grant-reason');
-    const reasonInvalid = reasonError(reasonInput.value);
-    if (reasonInvalid !== null) {
-      setAlert('grant-error', reasonInvalid);
-      return;
-    }
-    const endLabel = endRaw === '' ? 'sem data final' : endRaw;
-    if (!window.confirm(`Conceder ${tierSelect.value} para ${selected.alias} até ${endLabel}?`)) {
-      return;
-    }
-    const accountId = selected.account_id;
-    void (async () => {
-      try {
-        await api.createGrant(accountId, {
-          tier: tierSelect.value,
-          endAt: endRaw === '' ? null : toEndOfDayIso(endRaw),
-          reason: reasonInput.value.trim(),
-          replace: false,
-        });
-        setAlert('grant-error', '');
-        reasonInput.value = '';
-        await loadDetail(accountId);
-      } catch (error) {
-        if (!isUnauthorized(error)) {
-          setAlert('grant-error', errorMessage(error));
-        }
-      }
-    })();
-  });
-
-  logoutButton.addEventListener('click', () => {
+function wireLogout(): void {
+  el<HTMLButtonElement>('logout-button').addEventListener('click', () => {
     void (async () => {
       try {
         await api.logout(LOGOUT_REASON);
@@ -571,13 +304,10 @@ function wireAccounts(): void {
 
 function boot(): void {
   wireLogin();
-  wireAccounts();
+  wireLogout();
   wireNav();
   wireContributors();
-  wireRoles();
   wireAudit();
-  wireStationLookup();
-  wireSupport();
   wireForum();
   window.addEventListener('popstate', route);
   route();
@@ -870,118 +600,15 @@ function wireContributors(): void {
   });
 }
 
-function renderAssignmentRow(assignment: StaffAssignment): HTMLLIElement {
-  const row = document.createElement('li');
-  const until = assignment.end_at === null || assignment.end_at === '' ? 'sem data final' : formatDateTime(assignment.end_at);
-  row.appendChild(text('strong', `${assignment.label} · ${assignment.state}`));
-  row.appendChild(text('span', ` válido até ${until}`));
-  if (assignment.state === 'ACTIVE') {
-    const revokeForm = document.createElement('form');
-    revokeForm.className = 'inline-form';
-    const reasonInput = document.createElement('input');
-    reasonInput.type = 'text';
-    reasonInput.name = 'role-revoke-reason';
-    reasonInput.placeholder = 'Motivo da revogação';
-    reasonInput.setAttribute('aria-label', 'Motivo da revogação');
-    const revokeButton = document.createElement('button');
-    revokeButton.type = 'submit';
-    revokeButton.textContent = 'Revogar papel';
-    revokeForm.appendChild(reasonInput);
-    revokeForm.appendChild(revokeButton);
-    revokeForm.addEventListener('submit', (submitEvent) => {
-      submitEvent.preventDefault();
-      const reason = reasonInput.value;
-      const invalid = reasonError(reason);
-      if (invalid !== null) {
-        setAlert('role-error', invalid);
-        return;
-      }
-      if (!window.confirm(`Revogar papel ${assignment.label}?`)) {
-        return;
-      }
-      void (async () => {
-        try {
-          const revoked = await api.revokeRole(assignment.id, reason.trim());
-          setAlert('role-error', '');
-          clearChildren(row);
-          row.appendChild(text('strong', `${revoked.label} · ${revoked.state}`));
-        } catch (error) {
-          if (!isUnauthorized(error)) {
-            setAlert('role-error', errorMessage(error));
-          }
-        }
-      })();
-    });
-    row.appendChild(revokeForm);
-  }
-  return row;
-}
-
-function resetRoleEvents(): void {
-  const list = el<HTMLUListElement>('role-events');
-  clearChildren(list);
-  const hint = document.createElement('li');
-  hint.textContent = 'Nenhum papel atribuído nesta sessão — atribua abaixo ou consulte a auditoria.';
-  list.appendChild(hint);
-}
-
-function wireRoles(): void {
-  const roleForm = el<HTMLFormElement>('role-form');
-  const roleSelect = el<HTMLSelectElement>('role-select');
-  const endInput = el<HTMLInputElement>('role-end');
-  const noEndCheckbox = el<HTMLInputElement>('role-no-end');
-  roleForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (selected === null) {
-      setAlert('role-error', 'Selecione uma conta primeiro.');
-      return;
-    }
-    if (!isRole(roleSelect.value)) {
-      setAlert('role-error', 'Papel inválido.');
-      return;
-    }
-    const endRaw = noEndCheckbox.checked ? '' : endInput.value;
-    const endInvalid = endDateError(endRaw);
-    if (endInvalid !== null) {
-      setAlert('role-error', endInvalid);
-      return;
-    }
-    const reasonInput = el<HTMLTextAreaElement>('role-reason');
-    const reasonInvalid = reasonError(reasonInput.value);
-    if (reasonInvalid !== null) {
-      setAlert('role-error', reasonInvalid);
-      return;
-    }
-    if (!window.confirm(`Atribuir papel ${roleSelect.value} para ${selected.alias}?`)) {
-      return;
-    }
-    const accountId = selected.account_id;
-    void (async () => {
-      try {
-        const assignment = await api.assignRole(accountId, roleSelect.value, endRaw === '' ? null : toEndOfDayIso(endRaw), reasonInput.value.trim());
-        setAlert('role-error', '');
-        reasonInput.value = '';
-        if (selected === null || selected.account_id !== accountId) {
-          // The admin opened another account while this request was in
-          // flight; its row would show (and revoke) on the wrong account.
-          return;
-        }
-        const list = el<HTMLUListElement>('role-events');
-        clearChildren(list);
-        list.appendChild(renderAssignmentRow(assignment));
-      } catch (error) {
-        if (!isUnauthorized(error)) {
-          setAlert('role-error', errorMessage(error));
-        }
-      }
-    })();
-  });
+// Without a session nobody was recognised yet: a failed entry or a new key.
+function auditActor(event: AuditEvent): string {
+  return event.member_name || (event.session_id ? 'dono' : 'sem sessão');
 }
 
 function renderAuditRow(event: AuditEvent): HTMLLIElement {
   const row = document.createElement('li');
   row.appendChild(text('strong', event.action));
-  row.appendChild(text('span', ` · alvo ${event.target_id} · em ${formatDateTime(event.at)} · ${event.reason}`));
+  row.appendChild(text('span', ` · ${auditActor(event)} · alvo ${event.target_id} · em ${formatDateTime(event.at)} · ${event.reason}`));
   return row;
 }
 

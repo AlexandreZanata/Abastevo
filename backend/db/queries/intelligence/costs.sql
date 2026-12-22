@@ -56,11 +56,16 @@ JOIN LATERAL (
 LEFT JOIN org_meter_readings r ON (r.org_id,r.meter_id,r.id)=(f.org_id,f.meter_id,f.reading_id)
 LEFT JOIN org_meters m ON (m.org_id,m.id)=(f.org_id,f.meter_id)
 WHERE f.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR f.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
+ AND (COALESCE(cardinality(sqlc.arg(asset_ids)::text[]),0)=0 OR f.asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]))
  AND h.state<>'CANCELLED' AND f.product<>'ARLA_32' AND f.occurred_at<=statement_timestamp()
 UNION ALL
 SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_centavos,x.fill,x.review_state,
- x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,false,true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
+ x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,
+ COALESCE((SELECT count(*)=1 AND bool_and(t.unit='L') FROM org_asset_tanks t
+  WHERE (t.org_id,t.asset_id)=(x.org_id,x.asset_id) AND t.role<>'ADDITIVE'),false),
+ true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
 FROM org_internal_fuelings x WHERE x.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR x.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
+ AND (COALESCE(cardinality(sqlc.arg(asset_ids)::text[]),0)=0 OR x.asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]))
  AND x.product<>'ARLA_32' AND x.occurred_at<=statement_timestamp()
 ORDER BY asset_id,occurred_at,occurred_submicro,id;
 
@@ -78,3 +83,54 @@ SELECT EXISTS (
  SELECT 1 FROM org_assets a WHERE sqlc.arg(dimension)::text='ASSET'
  AND (a.org_id,a.id)=(sqlc.arg(org_id)::text::uuid,sqlc.arg(dimension_id)::text::uuid)
 )::boolean;
+
+-- name: ConsumptionVehicles :many
+-- Only vehicles with a fueling, recorded or imported, have something to show.
+SELECT a.id::text AS id,a.name,COALESCE(NULLIF(a.plate,''),a.fleet_number)::text AS identifier
+FROM org_assets a
+WHERE a.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR a.id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
+ AND (sqlc.arg(after_id)::text='' OR (a.name COLLATE "C",a.id)>(SELECT c.name COLLATE "C",c.id FROM org_assets c
+  WHERE (c.org_id,c.id)=(a.org_id,NULLIF(sqlc.arg(after_id)::text,'')::uuid)))
+ AND (sqlc.arg(asset_id)::text<>'' OR EXISTS(SELECT 1 FROM org_fuelings f WHERE (f.org_id,f.asset_id)=(a.org_id,a.id))
+  OR EXISTS(SELECT 1 FROM org_internal_fuelings x WHERE (x.org_id,x.asset_id)=(a.org_id,a.id))
+  OR EXISTS(SELECT 1 FROM org_imported_fuelings i WHERE (i.org_id,i.asset_id)=(a.org_id,a.id)))
+ORDER BY a.name COLLATE "C",a.id LIMIT sqlc.arg(row_limit)::int;
+
+-- name: CostParts :many
+-- B-BR-EMP-802: the parts by vehicle of the splits known at the cutoff. A split
+-- counts only while the approval that it divided is the last review entry.
+SELECT p.expense_id::text AS id,p.line,p.asset_id::text AS asset_id,p.company_centavos
+FROM (
+ SELECT DISTINCT ON (x.expense_id) x.org_id,x.expense_id,x.version,x.review_sequence,x.dimension FROM org_expense_splits x
+ WHERE x.org_id=sqlc.arg(org_id)::text::uuid AND x.recorded_at<=COALESCE(sqlc.narg(cutoff)::timestamptz,statement_timestamp())
+ ORDER BY x.expense_id,x.version DESC
+) s JOIN org_expense_split_parts p ON (p.org_id,p.expense_id,p.version)=(s.org_id,s.expense_id,s.version)
+WHERE s.dimension='ASSET' AND NOT EXISTS (
+ SELECT 1 FROM org_expense_review_entries h WHERE (h.org_id,h.expense_id)=(s.org_id,s.expense_id)
+ AND h.sequence>s.review_sequence AND h.recorded_at<=COALESCE(sqlc.narg(cutoff)::timestamptz,statement_timestamp()));
+
+-- name: ImportedFuelMeasurements :many
+-- What the company declared about the past (B-BR-EMP-839), apart from the
+-- signed records above: indicators and findings must never read it. The
+-- segment is the stretch in which its readings can be compared.
+SELECT i.asset_id::text AS asset_id,i.import_id::text AS import_id,i.line_number,i.product,i.unit,i.quantity,i.paid_centavos,i.fill,i.occurred_at,
+ i.happened_on::text AS day,(i.happened_at IS NOT NULL)::boolean AS timed,
+ COALESCE(i.reading,0)::bigint AS reading,(i.reading IS NOT NULL AND NOT i.reading_in_doubt)::boolean AS valid_reading,
+ CASE WHEN i.reading IS NULL THEN '' ELSE COALESCE(s.segment_id::text,'BEFORE') END::text AS segment_id,
+ COALESCE(i.meter_kind='HOUR_METER',false)::boolean AS hour_meter,
+ COALESCE((SELECT count(*)=1 AND bool_and(t.unit='L') FROM org_asset_tanks t
+  WHERE (t.org_id,t.asset_id)=(i.org_id,i.asset_id) AND t.role<>'ADDITIVE'),false)::boolean AS single_tank
+FROM org_imported_fuelings i JOIN org_fueling_imports b ON (b.org_id,b.id)=(i.org_id,i.import_id)
+LEFT JOIN LATERAL org_fueling_import_service(i.org_id,i.asset_id,i.meter_kind,i.occurred_at,
+ CASE WHEN i.happened_at IS NULL THEN timezone(b.entry_zone,(i.happened_on+1)::timestamp) ELSE i.occurred_at+interval '1 minute' END) s ON true
+WHERE i.org_id=sqlc.arg(org_id)::text::uuid AND i.asset_id=ANY(sqlc.arg(asset_ids)::text[]::uuid[]) AND i.product<>'ARLA_32'
+ORDER BY i.asset_id,i.occurred_at,i.import_id,i.line_number;
+
+-- name: ImportedFuelMonths :many
+-- What imported history cost in each month. It is never a recorded expense.
+SELECT to_char(i.happened_on,'YYYY-MM')::text AS month,sum(i.paid_centavos)::bigint AS paid_centavos,count(*)::bigint AS fuelings
+FROM org_imported_fuelings i
+WHERE i.org_id=sqlc.arg(org_id)::text::uuid AND (sqlc.arg(asset_id)::text='' OR i.asset_id=NULLIF(sqlc.arg(asset_id)::text,'')::uuid)
+ AND (sqlc.arg(first_day)::text='' OR i.happened_on>=NULLIF(sqlc.arg(first_day)::text,'')::date)
+ AND (sqlc.arg(last_day)::text='' OR i.happened_on<=NULLIF(sqlc.arg(last_day)::text,'')::date)
+GROUP BY 1 ORDER BY 1 DESC;

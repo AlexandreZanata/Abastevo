@@ -105,7 +105,7 @@ class EnterpriseFuelingFlowTest {
             FuelingForm(FuelProduct.DIESEL_S10, quantity, paid, discount, price, FillLevel.FULL, Payer.COMPANY, PaymentMethod.FUEL_CARD, reading, "Posto sintético")
         fun km(value: String) = TripCapture.Reading(TripMeterChoice(fid(60), fid(61), MeterKind.ODOMETER, null), MeterEntryForm.KM, value)
         fun draft(fill: Byte = 7): ReceiptDraft {
-            val bytes = ByteArray(160) { fill }.also { it[0] = 0xff.toByte(); it[1] = 0xd8.toByte(); it[2] = 0xff.toByte(); it[158] = 0xff.toByte(); it[159] = 0xd9.toByte() }
+            val bytes = ByteArray(160) { fill }.also { it[0] = 0xff.toByte(); it[1] = 0xd8.toByte(); it[2] = 0xff.toByte(); it[3] = 0xda.toByte(); it[4] = 0; it[5] = 2; it[158] = 0xff.toByte(); it[159] = 0xd9.toByte() }
             return ReceiptDraft((ReceiptIntake.inspect(bytes, ReceiptSource.CAMERA) as ReceiptInspection.Accepted).original, LegibilityHint.of(emptySet()))
         }
         fun entries(p: EnterprisePartition = a.partition) = trips.disk.of(p).entries

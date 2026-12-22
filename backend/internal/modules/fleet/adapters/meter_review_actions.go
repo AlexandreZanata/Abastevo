@@ -11,6 +11,8 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	meter "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain/meter"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
@@ -135,32 +137,33 @@ func (s *MeterReviewStore) ListMeterReviews(ctx context.Context, scope kernel.Or
 	}
 	result := app.MeterReviewPage{Items: []app.MeterReviewView{}}
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		if _, err := s.reviewer(ctx, tx, scope, actor, member, scope.OrgID().String(), false); err != nil {
-			return err
-		}
-		now, err := meterDBNow(ctx, q.New(tx))
-		if err != nil {
-			return err
-		}
-		ids, err := q.New(tx).ListMeterReviewIDs(ctx, q.ListMeterReviewIDsParams{OrgID: scope.OrgID().String(), AfterID: filter.AfterID, State: filter.State, At: pgtype.Timestamptz{Time: now, Valid: true}, RowLimit: int32(filter.Limit)})
-		if err != nil {
-			return err
-		}
-		for _, id := range ids {
-			if _, err := s.reviewer(ctx, tx, scope, actor, member, id, false); err != nil {
-				return err
-			}
-			view, err := s.reviewView(ctx, tx, scope, id, now)
+		return access.WithinReach(func() (permissions.Reach, error) {
+			return s.Authority.MeterReviewReachTx(ctx, tx, scope, actor, member)
+		}, func(reach permissions.Reach) error {
+			now, err := meterDBNow(ctx, q.New(tx))
 			if err != nil {
 				return err
 			}
-			result.Items = append(result.Items, view)
-		}
-		if len(ids) == filter.Limit {
-			result.NextID = ids[len(ids)-1]
-		}
-		_, err = s.reviewer(ctx, tx, scope, actor, member, scope.OrgID().String(), false)
-		return err
+			ids, err := q.New(tx).ListMeterReviewIDs(ctx, q.ListMeterReviewIDsParams{OrgID: scope.OrgID().String(), AfterID: filter.AfterID, State: filter.State,
+				ReachAll: reach.All, ReachUnits: reach.Units, ReachAssets: reach.Assets, ReachTeams: reach.Teams, At: pgtype.Timestamptz{Time: now, Valid: true}, RowLimit: int32(filter.Limit)})
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				if _, err := s.reviewer(ctx, tx, scope, actor, member, id, false); err != nil {
+					return err
+				}
+				view, err := s.reviewView(ctx, tx, scope, id, now)
+				if err != nil {
+					return err
+				}
+				result.Items = append(result.Items, view)
+			}
+			if len(ids) == filter.Limit {
+				result.NextID = ids[len(ids)-1]
+			}
+			return nil
+		})
 	})
 	if err != nil {
 		return app.MeterReviewPage{}, meterError(ctx, err)

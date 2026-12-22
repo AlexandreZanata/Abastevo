@@ -142,6 +142,10 @@ VALUES($1,$2,$3,$4,$5,$6,0,'America/Cuiaba',-14400,$7,'WEB_SESSION',$8,$9,repeat
 	if len(items) != 1 || items[0].(map[string]any)["id"] != r4 || items[0].(map[string]any)["previous_reading_id"] != r2 || items[0].(map[string]any)["flags"].([]any)[0] != "READING_BELOW_PREVIOUS" {
 		t.Fatal("suspect list", suspects)
 	}
+	// B-BR-EMP-699: the neighbours come with their values and instants.
+	if near, ok := items[0].(map[string]any)["previous_valid"].(map[string]any); !ok || near["id"] != r2 || near["value"] != "183932000" || near["occurred_at"] == "" || items[0].(map[string]any)["next_valid"] != nil {
+		t.Fatal("suspect neighbours", suspects)
+	}
 	// Members: a DRIVER (SELF), a SUPERVISOR of the Norte unit and one of Sul.
 	type person struct{ family, token, member string }
 	member := func(roleName, scopeType, target string) person {
@@ -210,6 +214,15 @@ VALUES($1,$2,$3,$4,$5,$6,0,'America/Cuiaba',-14400,$7,'WEB_SESSION',$8,$9,repeat
 	}
 	if len(chain) != 5 || chain[r4]["state"] != "VOIDED" || chain[r4]["recorded_state"] != "SUSPECT" || chain[r4]["superseded_by"] != replacement["reading_id"] || chain[r4]["reason"] != "Dígitos trocados" || chain[replacement["reading_id"].(string)]["supersedes"] != r4 {
 		t.Fatal("history chain", history)
+	}
+	near := func(id, side string) any {
+		if v, ok := chain[id][side].(map[string]any); ok {
+			return v["id"]
+		}
+		return nil
+	}
+	if fixed := replacement["reading_id"].(string); near(r4, "previous_valid") != r2 || near(r2, "next_valid") != fixed || near(fixed, "previous_valid") != r2 || near(fixed, "next_valid") != nil || chain[r2]["next_valid"].(map[string]any)["value"] != "184190000" {
+		t.Fatal("history neighbours", history)
 	}
 	latest := call("latest", base+"/"+asset+"/meters/"+meterID+"/latest", map[string]any{}, 200)["latest"].(map[string]any)
 	if latest["id"] != replacement["reading_id"] || latest["value"] != "184190000" {

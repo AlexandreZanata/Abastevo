@@ -7,61 +7,90 @@
 openapi: 3.1.0
 info:
   title: Abastevo Data API
-  version: 1.0.0
+  version: 1.1.0
   summary: Managed infrastructure for Brazilian fuel station and official price data
-  description: |
-    Programmatic access to normalized Brazilian fuel stations, current official
+  description: 'Programmatic access to normalized Brazilian fuel stations, current official
+
     ANP prices, organized historical series, incremental change feeds and regional
+
     benchmarks. Public data on abastevo.com.br stays free; paid plans fund managed
+
     infrastructure, processing, organized history, availability and support.
 
+
     **Attribution requirement:** every data response carries `Fonte: ANP`, the
+
     official source URL, survey dates and artifact checksum. Consumers must keep
+
     attribution visible wherever prices or derived summaries are displayed.
 
+
+    **Road data:** toll positions and the road graph contain OpenStreetMap data
+
+    (ODbL 1.0). Show `© colaboradores do OpenStreetMap` with them. The derived
+
+    database is free to download at `/v1/road-costs/tolls` and
+
+    `/v1/road-costs/road-graph`. Money in road data is integer centavos.
+
+
     **Units:** prices are exact integers in milli-BRL (`amount_milli_brl`), where
+
     `5899` represents `R$ 5.899`. Units are `L`, `M3` or `KG_13`.
 
-    **Quota counting:** only `200 OK` billable calls consume 1 unit. `304 Not
+
+    **Quota counting:** only `200 OK` billable answers consume quota: 1 call for a
+
+    query, 5 calls for a trip or freight calculation. The `Abastevo-Call-Cost`
+
+    response header states the cost. `304 Not
+
     Modified`, `4xx`, `429`, `5xx`, `/v1/data/usage` and `/v1/data/sandbox/*`
+
     never consume monthly quota.
+
+    '
   contact:
     name: Abastevo API
-    url: https://abastevo.com.br/developers/
+    url: https://developers.abastevo.com.br/developers/
   license:
     name: Commercial API Terms (with attributed ANP open data)
-    url: https://abastevo.com.br/developers/terms/
+    url: https://developers.abastevo.com.br/developers/terms/
 servers:
-  - url: https://api.abastevo.com.br
-    description: Production API origin
-  - url: https://abastevo.com.br
-    description: Same-origin staging / official portal host
+- url: https://api.abastevo.com.br
+  description: Production API origin
+- url: https://abastevo.com.br
+  description: Same-origin staging / official portal host
 tags:
-  - name: Metadata
-    description: Dataset catalog, published ANP survey revisions and rights state.
-  - name: Stations
-    description: Station search, lookup by CNPJ or UUID, nearby search and delta sync.
-  - name: Prices
-    description: Current official ANP prices and plan-bounded historical series.
-  - name: Benchmarks
-    description: Regional aggregates with a minimum five-station cohort floor.
-  - name: Account
-    description: Self-service usage and quota inspection for the caller key.
-  - name: Sandbox
-    description: Frozen synthetic fixtures requiring no API key for quick testing.
+- name: Metadata
+  description: Dataset catalog, published ANP survey revisions and rights state.
+- name: Stations
+  description: Station search, lookup by CNPJ or UUID, nearby search and delta sync.
+- name: Prices
+  description: Current official ANP prices and plan-bounded historical series.
+- name: Benchmarks
+  description: Regional aggregates with a minimum five-station cohort floor.
+- name: Road costs
+  description: Tolls, trip and freight calculations, vehicle consumption and energy tariffs.
+- name: Account
+  description: Self-service usage and quota inspection for the caller key.
+- name: Sandbox
+  description: Frozen synthetic fixtures requiring no API key for quick testing.
 security:
-  - bearerApiKey: []
+- bearerApiKey: []
 paths:
   /v1/data/datasets:
     get:
-      tags: [Metadata]
+      tags:
+      - Metadata
       operationId: listCommercialDatasets
       summary: List admitted commercial datasets
-      description: "Returns available datasets, current rights review status and source attribution rules. Requires `stations.read`, `prices.read`, `history.read` or `regional.read`."
+      description: Returns available datasets, current rights review status and source attribution rules. Requires `stations.read`,
+        `prices.read`, `history.read` or `regional.read`.
       parameters:
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Admitted dataset catalog
           headers:
             ETag:
@@ -80,29 +109,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DatasetListResponse'
-        '304':
+              example:
+                items:
+                - key: anp-official-prices
+                  display_name: Preços Oficiais Semanais ANP
+                  rights_status: RIGHTS_PENDING
+                  attribution: 'Fonte: ANP'
+                  source_codes:
+                  - S-ESP-02
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/revisions:
     get:
-      tags: [Metadata]
+      tags:
+      - Metadata
       operationId: listSurveyRevisions
       summary: List published official ANP survey revisions
-      description: Returns current published weekly ANP revisions with exact survey windows, publication timestamps, source URLs and SHA-256 checksums.
+      description: Returns current published weekly ANP revisions with exact survey windows, publication timestamps, source
+        URLs and SHA-256 checksums.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Published survey revisions page
           headers:
             ETag:
@@ -121,50 +161,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RevisionListResponse'
-        '304':
+              example:
+                items:
+                - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  survey_week_start: "2026-12-13"
+                  survey_week_end: "2026-12-19"
+                  published_at: "2026-12-20T00:05:00Z"
+                  source_url: https://www.gov.br/anp/example.xlsx
+                  source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+                  parser_version: anp-lpc-v1
+                  station_count: 19390
+                next_cursor: ''
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations:
     get:
-      tags: [Stations]
+      tags:
+      - Stations
       operationId: searchCommercialStations
       summary: Search stations
       description: Filtered station search paginated with an opaque cursor bound to the active filter set. Requires `stations.read`.
       parameters:
-        - name: state
-          in: query
-          description: Two-letter Brazilian state code (UF), e.g. `SP`.
-          schema:
-            type: string
-            pattern: '^[A-Z]{2}$'
-        - name: municipality_code
-          in: query
-          description: IBGE municipality code (7 digits).
-          schema:
-            type: string
-            pattern: '^[0-9]{7}$'
-        - name: q
-          in: query
-          description: Case-insensitive name search (2 to 100 characters).
-          schema:
-            type: string
-            minLength: 2
-            maxLength: 100
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - name: state
+        in: query
+        description: Two-letter Brazilian state code (UF), e.g. `SP`.
+        schema:
+          type: string
+          pattern: ^[A-Z]{2}$
+      - name: municipality_code
+        in: query
+        description: IBGE municipality code (7 digits).
+        schema:
+          type: string
+          pattern: ^[0-9]{7}$
+      - name: q
+        in: query
+        description: Case-insensitive name search (2 to 100 characters).
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 100
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Station page
           headers:
             ETag:
@@ -183,53 +236,80 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationListResponse'
-        '304':
+              example:
+                items:
+                - station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                next_cursor: ''
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/nearby:
     get:
-      tags: [Stations]
+      tags:
+      - Stations
       operationId: findNearbyCommercialStations
       summary: Find stations near a coordinate
-      description: |
-        PostGIS distance search around `(lat, lon)` within `radius_m` (100 to 15,000 m).
+      description: 'PostGIS distance search around `(lat, lon)` within `radius_m` (100 to 15,000 m).
+
         Request coordinates are never logged, cached or persisted. Requires `stations.read`.
+
+        '
       parameters:
-        - name: lat
-          in: query
-          required: true
-          schema:
-            type: number
-            minimum: -90
-            maximum: 90
-        - name: lon
-          in: query
-          required: true
-          schema:
-            type: number
-            minimum: -180
-            maximum: 180
-        - name: radius_m
-          in: query
-          schema:
-            type: integer
-            minimum: 100
-            maximum: 15000
-            default: 3000
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+      - name: lat
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+        description: Search center latitude in decimal degrees (WGS 84, -90 to 90).
+      - name: lon
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+        description: Search center longitude in decimal degrees (WGS 84, -180 to 180).
+      - name: radius_m
+        in: query
+        schema:
+          type: integer
+          minimum: 100
+          maximum: 15000
+          default: 3000
+        description: Search radius in meters (100 to 15,000; defaults to 3,000).
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
       responses:
-        '200':
+        "200":
           description: Nearby stations ordered by distance ascending
           headers:
             RateLimit-Limit:
@@ -246,43 +326,68 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NearbyStationListResponse'
-        '400':
+              example:
+                items:
+                - station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                  distance_m: 412.5
+                next_cursor: ''
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/changes:
     get:
-      tags: [Stations]
+      tags:
+      - Stations
       operationId: listStationChanges
       summary: Incremental station catalog changes
-      description: |
-        Delta sync feed ordered by `(created_at, station_id)` for ERPs, fleets and
+      description: 'Delta sync feed ordered by `(created_at, station_id)` for ERPs, fleets and
+
         logistics systems to mirror the catalog without full crawls. Requires `stations.read`.
+
+        '
       parameters:
-        - name: since
-          in: query
-          description: Inclusive RFC 3339 UTC timestamp lower bound. Defaults to 30 days ago.
-          schema:
-            type: string
-            format: date-time
-        - name: state
-          in: query
-          description: Optional two-letter Brazilian state code (UF).
-          schema:
-            type: string
-            pattern: '^[A-Z]{2}$'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - name: since
+        in: query
+        description: Inclusive RFC 3339 UTC timestamp lower bound. Defaults to 30 days ago.
+        schema:
+          type: string
+          format: date-time
+      - name: state
+        in: query
+        description: Optional two-letter Brazilian state code (UF).
+        schema:
+          type: string
+          pattern: ^[A-Z]{2}$
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Changed stations page
           headers:
             ETag:
@@ -301,35 +406,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationChangesResponse'
-        '304':
+              example:
+                items:
+                - station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                  created_at: "2026-12-20T00:00:00Z"
+                next_cursor: ''
+                since: "2026-11-21T12:00:00Z"
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/by-cnpj/{cnpj}:
     get:
-      tags: [Stations]
+      tags:
+      - Stations
       operationId: getCommercialStationByCNPJ
       summary: Look up a station by CNPJ
       description: Accepts a 14-digit normalized CNPJ (punctuation optional). Requires `stations.read`.
       parameters:
-        - name: cnpj
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '^[0-9]{14}$'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - name: cnpj
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{14}$
+        description: Normalized 14-digit CNPJ without punctuation.
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Station record
           headers:
             ETag:
@@ -348,33 +478,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationResponse'
-        '304':
+              example:
+                station:
+                  station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/{station_id}:
     get:
-      tags: [Stations]
+      tags:
+      - Stations
       operationId: getCommercialStation
       summary: Get station details
       description: Returns canonical station metadata, active CNPJ and coordinate provenance. Requires `stations.read`.
       parameters:
-        - $ref: '#/components/parameters/StationID'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/StationID'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
-          description: Station record
+        "200":
+          description: Station record retrieved by canonical UUID
           headers:
             ETag:
               $ref: '#/components/headers/ETag'
@@ -392,36 +543,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationResponse'
-        '304':
+              example:
+                station:
+                  station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/{station_id}/prices:
     get:
-      tags: [Prices]
+      tags:
+      - Prices
       operationId: getCommercialStationPrices
       summary: Get latest official ANP prices for a station
-      description: Returns the latest published official ANP survey values in exact integer milli-BRL. Community data is excluded from MVP v1. Requires `prices.read`.
+      description: Returns the latest published official ANP survey values in exact integer milli-BRL. Community data is excluded
+        from MVP v1. Requires `prices.read`.
       parameters:
-        - $ref: '#/components/parameters/StationID'
-        - name: fuel_product
-          in: query
-          schema:
-            $ref: '#/components/schemas/FuelProduct'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/StationID'
+      - $ref: '#/components/parameters/FuelProductQuery'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Official station prices
           headers:
             ETag:
@@ -440,53 +610,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationPricesResponse'
-        '304':
+              example:
+                station_id: "00000000-0000-4000-8000-000000000101"
+                items:
+                - fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  condition:
+                    kind: STANDARD
+                    qualifier_id: null
+                  official:
+                    source: ANP
+                    amount_milli_brl: 5990
+                    currency: BRL
+                    collected_on: "2026-12-17"
+                    survey_week_start: "2026-12-13"
+                    survey_week_end: "2026-12-19"
+                    revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                    source_url: https://www.gov.br/anp/example.xlsx
+                    source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+                    raw_price_text: 5,99
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/{station_id}/prices/history:
     get:
-      tags: [Prices]
+      tags:
+      - Prices
       operationId: getCommercialStationPriceHistory
       summary: Get organized historical official prices for a station
-      description: |
-        Revision-aware official price series ordered newest first. Readable depth
+      description: 'Revision-aware official price series ordered newest first. Readable depth
+
         depends on the active plan (`developer`: 4 weeks, `starter`: 6 months,
+
         `business`: 24 months, `scale`: full available history). Requires `history.read`.
+
+        '
       parameters:
-        - $ref: '#/components/parameters/StationID'
-        - name: fuel_product
-          in: query
-          schema:
-            $ref: '#/components/schemas/FuelProduct'
-        - name: from
-          in: query
-          description: Inclusive `YYYY-MM-DD` start date filter (clipped to plan depth).
-          schema:
-            type: string
-            format: date
-        - name: to
-          in: query
-          description: Inclusive `YYYY-MM-DD` end date filter.
-          schema:
-            type: string
-            format: date
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/StationID'
+      - $ref: '#/components/parameters/FuelProductQuery'
+      - name: from
+        in: query
+        description: Inclusive `YYYY-MM-DD` start date filter (clipped to plan depth).
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        description: Inclusive `YYYY-MM-DD` end date filter.
+        schema:
+          type: string
+          format: date
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Official price history page
           headers:
             ETag:
@@ -505,50 +696,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PriceHistoryResponse'
-        '304':
+              example:
+                station_id: "00000000-0000-4000-8000-000000000101"
+                history_floor_date: "2026-06-21"
+                items:
+                - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  survey_week_start: "2026-12-13"
+                  survey_week_end: "2026-12-19"
+                  collected_on: "2026-12-17"
+                  fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  amount_milli_brl: 5990
+                  currency: BRL
+                  source_url: https://www.gov.br/anp/example.xlsx
+                  source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+                  raw_price_text: 5,99
+                next_cursor: ''
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/benchmarks/states/{uf}:
     get:
-      tags: [Benchmarks]
+      tags:
+      - Benchmarks
       operationId: getStateBenchmark
       summary: State fuel price benchmark
-      description: |
-        Abastevo-derived summary over the latest (or requested) published ANP
+      description: 'Abastevo-derived summary over the latest (or requested) published ANP
+
         survey revision for a Brazilian state. Requires at least 5 priced
+
         stations per fuel; smaller cohorts return `INSUFFICIENT_SAMPLE`.
+
         Requires `prices.read` or `regional.read`.
+
+        '
       parameters:
-        - name: uf
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '^[A-Z]{2}$'
-        - name: fuel_product
-          in: query
-          schema:
-            $ref: '#/components/schemas/FuelProduct'
-        - name: revision_id
-          in: query
-          schema:
-            type: string
-            format: uuid
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/StatePathUF'
+      - $ref: '#/components/parameters/FuelProductQuery'
+      - $ref: '#/components/parameters/RevisionIDQuery'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: State benchmark summary
           headers:
             ETag:
@@ -567,50 +768,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BenchmarkResponse'
-        '304':
+              example:
+                level: state
+                code: SP
+                revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                survey_week_start: "2026-12-13"
+                survey_week_end: "2026-12-19"
+                minimum_stations: 5
+                method_version: abastevo-metrics-v1
+                attribution: 'Fonte: ANP'
+                items:
+                - fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  readiness: AVAILABLE
+                  station_count: 1186
+                  observation_count: 1186
+                  minimum_stations: 5
+                  mean_milli_brl: 6380
+                  min_milli_brl: 5290
+                  max_milli_brl: 8970
+                  spread_milli_brl: 3680
+                  sum_milli_brl: 7567150
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/benchmarks/municipalities/{ibge_code}:
     get:
-      tags: [Benchmarks]
+      tags:
+      - Benchmarks
       operationId: getMunicipalityBenchmark
       summary: Municipality fuel price benchmark
-      description: |
-        Abastevo-derived summary over the latest (or requested) published ANP
+      description: 'Abastevo-derived summary over the latest (or requested) published ANP
+
         survey revision for a 7-digit IBGE municipality code. Requires at least
+
         5 priced stations per fuel; smaller cohorts return `INSUFFICIENT_SAMPLE`.
+
         Requires `prices.read` or `regional.read`.
+
+        '
       parameters:
-        - name: ibge_code
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '^[0-9]{7}$'
-        - name: fuel_product
-          in: query
-          schema:
-            $ref: '#/components/schemas/FuelProduct'
-        - name: revision_id
-          in: query
-          schema:
-            type: string
-            format: uuid
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - name: ibge_code
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{7}$
+        description: Seven-digit IBGE municipality code, e.g. `3550308`.
+      - $ref: '#/components/parameters/FuelProductQuery'
+      - $ref: '#/components/parameters/RevisionIDQuery'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Municipality benchmark summary
           headers:
             ETag:
@@ -629,47 +850,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BenchmarkResponse'
-        '304':
+              example:
+                level: state
+                code: SP
+                revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                survey_week_start: "2026-12-13"
+                survey_week_end: "2026-12-19"
+                minimum_stations: 5
+                method_version: abastevo-metrics-v1
+                attribution: 'Fonte: ANP'
+                items:
+                - fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  readiness: AVAILABLE
+                  station_count: 1186
+                  observation_count: 1186
+                  minimum_stations: 5
+                  mean_milli_brl: 6380
+                  min_milli_brl: 5290
+                  max_milli_brl: 8970
+                  spread_milli_brl: 3680
+                  sum_milli_brl: 7567150
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/benchmarks/ranking:
     get:
-      tags: [Benchmarks]
+      tags:
+      - Benchmarks
       operationId: getCommercialPriceRanking
       summary: Lowest official prices ranking by geography and fuel
-      description: Ranks stations or municipalities in the latest published ANP survey revision. Requires `prices.read` or `regional.read`.
+      description: Ranks stations or municipalities in the latest published ANP survey revision. Requires `prices.read` or
+        `regional.read`.
       parameters:
-        - name: fuel_product
-          in: query
-          required: true
-          schema:
-            $ref: '#/components/schemas/FuelProduct'
-        - name: state
-          in: query
-          schema:
-            type: string
-            pattern: '^[A-Z]{2}$'
-        - name: municipality_code
-          in: query
-          schema:
-            type: string
-            pattern: '^[0-9]{7}$'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - name: fuel_product
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/FuelProduct'
+        description: Fuel product to rank across stations in the selected geography.
+      - name: state
+        in: query
+        schema:
+          type: string
+          pattern: ^[A-Z]{2}$
+        description: Optional two-letter Brazilian state code (UF), e.g. `SP`.
+      - name: municipality_code
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9]{7}$
+        description: Optional seven-digit IBGE municipality code.
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Ranked stations summary
           headers:
             ETag:
@@ -688,27 +935,625 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RankingResponse'
-        '304':
+              example:
+                fuel_product: GASOLINE_REGULAR
+                revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                survey_week_start: "2026-12-13"
+                survey_week_end: "2026-12-19"
+                items:
+                - station_id: "00000000-0000-4000-8000-000000000101"
+                  display_name: Posto Exemplo
+                  municipality_code: "3550308"
+                  state: SP
+                  amount_milli_brl: 5290
+                  currency: BRL
+                  unit: L
+                  collected_on: "2026-12-17"
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
+  /v1/data/tolls:
+    get:
+      tags:
+      - Road costs
+      operationId: listCommercialTolls
+      summary: List tolls with prices by vehicle base
+      description: >-
+        Toll plazas and free-flow gantries with position, operator, price for car, motorcycle and commercial axle, and the
+        source and status of each price. Unknown prices are `null`, never zero. Requires `roads.read`. Costs 1 call.
+      parameters:
+      - name: state
+        in: query
+        schema: {type: string, pattern: '^[A-Z]{2}$'}
+        description: Two-letter state code (UF).
+      - name: road
+        in: query
+        schema: {type: string, pattern: '^[A-Z]{2,4}-[0-9]{3,4}$'}
+        description: Road code, for example `BR-116`.
+      - name: operator_id
+        in: query
+        schema: {type: string, pattern: '^[a-z0-9-]{1,80}$'}
+        description: Operator identifier from a toll.
+      - name: kind
+        in: query
+        schema: {type: string, enum: [PLAZA, FREE_FLOW]}
+        description: Booth plaza or free-flow gantry.
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Page of tolls
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TollListResponse'
+              example:
+                items:
+                - id: osm-1797706004
+                  name: São Miguel do Iguaçu
+                  kind: PLAZA
+                  operator: EPR Iguaçu
+                  operator_id: epr-iguacu
+                  road: BR-277
+                  uf: PR
+                  municipality: São Miguel do Iguaçu
+                  lat: -25.42703
+                  lon: -54.3641
+                  points: [[-25.4269, -54.3642, 59]]
+                  car: 1840
+                  moto: 0
+                  axle: 1840
+                  car_weekend: null
+                  moto_weekend: null
+                  axle_weekend: null
+                  price_source: ANTT
+                  price_date: "2026-11-08"
+                  price_status: OFFICIAL
+                  by_distance: false
+                next_cursor: ""
+                attribution: '© colaboradores do OpenStreetMap (ODbL); tarifas federais e piso de frete: ANTT'
+                dataset_date: "2026-12-21"
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/tolls/{toll_id}:
+    get:
+      tags:
+      - Road costs
+      operationId: getCommercialToll
+      summary: One toll by identifier
+      description: >-
+        Requires `roads.read`. Costs 1 call.
+      parameters:
+      - name: toll_id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[a-z0-9-]{1,80}$'}
+        description: Toll identifier from a list or a trip.
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: The toll
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TollResponse'
+              example:
+                toll:
+                  id: osm-1797706004
+                  name: São Miguel do Iguaçu
+                  kind: PLAZA
+                  operator: EPR Iguaçu
+                  operator_id: epr-iguacu
+                  road: BR-277
+                  uf: PR
+                  municipality: São Miguel do Iguaçu
+                  lat: -25.42703
+                  lon: -54.3641
+                  points: [[-25.4269, -54.3642, 59]]
+                  car: 1840
+                  moto: 0
+                  axle: 1840
+                  car_weekend: null
+                  moto_weekend: null
+                  axle_weekend: null
+                  price_source: ANTT
+                  price_date: "2026-11-08"
+                  price_status: OFFICIAL
+                  by_distance: false
+                attribution: '© colaboradores do OpenStreetMap (ODbL); tarifas federais e piso de frete: ANTT'
+                dataset_date: "2026-12-21"
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/trips/cost:
+    get:
+      tags:
+      - Road costs
+      operationId: calculateCommercialTripCost
+      summary: Toll and energy cost of a trip
+      description: >-
+        Fastest road between two municipality seats, every toll on it for the vehicle class, and the energy cost when
+        `km_l_tenths` and `price_milli` are given. A round trip is routed again for the way back. Requires `roads.read`.
+        Costs 5 calls.
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema: {type: string, pattern: '^[0-9]{7}$'}
+        description: Seven-digit IBGE code of the origin municipality.
+      - name: to
+        in: query
+        required: true
+        schema: {type: string, pattern: '^[0-9]{7}$'}
+        description: Seven-digit IBGE code of the destination municipality.
+      - name: vehicle
+        in: query
+        required: true
+        schema: {type: string, enum: [MOTORCYCLE, CAR, CAR_TRAILER_3_AXLES, CAR_TRAILER_4_AXLES, COMMERCIAL_2, COMMERCIAL_3, COMMERCIAL_4, COMMERCIAL_5, COMMERCIAL_6, COMMERCIAL_7, COMMERCIAL_8, COMMERCIAL_9]}
+        description: Toll class of the vehicle.
+      - name: avoid_tolls
+        in: query
+        schema: {type: boolean, default: false}
+        description: Prefer roads without tolls whenever one exists.
+      - name: round_trip
+        in: query
+        schema: {type: boolean, default: false}
+        description: Add the way back.
+      - name: weekend
+        in: query
+        schema: {type: boolean, default: false}
+        description: Use weekend prices where they are published.
+      - name: km_l_tenths
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 1000}
+        description: Consumption in tenths of km/l (`120` is 12.0 km/l). Requires `price_milli`.
+      - name: price_milli
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100000}
+        description: Fuel price in milli-BRL per litre. Requires `km_l_tenths`.
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Trip with its toll and energy parts
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripCostResponse'
+              example:
+                vehicle: CAR
+                round_trip: false
+                weekend: false
+                distance_m: 408000
+                total: 20706
+                toll: {amount: 0, priced: 0, unknown: 0, unconfirmed: 0, by_distance: 0}
+                energy: {volume_milli: 34000, cost: 20706, km_l_tenths: 120, price_milli: 6090}
+                trip:
+                  from: {ibge: "4106902", name: Curitiba, uf: PR}
+                  to: {ibge: "3550308", name: São Paulo, uf: SP}
+                  distance_m: 408000
+                  duration_s: 17000
+                  roads: [BR-116]
+                  ufs: [PR, SP]
+                  tolls: []
+                  totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unknown_moto: 0, unknown_axle: 0, unconfirmed: 0, by_distance: 0}
+                  generated_on: "2026-12-21"
+                  attribution: '© colaboradores do OpenStreetMap (ODbL); tarifas federais e piso de frete: ANTT'
+                return_trip: null
+                attribution: '© colaboradores do OpenStreetMap (ODbL); tarifas federais e piso de frete: ANTT'
+                dataset_date: "2026-12-21"
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/freight/quote:
+    get:
+      tags:
+      - Road costs
+      operationId: calculateCommercialFreight
+      summary: Minimum freight floor with tolls
+      description: >-
+        ANTT minimum freight floor for a route or a typed distance, with tolls added on top and shown apart, and the diesel
+        cost as information. It is an estimate for negotiation. Requires `roads.read`. Costs 5 calls.
+      parameters:
+      - name: from
+        in: query
+        schema: {type: string, pattern: '^[0-9]{7}$'}
+        description: Origin IBGE code. Use with `to`, or use `distance_km`.
+      - name: to
+        in: query
+        schema: {type: string, pattern: '^[0-9]{7}$'}
+        description: Destination IBGE code.
+      - name: avoid_tolls
+        in: query
+        schema: {type: boolean, default: false}
+        description: Prefer roads without tolls.
+      - name: distance_km
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 12000}
+        description: Typed distance, when there is no route.
+      - name: toll
+        in: query
+        schema: {type: integer, minimum: 0, maximum: 10000000}
+        description: Known toll in centavos for a typed distance.
+      - name: axles
+        in: query
+        required: true
+        schema: {type: integer, minimum: 2, maximum: 9}
+        description: Loaded axles of the vehicle.
+      - name: cargo
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/CargoKind'
+        description: Cargo kind of the ANTT table.
+      - name: combination
+        in: query
+        schema: {type: boolean, default: true}
+        description: '`false` when only the tractor unit is hired.'
+      - name: high_performance
+        in: query
+        schema: {type: boolean, default: false}
+        description: High-performance operation tables.
+      - name: empty_return
+        in: query
+        schema: {type: boolean, default: false}
+        description: Add the mandatory empty return.
+      - name: diesel_price_milli
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100000}
+        description: Diesel price in milli-BRL. Requires `diesel_km_l_tenths`.
+      - name: diesel_km_l_tenths
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 1000}
+        description: Consumption in tenths of km/l.
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Floor, tolls and their total
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreightResponse'
+              example:
+                act: Portaria SUROC 22/2026
+                effective_from: "2026-09-30"
+                source_url: https://anttlegis.antt.gov.br/
+                table: A
+                cargo: GENERAL
+                axles: 5
+                axles_used: 5
+                distance_m: 408000
+                displacement: 278599
+                loading: 65756
+                empty_return: 0
+                floor: 344355
+                toll: 0
+                toll_unknown: 0
+                toll_return: null
+                toll_return_unknown: null
+                total: 344355
+                diesel: null
+                trip: null
+                generated_on: "2026-12-21"
+                attribution: '© colaboradores do OpenStreetMap (ODbL); tarifas federais e piso de frete: ANTT'
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/freight/floor:
+    get:
+      tags:
+      - Road costs
+      operationId: getCommercialFreightFloor
+      summary: Freight floor coefficients in force
+      description: >-
+        The four coefficient tables of the ANTT act in force. Requires `roads.read`. Costs 1 call.
+      parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Coefficient tables
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreightFloorResponse'
+              example:
+                format: abastevo.freight-floor-v1
+                act: Portaria SUROC 22/2026
+                act_date: "2026-09-28"
+                effective_from: "2026-09-30"
+                diesel_reference_milli: 7330
+                source_url: https://anttlegis.antt.gov.br/
+                tables:
+                - code: A
+                  combination: true
+                  high_performance: false
+                  rows:
+                  - cargo: GENERAL
+                    axles:
+                      "5": {ccd_e4: 68284, cc: 65756}
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/vehicles/consumption:
+    get:
+      tags:
+      - Road costs
+      operationId: listCommercialVehicleConsumption
+      summary: Official fuel economy by vehicle version
+      description: >-
+        Inmetro PBE Veicular values. Consumption is in tenths of km/l and energy in hundredths of MJ/km. Requires
+        `roads.read`. Costs 1 call.
+      parameters:
+      - name: brand
+        in: query
+        schema: {type: string, maxLength: 100}
+        description: Exact brand, ignoring case and accents.
+      - name: model
+        in: query
+        schema: {type: string, maxLength: 100}
+        description: Exact model, ignoring case and accents.
+      - name: q
+        in: query
+        schema: {type: string, maxLength: 100}
+        description: Words found in brand, model or version.
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Page of vehicle versions
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleConsumptionResponse'
+              example:
+                items:
+                - id: example-hatch-1-0
+                  category: Compacto
+                  brand: Exemplo
+                  model: Hatch
+                  version: 1.0 Flex
+                  engine: 1.0-12V
+                  transmission: M-5
+                  propulsion: COMBUSTION
+                  fuel: FLEX
+                  ethanol_city: 95
+                  ethanol_highway: 104
+                  gasoline_city: 134
+                  gasoline_highway: 146
+                  mj_km: 160
+                  range_km: null
+                next_cursor: ""
+                attribution: 'Fonte: Inmetro, PBE Veicular'
+                dataset_date: "2026-12-21"
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/data/energy/tariffs:
+    get:
+      tags:
+      - Road costs
+      operationId: listCommercialEnergyTariffs
+      summary: Residential energy tariffs by distributor
+      description: >-
+        ANEEL B1 residential tariff (TUSD plus TE) before taxes, with the flag surcharge of the month. Requires `roads.read`.
+        Costs 1 call.
+      parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        "200":
+          description: Distributors and the flag of the month
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+            Abastevo-Source-Attribution:
+              $ref: '#/components/headers/SourceAttribution'
+            Abastevo-Call-Cost:
+              $ref: '#/components/headers/CallCost'
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnergyTariffsResponse'
+              example:
+                format: abastevo.home-energy-v1
+                generated_on: "2026-12-21"
+                flag: {name: Verde, month: "2026-12", surcharge_e4: 0}
+                distributors:
+                - {id: example, name: Exemplo Energia, cnpj: "00000000000000", kwh_e4: 7500, valid_from: "2026-06-24", valid_to: "2027-06-23", act: REH 0/2026}
+        "304":
+          $ref: '#/components/responses/NotModified'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "429":
+          $ref: '#/components/responses/RateOrQuotaLimited'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/data/usage:
     get:
-      tags: [Account]
+      tags:
+      - Account
       operationId: getCommercialUsage
       summary: Inspect current plan quota and usage
-      description: Returns current workspace plan, monthly quota usage, rate limits and recent daily breakdown. Never consumes monthly quota. Requires `usage.read`.
+      description: Returns current workspace plan, monthly quota usage, rate limits and recent daily breakdown. Never consumes
+        monthly quota. Requires `usage.read`.
       responses:
-        '200':
+        "200":
           description: Current usage summary
           headers:
             RateLimit-Limit:
@@ -723,24 +1568,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UsageResponse'
-        '401':
+              example:
+                workspace_id: "00000000-0000-4000-8000-000000000001"
+                plan: starter
+                term_start: "2026-12-01T00:00:00Z"
+                term_end: "2027-01-01T00:00:00Z"
+                calls_used: 412
+                calls_limit: 25000
+                rate_limit_per_min: 60
+                burst: 15
+                history_months: 6
+                max_active_keys: 5
+                daily:
+                - day: "2026-12-21"
+                  endpoint_group: stations
+                  status_class: 2xx
+                  calls: 42
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/sandbox/stations:
     get:
-      tags: [Sandbox]
+      tags:
+      - Sandbox
       operationId: listSandboxStations
       summary: List synthetic demo stations (no API key required)
-      description: "Frozen synthetic dataset for the developer playground. Clearly marked `sandbox: true` and strictly IP rate-limited."
+      description: 'Frozen synthetic dataset for the developer playground. Clearly marked `sandbox: true` and strictly IP
+        rate-limited.'
       security: []
       responses:
-        '200':
+        "200":
           description: Synthetic stations
           headers:
             X-Request-ID:
@@ -749,19 +1611,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationListResponse'
-        '429':
+              example:
+                items:
+                - station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                next_cursor: ''
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+                sandbox: true
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-
   /v1/data/sandbox/stations/{station_id}/prices:
     get:
-      tags: [Sandbox]
+      tags:
+      - Sandbox
       operationId: getSandboxStationPrices
       summary: Get synthetic demo prices (no API key required)
       security: []
       parameters:
-        - $ref: '#/components/parameters/StationID'
+      - $ref: '#/components/parameters/StationID'
       responses:
-        '200':
+        "200":
           description: Synthetic station prices
           headers:
             X-Request-ID:
@@ -770,26 +1655,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationPricesResponse'
-        '404':
+              example:
+                station_id: "00000000-0000-4000-8000-000000000101"
+                items:
+                - fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  condition:
+                    kind: STANDARD
+                    qualifier_id: null
+                  official:
+                    source: ANP
+                    amount_milli_brl: 5990
+                    currency: BRL
+                    collected_on: "2026-12-17"
+                    survey_week_start: "2026-12-13"
+                    survey_week_end: "2026-12-19"
+                    revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                    source_url: https://www.gov.br/anp/example.xlsx
+                    source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+                    raw_price_text: 5,99
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+                sandbox: true
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-
   /v1/data/sandbox/benchmarks/states/{uf}:
     get:
-      tags: [Sandbox]
+      tags:
+      - Sandbox
       operationId: getSandboxStateBenchmark
       summary: Get synthetic state benchmark (no API key required)
       security: []
       parameters:
-        - name: uf
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '^[A-Z]{2}$'
+      - $ref: '#/components/parameters/StatePathUF'
       responses:
-        '200':
+        "200":
           description: Synthetic state benchmark
           headers:
             X-Request-ID:
@@ -798,11 +1700,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BenchmarkResponse'
-        '400':
+              example:
+                level: state
+                code: SP
+                revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                survey_week_start: "2026-12-13"
+                survey_week_end: "2026-12-19"
+                minimum_stations: 5
+                method_version: abastevo-metrics-v1
+                attribution: 'Fonte: ANP'
+                items:
+                - fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  readiness: AVAILABLE
+                  station_count: 1186
+                  observation_count: 1186
+                  minimum_stations: 5
+                  mean_milli_brl: 6380
+                  min_milli_brl: 5290
+                  max_milli_brl: 8970
+                  spread_milli_brl: 3680
+                  sum_milli_brl: 7567150
+                generated_at: "2026-12-21T12:00:00Z"
+                sandbox: true
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-
 components:
   securitySchemes:
     bearerApiKey:
@@ -810,7 +1734,6 @@ components:
       scheme: bearer
       bearerFormat: abv_data_<uuid>.<64-hex>
       description: Scoped Abastevo Data API key sent only in the `Authorization` header.
-
   parameters:
     StationID:
       name: station_id
@@ -842,7 +1765,27 @@ components:
       description: Previously returned `ETag` to revalidate without consuming monthly quota.
       schema:
         type: string
-
+    FuelProductQuery:
+      name: fuel_product
+      in: query
+      description: Optional fuel product filter (e.g. `GASOLINE_REGULAR`).
+      schema:
+        $ref: '#/components/schemas/FuelProduct'
+    RevisionIDQuery:
+      name: revision_id
+      in: query
+      description: Optional published ANP survey revision UUID.
+      schema:
+        type: string
+        format: uuid
+    StatePathUF:
+      name: uf
+      in: path
+      required: true
+      description: Target Brazilian federative unit code (2-letter uppercase UF) in the path.
+      schema:
+        type: string
+        pattern: ^[A-Z]{2}$
   headers:
     ETag:
       description: Entity tag representing the stable content hash.
@@ -865,14 +1808,17 @@ components:
       schema:
         type: integer
     SourceAttribution:
-      description: "Mandatory source attribution text (`Fonte: ANP`)."
+      description: 'Mandatory source attribution text (`Fonte: ANP`).'
       schema:
         type: string
+    CallCost:
+      description: Monthly calls this answer consumes when it is `200 OK`.
+      schema: {type: integer, enum: [0, 1, 5]}
+      example: 5
     RequestID:
       description: Opaque request trace identifier.
       schema:
         type: string
-
   responses:
     NotModified:
       description: Cached representation matches `If-None-Match`. Does not consume monthly quota.
@@ -882,26 +1828,50 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: api.invalid_parameter
+              message: invalid request parameter
+              trace_id: "00000000000000000000000000000002"
+              details: []
     Unauthorized:
       description: Missing, invalid, expired or revoked API key.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: api.unauthorized
+              message: missing bearer API key
+              trace_id: "00000000000000000000000000000001"
+              details: []
     Forbidden:
       description: Key lacks required scope or source IP is outside allowlist.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: api.scope_denied
+              message: API key lacks required scope
+              trace_id: "00000000000000000000000000000003"
+              details: []
     NotFound:
       description: Requested resource was not found.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: api.not_found
+              message: resource not found
+              trace_id: "00000000000000000000000000000004"
+              details: []
     RateOrQuotaLimited:
-      description: "Per-minute rate limit (`api.rate_limited`) or monthly quota (`api.quota_exceeded`) exhausted."
+      description: Per-minute rate limit (`api.rate_limited`) or monthly quota (`api.quota_exceeded`) exhausted.
       headers:
         Retry-After:
           $ref: '#/components/headers/RetryAfter'
@@ -915,87 +1885,415 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: api.rate_limited
+              message: rate limit exceeded
+              trace_id: "00000000000000000000000000000005"
+              details: []
     Unavailable:
       description: Dependency unavailable or source rights temporarily withdrawn.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
-
+          example:
+            error:
+              code: api.unavailable
+              message: service temporarily unavailable
+              trace_id: "00000000000000000000000000000006"
+              details: []
   schemas:
+    CargoKind:
+      type: string
+      example: GENERAL
+      description: Cargo kind of the ANTT freight tables.
+      enum: [SOLID_BULK, LIQUID_BULK, REFRIGERATED, CONTAINER, GENERAL, NEO_BULK, DANGEROUS_SOLID_BULK, DANGEROUS_LIQUID_BULK,
+        DANGEROUS_REFRIGERATED, DANGEROUS_CONTAINER, DANGEROUS_GENERAL, PRESSURIZED_BULK]
+    Toll:
+      type: object
+      example: {id: osm-1797706004, name: São Miguel do Iguaçu, kind: PLAZA, lat: -25.42703, lon: -54.3641, car: 1840, price_status: OFFICIAL, by_distance: false}
+      description: One charging place. Prices are centavos; `null` was not published.
+      required: [id, name, kind, lat, lon, price_status, by_distance]
+      properties:
+        id: {type: string, example: "osm-1797706004"}
+        name: {type: string, example: "São Miguel do Iguaçu"}
+        kind: {type: string, enum: [PLAZA, FREE_FLOW], example: "PLAZA"}
+        operator: {type: [string, 'null'], example: "EPR Iguaçu"}
+        operator_id: {type: [string, 'null'], example: "epr-iguacu"}
+        road: {type: [string, 'null'], example: "BR-277"}
+        uf: {type: [string, 'null'], example: "PR"}
+        municipality: {type: [string, 'null'], example: "São Miguel do Iguaçu"}
+        lat: {type: number, example: -25.42703}
+        lon: {type: number, example: -54.3641}
+        points:
+          type: array
+          description: Charging points as latitude, longitude and travel bearing. Absent inside a trip.
+          items: {type: array, minItems: 3, maxItems: 3, items: {type: [number, 'null'], example: -25.4269}, example: [-25.4269, -54.3642, 59]}
+          example: [[-25.4269, -54.3642, 59]]
+        car: {type: [integer, 'null'], minimum: 0, example: 1840}
+        moto: {type: [integer, 'null'], minimum: 0, example: 0}
+        axle: {type: [integer, 'null'], minimum: 0, example: 1840}
+        car_weekend: {type: [integer, 'null'], minimum: 0, example: null}
+        moto_weekend: {type: [integer, 'null'], minimum: 0, example: null}
+        axle_weekend: {type: [integer, 'null'], minimum: 0, example: null}
+        price_source: {type: [string, 'null'], enum: [ANTT, ARTESP, OSM, null], example: "ANTT"}
+        price_date: {type: [string, 'null'], format: date, example: "2026-11-08"}
+        price_status: {type: string, enum: [OFFICIAL, COMMUNITY, UNCONFIRMED, UNKNOWN], example: "OFFICIAL"}
+        by_distance: {type: boolean, description: Charged by distance travelled and never added to a total., example: false}
+    TollListResponse:
+      type: object
+      description: One page of tolls with the source line.
+      required: [items, next_cursor, attribution, dataset_date, generated_at]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Toll'}, example: [{id: osm-1797706004, name: São Miguel do Iguaçu, kind: PLAZA, lat: -25.42703, lon: -54.3641, price_status: OFFICIAL, by_distance: false}]}
+        next_cursor: {type: string, example: ""}
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+        dataset_date: {type: string, format: date, example: "2026-12-21"}
+        generated_at: {type: string, format: date-time, example: "2026-12-21T12:00:00Z"}
+    TollResponse:
+      type: object
+      description: One toll with the source line.
+      required: [toll, attribution, dataset_date]
+      properties:
+        toll: {$ref: '#/components/schemas/Toll'}
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+        dataset_date: {type: string, format: date, example: "2026-12-21"}
+    Municipality:
+      type: object
+      description: Municipality by IBGE code.
+      required: [ibge, name, uf]
+      properties:
+        ibge: {type: string, example: "4106902"}
+        name: {type: string, example: "São Miguel do Iguaçu"}
+        uf: {type: string, example: "PR"}
+    Trip:
+      type: object
+      description: Fastest road between two municipality seats.
+      required: [from, to, distance_m, duration_s, roads, ufs, tolls, totals, generated_on, attribution]
+      properties:
+        from: {$ref: '#/components/schemas/Municipality'}
+        to: {$ref: '#/components/schemas/Municipality'}
+        distance_m: {type: integer, example: 408000}
+        duration_s: {type: integer, example: 17000}
+        roads: {type: array, items: {type: string}, example: [BR-116]}
+        ufs: {type: array, items: {type: string}, example: [PR, SP]}
+        tolls: {type: array, items: {$ref: '#/components/schemas/Toll'}}
+        totals:
+          type: object
+          description: Sums per base in centavos (`axle` is one commercial axle) and how many tolls each group has for a car, unless the name says another base.
+          required: [car, moto, axle, priced, unknown, unknown_moto, unknown_axle, unconfirmed, by_distance]
+          properties:
+            car: {type: integer, example: 1840}
+            moto: {type: integer, example: 0}
+            axle: {type: integer, example: 1840}
+            priced: {type: integer, example: 3}
+            unknown: {type: integer, description: Tolls left out of `car` because no price was published., example: 0}
+            unknown_moto: {type: integer, description: Tolls left out of `moto` because no price was published., example: 0}
+            unknown_axle: {type: integer, description: Tolls left out of `axle` because no price was published., example: 0}
+            unconfirmed: {type: integer, example: 0}
+            by_distance: {type: integer, example: 0}
+        generated_on: {type: string, format: date, example: "2026-12-21"}
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+    TripCostResponse:
+      type: object
+      description: Trip cost split into toll and energy, in centavos.
+      required: [vehicle, round_trip, weekend, distance_m, total, toll, energy, trip, return_trip, attribution, dataset_date]
+      properties:
+        vehicle: {type: string, example: "CAR"}
+        round_trip: {type: boolean, example: false}
+        weekend: {type: boolean, example: false}
+        distance_m: {type: integer, example: 408000}
+        total: {type: integer, description: Toll plus energy in centavos., example: 20706}
+        toll:
+          type: object
+          required: [amount, priced, unknown, unconfirmed, by_distance]
+          properties:
+            amount: {type: integer, example: 5520}
+            priced: {type: integer, example: 3}
+            unknown: {type: integer, example: 0}
+            unconfirmed: {type: integer, example: 0}
+            by_distance: {type: integer, example: 0}
+        energy:
+          type: [object, 'null']
+          properties:
+            volume_milli: {type: integer, description: Millilitres of fuel., example: 34000}
+            cost: {type: integer, example: 20706}
+            km_l_tenths: {type: integer, example: 120}
+            price_milli: {type: integer, example: 6090}
+        trip: {$ref: '#/components/schemas/Trip'}
+        return_trip:
+          example: {from: {ibge: "4106902", name: Curitiba, uf: PR}, to: {ibge: "3550308", name: São Paulo, uf: SP}, distance_m: 408000, duration_s: 17000, roads: [BR-116], ufs: [PR, SP], tolls: [], totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unknown_moto: 0, unknown_axle: 0, unconfirmed: 0, by_distance: 0}, generated_on: "2026-12-21", attribution: © colaboradores do OpenStreetMap (ODbL)}
+          oneOf:
+          - $ref: '#/components/schemas/Trip'
+          - type: 'null'
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+        dataset_date: {type: string, format: date, example: "2026-12-21"}
+    FreightResponse:
+      type: object
+      description: Freight floor with its parts, in centavos.
+      required: [act, effective_from, source_url, table, cargo, axles, axles_used, distance_m, displacement, loading, empty_return,
+        floor, toll, toll_unknown, toll_return, toll_return_unknown, total, diesel, trip, generated_on, attribution]
+      properties:
+        act: {type: string, example: "Portaria SUROC 22/2026"}
+        effective_from: {type: string, format: date, example: "2026-09-30"}
+        source_url: {type: string, example: "https://anttlegis.antt.gov.br/"}
+        table: {type: string, enum: [A, B, C, D], example: "A"}
+        cargo: {$ref: '#/components/schemas/CargoKind'}
+        axles: {type: integer, example: 5}
+        axles_used: {type: integer, description: Column of the act used for this axle count., example: 5}
+        distance_m: {type: integer, example: 408000}
+        displacement: {type: integer, example: 278599}
+        loading: {type: integer, example: 65756}
+        empty_return: {type: integer, example: 0}
+        floor: {type: integer, example: 344355}
+        toll: {type: integer, example: 5520}
+        toll_unknown: {type: integer, description: Tolls on the route without a price for this vehicle., example: 0}
+        toll_return: {type: [integer, 'null'], description: 'Tolls of the empty return, not added to the total.', example: null}
+        toll_return_unknown: {type: [integer, 'null'], description: 'Tolls of the empty return left out of `toll_return`: no published price, or charged by distance.', example: null}
+        total: {type: integer, description: Floor plus toll in centavos., example: 20706}
+        diesel:
+          type: [object, 'null']
+          description: Information only, never added to the floor.
+          properties:
+            liters_milli: {type: integer, example: 34000}
+            cost: {type: integer, example: 20706}
+            price_milli: {type: integer, example: 6090}
+            km_l_tenths: {type: integer, example: 120}
+        trip:
+          example: {from: {ibge: "4106902", name: Curitiba, uf: PR}, to: {ibge: "3550308", name: São Paulo, uf: SP}, distance_m: 408000, duration_s: 17000, roads: [BR-116], ufs: [PR, SP], tolls: [], totals: {car: 0, moto: 0, axle: 0, priced: 0, unknown: 0, unknown_moto: 0, unknown_axle: 0, unconfirmed: 0, by_distance: 0}, generated_on: "2026-12-21", attribution: © colaboradores do OpenStreetMap (ODbL)}
+          oneOf:
+          - $ref: '#/components/schemas/Trip'
+          - type: 'null'
+        generated_on: {type: string, format: date, example: "2026-12-21"}
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+    FreightFloorResponse:
+      type: object
+      description: The ANTT act in force as data.
+      required: [format, act, act_date, effective_from, diesel_reference_milli, source_url, tables]
+      properties:
+        format: {type: string, example: "abastevo.freight-floor-v1"}
+        act: {type: string, example: "Portaria SUROC 22/2026"}
+        act_date: {type: string, format: date, example: "2026-09-28"}
+        effective_from: {type: string, format: date, example: "2026-09-30"}
+        diesel_reference_milli: {type: integer, example: 7330}
+        source_url: {type: string, example: "https://anttlegis.antt.gov.br/"}
+        tables:
+          type: array
+          example: [{code: A, combination: true, high_performance: false, rows: [{cargo: GENERAL, axles: {"5": {ccd_e4: 68284, cc: 65756}}}]}]
+          items:
+            type: object
+            required: [code, combination, high_performance, rows]
+            properties:
+              code: {type: string, example: "A"}
+              combination: {type: boolean, example: true}
+              high_performance: {type: boolean, example: false}
+              rows:
+                type: array
+                items:
+                  type: object
+                  required: [cargo, axles]
+                  properties:
+                    cargo: {$ref: '#/components/schemas/CargoKind'}
+                    axles:
+                      type: object
+                      description: Coefficients by axle count.
+                      additionalProperties:
+                        type: object
+                        required: [ccd_e4, cc]
+                        properties:
+                          ccd_e4: {type: integer, description: Displacement in ten-thousandths of a real per km., example: 68284}
+                          cc: {type: integer, description: Loading and unloading in centavos., example: 65756}
+    VehicleConsumption:
+      type: object
+      description: Fuel economy of one version, as published by Inmetro.
+      required: [id, brand, model, version, propulsion, fuel]
+      properties:
+        id: {type: string, example: "osm-1797706004"}
+        category: {type: string, example: "Compacto"}
+        brand: {type: string, example: "Exemplo"}
+        model: {type: string, example: "Hatch"}
+        version: {type: string, example: "1.0 Flex"}
+        engine: {type: string, example: "1.0-12V"}
+        transmission: {type: string, example: "M-5"}
+        propulsion: {type: string, enum: [COMBUSTION, HYBRID, PLUGIN_HYBRID, ELECTRIC], example: "COMBUSTION"}
+        fuel: {type: string, enum: [FLEX, GASOLINE, ETHANOL, DIESEL, ELECTRIC], example: "FLEX"}
+        ethanol_city: {type: [integer, 'null'], minimum: 0, example: 95}
+        ethanol_highway: {type: [integer, 'null'], minimum: 0, example: 104}
+        gasoline_city: {type: [integer, 'null'], minimum: 0, example: 134}
+        gasoline_highway: {type: [integer, 'null'], minimum: 0, example: 146}
+        mj_km: {type: [integer, 'null'], minimum: 0, example: 160}
+        range_km: {type: [integer, 'null'], minimum: 0, example: null}
+    VehicleConsumptionResponse:
+      type: object
+      description: One page of vehicle versions.
+      required: [items, next_cursor, attribution, dataset_date, generated_at]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/VehicleConsumption'}, example: [{id: example-hatch-1-0, brand: Exemplo, model: Hatch, version: 1.0 Flex, propulsion: COMBUSTION, fuel: FLEX}]}
+        next_cursor: {type: string, example: ""}
+        attribution: {type: string, example: "© colaboradores do OpenStreetMap (ODbL)"}
+        dataset_date: {type: string, format: date, example: "2026-12-21"}
+        generated_at: {type: string, format: date-time, example: "2026-12-21T12:00:00Z"}
+    EnergyTariffsResponse:
+      type: object
+      description: Residential tariffs before taxes.
+      required: [format, flag, distributors]
+      properties:
+        format: {type: string, example: "abastevo.freight-floor-v1"}
+        generated_on: {type: string, format: date, example: "2026-12-21"}
+        source_url: {type: string, example: "https://anttlegis.antt.gov.br/"}
+        flag:
+          type: object
+          properties:
+            name: {type: string, example: "São Miguel do Iguaçu"}
+            month: {type: string, example: "2026-12"}
+            surcharge_e4: {type: integer, description: Ten-thousandths of a real per kWh., example: 0}
+        distributors:
+          type: array
+          example: [{id: example, name: Exemplo Energia, kwh_e4: 7500}]
+          items:
+            type: object
+            required: [id, name, kwh_e4]
+            properties:
+              id: {type: string, example: "osm-1797706004"}
+              name: {type: string, example: "São Miguel do Iguaçu"}
+              cnpj: {type: string, example: "00000000000000"}
+              kwh_e4: {type: integer, description: Ten-thousandths of a real per kWh before taxes., example: 7500}
+              valid_from: {type: string, format: date, example: "2026-06-24"}
+              valid_to: {type: [string, 'null'], format: date, example: "2027-06-23"}
+              act: {type: [string, 'null'], example: "Portaria SUROC 22/2026"}
     FuelProduct:
       type: string
       enum:
-        - ETHANOL
-        - GASOLINE_REGULAR
-        - GASOLINE_ADDITIVED
-        - DIESEL_S500
-        - DIESEL_S10
-        - CNG
-        - LPG_P13
+      - ETHANOL
+      - GASOLINE_REGULAR
+      - GASOLINE_ADDITIVED
+      - DIESEL_S500
+      - DIESEL_S10
+      - CNG
+      - LPG_P13
+      description: Canonical fuel product identifier reported in official ANP surveys.
     Unit:
       type: string
       enum:
-        - L
-        - M3
-        - KG_13
+      - L
+      - M3
+      - KG_13
+      description: Measurement unit corresponding to the fuel product.
     Coordinates:
       type: object
-      required: [lat, lon]
+      required:
+      - lat
+      - lon
       properties:
         lat:
           type: number
+          example: -23.5614
         lon:
           type: number
+          example: -46.6559
+      description: WGS 84 geographic coordinates for a station location.
+      example:
+        lat: -23.5614
+        lon: -46.6559
     Station:
       type: object
-      required: [station_id, display_name, address, location_quality, attribution]
+      required:
+      - station_id
+      - display_name
+      - address
+      - location_quality
+      - attribution
       properties:
         station_id:
           type: string
           format: uuid
         cnpj_normalized:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         display_name:
           type: string
         legal_name:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         address_source:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         address:
           type: object
           additionalProperties: true
+          example:
+            city: São Paulo
+            state: SP
         municipality_code:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         state:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         status:
           type: string
         location_quality:
           type: string
-          enum: [unknown, city-centroid, reviewed]
+          enum:
+          - unknown
+          - city-centroid
+          - reviewed
         coordinates:
           oneOf:
-            - $ref: '#/components/schemas/Coordinates'
-            - type: 'null'
+          - $ref: '#/components/schemas/Coordinates'
+          - type: 'null'
         current_revision_id:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         created_at:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date-time
         attribution:
           type: string
+      description: Normalized fuel station record with CNPJ, address provenance and location quality.
+      example:
+        station_id: "00000000-0000-4000-8000-000000000101"
+        cnpj_normalized: "00000000000191"
+        display_name: Posto Exemplo
+        legal_name: POSTO EXEMPLO LTDA
+        address_source: ANP
+        address:
+          city: São Paulo
+          state: SP
+        municipality_code: "3550308"
+        state: SP
+        status: active
+        location_quality: reviewed
+        coordinates:
+          lat: -23.5614
+          lon: -46.6559
+        current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+        attribution: 'Fonte: ANP'
     NearbyStation:
       allOf:
-        - $ref: '#/components/schemas/Station'
-        - type: object
-          required: [distance_m]
-          properties:
-            distance_m:
-              type: number
+      - $ref: '#/components/schemas/Station'
+      - type: object
+        required:
+        - distance_m
+        properties:
+          distance_m:
+            type: number
+      description: Station record enriched with great-circle distance in meters from the search origin.
     StationResponse:
       type: object
-      required: [station, attribution, generated_at]
+      required:
+      - station
+      - attribution
+      - generated_at
       properties:
         sandbox:
           type: boolean
@@ -1006,9 +2304,35 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Single station lookup response envelope.
+      example:
+        station:
+          station_id: "00000000-0000-4000-8000-000000000101"
+          cnpj_normalized: "00000000000191"
+          display_name: Posto Exemplo
+          legal_name: POSTO EXEMPLO LTDA
+          address_source: ANP
+          address:
+            city: São Paulo
+            state: SP
+          municipality_code: "3550308"
+          state: SP
+          status: active
+          location_quality: reviewed
+          coordinates:
+            lat: -23.5614
+            lon: -46.6559
+          current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          attribution: 'Fonte: ANP'
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     StationListResponse:
       type: object
-      required: [items, next_cursor, attribution, generated_at]
+      required:
+      - items
+      - next_cursor
+      - attribution
+      - generated_at
       properties:
         sandbox:
           type: boolean
@@ -1023,9 +2347,36 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Paginated station listing response envelope.
+      example:
+        items:
+        - station_id: "00000000-0000-4000-8000-000000000101"
+          cnpj_normalized: "00000000000191"
+          display_name: Posto Exemplo
+          legal_name: POSTO EXEMPLO LTDA
+          address_source: ANP
+          address:
+            city: São Paulo
+            state: SP
+          municipality_code: "3550308"
+          state: SP
+          status: active
+          location_quality: reviewed
+          coordinates:
+            lat: -23.5614
+            lon: -46.6559
+          current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          attribution: 'Fonte: ANP'
+        next_cursor: ''
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     NearbyStationListResponse:
       type: object
-      required: [items, next_cursor, attribution, generated_at]
+      required:
+      - items
+      - next_cursor
+      - attribution
+      - generated_at
       properties:
         items:
           type: array
@@ -1038,9 +2389,38 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Paginated radius search response ordered by ascending distance.
+      example:
+        items:
+        - station_id: "00000000-0000-4000-8000-000000000101"
+          cnpj_normalized: "00000000000191"
+          display_name: Posto Exemplo
+          legal_name: POSTO EXEMPLO LTDA
+          address_source: ANP
+          address:
+            city: São Paulo
+            state: SP
+          municipality_code: "3550308"
+          state: SP
+          status: active
+          location_quality: reviewed
+          coordinates:
+            lat: -23.5614
+            lon: -46.6559
+          current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          attribution: 'Fonte: ANP'
+          distance_m: 412.5
+        next_cursor: ''
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     StationChangesResponse:
       type: object
-      required: [items, next_cursor, since, attribution, generated_at]
+      required:
+      - items
+      - next_cursor
+      - since
+      - attribution
+      - generated_at
       properties:
         items:
           type: array
@@ -1056,19 +2436,44 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Incremental station catalog delta feed response envelope.
+      example:
+        items:
+        - station_id: "00000000-0000-4000-8000-000000000101"
+          cnpj_normalized: "00000000000191"
+          display_name: Posto Exemplo
+          legal_name: POSTO EXEMPLO LTDA
+          address_source: ANP
+          address:
+            city: São Paulo
+            state: SP
+          municipality_code: "3550308"
+          state: SP
+          status: active
+          location_quality: reviewed
+          coordinates:
+            lat: -23.5614
+            lon: -46.6559
+          current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          attribution: 'Fonte: ANP'
+          created_at: "2026-12-20T00:00:00Z"
+        next_cursor: ''
+        since: "2026-11-21T12:00:00Z"
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     OfficialPrice:
       type: object
       required:
-        - source
-        - amount_milli_brl
-        - currency
-        - collected_on
-        - survey_week_start
-        - survey_week_end
-        - revision_id
-        - source_url
-        - source_checksum
-        - raw_price_text
+      - source
+      - amount_milli_brl
+      - currency
+      - collected_on
+      - survey_week_start
+      - survey_week_end
+      - revision_id
+      - source_url
+      - source_checksum
+      - raw_price_text
       properties:
         source:
           type: string
@@ -1098,9 +2503,14 @@ components:
           type: string
         raw_price_text:
           type: string
+      description: Exact integer milli-BRL price observation from a published ANP survey revision.
     PriceGroup:
       type: object
-      required: [fuel_product, unit, condition, official]
+      required:
+      - fuel_product
+      - unit
+      - condition
+      - official
       properties:
         fuel_product:
           $ref: '#/components/schemas/FuelProduct'
@@ -1108,18 +2518,27 @@ components:
           $ref: '#/components/schemas/Unit'
         condition:
           type: object
-          required: [kind, qualifier_id]
+          required:
+          - kind
+          - qualifier_id
           properties:
             kind:
               type: string
               const: STANDARD
             qualifier_id:
-              type: [string, 'null']
+              type:
+              - string
+              - 'null'
         official:
           $ref: '#/components/schemas/OfficialPrice'
+      description: Fuel product price group holding condition metadata and official ANP observation.
     StationPricesResponse:
       type: object
-      required: [station_id, items, attribution, generated_at]
+      required:
+      - station_id
+      - items
+      - attribution
+      - generated_at
       properties:
         sandbox:
           type: boolean
@@ -1135,20 +2554,42 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Latest official ANP prices response for one station.
+      example:
+        station_id: "00000000-0000-4000-8000-000000000101"
+        items:
+        - fuel_product: GASOLINE_REGULAR
+          unit: L
+          condition:
+            kind: STANDARD
+            qualifier_id: null
+          official:
+            source: ANP
+            amount_milli_brl: 5990
+            currency: BRL
+            collected_on: "2026-12-17"
+            survey_week_start: "2026-12-13"
+            survey_week_end: "2026-12-19"
+            revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+            source_url: https://www.gov.br/anp/example.xlsx
+            source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+            raw_price_text: 5,99
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     PriceHistoryItem:
       type: object
       required:
-        - revision_id
-        - survey_week_start
-        - survey_week_end
-        - collected_on
-        - fuel_product
-        - unit
-        - amount_milli_brl
-        - currency
-        - source_url
-        - source_checksum
-        - raw_price_text
+      - revision_id
+      - survey_week_start
+      - survey_week_end
+      - collected_on
+      - fuel_product
+      - unit
+      - amount_milli_brl
+      - currency
+      - source_url
+      - source_checksum
+      - raw_price_text
       properties:
         revision_id:
           type: string
@@ -1179,15 +2620,24 @@ components:
           type: string
         raw_price_text:
           type: string
+      description: Single historical official ANP price observation.
     PriceHistoryResponse:
       type: object
-      required: [station_id, history_floor_date, items, next_cursor, attribution, generated_at]
+      required:
+      - station_id
+      - history_floor_date
+      - items
+      - next_cursor
+      - attribution
+      - generated_at
       properties:
         station_id:
           type: string
           format: uuid
         history_floor_date:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date
         items:
           type: array
@@ -1200,9 +2650,33 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Paginated plan-bounded official price history response.
+      example:
+        station_id: "00000000-0000-4000-8000-000000000101"
+        history_floor_date: "2026-06-21"
+        items:
+        - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          survey_week_start: "2026-12-13"
+          survey_week_end: "2026-12-19"
+          collected_on: "2026-12-17"
+          fuel_product: GASOLINE_REGULAR
+          unit: L
+          amount_milli_brl: 5990
+          currency: BRL
+          source_url: https://www.gov.br/anp/example.xlsx
+          source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+          raw_price_text: 5,99
+        next_cursor: ''
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     DatasetSummary:
       type: object
-      required: [key, display_name, rights_status, attribution, source_codes]
+      required:
+      - key
+      - display_name
+      - rights_status
+      - attribution
+      - source_codes
       properties:
         key:
           type: string
@@ -1210,7 +2684,10 @@ components:
           type: string
         rights_status:
           type: string
-          enum: [APPROVED, RIGHTS_PENDING, WITHDRAWN]
+          enum:
+          - APPROVED
+          - RIGHTS_PENDING
+          - WITHDRAWN
         attribution:
           type: string
         source_codes:
@@ -1219,9 +2696,13 @@ components:
             type: string
         description:
           type: string
+      description: Metadata and rights review status for an admitted commercial dataset.
     DatasetListResponse:
       type: object
-      required: [items, attribution, generated_at]
+      required:
+      - items
+      - attribution
+      - generated_at
       properties:
         items:
           type: array
@@ -1232,15 +2713,26 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: List of datasets admitted under the commercial API contract.
+      example:
+        items:
+        - key: anp-official-prices
+          display_name: Preços Oficiais Semanais ANP
+          rights_status: RIGHTS_PENDING
+          attribution: 'Fonte: ANP'
+          source_codes:
+          - S-ESP-02
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     RevisionSummary:
       type: object
       required:
-        - revision_id
-        - survey_week_start
-        - survey_week_end
-        - source_url
-        - source_checksum
-        - parser_version
+      - revision_id
+      - survey_week_start
+      - survey_week_end
+      - source_url
+      - source_checksum
+      - parser_version
       properties:
         revision_id:
           type: string
@@ -1252,7 +2744,9 @@ components:
           type: string
           format: date
         published_at:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date-time
         source_url:
           type: string
@@ -1263,9 +2757,14 @@ components:
           type: string
         station_count:
           type: integer
+      description: Published official ANP weekly survey revision metadata and checksum.
     RevisionListResponse:
       type: object
-      required: [items, next_cursor, attribution, generated_at]
+      required:
+      - items
+      - next_cursor
+      - attribution
+      - generated_at
       properties:
         items:
           type: array
@@ -1278,9 +2777,29 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Paginated list of published official ANP survey revisions.
+      example:
+        items:
+        - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          survey_week_start: "2026-12-13"
+          survey_week_end: "2026-12-19"
+          published_at: "2026-12-20T00:05:00Z"
+          source_url: https://www.gov.br/anp/example.xlsx
+          source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+          parser_version: anp-lpc-v1
+          station_count: 19390
+        next_cursor: ''
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     BenchmarkFuelSummary:
       type: object
-      required: [fuel_product, unit, readiness, station_count, observation_count, minimum_stations]
+      required:
+      - fuel_product
+      - unit
+      - readiness
+      - station_count
+      - observation_count
+      - minimum_stations
       properties:
         fuel_product:
           $ref: '#/components/schemas/FuelProduct'
@@ -1288,7 +2807,9 @@ components:
           $ref: '#/components/schemas/Unit'
         readiness:
           type: string
-          enum: [AVAILABLE, INSUFFICIENT_SAMPLE]
+          enum:
+          - AVAILABLE
+          - INSUFFICIENT_SAMPLE
         station_count:
           type: integer
         observation_count:
@@ -1296,46 +2817,69 @@ components:
         minimum_stations:
           type: integer
         mean_milli_brl:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
         min_milli_brl:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
         max_milli_brl:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
         spread_milli_brl:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
         sum_milli_brl:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
+      description: Aggregated integer milli-BRL statistics for one fuel product meeting cohort rules.
     BenchmarkResponse:
       type: object
       required:
-        - level
-        - code
-        - minimum_stations
-        - method_version
-        - attribution
-        - items
-        - generated_at
+      - level
+      - code
+      - minimum_stations
+      - method_version
+      - attribution
+      - items
+      - generated_at
       properties:
         sandbox:
           type: boolean
         level:
           type: string
-          enum: [state, municipality]
+          enum:
+          - state
+          - municipality
         code:
           type: string
         revision_id:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: uuid
         survey_week_start:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date
         survey_week_end:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date
         source_url:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         source_checksum:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         minimum_stations:
           type: integer
         method_version:
@@ -1349,9 +2893,38 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Regional benchmark response envelope for a Brazilian state or municipality.
+      example:
+        level: state
+        code: SP
+        revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+        survey_week_start: "2026-12-13"
+        survey_week_end: "2026-12-19"
+        minimum_stations: 5
+        method_version: abastevo-metrics-v1
+        attribution: 'Fonte: ANP'
+        items:
+        - fuel_product: GASOLINE_REGULAR
+          unit: L
+          readiness: AVAILABLE
+          station_count: 1186
+          observation_count: 1186
+          minimum_stations: 5
+          mean_milli_brl: 6380
+          min_milli_brl: 5290
+          max_milli_brl: 8970
+          spread_milli_brl: 3680
+          sum_milli_brl: 7567150
+        generated_at: "2026-12-21T12:00:00Z"
     RankingItem:
       type: object
-      required: [station_id, display_name, amount_milli_brl, currency, unit, collected_on]
+      required:
+      - station_id
+      - display_name
+      - amount_milli_brl
+      - currency
+      - unit
+      - collected_on
       properties:
         station_id:
           type: string
@@ -1359,9 +2932,13 @@ components:
         display_name:
           type: string
         municipality_code:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         state:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         amount_milli_brl:
           type: integer
           minimum: 1
@@ -1373,25 +2950,40 @@ components:
         collected_on:
           type: string
           format: date
+      description: Station entry ordered by lowest official price in the latest published revision.
     RankingResponse:
       type: object
-      required: [fuel_product, items, attribution, generated_at]
+      required:
+      - fuel_product
+      - items
+      - attribution
+      - generated_at
       properties:
         fuel_product:
           $ref: '#/components/schemas/FuelProduct'
         revision_id:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: uuid
         survey_week_start:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date
         survey_week_end:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date
         source_url:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         source_checksum:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         items:
           type: array
           items:
@@ -1401,9 +2993,30 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Ranked lowest-price station list for a fuel product and geography.
+      example:
+        fuel_product: GASOLINE_REGULAR
+        revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+        survey_week_start: "2026-12-13"
+        survey_week_end: "2026-12-19"
+        items:
+        - station_id: "00000000-0000-4000-8000-000000000101"
+          display_name: Posto Exemplo
+          municipality_code: "3550308"
+          state: SP
+          amount_milli_brl: 5290
+          currency: BRL
+          unit: L
+          collected_on: "2026-12-17"
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     DailyUsagePoint:
       type: object
-      required: [day, endpoint_group, status_class, calls]
+      required:
+      - day
+      - endpoint_group
+      - status_class
+      - calls
       properties:
         day:
           type: string
@@ -1414,16 +3027,32 @@ components:
           type: string
         calls:
           type: integer
+      description: Daily call count bucket grouped by endpoint category and HTTP status class.
     UsageResponse:
       type: object
-      required: [workspace_id, plan, term_start, term_end, calls_used, calls_limit, rate_limit_per_min, burst, history_months, max_active_keys, daily]
+      required:
+      - workspace_id
+      - plan
+      - term_start
+      - term_end
+      - calls_used
+      - calls_limit
+      - rate_limit_per_min
+      - burst
+      - history_months
+      - max_active_keys
+      - daily
       properties:
         workspace_id:
           type: string
           format: uuid
         plan:
           type: string
-          enum: [developer, starter, business, scale]
+          enum:
+          - developer
+          - starter
+          - business
+          - scale
         term_start:
           type: string
           format: date-time
@@ -1439,20 +3068,44 @@ components:
         burst:
           type: integer
         history_months:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
         max_active_keys:
           type: integer
         daily:
           type: array
           items:
             $ref: '#/components/schemas/DailyUsagePoint'
+      description: Workspace quota, rate limits and recent daily usage breakdown.
+      example:
+        workspace_id: "00000000-0000-4000-8000-000000000001"
+        plan: starter
+        term_start: "2026-12-01T00:00:00Z"
+        term_end: "2027-01-01T00:00:00Z"
+        calls_used: 412
+        calls_limit: 25000
+        rate_limit_per_min: 60
+        burst: 15
+        history_months: 6
+        max_active_keys: 5
+        daily:
+        - day: "2026-12-21"
+          endpoint_group: stations
+          status_class: 2xx
+          calls: 42
     ErrorEnvelope:
       type: object
-      required: [error]
+      required:
+      - error
       properties:
         error:
           type: object
-          required: [code, message, trace_id, details]
+          required:
+          - code
+          - message
+          - trace_id
+          - details
           properties:
             code:
               type: string
@@ -1464,9 +3117,18 @@ components:
               type: array
               items:
                 type: object
-                required: [field, code]
+                required:
+                - field
+                - code
                 properties:
                   field:
                     type: string
                   code:
                     type: string
+      description: Standardized error envelope with machine-readable code and request trace ID.
+      example:
+        error:
+          code: api.unauthorized
+          message: missing bearer API key
+          trace_id: "00000000000000000000000000000001"
+          details: []

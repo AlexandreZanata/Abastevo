@@ -15,6 +15,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	d "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -97,7 +98,7 @@ func TestOperatingUnitPopulatedOrdinaryUpgradeRecoversSchemaAndHistory(t *testin
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("did not reach injected unit failure", err)
 	}
 	var clean bool
@@ -114,7 +115,7 @@ func TestOperatingUnitPopulatedOrdinaryUpgradeRecoversSchemaAndHistory(t *testin
 		current[path] = data
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000174" {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000174" {
 		t.Fatal("unit upgrade recovery", applied, err)
 	}
 	if before != snapshot() || oldGuard == guardDefinition() {
@@ -123,7 +124,7 @@ func TestOperatingUnitPopulatedOrdinaryUpgradeRecoversSchemaAndHistory(t *testin
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
 		t.Fatal("previous schema compatibility failed", err)
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("unit upgrade replay", applied, err)
 	}
 	if err := f.Admin.QueryRow(t.Context(), `SELECT NOT rolsuper AND NOT rolbypassrls AND NOT rolcanlogin

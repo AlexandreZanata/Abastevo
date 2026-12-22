@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {compile, uuid, deferred} from './support.mjs';
 const {load, cleanup} = compile();
 process.on('exit', cleanup);
-const {FleetApi, FleetCommands, thousandths, nextStep} = await load('fleet');
+const {FleetApi, FleetCommands, thousandths, nextStep, meterOf} = await load('fleet');
 const {ApiError} = await load('api');
 const org = uuid(1), id = uuid(2), driver = uuid(3), op = uuid(4);
 const asset = {id, kind:'VEHICLE', state:'DRAFT', revision:1, name:'Synthetic 1', fleet_number:'V1', plate:'', serial_number:'',
@@ -20,6 +20,9 @@ test('SCR-FLEET-01 list uses scoped cursors, refuses malformed results and misma
  assert.equal((await source.assets(org,'DRAFT','next')).items[0].id,id);
  assert.equal(args[0],'/v1/orgs/'+org+'/fleet/assets/list');
  assert.deepEqual(args[1],{limit:20,state:'DRAFT',cursor:'next'});
+ // B-BR-EMP-702: the server searches the whole fleet, not the loaded page.
+ await source.assets(org,'','',undefined,undefined,'abc-1d');
+ assert.deepEqual(args[1],{limit:20,search:'abc-1d'});
  await assert.rejects(api(()=>asset).detail(org,uuid(99)));
  for (const bad of [{id:org,state:'unknown'},{revision:0},{kind:'unknown'},{tanks:[{capacity_milli:12}]},{unit_id:'bad'}])
   await assert.rejects(api(()=>page({...asset,...bad})).assets(org,'',''));
@@ -47,7 +50,7 @@ test('unknown meter outcome reuses exact intent and opening evidence, conflict c
   return wait.promise;
  }));
  commands.select(org);
- const request={type:'meter',asset:id,revision:7,value:'50550',reading:uuid(10),instant:'2026-11-10T12:00:00.000Z',zone:'America/Cuiaba',offset:-14400};
+ const request={type:'meter',asset:id,revision:7,kind:'HOUR_METER',value:'50550',reading:uuid(10),instant:'2026-11-10T12:00:00.000Z',zone:'America/Cuiaba',offset:-14400};
  await assert.rejects(commands.submit(request));
  request.value='99';
  assert.equal(commands.pending,true);
@@ -57,6 +60,7 @@ test('unknown meter outcome reuses exact intent and opening evidence, conflict c
  assert.equal(calls.length,2);
  assert.deepEqual(calls[0],calls[1]);
  assert.equal(calls[0].opening_value,'50550');
+ assert.deepEqual([calls[0].kind,calls[0].label],['HOUR_METER','Horímetro']);
  assert.equal(calls[0].revision,7);
  const old=commands.submit(request);
  commands.select(uuid(7));
@@ -70,4 +74,14 @@ test('first mission guidance follows confirmed data only and never claims approv
  assert.equal(nextStep({...asset,state:'ACTIVE'},[],[{state:'ENDED'}]),'assign');
  assert.equal(nextStep({...asset,state:'ACTIVE'},[],[{state:'ACTIVE'}]),'mission');
  assert.equal(nextStep({...asset,state:'ARCHIVED'},[],[]),null);
+ const machine={...asset,kind:'MACHINE',usage_basis:'HOURS'};
+ assert.equal(meterOf(machine),'HOUR_METER');
+ assert.equal(nextStep(machine,[{kind:'ODOMETER'}],[]),'meter');
+ assert.equal(nextStep(machine,[{kind:'HOUR_METER',removed_at:'2026-12-01T00:00:00Z'}],[]),'meter');
+ assert.equal(nextStep(machine,[{kind:'HOUR_METER'}],[]),'activate');
+ assert.equal(nextStep({...machine,tanks:[]},[{kind:'HOUR_METER'}],[]),'edit');
+ const implement={...asset,kind:'IMPLEMENT',tanks:[]};
+ assert.equal(nextStep(implement,[],[]),'activate');
+ assert.equal(nextStep({...implement,unit_id:''},[],[]),'edit');
+ assert.equal(nextStep({...implement,state:'ACTIVE'},[],[]),null);
 });

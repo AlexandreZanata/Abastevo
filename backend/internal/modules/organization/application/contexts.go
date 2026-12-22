@@ -27,8 +27,11 @@ type AccountContextView struct {
 	Organization AccountContext
 	// EmployeeID is the requesting membership's own employee record, immutable
 	// for that membership (EDR-054); only the read names it (EDR-244).
-	EmployeeID             string
-	Permissions            []permissions.Permission
+	EmployeeID  string
+	Permissions []permissions.Permission
+	// ScopedPermissions are held only over a unit, cost centre, team or asset
+	// (B-BR-EMP-701); Permissions are held organization-wide.
+	ScopedPermissions      []permissions.Permission
 	InvitationGrants       []permissions.ContextGrant
 	InvitationValidityDays int
 }

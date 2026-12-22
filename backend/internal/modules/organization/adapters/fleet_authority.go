@@ -8,6 +8,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	capability "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
 	"github.com/jackc/pgx/v5"
@@ -57,7 +58,23 @@ func (g *FleetAuthority) CheckFleetTx(ctx context.Context, tx pgx.Tx, scope kern
 	if policy.Validate() != nil {
 		return fleet.ErrUnavailable
 	}
-	err := guard.check(ctx, tx, scope, org.CompanyActor{AccountID: actor.AccountID, SessionID: actor.SessionID}, member, target, policy)
+	return fleetDenial(guard.check(ctx, tx, scope, org.CompanyActor{AccountID: actor.AccountID, SessionID: actor.SessionID}, member, target, policy))
+}
+
+// FleetReachTx proves fleet.asset.read over the asset list and returns which
+// assets the member may see (B-BR-EMP-700).
+func (g *FleetAuthority) FleetReachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor fleet.FleetActor, member string) (permissions.Reach, error) {
+	if g == nil || tx == nil || g.Memberships == nil || g.Roles == nil || g.Capabilities == nil || actor.Validate() != nil || legalIdentity(scope, member) != nil {
+		return permissions.Reach{}, fleet.ErrUnavailable
+	}
+	var reach permissions.Reach
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Structure: g.Structure, Reach: &reach}
+	err := guard.check(ctx, tx, scope, org.CompanyActor{AccountID: actor.AccountID, SessionID: actor.SessionID}, member, scope.OrgID().String(), fleet.Policy(false))
+	return reach, fleetDenial(err)
+}
+
+// fleetDenial answers in the fleet module's own terms.
+func fleetDenial(err error) error {
 	switch {
 	case errors.Is(err, capability.ErrEntitlementRequired):
 		return access.ErrEntitlementRequired

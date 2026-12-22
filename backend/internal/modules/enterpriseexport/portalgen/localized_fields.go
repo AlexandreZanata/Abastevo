@@ -314,23 +314,6 @@ func (p localizedPortal) addFuelReading(data *localizedPage, row summaryRow, are
 	}
 }
 
-func (p localizedPortal) addMethodology(data *localizedPage) {
-	data.Lead = p.text("methodology.lead")
-	for _, section := range []struct{ key, id string }{
-		{"source", ""}, {"dates", ""}, {"sample", ""}, {"mean", "media-da-amostra"},
-		{"calculations", ""}, {"revisions", ""}, {"privacy", ""}, {"limits", ""},
-	} {
-		data.Notes = append(data.Notes, localizedNote{
-			ID: section.id, Title: p.text("methodology." + section.key + ".title"),
-			Body: p.text("methodology." + section.key + ".body"),
-		})
-	}
-	data.Notes = append(data.Notes, localizedNote{
-		Title: p.text("section.publication"), Body: p.text("publication.snapshot", "hash", data.InputHash,
-			"version", analytics.MetricsVersion, "publication", data.PublishedAt),
-	})
-}
-
 func (p localizedPortal) addOfficialInsights(data *localizedPage) {
 	if p.official == nil {
 		return

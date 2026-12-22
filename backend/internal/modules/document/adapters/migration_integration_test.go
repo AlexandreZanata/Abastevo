@@ -16,6 +16,7 @@ import (
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -76,7 +77,7 @@ func TestDocumentMigrationPopulatedUpgradeFailureRecoveryAndPreviousCompatibilit
 	}
 	current[documentMigration] = &fstest.MapFile{Data: raw}
 	broken := fstest.MapFS{documentMigration: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); err == nil {
 		t.Fatal("broken document migration succeeded")
 	}
 	var clean bool
@@ -86,7 +87,7 @@ func TestDocumentMigrationPopulatedUpgradeFailureRecoveryAndPreviousCompatibilit
 		AND NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version=$1)`, version).Scan(&clean); err != nil || !clean {
 		t.Fatal("failed document migration left schema or ledger state", err)
 	}
-	applied, err := migrate.Apply(ctx, f.AdminDSN, current)
+	applied, err := migratetest.Apply(ctx, f.AdminDSN, current)
 	if err != nil || len(applied) != 1 || applied[0] != version {
 		t.Fatalf("document migration retry failed: %v, %v", applied, err)
 	}
@@ -96,7 +97,7 @@ func TestDocumentMigrationPopulatedUpgradeFailureRecoveryAndPreviousCompatibilit
 	if err := migrate.Check(ctx, f.Admin, current); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
 		t.Fatalf("document migration repeated work: %v, %v", applied, err)
 	}
 	var kept int

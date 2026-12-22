@@ -5,9 +5,13 @@
 
 import { escapeHtml as esc } from './markdown.mjs';
 import { htmlTitle, relatedGuides } from './site.mjs';
-import { STATES, GITHUB_URL, TOOL_FORMS, TOOL_NAV_LABELS } from './data.mjs';
+import { STATES, STATE_REGIONS, GITHUB_URL, TOOL_FORMS, TOOL_NAV_LABELS } from './data.mjs';
 import { localeRoute } from './i18n.mjs';
+import {
+  TOOL_ICONS, bottomSheet, browseHead, collapsible, collapsibleSections, guideGroup, sheetButton, sideList,
+} from './browse.mjs';
 import { renderTutorialContent } from './tutorials.mjs';
+import { carPicker, freightForm, FREIGHT_TOOL, toolStrings, tripSearch } from './road-tools.mjs';
 
 const NATIVE_NAMES = { 'pt-BR': 'Português', en: 'English', es: 'Español' };
 
@@ -23,26 +27,30 @@ export function formatDateLong(iso, locale) {
   return t(locale, 'dateFormat', { day: d, month: locale.messages.months[m - 1], year: y });
 }
 
-export function jsonLdScript(data) {
-  const json = JSON.stringify(data, null, 2)
+/** JSON for a data `<script>`: authored text can never close the element. */
+export function jsonLdText(data, indent) {
+  return JSON.stringify(data, null, indent)
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e')
     .replace(/&/g, '\\u0026');
-  return `<script type="application/ld+json">\n${json}\n  </script>`;
+}
+
+export function jsonLdScript(data) {
+  return `<script type="application/ld+json">\n${jsonLdText(data, 2)}\n  </script>`;
 }
 
 function teamNode(origin, locale) {
   return { '@type': 'Organization', name: t(locale, 'chrome.team'), url: `${origin}/sobre/` };
 }
 
-function publisherNode(origin, locale) {
+export function publisherNode(origin, locale) {
   return {
     ...teamNode(origin, locale),
     logo: { '@type': 'ImageObject', url: `${origin}/assets/brand/icon-512.png` },
   };
 }
 
-function breadcrumbNode(items, origin, pageUrl) {
+export function breadcrumbNode(items, origin, pageUrl) {
   return {
     '@type': 'BreadcrumbList',
     '@id': `${pageUrl}#breadcrumbs`,
@@ -55,14 +63,14 @@ function breadcrumbNode(items, origin, pageUrl) {
   };
 }
 
-function breadcrumbNav(items, locale) {
+export function breadcrumbNav(items, locale) {
   const parts = items.map((item, index) => (index === items.length - 1
     ? `<li><span aria-current="page">${esc(item.name)}</span></li>`
     : `<li><a href="${esc(item.route)}"${item.hreflang ? ` hreflang="${esc(item.hreflang)}"` : ''}>${esc(item.name)}</a></li>`));
   return `<nav class="breadcrumb-nav" aria-label="${esc(t(locale, 'chrome.breadcrumb'))}">\n        <ol class="breadcrumb-list">\n          ${parts.join('\n          ')}\n        </ol>\n      </nav>`;
 }
 
-function headHtml({ origin, route, title, description, ogType = 'website', imageAlt, extraMeta = [], jsonLd, scripts = [], feed = false, locale, robots, canonical = true, dataScript }) {
+export function headHtml({ origin, route, title, description, ogType = 'website', imageAlt, extraMeta = [], jsonLd, scripts = [], styles = [], feed = false, locale, robots, canonical = true, dataScript }) {
   const url = `${origin}${route}`;
   const pageTitle = esc(htmlTitle(title));
   const desc = esc(description);
@@ -100,11 +108,11 @@ ${extraMeta.map((line) => `  ${line}\n`).join('')}
   ${jsonLdScript(jsonLd)}
 ${dataScript ? `\n  ${dataScript}\n` : ''}
   <link rel="stylesheet" href="/assets/styles.css">
-  <script type="module" src="/assets/main.js"></script>
+${styles.map((href) => `  <link rel="stylesheet" href="${href}">\n`).join('')}  <script type="module" src="/assets/main.js"></script>
 ${scripts.map((src) => `  <script type="module" src="${src}"></script>\n`).join('')}${feed ? '  <link rel="alternate" type="application/atom+xml" title="Guias do abastevo" href="/guias/feed.xml">\n' : ''}</head>`;
 }
 
-function documentHtml({ head, bodyClass, main, locale }) {
+export function documentHtml({ head, bodyClass, main, locale }) {
   return `<!DOCTYPE html>
 <html lang="${esc(locale.htmlLang)}">
 ${head}
@@ -139,7 +147,7 @@ function cardList(entries, site, locale) {
   return `<ul class="topic-cards">\n        ${entries.map((entry) => card(entry, kickerFor(entry))).join('\n        ')}\n      </ul>`;
 }
 
-function linkList(site, routes, locale = site.defaultLocale) {
+export function linkList(site, routes, locale = site.defaultLocale) {
   const items = routes.map((route) => {
     const label = site.routeLabel(site.localizedRoute(route, locale.code));
     return `<li>${localizedNavigationLink(site, locale, route, label)}</li>`;
@@ -158,21 +166,21 @@ function localeLink(site, locale, route, label) {
   return `<a href="${esc(target)}"${portuguese ? ' hreflang="pt-BR"' : ''}>${label}</a>`;
 }
 
-function localizedNavigationLink(site, locale, route, label, { className } = {}) {
+export function localizedNavigationLink(site, locale, route, label, { className } = {}) {
   const target = site.localizedRoute(route, locale.code);
   const portuguese = Boolean(locale.prefix) && target === route;
   const text = portuguese ? t(locale, 'chrome.linkInPortuguese', { label }) : label;
   return `<a${className ? ` class="${esc(className)}"` : ''} href="${esc(target)}"${portuguese ? ' hreflang="pt-BR"' : ''}>${esc(text)}</a>`;
 }
 
-function datesLine(site, entry, locale, { published = true } = {}) {
+export function datesLine(site, entry, locale, { published = true } = {}) {
   const parts = [`${t(locale, 'chrome.by')} ${localeLink(site, locale, '/sobre/', esc(t(locale, 'chrome.team')))}`];
   if (published) parts.push(`${t(locale, 'chrome.published')} <time datetime="${entry.datePublished}">${formatDateLong(entry.datePublished, locale)}</time>`);
   parts.push(`${t(locale, 'chrome.updated')} <time datetime="${entry.dateModified}">${formatDateLong(entry.dateModified, locale)}</time>`);
   return `<p class="article-meta">${parts.join(' · ')}</p>`;
 }
 
-function staleBanner(entry, locale) {
+export function staleBanner(entry, locale) {
   return entry.stale
     ? `<p class="article-stale" role="note">${esc(t(locale, 'chrome.staleNote', { date: formatDateLong(entry.sourceDate, locale) }))}</p>`
     : '';
@@ -197,7 +205,7 @@ function localeHubRoute(locale, kind) {
   return `${locale.prefix}/${locale.segments[kind]}/`;
 }
 
-function homeCrumb(locale) {
+export function homeCrumb(locale) {
   return { name: t(locale, 'chrome.home'), route: `${locale.prefix}/` };
 }
 
@@ -298,6 +306,59 @@ ${guide.html}
 // ---------------------------------------------------------------------------
 // Hubs.
 
+/** A side-list entry that declares when the target is only in Portuguese. */
+function navItem(site, locale, source, label, extra) {
+  const href = site.localizedRoute(source, locale.code);
+  const portuguese = Boolean(locale.prefix) && href === source;
+  return {
+    href,
+    label: portuguese ? t(locale, 'chrome.linkInPortuguese', { label }) : label,
+    hreflang: portuguese ? 'pt-BR' : undefined,
+    ...extra,
+  };
+}
+
+/**
+ * The subjects beside a guide list. `current` is a category slug, or '' for
+ * the hub, which scripts filter in place.
+ */
+function guideSubjects(site, locale, pool, current) {
+  const mark = (slug) => (slug === current ? (slug === '' ? 'true' : 'page') : undefined);
+  const items = [
+    { href: localeHubRoute(locale, 'guias'), label: t(locale, 'chrome.allGuides'), key: 'category', value: '', current: mark('') },
+    ...site.categories
+      .filter((category) => pool.some((guide) => guide.category === category.slug))
+      .map((category) => navItem(site, locale, category.route, t(locale, `categories.${category.slug}.name`), { key: 'category', value: category.slug, current: mark(category.slug) })),
+  ];
+  const selected = items.find((item) => item.value === current);
+  return {
+    side: `<div class="browse-side">
+            <p class="side-title">${esc(t(locale, 'chrome.subjects'))}</p>
+            ${sheetButton('sheet-guias', selected.label)}
+            <nav class="category-nav" aria-label="${esc(t(locale, 'chrome.categoriesNav'))}">
+              ${sideList(items)}
+            </nav>
+          </div>`,
+    sheet: bottomSheet('sheet-guias', t(locale, 'chrome.chooseSubject'), t(locale, 'chrome.close'), items),
+  };
+}
+
+function guideSearch(locale) {
+  return { label: t(locale, 'chrome.guideSearch'), clear: t(locale, 'chrome.guideSearchClear') };
+}
+
+/** Empty state and the announced result count of the guide search. */
+function guideSearchStatus(locale, searchAll) {
+  const action = searchAll
+    ? `<a href="${searchAll}" data-search-all>${esc(t(locale, 'chrome.guideSearchAll'))}</a>`
+    : `<button type="button" data-search-clear>${esc(t(locale, 'chrome.guideSearchClear'))}</button>`;
+  return `<div class="guide-empty" hidden>
+              <p>${esc(t(locale, 'chrome.guideEmpty'))}</p>
+              ${action}
+            </div>
+            <p class="sr-only" role="status" data-guide-count="${esc(t(locale, 'chrome.guideCount'))}"></p>`;
+}
+
 export function renderGuidesHub(site, origin, locale) {
   const isLocale = Boolean(locale.prefix);
   const hub = site.registry.get('/guias/');
@@ -311,15 +372,7 @@ export function renderGuidesHub(site, origin, locale) {
     category,
     members: entries.filter((guide) => guide.category === category.slug),
   })).filter(({ members }) => members.length > 0);
-  const blocks = groups.map(({ category, members }) => {
-    const name = t(locale, `categories.${category.slug}.name`);
-    const intro = isLocale ? t(locale, `categories.${category.slug}.intro`) : category.intro;
-    const all = t(locale, 'chrome.allGuidesOf', { category: name.toLocaleLowerCase(locale.code) });
-    return `<h2 id="${category.slug}">${esc(name)}</h2>
-        <p>${esc(intro)}</p>
-        ${cardList(members)}
-        <p>${localizedNavigationLink(site, locale, category.route, all, { className: 'text-link' })}</p>`;
-  });
+  const subjects = guideSubjects(site, locale, entries, '');
   const toolsHub = localeHubRoute(locale, 'ferramentas');
   const tools = isLocale ? site.translations.filter((entry) => entry.locale === locale.code && entry.kind === 'tool') : site.tools;
   const jsonLd = {
@@ -343,18 +396,23 @@ export function renderGuidesHub(site, origin, locale) {
   const pricesLink = `<a href="${localeRoute(locale, 'prices')}">${esc(t(locale, 'chrome.pricesLabel'))}</a>`;
   const policyLink = localeLink(site, locale, '/politica-editorial/', esc(t(locale, 'chrome.policy')));
   const main = `${breadcrumbNav(crumbs, locale)}
-      <article class="legal-article">
-        <h1>${esc(isLocale ? title : t(locale, 'chrome.guidesTitle'))}</h1>
-        <p class="article-lead">${esc(isLocale ? description : hub.intro)}</p>
-        <nav class="category-nav" aria-label="${esc(t(locale, 'chrome.categoriesNav'))}">
-          <ul class="chip-list">${groups.map(({ category }) => `<li>${localizedNavigationLink(site, locale, category.route, t(locale, `categories.${category.slug}.name`))}</li>`).join('')}</ul>
-        </nav>
-        ${blocks.join('\n        ')}
-        ${tools.length > 0 ? `<h2 id="ferramentas">${esc(t(locale, 'chrome.calculators'))}</h2>
+      <article class="legal-article browse" data-guide-browser="hub">
+        ${browseHead({ title: t(locale, 'chrome.guidesHeading'), lead: t(locale, 'chrome.guidesLead'), search: guideSearch(locale) })}
+        <div class="browse-body">
+          ${subjects.side}
+          <div class="browse-main">
+            ${groups.map(({ category, members }) => guideGroup(category.slug, t(locale, `categories.${category.slug}.name`), members)).join('\n            ')}
+            ${guideSearchStatus(locale)}
+          </div>
+        </div>
+        ${subjects.sheet}
+        <div class="browse-more">
+        ${tools.length > 0 ? `<section><h2 id="ferramentas">${esc(t(locale, 'chrome.calculators'))}</h2>
         <p>${t(locale, 'chrome.guidesExplain', { tools: toolLink })}</p>
-        ${linkList(site, tools.map((entry) => entry.route))}` : ''}
-        <h2 id="sobre-os-guias">${esc(t(locale, 'chrome.howGuides'))}</h2>
-        <p>${t(locale, 'chrome.howGuidesBody', { team: teamLink, prices: pricesLink, policy: policyLink })}</p>
+        ${linkList(site, tools.map((entry) => entry.route))}</section>` : ''}
+        <section><h2 id="sobre-os-guias">${esc(t(locale, 'chrome.howGuides'))}</h2>
+        <p>${t(locale, 'chrome.howGuidesBody', { team: teamLink, prices: pricesLink, policy: policyLink })}</p></section>
+        </div>
       </article>`;
   return documentHtml({
     head: headHtml({ origin, route, title, description, imageAlt: title, jsonLd, feed: !isLocale, locale }),
@@ -374,7 +432,7 @@ export function renderCategory(site, entry, origin, locale) {
     { name: t(locale, 'chrome.guides'), route: guides },
     { name: entry.name, route: entry.route },
   ];
-  const others = site.categories.filter((category) => category.slug !== entry.slug);
+  const subjects = guideSubjects(site, locale, guidePool, entry.slug);
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -395,14 +453,19 @@ export function renderCategory(site, entry, origin, locale) {
   const toolsLink = localizedNavigationLink(site, locale, '/ferramentas/', t(locale, 'chrome.calculatorsShort'));
   const pricesLink = `<a href="${localeRoute(locale, 'prices')}">${esc(t(locale, 'chrome.pricesLabel'))}</a>`;
   const main = `${breadcrumbNav(crumbs, locale)}
-      <article class="legal-article">
-        <h1>${esc(entry.title)}</h1>
-        <p class="article-lead">${esc(entry.intro)}</p>
-        <h2 id="artigos">${esc(t(locale, 'chrome.articles'))}</h2>
-        ${cardList(members)}
-        <h2 id="outras-categorias">${esc(t(locale, 'chrome.otherCategories'))}</h2>
-        <ul class="chip-list">${others.map((category) => `<li>${localizedNavigationLink(site, locale, category.route, t(locale, `categories.${category.slug}.name`))}</li>`).join('')}</ul>
-        <p>${t(locale, 'chrome.categoryFooter', { guides: guidesLink, tools: toolsLink, prices: pricesLink })}</p>
+      <article class="legal-article browse" data-guide-browser="category">
+        ${browseHead({ title: entry.title, lead: entry.intro, search: guideSearch(locale) })}
+        <div class="browse-body">
+          ${subjects.side}
+          <div class="browse-main">
+            ${guideGroup(entry.slug, entry.name, members, 'artigos')}
+            ${guideSearchStatus(locale, guides)}
+          </div>
+        </div>
+        ${subjects.sheet}
+        <div class="browse-more">
+          <p>${t(locale, 'chrome.categoryFooter', { guides: guidesLink, tools: toolsLink, prices: pricesLink })}</p>
+        </div>
       </article>`;
   return documentHtml({
     head: headHtml({ origin, route: entry.route, title: entry.title, description: entry.description, imageAlt: entry.title, jsonLd, locale }),
@@ -410,6 +473,62 @@ export function renderCategory(site, entry, origin, locale) {
     main,
     locale,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Calculators: the hub and each calculator page share one layout, so
+// scripts can move between them without a new interface.
+
+const calcSlug = (entry) => entry.formSlug || entry.slug;
+const TOOL_SCRIPTS = ['/assets/tools.js', '/assets/road-tools.js'];
+const TOOL_STYLES = ['/assets/roads.css'];
+const ROAD_SEARCH = { 'custo-de-viagem': tripSearch, 'etanol-ou-gasolina': carPicker };
+// These two ask the server for a route: their note says exactly what is sent.
+const ROAD_PRIVACY = { 'custo-de-viagem': 'chrome.toolPrivacyTrip', [FREIGHT_TOOL]: 'chrome.toolPrivacyFreight' };
+
+function calculator(site, locale, tool, entries, { headingTag, heading, current, actions = '' }) {
+  const sourceSlug = calcSlug(tool);
+  const name = t(locale, `chrome.calcNames.${sourceSlug}`);
+  const items = entries.map((entry) => ({
+    href: entry.route,
+    label: t(locale, `chrome.calcNames.${calcSlug(entry)}`),
+    icon: TOOL_ICONS[calcSlug(entry)],
+    key: 'calc',
+    value: calcSlug(entry),
+    current: calcSlug(entry) === sourceSlug ? current : undefined,
+  }));
+  const sample = ['etanol-ou-gasolina', 'encher-o-tanque'].includes(sourceSlug)
+    ? `\n                <p class="tool-sample" data-tool-sample hidden>${esc(t(locale, sourceSlug === 'encher-o-tanque' ? 'chrome.sampleDetour' : 'chrome.samplePrices'))} <time></time>. ${esc(t(locale, 'chrome.sampleEdit'))}</p>`
+    : '';
+  return {
+    side: `<div class="browse-side">
+            <p class="side-title">${esc(t(locale, 'chrome.calculatorsNav'))}</p>
+            ${sheetButton('sheet-calc', name, TOOL_ICONS[sourceSlug])}
+            <nav class="calc-nav" aria-label="${esc(t(locale, 'chrome.calculatorsNav'))}">
+              ${sideList(items)}
+            </nav>
+          </div>`,
+    // Every calculator page carries the road strings, so moving between them
+    // in place needs no new script or data.
+    panel: `<div class="tool-panel" data-tool-panel>
+              <div class="calc-form">
+                <div class="calc-form-head">
+                  <${headingTag} id="calculadora">${esc(heading)}</${headingTag}>
+                  <button type="button" class="calc-clear" data-tool-clear hidden>${esc(t(locale, 'chrome.clear'))}</button>
+                </div>
+                <p class="tool-fallback" data-tool-fallback>${esc(t(locale, 'chrome.toolFallback'))}</p>${sample}
+                ${ROAD_SEARCH[sourceSlug]?.(locale) ?? ''}${sourceSlug === FREIGHT_TOOL ? freightForm(locale) : `<form class="tool-form" data-tool="${esc(sourceSlug)}" novalidate hidden inert>
+                  ${TOOL_FORMS[sourceSlug].map((field) => toolField(field, locale, sourceSlug)).join('\n                  ')}
+                </form>`}
+              </div>
+              <div class="calc-result">
+                <div class="tool-result" data-tool-result role="status" aria-live="polite"></div>
+                <p class="tool-privacy">${esc(t(locale, ROAD_PRIVACY[sourceSlug] || 'chrome.toolPrivacy'))}</p>${actions}
+              </div>
+              <script type="application/json" id="road-i18n">${jsonLdText(toolStrings(locale, site.roads))}</script>
+            </div>`,
+    sheet: bottomSheet('sheet-calc', t(locale, 'chrome.chooseOne'), t(locale, 'chrome.close'), items),
+  };
 }
 
 export function renderToolsHub(site, origin, locale) {
@@ -420,6 +539,10 @@ export function renderToolsHub(site, origin, locale) {
   const title = isLocale ? t(locale, 'chrome.toolsHubTitle') : hub.title;
   const description = isLocale ? t(locale, 'chrome.toolsHubIntro') : hub.description;
   const entries = isLocale ? site.translations.filter((entry) => entry.locale === locale.code && entry.kind === 'tool') : site.tools;
+  const first = entries.find((entry) => calcSlug(entry) === 'etanol-ou-gasolina') || entries[0];
+  const workbench = first
+    ? calculator(site, locale, first, entries, { headingTag: 'h2', heading: t(locale, `chrome.calcNames.${calcSlug(first)}`), current: 'true', actions: '\n                <!-- AFTER_CALCULATOR -->' })
+    : null;
   const crumbs = [homeCrumb(locale), { name: t(locale, 'chrome.tools'), route }];
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -441,23 +564,42 @@ export function renderToolsHub(site, origin, locale) {
     .filter((entryRoute) => site.registry.has(entryRoute));
   const pricesLink = `<a href="${localeRoute(locale, 'prices')}">${esc(t(locale, 'chrome.pricesAnpLabel'))}</a>`;
   const methodologyLink = `<a href="${localeRoute(locale, 'methodology')}">${esc(t(locale, 'chrome.methodology'))}</a>`;
+  const sections = [
+    collapsible(`<h2 id="como-funcionam">${esc(t(locale, 'chrome.howCalculators'))}</h2>`,
+      `<p>${esc(t(locale, 'chrome.howCalculatorsBody'))}</p>\n<p>${esc(t(locale, 'chrome.estimates'))}</p>`),
+    collapsible(`<h2 id="precos-de-referencia">${esc(t(locale, 'chrome.wherePrices'))}</h2>`,
+      `<p>${t(locale, 'chrome.wherePricesBody', { prices: pricesLink, methodology: methodologyLink })}</p>`),
+    site.roadPages.length > 0
+      ? collapsible(`<h2 id="dados-da-estrada">${esc(t(locale, 'roads.nav.hubTitle'))}</h2>`, linkList(site, site.roadPages.map((entry) => entry.route), locale))
+      : '',
+    guideRoutes.length > 0
+      ? collapsible(`<h2 id="guias-relacionados">${esc(t(locale, 'chrome.relatedGuides'))}</h2>`, linkList(site, guideRoutes, locale))
+      : '',
+  ];
   const main = `${breadcrumbNav(crumbs, locale)}
-      <article class="legal-article">
-        <h1>${esc(isLocale ? title : t(locale, 'chrome.calculatorsTitle'))}</h1>
-        <p class="article-lead">${esc(isLocale ? description : hub.intro)}</p>
-        <h2 id="calculadoras">${esc(t(locale, 'chrome.chooseCalculator'))}</h2>
-        ${cardList(entries, site, locale)}
-        <h2 id="como-funcionam">${esc(t(locale, 'chrome.howCalculators'))}</h2>
-        <p>${esc(t(locale, 'chrome.howCalculatorsBody'))}</p>
-        <p>${esc(t(locale, 'chrome.estimates'))}</p>
-        <h2 id="precos-de-referencia">${esc(t(locale, 'chrome.wherePrices'))}</h2>
-        <p>${t(locale, 'chrome.wherePricesBody', { prices: pricesLink, methodology: methodologyLink })}</p>
-        ${guideRoutes.length > 0 ? `<h2 id="guias-relacionados">${esc(t(locale, 'chrome.relatedGuides'))}</h2>
-        ${linkList(site, guideRoutes, locale)}` : ''}
+      <article class="legal-article browse calc" data-calc-page>
+        ${browseHead({ title: isLocale ? title : t(locale, 'chrome.calculatorsTitle'), lead: t(locale, 'chrome.calculatorsLead') })}
+        ${workbench ? `<div class="browse-body">
+          ${workbench.side}
+          <div class="browse-main">
+            <div class="calc-grid">
+              ${workbench.panel}
+              <div class="calc-sections">
+              ${sections.join('\n              ')}
+              </div>
+            </div>
+          </div>
+        </div>
+        ${workbench.sheet}` : ''}
       </article>`;
   return documentHtml({
-    head: headHtml({ origin, route, title, description, imageAlt: title, jsonLd, locale }),
-    bodyClass: 'landing-home learning-page learning-hub',
+    head: headHtml({
+      origin, route, title, description, imageAlt: title, jsonLd, locale,
+      scripts: TOOL_SCRIPTS,
+      styles: TOOL_STYLES,
+      dataScript: isLocale && first ? toolI18nScript(locale, calcSlug(first)) : undefined,
+    }),
+    bodyClass: 'landing-home learning-page learning-hub tool-page',
     main,
     locale,
   });
@@ -467,13 +609,13 @@ export function renderToolsHub(site, origin, locale) {
 // Calculator page.
 
 function toolField(field, locale, sourceSlug) {
-  const localized = Boolean(locale.prefix) ? locale.messages.tools[sourceSlug]?.fields?.[field.name] : null;
-  if (localized) {
+  const messages = locale.messages.tools[sourceSlug]?.fields?.[field.name] ?? {};
+  if (locale.prefix) {
     field = {
       ...field,
-      label: localized.label ?? field.label,
-      hint: localized.hint ?? field.hint,
-      options: field.options ? field.options.map(([value, label]) => [value, localized.options?.[value] ?? label]) : undefined,
+      label: messages.label ?? field.label,
+      hint: messages.hint ?? field.hint,
+      options: field.options ? field.options.map(([value, label]) => [value, messages.options?.[value] ?? label]) : undefined,
     };
   }
   const id = `campo-${field.name.replace(/_/g, '-')}`;
@@ -481,22 +623,37 @@ function toolField(field, locale, sourceSlug) {
   const error = `<p class="tool-error" id="${errorId}" data-error-for="${field.name}" hidden></p>`;
   if (field.kind === 'checkbox') {
     return `<div class="tool-field tool-check">
-              <input id="${id}" name="${field.name}" type="checkbox" value="on">
-              <label for="${id}">${esc(field.label)}</label>
-            </div>`;
+                    <input id="${id}" name="${field.name}" type="checkbox" value="on">
+                    <label for="${id}">${esc(field.label)}</label>
+                  </div>`;
   }
   const hintId = `${id}-dica`;
-  const described = field.hint ? `${hintId} ${errorId}` : errorId;
-  const hint = field.hint ? `\n              <p class="tool-hint" id="${hintId}">${esc(field.hint)}</p>` : '';
+  const unitId = `${id}-unidade`;
+  const described = [field.unit && unitId, field.hint && hintId, errorId].filter(Boolean).join(' ');
+  const hint = field.hint ? `\n                    <p class="tool-hint${field.showHint ? '' : ' sr-only'}" id="${hintId}">${esc(field.hint)}</p>` : '';
   const required = field.required ? ' required' : '';
-  const control = field.kind === 'select'
-    ? `<select id="${id}" name="${field.name}"${required} aria-describedby="${described}">${field.options.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select>`
-    : `<input id="${id}" name="${field.name}" type="text" inputmode="${field.inputmode || 'decimal'}" autocomplete="off" spellcheck="false"${required} aria-describedby="${described}">`;
+  const example = messages.example
+    ? t(locale, 'chrome.exampleShort', { example: messages.example })
+    : '';
+  const placeholder = field.required || field.value ? example : t(locale, 'chrome.optional');
+  const money = field.money ? '<span class="tool-affix" aria-hidden="true">R$</span>' : '';
+  const unit = field.unit ? `<span class="tool-affix tool-unit" id="${unitId}">${esc(field.unit)}</span>` : '';
+  const step = (delta, sign, key) => `<button type="button" class="tool-step" data-step="${delta}" data-step-for="${id}" aria-label="${esc(t(locale, key))}">${sign}</button>`;
+  let control;
+  if (field.kind === 'select') {
+    control = `<select id="${id}" name="${field.name}"${required} aria-describedby="${described}">${field.options.map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select>`;
+  } else {
+    const value = field.value ? ` value="${esc(field.value)}"` : '';
+    control = `<input id="${id}" name="${field.name}" type="text" inputmode="${field.inputmode || 'decimal'}" autocomplete="off" spellcheck="false"${value}${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}${required} aria-describedby="${described}">`;
+  }
+  const box = field.stepper
+    ? `<div class="tool-input tool-stepper">${step(-1, '−', 'chrome.decrease')}${control}${step(1, '+', 'chrome.increase')}</div>`
+    : `<div class="tool-input">${money}${control}${unit}</div>`;
   return `<div class="tool-field">
-              <label for="${id}">${esc(field.label)}</label>
-              ${control}${hint}
-              ${error}
-            </div>`;
+                    <label for="${id}">${esc(field.label)}</label>
+                    ${box}${hint}
+                    ${error}
+                  </div>`;
 }
 
 function toolI18nScript(locale, sourceSlug) {
@@ -507,14 +664,17 @@ function toolI18nScript(locale, sourceSlug) {
     ...(field.unit ? { unit: field.unit } : {}),
     ...(field.example ? { example: field.example } : {}),
   }]));
+  const common = locale.messages.tools.common;
   const data = {
     decimal: locale.decimal,
     fields,
     messages: toolMessages.messages,
     validation: {
-      ...locale.messages.tools.common.validation,
-      review: locale.messages.tools.common.review,
-      unknown: locale.messages.tools.common.unknown,
+      ...common.validation,
+      review: common.review,
+      unknown: common.unknown,
+      empty: common.empty,
+      missing: common.missing,
     },
   };
   const json = JSON.stringify(data)
@@ -526,7 +686,7 @@ function toolI18nScript(locale, sourceSlug) {
 
 export function renderTool(site, tool, origin, locale) {
   const isLocale = Boolean(locale.prefix);
-  const sourceSlug = tool.formSlug || tool.slug;
+  const sourceSlug = calcSlug(tool);
   const toolsHub = localeHubRoute(locale, 'ferramentas');
   const url = `${origin}${tool.route}`;
   const crumbs = [
@@ -534,10 +694,12 @@ export function renderTool(site, tool, origin, locale) {
     { name: t(locale, 'chrome.tools'), route: toolsHub },
     { name: tool.title, route: tool.route },
   ];
-  const fields = TOOL_FORMS[sourceSlug];
-  const others = isLocale
-    ? site.translations.filter((entry) => entry.locale === locale.code && entry.kind === 'tool' && entry.route !== tool.route)
-    : site.tools.filter((entry) => entry.route !== tool.route);
+  const entries = isLocale
+    ? site.translations.filter((entry) => entry.locale === locale.code && entry.kind === 'tool')
+    : site.tools;
+  const workbench = calculator(site, locale, tool, entries, {
+    headingTag: 'h1', heading: tool.headline, current: 'page', actions: '\n                <!-- AFTER_CALCULATOR -->',
+  });
   const relatedGuidesList = tool.related.filter((route) => site.registry.get(route)?.kind?.endsWith('guide'));
   const relatedOther = tool.related.filter((route) => !relatedGuidesList.includes(route));
   const jsonLd = {
@@ -565,35 +727,24 @@ export function renderTool(site, tool, origin, locale) {
   };
   const pricesLink = `<a href="${localeRoute(locale, 'prices')}">${esc(t(locale, 'chrome.pricesAnpLabel'))}</a>`;
   const main = `${breadcrumbNav(crumbs, locale)}
-      <article class="legal-article tool-article">
-        <h1>${esc(tool.headline)}</h1>
-        <p class="article-lead">${esc(tool.description)}</p>
-        <div class="tool-panel" data-tool-panel>
-          <p class="tool-fallback" data-tool-fallback>${esc(t(locale, 'chrome.toolFallback'))}</p>
-          ${['etanol-ou-gasolina', 'encher-o-tanque'].includes(sourceSlug) ? `<p class="tool-sample" data-tool-sample hidden>${esc(t(locale, sourceSlug === 'encher-o-tanque' ? 'chrome.sampleDetour' : 'chrome.samplePrices'))} <time></time>. ${esc(t(locale, 'chrome.sampleEdit'))}</p>` : ''}
-          <form class="tool-form" data-tool="${esc(sourceSlug)}" novalidate hidden inert>
-            ${fields.map((field) => toolField(field, locale, sourceSlug)).join('\n            ')}
-            <div class="tool-actions"><button type="submit" class="btn-dark">${esc(t(locale, 'chrome.calculate'))}</button></div>
-          </form>
-          <div class="tool-result" data-tool-result role="status" aria-live="polite"></div>
-          <p class="tool-privacy">${esc(t(locale, 'chrome.toolPrivacy'))}</p>
+      <article class="legal-article tool-article browse calc" data-calc-page>
+        ${browseHead({ tag: 'p', title: t(locale, 'chrome.calculatorsTitle'), lead: t(locale, 'chrome.calculatorsLead') })}
+        <div class="browse-body">
+          ${workbench.side}
+          <div class="browse-main">
+            <div class="calc-grid">
+              ${workbench.panel}
+              <div class="calc-sections">
+              ${collapsibleSections(tool.html)}
+              ${collapsible(`<h2 id="precos-de-referencia">${esc(t(locale, 'chrome.toolPrices'))}</h2>`, `<p>${t(locale, 'chrome.toolPricesBody', { prices: pricesLink })}</p>`)}
+              ${collapsible(`<h2 id="guias-relacionados">${esc(t(locale, 'chrome.relatedGuides'))}</h2>`, `${linkList(site, relatedGuidesList, locale)}${relatedOther.length > 0 ? linkList(site, relatedOther, locale) : ''}`)}
+              <p class="calc-summary">${esc(tool.description)}</p>
+              ${datesLine(site, tool, locale, { published: false })}${tool.stale ? `\n              ${staleBanner(tool, locale)}` : ''}
+              </div>
+            </div>
+          </div>
         </div>
-        <!-- AFTER_CALCULATOR -->
-        ${datesLine(site, tool, locale, { published: false })}${tool.stale ? `\n        ${staleBanner(tool, locale)}` : ''}
-${tool.html}
-        <section class="article-section" aria-labelledby="precos-de-referencia">
-          <h2 id="precos-de-referencia">${esc(t(locale, 'chrome.toolPrices'))}</h2>
-          <p>${t(locale, 'chrome.toolPricesBody', { prices: pricesLink })}</p>
-        </section>
-        <section class="article-section" aria-labelledby="outras-ferramentas">
-          <h2 id="outras-ferramentas">${esc(t(locale, 'chrome.otherTools'))}</h2>
-          ${linkList(site, others.map((entry) => entry.route))}
-        </section>
-        <section class="article-section" aria-labelledby="guias-relacionados">
-          <h2 id="guias-relacionados">${esc(t(locale, 'chrome.relatedGuides'))}</h2>
-          ${cardList(relatedGuidesList.map((route) => site.registry.get(route)), site, locale)}
-          ${relatedOther.length > 0 ? linkList(site, relatedOther) : ''}
-        </section>
+        ${workbench.sheet}
       </article>`;
   return documentHtml({
     head: headHtml({
@@ -603,11 +754,12 @@ ${tool.html}
       description: tool.description,
       imageAlt: tool.headline,
       jsonLd,
-      scripts: ['/assets/tools.js'],
+      scripts: TOOL_SCRIPTS,
+      styles: TOOL_STYLES,
       locale,
       robots: tool.stale ? 'noindex,follow' : undefined,
       canonical: !tool.stale,
-      dataScript: isLocale ? toolI18nScript(locale, sourceSlug) : undefined,
+      dataScript: isLocale && sourceSlug !== FREIGHT_TOOL ? toolI18nScript(locale, sourceSlug) : undefined,
     }),
     bodyClass: 'landing-home learning-page tool-page',
     main,
@@ -704,7 +856,7 @@ export function renderPage(site, page, origin, locale) {
 ${legalNotice}
 ${page.html}
 ${contributors ? `        <div id="contributors-list" data-language="${esc(locale.code)}" aria-live="polite">
-          <p>Loading the contributors list…</p>
+          <p>The list is currently unavailable.</p>
         </div>
         <noscript><p>The live list requires JavaScript. The text above explains who qualifies as a contributor.</p></noscript>` : ''}
       </article>`;
@@ -768,11 +920,17 @@ export function renderFooterColumns(site, locale) {
           ${link('/ferramentas/', 'footerAllTools')}
           ${link('/revendas/', 'footerRevendas')}
           <a href="/empresas/">${esc(chrome('footerEmpresas'))}</a>
+          <a href="https://developers.abastevo.com.br/developers/">${esc(chrome('footerApi'))}</a>
           ${tools}
+        </nav>
+        <nav aria-label="${esc(t(locale, 'roads.nav.title'))}">
+          <h2>${esc(t(locale, 'roads.nav.title'))}</h2>
+          ${site.roadPages.map((entry) => localizedNavigationLink(site, locale, entry.route, t(locale, `roads.nav.${entry.dataset}`))).join('')}
         </nav>
         <nav aria-label="${esc(chrome('project'))}">
           <h2>${esc(chrome('project'))}</h2>
           ${link('/sobre/', 'footerAbout')}
+          ${link('/pauta/', 'footerPauta')}
           ${link('/politica-editorial/', 'footerEditorial')}
           ${link('/contribuidores/', 'footerContributors')}
           ${link('/forum/', 'footerForum')}
@@ -790,17 +948,31 @@ export function renderFooterColumns(site, locale) {
       </div>`;
 }
 
+// The list is complete without JavaScript; main.js reveals the search and the
+// region filter and turns the regions into an accordion on phones.
 export function renderHomeStates(locale) {
-  const items = STATES.map((s) => `<li><a href="${localeRoute(locale, 'prices', '', s.uf)}"><span class="state-uf" aria-hidden="true">${s.uf.toUpperCase()}</span><span class="state-name">${esc(s.name)}</span></a></li>`);
+  const copy = (key) => esc(t(locale, `home.states.${key}`));
+  const regionOf = new Map(Object.entries(STATE_REGIONS).flatMap(([region, ufs]) => ufs.map((uf) => [uf, region])));
+  const items = STATES.map((s) => `<li data-region="${regionOf.get(s.uf)}"><a href="${localeRoute(locale, 'prices', '', s.uf)}"><span class="state-uf" aria-hidden="true">${s.uf.toUpperCase()}</span><span class="state-name">${esc(s.name)}</span></a></li>`);
+  const filter = (region, label) => `<button type="button" data-region="${region}" aria-pressed="${region === ''}">${label}</button>`;
+  const filters = [filter('', copy('all')), ...Object.keys(STATE_REGIONS).map((region) => filter(region, copy(`regions.${region}`)))];
   return `<section id="precos-por-estado" class="block home-states">
-      <div class="shell">
-        <div class="block-head">
+      <div class="shell" data-state-browser>
+        <div class="state-head">
           <h2 class="h2">${esc(t(locale, 'chrome.homeStatesTitle'))}</h2>
+          <label class="state-search" hidden><span class="sr-only">${copy('search')}</span><input type="search" name="estado" placeholder="${copy('search')}" autocomplete="off" enterkeyhint="search"></label>
         </div>
-        <ul class="state-grid">
+        <div class="state-filters" role="group" aria-label="${copy('regionsLabel')}" hidden>
+          ${filters.join('\n          ')}
+        </div>
+        <ul class="state-list">
           ${items.join('\n          ')}
         </ul>
-        <div class="lp-actions"><a class="btn-dark" href="${localeRoute(locale, 'prices')}">${esc(t(locale, 'chrome.homeSeePrices'))}</a><a class="text-link" href="${localeRoute(locale, 'methodology')}">${esc(t(locale, 'chrome.homeHowCollected'))}</a></div>
+        <p class="state-empty" role="status" hidden>${copy('empty')}</p>
+        <div class="state-foot">
+          <a class="state-all" href="${localeRoute(locale, 'prices')}"><span>${esc(t(locale, 'chrome.homeSeePrices'))}</span> ${homeArrow}</a>
+          <a class="home-more" href="${localeRoute(locale, 'methodology')}">${esc(t(locale, 'chrome.homeHowCollected'))}</a>
+        </div>
       </div>
     </section>`;
 }
@@ -811,38 +983,99 @@ export function renderHomeHero(locale) {
           <p class="lp-lead">${esc(t(locale, 'home.hero.lead'))}</p>`;
 }
 
+const homeArrow = '<svg class="home-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
+
+// Tool icons for the home list, drawn on the same 24px grid as the arrow.
+// Declared in static/assets/art/provenance.json.
+const GUIDE_PHOTO = { small: 'guide-pumps-480w.bdc1b4e4.webp', large: 'guide-pumps-789w.4fb88e58.webp' };
+
+const routeSlug = (route) => route.split('/').filter(Boolean).pop();
+
+// Phones drop the object ("See all guides" reads "See all").
+function homeHead(locale, title, href, fullKey) {
+  const full = t(locale, fullKey);
+  const short = t(locale, `${fullKey}Short`);
+  if (!full.startsWith(short)) throw new Error(`${fullKey}Short must start ${fullKey} (${locale.code})`);
+  return `<div class="home-head">
+          <h2 class="h2">${esc(title)}</h2>
+          <a href="${href}"><span>${esc(short)}<span class="home-wide">${esc(full.slice(short.length))}</span></span> ${homeArrow}</a>
+        </div>`;
+}
+
+// Localized twins keep the pt-BR order, so the slug that selects the short
+// home copy always comes from the source route.
+function homeEntries(site, sources, locale) {
+  return sources
+    .map((source) => ({
+      slug: routeSlug(source.route),
+      entry: site.registry.get(site.localizedRoute(source.route, locale.code)),
+    }))
+    .filter(({ entry }) => !locale.prefix || entry.locale === locale.code);
+}
+
 export function renderHomeGuides(site, locale) {
-  const isLocale = Boolean(locale.prefix);
-  const entries = site.popularGuides
-    .map((guide) => site.registry.get(site.localizedRoute(guide.route, locale.code)))
-    .filter((guide) => !isLocale || guide.locale === locale.code);
-  if (isLocale && entries.length === 0) return '';
-  const allRoute = isLocale ? localeHubRoute(locale, 'guias') : '/guias/';
-  return `<section id="guias-populares" class="block home-topics">
+  const entries = homeEntries(site, site.popularGuides, locale);
+  if (entries.length === 0) return '';
+  const allRoute = locale.prefix ? localeHubRoute(locale, 'guias') : '/guias/';
+  const copy = (slug, key) => esc(t(locale, `home.guides.cards.${slug}.${key}`));
+  const [featured, ...rest] = entries;
+  const items = rest.map(({ slug, entry }) => `<li><a href="${entry.route}"><span class="home-row-copy"><strong>${copy(slug, 'title')}</strong><span>${copy(slug, 'summary')}</span></span>${homeArrow}</a></li>`);
+  return `<section id="guias-populares" class="block home-guides">
       <div class="shell">
-        <div class="block-head">
-          <h2 class="h2">${esc(t(locale, 'chrome.homeGuides'))}</h2>
+        ${homeHead(locale, t(locale, 'chrome.homeGuides'), allRoute, 'chrome.homeAllGuides')}
+        <div class="home-split">
+          <a class="guide-feature" href="${featured.entry.route}">
+            <img src="/assets/art/${GUIDE_PHOTO.large}" srcset="/assets/art/${GUIDE_PHOTO.small} 480w, /assets/art/${GUIDE_PHOTO.large} 789w" sizes="(min-width: 60rem) 36rem, 92vw" width="789" height="426" alt="" loading="lazy" decoding="async">
+            <h3>${copy(featured.slug, 'title').replace('\n', '<br>')}</h3>
+            <p>${copy(featured.slug, 'summary')}</p>
+            <span class="home-more">${esc(t(locale, 'home.guides.read'))} ${homeArrow}</span>
+          </a>
+          <ul class="home-rows">
+            ${items.join('\n            ')}
+          </ul>
         </div>
-        ${cardList(entries, site, locale)}
-        <div class="lp-actions"><a class="text-link" href="${allRoute}">${esc(t(locale, 'chrome.homeAllGuides'))}</a></div>
       </div>
     </section>`;
 }
 
+function renderQuickCompare(locale, entry) {
+  const copy = (key) => esc(t(locale, `home.tools.compare.${key}`));
+  const percent = locale.decimal === '.' ? '66.6%' : '66,6%';
+  // Read-only until main.js enables them, so the printed result never goes stale.
+  const field = (name, label, example) => `<label>${copy(label)}<input type="text" name="${name}" value="${copy(example)}" inputmode="decimal" autocomplete="off" maxlength="12" readonly></label>`;
+  return `<div class="quick-compare" data-quick-compare data-decimal="${esc(locale.decimal)}" data-ethanol="${copy('ethanolWins')}" data-gasoline="${copy('gasolineWins')}" data-tie="${copy('tie')}" data-ratio="${copy('ratio')}" data-invalid="${copy('invalid')}">
+            <h3><a href="${entry.route}">${copy('title')}</a></h3>
+            <p>${copy('intro')}</p>
+            <div class="quick-fields">
+              ${field('etanol', 'ethanol', 'exampleEthanol')}
+              ${field('gasolina', 'gasoline', 'exampleGasoline')}
+            </div>
+            <div class="quick-result" role="status">
+              <strong data-quick-verdict>${copy('ethanolWins')}</strong>
+              <p data-quick-ratio>${copy('ratio').replace('{percent}', percent)}</p>
+            </div>
+            <a class="home-more" href="${entry.route}">${copy('more')} ${homeArrow}</a>
+          </div>`;
+}
+
 export function renderHomeTools(site, locale) {
-  const isLocale = Boolean(locale.prefix);
-  const entries = site.tools
-    .map((tool) => site.registry.get(site.localizedRoute(tool.route, locale.code)))
-    .filter((tool) => !isLocale || tool.locale === locale.code);
-  if (isLocale && entries.length === 0) return '';
-  const allRoute = isLocale ? localeHubRoute(locale, 'ferramentas') : '/ferramentas/';
-  return `<section id="ferramentas" class="block home-topics">
+  const entries = homeEntries(site, site.tools, locale);
+  if (entries.length === 0) return '';
+  const allRoute = locale.prefix ? localeHubRoute(locale, 'ferramentas') : '/ferramentas/';
+  const compare = entries.find(({ slug }) => slug === 'etanol-ou-gasolina');
+  const items = entries.filter((item) => item !== compare).map(({ slug, entry }) => {
+    const copy = (key) => esc(t(locale, `home.tools.cards.${slug}.${key}`));
+    return `<li><a href="${entry.route}"><svg class="home-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${TOOL_ICONS[slug]}</svg><span class="home-row-copy"><strong>${copy('title')}</strong><span>${copy('summary')}</span></span>${homeArrow}</a></li>`;
+  });
+  return `<section id="ferramentas" class="block home-tools">
       <div class="shell">
-        <div class="block-head">
-          <h2 class="h2">${esc(t(locale, 'chrome.homeTools'))}</h2>
+        ${homeHead(locale, t(locale, 'chrome.homeTools'), allRoute, 'chrome.homeAllTools')}
+        <div class="home-split">
+          ${compare ? renderQuickCompare(locale, compare.entry) : ''}
+          <ul class="home-rows">
+            ${items.join('\n            ')}
+          </ul>
         </div>
-        ${cardList(entries, site, locale)}
-        <div class="lp-actions"><a class="text-link" href="${allRoute}">${esc(t(locale, 'chrome.homeAllTools'))}</a></div>
       </div>
     </section>`;
 }
@@ -850,10 +1083,10 @@ export function renderHomeTools(site, locale) {
 /** Render the same home modules for every language from the canonical home template. */
 export function renderHomeMain(template, site, locale, storeState) {
   const copy = (key) => esc(t(locale, 'home.' + key));
-  const route = (source) => {
+  const route = (source, fragment = '') => {
     const kind = { '/precos/': 'prices', '/metodologia/': 'methodology' }[source];
     const href = kind ? localeRoute(locale, kind) : site.localizedRoute(source, locale.code);
-    return `href="${esc(href)}"${locale.prefix && href === source ? ' hreflang="pt-BR"' : ''}`;
+    return `href="${esc(href + fragment)}"${locale.prefix && href === source ? ' hreflang="pt-BR"' : ''}`;
   };
   let main = template
     .replace('{{HOME_SEARCH_ACTION}}', () => esc(localeRoute(locale, 'search')))
@@ -863,7 +1096,7 @@ export function renderHomeMain(template, site, locale, storeState) {
     .replace('<!-- HOME_TOOLS -->', () => renderHomeTools(site, locale))
     .replaceAll(/\{\{HOME_TEXT:([a-zA-Z.]+)\}\}/g, (_, key) => copy(key))
     .replaceAll(/\{\{HOME_STORE_TEXT:([a-zA-Z.]+)\}\}/g, (_, key) => copy(key + '.' + storeState))
-    .replaceAll(/\{\{HOME_LINK:(\/[a-z/-]+\/?)\}\}/g, (_, source) => route(source));
+    .replaceAll(/\{\{HOME_LINK:(\/[a-z/-]+\/?)(#[a-z-]+)?\}\}/g, (_, source, fragment) => route(source, fragment));
   if (locale.prefix) {
     const features = ['weekly', 'community', 'navigation', 'fill', 'offline', 'forum'];
     const descriptions = features.map((key) =>
@@ -947,10 +1180,10 @@ export function renderLocalizedHeader(site, locale, languagePicker) {
   ].join('\n        ');
   const menu = [
     sectionLink('explorar', chrome('navExplore')),
-    sectionLink('dados-abertos', t(locale, 'home.data.title')),
     appLink,
     sectionLink('perguntas', chrome('navQuestions')),
     link('/consultar/', 'navConsultData'),
+    localizedNavigationLink(site, locale, '/pedagios/', t(locale, 'roads.nav.menu')),
     ...hubs,
     ...portal,
     link('/sobre/', 'footerAbout'),

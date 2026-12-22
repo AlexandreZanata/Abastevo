@@ -1,49 +1,113 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compile,uuid} from './support.mjs';
-const {load,cleanup}=compile();process.on('exit',cleanup);
-const {CurrentMemberships,suspendedNotice}=await load('company');
-const account=uuid(1),org={id:uuid(2),membership_id:uuid(3),name:'Synthetic company'};
-const signal=()=>new AbortController().signal;
-test('real membership adapter binds every page and selected membership to the session account',async()=>{
- const calls=[];const source=new CurrentMemberships({async privatePost(path,body){calls.push({path,body});if(path.endsWith('/list'))return {account_id:account,organizations:[org],next_after_org_id:''};return {account_id:account,organization:org,permissions:['idn.employee.read'],invitation_grants:[{role:'DRIVER',scope:'SELF'}],invitation_validity_days:7};}});
- const list=await source.list(account,signal());assert.equal(list.organizations[0].membershipId,org.membership_id);const current=await source.authorize(account,org.id,signal());assert.equal(current.organization.name,org.name);assert.deepEqual(calls[1].body,{organization_id:org.id,membership_id:org.membership_id});source.clear();await assert.rejects(source.authorize(account,org.id,signal()),e=>e.kind==='denied');
+import { compile, uuid, json } from './support.mjs';
+const { load, cleanup } = compile(); process.on('exit', cleanup);
+const { CompanyApi, ApiError } = await load('api');
+const { Ownership, parseStatus, parseTransfer } = await load('ownership');
+const { Legal, parseEntity } = await load('legal');
+const { TrackingPolicy, parsePolicy } = await load('trackingpolicy');
+const org = uuid(1), me = uuid(2), other = uuid(3), op = uuid(4), deal = uuid(5), entity = uuid(6), place = uuid(7), base = '/v1/orgs/' + org + '/';
+const owner = ['idn.employee.read', 'org.lifecycle.manage', 'org.ownership.transfer', 'org.settings.manage', 'org.legal_entity.manage'];
+const auth = (permissions = owner, state = 'ACTIVE') => ({ accountId: uuid(8), organization: { id: org, name: 'Transportes Aurora', membershipId: me, state }, permissions });
+const mode = { data_mode: 'SYNTHETIC' };
+const open = { trips: 0, agreements: 0, reviews: 2, held_operations: 0, open_payables: 0, station_authorities: 0, active_grants: 0 };
+const status = (over = {}) => ({ state: 'ACTIVE', revision: 5, closes_at: null, open_items: open, ...over });
+const transfer = (over = {}) => ({ ...mode, transfer_id: deal, org_id: org, initiator_membership_id: me, target_membership_id: other, step_down_to_admin: true, state: 'PENDING', expires_at: '2026-12-29T10:00:00Z', created_at: '2026-12-22T10:00:00Z', operation_id: op, ...over });
+function fixture(Type, answers, who = auth(), ...rest) {
+  const calls = [];
+  const c = new Type({ async privatePost(path, body) {
+    const tail = path.slice(base.length); calls.push([tail, body]);
+    const answer = answers[tail]; if (answer === undefined) throw new ApiError('denied', 'NOT_FOUND');
+    return typeof answer === 'function' ? answer(body) : answer;
+  } }, () => {}, () => {}, ...rest);
+  c.select(who); return { c, calls, writes: () => calls.filter(([, b]) => b.operation_id) };
+}
+test('the company screens reach only their own routes', async () => {
+  const seen = [];
+  const api = new CompanyApi(async p => {
+    if (p.endsWith('/session/read')) return json({}, 401);
+    if (p.endsWith('/keys/login')) return json({ account: { account_id: uuid(3) }, session: { family_id: uuid(65), access_token: 'exchange' } });
+    if (p.endsWith('/session/login')) return json({ account_id: uuid(3), authenticated_at: '2026-10-10T23:10:00Z', expires_at: '2099-01-01T00:00:00Z', csrf_token: 'abv_company_csrf_' + 'b'.repeat(64) });
+    seen.push(p); return json({});
+  });
+  await api.signIn('synthetic');
+  const good = ['lifecycle/open-items', 'lifecycle/change', 'ownership-transfer/read', 'ownership-transfer/propose', 'ownership-transfer/accept', 'ownership-transfer/cancel', 'tracking/policy/read', 'tracking/policy/change',
+    'legal-entities/list', 'legal-entities/create', ...['read', 'identifier/read', 'withdraw', 'establishments/list', 'establishments/create', 'establishments/' + place + '/change'].map(t => 'legal-entities/' + entity + '/' + t)].map(t => base + t);
+  for (const path of good) await api.privatePost(path, {});
+  assert.deepEqual(seen, good);
+  for (const tail of ['lifecycle/delete', 'ownership-transfer/force', 'tracking/policy/mine', 'legal-entities/' + entity + '/verify', 'legal-entities/' + entity + '/establishments/' + place + '/delete'])
+    await assert.rejects(api.privatePost(base + tail, {}), { kind: 'denied' }, tail);
 });
-test('directory scans tolerate an empty eligible page and refuse account replacement, rewind, cyclic and cross-membership reads',async()=>{
- let page=0;const source=new CurrentMemberships({async privatePost(){page++;return page===1?{account_id:account,organizations:[],next_after_org_id:uuid(2)}:{account_id:account,organizations:[{...org,id:uuid(4)}],next_after_org_id:''};}});assert.equal((await source.list(account,signal())).organizations.length,1);
- for(const raw of [{account_id:uuid(8),organizations:[org],next_after_org_id:''},{account_id:account,organizations:[org,org],next_after_org_id:''},{account_id:account,organizations:[org],next_after_org_id:uuid(1)}]){const bad=new CurrentMemberships({async privatePost(){return raw;}});await assert.rejects(bad.list(account,signal()));}
- const bad=new CurrentMemberships({async privatePost(path){return path.endsWith('/list')?{account_id:account,organizations:[org],next_after_org_id:''}:{account_id:account,organization:{...org,membership_id:uuid(8)},permissions:[],invitation_grants:[],invitation_validity_days:7};}});await bad.list(account,signal());await assert.rejects(bad.authorize(account,org.id,signal()));
+test('closing needs the exact name and a term, names the revision and refreshes the company', async () => {
+  let refreshed = 0;
+  const { c, writes } = fixture(Ownership, { 'lifecycle/open-items': status(), 'lifecycle/change': b => ({ ...status({ state: 'ARCHIVED', revision: 6, closes_at: b.action === 'REQUEST_CLOSURE' ? '2027-01-21T10:00:00Z' : null }), replayed: false }) }, auth(), () => { refreshed++; });
+  await c.load(); assert.equal(c.state.transfer, null); assert.equal(c.state.message, '');
+  assert.deepEqual(['ARCHIVE', 'RESTORE', 'REQUEST_CLOSURE', 'CANCEL_CLOSURE'].map(s => c.can(s)), [true, false, true, false]);
+  for (const [name, days] of [['transportes aurora', 30], ['Transportes Aurora', 6], ['Transportes Aurora', 91], ['', 30]]) await c.change('REQUEST_CLOSURE', name, days, op);
+  assert.equal(writes().length, 0);
+  await c.change('REQUEST_CLOSURE', 'Transportes Aurora', 30, op);
+  assert.deepEqual(writes(), [['lifecycle/change', { schema_version: 1, operation_id: op, revision: 5, action: 'REQUEST_CLOSURE', confirmation: 'Transportes Aurora', closure_days: 30 }]]);
+  assert.equal(refreshed, 1); assert.deepEqual(['ARCHIVE', 'RESTORE', 'CANCEL_CLOSURE'].map(s => c.can(s)), [false, false, true]);
 });
-test('directory rejects noncanonical ordering and duplicated membership identities',async()=>{
- for(const items of [[{...org,id:uuid(8)},org],[org,{...org,id:uuid(8)}]]){const source=new CurrentMemberships({async privatePost(){return {account_id:account,organizations:items,next_after_org_id:''};}});await assert.rejects(source.list(account,signal()),e=>e.kind==='denied');}
+test('open work explains itself and keeps the screen; a viewer sees no company state', async () => {
+  let refreshed = 0;
+  const { c } = fixture(Ownership, { 'lifecycle/open-items': status(), 'lifecycle/change': () => { throw new ApiError('conflict', 'ORG_HAS_OPEN_OPERATIONS'); } }, auth(), () => { refreshed++; });
+  await c.load(); await c.change('ARCHIVE', '', 0, op);
+  assert.match(c.state.message, /Encerre as viagens/); assert.equal(c.state.status.revision, 5); assert.equal(refreshed, 0); assert.equal(c.retryable, false);
+  const viewer = fixture(Ownership, {}, auth(['idn.employee.read']), () => {});
+  await viewer.c.load(); await viewer.c.change('ARCHIVE', '', 0, op);
+  assert.deepEqual(viewer.calls.map(([t]) => t), ['ownership-transfer/read']); assert.match(viewer.c.state.message, /Nenhuma transferência/);
 });
-test('a suspended access is named once from the first page and is never selectable',async()=>{
- let page=0;const source=new CurrentMemberships({async privatePost(){page++;return page===1?{account_id:account,organizations:[],next_after_org_id:uuid(1),suspended_memberships:[{name:'Empresa B sintética'}]}:{account_id:account,organizations:[org],next_after_org_id:'',suspended_memberships:[]};}});
- const list=await source.list(account,signal());assert.deepEqual([list.organizations.length,list.suspended],[1,['Empresa B sintética']]);
- const older=new CurrentMemberships({async privatePost(){return {account_id:account,organizations:[org],next_after_org_id:''};}});assert.deepEqual((await older.list(account,signal())).suspended,[]);
- for(const bad of ['x',[{name:''}],[{name:7}],Array(21).fill({name:'a'})]){const source=new CurrentMemberships({async privatePost(){return {account_id:account,organizations:[],next_after_org_id:'',suspended_memberships:bad};}});await assert.rejects(source.list(account,signal()));}
- assert.equal(suspendedNotice([]),'');assert.match(suspendedNotice(['A']),/acesso a A está suspenso/);assert.match(suspendedNotice(['A','B']),/A, B/);
+test('ownership is proposed to a listed person and only the nominee accepts', async () => {
+  const answers = { 'lifecycle/open-items': status(), 'settings/responsibility-members/list': { membership_id: me, members: [{ membership_id: me, display_name: 'Eu', profile_pending: false }, { membership_id: other, display_name: 'Bia', profile_pending: false }], next_after_membership_id: '' },
+    'ownership-transfer/propose': { transfer: transfer(), replayed: false } };
+  const { c, writes } = fixture(Ownership, answers, auth(), () => {});
+  await c.load(); await c.propose(other, true, op); assert.equal(writes().length, 0);
+  await c.findMembers(); assert.deepEqual(c.state.members, [{ id: other, name: 'Bia' }]);
+  await c.propose(other, true, op);
+  assert.deepEqual(writes()[0], ['ownership-transfer/propose', { schema_version: 1, operation_id: op, target_membership_id: other, step_down_to_admin: true }]);
+  assert.equal(c.answers, 'cancel'); assert.equal(c.proposes, false); await c.answer(true, uuid(20)); assert.equal(writes().length, 1);
+  let refreshed = 0; const received = transfer({ initiator_membership_id: other, target_membership_id: me });
+  const nominee = fixture(Ownership, { 'ownership-transfer/read': received, 'ownership-transfer/accept': { transfer: { ...received, state: 'ACCEPTED' }, replayed: false } }, auth(['idn.employee.read']), () => { refreshed++; });
+  await nominee.c.load(); assert.equal(nominee.c.answers, 'accept'); await nominee.c.answer(true, op);
+  assert.deepEqual(nominee.writes()[0], ['ownership-transfer/accept', { schema_version: 1, transfer_id: deal, operation_id: op }]); assert.equal(refreshed, 1); assert.equal(nominee.c.answers, '');
+  assert.throws(() => parseTransfer(transfer({ org_id: uuid(99) }), org)); assert.throws(() => parseStatus(status({ open_items: { ...open, trips: -1 } })));
 });
-
-test('Pilot mode strips tracking, document and route access before rendering, and rejects unknown modes',async()=>{
- const company={...org,data_mode:'PILOT',state:'ACTIVE'};
- const source=new CurrentMemberships({privatePost:async path=>path.endsWith('/list')?
-  {account_id:account,organizations:[company],next_after_org_id:''}:
-  {account_id:account,organization:company,permissions:['idn.employee.read','gps.track.read','route.plan.manage','doc.document.view_content'],invitation_grants:[],invitation_validity_days:7}});
- await source.list(account,signal());
- const access=await source.authorize(account,org.id,signal());
- assert.equal(access.organization.dataMode,'PILOT');
- assert.deepEqual(access.permissions,['idn.employee.read']);
- company.data_mode='REAL';
- await assert.rejects(source.list(account,signal()));
+const company = (over = {}) => ({ ...mode, id: entity, kind: 'COMPANY', legal_name: 'Aurora Ltda', identifier: '11222333000181', purpose: '', state: 'DECLARED', status_label: 'Declarado pela empresa', revision: 3, ...over });
+const house = { id: place, legal_entity_id: entity, cnpj: '11222333000181', declared_role: 'HEAD_OFFICE', trade_name: 'Aurora', municipality_code: '5107925', revision: 2 };
+const ack = { ...mode, legal_entity_id: entity, state: 'DECLARED', revision: 4, replayed: false };
+const legalAnswers = (over = {}) => ({ 'legal-entities/list': { items: [company()], next_cursor: '' }, ['legal-entities/' + entity + '/read']: company(), ['legal-entities/' + entity + '/establishments/list']: { items: [house], next_cursor: '' }, 'legal-entities/create': ack, ...over });
+const draft = { cnpj: '', role: 'BRANCH', name: 'Aurora Norte', city: '5107925' };
+test('a company is declared from its number and a branch from the seen revision', async () => {
+  const add = 'legal-entities/' + entity + '/establishments/create', edit = 'legal-entities/' + entity + '/establishments/' + place + '/change';
+  const { c, writes } = fixture(Legal, legalAnswers({ [add]: ack, [edit]: ack }));
+  await c.create('COMPANY', 'Aurora Ltda', '11.222.333/0001-81', { ...draft, city: '1' }, op); await c.create('COMPANY', '', '11222333000181', draft, op); await c.create('NATURAL_PERSON', 'Ana', '123', draft, op);
+  assert.equal(writes().length, 0);
+  await c.create('COMPANY', 'Aurora Ltda', '11.222.333/0001-81', draft, op);
+  assert.deepEqual(writes()[0], ['legal-entities/create', { schema_version: 1, operation_id: op, kind: 'COMPANY', legal_name: 'Aurora Ltda', identifier: '11222333000181', establishment: { declared_role: 'BRANCH', trade_name: 'Aurora Norte', municipality_code: '5107925' } }]);
+  await c.addPlace({ ...draft, cnpj: '11.222.333/0002-62' }, uuid(20)); await c.changePlace(place, draft, uuid(21));
+  assert.deepEqual(writes()[1], [add, { schema_version: 1, operation_id: uuid(20), revision: 3, cnpj: '11222333000262', declared_role: 'BRANCH', trade_name: 'Aurora Norte', municipality_code: '5107925' }]);
+  assert.equal(writes()[2][1].revision, 2); assert.ok(!('cnpj' in writes()[2][1]));
 });
-
-test('A pilot directory entry cannot silently lose its restrictions during authorization',async()=>{
- for (const mode of ['SYNTHETIC', undefined]) {
-  const source=new CurrentMemberships({privatePost:async path=>path.endsWith('/list')?
-   {account_id:account,organizations:[{...org,data_mode:'PILOT'}],next_after_org_id:''}:
-   {account_id:account,organization:{...org,data_mode:mode},permissions:['gps.track.read'],invitation_grants:[],invitation_validity_days:7}});
-  await source.list(account,signal());
-  await assert.rejects(source.authorize(account,org.id,signal()));
- }
+test('a CPF stays masked until it is asked for and a duplicate number keeps the form', async () => {
+  const person = company({ kind: 'NATURAL_PERSON', legal_name: 'Ana', identifier: '***.***.***-09', purpose: 'VERIFICATION_AND_AGREEMENTS' });
+  const { c, calls } = fixture(Legal, legalAnswers({ 'legal-entities/list': { items: [person], next_cursor: '' }, ['legal-entities/' + entity + '/read']: person, ['legal-entities/' + entity + '/identifier/read']: { ...mode, legal_entity_id: entity, kind: 'NATURAL_PERSON', identifier: '12345678909', audit_operation_id: op },
+    'legal-entities/create': () => { throw new ApiError('invalid', 'VALIDATION_FAILED', ['identifier']); } }));
+  await c.list(); await c.open(entity); assert.equal(c.state.full, ''); assert.ok(!calls.some(([t]) => t.includes('identifier') || t.includes('establishments')));
+  await c.reveal(); assert.equal(c.state.full, '12345678909'); assert.match(c.state.message, /auditoria/);
+  await c.create('NATURAL_PERSON', 'Ana', '123.456.789-09', draft, op); assert.match(c.state.message, /dígitos não são válidos/); assert.equal(c.state.item.id, entity);
+  c.select(auth()); assert.equal(c.state.full, ''); assert.throws(() => parseEntity(company({ state: 'VERIFIED' })));
+});
+test('location is asked for only with a notice already in force', async () => {
+  const read = { ...mode, revision: 0, policy: 'OFF', notice_version: null, notice_in_force_at: null, effective_at: null, in_force: { policy: 'OFF', revision: 0 } };
+  const { c, writes } = fixture(TrackingPolicy, { 'tracking/policy/read': read, 'tracking/policy/change': b => ({ ...mode, revision: 1, policy: b.policy, notice_version: b.notice_version ?? null, notice_in_force_at: b.notice_in_force_at ?? null, effective_at: '2026-12-22T10:00:00Z', replayed: false }) });
+  await c.load();
+  for (const [notice, from] of [['', '2026-12-01T10:00:00Z'], ['Aviso 1', '2026-12-01T10:00:00Z'], ['aviso-1', ''], ['aviso-1', '2099-01-01T00:00:00Z']]) await c.save('EXPECTED', notice, from, op);
+  assert.equal(writes().length, 0);
+  await c.save('EXPECTED', 'aviso-1', '2026-12-01T10:00:00Z', op);
+  assert.deepEqual(writes()[0][1], { schema_version: 1, operation_id: op, policy: 'EXPECTED', notice_version: 'aviso-1', notice_in_force_at: '2026-12-01T10:00:00Z' });
+  const later = fixture(TrackingPolicy, { 'tracking/policy/read': { ...read, revision: 4, policy: 'EXPECTED', notice_version: 'aviso-1', in_force: { policy: 'EXPECTED', revision: 4 } }, 'tracking/policy/change': { ...mode, revision: 5, policy: 'OFF', replayed: false } });
+  await later.c.load(); await later.c.save('OFF', 'aviso-1', '', op);
+  assert.deepEqual(later.writes()[0][1], { schema_version: 1, operation_id: op, revision: 4, policy: 'OFF' });
+  assert.throws(() => parsePolicy({ ...read, policy: 'ALWAYS' }));
 });

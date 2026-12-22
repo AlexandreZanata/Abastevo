@@ -28,7 +28,7 @@ func (s Step) Valid() bool {
 			return true
 		}
 	}
-	return false
+	return s.overview()
 }
 
 type request struct{ method, route string }

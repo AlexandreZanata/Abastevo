@@ -10,6 +10,7 @@
 .admin-topbar .admin-nav {
   display: flex;
   flex-wrap: wrap;
+  padding-block: 0.5rem;
 }
 
 .admin-topbar .admin-nav a {
@@ -140,6 +141,15 @@
   margin-bottom: 0.75rem;
 }
 
+.admin-stack > .admin-card + .admin-card {
+  margin-top: 1.25rem;
+}
+
+/* The bar at the top stays over the page. */
+.admin-stack h2 {
+  scroll-margin-top: 14rem;
+}
+
 @media (min-width: 52rem) {
   .admin-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -177,7 +187,8 @@
   color: var(--muted);
 }
 
-.admin-support-case {
+.admin-support-case,
+.admin-case {
   display: grid;
   gap: 1rem;
 }
@@ -311,6 +322,11 @@
   color: var(--muted);
 }
 
+.admin-list li > .admin-actions,
+.admin-list li > .admin-form {
+  margin-top: 0.75rem;
+}
+
 .admin-list li > button {
   width: 100%;
   text-align: start;
@@ -375,4 +391,234 @@
 .usage-table thead th {
   white-space: normal;
   vertical-align: bottom;
+}
+
+.admin-invitation {
+  margin-top: 1.25rem;
+}
+
+.admin-invitation summary {
+  min-height: 44px;
+  align-content: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-quote-title {
+  font-weight: 700;
+}
+
+.admin-quote {
+  max-height: 24rem;
+  padding: 0.875rem 1rem;
+  overflow: auto;
+  border-inline-start: 3px solid var(--line-interactive);
+  background: var(--page);
+  white-space: pre-wrap;
+}
+
+.admin-photo {
+  width: min(100%, 16rem);
+  border-radius: 12px;
+}
+
+.admin-list li > a {
+  display: inline-block;
+  min-height: 44px;
+  align-content: center;
+}
+
+.admin-list li > button + span {
+  display: block;
+  margin-top: 0.375rem;
+}
+
+.admin-list li > .admin-actions {
+  margin-top: 0.75rem;
+}
+
+/* The indicators and account directory share the existing landing palette. */
+:is(#view-accounts, #view-indicators, #view-affiliates) .lp-title {
+  font-size: clamp(2rem, 3vw + 0.5rem, 3.125rem);
+  line-height: 1.08;
+}
+
+.account-panel {
+  display: grid;
+  min-width: 0;
+  gap: 1.25rem;
+}
+
+/* A permission hides the gate. The selected account shows the card inside. */
+.account-gate {
+  display: contents;
+}
+
+.account-filters,
+.indicators-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+.account-directory .admin-list button {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.account-directory .admin-list button span {
+  color: var(--muted);
+  font: 400 0.9rem var(--font-sans);
+}
+
+.account-directory .admin-list button span + span,
+#grant-success {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.account-directory .admin-list {
+  max-height: 50rem;
+  overflow-y: auto;
+  padding-inline: 0.375rem;
+  margin-inline: -0.375rem;
+}
+
+#detail-panel:focus {
+  outline: none;
+  scroll-margin-top: 6rem;
+}
+
+:is(#view-accounts, #view-indicators, #view-affiliates) .admin-card {
+  border: 1px solid var(--line);
+}
+
+.indicators-metrics > div {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--page);
+  padding: clamp(1rem, 1.9vw, 1.5rem);
+}
+
+.indicators-metrics {
+  margin-block: 1.25rem;
+}
+
+.indicators-metrics > div {
+  display: grid;
+  align-content: start;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+
+.indicators-metrics > div:first-child {
+  color: var(--on-btn);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.indicators-metrics dt {
+  font: 700 1rem var(--display);
+}
+
+.indicators-metrics dt + dd {
+  font: 800 clamp(1.6rem, 3vw, 2.625rem)/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  margin-block: 0.625rem;
+}
+
+.indicators-metrics dd + dd,
+.indicators-bounds,
+#indicators-updated,
+#indicators-range {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.indicators-heading,
+.indicators-bounds,
+.indicators-control,
+#indicators-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+#indicators-form {
+  align-items: end;
+}
+
+#indicators-form > button {
+  margin: 0;
+  min-height: 52px;
+}
+
+.indicators-control select {
+  color: var(--ink);
+  background: var(--page);
+  padding: 0.5rem;
+  border: 1px solid var(--line-interactive);
+  border-radius: 10px;
+  min-height: 44px;
+  font: inherit;
+}
+
+.indicators-span {
+  grid-column: 1 / -1;
+}
+
+.indicators-chart {
+  display: flex;
+  height: 9rem;
+  align-items: end;
+  justify-content: space-around;
+  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 25%);
+  overflow-x: auto;
+}
+
+.indicators-chart progress {
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  background: transparent;
+  color: var(--accent);
+  border: none;
+  flex: 1 0 1px;
+  width: auto;
+  height: 100%;
+  max-width: 3rem;
+  margin-inline: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.indicators-chart:not(:has(progress:nth-child(100))) { gap: 0.25rem; }
+.indicators-chart progress::-webkit-progress-bar { background: transparent; }
+.indicators-chart progress::-webkit-progress-value { background: var(--accent); }
+.indicators-chart progress::-moz-progress-bar { background: var(--accent); }
+.indicators-chart progress:hover { background: var(--tint-green); }
+.indicators-chart .indicators-missing { background: var(--surface); }
+
+.indicators-table { max-height: 27rem; }
+.indicators-table thead { position: sticky; top: 0; background: var(--surface); }
+#view-indicators .admin-facts > div { grid-template-columns: 1fr auto; }
+#view-indicators .admin-facts dd { text-align: end; font-variant-numeric: tabular-nums; }
+#view-indicators .admin-card a { text-decoration: underline; }
+#view-indicators .admin-grid { align-items: stretch; }
+.indicators-ok { color: var(--accent); }
+.indicators-warning { background: var(--tint-amber); color: var(--badge-text); padding-inline: 0.5rem; }
+
+@media (min-width: 52rem) {
+  .indicators-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 35rem) {
+  .account-filters { grid-template-columns: 1fr; }
+  :is(#view-accounts, #view-indicators, #view-affiliates) .admin-actions > button { flex: auto; }
+  .indicators-metrics { gap: 0.5rem; }
+  .indicators-metrics > div { padding: 0.75rem; }
+  .account-directory .admin-list { max-height: 20rem; }
 }

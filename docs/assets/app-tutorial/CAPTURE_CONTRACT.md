@@ -30,9 +30,9 @@ enforces it.
 
 | Item | Value |
 |---|---|
-| App | Debug build (`./gradlew :app:assembleDebug`), package `com.anpfuel.app.debug`, default API origin `https://abastevo.com.br` |
+| App | Debug build of the Play distribution (`./gradlew :app:assembleDebug -PandroidDistribution=play`), package `com.abastevo.debug`, default API origin `https://abastevo.com.br` |
 | AVD | `abastevo-tutorial-api36`: `system-images;android-36;google_apis;x86_64`, device `pixel_7`, 3072 MB RAM, `hw.keyboard=yes` |
-| Display | `wm size 1080x1920`, `wm density 420`, light theme |
+| Display | `wm size 1080x1920`, `wm density 420`, light theme, no cutout: the `com.android.{internal,systemui}.emulation.pixel_7` overlays that newer system images enable are disabled, so the status bar stays 63 px tall |
 | Locale | system `pt-BR` (root `setprop persist.sys.locale`), app `pt-BR` (`cmd locale set-app-locales`), time zone `America/Sao_Paulo` |
 | Status bar | System UI demo mode: 10:00, battery 100 %, Wi-Fi 4 bars, mobile and notifications hidden |
 | Network | emulator Wi-Fi `AndroidWifi`, mobile data off (map packs are Wi-Fi only) |
@@ -41,6 +41,27 @@ enforces it.
 | Data | ANP week 8–14 Nov 2026 active; 1–7 Nov, 18–24 Oct and 4–10 Oct downloaded in the app for history |
 | Synthetic user data | vehicle "Meu carro", 50 L, gasoline, cheapest station, price-drop alert on; one fuel-log entry (40 L, R$ 250,00, 12 500 km); favourite "Posto Dallas" |
 | Output | opaque RGB PNG 1080 × 1920, then `optipng -o2 -strip all` (lossless) |
+
+### Steps that need a camera or a submission
+
+`contribute-price` 01–07, `photo-review` and `photo-send` show the real app
+against a local API, never the public service (C5). The manifest marks them
+`"synthetic": true`. Conditions that differ from the table:
+
+- API: `cmd/api` and `cmd/worker` on loopback with an empty migrated database
+  and fictional stations around the Sorriso fix ("Posto Exemplo" 40 m away). The
+  app is a debug build with `-PmapApiLocalProof=true`; the account is a
+  throwaway one of that database.
+- AVD: a Play Store image (`android-35;google_apis_playstore`). The plain
+  `google_apis` image cannot download the text reader of Google Play services.
+- Camera: `-camera-back imagefile:<board>` with a drawn board and
+  `-camera-front emulated`. Without a front camera CameraX refuses to start and
+  the app falls back to the system camera.
+- System language: this image has no root, so use
+  `adb shell settings put system system_locales pt-BR` and reboot. Run
+  `emulator.py setup` again after the boot, or the clock is not 10:00.
+- `photo-send/03-partial`: the local database holds one price back while the
+  local service refuses another one, then lets the first through.
 
 ## Recapture procedure
 
@@ -59,7 +80,7 @@ enforces it.
    (system Java is a JRE; use the cached JDK 17):
 
    ```bash
-   JAVA_HOME=~/.gradle/jdks/eclipse_adoptium-17-amd64-linux.2 ./gradlew :app:assembleDebug --offline
+   JAVA_HOME=~/.gradle/jdks/eclipse_adoptium-17-amd64-linux.2 ./gradlew :app:assembleDebug -PandroidDistribution=play --offline
    ```
 
 3. **Start the tutorial emulator.** Create the AVD once, outside the
@@ -84,8 +105,8 @@ enforces it.
    ```
 
    Restart the emulator framework once after the first `setup` so the system
-   locale applies (`adb -s emulator-5590 shell 'stop; start'`), then run
-   `setup` again.
+   locale and the cutout overlays apply (`adb -s emulator-5590 shell 'stop;
+   start'`), then run `setup` again.
 
 5. **Reproduce the state** named in the step's `context`: city
    (`emulator.py gps sorriso-mt` and pick the city in the app), signed-in or

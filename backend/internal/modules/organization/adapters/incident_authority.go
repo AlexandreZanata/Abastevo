@@ -236,6 +236,20 @@ func (g *IncidentAuthority) CheckIncidentTx(ctx context.Context, tx pgx.Tx, scop
 	return g.checkTx(ctx, tx, scope, actor, member, target, incidents.IncidentPolicy(action), action == incidents.IncidentDecide, scoped)
 }
 
+// IncidentReachTx proves check.incident.manage over the report queue and
+// returns which reports the member may see (B-BR-EMP-700).
+func (g *IncidentAuthority) IncidentReachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor incidents.IncidentActor, member string) (permission.Reach, error) {
+	return g.reachTx(ctx, tx, scope, actor, member, incidents.IncidentPolicy(incidents.IncidentQueue))
+}
+
+func (g *IncidentAuthority) reachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor incidents.IncidentActor, member string, policy access.Policy) (permission.Reach, error) {
+	var reach permission.Reach
+	if _, err := g.checkTx(ctx, tx, scope, actor, member, scope.OrgID().String(), policy, false, &companyAuthority{Reach: &reach}); err != nil {
+		return permission.Reach{}, err
+	}
+	return reach, nil
+}
+
 // checkTx is the shared company check of the maintenance policies: the
 // account/proof → capability → root → membership/role order with the given
 // structural or own lookups, and for a handling command an ACTIVE root and
@@ -249,7 +263,7 @@ func (g *IncidentAuthority) checkTx(ctx context.Context, tx pgx.Tx, scope kernel
 	}
 	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities}
 	if scoped != nil {
-		guard.Structure, guard.Assignee, guard.OwnTarget = scoped.Structure, scoped.Assignee, scoped.OwnTarget
+		guard.Structure, guard.Assignee, guard.OwnTarget, guard.Reach = scoped.Structure, scoped.Assignee, scoped.OwnTarget, scoped.Reach
 	}
 	if policy.Validate() != nil || database.ValidateOrgDBTX(ctx, tx, scope) != nil {
 		return incidents.Handler{}, incidents.ErrUnavailable

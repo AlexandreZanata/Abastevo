@@ -232,12 +232,14 @@ var auditorTemplateParam = regexp.MustCompile(`\{[a-z_]+\}`)
 // auditorPositiveRoutes is the independent literal of the routes the
 // documented AUDITOR column grants at this head (B-BR-EMP-247).
 var auditorPositiveRoutes = []string{
+	"/v1/orgs/{org_id}/advances/mine/list",
 	"/v1/orgs/{org_id}/audit/events/list",
 	"/v1/orgs/{org_id}/checklists/assets/{asset_id}/applicable",
 	"/v1/orgs/{org_id}/checklists/assets/{asset_id}/runs/{run_id}/read",
 	"/v1/orgs/{org_id}/documents/{document_id}/content/access",
 	"/v1/orgs/{org_id}/documents/{document_id}/content/read",
 	"/v1/orgs/{org_id}/employees/list",
+	"/v1/orgs/{org_id}/employees/{employee_id}/driver-profile/read",
 	"/v1/orgs/{org_id}/employees/{employee_id}/read",
 	"/v1/orgs/{org_id}/expenses/mine/list",
 	"/v1/orgs/{org_id}/expenses/{expense_id}/mine/read",
@@ -253,23 +255,31 @@ var auditorPositiveRoutes = []string{
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/{meter_id}/readings/list",
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/read",
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/list",
+	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/tenures/list",
+	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/list",
 	"/v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list",
 	"/v1/orgs/{org_id}/fleet/assignments/mine/list",
+	"/v1/orgs/{org_id}/fleet/suppliers/names/list",
 	"/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read",
+	"/v1/orgs/{org_id}/intelligence/consumption/read",
 	"/v1/orgs/{org_id}/intelligence/findings/list",
 	"/v1/orgs/{org_id}/intelligence/kpis/overview",
 	"/v1/orgs/{org_id}/ownership-transfer/accept",
 	"/v1/orgs/{org_id}/ownership-transfer/cancel",
 	"/v1/orgs/{org_id}/ownership-transfer/read",
+	"/v1/orgs/{org_id}/reimbursements/mine/list",
 	"/v1/orgs/{org_id}/reports/exports/list",
 	"/v1/orgs/{org_id}/reports/exports/request",
 	"/v1/orgs/{org_id}/reports/exports/{export_id}/access",
 	"/v1/orgs/{org_id}/reports/exports/{export_id}/content",
 	"/v1/orgs/{org_id}/reports/exports/{export_id}/read",
 	"/v1/orgs/{org_id}/settings/history",
+	"/v1/orgs/{org_id}/settings/places/list",
 	"/v1/orgs/{org_id}/settings/read",
 	"/v1/orgs/{org_id}/settings/revision/read",
 	"/v1/orgs/{org_id}/tracking/policy/read",
+	"/v1/orgs/{org_id}/trips/list",
+	"/v1/orgs/{org_id}/trips/{trip_id}/read",
 	"/v1/orgs/{org_id}/trips/{trip_id}/track/read",
 	"/v1/orgs/{org_id}/trips/{trip_id}/track/replay",
 }
@@ -338,15 +348,27 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 		t.Fatal("auditor employee list", len(items))
 	}
 	call("/v1/orgs/{org_id}/employees/{employee_id}/read", map[string]any{}, 200, "", "")
+	// EMP-IDN-014: the licence control was never turned on, so nothing is
+	// informed and nothing reads as eligible.
+	if profile := call("/v1/orgs/{org_id}/employees/{employee_id}/driver-profile/read", map[string]any{}, 200, "", ""); profile["control_enabled"] != false || profile["eligibility"] != "NOT_INFORMED" {
+		t.Fatal("auditor driver profile read", profile)
+	}
 	// Even an organization-wide read grant on the own-submission routes
 	// returns only this membership's records. No signed receipt exists here.
 	if mine := call("/v1/orgs/{org_id}/expenses/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
 		t.Fatal("auditor has a foreign expense")
 	}
+	if mine := call("/v1/orgs/{org_id}/advances/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
+		t.Fatal("auditor has a foreign advance")
+	}
+	if mine := call("/v1/orgs/{org_id}/reimbursements/mine/list", map[string]any{"history": true}, 200, "", "")["items"].([]any); len(mine) != 0 {
+		t.Fatal("auditor has a foreign reimbursement")
+	}
 	call("/v1/orgs/{org_id}/expenses/{expense_id}/mine/read", map[string]any{}, 404, "NOT_FOUND", "")
 	call("/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read", map[string]any{}, 404, "NOT_FOUND", "")
 	call("/v1/orgs/{org_id}/settings/read", map[string]any{}, 200, "", "")
 	call("/v1/orgs/{org_id}/settings/history", map[string]any{"limit": 1}, 200, "", "")
+	call("/v1/orgs/{org_id}/settings/places/list", map[string]any{"kind": "UNIT"}, 200, "", "")
 	call("/v1/orgs/{org_id}/settings/revision/read", map[string]any{"revision": 1}, 200, "", "")
 	// The tracking policy read is an org.settings.read (EDR-302): nothing
 	// recorded reads as OFF at revision 0.
@@ -362,7 +384,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if read := call("/v1/orgs/{org_id}/fleet/assets/{asset_id}/read", map[string]any{}, 200, "", ""); read["id"] != asset {
 		t.Fatal("auditor asset read", read["id"])
 	}
-	for _, template := range []string{"/v1/orgs/{org_id}/fleet/assets/{asset_id}/assignments/list", "/v1/orgs/{org_id}/fleet/assignments/mine/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/lifecycle/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/cost-centre-allocations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/blocks/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/attachments/list"} {
+	for _, template := range []string{"/v1/orgs/{org_id}/fleet/assets/{asset_id}/assignments/list", "/v1/orgs/{org_id}/fleet/assignments/mine/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/lifecycle/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/meters/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/cost-centre-allocations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/blocks/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/attachments/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/list", "/v1/orgs/{org_id}/fleet/assets/{asset_id}/tenures/list", "/v1/orgs/{org_id}/fleet/suppliers/names/list"} {
 		call(template, map[string]any{"limit": 20}, 200, "", "")
 	}
 	// EMP-CHECK-001: the applicable template read is a fleet.asset.read; no
@@ -388,6 +410,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	call("/v1/orgs/{org_id}/audit/events/list", map[string]any{}, 200, "", "")
 	call("/v1/orgs/{org_id}/intelligence/findings/list", map[string]any{}, 200, "", "")
 	call("/v1/orgs/{org_id}/intelligence/kpis/overview", map[string]any{}, 200, "", "")
+	call("/v1/orgs/{org_id}/intelligence/consumption/read", map[string]any{}, 200, "", "")
 	if matrixPrivateState(t, fx) != before || auditorExtraState(t, fx) != beforeExtra {
 		t.Fatal("a documented auditor read changed private source state")
 	}
@@ -400,6 +423,13 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	trackReadGrants(t, tracked)
 	values["{trip_id}"] = tracked.trip
 	values["{geofence_id}"] = onboardingID(t)
+	// EMP-TRIP-006: the AUDITOR lists every trip and reads one, with no place.
+	if items := call("/v1/orgs/{org_id}/trips/list", map[string]any{"limit": 20}, 200, "", "")["items"].([]any); len(items) != 1 || items[0].(map[string]any)["trip_id"] != tracked.trip {
+		t.Fatal("auditor trip list", items)
+	}
+	if read := call("/v1/orgs/{org_id}/trips/{trip_id}/read", map[string]any{}, 200, "", ""); read["trip_id"] != tracked.trip || len(read["timeline"].([]any)) == 0 {
+		t.Fatal("auditor trip read", read)
+	}
 	if page := call("/v1/orgs/{org_id}/trips/{trip_id}/track/read", map[string]any{}, 200, "", ""); page["trip_id"] != tracked.trip || len(page["segments"].([]any)) != 2 {
 		t.Fatal("auditor recorded-track read", page["trip_id"])
 	}
@@ -515,7 +545,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 245 || positive != 40 || denied != 205 {
+	if len(routes) != 306 || positive != 50 || denied != 256 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 

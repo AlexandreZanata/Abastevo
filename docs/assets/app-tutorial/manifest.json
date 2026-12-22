@@ -55,58 +55,51 @@
         {
           "file": "01-terms-gate.png",
           "caption": "On first open the app shows the Terms of Use and Privacy Policy before anything else.",
-          "strings": [
-            "terms_gate_title",
-            "terms_gate_read_terms"
+          "strings": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsAcceptanceCard.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt"
           ],
-          "extraSources": [],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsAcceptanceCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt"
           ],
           "context": {},
-          "sha256": "e573f8d44e9f26a0713000c7d222c9e6a2f1fc9bba74393bbcc9dc861367acc5"
+          "sha256": "580a223dd1930014208509aeb623bb20fb74b61b447295752befe45ac53089a7",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
         },
         {
           "file": "02-accept-terms.png",
-          "caption": "Tick the acceptance box; \"Aceitar e continuar\" only works after a real tick.",
-          "strings": [
-            "terms_gate_accept",
-            "terms_gate_decline"
+          "caption": "Checking the acceptance box enables the button to continue.",
+          "strings": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsAcceptanceCard.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt"
           ],
-          "extraSources": [],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsAcceptanceCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt"
           ],
           "context": {},
-          "sha256": "d0a9057cbd270a113a416f36fa2a024f1548a6672058060a1830fe06b5045751"
+          "sha256": "34a8f9a4a5e0d3dedb25809e6edebf7139a84f0ab2a275911b3cbe51d8008ba7",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
         },
         {
           "file": "03-welcome.png",
-          "caption": "\"Consultar preços\" starts the weekly ANP and city flow without an account. \"Conhecer o app\" opens the optional tour.",
-          "strings": [
-            "onboarding_compare_title",
-            "onboarding_compare_body",
-            "onboarding_view_prices",
-            "onboarding_take_tour",
-            "onboarding_action_skip_intro",
-            "onboarding_step_counter"
-          ],
+          "caption": "The welcome page offers going straight to prices or taking the optional tour.",
+          "strings": [],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingHeroSizing.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingHeroSizing.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
           ],
-          "context": {
-            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
-          },
-          "sha256": "25cb5603acbe1b0258523862d91e6daf0d3680e0df6f25e2a59e65735ee4ee66",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "context": {},
+          "sha256": "c8faa0bcf1bb4e11c7f83c58591037515915d680b14eef8a3dc915b25e12769c",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
         },
         {
           "file": "04-works-offline.png",
@@ -125,11 +118,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
           ],
           "context": {
-            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
+            "notes": "Guest first run on the capture emulator; device location was not requested."
           },
-          "sha256": "7a8ce52e2e0212c8095c5109ab8d5fca425cd6f55fdd9a73bd25bd794947f5cc",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "f16cb790783066dd836ae841e066ecd3139e6773f05b788c420be100d30e8d50",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-community-rules.png",
@@ -148,11 +141,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
           ],
           "context": {
-            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
+            "notes": "Guest first run on the capture emulator; device location was not requested."
           },
-          "sha256": "0ab365fe0c8e222beee7b500ac14bdd0e6f5412134bd9c5ffbfd2609eaaee055",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "0c24b2a077ebdf9a67af29a7940b74223060dd528b95d30cc7a916e968bc327a",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "06-choose-survey-week.png",
@@ -203,11 +196,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
           ],
           "context": {
-            "notes": "Guest first run on the tutorial emulator with the ANP survey of 6–12 Dec 2026 downloaded; device location was not requested."
+            "notes": "Guest first run on the capture emulator with the ANP survey of 13–19 Dec 2026 downloaded; device location was not requested."
           },
-          "sha256": "17ceeb3676e45b9b62b6020cbd598db772c619b4ad7ca3cd052c43284a47e6d1",
-          "capturedOn": "2026-12-16",
-          "appSourceCommit": "981f096f4c6ae0e23118e1111c6ccbbf5e1cc3a7"
+          "sha256": "ffa1f6504f244648c8e7550a44d3d74d6cb4b070242e6e9da9266666dd413919",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -270,9 +263,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "390ea62f35bc2bb48f9d3e6a83e745501dae368c9acee609e774b85aa57a70fc",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "c320e250e7506af9202ba12a5823382594d6ee8b7bb968e11deae31f57c19eed",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-search-municipality.png",
@@ -288,9 +281,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "0b84a5c3f4ad40548fd1ec3935a1b5657f9a76722125eeaba19d434fe10bebd2",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "c5977e6440075db14d1624fcc5045850c9dd5e2c06a0343761daeec17a31de3b",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-home-with-city.png",
@@ -309,9 +302,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeIntro.kt"
           ],
           "context": {
-            "city": "sao-paulo-sp"
+            "city": "sao-paulo-sp",
+            "notes": "New guest without a vehicle."
           },
-          "sha256": "fe0efa173f12c6fff81655c00a0fe6771b1b56cb8e7f7fc1cd4c0482eb30e8fe"
+          "sha256": "c16711c34bc5609073f647603852e0c52a9542e510ee21b7d8127ccf95c532e1",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -346,8 +342,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "b8a7a9fd93184cfa7d2fb76dd681bded0a0c629ef173a81a7f37bce6c2a4f341",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "f40f43553a1ac29502084f354d7d979740b818e741ab5e1f7f9545ef71b65b9e",
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771",
+          "capturedOn": "2026-12-21"
         },
         {
           "file": "02-more-fuels.png",
@@ -364,8 +361,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "77fb2915d0e727c3ad67282d1fb16d632983eeab9839a46c97ca37e6d71e8773",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "aaf1b6f657ac31a8093ba5b93bef9b92bb29c0ff85e34a273766c0c59cecab3f",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "03-home-shortcuts.png",
@@ -383,8 +381,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "2f2cacc7eb9d8f9afa2076fe0bea04c26ed5194fe1d64188aea105fc31a8a0ec",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "3bd8e22fd53558b96f39d8915a930dae46234cdc4fce39d348707bd076a8e0cb",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "04-sort-prices.png",
@@ -404,8 +403,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "6c287f40061331d18aec7cd944ccae78f39c43458a35b6bda03d59995e7d8547",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "926de95766f69c4cf49ac50df5989f8ac48f66e11e435a7a5086cf01334848a9",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "05-lowest-price.png",
@@ -441,8 +441,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "6e6158ab9edd5adfd11a31a5302b19aa868382638bf89eb8f2f7359d39d4ce00",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "471c7503a194fdcfc34707eb714bd31a048dc9d29d0509da95ffa16cb3b05905",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         }
       ]
     },
@@ -474,7 +475,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "bbf01c50cc1371295fac5385f28164736a72372d7a4e29dd62ddda7837046adf"
+          "sha256": "c79dad7e044de8677486be6dbd801e2fc210eebdc477319c8606baad5124ecd7",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-station-cards.png",
@@ -495,20 +498,25 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "f4ef8251e1cb890a839b73a6bdb2aa1b7b7def29b44926058fd9f8b935729aa0"
+          "sha256": "fd10adfcfccea522540fe079e5c1b3608ed2d0c341ae1d92be953c71d6577925",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-choose-fuel.png",
           "caption": "Change the fuel from the selector at the top of the list.",
           "strings": [
             "map_filter_fuel",
-            "history_fuel_product_label"
+            "history_fuel_product_label",
+            "fuel_product_gasoline_premium_grade"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
@@ -517,7 +525,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "e7367745a8bfc334d03f306c3060db1050fd5edf28ef0a62cfb51d1397d58cb4"
+          "sha256": "196cc4aa53f8cb70b4f93013643d8a7e781ab564ce6d26a85fea2659c13e0f03",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         },
         {
           "file": "04-search-by-name.png",
@@ -532,7 +542,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "9911a2025815610eb860369449529a543a64a5bcbe5c1244598d7987aadd98d4"
+          "sha256": "6d30ebaf3277e9dfbc14054cd2a3df1a42b0ee19cf4a9c2a40b4d98cfaf802a1",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-station-profile.png",
@@ -557,7 +569,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "8dfe716aa8494ed78419f5add22183c8fec95bea377aa9386d5e633466e763e5"
+          "sha256": "79afb2facc190bcd261bb4744f77219fdd6fcccf8b226642a35ef9166ddfeaf4",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "06-community-and-anp-prices.png",
@@ -579,11 +593,13 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "773e9c416df336840b9a04c312c04c250ab98d487e898ca7dbc0c09ef5bb08ff"
+          "sha256": "32716a294f7a8675a892c830dc10a25b1307e23b428e3fcdb090b75bc67a40ef",
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771",
+          "capturedOn": "2026-12-21"
         },
         {
           "file": "07-anp-reference-price.png",
-          "caption": "The ANP reference price always shows the collection date and the survey week.",
+          "caption": "The ANP reference price always shows the collection date and the survey week, with a warning when the survey is out of date.",
           "strings": [
             "station_detail_anp_title",
             "quality_entry"
@@ -596,7 +612,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "c5c5d6e38bbdf29c90a252b0689def5e9cb46574ffe380499c34ccc88bd397bd"
+          "sha256": "140262e267e244d0b109f621db1049f28716bb383f26a54defa4b6ee20e64658",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "08-fuel-quality.png",
@@ -614,7 +632,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "e845e394b1ed32d61614910f7da331f7bbbd7311c9dcd29c33fe7de86731c2f9"
+          "sha256": "55e3ed87b8ee44dd99cb3726ef81259e5ad75310b3eb19ae7c612357a5e7710b",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "09-allow-location-for-route.png",
@@ -736,7 +756,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "425cde37586f0cde73eef0e47bb93f9266aaaee925a7b091de0d4800e8cfa5f5"
+          "sha256": "4afd88b1278ea95d4373d4610d2187e59a793a555ec4d7dc997086373abf3f8d",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         },
         {
           "file": "03-offline-pack-active.png",
@@ -753,7 +775,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "029bcbe9adc8cec0e124c189f05b408a899a2be05fa9a91fe30561d38d216487"
+          "sha256": "5b5fdc9fa2a56b96b75f51352b886ce5793d145d2239f49b083ce2af37b069f8",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         },
         {
           "file": "04-offline-map-ready.png",
@@ -771,7 +795,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "2904c4a6719d00ca6a8026d4b24be2efef3719f9c5d506c48e9ac680fdf796e0"
+          "sha256": "6dddad94d701fbbae426539b6ac32d0bc211f7416b60b99f8325a33d06b7f278",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         }
       ]
     },
@@ -802,31 +828,35 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "e7e494f63e8305319ee7adaa37543f1926fb537ec5d4edd6f10a38d14728e2ec"
+          "sha256": "1bcfebb95a0f00776e3af172707d09217459aa034c2e0797ddc825a4776d79f9",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         },
         {
           "file": "02-map-filters.png",
-          "caption": "\"Filtros\" chooses the city, the price source (ANP or community), the service (fuel or charging) and the product.",
+          "caption": "\"Filtros\" chooses the city, the price source (ANP or community), the service (fuel or charging), the product and whether tolls appear.",
           "strings": [
             "map_filter_source",
             "map_filter_fuel_product",
-            "charging_explore_connector_label",
-            "charging_community_connector"
+            "road_filter_title",
+            "road_tolls"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingCommunityScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingExploreScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/roadcost/TripCalculatorScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "No offline map pack was installed; the dialog covers the map."
           },
-          "sha256": "22d2052dff075f3d426f3f62e04d270a060c1a7e245b46cdc6a7d665137b8f92"
+          "sha256": "27cb6461d0bb255894485a89f9045fceab5141e058782a614a8b84af5ab6d5bf",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-station-sheet.png",
@@ -849,7 +879,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "30f533aa39ebecc91c499cebcf7af7fd8515157cce0159bf3e2a5b161fb0b6a6"
+          "sha256": "c01d921d276bb622982e81083c5387ec859d7ae41cc9a575f408a1c5df4d294f",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
         },
         {
           "file": "04-save-favorite.png",
@@ -867,32 +899,40 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "3b711b17a2e36c6214af00c97a8fc877f65529a2a48755796cd14aa9b19de415"
+          "sha256": "af7c4ec3f273f99e28474aaf64576fc8583d99063a12af8e21e75452846c1e4a",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
         },
         {
           "file": "05-route-preview.png",
-          "caption": "“Como chegar” opens directions. The map shows driving distance and time after calculation. Use the external navigation button to open just the station destination in another app.",
+          "caption": "“Como chegar” opens directions. The map shows driving distance, time and the tolls on the way after calculation. Use the external navigation button to open just the station destination in another app.",
           "strings": [
             "map23_start",
             "map_route_edit",
             "map_route_steps",
-            "map_route_external"
+            "map_route_external",
+            "road_route_button_none"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/roadcost/RouteTollsSection.kt"
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/map/GuidanceControls.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/roadcost/RouteTollsSection.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Synthetic location in Sorriso, MT."
           },
-          "sha256": "9a9858d82a25eb9150b13bbe80f310b16477927587cbb0d28ec7f76aa725d968"
+          "sha256": "3753a4b9ea2b942cbd2d5d1fe271781a48faff39e7c8cceb46d201e346cd78de",
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "06-route-maneuvers.png",
-          "caption": "\"Manobras\" lists every turn before you leave.",
+          "caption": "\"Manobras\" lists every turn before you leave; scroll the card to read them all.",
           "strings": [
             "map_route_steps"
           ],
@@ -903,9 +943,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Synthetic location in Sorriso, MT."
           },
-          "sha256": "98ae7033cc7e09c8e16239aaf8aca82fe88e12eb134a527d87d1d3325c4b59ba"
+          "sha256": "d887c0cdbe9f4531cbe528cfee722116015391f6ee93804b567232355f1edd35",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
         },
         {
           "file": "07-turn-by-turn-navigation.png",
@@ -921,9 +964,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRouteOverlay.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "Synthetic location in Sorriso, MT."
           },
-          "sha256": "583dc2326063fa6c751116250d145f2485dd411f1c9b108769587b5e26ec3b62"
+          "sha256": "c8441764b09406ebd51cadfbf727d2c0f7d41d969c3405251657470c77ef88eb",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
         },
         {
           "file": "08-ev-charger-sheet.png",
@@ -943,7 +989,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "02755c82d97896d5eb99a70f6cab94750344d6c2497030c29966da0065f92e0e"
+          "sha256": "75afb8bdfe51807cfb00400908647ab2843a78388db0a05eadf3f0da5c19ef08",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "d83f0ef57d23b134c3645b03a0109fac4e447e57"
         }
       ]
     },
@@ -975,9 +1023,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "eaeee52b7adca4e6a0d291fde6fc6813897beef8de10288599e57bb24b4de68b",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "e95f40b85f00576f87ac63822e797d77142007f1d14938399e9676f8f4267943",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-week-list.png",
@@ -994,9 +1042,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "8–14 Nov 2026 stays active; the newer weeks listed above it were published after the frozen data set."
           },
-          "sha256": "15cfefdc793be91a2c87fce0a638a9a2271335230384de965f36bf6d59615cbd"
+          "sha256": "ebd8ac319906a4e40b8851531d5b69d164a2fdbd031c79be20ce7267e518343a",
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771",
+          "capturedOn": "2026-12-21"
         },
         {
           "file": "03-downloading-week.png",
@@ -1014,7 +1065,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "c1ae4c5b3186ef0859157f48855f5fc2a5e2e52a8f656ad1bcbb8c8da2d2bd41"
+          "sha256": "1f17e2b8c1fa17c9cff30e6c24959b67c64958aa804ef81916456dca05ccb569",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-week-downloaded.png",
@@ -1032,7 +1085,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "844862513715560f46f85ba1dff6f8ef8ba85735dcd0a4c833a1d5693cc0f84e"
+          "sha256": "3718fb74561753898235f4d3b8d679d1e96053fcc3deec8dee6350cc70934769",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-older-week-active.png",
@@ -1055,8 +1110,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "46b220f5c58d6c06ca38d4e3e664e047fc71d5f7f9fcecaf5dd241c3b238461c",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "9e5006d1aeab88354ac69736d96c4e505a5972534b64bea57485ab891774db40",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         }
       ]
     },
@@ -1086,23 +1142,28 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/placeholder/PlaceholderScreens.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "The four frozen weeks plus one empty newer week row, so the frozen week is not marked \"Última disponível\"."
           },
-          "sha256": "2fcb8e4ed3456a77f88c17aec9de1ed8962fa14aa2a62da2f0c4e0c251f085a5",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "cc58368e3406d241911316b014e04bad2150ceb2f86c88cfca58b1ab755929ad",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "02-choose-fuel.png",
           "caption": "Change the fuel from the selector.",
           "strings": [
             "map_filter_fuel",
-            "history_fuel_product_label"
+            "history_fuel_product_label",
+            "fuel_product_gasoline_premium_grade"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
@@ -1111,7 +1172,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "54889ecfd5e5b624723ec8f3223bf30ff2722aede4ddd893727f26058f6e14f5"
+          "sha256": "6416d7401add894dcaceed9160828d3f1be05c123abeea6ec0ac9cd566bf3e49",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         },
         {
           "file": "03-diesel-s10-trend.png",
@@ -1126,9 +1189,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "The four frozen weeks plus one empty newer week row, so the frozen week is not marked \"Última disponível\"."
           },
-          "sha256": "eacee7781f574483194bd08c324e4940cec5191c8051a8ac6370b839fb8b6d73"
+          "sha256": "56c146f19bd3734d04532e67e7f06b06b1aebcb8b1e629c37b691383d14a74cc",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-tap-a-week.png",
@@ -1172,11 +1238,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Guest Compose state rendered locally in the debug app on the tutorial emulator with synthetic vehicle data."
+            "notes": "Real guest screen on the capture emulator; no account was used."
           },
-          "sha256": "8bd7956afd1011df32e787a70a13217c38324a968969ca7dc088c54c0d875f32",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
+          "sha256": "0e3c122346ef0049990fca27dced4ea2dacaf9176f157765d807b136c4c69463",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-name-and-tank.png",
@@ -1195,13 +1261,14 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "9c2e7fa1465ec90e3d3995ab20425d60cdaea970c6545055aca112f194990f48"
+          "sha256": "9c2e7fa1465ec90e3d3995ab20425d60cdaea970c6545055aca112f194990f48",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-fuel-and-price-alert.png",
-          "caption": "Choose the fuel and the price reference, and switch on \"Avisar quando o preço cair\" for a local price-drop alert.",
+          "caption": "Add the consumption if you know it, choose the price reference, and switch on \"Avisar quando o preço cair\" for a local price-drop alert.",
           "strings": [
-            "vehicle_fuel_product_label",
+            "consumption_title",
             "vehicle_price_source_label",
             "vehicle_price_drop_alert_label"
           ],
@@ -1209,12 +1276,15 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/ConsumptionSection.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
           ],
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "af99e2b0f430b4a3f83c7a2a55ff4c8ad639ba0a39839e1876e110705dc53b93"
+          "sha256": "f0a06adf36bfa09bd424519530f34f4ca27215eefb8407f7e41cb7c04ec9a962",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-vehicle-saved.png",
@@ -1228,11 +1298,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Guest Compose state rendered locally in the debug app on the tutorial emulator with synthetic vehicle data."
+            "notes": "Real guest screen on the capture emulator; no account was used. Local-only vehicle \"Meu carro\"."
           },
-          "sha256": "dc314a3b24d556bd7b0fbd512eb9f80818717bc69bce378d06b504302caac134",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
+          "sha256": "f61a04895f86240514679390074517cdf8f69fbddd55e65883a0ab5ebac3b472",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-tank-fill-cost.png",
@@ -1250,7 +1320,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "af126fa0e13dc412e359ed7db228f9055ed8dffd168af24a25e74fed9d646a92"
+          "sha256": "19449a2177874d94895acf356a6e8fdd9e56b03353da51964967268df568b49a",
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771",
+          "capturedOn": "2026-12-21"
         },
         {
           "file": "06-fuel-log.png",
@@ -1271,7 +1343,8 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "713476efd77f2b724d69578bc35994e286c468cfaf155a7a2ad35f040fcdcdf6"
+          "sha256": "713476efd77f2b724d69578bc35994e286c468cfaf155a7a2ad35f040fcdcdf6",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "07-add-fill-up.png",
@@ -1290,7 +1363,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "6f6d7036f830e358fb25a9e40e8e1ffe7bf2f8cd516a7d10e8a857a69f291faf"
+          "sha256": "95df66f4cf8e607a93ef1a66f899cd31331b28a7cfef0f1e68b8726df69ba339",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "08-fuel-log-entry.png",
@@ -1305,7 +1380,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "acbcb5bdceada550e798c0c037e5b2eee62fef9f2b5afe5ca5676e60a849cb48"
+          "sha256": "b4cda09c01601ce7708579178dd272fb14ab78919c860c9764dc048e7caaa849",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -1319,7 +1396,7 @@
       "steps": [
         {
           "file": "01-sync-and-preferences.png",
-          "caption": "Sync now, change the survey week and choose background sync and Wi-Fi-only rules.",
+          "caption": "Sync now, change the survey week and choose background sync, Wi-Fi-only and mobile-data map rules.",
           "strings": [
             "onboarding_action_sync_now",
             "settings_sync_wifi_only"
@@ -1334,8 +1411,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "71c424f07675993d2eb766ae4b15ef4eb7909dabc695786aeaaabf928bfc9b85",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "80404b70d611e0fa014e8699dea9c87e716eca004038bf521ee9d2057443ca6a",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "02-language-and-search-distance.png",
@@ -1354,7 +1432,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "052d257534d85938394d78e988d17437fc8f5bee082c2fd53394924992563e6a"
+          "sha256": "bb59d7b868675181fc5e8e656957620ee80e07b9ef9aff7f13273e52e4c5349b",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-data-retention-and-city-directory.png",
@@ -1372,7 +1452,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "6288741d034bfb034b203390655d9a95d81a3ec84fd5ce1418576f1be2834185"
+          "sha256": "07ceef9922ea2952ad9f151bfc96882943d53fa1554cf66e1b6768d849446dfa",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-storage-account-and-about.png",
@@ -1391,7 +1473,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "7a4118009cc46ab03cda7507a5ec81d2e9e73e9dc21dd328822a6733ec435655"
+          "sha256": "bba14aff35e05145219bbd0a734f0f404e95dfb9b38070d3b2f073a70fc23bf5",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -1424,11 +1508,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
+            "notes": "Real guest screen on the capture emulator; no account was used."
           },
-          "sha256": "fecbde78d6b9f1f853ecb8b464aecdbdb441211e9955efba54c9460fae5e53bb",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "cc5fbe2e3a987fe99f92a6dc310f14fe184a477355a4021a69c1027dc21e3d83",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-more-tools.png",
@@ -1452,11 +1536,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
+            "notes": "Real guest screen on the capture emulator; no account was used."
           },
-          "sha256": "dfa9160fc33b08a06b50d8358d1a145bad4a8816b4d9e33d03885dd11d691193",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "7600a16e56c559582130070e7fb060d0053795d6765afff5c0648752e38854cd",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-premium-status.png",
@@ -1490,15 +1574,15 @@
             "city": "sorriso-mt",
             "account": "signed-in",
             "emulatorArtifact": true,
-            "notes": "Synthetic signed-in state rendered locally in the debug app on the tutorial emulator. No account, credentials or purchases."
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "61da718d2c3857aad070baa0c9de6b8a8ff5306c808162e321c8f90dfca6b3fa",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "8d2b648dd25a3842e108588fa637944cd1b6b1883391b565998a179a24a0661d",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-project-contributors.png",
-          "caption": "\"Contribuidores do projeto\" lists approved contributor profiles.",
+          "caption": "\"Contribuidores do projeto\" lists approved contributor profiles (fictional people in this capture).",
           "strings": [
             "contributors_empty_title",
             "claim_entry_button"
@@ -1511,9 +1595,29 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases. The people and counts are fictional."
           },
-          "sha256": "f8d41e9bb4bd439bc950924a34b5978fda6c447539d0426ddb0024f91911c20f"
+          "sha256": "8208325b1fc207290082ef4bde264a3bbb0ce78a0b9bacfd371128f524670596",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+        },
+        {
+          "file": "05-premium-guest.png",
+          "caption": "The Premium screen asks a guest to sign in.",
+          "strings": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumManagementScreen.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumManagementScreen.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt"
+          },
+          "sha256": "6a56a04183d8911f6176ffa33b98f762efabb7efa436e42beeb59696959db06a",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
         }
       ]
     },
@@ -1549,9 +1653,12 @@
         },
         {
           "file": "02-privacy-and-terms.png",
-          "caption": "\"Privacidade\": full policy, web account deletion and the terms version accepted on this device.",
+          "caption": "\"Privacidade\": community rules, the policy and terms with the version accepted on this device, privacy rights and web account deletion.",
           "strings": [
             "profile_privacy_section",
+            "privacy_section_community",
+            "privacy_section_documents",
+            "privacy_section_account_data",
             "privacy_external_deletion"
           ],
           "extraSources": [
@@ -1564,7 +1671,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "f8c65afa7a40763a51dce7a195d7e399cfcc3379924f9c0f3381e1939ff66bf5"
+          "sha256": "b8fd9342841c2bc48bb4913057ab1bf491b9818cf370fe3557dfd33745f623cd",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -1602,11 +1711,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
+            "notes": "Real guest screen on the capture emulator; no account was used."
           },
-          "sha256": "3fa9c0224601c0714a49464e7ff552ed06aff2f158e7d3d35a590b8d61286431",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "59e828d593582b9d03e473e48f2b4e7471ad277901bb480465559eae5137e8ae",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         },
         {
           "file": "02-signed-in-profile.png",
@@ -1625,10 +1734,12 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "d5dae46a9659a1e1fc3a0634c5ef2c23345f20c272fd117195b1eda1cd206ebc",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "d1630c946aa0d03a63e09e1c1c7e843f0d5421bd2aa2db69a7eb8f7d7409624f",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "03-after-account-deletion.png",
@@ -1655,11 +1766,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
+            "notes": "Real guest screen on the capture emulator; no account was used. Same guest state the app shows after an account is deleted; no account was created or deleted."
           },
-          "sha256": "3fa9c0224601c0714a49464e7ff552ed06aff2f158e7d3d35a590b8d61286431",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "59e828d593582b9d03e473e48f2b4e7471ad277901bb480465559eae5137e8ae",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         }
       ]
     },
@@ -1692,11 +1803,11 @@
             "city": "sorriso-mt",
             "account": "signed-in",
             "emulatorArtifact": true,
-            "notes": "Synthetic signed-in state rendered locally in the debug app on the tutorial emulator. No account, credentials or purchases."
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "9e7397588550bcb6c888969cded9261b45742686d706f1704184fc7e6f5cb147",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
+          "sha256": "6694315c06d7d54d2db4138197a208da963fbd647c978b19609072c1b226b7e1",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-shift-and-earnings.png",
@@ -1714,10 +1825,29 @@
           "context": {
             "city": "sorriso-mt",
             "account": "signed-in",
-            "knownIssue": "Shift and earnings labels are hard-coded Portuguese in DriverWorkScreen.kt (not string resources)."
+            "knownIssue": "Shift and earnings labels are hard-coded Portuguese in DriverWorkScreen.kt (not string resources).",
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "98b789e8b5a6d0522a9c41d054adf15cb3fd0662a3d6148dbfe2efb451662525",
-          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
+          "sha256": "1daf7e325dc1b6594840c356bbccf624c60428faf6970338af3661fd64a89a68",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
+        },
+        {
+          "file": "03-guest-driver-hub.png",
+          "caption": "The driver hub as a guest, with the vehicle in use.",
+          "strings": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubScreen.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubScreen.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt"
+          },
+          "sha256": "b0b2423c5447c35e7a1ade5ca3638278e196204454fde8683da81361f886bd06",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -1731,29 +1861,20 @@
       "steps": [
         {
           "file": "01-community-tab.png",
-          "caption": "Open \"Comunidade\" to contribute a price. The current app also offers \"Ranking de contribuições\", with a public alias, validated totals and an optional profile photo.",
-          "strings": [
-            "forum_card_title",
-            "forum_screen_title",
-            "feed_prices_title",
-            "home_community_prices_title"
-          ],
+          "caption": "The Community tab opens with the action to report a price and the forum.",
+          "strings": [],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumSocial.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt"
           ],
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "93e48bae5cadbc730160c45251d4fbdf3664e6056f348e6985bd54050f913b02",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "d07dd5cb8fdd784a297edac29ca0a8c0f6a2deaec1eb48a9c801657b16322e54",
+          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+          "capturedOn": "2026-12-21"
         },
         {
           "file": "02-community-prices-empty.png",
@@ -1769,10 +1890,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt",
-            "account": "signed-in"
+            "city": "sorriso-mt"
           },
-          "sha256": "6903743ad5b747be896c5c52d68ab234f89cb051c2200d0415b76dd2f6a6c0f8"
+          "sha256": "702005c0f905f155e5d5804fe243892ce24587ef78e572d003058f45effdc682",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -1802,9 +1924,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "notes": "Captured as guest: the public feed needs no account."
           },
-          "sha256": "1bbb6aadb17ac1d37be718cd8caa6c4bf3c355d7c018b2740dc303c813150a11"
+          "sha256": "85c495b183e4dedb0e659cd71f463a3236935b5aba7c303ce72e02e3a1f413d6",
+          "appSourceCommit": "2b5932c46d33eb6099adab034cd0fc72591ea771",
+          "capturedOn": "2026-12-21"
         },
         {
           "file": "02-filter-by-category.png",
@@ -1820,7 +1944,9 @@
             "city": "sorriso-mt",
             "account": "signed-in"
           },
-          "sha256": "efd8cca817cc56c8a7c1109528ba14c527b10005866fe85e0b4bd33aeceb344f"
+          "sha256": "17f43a5c5af1cc41fb50df5bd6fa21db98b3f595beae2f8ce2f82af121f478fa",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-read-article.png",
@@ -1837,9 +1963,12 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "notes": "Public editorial post with a fictional signed-in composer; nothing was sent."
           },
-          "sha256": "fe39dc87f00ce8d71e6e82f5d8ee0ecc425d05222b16bc8b53d185d4e8d191b4"
+          "sha256": "9c3940e3ce7ad5e4821c1464e8e4cc35450d7b9c9f75b5be2aa0339d3dd31424",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-reactions-and-comments.png",
@@ -1859,9 +1988,12 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "notes": "Public editorial post with a fictional signed-in composer; nothing was sent."
           },
-          "sha256": "ecb0ebc7de2d94eb08e751f3540d9cb53c2e74bcc294a4d8517b82692d35220b"
+          "sha256": "8cb44455b57a715348eab458b3f279a97cf74e9d9f476b3860b87e22363f35d2",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-write-comment.png",
@@ -1881,9 +2013,12 @@
           "context": {
             "city": "sorriso-mt",
             "account": "signed-in",
-            "notSubmitted": true
+            "notSubmitted": true,
+            "notes": "Public editorial post with a fictional signed-in composer; nothing was sent."
           },
-          "sha256": "42c121f9908e55c28478a11efb931524cbb496e3fc8c9ec525faece7a723215c"
+          "sha256": "3cc5395689ca11a6772b5c8bfedda63e6cda975358c767a4e31eda1b74e70918",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "06-new-topic-draft.png",
@@ -1905,9 +2040,12 @@
             "city": "sorriso-mt",
             "account": "signed-in",
             "notSubmitted": true,
-            "knownIssue": "Category chips show internal codes (FUELS, ELECTRIC, TRAFFIC_RULES) instead of translated labels."
+            "knownIssue": "Category chips show internal codes (FUELS, ELECTRIC, TRAFFIC_RULES) instead of translated labels.",
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "5bb63d42805e2125da396d80007af0f3aa950a26249e9c430f8e2bdbdb42daf6"
+          "sha256": "a716e7a1a1342395726ab6d8edb2a516cd02caa8673598b40730cf87bb9847a8",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "07-new-topic-options.png",
@@ -1946,16 +2084,19 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "70d507d5ace3fa00f5d654cd8836128e2569df548b36c7b34a96aa949ab21255"
+          "sha256": "0973ffc2179aaf4ad7afec0972bdbd88c579f40029c4826c03838c60a18ca1c0",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         }
       ]
     },
     {
       "id": "contribute-price",
       "title": "Contribute a price with a photo",
-      "summary": "Confirm a nearby suggestion or search by name, photograph the board, check the readings and send the reviewed prices.",
+      "summary": "Three steps: the station suggested by location or found by name, a photo of the board inside the app and the review before sending.",
       "landingTargets": [
         "/como-usar/fotografar-preco/",
         "/como-usar/minhas-contribuicoes/"
@@ -1963,73 +2104,78 @@
       "steps": [
         {
           "file": "01-choose-station.png",
-          "caption": "Tap \"Colaborar com preço\". With location enabled a close and unambiguous station can appear automatically. Check the address or compare \"Por perto\" choices.",
+          "caption": "With the location on, the station where the driver is comes first, with the camera button inside it.",
           "strings": [
-            "capture_pick_station",
-            "capture_choose_city",
-            "suggest_display",
-            "capture_station_name"
-          ],
-          "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt"
-          ],
-          "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationCorrectionDialog.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/suggest/SuggestStationScreen.kt"
-          ],
-          "context": {
-            "city": "sorriso-mt",
-            "account": "signed-in"
-          },
-          "sha256": "366d82909a1fd6bb1031d5621175b8a57e0234b481542d354ab239541313d13d"
-        },
-        {
-          "file": "02-search-station.png",
-          "caption": "Use \"Buscar por nome\", check the city and type at least two characters. Select the right branch by its address.",
-          "strings": [
-            "suggest_display",
-            "capture_station_name"
-          ],
-          "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt"
-          ],
-          "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationCorrectionDialog.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/suggest/SuggestStationScreen.kt"
-          ],
-          "context": {
-            "city": "sorriso-mt",
-            "account": "signed-in"
-          },
-          "sha256": "44dff705d26b3ae05b79acccdb7a580b87b0009776cb9fdff438581eab9be76d"
-        },
-        {
-          "file": "03-station-selected.png",
-          "caption": "Confirm the selected station or use \"Trocar posto\". Tap \"Fotografar preço\" when the address matches.",
-          "strings": [
-            "capture_change_station",
-            "capture_screen_title",
+            "capture_which_station",
+            "capture_search_hint",
+            "capture_nearest_distance",
             "capture_take_photo"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt"
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "ba7565da4106c85228191ca6673d63fb2eb9aa291f9f9b697d7df706cec7fba6"
+          "sha256": "c22b506aa1394c1b5a16ceb9a52cfdd3a50ad9e8514f8500fee063e05439e161",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+        },
+        {
+          "file": "02-search-station.png",
+          "caption": "Any other station of the city is found by part of its name.",
+          "strings": [
+            "capture_which_station"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
+          },
+          "sha256": "5b36a54dc870c0251bca38b0b7ccf6ad584ffb7f9eea7d7d5f386da5524b6cbb",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+        },
+        {
+          "file": "03-station-selected.png",
+          "caption": "A station chosen by hand takes the same place, with the camera button ready.",
+          "strings": [
+            "capture_station_ready"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
+          },
+          "sha256": "5de05963387e32e4a698cb4c7ad0caa2f7e1431b299fa2072a580fd298d2f7ff",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
         },
         {
           "file": "04-allow-camera.png",
@@ -2044,71 +2190,88 @@
           "context": {
             "city": "sorriso-mt",
             "account": "signed-in",
-            "system": true
+            "system": true,
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "dd1923d2618796f04a6d13f90c1ba2a238ff7db8a7c60c912306cd07b53529c7"
+          "sha256": "ccfaf265dfd2d0d8f1e7e5e77bc604031bbab73f647fb895a8a5c1d6df83c0bc",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         },
         {
           "file": "05-phone-camera.png",
-          "caption": "Keep fuel names and prices in view. The in-app camera checks authorization again at the shutter. This frozen capture shows the emulator test scene.",
-          "strings": [],
+          "caption": "The camera opens inside the app: point it at the price board and tap the round button.",
+          "strings": [
+            "capture_live_found"
+          ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/capture/PrivateCaptureFiles.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/LiveBoardCamera.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/capture/PrivateCaptureFiles.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/LiveBoardCamera.kt"
           ],
           "context": {
             "city": "sorriso-mt",
             "account": "signed-in",
-            "system": true,
-            "emulatorArtifact": true
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "e70a59eb539b0d7e0aeb659619c8228041e31de9c98bc243126736f1a24d203f"
+          "sha256": "2d90b5a59d10c0931c00e8af7125bea85cd0ce1fcc6fbfde7ab05193614471f3",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
         },
         {
           "file": "06-photo-attached.png",
-          "caption": "Check the fuel and amount. Crop the original, use \"Ler de novo\" to retry recognition or choose another photo. Changing the station requires discarding the draft.",
+          "caption": "\"Ampliar\" shows the photo large: crop it to the prices or read it again.",
           "strings": [
             "capture_crop",
-            "capture_reanalyze",
-            "capture_photo_attached"
+            "capture_read_again",
+            "capture_board_found"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt"
           ],
           "context": {
             "city": "sorriso-mt",
             "account": "signed-in",
-            "emulatorArtifact": true
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "430bf6843d5031121c0d9f3a1fc32f27f6c2f7af9e7fadfec3007ab1c51f5139"
+          "sha256": "57290811244572e9479fd0f1086f23b27d6a20549b4448356812f58614602b4c",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
         },
         {
           "file": "07-type-price-and-send.png",
-          "caption": "Use \"Escolher combustível\" for an unlabelled price or \"Adicionar combustível\" for a missing one. Check the decimal digits and standard price, then explicitly send the reviewed rows. Blank fields are omitted.",
+          "caption": "Tap a price to correct it, then send. Nothing is sent before this button.",
           "strings": [
-            "capture_add_fuel",
-            "capture_review_hint"
+            "capture_send_prices",
+            "capture_review_prices"
           ],
           "extraSources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
           ],
           "context": {
             "city": "sorriso-mt",
             "account": "signed-in",
-            "notSubmitted": true,
-            "knownIssue": "Send button reads \"Enviar 1 preços\" (plural not handled)."
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "a44b1b6105054a2a30eb71028b77e450225148799a3bb0c5bff3cbeea5f84054"
+          "sha256": "01770befb44f52e7a1f4b9f931579ca04f932b7cac08bdb0a6e54edb3cfe274e",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
         },
         {
           "file": "08-my-contributions.png",
@@ -2130,7 +2293,7 @@
             "account": "signed-in"
           },
           "sha256": "7139e702ca09119066d109290a756677a46b546b743c5c42e68a4a6ec46cf249",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -2212,6 +2375,391 @@
             "city": "sorriso-mt"
           },
           "sha256": "0a33a39c6b8cf16fe893ca910a5f0f8e4c5531ba4af602e75f50a871dcce89e3"
+        }
+      ]
+    },
+    {
+      "id": "suggest",
+      "title": "Suggest a station",
+      "summary": "Report a station missing from the city list.",
+      "landingTargets": [
+        "/como-usar/sugerir-posto/"
+      ],
+      "steps": [
+        {
+          "file": "01-suggest-form.png",
+          "caption": "The form to suggest a station missing from the list, still empty.",
+          "strings": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/suggest/SuggestStationScreen.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/suggest/SuggestStationScreen.kt"
+          ],
+          "context": {
+            "notSubmitted": true
+          },
+          "sha256": "e53dede71cf418c96394aa33c03d953c36b76ec162e81e2e1cf06b031d0e02ac",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
+        }
+      ]
+    },
+    {
+      "id": "alerts",
+      "title": "Price alerts",
+      "summary": "Enable price alerts and set reminders.",
+      "landingTargets": [
+        "/como-usar/alertas/"
+      ],
+      "steps": [
+        {
+          "file": "01-notifications.png",
+          "caption": "The notifications screen offers price alerts and INMET weather alerts for the chosen city.",
+          "strings": [
+            "weather_switch_title"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/WeatherAlertUi.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt"
+          },
+          "sha256": "de18f2a839f9eed9e8607244db2f920a62aba38924f7a6163a1e7f6d64bc9988",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+        },
+        {
+          "file": "02-reminders.png",
+          "caption": "The reminders panel, with the monthly review and the ethanol notice.",
+          "strings": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt"
+          },
+          "sha256": "8183f6f4fb0adf4e67bb4e75d581941148652f5abd5aa4964598f4a17c49930d",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+        }
+      ]
+    },
+    {
+      "id": "photo-review",
+      "title": "Review a price photo",
+      "summary": "Check the prices read from the photo, correct, name or add what is missing, then send.",
+      "landingTargets": [
+        "/como-usar/revisar-precos/"
+      ],
+      "steps": [
+        {
+          "file": "01-photo.png",
+          "caption": "The review opens with the station, the photo and one row per fuel read.",
+          "strings": [
+            "capture_review_prices",
+            "capture_enlarge",
+            "capture_new_photo"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionSteps.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
+          },
+          "sha256": "ecc09fc15799dca380c3910d05b9fea9828c529f2da5a2a17a44f7feec8b190f",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+        },
+        {
+          "file": "02-values.png",
+          "caption": "Tapping a price edits it; the button beside it removes the fuel.",
+          "strings": [
+            "capture_review_prices"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/CaptureScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
+          },
+          "sha256": "b7e099a1525d443299ebddb4bbb5d69d0a581e43fde2588981b145ae24ee9afe",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+        },
+        {
+          "file": "03-send.png",
+          "caption": "Below the list, a missing fuel can be added or the station changed. The button counts the prices to send.",
+          "strings": [
+            "capture_add_fuel",
+            "capture_change_station",
+            "capture_send_prices"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/ContributionStationPicker.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/LiveBoardCamera.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
+          },
+          "sha256": "3bae6bf88cf9e46ea5d0b164811555bbf37ef27bcb9f3ada5eb4421a6b9bfc5e",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+        },
+        {
+          "file": "04-choose-fuel.png",
+          "caption": "A price read without a name asks which fuel it is and stays out until answered.",
+          "strings": [
+            "capture_which_fuel"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt",
+            "app/src/main/kotlin/com/anpfuel/app/capture/ReviewPrices.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
+          },
+          "sha256": "8eee3f9fb7779a5abc2760517a87908d8d7812d817c5d1386ce280efd8dab041",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
+        }
+      ]
+    },
+    {
+      "id": "photo-send",
+      "title": "Sending and refusals",
+      "summary": "What the app says after prices are sent.",
+      "landingTargets": [
+        "/como-usar/envio-e-fila/"
+      ],
+      "steps": [
+        {
+          "file": "01-saved.png",
+          "caption": "After sending, the app confirms the prices were saved and queued.",
+          "strings": [
+            "capture_saved_title",
+            "capture_sent_count",
+            "capture_queue_background",
+            "capture_queue_retrying",
+            "capture_back_community"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
+          },
+          "sha256": "bb68cb349d47da6d4b34764a992ba70b1e1ff9b8b1e7aaa827b16013d8819c35",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
+        },
+        {
+          "file": "02-sent.png",
+          "caption": "Received by the server, with validation still in progress.",
+          "strings": [
+            "capture_sent_title",
+            "capture_sent",
+            "capture_sent_pending_validation",
+            "capture_back_community"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
+          },
+          "sha256": "e8b1d063b77229e8d39f5a2a03d9dd59a87896156e71838f8379e31924304740",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
+        },
+        {
+          "file": "03-partial.png",
+          "caption": "When some prices are refused, the app gives the count and says what to do next.",
+          "strings": [
+            "capture_partial_title",
+            "capture_partial",
+            "capture_refused_check",
+            "capture_back_community"
+          ],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
+          ],
+          "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service. The local service refused one price on purpose."
+          },
+          "sha256": "684c706efe3144d27273068f428ff649bd664b65e44ca2f62f80348c3cdc2514",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
+        }
+      ]
+    },
+    {
+      "id": "price-actions",
+      "title": "Rate, confirm and report",
+      "summary": "The actions on a community price card.",
+      "landingTargets": [
+        "/como-usar/confirmar-ou-contestar/",
+        "/como-usar/utilidade-da-contribuicao/"
+      ],
+      "steps": [
+        {
+          "file": "01-actions.png",
+          "caption": "A community price card with the actions to rate, confirm and report.",
+          "strings": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt",
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt",
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt"
+          ],
+          "context": {
+            "synthetic": true,
+            "notes": "Components of the app rendered by a temporary instrumented test on the tutorial emulator with a fictitious station and prices. Nothing was sent."
+          },
+          "sha256": "8c8e7804377267bfbc3f08a73695dc6786f368c5083844e4a10423ca4b5e1d60",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
+        },
+        {
+          "file": "02-confirmed.png",
+          "caption": "The seal filled after confirming the price.",
+          "strings": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt",
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt",
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt"
+          ],
+          "context": {
+            "synthetic": true,
+            "notes": "Components of the app rendered by a temporary instrumented test on the tutorial emulator with a fictitious station and prices. Nothing was sent."
+          },
+          "sha256": "25414539fafa4197032796cd7a734d5c27b3e967d8c0dc179ce8c49824f9b1a7",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
+        },
+        {
+          "file": "03-report.png",
+          "caption": "The reasons offered to report a price.",
+          "strings": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt",
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt",
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt"
+          ],
+          "context": {
+            "synthetic": true,
+            "notes": "Components of the app rendered by a temporary instrumented test on the tutorial emulator with a fictitious station and prices. Nothing was sent."
+          },
+          "sha256": "89dd8e18d245460dfe33adbed9e02e0a9d7a86f9ba075cf16f1225f9511ae9f2",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
+        },
+        {
+          "file": "04-helpful.png",
+          "caption": "The thumb up filled after marking the price as helpful.",
+          "strings": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt",
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt",
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt"
+          ],
+          "context": {
+            "synthetic": true,
+            "notes": "Components of the app rendered by a temporary instrumented test on the tutorial emulator with a fictitious station and prices. Nothing was sent."
+          },
+          "sha256": "9ad14e89621993aef6cb138c04891197e5fd840554bb68d0366ec0e519d70ae9",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
+        },
+        {
+          "file": "05-guest.png",
+          "caption": "Without an account the card asks to sign in before voting.",
+          "strings": [],
+          "extraSources": [
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt",
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt"
+          ],
+          "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityContributionActions.kt",
+            "app/src/main/kotlin/com/anpfuel/app/community/CommunityHelpfulnessPanel.kt"
+          ],
+          "context": {
+            "synthetic": true,
+            "notes": "Components of the app rendered by a temporary instrumented test on the tutorial emulator with a fictitious station and prices. Nothing was sent."
+          },
+          "sha256": "1c6321f0cf30362db918f8acfbab13380af1925521b39f1d952a96ee0582d480",
+          "capturedOn": "2026-12-21",
+          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
         }
       ]
     }

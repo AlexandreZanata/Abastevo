@@ -74,6 +74,7 @@ func writeClaim(w http.ResponseWriter, r *http.Request, claim application.Claim,
 		"declaration_id":    claim.DeclarationID,
 		"declaration":       claim.Declaration,
 		"expires_at":        claim.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
+		"review_message":    claim.ReviewMessage,
 	})
 	if err != nil {
 		httpapi.WriteError(w, r, http.StatusInternalServerError, "claim.unavailable", "claim service unavailable", nil)

@@ -10,7 +10,7 @@ import (
 	"errors"
 	"fmt"
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"io/fs"
 	"net/http"
@@ -361,7 +361,7 @@ func TestOutputUpgradeAppliesOnly000065(t *testing.T) {
 			previous[name] = &fstest.MapFile{Data: data}
 		}
 	}
-	if _, err := migrate.Apply(ctx, dsn, previous); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, previous); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pgx.Connect(ctx, dsn)
@@ -374,7 +374,7 @@ func TestOutputUpgradeAppliesOnly000065(t *testing.T) {
  ('old-revoked',1,'old-owner','old-ref','src','sha',now(),'training-terms-v1','digest-v1','REVOKED','2026-10-11T01:30:00+03',now())`); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, dsn, target)
+	applied, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 1 || applied[0] != "000065" {
 		t.Fatal(applied, err)
 	}
@@ -388,7 +388,7 @@ func TestOutputUpgradeAppliesOnly000065(t *testing.T) {
 			t.Fatal("unsafe historical output backfill", key, state, attempts)
 		}
 	}
-	applied, err = migrate.Apply(ctx, dsn, target)
+	applied, err = migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 0 {
 		t.Fatal("non-idempotent upgrade", applied, err)
 	}

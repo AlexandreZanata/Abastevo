@@ -13,6 +13,7 @@ import (
 )
 
 func TestLocalizedPortalRoutesAndIndexation(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	server := http.FileServer(http.Dir(out))
 	groups := [][]string{
@@ -88,6 +89,7 @@ func TestLocalizedPortalRoutesAndIndexation(t *testing.T) {
 }
 
 func TestPortalI18nSharedRegistryAndRouteVectors(t *testing.T) {
+	t.Parallel()
 	root := filepath.Join("..", "..", "..", "..", "..", "contracts")
 	shared, err := os.ReadFile(filepath.Join(root, "i18n", "locales.json"))
 	if err != nil {
@@ -117,6 +119,7 @@ func TestPortalI18nSharedRegistryAndRouteVectors(t *testing.T) {
 }
 
 func TestPortalLocaleGateAndFormatting(t *testing.T) {
+	t.Parallel()
 	assets := fstest.MapFS{}
 	err := fs.WalkDir(localizationAssets, ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
@@ -186,6 +189,7 @@ func TestPortalLocaleGateAndFormatting(t *testing.T) {
 }
 
 func TestPortalCatalogParityRejectsMissingKeysAndChangedPlaceholders(t *testing.T) {
+	t.Parallel()
 	source := portalCatalog{Messages: map[string]string{"sample": "{fuel}, {fuel}"}}
 	for _, translated := range []portalCatalog{
 		{Messages: map[string]string{"another": "{fuel}, {fuel}"}},
@@ -199,6 +203,7 @@ func TestPortalCatalogParityRejectsMissingKeysAndChangedPlaceholders(t *testing.
 }
 
 func TestLocalizedPortalKeepsComparablePublicFields(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	for _, paths := range []struct {
 		prices, fuel, state, area, city, methodology, data, insights, enforcement string
@@ -230,6 +235,7 @@ func TestLocalizedPortalKeepsComparablePublicFields(t *testing.T) {
 }
 
 func TestPortalTabBrandingUsesConfiguredLandingOrigin(t *testing.T) {
+	t.Parallel()
 	snapshot := writeSEOFixture(t)
 	for _, tc := range []struct{ name, landing, prefix string }{
 		{name: "shared origin", landing: seoSite},
@@ -274,6 +280,7 @@ func TestPortalTabBrandingUsesConfiguredLandingOrigin(t *testing.T) {
 }
 
 func TestLocalizedSearchAndEnforcementUsePublishedData(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	for _, tc := range []struct {
 		locale, search, enforcement, record, searchTitle, enforcementTitle, disclaimer, fineStatus string

@@ -10,7 +10,7 @@ periods.
 
 | Schedule | Kind | Cadence | Covers |
 |---|---|---|---|
-| `evidence-sweep-hourly` | `evidence-sweep` | Hourly | Every app-owned copy 24 h from first receipt (P15-T04; case extensions no longer extend photo bytes), orphan/stuck sessions, 90 d hash purge |
+| `evidence-sweep-every-minute` | `evidence-sweep` | Every minute | Every app-owned copy 24 h from first receipt (P15-T04; case extensions no longer extend photo bytes), documents of station requests, orphan/stuck sessions, 90 d hash purge |
 | `privacy-retention-daily` | `privacy-retention` | Daily | Challenges, idempotency windows, closed moderation cases (12 mo), expired export bytes, ledger horizon (35 d), observation-age metric |
 | `account-erasure-every-minute` | `account-erasure-reconcile` | Every minute | Resumes account deletion and purges expired email code verifiers (24 h after expiry) and recovery audit rows (180 d) in separate oldest-first batches |
 | `account-provider-revoke-every-minute` | `account-provider-revoke` | Every minute | Revokes deleted accounts' sealed Sign in with Apple refresh tokens at Apple (≤20 per run); each row is deleted on acceptance or 30 days after deletion even if Apple never accepts (backoff 1 min doubling to 1 h) |
@@ -77,6 +77,10 @@ counts, timestamps and failure flags without account or address identifiers.
   The recovery audit ages out at its own cutoff. At the maximum configured
   email issuance rate of 2,000 codes per hour, minute batches have capacity
   for 30,000 audit rows per hour.
+- Documents of station requests: private PDFs under `claims/`, deleted 24 h
+  after they arrive or as soon as the account is deleted (B-BR-BO-38). The
+  record keeps the digest and the decision, never the bytes. A document that
+  cannot be deleted fails the storage sweep.
 - Moderation closed cases: only `RESOLVED`/`REJECTED` older than 12
   months; audit rows delete before their cases each batch; open and
   triaged cases are never touched.

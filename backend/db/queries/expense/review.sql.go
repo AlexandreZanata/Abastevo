@@ -11,6 +11,56 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const expenseReceiptMatches = `-- name: ExpenseReceiptMatches :many
+SELECT m.kind::text AS kind,m.cost_id::text AS cost_id,COALESCE(m.reporting_day::text,'')::text AS reporting_day,m.state::text AS state,
+ m.paid_centavos::bigint AS paid_centavos,m.same_document::boolean AS same_document
+FROM org_receipt_matches($1::text::uuid,'EXPENSE',$2::text::uuid) m
+ORDER BY m.reporting_day DESC NULLS FIRST,m.kind,m.cost_id LIMIT $3::int
+`
+
+type ExpenseReceiptMatchesParams struct {
+	OrgID     string `json:"org_id"`
+	ExpenseID string `json:"expense_id"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+type ExpenseReceiptMatchesRow struct {
+	Kind         string `json:"kind"`
+	CostID       string `json:"cost_id"`
+	ReportingDay string `json:"reporting_day"`
+	State        string `json:"state"`
+	PaidCentavos int64  `json:"paid_centavos"`
+	SameDocument bool   `json:"same_document"`
+}
+
+// The caller bounds the page and learns whether more costs exist.
+func (q *Queries) ExpenseReceiptMatches(ctx context.Context, arg ExpenseReceiptMatchesParams) ([]ExpenseReceiptMatchesRow, error) {
+	rows, err := q.db.Query(ctx, expenseReceiptMatches, arg.OrgID, arg.ExpenseID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExpenseReceiptMatchesRow
+	for rows.Next() {
+		var i ExpenseReceiptMatchesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.CostID,
+			&i.ReportingDay,
+			&i.State,
+			&i.PaidCentavos,
+			&i.SameDocument,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const expenseReviewAttachments = `-- name: ExpenseReviewAttachments :many
 SELECT l.document_id::text AS document_id,d.storage_state
 FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
@@ -110,51 +160,79 @@ SELECT e.id::text AS expense_id,e.asset_id::text AS asset_id,e.reporting_day::te
  COALESCE(h.sequence,1)::bigint AS sequence,COALESCE(h.revision,e.revision)::bigint AS revision,
  COALESCE(h.state,e.review_state)::text AS state,COALESCE(h.category,e.category)::text AS category,
  COALESCE(h.payer,e.payer)::text AS payer,COALESCE(h.paid_centavos,e.paid_centavos)::text AS paid_centavos,
- COALESCE(h.company_centavos,e.company_centavos)::text AS company_centavos
+ COALESCE(s.company_centavos,h.company_centavos,e.company_centavos)::text AS company_centavos,
+ (CASE WHEN h.company_centavos<s.company_centavos THEN h.company_centavos::text ELSE '' END)::text AS approved_centavos
 FROM org_expenses e LEFT JOIN LATERAL (
- SELECT r.sequence,r.revision,r.state,r.category,r.payer,r.paid_centavos,r.company_centavos
+ SELECT r.sequence,r.revision,r.kind,r.state,r.category,r.payer,r.paid_centavos,r.company_centavos
  FROM org_expense_review_entries r WHERE (r.org_id,r.expense_id)=(e.org_id,e.id)
  ORDER BY r.sequence DESC LIMIT 1
-) h ON true
+) h ON true LEFT JOIN org_expense_review_entries s
+ ON h.kind='APPROVE' AND (s.org_id,s.expense_id,s.sequence)=(e.org_id,e.id,h.sequence-1)
 WHERE e.org_id=$1::text::uuid AND e.origin_kind='DIRECT'
  AND ($2::text='' OR e.id>NULLIF($2::text,'')::uuid)
  AND (NOT $3::boolean OR e.author_membership_id=$4::text::uuid)
- AND ($5::boolean OR CASE WHEN $3::boolean
-      THEN h.state='RETURNED' ELSE COALESCE(h.state,e.review_state) IN ('SUBMITTED','IN_REVIEW') END)
-ORDER BY e.id LIMIT $6::int
+ AND CASE WHEN $5::text<>'' THEN COALESCE(h.state,e.review_state)=$5::text
+      WHEN $6::boolean THEN true
+      WHEN $3::boolean THEN COALESCE(h.state='RETURNED',false)
+      ELSE COALESCE(h.state,e.review_state) IN ('SUBMITTED','IN_REVIEW') END
+ AND ($7::text='' OR e.operation_id=ANY(ARRAY(SELECT l.operation_id FROM org_trip_cost_links l
+      WHERE l.org_id=$1::text::uuid AND l.trip_id=NULLIF($7::text,'')::uuid)))
+ AND ($8::boolean OR e.unit_id=ANY($9::text[]::uuid[]) OR e.cost_centre_id=ANY($10::text[]::uuid[])
+  OR e.asset_id=ANY($11::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=e.org_id AND l.team_id=ANY($12::text[]::uuid[]) AND l.employee_id IN(e.author_employee_id)
+   AND l.started_at<=e.received_at AND(l.ended_at IS NULL OR l.ended_at>e.received_at)))
+ORDER BY e.id LIMIT $13::int
 `
 
 type ExpenseReviewQueueParams struct {
-	OrgID    string `json:"org_id"`
-	AfterID  string `json:"after_id"`
-	Mine     bool   `json:"mine"`
-	Member   string `json:"member"`
-	History  bool   `json:"history"`
-	RowLimit int32  `json:"row_limit"`
+	OrgID            string   `json:"org_id"`
+	AfterID          string   `json:"after_id"`
+	Mine             bool     `json:"mine"`
+	Member           string   `json:"member"`
+	State            string   `json:"state"`
+	History          bool     `json:"history"`
+	TripID           string   `json:"trip_id"`
+	ReachAll         bool     `json:"reach_all"`
+	ReachUnits       []string `json:"reach_units"`
+	ReachCostCentres []string `json:"reach_cost_centres"`
+	ReachAssets      []string `json:"reach_assets"`
+	ReachTeams       []string `json:"reach_teams"`
+	RowLimit         int32    `json:"row_limit"`
 }
 
 type ExpenseReviewQueueRow struct {
-	ExpenseID       string `json:"expense_id"`
-	AssetID         string `json:"asset_id"`
-	ReportingDay    string `json:"reporting_day"`
-	Sequence        int64  `json:"sequence"`
-	Revision        int64  `json:"revision"`
-	State           string `json:"state"`
-	Category        string `json:"category"`
-	Payer           string `json:"payer"`
-	PaidCentavos    string `json:"paid_centavos"`
-	CompanyCentavos string `json:"company_centavos"`
+	ExpenseID        string `json:"expense_id"`
+	AssetID          string `json:"asset_id"`
+	ReportingDay     string `json:"reporting_day"`
+	Sequence         int64  `json:"sequence"`
+	Revision         int64  `json:"revision"`
+	State            string `json:"state"`
+	Category         string `json:"category"`
+	Payer            string `json:"payer"`
+	PaidCentavos     string `json:"paid_centavos"`
+	CompanyCentavos  string `json:"company_centavos"`
+	ApprovedCentavos string `json:"approved_centavos"`
 }
 
 // The first entry is the immutable signed DIRECT receipt. Never list
-// FUELING projections here, even in the author's history.
+// FUELING projections here, even in the author's history. The author reaches
+// every own cost; a reviewer only the reach (B-BR-EMP-700). A state lists that
+// latest state alone and a trip its linked costs alone (B-BR-EMP-707..708).
+// An approval stores the amount it accepted, which may be lower than the share
+// that the entry before it submitted (B-BR-EMP-751).
 func (q *Queries) ExpenseReviewQueue(ctx context.Context, arg ExpenseReviewQueueParams) ([]ExpenseReviewQueueRow, error) {
 	rows, err := q.db.Query(ctx, expenseReviewQueue,
 		arg.OrgID,
 		arg.AfterID,
 		arg.Mine,
 		arg.Member,
+		arg.State,
 		arg.History,
+		arg.TripID,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachCostCentres,
+		arg.ReachAssets,
+		arg.ReachTeams,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -175,6 +253,7 @@ func (q *Queries) ExpenseReviewQueue(ctx context.Context, arg ExpenseReviewQueue
 			&i.Payer,
 			&i.PaidCentavos,
 			&i.CompanyCentavos,
+			&i.ApprovedCentavos,
 		); err != nil {
 			return nil, err
 		}

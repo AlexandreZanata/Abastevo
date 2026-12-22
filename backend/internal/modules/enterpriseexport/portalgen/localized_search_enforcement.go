@@ -7,11 +7,14 @@ import (
 )
 
 type localizedSearchPage struct {
+	Fuels                        []localizedExplorerFuel
 	Release, Copy, StationPrefix string
 	States                       []moduleLink
 }
 
 type localizedFiscalPage struct {
+	EditionShort                string
+	Cards                       [][]localizedCardCell
 	HasData                     bool
 	Release, Copy, RecordPrefix string
 	Lead, Edition, Publication  string
@@ -62,10 +65,12 @@ func (p localizedPortal) addSearch(data *localizedPage, page consultarPage) {
 		link.Note = p.text("sample.stateCount", "stations", p.integer(state.Stations), "fuels", p.integer(state.Fuels))
 		search.States = append(search.States, link)
 	}
+	for _, fuel := range page.SearchFuels {
+		search.Fuels = append(search.Fuels, localizedExplorerFuel{Code: fuel.Code, Label: p.fuel(fuel.Code), Unit: p.unit(fuel.Unit)})
+	}
 	data.ScriptURL = page.ScriptURL
 	data.Search = search
-	data.Lead = p.text("search.lead")
-	data.addTable(p.prices(page.National, "", "search.national"))
+	data.Summary, data.Detail = p.summaryCards(page.National), p.summaryDetail(page.National)
 }
 
 func (p localizedPortal) fiscalDate(value string) string {
@@ -107,11 +112,12 @@ func (p localizedPortal) addEnforcement(data *localizedPage, page fiscalizacaoPa
 	fiscal.Publication = p.text("fiscal.publication", "revision", page.Manifest.RevisionID, "lease", page.Manifest.LeaseID,
 		"checksum", page.Manifest.SourceChecksum, "policy", page.Manifest.AssociationPolicy, "scope", page.Manifest.AssociationScope,
 		"decision", p.date(page.Manifest.AssociationDecisionDay))
+	fiscal.EditionShort = p.text("hub.fiscal.edition", "edition", page.Manifest.Edition)
 	fiscal.Stats = []localizedFiscalStat{
-		{p.text("fiscal.total"), p.integer(page.Total), p.text("fiscal.total.detail")},
-		{p.text("fiscal.linked"), p.integer(page.Linked), p.text("fiscal.linked.detail")},
-		{p.text("fiscal.unlinked"), p.integer(page.Unmatched), p.text("fiscal.unlinked.detail")},
-		{p.text("fiscal.ambiguous"), p.integer(page.Ambiguous), p.text("fiscal.ambiguous.detail")},
+		{p.text("hub.fiscal.total"), p.integer(page.Total), ""},
+		{p.text("hub.fiscal.linked"), p.integer(page.Linked), ""},
+		{p.text("hub.fiscal.unlinked"), p.integer(page.Unmatched), p.text("fiscal.unlinked.detail")},
+		{p.text("hub.fiscal.ambiguous"), p.integer(page.Ambiguous), p.text("fiscal.ambiguous.detail")},
 	}
 	if page.Page == 1 && page.SearchRelease != "" {
 		fiscal.Release, fiscal.Copy = page.SearchRelease, p.searchCopy("fiscal.runtime")
@@ -145,6 +151,7 @@ func (p localizedPortal) addEnforcement(data *localizedPage, page fiscalizacaoPa
 			association, {Text: p.text("fiscal.open"), Href: p.route("enforcementRecord", row.RecordID, "", "")},
 		})
 	}
+	fiscal.Cards = p.fiscalCards(fiscal.Records)
 }
 
 func (p localizedPortal) addEnforcementRecord(data *localizedPage, page fiscalizacaoRecordPage) {

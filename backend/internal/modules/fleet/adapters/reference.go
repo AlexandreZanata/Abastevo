@@ -22,7 +22,7 @@ func (s *AssetStore) ReferenceAssetsDBTX(ctx context.Context, db syncapp.DBTX, s
 		return nil, syncapp.ErrUnavailable
 	}
 	org := scope.OrgID().String()
-	rows, err := db.Query(ctx, `SELECT a.id::text,a.revision,a.kind,a.usage_basis,a.state,a.name,a.fleet_number,a.plate,COALESCE(a.unit_id::text,''),x.kind,x.valid_to
+	rows, err := db.Query(ctx, `SELECT a.id::text,a.revision,a.kind,a.usage_basis,a.state,a.name,a.fleet_number,a.plate,COALESCE(org_asset_unit_at(a.org_id,a.id,$3)::text,''),x.kind,x.valid_to
  FROM org_assets a JOIN LATERAL(SELECT s.kind,s.valid_to FROM org_asset_assignments s JOIN org_memberships m ON(m.org_id,m.employee_id)=(s.org_id,s.employee_id)
   WHERE s.org_id=a.org_id AND s.asset_id=a.id AND m.id=$2::uuid AND m.started_at IS NOT NULL AND m.started_at<=$3 AND(m.ended_at IS NULL OR $3<m.ended_at)
    AND s.valid_from<=$3 AND(s.valid_to IS NULL OR $3<s.valid_to) ORDER BY s.valid_from DESC,s.id LIMIT 1) x ON true

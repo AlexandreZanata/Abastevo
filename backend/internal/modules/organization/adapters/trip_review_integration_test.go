@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -546,10 +547,14 @@ func TestTripReviewRefusesSelfApprovalUncoveredScopesAndAuditors(t *testing.T) {
 	denied("supervisor of another unit", x.reviewerFor(t, "SUPERVISOR", "UNIT", sul))
 	denied("approver of an uncovering cost centre", x.reviewerFor(t, "APPROVER", "COST_CENTRE", centre))
 	denied("fleet manager of another asset", x.reviewerFor(t, "FLEET_MANAGER", "ASSET", x.installed.AssetID))
-	// The queue is organization-level: a structural grant does not list it.
 	norte := x.reviewerFor(t, "SUPERVISOR", "UNIT", x.unit)
-	if _, err := x.reviews.ListTripReviews(context.Background(), x.scope, norte.actor, norte.member, tripapp.QueueFilter{Limit: 5}); !errors.Is(err, permission.ErrPermissionDenied) {
-		t.Fatal("a UNIT grant listed the organization queue", err)
+	// B-BR-EMP-700: only the trips of the supervisor's unit are listed.
+	if page, err := x.reviews.ListTripReviews(context.Background(), x.scope, norte.actor, norte.member, tripapp.QueueFilter{Limit: 5}); err != nil || !slices.ContainsFunc(page.Items, func(v tripapp.QueueItem) bool { return v.TripID == trip }) {
+		t.Fatal("the unit's queue", err, len(page.Items))
+	}
+	southern := x.reviewerFor(t, "SUPERVISOR", "UNIT", sul)
+	if page, err := x.reviews.ListTripReviews(context.Background(), x.scope, southern.actor, southern.member, tripapp.QueueFilter{Limit: 5}); err != nil || len(page.Items) != 0 {
+		t.Fatal("another unit's supervisor sees a trip", err, len(page.Items))
 	}
 	// The trip's stored unit and its asset are covered (BR-AUTH-005).
 	if view, err := x.read(norte, trip); err != nil || view.TripID != trip {

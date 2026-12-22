@@ -548,15 +548,31 @@ func pageIDs(ids []string, limit int) ([]string, string) {
 	return ids, ""
 }
 
-// ListReports pages the organization's reports by identifier.
+// reachTx runs one list between two proofs of the member's reach.
+func (s *IncidentStore) reachTx(ctx context.Context, scope kernel.OrgScope, actor app.IncidentActor, member string, list func(*q.Queries, permission.Reach) error) error {
+	if err := validIncidentCall(scope, actor, member); err != nil {
+		return err
+	}
+	if !s.ready(false) {
+		return app.ErrUnavailable
+	}
+	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
+		return access.WithinReach(func() (permission.Reach, error) { return s.Authority.IncidentReachTx(ctx, tx, scope, actor, member) },
+			func(reach permission.Reach) error { return list(q.New(tx), reach) })
+	})
+	return incidentError(ctx, err)
+}
+
+// ListReports pages the reports the member reaches (B-BR-EMP-700) by
+// identifier.
 func (s *IncidentStore) ListReports(ctx context.Context, scope kernel.OrgScope, actor app.IncidentActor, member string, filter app.ReportFilter) (app.ReportPage, error) {
 	if err := filter.Validate(); err != nil {
 		return app.ReportPage{}, err
 	}
 	org := scope.OrgID().String()
 	page := app.ReportPage{Items: []app.ReportSummary{}}
-	err := s.readTx(ctx, scope, actor, member, org, app.IncidentQueue, func(queries *q.Queries) error {
-		ids, err := queries.ListIncidentReports(ctx, q.ListIncidentReportsParams{OrgID: org, AfterID: filter.AfterID, RowLimit: int32(filter.Limit + 1)})
+	err := s.reachTx(ctx, scope, actor, member, func(queries *q.Queries, reach permission.Reach) error {
+		ids, err := queries.ListIncidentReports(ctx, q.ListIncidentReportsParams{OrgID: org, AfterID: filter.AfterID, ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, RowLimit: int32(filter.Limit + 1)})
 		if err != nil {
 			return err
 		}

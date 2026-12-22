@@ -5,8 +5,8 @@ B-BR-MAP-FOCUS-01: the focused station is one green disc with a white border
 and the station's own glyph in white, drawn in place of its regular pin. The
 glyph is the regular art with its colors swapped (brand color to white, white
 to the disc green), so the two never drift apart. Output replaces
-maps/style/symbols/abastevo-station-{fuel,ev}-selected.svg; then run
-scripts/maps/build-abastevo-symbols.sh to rebuild the atlases.
+maps/style/symbols/abastevo-{station-fuel,station-ev,toll-plaza,toll-free-flow}-selected.svg;
+then run scripts/maps/build-abastevo-symbols.sh to rebuild the atlases.
 
 Usage: python3 scripts/maps/build-focus-symbols.py
 """
@@ -20,7 +20,12 @@ DISC = '#0A7A46'
 BORDER = '#FFFFFF'
 SIDE = 2600
 GLYPH = 1240
-BRAND = {'abastevo-station-fuel': '#F57C00', 'abastevo-station-ev': '#00796B'}
+BRAND = {
+    'abastevo-station-fuel': '#F57C00',
+    'abastevo-station-ev': '#00796B',
+    'abastevo-toll-plaza': '#3F51B5',
+    'abastevo-toll-free-flow': '#3F51B5',
+}
 
 
 def focus_svg(regular: str, brand: str) -> str:

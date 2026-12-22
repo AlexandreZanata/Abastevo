@@ -12,7 +12,7 @@ import (
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -54,7 +54,7 @@ func TestVehiclePlanUpgradeRecoversAndPreservesExistingFuelingReceipt(t *testing
 	}
 	prior[selection] = &fstest.MapFile{Data: selectionSQL}
 	prior[offline] = &fstest.MapFile{Data: append(slices.Clone(offlineSQL), []byte("\nSELECT 1/0;\n")...)}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, prior); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, prior); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatalf("forced offline migration failure did not roll back: %v", err)
 	}
 	var clean bool
@@ -65,7 +65,7 @@ func TestVehiclePlanUpgradeRecoversAndPreservesExistingFuelingReceipt(t *testing
 		t.Fatalf("failed migration left partial offline schema: %v", err)
 	}
 	prior[offline] = &fstest.MapFile{Data: offlineSQL}
-	if applied, err := migrate.Apply(t.Context(), f.AdminDSN, prior); err != nil || !slices.Equal(applied, []string{"000282"}) {
+	if applied, err := migratetest.Apply(t.Context(), f.AdminDSN, prior); err != nil || !slices.Equal(applied, []string{"000282"}) {
 		t.Fatalf("vehicle plan schema recovery failed: %v / %v", applied, err)
 	}
 	retry, err := x.process(t, x.syncFixtureState, op)

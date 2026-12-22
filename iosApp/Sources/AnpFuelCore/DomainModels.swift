@@ -88,6 +88,7 @@ public enum Propulsion: String, CaseIterable, Codable, Identifiable, Sendable {
     case combustion = "COMBUSTION"
     case flex = "FLEX"
     case hybrid = "HYBRID"
+    case mildHybrid = "MILD_HYBRID"
     case plugInHybrid = "PLUG_IN_HYBRID"
     case electric = "ELECTRIC"
 
@@ -98,6 +99,7 @@ public enum Propulsion: String, CaseIterable, Codable, Identifiable, Sendable {
         case .combustion: return String(localized: "android.vehicle_propulsion_ice", bundle: CoreLocalization.bundle)
         case .flex: return String(localized: "vehicle.propulsion.flex", bundle: CoreLocalization.bundle)
         case .hybrid: return String(localized: "android.vehicle_propulsion_hev", bundle: CoreLocalization.bundle)
+        case .mildHybrid: return String(localized: "android.vehicle_propulsion_mhev", bundle: CoreLocalization.bundle)
         case .plugInHybrid: return String(localized: "android.vehicle_propulsion_phev", bundle: CoreLocalization.bundle)
         case .electric: return String(localized: "android.vehicle_propulsion_bev", bundle: CoreLocalization.bundle)
         }
@@ -1323,5 +1325,14 @@ Declaração opcional: “Li este documento e autorizo, de forma livre e especí
         let data = canonicalBytes
         let computed = IosDeviceProofSigner.sha256Hex(data)
         return computed == digestSha256
+    }
+}
+
+public extension MunicipalityCatalog {
+    /// The public slug is a suggestion, not authority to change saved preferences.
+    func linkedCity(state: String, slug: String) -> Municipality? {
+        guard let uf = BrazilianState(rawValue: state), !slug.isEmpty else { return nil }
+        let matches = search(query: "", state: uf).filter { PublicWebLinks.slug($0.name) == slug }
+        return matches.count == 1 ? matches.first : nil
     }
 }

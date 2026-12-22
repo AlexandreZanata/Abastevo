@@ -235,11 +235,13 @@ class PreparedContractTest(unittest.TestCase):
         ocm, pbe, synthetic = registry['profiles']
         self.assertEqual(ocm['source_revision'], evidence['ocm_commit'])
         self.assertEqual(ocm['reference_sha256'], evidence['reference_sha256'])
-        self.assertEqual(ocm['rights']['provider_license_sha256'], evidence['samples'][0]['provider_license_sha256'])
+        licenses = {p['provider_license_sha256'] for p in ocm['rights']['providers']}
+        self.assertLessEqual({sample['provider_license_sha256'] for sample in evidence['samples']}, licenses)
         self.assertEqual(ocm['kinds'], ['PLACE', 'CONNECTION_GROUP'])
         self.assertEqual(pbe['source_revision'], evidence['pbe']['sha256'])
         self.assertEqual(pbe['state'], 'RIGHTS_AND_LAYOUT_PENDING')
-        self.assertTrue(all(p['source_admission_enabled'] is False for p in registry['profiles']))
+        # The owner admitted Open Charge Map on 2026-10-22; nothing else is open.
+        self.assertEqual([p['id'] for p in registry['profiles'] if p['source_admission_enabled'] is not False], ['ocm-br-20261021-v1'])
         self.assertEqual(synthetic['state'], 'CONTRACT_TEST_ONLY')
         # Even an internally rehashed manifest cannot push actual rows through
         # a rights/layout-held profile. No synthetic adapter admission bypass.

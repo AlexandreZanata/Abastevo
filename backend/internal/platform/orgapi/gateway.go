@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"reflect"
 	"regexp"
 	"strings"
 	"time"
@@ -20,7 +21,12 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 )
 
-const MaxBodyBytes = 64 << 10
+const (
+	MaxBodyBytes = 64 << 10
+	// MaxSheetBytes is the opt-in limit of a command that carries the lines of
+	// a sheet (EDR-448). It stays below the limit of the whole server.
+	MaxSheetBytes = 512 << 10
+)
 
 var permissionPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 var fieldPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -107,6 +113,16 @@ type Gateway struct {
 	ConfirmAuthority func(context.Context, Principal, Rule) error
 	Now              func() time.Time
 	WriteAdmission   WriteAdmission
+	// Sheets raises the body limit to MaxSheetBytes for the routes registered
+	// with it. Every other route keeps MaxBodyBytes.
+	Sheets bool
+}
+
+func (gateway Gateway) bodyLimit() int64 {
+	if gateway.Sheets {
+		return MaxSheetBytes
+	}
+	return MaxBodyBytes
 }
 
 func validID(raw string) bool {
@@ -136,6 +152,16 @@ type endpoint[T Request] struct {
 }
 
 func (handler endpoint[T]) OrganizationRule() Rule { return handler.rule }
+
+// PilotDescriptor lets the route gate require the pilot restriction on every
+// guarded route and a classification of every field a write accepts.
+type PilotDescriptor interface {
+	RestrictsPilots() bool
+	RequestType() reflect.Type
+}
+
+func (handler endpoint[T]) RestrictsPilots() bool     { return handler.gateway.Pilot != nil }
+func (handler endpoint[T]) RequestType() reflect.Type { return reflect.TypeFor[T]() }
 
 // AuthorityCompletion lets the route gate require the AUTH completion step:
 // a resolver alone never applies current capability and record gates.
@@ -185,7 +211,7 @@ func (handler endpoint[T]) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, Malformed)
 		return
 	}
-	raw, err := httpapi.ReadBody(r, MaxBodyBytes)
+	raw, err := httpapi.ReadBody(r, handler.gateway.bodyLimit())
 	var input T
 	validFields, credentialsPresent := canonicalFields(raw)
 	if err != nil || httpapi.DecodeJSON(raw, &input) != nil || !validFields {

@@ -18,7 +18,7 @@ public struct CommunityAvatar: Sendable {
     }
 
     /// Read only while the system grants access to the selected file. Never retain its URL or original bytes.
-    public static func prepare(file: URL) throws -> CommunityAvatar {
+    public static func load(file: URL) throws -> Source {
         guard file.isFileURL,
               let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
               (1...maxOriginalBytes).contains(size) else { throw CommunityWriteError.photoRejected }
@@ -31,12 +31,56 @@ public struct CommunityAvatar: Sendable {
             source.append(part)
         }
         guard source.count == size else { throw CommunityWriteError.photoRejected }
-        return try optimize(source)
+        return try Source(image: thumbnail(source, limit: 2048))
+    }
+
+    /// The editor owns only this upright in-memory image. The signed command accepts an encoded avatar.
+    public struct Source: Sendable {
+        public let image: CGImage
+        public let initialFrame: DriverPhotoCrop
+
+        init(image: CGImage) throws {
+            guard image.width <= 2048, image.height <= 2048,
+                  let frame = DriverPhotoCrop(width: image.width, height: image.height) else {
+                throw CommunityWriteError.photoRejected
+            }
+            self.image = image
+            self.initialFrame = frame
+        }
+
+        public func clockwise() throws -> Source {
+            try Task.checkCancellation()
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: nil, width: image.height, height: image.width,
+                    bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+                throw CommunityWriteError.photoRejected
+            }
+            context.interpolationQuality = .none
+            context.translateBy(x: 0, y: CGFloat(image.width))
+            context.rotate(by: -.pi / 2)
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            guard let result = context.makeImage() else { throw CommunityWriteError.photoRejected }
+            return try Source(image: result)
+        }
+
+        public func encode(_ frame: DriverPhotoCrop) throws -> CommunityAvatar {
+            try Task.checkCancellation()
+            guard frame.matches(width: image.width, height: image.height),
+                  let square = image.cropping(to: frame.pixels) else { throw CommunityWriteError.photoRejected }
+            let size = min(square.width, CommunityAvatar.maxSide)
+            return try CommunityAvatar.encodeImage(square, width: size, height: size)
+        }
     }
 
     static func optimize(_ source: Data) throws -> CommunityAvatar {
         guard (1...maxOriginalBytes).contains(source.count) else { throw CommunityWriteError.photoRejected }
-        let rendered = try pixels(try thumbnail(source, limit: maxSide))
+        let image = try thumbnail(source, limit: maxSide)
+        return try encodeImage(image, width: image.width, height: image.height)
+    }
+
+    private static func encodeImage(_ image: CGImage, width: Int, height: Int) throws -> CommunityAvatar {
+        let rendered = try pixels(image, targetWidth: width, targetHeight: height)
         for quality in [90, 94, 98, 100] {
             try Task.checkCancellation()
             let raw = NSMutableData()
@@ -83,9 +127,9 @@ public struct CommunityAvatar: Sendable {
         return image
     }
 
-    private static func pixels(_ input: CGImage) throws -> (image: CGImage, bytes: [UInt8]) {
-        let width = input.width
-        let height = input.height
+    private static func pixels(_ input: CGImage, targetWidth: Int? = nil, targetHeight: Int? = nil) throws -> (image: CGImage, bytes: [UInt8]) {
+        let width = targetWidth ?? input.width
+        let height = targetHeight ?? input.height
         guard let color = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,

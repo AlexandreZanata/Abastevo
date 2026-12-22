@@ -89,7 +89,7 @@ para esta cuenta:
    estimar el gasto de un desvío.
 
 Las capturas de pantalla están en la página en portugués, muestran la interfaz
-en portugués y son del 17 de noviembre de 2026. Su ejemplo es de Sorriso, Mato
+en portugués y son del 21 de diciembre y del 22 de diciembre de 2026. Su ejemplo es de Sorriso, Mato
 Grosso: la estimación para un tanque de 50 L con la referencia de la ANP del
 8 al 14 de noviembre de 2026, y una ruta hasta una estación resumida como
 8 min · 5,1 km. Consulta los tutoriales

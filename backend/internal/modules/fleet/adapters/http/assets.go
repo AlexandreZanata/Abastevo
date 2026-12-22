@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"reflect"
@@ -230,7 +231,7 @@ func assetView(scope kernel.OrgScope, value app.AssetView) (map[string]any, erro
 	if value.Allocation != nil {
 		allocation := value.Allocation
 		stamp := orgtime.FormatInstant(allocation.StartedAt)
-		if allocation.UnitID != value.UnitID || allocation.StartedAt.IsZero() {
+		if !canonical(allocation.UnitID) || value.UnitID == "" || allocation.StartedAt.IsZero() {
 			return nil, orgapi.Unavailable
 		}
 		if _, err := orgtime.ParseInstant(stamp); err != nil {
@@ -343,7 +344,7 @@ func RegisterAssets(router chi.Router, service app.AssetService, cookies company
 	}); err != nil {
 		return err
 	}
-	return guarded.Register(owned, AssetListPath, gateway, assetRule(false, false, 200), authorization, readPolicy, root, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input assetListRequest) (any, error) {
+	return guarded.Register(owned, AssetListPath, gateway, assetRule(false, false, 200), authorization, readPolicy, access.CollectionResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input assetListRequest) (any, error) {
 		actor, err := currentActor(ctx)
 		if err != nil {
 			return nil, err
@@ -352,11 +353,15 @@ func RegisterAssets(router chi.Router, service app.AssetService, cookies company
 		if err != nil {
 			return nil, orgapi.Malformed
 		}
-		filter := app.AssetFilter{Limit: page.Limit, State: input.State, Kind: input.Kind}
+		filter := app.AssetFilter{Limit: page.Limit, State: input.State, Kind: input.Kind, Search: input.Search}
 		if filter.Validate() != nil {
 			return nil, orgapi.Malformed
 		}
 		filters := fmt.Sprintf("fleet.assets.v1:%s:%s:%d", input.State, input.Kind, page.Limit)
+		if input.Search != "" {
+			// The typed text itself never enters a cursor.
+			filters += fmt.Sprintf(":%x", sha256.Sum256([]byte(input.Search)))
+		}
 		after, err := gateway.OpenCursor(p, AssetListPath, filters, page.Cursor)
 		if err != nil {
 			return nil, orgapi.Malformed

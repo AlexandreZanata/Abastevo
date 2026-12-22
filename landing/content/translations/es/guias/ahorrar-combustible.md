@@ -77,7 +77,7 @@ Junta varios recados, evita el tránsito intenso cuando puedas y elige rutas con
 
 ## En la aplicación
 
-La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/como-economizar-combustivel/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre de 2026. Muestran la referencia de la ANP para la semana de la encuesta. Consulta la estación para saber el precio actual en el surtidor.
+La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/como-economizar-combustivel/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre, el 21 de diciembre y el 22 de diciembre de 2026. Muestran la referencia de la ANP para la semana de la encuesta. Consulta la estación para saber el precio actual en el surtidor.
 
 1. En **Explorar**, abre **Filtros** y elige **Menor precio** para ver el mínimo observado de cada combustible en la muestra semanal.
 2. Abre **Estaciones** desde la tarjeta. La lista ordena las estaciones encuestadas del menor precio al mayor e incluye marca, dirección pública y fecha de recolección.

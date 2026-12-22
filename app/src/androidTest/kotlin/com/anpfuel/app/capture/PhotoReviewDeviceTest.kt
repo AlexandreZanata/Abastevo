@@ -28,7 +28,9 @@ class PhotoReviewDeviceTest {
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(4)
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("6,70")
         val removeLabel = compose.activity.getString(R.string.capture_remove_fuel)
-        compose.onAllNodesWithContentDescription(removeLabel)[1].performScrollTo().performClick()
+        // The remove button takes the pencil's place in the row being edited.
+        compose.onAllNodes(hasSetTextAction())[1].performScrollTo().performClick()
+        compose.onNodeWithContentDescription(removeLabel).performClick()
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(3)
         compose.onAllNodes(hasSetTextAction())[1].performTextClearance()
         val send = compose.activity.getString(R.string.capture_send_prices, 2)
@@ -73,6 +75,7 @@ class PhotoReviewDeviceTest {
         compose.runOnUiThread { compose.activity.loadEvaluationImage("ocr-0001.jpeg") }
         compose.waitUntil(20_000) { !compose.activity.processing && compose.activity.visibleRowCount == 4 }
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("4,99")
+        compose.onNodeWithText(compose.activity.getString(R.string.capture_enlarge)).performScrollTo().performClick()
         val photo = compose.activity.getString(R.string.capture_photo_content)
         compose.onNodeWithContentDescription(photo).performScrollTo().performTouchInput {
             pinch(center - androidx.compose.ui.geometry.Offset(40f, 0f), center + androidx.compose.ui.geometry.Offset(40f, 0f),

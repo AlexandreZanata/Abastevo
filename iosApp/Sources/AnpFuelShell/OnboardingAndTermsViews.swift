@@ -121,6 +121,7 @@ private struct TermsDocumentLinks: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var scheme
     @State private var failedAddress: String?
+    @State private var selected: PublishedDocuments.Article?
     let includeDeletion: Bool
 
     static func versions(_ terms: String, _ privacy: String) -> String {
@@ -129,8 +130,10 @@ private struct TermsDocumentLinks: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            document(String(localized: "android.terms_gate_read_terms"), "https://abastevo.com.br/termos/")
-            document(String(localized: "android.terms_gate_read_privacy"), "https://abastevo.com.br/privacidade/")
+            document(String(localized: "android.terms_gate_read_terms"), "https://abastevo.com.br/termos/",
+                     edition: PublishedDocuments.current?.terms)
+            document(String(localized: "android.terms_gate_read_privacy"), "https://abastevo.com.br/privacidade/",
+                     edition: PublishedDocuments.current?.privacy)
             if includeDeletion {
                 document(String(localized: "android.privacy_external_deletion"), "https://abastevo.com.br/excluir-conta/")
             }
@@ -138,11 +141,18 @@ private struct TermsDocumentLinks: View {
                 TermsFailureText(message: String(format: String(localized: "android.terms_gate_open_failed"), failedAddress))
             }
         }
+        .sheet(item: $selected) { article in
+            DocumentReader(article: article)
+        }
     }
 
-    private func document(_ title: String, _ address: String) -> some View {
+    private func document(_ title: String, _ address: String, edition: PublishedDocuments.Article? = nil) -> some View {
         Button {
             failedAddress = nil
+            if let edition {
+                selected = edition
+                return
+            }
             guard let url = URL(string: address) else {
                 failedAddress = address
                 return
@@ -156,7 +166,11 @@ private struct TermsDocumentLinks: View {
                     .font(.labelLarge)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                AbIcon("open_in_new", size: 22)
+                if edition == nil {
+                    AbIcon("open_in_new", size: 22)
+                } else {
+                    Image(systemName: "doc.text").accessibilityHidden(true)
+                }
             }
             .foregroundStyle(AbastevoTheme.accent(scheme))
             .padding(.horizontal, 12)
@@ -164,7 +178,7 @@ private struct TermsDocumentLinks: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(.isLink)
+        .accessibilityAddTraits(edition == nil ? .isLink : [])
     }
 }
 

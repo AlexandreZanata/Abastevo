@@ -10,7 +10,7 @@ import (
 	"testing/fstest"
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -65,21 +65,21 @@ WHERE (o.org_id,a.id,m.id)=($1,$2,$3)`, org, asset, x.member).Scan(&value); err 
 			t.Fatal(err)
 		}
 		files[step.filename] = &fstest.MapFile{Data: append(slices.Clone(raw), []byte("\nSELECT 1/0;\n")...)}
-		if _, err := migrate.Apply(ctx, f.AdminDSN, files); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+		if _, err := migratetest.Apply(ctx, f.AdminDSN, files); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 			t.Fatalf("%s did not reach the injected failure: %v", step.version, err)
 		}
 		if rows() != before || definition(step.function) != original {
 			t.Fatalf("%s changed populated rows or its installed function after rollback", step.version)
 		}
 		files[step.filename] = &fstest.MapFile{Data: raw}
-		if applied, err := migrate.Apply(ctx, f.AdminDSN, files); err != nil || !slices.Equal(applied, []string{step.version}) {
+		if applied, err := migratetest.Apply(ctx, f.AdminDSN, files); err != nil || !slices.Equal(applied, []string{step.version}) {
 			t.Fatalf("%s did not recover: %v / %v", step.version, applied, err)
 		}
 		if rows() != before || !strings.Contains(definition(step.function), step.witness) {
 			t.Fatalf("%s changed existing rows or missed its scoped function", step.version)
 		}
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, files); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, files); err != nil || len(applied) != 0 {
 		t.Fatalf("migration retry reapplied work: %v / %v", applied, err)
 	}
 }

@@ -22,6 +22,33 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
   <meta name="theme-color" content="#ffffff">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "@id": "{{CANONICAL_ORIGIN}}/como-usar/precos-anp/#webpage",
+        "url": "{{CANONICAL_ORIGIN}}/como-usar/precos-anp/",
+        "name": "Consultar os preços da ANP | Como usar | abastevo",
+        "headline": "Consultar os preços da ANP",
+        "description": "Como ler média, mínimo, máximo e contagem de postos pesquisados na tabela semanal ANP do aplicativo abastevo, com a semana datada.",
+        "dateModified": "2026-12-22",
+        "inLanguage": "pt-BR",
+        "isPartOf": { "@id": "{{CANONICAL_ORIGIN}}/#website" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "{{CANONICAL_ORIGIN}}/como-usar/precos-anp/#breadcrumbs",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Início", "item": "{{CANONICAL_ORIGIN}}/" },
+          { "@type": "ListItem", "position": 2, "name": "Como usar", "item": "{{CANONICAL_ORIGIN}}/como-usar/" },
+          { "@type": "ListItem", "position": 3, "name": "Consultar os preços da ANP", "item": "{{CANONICAL_ORIGIN}}/como-usar/precos-anp/" }
+        ]
+      }
+    ]
+  }
+  </script>
   <link rel="stylesheet" href="/assets/styles.css">
   <script type="module" src="/assets/main.js"></script>
 </head>
@@ -34,69 +61,68 @@
         <ol class="breadcrumb-list">
           <li><a href="/">Início</a></li>
           <li><a href="/como-usar/">Como usar</a></li>
-          <li><span aria-current="page">Consultar a tabela ANP</span></li>
+          <li><span aria-current="page">Consultar os preços da ANP</span></li>
         </ol>
       </nav>
       <article class="legal-article lesson-article">
-        <p><span class="lesson-availability">Disponível</span></p>
-        <h1>Consultar a tabela ANP</h1>
-        <p class="article-lead">Como ler média, mínimo, máximo e contagem de postos pesquisados na tabela semanal ANP do aplicativo abastevo, com a semana datada.</p>
-        <p class="lesson-context">Lição TU05 · 5 passos. Capturas reais do aplicativo Android em desenvolvimento, feitas em 17 de novembro de 2026 em um emulador, com dados públicos da ANP.</p>
+        <h1>Consultar os preços da ANP</h1>
+        <p class="article-lead">Leia a média semanal da ANP por combustível e veja o menor preço.</p>
+        <p class="lesson-context">5 passos. Capturas reais do aplicativo Android em desenvolvimento, feitas em 17 de novembro, 21 de dezembro e 22 de dezembro de 2026 em um emulador, com dados públicos da ANP.</p>
         <ol class="lesson-steps">
           <li class="lesson-step" id="tu05-s1">
-            <h2>Passo 1: Preços na sua cidade</h2>
+            <h2>Passo 1: Veja os preços da sua cidade</h2>
             <p>Na aba "Explorar", role até "Preços na sua cidade". Cada cartão mostra a média semanal da ANP para um combustível, o número de postos pesquisados e o selo "ANP".</p>
             <div class="tutorial-visual">
               <div class="tutorial-frame">
                 <img src="/assets/app/fuel-prices-01-anp-average-cards-720w.webp" srcset="/assets/app/fuel-prices-01-anp-average-cards-360w.webp 360w, /assets/app/fuel-prices-01-anp-average-cards-720w.webp 720w, /assets/app/fuel-prices-01-anp-average-cards-1080w.webp 1080w" sizes="(min-width: 24rem) 272px, 76vw" width="360" height="640" loading="lazy" decoding="async" alt="Seção “Preços na sua cidade” em São Paulo, SP. O cabeçalho mostra a semana de 8 a 14 de novembro de 2026, e os cartões de combustíveis exibem o selo ANP.">
                 <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Preços na sua cidade"><rect x="24" y="380" width="960" height="180" rx="24"></rect><circle cx="56" cy="380" r="48"></circle><text x="56" y="380" font-size="52">1</text></svg>
               </div>
-              <p class="lesson-meta">Captura de 17 de novembro de 2026 · São Paulo, SP</p>
+              <p class="lesson-meta">Captura de 21 de dezembro de 2026 · São Paulo, SP</p>
             </div>
             <p><strong>Resultado esperado:</strong> A semana no cabeçalho informa o período da pesquisa. O selo ANP nos cartões identifica a fonte das médias.</p>
             <p><strong>Se não funcionar:</strong> Sem cartões? Confira a cidade no topo e use "Sincronizar agora" nas configurações.</p>
           </li>
           <li class="lesson-step" id="tu05-s2">
-            <h2>Passo 2: Cartões de combustível</h2>
+            <h2>Passo 2: Role para ver os combustíveis</h2>
             <p>Role a lista para ver os demais combustíveis: Diesel S500, Diesel S10, GNV e GLP (13 kg).</p>
             <div class="tutorial-visual">
               <div class="tutorial-frame">
                 <img src="/assets/app/fuel-prices-02-more-fuels-720w.webp" srcset="/assets/app/fuel-prices-02-more-fuels-360w.webp 360w, /assets/app/fuel-prices-02-more-fuels-720w.webp 720w, /assets/app/fuel-prices-02-more-fuels-1080w.webp 1080w" sizes="(min-width: 24rem) 272px, 76vw" width="360" height="640" loading="lazy" decoding="async" alt="Cartões de Diesel S500, Diesel S10, GNV e GLP (13 kg) com valor de referência, número de postos pesquisados e selo ANP.">
-                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Cartões de combustível"><rect x="36" y="828" width="1008" height="302" rx="24"></rect><circle cx="56" cy="828" r="48"></circle><text x="56" y="828" font-size="52">2</text></svg>
+                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Cartões de combustível"><rect x="36" y="763" width="1008" height="302" rx="24"></rect><circle cx="56" cy="763" r="48"></circle><text x="56" y="763" font-size="52">2</text></svg>
               </div>
-              <p class="lesson-meta">Captura de 17 de novembro de 2026 · São Paulo, SP</p>
+              <p class="lesson-meta">Captura de 22 de dezembro de 2026 · São Paulo, SP</p>
             </div>
             <p><strong>Resultado esperado:</strong> Cada cartão repete o mesmo padrão: valor de referência, número de postos pesquisados e selo "ANP".</p>
             <p><strong>Se não funcionar:</strong> O GLP é vendido em botijão de 13 kg; o valor do cartão é do botijão, não do litro.</p>
           </li>
           <li class="lesson-step" id="tu05-s3">
-            <h2>Passo 3: Ver no mapa</h2>
-            <p>No fim da lista, "Ver no mapa" abre o mapa da cidade. Os atalhos abaixo levam a "Localização", "Histórico", "Postos", "Veículos" e "Configurações".</p>
+            <h2>Passo 3: Abra o mapa e os atalhos</h2>
+            <p>No fim da lista, toque em "Ver no mapa" para abrir o mapa da cidade. Os atalhos abaixo levam a "Localização", "Histórico", "Postos", "Veículos" e "Configurações".</p>
             <div class="tutorial-visual">
               <div class="tutorial-frame">
                 <img src="/assets/app/fuel-prices-03-home-shortcuts-720w.webp" srcset="/assets/app/fuel-prices-03-home-shortcuts-360w.webp 360w, /assets/app/fuel-prices-03-home-shortcuts-720w.webp 720w, /assets/app/fuel-prices-03-home-shortcuts-1080w.webp 1080w" sizes="(min-width: 24rem) 272px, 76vw" width="360" height="640" loading="lazy" decoding="async" alt="Fim da lista de preços com o botão “Ver no mapa” e os atalhos “Localização”, “Histórico”, “Postos”, “Veículos” e “Configurações”.">
                 <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Ver no mapa"><rect x="32" y="1178" width="1014" height="166" rx="24"></rect><circle cx="56" cy="1178" r="48"></circle><text x="56" y="1178" font-size="52">3</text></svg>
               </div>
-              <p class="lesson-meta">Captura de 17 de novembro de 2026 · São Paulo, SP</p>
+              <p class="lesson-meta">Captura de 22 de dezembro de 2026 · São Paulo, SP</p>
             </div>
             <p><strong>Resultado esperado:</strong> Cada atalho abre a tela correspondente.</p>
             <p><strong>Se não funcionar:</strong> As mesmas telas também ficam em "Perfil", na lista "Ferramentas e referências".</p>
           </li>
           <li class="lesson-step" id="tu05-s4">
-            <h2>Passo 4: Filtros</h2>
+            <h2>Passo 4: Escolha como ordenar</h2>
             <p>Toque em "Filtros" para abrir "Ordenar preços" e escolha entre "Média de preço", "Menor preço" e "Maior preço".</p>
             <div class="tutorial-visual">
               <div class="tutorial-frame">
                 <img src="/assets/app/fuel-prices-04-sort-prices-720w.webp" srcset="/assets/app/fuel-prices-04-sort-prices-360w.webp 360w, /assets/app/fuel-prices-04-sort-prices-720w.webp 720w, /assets/app/fuel-prices-04-sort-prices-1080w.webp 1080w" sizes="(min-width: 24rem) 272px, 76vw" width="360" height="640" loading="lazy" decoding="async" alt="Diálogo “Ordenar preços” com as opções “Média de preço” (marcada), “Menor preço” e “Maior preço”.">
-                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Filtros"><rect x="100" y="962" width="460" height="116" rx="24"></rect><circle cx="100" cy="962" r="48"></circle><text x="100" y="962" font-size="52">4</text></svg>
+                <svg class="tutorial-overlay" viewBox="0 0 1080 1920" role="img" aria-label="Destaque: Filtros"><rect x="100" y="964" width="460" height="116" rx="24"></rect><circle cx="100" cy="964" r="48"></circle><text x="100" y="964" font-size="52">4</text></svg>
               </div>
-              <p class="lesson-meta">Captura de 17 de novembro de 2026 · São Paulo, SP</p>
+              <p class="lesson-meta">Captura de 22 de dezembro de 2026 · São Paulo, SP</p>
             </div>
             <p><strong>Resultado esperado:</strong> A opção marcada passa a valer para todos os cartões.</p>
             <p><strong>Se não funcionar:</strong> Toque fora do diálogo para fechar sem mudar nada.</p>
           </li>
           <li class="lesson-step" id="tu05-s5">
-            <h2>Passo 5: Menor preço</h2>
+            <h2>Passo 5: Compare o menor preço</h2>
             <p>Com "Menor preço", cada cartão mostra o menor valor pesquisado para o combustível naquela semana.</p>
             <div class="tutorial-visual">
               <div class="tutorial-frame">
@@ -110,7 +136,7 @@
           </li>
         </ol>
         <nav class="lesson-nav" aria-label="Navegar entre capítulos">
-          <a href="/como-usar/escolher-cidade/" class="btn-secondary"><span class="lesson-nav-label"><span aria-hidden="true">←</span> Anterior</span><span class="lesson-nav-title">Escolher cidade</span></a>
+          <a href="/como-usar/buscar/" class="btn-secondary"><span class="lesson-nav-label"><span aria-hidden="true">←</span> Anterior</span><span class="lesson-nav-title">Buscar cidades e postos</span></a>
           <a href="/como-usar/semanas-anp/" class="btn-primary"><span class="lesson-nav-label">Próximo <span aria-hidden="true">→</span></span><span class="lesson-nav-title">Trocar ou baixar uma semana</span></a>
         </nav>
         <h2 id="continue-explorando">Continue explorando</h2>

@@ -86,6 +86,16 @@ class StagingManifests(unittest.TestCase):
         for container in pod["containers"]:
             self.assertEqual(container["imagePullPolicy"],"IfNotPresent")
 
+    def test_pauta_only_api_receives_the_optional_payment_link_secret(self):
+        pod=obj("api-deployment.yaml")["spec"]["template"]["spec"]
+        keys={"MODE","SALES","PRICE_ID","LINK_ID","LINK_URL","PORTAL_URL","WEBHOOK_SECRET"}
+        for container in pod["containers"]:
+            values={e["name"]: e for e in container["env"] if e["name"].startswith("ANPFUEL_PAUTA_")}
+            self.assertEqual(set(values), {"ANPFUEL_PAUTA_"+k for k in keys} if container["name"]=="api" else set())
+            for k, entry in values.items():
+                self.assertEqual(entry, {"name":k, "valueFrom":{"secretKeyRef":{
+                    "name":"abastevo-pauta", "key":k, "optional":True}}})
+
     def test_runtime_login_and_enterprise_switch(self):
         # EMP-REL-002 / EDR-366: both serving containers read the runtime DSN
         # key and the enterprise switch; schema work keeps the owner DSN.
@@ -107,6 +117,24 @@ class StagingManifests(unittest.TestCase):
         registry=(ROOT/"registry-sync-cronjob.yaml").read_text()
         self.assertIn("key: ANPFUEL_DATABASE_URL",registry)
         self.assertNotIn("ANPFUEL_RUNTIME_DATABASE_URL",registry)
+
+    def test_serving_containers_hold_no_owner_credentials(self):
+        # envFrom loads the whole Secret. An explicit empty value wins over it,
+        # so a compromised API or worker never reads the database owner or the
+        # storage root; both images run as uid 65532 and need no capability.
+        pod=obj("api-deployment.yaml")["spec"]["template"]["spec"]
+        self.assertFalse(pod["automountServiceAccountToken"])
+        for container in pod["containers"]:
+            env={e["name"]:e.get("value") for e in container["env"]}
+            for name in ("DATABASE_USER","DATABASE_PASSWORD","DATABASE_NAME","MINIO_ROOT_USER","MINIO_ROOT_PASSWORD"):
+                self.assertEqual(env[name],"",container["name"])
+            self.assertEqual(container["securityContext"],{"allowPrivilegeEscalation":False,"capabilities":{"drop":["ALL"]},"runAsNonRoot":True})
+
+    def test_public_reads_are_cached_and_bounded(self):
+        [api]=[c for c in obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"] if c["name"]=="api"]
+        env={e["name"]:e.get("value") for e in api["env"]}
+        self.assertTrue(0<int(env["ANPFUEL_PUBLIC_CACHE_MB"])<=64)
+        self.assertGreaterEqual(int(env["ANPFUEL_PUBLIC_READS_PER_SECOND"]),10)
 
     def test_monitoring_cronjob_is_isolated_and_read_only(self):
         # The alert evaluator reads the database through its own read-only
@@ -140,7 +168,7 @@ class StagingManifests(unittest.TestCase):
         self.assertTrue(container["resources"]["limits"] and container["resources"]["requests"])
         role=(ROOT.parent.parent/"db"/"monitoring-role.sql").read_text()
         grants=re.findall(r"^GRANT (.+?) ON",role,re.M)
-        self.assertEqual(grants,["USAGE","SELECT (id, status, lease_token, created_at)","SELECT (job_id, lease_token)"])
+        self.assertEqual(grants,["USAGE","SELECT (id, status, lease_token, created_at)","SELECT (job_id, lease_token)","SELECT (state, pilot, approved, requested_at)"])
         self.assertIn("default_transaction_read_only = on",role)
 
     def test_daily_backup_cronjob_is_bounded_and_isolated(self):
@@ -252,7 +280,7 @@ class StagingManifests(unittest.TestCase):
         self.assertIn("mc ilm import owned/abastevo-dev-photos",script)
         lifecycle=json.loads(script.split("<<'LIFECYCLE'\n",1)[1].split("\nLIFECYCLE",1)[0])
         prefixes={rule["Filter"]["Prefix"]:rule["Expiration"]["Days"] for rule in lifecycle["Rules"]}
-        self.assertEqual(prefixes,{"q/":1,"f/":1,"org/":1,"training/":1})
+        self.assertEqual(prefixes,{"q/":1,"f/":1,"org/":1,"claims/":1,"training/":1})
         self.assertTrue(all(rule["Status"]=="Enabled" for rule in lifecycle["Rules"]))
 
     def test_render_keeps_shell_variables(self):

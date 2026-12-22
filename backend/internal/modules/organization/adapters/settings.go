@@ -384,6 +384,39 @@ func (s *SettingsStore) ListResponsibilityMembers(ctx context.Context, scope ker
 	}
 	return result, nil
 }
+func (s *SettingsStore) ListPlaces(ctx context.Context, scope kernel.OrgScope, actor app.CompanyActor, member string, f app.PlacesFilter) (app.PlacesPage, error) {
+	if e := legalCall(scope, actor, member); e != nil {
+		return app.PlacesPage{}, e
+	}
+	if e := f.Validate(); e != nil {
+		return app.PlacesPage{}, e
+	}
+	if !s.ready() {
+		return app.PlacesPage{}, app.ErrUnavailable
+	}
+	result := app.PlacesPage{Places: []app.Place{}}
+	e := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
+		if e := s.authorize(ctx, tx, scope, actor, member, false); e != nil {
+			return e
+		}
+		rows, e := q.New(tx).ListActivePlaces(ctx, q.ListActivePlacesParams{OrgID: scope.OrgID().String(), Kind: string(f.Kind), AfterID: f.AfterID, RowLimit: int32(f.Limit + 1)})
+		if e != nil {
+			return e
+		}
+		if len(rows) > f.Limit {
+			rows = rows[:f.Limit]
+			result.NextID = rows[f.Limit-1].ID
+		}
+		for _, row := range rows {
+			result.Places = append(result.Places, app.Place{ID: row.ID, Name: row.Name, Code: row.Code})
+		}
+		return nil
+	})
+	if e != nil {
+		return app.PlacesPage{}, settingsError(ctx, e)
+	}
+	return result, nil
+}
 func (s *SettingsStore) ListSettings(ctx context.Context, scope kernel.OrgScope, actor app.CompanyActor, member string, f app.SettingsFilter) (app.SettingsPage, error) {
 	if e := legalCall(scope, actor, member); e != nil {
 		return app.SettingsPage{}, e

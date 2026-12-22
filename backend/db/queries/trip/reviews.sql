@@ -44,13 +44,17 @@ WHERE m.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND m.id=CAST(sqlc.arg(membe
 SELECT COALESCE(org_sync_review_employee_canonical(CAST(sqlc.arg(org_id)::text AS uuid),CAST(sqlc.arg(id)::text AS uuid))::text,'')::text AS canonical_employee_id;
 
 -- name: TripReviewQueue :many
--- Trips whose latest entry is SUBMITTED or IN_REVIEW, in submission order.
+-- Trips whose latest entry is SUBMITTED or IN_REVIEW, in submission order,
+-- within the reviewer's reach over the stored trip (B-BR-EMP-700).
 SELECT t.id::text AS id,t.asset_id::text AS asset_id,t.driver_employee_id::text AS driver_employee_id,t.reporting_day::text AS reporting_day,
  h.state,h.revision,s.recorded_at AS submitted_at
 FROM org_trip_review_entries s
 JOIN org_trips t ON(t.org_id,t.id)=(s.org_id,s.trip_id)
 JOIN LATERAL(SELECT e.state,e.revision FROM org_trip_review_entries e WHERE e.org_id=s.org_id AND e.trip_id=s.trip_id ORDER BY e.sequence DESC LIMIT 1) h ON true
 WHERE s.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND s.kind='SUBMIT' AND h.state IN('SUBMITTED','IN_REVIEW')
+ AND(sqlc.arg(reach_all)::boolean OR t.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR t.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[])
+  OR t.asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=t.org_id AND l.team_id=ANY(sqlc.arg(reach_teams)::text[]::uuid[]) AND l.employee_id IN(t.author_employee_id,t.driver_employee_id)
+   AND l.started_at<=t.received_at AND(l.ended_at IS NULL OR l.ended_at>t.received_at)))
  AND(sqlc.arg(after_id)::text='' OR(s.recorded_at,s.trip_id)>(SELECT a.recorded_at,a.trip_id FROM org_trip_review_entries a
   WHERE a.org_id=s.org_id AND a.kind='SUBMIT' AND a.trip_id=CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid)))
 ORDER BY s.recorded_at,s.trip_id

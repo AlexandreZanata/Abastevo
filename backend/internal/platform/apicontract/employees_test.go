@@ -10,7 +10,7 @@ func TestEmployeeContractExamplesAndGuardDrift(t *testing.T) {
 	if err := ValidateOrganizationRoutes(router, document); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"EnterpriseEmployeeCreateRequest", "EnterpriseEmployeeChangeRequest", "EnterpriseEmployeeCompleteRequest", "EnterpriseEmployeeReadRequest", "EnterpriseEmployeeMatchesRequest", "EnterpriseEmployeeListRequest", "EnterpriseEmployeeAcknowledgement", "EnterpriseEmployeeView", "EnterpriseEmployeePage"} {
+	for _, name := range []string{"EnterpriseEmployeeCreateRequest", "EnterpriseEmployeeChangeRequest", "EnterpriseEmployeeCompleteRequest", "EnterpriseEmployeeReadRequest", "EnterpriseEmployeeMatchesRequest", "EnterpriseEmployeeListRequest", "EnterpriseEmployeeAcknowledgement", "EnterpriseEmployeeView", "EnterpriseEmployeePage", "EnterpriseDriverProfileRequest", "EnterpriseDriverProfileReadRequest", "EnterpriseDriverProfileAcknowledgement", "EnterpriseDriverProfile"} {
 		schema := document.Components.Schemas[name]
 		if schema == nil || schema.Value == nil || schema.Value.Example == nil {
 			t.Fatal("missing employee schema/example", name)

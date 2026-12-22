@@ -93,7 +93,7 @@ Every state name below is canonical. "Kind" is O (operational), S (sync), R (rev
 | Live position freshness (derived) | O | `CURRENT`, `STALE`, `NO_SIGNAL` | [gps-navigation](modules/gps-navigation.md) |
 | Operation | S | §2 | [10-offline-sync](offline-sync.md) |
 | Fueling | R | BR-REV states, plus `VOIDED` | [fuelings](modules/fuelings.md) |
-| Consumption interval (derived) | L | `COMPUTED`, `INSUFFICIENT_DATA`, `SUPERSEDED` | [fuelings](modules/fuelings.md) |
+| Consumption interval (derived) | L | `COMPUTED`, `INSUFFICIENT_DATA` | [fuelings](modules/fuelings.md) |
 | Document: storage | L | `UPLOADING`, `RECEIVED`, `STORED`, `QUARANTINED`, `FAILED`, `REPLACED`, `DELETED` | [documents](modules/documents.md) |
 | Document: extraction | L | `NONE`, `PENDING`, `DONE`, `FAILED` | [documents](modules/documents.md) |
 | Document: structure | L | `NOT_APPLICABLE`, `UNCHECKED`, `STRUCTURE_OK`, `STRUCTURE_INVALID` | [documents](modules/documents.md) |
@@ -102,8 +102,8 @@ Every state name below is canonical. "Kind" is O (operational), S (sync), R (rev
 | Document: fiscal consultation | L | `NOT_CONSULTED`, `AUTHORIZED_AS_OF`, `CANCELLED_AS_OF`, `UNAVAILABLE` | [documents](modules/documents.md) |
 | Expense | R | BR-REV states, plus `VOIDED` | [expenses-finance](modules/expenses-finance.md) |
 | Approval step | R | `PENDING`, `APPROVED`, `RETURNED`, `REJECTED`, `SKIPPED` | [expenses-finance](modules/expenses-finance.md) |
-| Payable | L | `OPEN`, `PARTIALLY_SETTLED`, `SETTLED`, `CANCELLED` | [expenses-finance](modules/expenses-finance.md) |
-| Advance | L | `REQUESTED`, `APPROVED`, `PAID`, `PARTIALLY_ACCOUNTED`, `ACCOUNTED`, `REJECTED`, `CANCELLED` | [expenses-finance](modules/expenses-finance.md) |
+| Payable | L | `OPEN`, `PARTIALLY_SETTLED`, `SETTLED`, `OVERPAID` (a cost fell or was voided after its payment), `CANCELLED` | [expenses-finance](modules/expenses-finance.md) |
+| Advance | L | `REQUESTED`, `APPROVED`, `PAID`, `PARTIALLY_ACCOUNTED`, `ACCOUNTED`, `REJECTED`, `CANCELLED` (derived from the entries; an advance is recorded when already given, so `REQUESTED`, `APPROVED` and `REJECTED` have no producer, EDR-438) | [expenses-finance](modules/expenses-finance.md) |
 | Budget hold | L | `ACTIVE`, `CONSUMED`, `RELEASED`, `EXPIRED` | [expenses-finance](modules/expenses-finance.md) |
 | Period | L | `OPEN`, `LOCKED`, `REOPENED` (a month without history is `OPEN` at the implicit revision 1; `LOCK`, `REOPEN` with reason and `RELOCK` append history; `LOCKED` revisions are even, EDR-148) | [expenses-finance](modules/expenses-finance.md) |
 | Work order | O | `DRAFT`, `REQUESTED`, `QUOTED`, `APPROVED`, `SCHEDULED`, `IN_EXECUTION`, `COMPLETED`, `CLOSED`, `REJECTED`, `CANCELLED` | [maintenance](modules/maintenance.md) |
@@ -111,7 +111,7 @@ Every state name below is canonical. "Kind" is O (operational), S (sync), R (rev
 | Stock measurement reconciliation | L | `OPEN`, `EXPLAINED`, `ADJUSTED` | [fuel-stock](modules/fuel-stock.md) |
 | Finding | R | `OPEN`, `IN_REVIEW`, `CONFIRMED`, `JUSTIFIED`, `FALSE_POSITIVE`, `DISMISSED`, `SUPERSEDED` | [intelligence](modules/intelligence.md) |
 | Export job | L | `QUEUED`, `RUNNING`, `READY`, `EXPIRED`, `FAILED` (`RUNNING`→`QUEUED` is a fenced lease release; the last attempt or a lease expired on it ends `FAILED` with `EXPORT_ATTEMPTS_EXHAUSTED`) | [intelligence](modules/intelligence.md) |
-| Import batch | L | `UPLOADED`, `PARSED`, `MAPPED`, `VALIDATED`, `CONFIRMED`, `APPLYING`, `APPLIED`, `APPLIED_WITH_ERRORS`, `FAILED`, `CANCELLED`, `REVERTED` | [imports-notifications-integrations](modules/imports-notifications-integrations.md) |
+| Import batch | L | `UPLOADED`, `PARSED`, `MAPPED`, `VALIDATED`, `CONFIRMED`, `APPLYING`, `APPLIED`, `APPLIED_WITH_ERRORS`, `FAILED`, `CANCELLED`, `REVERTED` (a batch of past fuelings is stored `APPLIED` and may become `REVERTED` once; the earlier states live in the page and have no record, EDR-448) | [imports-notifications-integrations](modules/imports-notifications-integrations.md) |
 | Notification | L | `PENDING`, `DELIVERED`, `FAILED`, `SUPPRESSED` (PENDING = registered request not yet dispatched; DELIVERED/SUPPRESSED are per-recipient IN_APP history with reasons INELIGIBLE, MUTED, LIMITED; FAILED belongs to the external channels of EMP-NOTIF-002) | [imports-notifications-integrations](modules/imports-notifications-integrations.md) |
 | Integration connection | L | `CONFIGURED`, `ACTIVE`, `DEGRADED`, `DISABLED` | [imports-notifications-integrations](modules/imports-notifications-integrations.md) |
 | Station claim | R | `DRAFT`, `AWAITING_PROOF`, `CHECKING`, `NEEDS_INFORMATION`, `IN_REVIEW`, `APPROVED`, `DENIED`, `CANCELLED`, `EXPIRED` (existing, wire-frozen) | [station-claims](modules/station-claims.md) |

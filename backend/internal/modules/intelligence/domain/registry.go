@@ -49,6 +49,19 @@ const (
 	ReasonLowCoverage           InsufficiencyReason = "LOW_COVERAGE"
 	ReasonConditionMismatch     InsufficiencyReason = "CONDITION_MISMATCH"
 	ReasonConditionUnknown      InsufficiencyReason = "CONDITION_UNKNOWN"
+	ReasonPendingReview         InsufficiencyReason = "PENDING_REVIEW"
+	ReasonDeclaredGap           InsufficiencyReason = "DECLARED_GAP"
+	ReasonReadingMissing        InsufficiencyReason = "READING_MISSING"
+	ReasonReadingSuspect        InsufficiencyReason = "READING_SUSPECT"
+	ReasonReadingOrder          InsufficiencyReason = "READING_ORDER"
+	ReasonMeterChanged          InsufficiencyReason = "METER_CHANGED"
+	ReasonMixedProducts         InsufficiencyReason = "MIXED_PRODUCTS"
+	ReasonProductNotAccepted    InsufficiencyReason = "PRODUCT_NOT_ACCEPTED"
+	ReasonSharedUsage           InsufficiencyReason = "SHARED_USAGE"
+	ReasonCNGUnsupported        InsufficiencyReason = "CNG_METHOD_UNSUPPORTED"
+	ReasonNoFullTank            InsufficiencyReason = "NO_FULL_TANK"
+	ReasonImportedMix           InsufficiencyReason = "IMPORTED_MIX"
+	ReasonImportedOrder         InsufficiencyReason = "IMPORTED_ORDER"
 )
 
 type IndicatorSpec struct {

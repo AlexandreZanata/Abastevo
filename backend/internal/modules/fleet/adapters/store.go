@@ -62,6 +62,8 @@ func AssetAuditDefinitions() []audit.Definition {
 	definitions := append([]audit.Definition{{Action: "fleet.asset.created", TargetType: "asset"}, {Action: "fleet.asset.changed", TargetType: "asset"}, {Action: "fleet.asset.discarded", TargetType: "asset"}, {Action: "fleet.asset.activated", TargetType: "asset"}}, lifecycleAuditDefinitions()...)
 	definitions = append(definitions, assignmentAuditDefinitions()...)
 	definitions = append(definitions, reservationAuditDefinitions()...)
+	definitions = append(definitions, transferAuditDefinitions()...)
+	definitions = append(definitions, tenureAuditDefinitions()...)
 	return append(definitions, attachmentAuditDefinitions()...)
 }
 func validID(raw string) bool { id, e := kernel.ParseOrgID(raw); return e == nil && id.String() == raw }
@@ -395,29 +397,29 @@ func (s *AssetStore) ListAssets(ctx context.Context, scope kernel.OrgScope, acto
 	}
 	page := app.AssetPage{Assets: []app.AssetView{}}
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		org := scope.OrgID().String()
-		if err := s.authorize(ctx, tx, scope, actor, member, org, app.FleetRead); err != nil {
-			return err
-		}
-		ids, err := q.New(tx).ListAssetIDs(ctx, q.ListAssetIDsParams{OrgID: org, AfterID: filter.AfterID, State: string(filter.State), Kind: string(filter.Kind), RowLimit: int32(filter.Limit + 1)})
-		if err != nil {
-			return err
-		}
-		more := len(ids) > filter.Limit
-		if more {
-			ids = ids[:filter.Limit]
-		}
-		for _, id := range ids {
-			view, err := loadAsset(ctx, tx, scope, id)
+		return access.WithinReach(func() (permission.Reach, error) { return s.Authority.FleetReachTx(ctx, tx, scope, actor, member) }, func(reach permission.Reach) error {
+			text, key := filter.SearchTerms()
+			ids, err := q.New(tx).ListAssetIDs(ctx, q.ListAssetIDsParams{OrgID: scope.OrgID().String(), AfterID: filter.AfterID, State: string(filter.State), Kind: string(filter.Kind),
+				ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, Search: text, SearchKey: key, RowLimit: int32(filter.Limit + 1)})
 			if err != nil {
 				return err
 			}
-			page.Assets = append(page.Assets, view)
-		}
-		if more && len(ids) > 0 {
-			page.NextID = ids[len(ids)-1]
-		}
-		return s.authorize(ctx, tx, scope, actor, member, org, app.FleetRead)
+			more := len(ids) > filter.Limit
+			if more {
+				ids = ids[:filter.Limit]
+			}
+			for _, id := range ids {
+				view, err := loadAsset(ctx, tx, scope, id)
+				if err != nil {
+					return err
+				}
+				page.Assets = append(page.Assets, view)
+			}
+			if more {
+				page.NextID = ids[len(ids)-1]
+			}
+			return nil
+		})
 	})
 	if err != nil {
 		return app.AssetPage{}, storeError(ctx, err)

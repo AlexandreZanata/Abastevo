@@ -23,7 +23,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func testDSN(t *testing.T) string {
@@ -75,7 +75,7 @@ func freshRegistrar(t *testing.T) *Registrar {
 	}
 	u.Path = "/" + name
 	dsn := u.String()
-	applied, err := migrate.Apply(ctx, dsn, dbmigrations.Files)
+	applied, err := migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

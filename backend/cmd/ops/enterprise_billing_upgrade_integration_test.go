@@ -17,7 +17,7 @@ import (
 	billing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgbilling/domain"
 	capability "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
 	payment "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/payments/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -90,7 +90,7 @@ func TestReviewedChargeBindingUpgradePreservesPriorSettlement(t *testing.T) {
 		t.Fatal(err)
 	}
 	prior[migrationName] = &fstest.MapFile{Data: append(slices.Clone(raw), []byte("\nSELECT 1/0;\n")...)}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, prior); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, prior); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatalf("expected injected migration failure: %v", err)
 	}
 	var approvalsAbsent bool
@@ -99,7 +99,7 @@ func TestReviewedChargeBindingUpgradePreservesPriorSettlement(t *testing.T) {
 		t.Fatalf("failed migration changed billing proof or left its approvals table: %v / %v", approvalsAbsent, err)
 	}
 	prior[migrationName] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, prior); err != nil || !slices.Equal(applied, []string{"000289"}) || proof() != before {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, prior); err != nil || !slices.Equal(applied, []string{"000289"}) || proof() != before {
 		t.Fatalf("migration recovery changed billing proof: %v / %v", applied, err)
 	}
 	if receipt, err := intake.RecordSettlement(ctx, notice, fact); err != nil || !receipt.Replayed ||

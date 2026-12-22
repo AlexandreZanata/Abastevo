@@ -6,16 +6,17 @@ summary: "Compara los precios del surtidor con la regla del 70 % o con el consum
 slug: calculadora-etanol-o-gasolina
 primaryQuery: "calculadora etanol o gasolina"
 datePublished: 2026-11-17
-dateModified: 2026-11-21
+dateModified: 2026-12-21
 translationOf: /ferramentas/etanol-ou-gasolina/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-21
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-21
 related:
   - /es/guias/etanol-o-gasolina/
   - /es/guias/calcular-consumo-medio/
   - /es/guias/gasolina-regular-o-con-aditivos/
+  - /es/consumo-de-autos/
   - /es/precios/
 ---
 
@@ -40,6 +41,9 @@ combustibles, usa la relación entre los consumos (km/l con etanol ÷ km/l con
 gasolina), que es más precisa para ese vehículo. Mira cómo medirlo en la guía
 [cómo calcular el consumo medio](/guias/como-calcular-consumo-medio/) (en
 portugués).
+
+¿No lo mediste? Elige la versión exacta en el campo “Tu auto”: la calculadora usa los valores de la tabla del Inmetro. También están
+en la página de [consumo de los autos](/es/consumo-de-autos/).
 
 ## Ejemplo resuelto
 
@@ -95,7 +99,7 @@ referencia de la misma semana:
    explica la misma cuenta.
 
 Las capturas de pantalla están en la página en portugués, muestran la interfaz
-en portugués y son del 17 de noviembre de 2026. La primera muestra las medias de la ANP en São Paulo, SP,
+en portugués y son del 17 de noviembre, del 21 de diciembre y del 22 de diciembre de 2026. La primera muestra las medias de la ANP en São Paulo, SP,
 de la semana del 8 al 14 de noviembre de 2026: la media del etanol dividida
 por la de la gasolina regular es 4,09 ÷ 6,34 ≈ 0,65. Consulta el tutorial
 [Consultar la tabla de la ANP](/es/como-usar/consultar-precios-anp/).

@@ -42,13 +42,15 @@ func TestSelfDeleteInternalFailuresAreUnavailableNotUnauthenticated(t *testing.T
 	}
 }
 
-func TestRevendasCancelBeforeAccountErasure(t *testing.T) {
+func TestCancelRenewalBeforeAccountErasure(t *testing.T) {
 	f := newProviderHandler(t)
 	sess := f.signup(t, "renewal@example.invalid", "482916")
-	svcOf(t, f).RequestBillingExit = func(context.Context, string) error { return domain.ErrRevendasRenewal }
-	rec := f.call(t, "POST", "/v1/accounts/deletion", deleteBody(sess))
-	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "account.revendas_renewal") {
-		t.Fatal(rec.Code)
+	for code, open := range map[string]error{"account.revendas_renewal": domain.ErrRevendasRenewal, "account.pauta_renewal": domain.ErrPautaRenewal} {
+		svcOf(t, f).RequestBillingExit = func(context.Context, string) error { return open }
+		rec := f.call(t, "POST", "/v1/accounts/deletion", deleteBody(sess))
+		if rec.Code != 409 || !strings.Contains(rec.Body.String(), code) {
+			t.Fatal(code, rec.Code)
+		}
 	}
 	if response := f.call(t, "POST", "/v1/accounts/providers/list", deleteBody(sess)); response.Code != 200 {
 		t.Fatal("lost session")

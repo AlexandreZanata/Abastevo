@@ -232,9 +232,15 @@ variables (repository variables in CI). Without them it ships no ad offer.
    content → Ads: "Yes, my app contains ads"; Advertising ID: not used; Data
    safety: add the AdMob rows of the
    [Play readiness record](../../store/play-readiness.md#ads-admob-rewarded-video).
-7. Publish the updated privacy policy (version 1.2, section "Anúncios
+7. Publish the updated privacy policy (version 1.2 or later, section "Anúncios
    recompensados") with or before that build. The app carries privacy version
-   `1.2` (B-BR-TA03), so after updating, every user sees the terms screen once
+   `1.3` (B-BR-TA03), so after updating, every user sees the terms screen once
    more and accepts the new version.
 8. After the release that adds the tables, apply `infra/db/runtime-role.sql`
    by hand as for every schema change.
+
+### B-BR-ADS-11 / BUC-ADS-01 — An optional second unit for iOS
+
+Keep the existing Android unit, account, credit policy, transaction deduplication and ticket limits. An operator can add a distinct rewarded unit from the same publisher in `ANPFUEL_ADS_IOS_REWARDED_AD_UNIT`. A verified callback can name either configured unit. The two apps share each account's quota and balance. A ticket still admits exactly one credit across all devices. Do not treat the callback's amount, name or user ID as evidence.
+
+An enabled offer may carry the public `ios_ad_unit` ID, including in an issued ticket. Only send it when the optional unit is valid and the server is configured. iOS must compare it to its own build configuration before presenting an ad. An old or Android-only deployment cannot offer a payable iOS impression. Never use an Android ID as the iOS fallback. Invalid optional configuration leaves iOS off without interfering with the existing Android channel. Do not configure sample units on a live service.

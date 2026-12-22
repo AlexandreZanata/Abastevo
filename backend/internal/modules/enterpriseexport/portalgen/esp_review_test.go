@@ -64,6 +64,7 @@ func espPromote(t *testing.T, artifact, root string) ReleaseState {
 }
 
 func TestESPReviewPauseRecoversOnlyThroughPromote(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidate(t, "Review Alfa")
 	second := releaseCandidate(t, "Review Beta")
@@ -123,6 +124,7 @@ func TestESPReviewPauseRecoversOnlyThroughPromote(t *testing.T) {
 }
 
 func TestESPReviewRevokedSourceCannotReturnByAnotherHash(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	revoked := espOfficialArtifact(t, "Review Revogada")
 	espPromote(t, revoked, root)
@@ -171,6 +173,7 @@ func TestESPReviewRevokedSourceCannotReturnByAnotherHash(t *testing.T) {
 }
 
 func TestESPReviewOfficialOnlyPublicPreflight(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
 	out := filepath.Join(t.TempDir(), "official-public")
@@ -203,6 +206,7 @@ func TestESPReviewOfficialOnlyPublicPreflight(t *testing.T) {
 }
 
 func TestESPReviewOfficialOnlyRejectsUndeclaredCSV(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
 	out := filepath.Join(t.TempDir(), "official")

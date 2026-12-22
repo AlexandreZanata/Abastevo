@@ -1,0 +1,189 @@
+{
+  "lessonId": "TU04",
+  "slug": "buscar",
+  "titlePtBr": "Buscar cidades e postos",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu04-s1",
+      "navTitlePtBr": "Abra a busca de cidade",
+      "image": "/assets/app/choose-city-01-state-list-720w.webp",
+      "imageSha256": "70bfe557bd95c176556c4dbed35bd9d4a1a87d4786504c7d225f04390874fd75",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra a busca de cidade",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Toque no nome da cidade no topo de \"Explorar\" ou no atalho \"Localização\".",
+      "controlLabelPtBr": "Selecionar localização",
+      "expectedPtBr": "Abre \"Selecionar localização\", com a busca e a lista de estados.",
+      "recoveryPtBr": "\"Usar localização atual\" tenta detectar a cidade; se falhar, escolha manualmente.",
+      "altPtBr": "Tela “Selecionar localização” com o campo de busca e a lista de estados.",
+      "target": {
+        "x": 34,
+        "y": 290,
+        "width": 1012,
+        "height": 142
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
+      ],
+      "capturedAt": "2026-12-16",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu04-s2",
+      "navTitlePtBr": "Digite o nome",
+      "image": "/assets/app/choose-city-02-search-state-720w.webp",
+      "imageSha256": "5f87767be0aee0157eaba480321902ddbfb8d6fc2f941d60c2d761051b20de97",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Digite o nome",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Em \"Buscar cidade ou estado\", digite ao menos 2 letras e toque na cidade.",
+      "controlLabelPtBr": "Buscar cidade ou estado",
+      "expectedPtBr": "A escolha termina na hora. Se a cidade não tiver semana baixada, o app abre o painel de semanas.",
+      "recoveryPtBr": "Com \"Nenhum resultado encontrado.\", confira a grafia ou escolha pelo estado.",
+      "altPtBr": "Busca com parte do nome digitada e os resultados abaixo.",
+      "target": {
+        "x": 34,
+        "y": 458,
+        "width": 1012,
+        "height": 190
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
+      ],
+      "capturedAt": "2026-12-16",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu04-s3",
+      "navTitlePtBr": "Ou escolha pelo estado",
+      "image": "/assets/app/choose-city-04-search-municipality-720w.webp",
+      "imageSha256": "0c8d677cc6532c7518c0a66ea433b72212db2ecb9f8185222046c7bf7ae77ff2",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Ou escolha pelo estado",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Toque no estado e, na lista de municípios, use \"Buscar município\".",
+      "controlLabelPtBr": "Buscar município",
+      "expectedPtBr": "Tocar no município encerra a escolha.",
+      "recoveryPtBr": "Se o estado não tiver municípios com preço na semana, o app avisa e você pode trocar de estado.",
+      "altPtBr": "Lista de municípios de um estado com o campo “Buscar município”.",
+      "target": {
+        "x": 24,
+        "y": 603,
+        "width": 1032,
+        "height": 163
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu04-s4",
+      "navTitlePtBr": "Abra a lista de postos",
+      "image": "/assets/app/stations-01-stations-for-fuel-720w.webp",
+      "imageSha256": "8c967aafdc5301a6319b7cb2ed222635e588a67e75e2b623a40a7597175abe78",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra a lista de postos",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Em \"Explorar\", toque no atalho \"Postos\" ou em um cartão de combustível.",
+      "controlLabelPtBr": "Postos",
+      "expectedPtBr": "A tela \"Postos\" mostra o combustível escolhido, do menor preço para o maior.",
+      "recoveryPtBr": "Se aparecer \"Baixar preços por posto\", baixe os dados antes de buscar.",
+      "altPtBr": "Tela “Postos” com o seletor de combustível e o campo de busca pelo nome.",
+      "target": {
+        "x": 36,
+        "y": 672,
+        "width": 1008,
+        "height": 388
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu04-s5",
+      "navTitlePtBr": "Busque pelo nome",
+      "image": "/assets/app/stations-04-search-by-name-720w.webp",
+      "imageSha256": "15d9a3dc6569d9126c13a00820c98c4388473af8ce2105222e5c17b5005ddbd7",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Busque pelo nome",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Em \"Buscar por nome do posto\", digite parte do nome.",
+      "controlLabelPtBr": "Buscar por nome do posto",
+      "expectedPtBr": "Só os postos que correspondem continuam na lista.",
+      "recoveryPtBr": "Se nenhum posto corresponder, apague a busca ou troque o combustível.",
+      "altPtBr": "Lista filtrada pelo trecho do nome digitado.",
+      "target": {
+        "x": 38,
+        "y": 246,
+        "width": 1002,
+        "height": 158
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu04-s6",
+      "navTitlePtBr": "Busque no mapa",
+      "image": "/assets/app/map-01-stations-on-map-720w.webp",
+      "imageSha256": "fb933778061d14f58730518ded2d5e87153be97c0bbde5492b53a64a3fd979c5",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Busque no mapa",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Na aba \"Mapa\", toque em \"Buscar postos…\", digite ao menos 2 letras e confirme.",
+      "controlLabelPtBr": "Buscar postos…",
+      "expectedPtBr": "Um único resultado abre a rota; vários abrem \"Selecionar posto\".",
+      "recoveryPtBr": "A busca do mapa vale para a cidade atual; com \"Sem resultados\", troque a cidade.",
+      "altPtBr": "Mapa com os postos da cidade e o campo de busca no topo.",
+      "target": {
+        "x": 30,
+        "y": 80,
+        "width": 1000,
+        "height": 140
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

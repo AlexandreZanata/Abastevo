@@ -7,7 +7,15 @@ export type OrganizationState = 'ACTIVE' | 'PENDING_SETUP' | 'SUSPENDED' | 'ARCH
 export interface Organization { id: string; name: string; membershipId: string; state?: OrganizationState; reason?: string; dataMode?: DataMode }
 export interface MembershipSnapshot { accountId: string; organizations: Organization[]; suspended?: string[] }
 export interface InvitationGrant { role: string; scope: 'ORG' | 'SELF' }
-export interface Authority { accountId: string; organization: Organization; permissions?: string[]; invitationGrants?: InvitationGrant[]; invitationValidityDays?: number }
+export interface Authority { accountId: string; organization: Organization; permissions?: string[]; scoped?: string[]; invitationGrants?: InvitationGrant[]; invitationValidityDays?: number }
+// `scoped` are the permissions held only over some units, cost centres, teams or
+// vehicles: the lists show that part, and the server decides each record again.
+export function may(authority: Authority | null | undefined, key: string): boolean {
+  return authority?.permissions?.includes(key) === true || partial(authority, key);
+}
+export function partial(authority: Authority | null | undefined, key: string): boolean {
+  return authority?.scoped?.includes(key) === true && !authority.permissions?.includes(key);
+}
 export type Route = { kind: 'login' | 'overview' | 'not-found' | 'create' } | { kind: 'organization' | 'setup'; id: string };
 export const HOME = '/empresas/';
 export const LOGIN = '/empresas/entrar/';

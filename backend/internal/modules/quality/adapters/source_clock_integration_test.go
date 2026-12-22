@@ -14,7 +14,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	quality "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/quality"
 	qualityread "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/read"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func TestSourceClockUpgradeReplayAndFailedCorrection(t *testing.T) {
@@ -42,7 +42,7 @@ func TestSourceClockUpgradeReplayAndFailedCorrection(t *testing.T) {
 	if _, e = p.Exec(ctx, "INSERT INTO quality_revision_provenance(revision_id,provenance_state,input,accepted,duplicates,quarantined,manifest_hash,publication_key) VALUES($1,'VERIFIED',$2,$3,$4,$5,$6,$7)", previous, in.Counts.Input, in.Counts.Accepted, in.Counts.Duplicates, in.Counts.Quarantined, in.ManifestHash, req.publicationKey()); e != nil {
 		t.Fatal(e)
 	}
-	applied, e := migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e := migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	if e != nil || !slices.Equal(applied, expectedMigrationsFrom(t, "000101")) {
 		t.Fatal("clock upgrade", applied, e)
 	}
@@ -91,7 +91,7 @@ func TestSourceClockUpgradeReplayAndFailedCorrection(t *testing.T) {
 	if _, e = p.Exec(ctx, "UPDATE quality_assays SET source_observed_at='2026-09-05 12:34:56' WHERE revision_id=$1", current); e == nil {
 		t.Fatal("SQL accepted date/clock mismatch")
 	}
-	applied, e = migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e = migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	if e != nil || len(applied) != 0 {
 		t.Fatal("clock migration replay", applied, e)
 	}

@@ -299,7 +299,7 @@ def run(browser):
     expect(loc('#gap')).to_have_text('R$ 352,00')
     for path in ['/', '/en/', '/es/']:
         page.goto(ORIGIN + path)
-        expect(loc('#revendas a')).to_have_attribute('href', '/revendas/')
+        expect(loc('#revendas a.product-cta')).to_have_attribute('href', '/revendas/')
         for width in [320, 1024, 1152, 1360]:
             viewport(page, width)
     assert not ERRORS, ERRORS

@@ -48,7 +48,8 @@ func (r *Reader) ReadRankingAt(ctx context.Context, q application.RankingQuery, 
 	}
 	queries := official.New(r.pool)
 	uf, municipality := rankingGeographyFilters(q)
-	aggregates, err := queries.RankingMunicipalityAggregates(ctx, official.RankingMunicipalityAggregatesParams{
+	scoped := rankingQueries{queries}
+	aggregates, err := scoped.rankingMunicipalityAggregates(ctx, official.RankingMunicipalityAggregatesParams{
 		Uf:               uf,
 		MunicipalityCode: municipality,
 		RevisionID:       revUUID,
@@ -58,7 +59,7 @@ func (r *Reader) ReadRankingAt(ctx context.Context, q application.RankingQuery, 
 	if err != nil {
 		return application.RankingData{}, err
 	}
-	sourceStations, err := queries.RankingSourceStations(ctx, official.RankingSourceStationsParams{
+	sourceStations, err := scoped.rankingSourceStations(ctx, official.RankingSourceStationsParams{
 		RevisionID:       revUUID,
 		Uf:               uf,
 		MunicipalityCode: municipality,
@@ -66,7 +67,7 @@ func (r *Reader) ReadRankingAt(ctx context.Context, q application.RankingQuery, 
 	if err != nil {
 		return application.RankingData{}, err
 	}
-	sourceObservations, err := queries.RankingSourceObservations(ctx, official.RankingSourceObservationsParams{
+	sourceObservations, err := scoped.rankingSourceObservations(ctx, official.RankingSourceObservationsParams{
 		RevisionID:       revUUID,
 		FuelProduct:      q.Product.Fuel,
 		Unit:             q.Product.Unit,
@@ -113,7 +114,7 @@ func (r *Reader) ReadRankingAt(ctx context.Context, q application.RankingQuery, 
 				return application.RankingData{}, application.ErrInvalidFilter
 			}
 		}
-		rows, err := queries.RankingStationObservations(ctx, official.RankingStationObservationsParams{
+		rows, err := scoped.rankingStationObservations(ctx, official.RankingStationObservationsParams{
 			Uf:               uf,
 			MunicipalityCode: municipality,
 			HasAfter:         hasAfter,
@@ -166,4 +167,61 @@ func optionalText(value pgtype.Text) *string {
 	}
 	text := value.String
 	return &text
+}
+
+// rankingQueries picks the municipality query when one is selected; both
+// forms return the same rows.
+type rankingQueries struct{ q *official.Queries }
+
+func (s rankingQueries) rankingMunicipalityAggregates(ctx context.Context, p official.RankingMunicipalityAggregatesParams) ([]official.RankingMunicipalityAggregatesRow, error) {
+	if p.MunicipalityCode == "" {
+		return s.q.RankingMunicipalityAggregates(ctx, p)
+	}
+	rows, err := s.q.RankingMunicipalityAggregatesIn(ctx, official.RankingMunicipalityAggregatesInParams{
+		MunicipalityCode: p.MunicipalityCode, Uf: p.Uf, RevisionID: p.RevisionID, FuelProduct: p.FuelProduct, Unit: p.Unit,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]official.RankingMunicipalityAggregatesRow, len(rows))
+	for i, row := range rows {
+		out[i] = official.RankingMunicipalityAggregatesRow(row)
+	}
+	return out, nil
+}
+
+func (s rankingQueries) rankingSourceStations(ctx context.Context, p official.RankingSourceStationsParams) (int64, error) {
+	if p.MunicipalityCode == "" {
+		return s.q.RankingSourceStations(ctx, p)
+	}
+	return s.q.RankingSourceStationsIn(ctx, official.RankingSourceStationsInParams{
+		MunicipalityCode: p.MunicipalityCode, Uf: p.Uf, RevisionID: p.RevisionID,
+	})
+}
+
+func (s rankingQueries) rankingSourceObservations(ctx context.Context, p official.RankingSourceObservationsParams) (int64, error) {
+	if p.MunicipalityCode == "" {
+		return s.q.RankingSourceObservations(ctx, p)
+	}
+	return s.q.RankingSourceObservationsIn(ctx, official.RankingSourceObservationsInParams{
+		MunicipalityCode: p.MunicipalityCode, Uf: p.Uf, RevisionID: p.RevisionID, FuelProduct: p.FuelProduct, Unit: p.Unit,
+	})
+}
+
+func (s rankingQueries) rankingStationObservations(ctx context.Context, p official.RankingStationObservationsParams) ([]official.RankingStationObservationsRow, error) {
+	if p.MunicipalityCode == "" {
+		return s.q.RankingStationObservations(ctx, p)
+	}
+	rows, err := s.q.RankingStationObservationsIn(ctx, official.RankingStationObservationsInParams{
+		MunicipalityCode: p.MunicipalityCode, Uf: p.Uf, HasAfter: p.HasAfter, SortAsc: p.SortAsc, AfterAmount: p.AfterAmount,
+		AfterID: p.AfterID, LimitPlusOne: p.LimitPlusOne, RevisionID: p.RevisionID, FuelProduct: p.FuelProduct, Unit: p.Unit,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]official.RankingStationObservationsRow, len(rows))
+	for i, row := range rows {
+		out[i] = official.RankingStationObservationsRow(row)
+	}
+	return out, nil
 }

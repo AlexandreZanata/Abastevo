@@ -16,6 +16,13 @@ const (
 	BillingScope   = "commercial_api"
 )
 
+// Monthly calls that one 200 answer consumes (BR-API-007).
+const (
+	CostFree        int64 = 0
+	CostQuery       int64 = 1
+	CostCalculation int64 = 5
+)
+
 var (
 	ErrUnknownPlan = errors.New("commercialapi: unknown plan")
 )

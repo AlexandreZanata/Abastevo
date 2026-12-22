@@ -5,6 +5,9 @@ import XCTest
 final class FirstLaunchUITests: XCTestCase {
     private var copy: Bundle?
     private var prefix = ""
+    private let hub = "android.enterprise_invitation_entry"
+    private let vehicle = "Caminhão exemplo"
+    private let trip = ["android.enterprise_invitation_entry", "android.enterprise_trips_open", "android.enterprise_trips_open_trip"]
 
     override func setUp() {
         super.setUp()
@@ -21,15 +24,435 @@ final class FirstLaunchUITests: XCTestCase {
         try walk(language: "en", dark: true, textSize: "UICTContentSizeCategoryAccessibilityL")
     }
 
+    /// Refusal must be available before sign-in in every Android language.
+    @MainActor
+    func testEveryLanguageCanDeclineAndReviewWithoutAccepting() throws {
+        for language in ["pt-BR", "en", "es", "fr", "de", "ja", "ru", "zh-Hans"] {
+            let app = try launch(language: language, prefix: "consent-\(language)", textSize: "UICTContentSizeCategoryL",
+                                 extra: ["-AbastevoInterfaceTestFirstRun"])
+            let title = app.staticTexts[text("android.terms_gate_title")].firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 25), language)
+            let accept = app.buttons[text("android.terms_gate_accept")].firstMatch
+            let decline = app.buttons[text("terms.decline")].firstMatch
+            capture(app, "initial")
+            reach(decline, in: app)
+            XCTAssertFalse(accept.isEnabled, language)
+            decline.tap()
+            let review = app.buttons[text("terms.review_again")].firstMatch
+            XCTAssertTrue(review.waitForExistence(timeout: 10), language)
+            XCTAssertFalse(accept.exists, language)
+            XCTAssertFalse(app.buttons[text("android.onboarding_view_prices")].firstMatch.exists, language)
+            reach(review, in: app)
+            review.tap()
+            XCTAssertTrue(accept.waitForExistence(timeout: 10), language)
+            XCTAssertFalse(accept.isEnabled, language)
+            app.terminate()
+        }
+    }
+
+    /// Candidate listing images, made from the real application with a synthetic survey.
+    @MainActor
+    func testStoreDeviceScreens() throws {
+        let app = try launch(language: "pt-BR", prefix: "store", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData"])
+        let savings = app.buttons[text("android.detour_stations")].firstMatch
+        XCTAssertTrue(savings.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        let vehicle = app.buttons[text("android.vehicle_edit")].firstMatch
+        XCTAssertTrue(vehicle.waitForExistence(timeout: 15))
+        if app.frame.width >= 760 {
+            XCTAssertLessThanOrEqual(vehicle.frame.maxX, savings.frame.minX)
+        } else {
+            XCTAssertLessThanOrEqual(vehicle.frame.maxY, savings.frame.minY)
+        }
+        listingImage("01-explore")
+        reach(savings, in: app)
+        savings.tap()
+        let station = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "POSTO EXEMPLO CENTRO")).firstMatch
+        XCTAssertTrue(station.waitForExistence(timeout: 15))
+        reach(station, in: app)
+        listingImage("02-stations")
+        station.tap()
+        let title = app.staticTexts["POSTO EXEMPLO CENTRO"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 20))
+        capture(app, "station-offline")
+        back(in: app)
+        XCTAssertTrue(station.waitForExistence(timeout: 10))
+        back(in: app)
+        visit("android.nav_history", name: "chart", in: app) {
+            listingImage("03-history")
+        }
+        if app.frame.width >= 760 {
+            defer { XCUIDevice.shared.orientation = .portrait }
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertGreaterThan(app.frame.width, app.frame.height)
+            reach(vehicle, in: app)
+            reach(savings, in: app)
+            XCTAssertTrue(vehicle.isHittable)
+            XCTAssertLessThanOrEqual(vehicle.frame.maxX, savings.frame.minX)
+            let week = app.buttons["explore.surveyWeek"].firstMatch
+            let simulator = app.buttons[text("android.detour_short")].firstMatch
+            for control in [week, vehicle, savings, simulator] {
+                XCTAssertTrue(control.isHittable)
+                XCTAssertGreaterThanOrEqual(control.frame.minX, app.frame.minX)
+                XCTAssertLessThanOrEqual(control.frame.maxX, app.frame.maxX)
+            }
+            XCTAssertFalse(savings.frame.intersects(simulator.frame))
+            // XCUIApplication crops to the pre-rotation window on this iPad simulator.
+            // Use the complete physical display, as for the portrait originals.
+            listingImage("landscape")
+        }
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Check actual touch frames when both actions switch from a row to a stack.
+    @MainActor
+    func testSavingsWithAccessibilityType() throws {
+        let app = try launch(language: "pt-BR", prefix: "acessibilidade", textSize: "UICTContentSizeCategoryAccessibilityL",
+                             extra: ["-AbastevoInterfaceTestData"])
+        let stations = app.buttons[text("android.detour_stations")].firstMatch
+        let simulate = app.buttons[text("android.detour_short")].firstMatch
+        XCTAssertTrue(stations.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        reach(stations, in: app)
+        XCTAssertTrue(simulate.waitForExistence(timeout: 10))
+        let week = app.buttons["explore.surveyWeek"].firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5))
+        XCTAssertTrue(week.isHittable)
+        XCTAssertFalse(week.label.isEmpty)
+        for element in [stations, simulate, week] {
+            let frame = element.frame
+            XCTAssertGreaterThanOrEqual(frame.height, 44)
+            XCTAssertGreaterThanOrEqual(frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(frame.maxX, app.frame.maxX)
+        }
+        XCTAssertFalse(stations.frame.intersects(simulate.frame))
+        reach(simulate, in: app)
+        capture(app, "economia")
+        simulate.tap()
+        let close = app.buttons["detour.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 15))
+        let near = app.textFields["detour.near"].firstMatch
+        // Form instantiates rows as they scroll into view at large Dynamic Type sizes.
+        scroll(to: near, tries: 4) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(near.waitForExistence(timeout: 10))
+        XCTAssertTrue(near.isHittable)
+        capture(app, "preco")
+        let initial = near.value as? String
+        XCTAssertNotNil(initial)
+        near.tap()
+        near.typeText("1")
+        XCTAssertNotEqual(near.value as? String, initial)
+        close.tap()
+        XCTAssertTrue(stations.waitForExistence(timeout: 10))
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        reach(simulate, in: app)
+        let area = simulate.frame
+        XCTAssertGreaterThanOrEqual(area.width, 100)
+        XCTAssertGreaterThanOrEqual(area.height, 48)
+        // Far enough from the corner and outside the text: the whole outlined action is interactive.
+        simulate.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 15))
+        capture(app, "toque-lateral")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func listingImage(_ name: String) {
+        let attachment = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        attachment.name = "\(prefix)-\(name).png"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    func testDriverCostAndReminderOptIn() throws {
+        let app = try launch(language: "pt-BR", prefix: "motorista", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData"])
+        let open = app.buttons[text("android.detour_short")].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        reach(open, in: app)
+        open.tap()
+        XCTAssertTrue(app.textFields["detour.near"].waitForExistence(timeout: 10))
+        let efficiency = app.textFields["detour.efficiency"]
+        reach(efficiency, in: app)
+        efficiency.tap()
+        efficiency.typeText("10")
+        let distance = app.textFields["detour.distance"]
+        reach(distance, in: app)
+        distance.tap()
+        distance.typeText("8")
+        // The synthetic regular gasoline week has a 6.32 mean and a 6.19 low.
+        // 50 L saves 6.50. The additional 0.8 L costs 4.95.
+        let result = app.descendants(matching: .any).matching(identifier: "detour.result").firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        reach(result, in: app)
+        XCTAssertTrue(result.label.contains("1,55"), result.label)
+        capture(app, "detour-net")
+        app.buttons["detour.close"].tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        page("driver-inbox", tab: "explore", ["android.notifications_screen_title"], in: app)
+        let reminders = app.buttons[text("android.reminder_title")].firstMatch
+        reach(reminders, in: app)
+        reminders.tap()
+        let monthly = app.switches["reminders.monthly"].firstMatch
+        XCTAssertTrue(monthly.waitForExistence(timeout: 10))
+        XCTAssertEqual(monthly.value as? String, "0")
+        let compare = app.switches["reminders.compare"].firstMatch
+        XCTAssertEqual(compare.value as? String, "0")
+        // A native Form switch can report the entire labeled row as its frame.
+        let switchPoint = CGVector(dx: 0.93, dy: 0.5)
+        compare.coordinate(withNormalizedOffset: switchPoint).tap()
+        XCTAssertEqual(compare.value as? String, "1")
+        let ethanol = app.textFields[text("android.reminder_ethanol")].firstMatch
+        let gasoline = app.textFields[text("android.reminder_gasoline")].firstMatch
+        XCTAssertTrue(ethanol.waitForExistence(timeout: 10))
+        XCTAssertTrue(gasoline.waitForExistence(timeout: 10))
+        let save = app.buttons[text("android.reminder_save")].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertFalse(save.isEnabled)
+        capture(app, "reminders-no-consent")
+        compare.coordinate(withNormalizedOffset: switchPoint).tap()
+        XCTAssertEqual(compare.value as? String, "0")
+        XCTAssertTrue(ethanol.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(gasoline.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(monthly.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(reminders.waitForExistence(timeout: 10))
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
+    }
+
+    @MainActor
+    func testDriveControlsAndLiveManeuvers() throws {
+        let app = try launch(language: "pt-BR", prefix: "guiar", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData", "-AbastevoDriveControls"])
+        let stop = app.buttons["guidance.stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        XCTAssertTrue(app.staticTexts["guidance.next"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["guidance.estimate"].firstMatch.label.contains("4 min"))
+        let controls = ["out", "in", "orientation", "overview", "center", "voice", "steps", "stop"]
+            .map { app.buttons["guidance." + $0].firstMatch }
+        var frames: [CGRect] = []
+        for control in controls {
+            XCTAssertTrue(control.waitForExistence(timeout: 6))
+            XCTAssertTrue(control.isHittable, control.identifier)
+            XCTAssertFalse(control.label.isEmpty)
+            let frame = control.frame
+            XCTAssertGreaterThanOrEqual(frame.width, 44)
+            XCTAssertGreaterThanOrEqual(frame.height, 44)
+            XCTAssertGreaterThanOrEqual(frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(frame.maxX, app.frame.maxX)
+            XCTAssertTrue(frames.allSatisfy { !$0.intersects(frame.insetBy(dx: 1, dy: 1)) })
+            frames.append(frame)
+        }
+        capture(app, "acompanhamento")
+        let orientation = app.buttons["guidance.orientation"].firstMatch
+        let center = app.buttons["guidance.center"].firstMatch
+        XCTAssertEqual(center.value as? String, text("map.active.follow"))
+        app.buttons["guidance.out"].firstMatch.tap()
+        app.buttons["guidance.in"].firstMatch.tap()
+        orientation.tap()
+        XCTAssertEqual(orientation.value as? String, text("map.active.course"))
+        capture(app, "sentido")
+        app.buttons["guidance.overview"].firstMatch.tap()
+        XCTAssertEqual(center.value as? String, text("map.active.browse"))
+        capture(app, "inteira")
+        center.tap()
+        XCTAssertEqual(center.value as? String, text("map.active.follow"))
+        let voice = app.buttons["guidance.voice"].firstMatch
+        XCTAssertEqual(voice.label, text("android.map_guidance_mute"))
+        voice.tap()
+        XCTAssertEqual(voice.label, text("android.map_guidance_unmute"))
+        app.buttons["guidance.steps"].firstMatch.tap()
+        let close = app.buttons["guidance.closeSteps"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        for index in 0...1 {
+            let step = app.descendants(matching: .any)["guidance.step.\(index)"].firstMatch
+            XCTAssertTrue(step.waitForExistence(timeout: 5))
+            XCTAssertTrue(step.label.contains(index == 0 ? "Rua Exemplo" : "Chegue ao destino"))
+        }
+        capture(app, "manobras")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(voice.label, text("android.map_guidance_unmute"))
+        voice.tap()
+        XCTAssertEqual(voice.label, text("android.map_guidance_mute"))
+        stop.tap()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(center.exists)
+        XCTAssertTrue(app.buttons[text("map.active.choose_origin")].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
+    }
+
+    @MainActor
+    func testDriveSignalLossWithAccessibilityText() throws {
+        let app = try launch(language: "pt-BR", prefix: "guiar", textSize: "UICTContentSizeCategoryAccessibilityL",
+                             extra: ["-AbastevoInterfaceTestData", "-AbastevoDriveControls", "-AbastevoDriveSignalLoss"])
+        let stop = app.buttons["guidance.stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        XCTAssertTrue(app.staticTexts[text("map.active.weak")].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["guidance.next"].firstMatch.exists)
+        let orientation = app.buttons["guidance.orientation"].firstMatch
+        XCTAssertTrue(orientation.waitForExistence(timeout: 5))
+        XCTAssertFalse(orientation.isEnabled)
+        XCTAssertTrue(stop.isHittable)
+        XCTAssertGreaterThanOrEqual(stop.frame.height, 44)
+        XCTAssertLessThanOrEqual(stop.frame.maxY, app.frame.maxY)
+        capture(app, "sinal")
+        stop.tap()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testElectricEstimateUsesThePersonalPreviewAndClearsAfterEditing() throws {
+        let app = try launch(language: "pt-BR", prefix: "eletrica", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData", "-AbastevoDriveControls", "-AbastevoElectricDrive"])
+        let stop = app.buttons["guidance.stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        stop.tap()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        let electric = app.buttons["ev.fromRoute"].firstMatch
+        reach(electric, in: app)
+        electric.tap()
+        let soc = app.textFields["ev.soc"].firstMatch
+        XCTAssertTrue(soc.waitForExistence(timeout: 10))
+        let calculate = app.buttons["ev.calculate"].firstMatch
+        capture(app, "veiculo")
+        reach(calculate, in: app)
+        XCTAssertTrue(calculate.isEnabled)
+        XCTAssertTrue(app.staticTexts["Parada elétrica"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts[text("android.map22_tolls")].firstMatch.exists)
+        capture(app, "itinerario")
+        calculate.tap()
+        let road = app.staticTexts["ev.road"].firstMatch
+        reach(road, in: app)
+        // Two simulated 185-second legs require 7 minutes, not the direct estimate of 4.
+        XCTAssertTrue(road.label.contains("7 min"), road.label)
+        capture(app, "estimativa")
+        let save = app.buttons["ev.save"].firstMatch
+        reach(save, in: app)
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(app.staticTexts[text("android.ev_saved")].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(save.isEnabled)
+        capture(app, "salvo")
+        reach(soc, in: app)
+        soc.tap()
+        soc.typeText("0")
+        soc.typeText(XCUIKeyboardKey.delete.rawValue)
+        reach(calculate, in: app)
+        for _ in 0..<2 { app.swipeUp() }
+        XCTAssertFalse(road.exists)
+        XCTAssertFalse(save.exists)
+        XCTAssertFalse(app.staticTexts[text("android.ev_saved")].firstMatch.exists)
+    }
+
+    /// Launch with a protected personal plan and then reopen without the seeding flags.
+    @MainActor
+    func testInterruptedGuidanceNeedsExplicitChoiceAndDiscardSurvivesRelaunch() throws {
+        let app = try launch(language: "pt-BR", prefix: "retomada", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData", "-AbastevoInterruptedDrive"])
+        let explore = app.buttons[text("android.detour_stations")].firstMatch
+        XCTAssertTrue(explore.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons[text("map.active.stop")].firstMatch.exists)
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
+        tabButton("map", in: app).tap()
+        let recovery = app.buttons["map.guidance.recovery"].firstMatch
+        XCTAssertTrue(recovery.waitForExistence(timeout: 30))
+        XCTAssertEqual(recovery.label, text("android.map23_resume"))
+        XCTAssertFalse(app.buttons[text("map.active.open")].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Destino de teste"].firstMatch.exists)
+        capture(app, "mapa")
+        recovery.tap()
+        let calculate = app.buttons[text("map.route.calculate")].firstMatch
+        let discard = app.buttons[text("android.map25_record_discard")].firstMatch
+        XCTAssertTrue(calculate.waitForExistence(timeout: 10))
+        XCTAssertTrue(discard.waitForExistence(timeout: 10))
+        capture(app, "escolha")
+        calculate.tap()
+        let target = app.staticTexts["Destino de teste"].firstMatch
+        XCTAssertTrue(app.buttons[text("android.action_back")].firstMatch.waitForExistence(timeout: 25))
+        XCTAssertTrue(target.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons[text("map.active.stop")].firstMatch.exists)
+        let stop = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Parada exemplo")).firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        capture(app, "previa")
+        back(in: app)
+        XCTAssertTrue(recovery.waitForExistence(timeout: 15))
+        recovery.tap()
+        XCTAssertTrue(discard.waitForExistence(timeout: 10))
+        discard.tap()
+        XCTAssertTrue(recovery.waitForNonExistence(timeout: 10))
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-AbastevoInterfaceTestData" || $0 == "-AbastevoInterruptedDrive" }
+        app.launch()
+        XCTAssertTrue(explore.waitForExistence(timeout: 30))
+        tabButton("map", in: app).tap()
+        XCTAssertTrue(app.buttons[text("android.map_search")].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(recovery.exists)
+        XCTAssertFalse(app.buttons[text("map.active.open")].firstMatch.exists)
+        capture(app, "descartada")
+    }
+
+    @MainActor
+    func testNativeMapOffersSeparateStationAndChargerPanels() throws {
+        let app = try launch(language: "pt-BR", prefix: "mapa", textSize: "UICTContentSizeCategoryL",
+                             extra: ["-AbastevoInterfaceTestData"])
+        XCTAssertTrue(app.buttons[text("android.detour_stations")].firstMatch.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        tabButton("map", in: app).tap()
+        dismissSystemAlert()
+        for (place, kind) in [("POSTO EXEMPLO NORTE", "station"), ("ELETROPOSTO EXEMPLO CENTRO", "charger")] {
+            let search = app.buttons[text("android.map_search")].firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 30))
+            search.tap()
+            let input = app.searchFields.firstMatch
+            XCTAssertTrue(input.waitForExistence(timeout: 15))
+            input.tap()
+            input.typeText(place + "\n")
+            let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", place)).firstMatch
+            XCTAssertTrue(result.waitForExistence(timeout: 15))
+            reach(result, in: app)
+            result.tap()
+            let expand = app.buttons[text("android.station_expand")].firstMatch
+            XCTAssertTrue(expand.waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts[place].firstMatch.waitForExistence(timeout: 10))
+            XCTAssertTrue(search.isHittable)
+            capture(app, kind)
+            expand.tap()
+            let collapse = app.buttons[text("android.station_collapse")].firstMatch
+            XCTAssertTrue(collapse.waitForExistence(timeout: 10))
+            capture(app, kind + "-expanded")
+            collapse.tap()
+            XCTAssertTrue(expand.waitForExistence(timeout: 10))
+            app.buttons[text("android.feed_close")].firstMatch.tap()
+            XCTAssertTrue(expand.waitForNonExistence(timeout: 10))
+            XCTAssertTrue(app.buttons[text("android.map_filters")].firstMatch.waitForExistence(timeout: 10))
+        }
+    }
+
     /// Every main screen with an invented survey, stations and prices, to compare with the Android captures.
     @MainActor
     func testMainScreensWithPricesForVisualReview() throws {
         // One unreachable page fails the test but still lets the others be captured.
         continueAfterFailure = true
         let app = try launch(language: "pt-BR", prefix: "dados", textSize: "UICTContentSizeCategoryL", extra: ["-AbastevoInterfaceTestData"])
-        let savings = app.buttons[text("android.home_savings_action")]
+        let savings = app.buttons[text("android.detour_stations")]
         XCTAssertTrue(savings.waitForExistence(timeout: 30), "Terms and setup are already done with the invented data")
         dismissSystemAlert()
+        let compare = app.buttons[text("android.detour_short")].firstMatch
+        reach(compare, in: app)
+        compare.tap()
+        XCTAssertTrue(app.textFields["detour.near"].waitForExistence(timeout: 10))
+        captureWithScroll(app, "detour", parts: 2)
+        app.buttons["detour.close"].tap()
+        XCTAssertTrue(savings.waitForExistence(timeout: 10))
         captureWithScroll(app, "explore", parts: 3)
         visit("android.nav_stations", name: "stations", in: app) {
             let station = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "POSTO EXEMPLO CENTRO")).firstMatch
@@ -108,7 +531,12 @@ final class FirstLaunchUITests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         visit("android.premium_entry_title", name: "premium", in: app)
-        visit("android.profile_tool_help_title", name: "help", in: app)
+        visit("android.profile_tool_help_title", name: "help", in: app) {
+            for id in ["help.contact", "help.terms", "help.deletion"] {
+                reach(app.descendants(matching: .any).matching(identifier: id).firstMatch, in: app)
+            }
+            capture(app, "help-contact")
+        }
         XCTAssertEqual(app.state, .runningForeground)
     }
 
@@ -116,9 +544,7 @@ final class FirstLaunchUITests: XCTestCase {
     @MainActor
     func testInnerPagesForVisualReview() throws {
         continueAfterFailure = true
-        let app = try launch(language: "pt-BR", prefix: "interna", textSize: "UICTContentSizeCategoryL", extra: ["-AbastevoInterfaceTestData"])
-        XCTAssertTrue(app.buttons[text("android.home_savings_action")].waitForExistence(timeout: 30))
-        dismissSystemAlert()
+        let app = try launchInner()
 
         page("notifications", tab: "explore", ["android.notifications_screen_title"], in: app)
         let notice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Combustível ficou mais barato")).firstMatch
@@ -140,6 +566,13 @@ final class FirstLaunchUITests: XCTestCase {
         page("drivers", tab: "community", ["android.drivers_ranking"], in: app)
         page("new-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
         page("bulletin", tab: "community", ["android.forum_card_title", "*Boletim de exemplo: gasolina comum"], in: app, parts: 2)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    func testInnerMapPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launchInner()
         page("saved-places", tab: "map", ["android.map_filters", "map.saved"], in: app, parts: 2)
         page("saved-route", tab: "map", ["android.map_filters", "map.saved", "Abrir · Rota exemplo"], in: app, parts: 2)
         page("charging", tab: "map", ["android.map_filters", "ev.catalog.title"], in: app, parts: 2)
@@ -147,6 +580,13 @@ final class FirstLaunchUITests: XCTestCase {
         page("charging-site", tab: "map", charger, in: app, parts: 2)
         page("charging-community", tab: "map", charger + ["android.charging_place_report_status"], in: app, parts: 3)
         page("charging-route", tab: "map", ["android.map_filters", "map.ev_route"], in: app, parts: 2)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    func testInnerProfilePagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launchInner()
         page("sign-in", tab: "profile", ["android.profile_action_sign_in"], in: app)
         page("sign-up", tab: "profile", ["android.profile_action_sign_in", "android.auth_create_with_email"], in: app)
         page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
@@ -164,25 +604,94 @@ final class FirstLaunchUITests: XCTestCase {
 
     /// The company and signed-in pages with an invented account, company and records, to compare with the Android captures.
     @MainActor
-    func testCompanyPagesForVisualReview() throws {
-        continueAfterFailure = true
+    private func verifyCompanyInvitation(in app: XCUIApplication, hub: String) {
+        page("pilot", tab: "profile", [hub, "android.enterprise_context_invitation"], in: app)
+        let apply = app.buttons["company.pilot.apply"].firstMatch
+        reach(apply, in: app)
+        XCTAssertTrue(app.buttons["company.pilot.lookup"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts[text("android.enterprise_pilot_apply_title")].firstMatch.exists)
+        let entry = app.textFields.firstMatch
+        reach(entry, in: app)
+        entry.tap()
+        entry.typeText("X")
+        XCTAssertTrue(app.buttons["company.pilot.apply"].firstMatch.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func verifyTrackingPages(in app: XCUIApplication, hub: String) {
+        page("tracking", tab: "profile", [hub, "android.enterprise_tracking_indicator_open"], in: app)
+        XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_mine_now_inactive")].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_policy_expected")].firstMatch.waitForExistence(timeout: 10))
+        let refresh = app.buttons[text("android.enterprise_tracking_policy_refresh")].firstMatch
+        XCTAssertTrue(refresh.waitForExistence(timeout: 10))
+        XCTAssertFalse(refresh.isEnabled, "A simulator fixture must not contact a real company")
+        let history = app.staticTexts[text("android.enterprise_tracking_cause_permission_revoked")].firstMatch
+        reach(history, in: app)
+        XCTAssertTrue(history.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts[text("android.enterprise_tracking_indicator_approximate")].firstMatch.exists)
+        let positions = app.staticTexts["company.tracking.fixes.pending"].firstMatch
+        let batches = app.staticTexts["company.tracking.batches"].firstMatch
+        reach(batches, in: app)
+        XCTAssertEqual(positions.label, String(format: text("android.enterprise_tracking_pending"), Int64(0)))
+        XCTAssertEqual(batches.label, String(format: text("android.enterprise_tracking_batches"), Int64(1), Int64(0)))
+        let savedEnd = app.staticTexts["company.tracking.status.gps.session.end"].firstMatch
+        reach(savedEnd, in: app)
+        XCTAssertEqual(savedEnd.label, text("android.enterprise_sync_saved"))
+        let accepted = app.staticTexts["company.tracking.status.gps.session.start"].firstMatch
+        XCTAssertTrue(accepted.waitForExistence(timeout: 5))
+        XCTAssertEqual(accepted.label, text("android.enterprise_sync_accepted"))
+        capture(app, "tracking-history")
+        page("tracking-privacy", tab: "profile", [hub, "android.enterprise_tracking_indicator_open",
+                                                  "enterprise.tracking.privacy"], in: app, parts: 2)
+        // The full localized paragraph can exceed XCTest's 128-character identifier limit.
+        let expectedRetention = text("enterprise.tracking.retention.body")
+        let retention = app.staticTexts.matching(NSPredicate(format: "label == %@", expectedRetention)).firstMatch
+        for _ in 0..<3 where !retention.exists { app.swipeUp() }
+        XCTAssertTrue(retention.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons[text("android.enterprise_tracking_policy_refresh")].firstMatch.exists)
+    }
+
+    @MainActor
+    func testApprovedPilotKeepsManualEntryAndOmitsCompanyMediaAndTracking() throws {
         let app = try launch(
-            language: "pt-BR", prefix: "empresa", textSize: "UICTContentSizeCategoryL",
-            extra: ["-AbastevoInterfaceTestData", "-AbastevoInterfaceTestCompany"]
+            language: "pt-BR", prefix: "piloto", textSize: "UICTContentSizeCategoryL",
+            extra: ["-AbastevoInterfaceTestData", "-AbastevoInterfaceTestCompany", "-AbastevoInterfaceTestPilot"]
         )
-        XCTAssertTrue(app.buttons[text("android.home_savings_action")].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons[text("android.detour_stations")].waitForExistence(timeout: 30))
         dismissSystemAlert()
+        let hub = "android.enterprise_invitation_entry"
+        page("inicio", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app)
+        let notice = app.descendants(matching: .any)["company.mode.PILOT"].firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["company.panel.open"].firstMatch.exists)
+        let assets = app.buttons[text("android.enterprise_assets_open")].firstMatch
+        reach(assets, in: app)
+        XCTAssertFalse(app.buttons[text("android.enterprise_tracking_indicator_open")].firstMatch.exists)
+        page("abastecimento", tab: "profile",
+             [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new", "Caminhão exemplo"], in: app)
+        let save = app.buttons["enterprise-fueling-save"].firstMatch
+        reach(save, in: app)
+        XCTAssertFalse(app.buttons[text("enterprise.receipt.take_photo")].firstMatch.exists)
+        XCTAssertFalse(app.buttons[text("enterprise.receipt.choose_photo")].firstMatch.exists)
+        capture(app, "manual")
+    }
+
+    @MainActor
+    func testCompanyTripPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launchCompany()
         openProfile(in: app)
         captureWithScroll(app, "profile", parts: 2)
         page("account", tab: "profile", ["android.profile_action_manage_account"], in: app, parts: 3)
         page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
 
-        let hub = "android.enterprise_invitation_entry"
-        let vehicle = "Caminhão exemplo"
         page("chooser", tab: "profile", [hub], in: app, parts: 2)
+        verifyCompanyInvitation(in: app, hub: hub)
         page("home", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app, parts: 4)
+        XCTAssertTrue(app.staticTexts[text("android.enterprise_panel_team")].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["company.panel.open"].firstMatch.exists)
+        verifyTrackingPages(in: app, hub: hub)
         page("trips", tab: "profile", [hub, "android.enterprise_trips_open"], in: app, parts: 3)
-        let trip = [hub, "android.enterprise_trips_open", "android.enterprise_trips_open_trip"]
         page("trip", tab: "profile", trip, in: app, parts: 6)
         page("trip-event", tab: "profile", trip + ["android.enterprise_trips_add_event"], in: app)
         page("trip-problem", tab: "profile", trip + ["android.enterprise_incident_new"], in: app, parts: 2)
@@ -190,6 +699,13 @@ final class FirstLaunchUITests: XCTestCase {
         let mission = [hub, "android.enterprise_trips_open", "android.enterprise_missions_open"]
         page("mission", tab: "profile", mission, in: app, parts: 2)
         page("mission-navigate", tab: "profile", mission + ["android.enterprise_route_navigate"], in: app)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    func testCompanyCostPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try enterCompany()
         page("fuelings", tab: "profile", [hub, "android.enterprise_fuelings_open_list"], in: app, parts: 2)
         page("fueling-vehicle", tab: "profile", [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new"], in: app)
         page("fueling-new", tab: "profile", [hub, "android.enterprise_fuelings_open_list", "android.enterprise_fuelings_new", vehicle],
@@ -200,6 +716,13 @@ final class FirstLaunchUITests: XCTestCase {
              in: app, parts: 3)
         page("assets", tab: "profile", [hub, "android.enterprise_assets_open"], in: app)
         page("asset", tab: "profile", [hub, "android.enterprise_assets_open", vehicle], in: app, parts: 3)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
+    func testCompanyRecordPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try enterCompany()
         page("queue", tab: "profile", [hub, "android.enterprise_sync_open"], in: app, parts: 3)
         let decided = NSPredicate(format: "label CONTAINS %@", text("android.enterprise_sync_review_refused"))
         let refused = app.buttons.matching(decided).firstMatch
@@ -217,7 +740,7 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[text("android.enterprise_sync_hidden")].waitForExistence(timeout: 10))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let history = app.buttons["enterprise-sync-mode-history"]
-        for _ in 0..<8 where !(history.exists && history.isHittable) { app.swipeDown() }
+        scroll(to: history, tries: 8) { app.swipeDown() }
         history.tap()
         captureWithScroll(app, "queue-history", parts: 2)
 
@@ -256,13 +779,43 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    @MainActor
+    private func launchInner() throws -> XCUIApplication {
+        try launchWithRecords(prefix: "interna")
+    }
+
+    @MainActor
+    private func launchCompany() throws -> XCUIApplication {
+        try launchWithRecords(prefix: "empresa", extra: ["-AbastevoInterfaceTestCompany"])
+    }
+
+    /// The choice of company lasts for one launch, so every walk that starts inside it chooses first.
+    @MainActor
+    private func enterCompany() throws -> XCUIApplication {
+        let app = try launchCompany()
+        page("entered", tab: "profile", [hub, "Entrar em Transportadora Exemplo"], in: app)
+        return app
+    }
+
+    @MainActor
+    private func launchWithRecords(prefix: String, extra: [String] = []) throws -> XCUIApplication {
+        let app = try launch(
+            language: "pt-BR", prefix: prefix, textSize: "UICTContentSizeCategoryL", extra: ["-AbastevoInterfaceTestData"] + extra
+        )
+        XCTAssertTrue(app.buttons[text("android.detour_stations")].waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        return app
+    }
+
     /// The company has no tab bar, as on Android, so its pages are left one by one.
     @MainActor
     private func returnToTabs(_ tab: String, in app: XCUIApplication) {
         // A page that covers the tab bar still leaves it in the tree, so it must also be free to tap.
-        for _ in 0..<8 where !(tabButton(tab, in: app).exists && tabButton(tab, in: app).isHittable) {
+        for _ in 0..<8 {
+            let button = tabButton(tab, in: app)
+            if button.exists, button.isHittable { return }
             let back = app.navigationBars.buttons.element(boundBy: 0)
-            guard back.waitForExistence(timeout: 5) else { return }
+            guard appears(back, within: 5) else { return }
             back.tap()
         }
     }
@@ -273,24 +826,28 @@ final class FirstLaunchUITests: XCTestCase {
     private func page(_ name: String, tab: String, _ path: [String], in app: XCUIApplication, parts: Int = 1) {
         returnToTabs(tab, in: app)
         let start = tabButton(tab, in: app)
-        XCTAssertTrue(start.waitForExistence(timeout: 10), name)
+        XCTAssertTrue(appears(start, within: 10), name)
         start.tap()
-        _ = app.navigationBars.firstMatch.waitForNonExistence(timeout: 3)
-        dismissSystemAlert()
+        let old = app.navigationBars.firstMatch
+        if old.exists { _ = old.waitForNonExistence(timeout: 3) }
+        // An alert that was already on the screen took the tap.
+        if dismissSystemAlert(within: 0) { start.tap() }
         for key in path {
             // A path step is a copy key, or the name of something invented. "*" finds it inside a longer label,
             // as in a forum card, which starts with the author.
             let inside = key.hasPrefix("*")
             let title = inside ? String(key.dropFirst()) : key.contains(".") ? text(key) : key
             let button = app.buttons.matching(NSPredicate(format: inside ? "label CONTAINS %@" : "label BEGINSWITH %@", title)).firstMatch
-            _ = button.waitForExistence(timeout: 5)
-            for _ in 0..<8 where !(button.exists && button.isHittable) { app.swipeUp() }
+            _ = appears(button, within: 5)
+            scroll(to: button, tries: 8) { app.swipeUp() }
+            // A slow simulator draws the row after the page has scrolled past it.
+            scroll(to: button, tries: 8) { app.swipeDown() }
             guard button.exists, button.isHittable else {
                 XCTFail("\(name) does not show \(title)")
                 capture(app, "\(name)-missing")
                 return
             }
-            button.tap()
+            guard tapDestination(key, button: button, in: app) else { return }
         }
         let bar = app.navigationBars.firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10), name)
@@ -323,6 +880,20 @@ final class FirstLaunchUITests: XCTestCase {
         let consent = app.switches[text("android.terms_gate_check")]
         if consent.waitForExistence(timeout: 20) {
             capture(app, "1-terms")
+            if language == "pt-BR" {
+                for (key, title, shot) in [("android.terms_gate_read_terms", "Termos de Uso e Moderação", "termos"),
+                                           ("android.terms_gate_read_privacy", "Política de Privacidade", "privacidade")] {
+                    let read = app.buttons[text(key)].firstMatch
+                    reach(read, in: app)
+                    read.tap()
+                    let close = app.buttons["terms.reader.close"].firstMatch
+                    XCTAssertTrue(close.waitForExistence(timeout: 8))
+                    XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 8))
+                    capture(app, shot)
+                    close.tap()
+                    XCTAssertTrue(close.waitForNonExistence(timeout: 8))
+                }
+            }
             let accept = app.buttons[text("android.terms_gate_accept")]
             reach(accept, in: app)
             XCTAssertFalse(accept.isEnabled, "Terms can never be accepted without the tick")
@@ -411,13 +982,38 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(close.waitForNonExistence(timeout: 10), title)
     }
 
+    /// XCUITest can report a shortcut as hittable when only the edge above a tab is visible.
+    @MainActor
+    private func tapDestination(_ key: String, button: XCUIElement, in app: XCUIApplication) -> Bool {
+        let shortcuts = ["android.nav_location", "android.nav_history", "android.nav_stations",
+                         "android.nav_vehicles", "android.nav_settings"]
+        guard shortcuts.contains(key) else {
+            button.tap()
+            return true
+        }
+        let tab = tabButton("explore", in: app)
+        for attempt in 0...4 {
+            if tab.exists, button.exists, button.isHittable {
+                let frame = button.frame
+                if !frame.isEmpty, frame.maxY < tab.frame.minY, app.frame.contains(frame) {
+                    button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    return true
+                }
+            }
+            if attempt < 4 { app.swipeUp(velocity: .slow) }
+        }
+        capture(app, "covered-\(key)")
+        XCTFail("Could not reveal \(key) above the tab bar")
+        return false
+    }
+
     /// Opens a page, records it from the top, runs the extra steps and returns.
     @MainActor
     private func visit(_ key: String, name: String, in app: XCUIApplication, parts: Int = 1, then steps: () -> Void = {}) {
         let title = text(key)
         let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         reach(button, in: app)
-        button.tap()
+        guard tapDestination(key, button: button, in: app) else { return }
         XCTAssertTrue(app.buttons[text("android.action_back")].firstMatch.waitForExistence(timeout: 10), title)
         captureWithScroll(app, name, parts: parts)
         steps()
@@ -453,19 +1049,38 @@ final class FirstLaunchUITests: XCTestCase {
         }
     }
 
+    /// `waitForExistence` first looks after a full second, even for something that is already on the screen. A tap
+    /// returns when the app is idle again, so a look right away finds the new page.
+    @MainActor
+    private func appears(_ element: XCUIElement, within timeout: TimeInterval) -> Bool {
+        element.exists || (timeout > 0 && element.waitForExistence(timeout: timeout))
+    }
+
+    /// Every check reads the whole screen from the app, up to half a second on a full page, so it stops at the
+    /// first yes. `for … where` would go on asking until the last try.
+    @MainActor
+    private func scroll(to element: XCUIElement, tries: Int, swipe: () -> Void) {
+        for _ in 0..<tries {
+            if element.exists, element.isHittable { return }
+            swipe()
+        }
+    }
+
     @MainActor
     private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeDown() }
+        scroll(to: element, tries: 12) { app.swipeUp() }
+        scroll(to: element, tries: 12) { app.swipeDown() }
         XCTAssertTrue(element.isHittable, element.debugDescription)
     }
 
     /// A permission prompt belongs to the system; the app must keep working when it is declined.
     @MainActor
-    private func dismissSystemAlert() {
+    @discardableResult
+    private func dismissSystemAlert(within timeout: TimeInterval = 2) -> Bool {
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        guard alert.waitForExistence(timeout: 2) else { return }
+        guard appears(alert, within: timeout) else { return false }
         alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
+        return true
     }
 
     @MainActor

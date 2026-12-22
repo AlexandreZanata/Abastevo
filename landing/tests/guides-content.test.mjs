@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename);
 const root = path.resolve(__dirname, '..');
 
 const GUIDES = [
-  { rel: 'guias/index.html', canonicalPath: '/guias/', h1: 'Guias Educativos abastevo' },
+  { rel: 'guias/index.html', canonicalPath: '/guias/', h1: 'Guias sobre combustíveis' },
   { rel: 'guias/pesquisa-anp/index.html', canonicalPath: '/guias/pesquisa-anp/', h1: 'Como funciona a pesquisa semanal' },
   { rel: 'guias/etanol-ou-gasolina/index.html', canonicalPath: '/guias/etanol-ou-gasolina/', h1: 'Etanol ou gasolina' },
   { rel: 'guias/como-ler-precos/index.html', canonicalPath: '/guias/como-ler-precos/', h1: 'Como interpretar preços de combustíveis' },

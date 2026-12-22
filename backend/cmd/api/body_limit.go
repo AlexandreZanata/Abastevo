@@ -12,12 +12,16 @@ import (
 
 func requestBodyLimit(cfg config.Config) func(*http.Request) int64 {
 	return func(r *http.Request) int64 {
-		if r.Method == http.MethodPost && (r.URL.Path == "/v1/revendas/webhook" || r.URL.Path == "/v1/developer/billing/webhook") {
+		if r.Method == http.MethodPost && (r.URL.Path == "/v1/revendas/webhook" || r.URL.Path == "/v1/pauta/webhook" || r.URL.Path == "/v1/developer/billing/webhook") {
 			return 1 << 20
 		}
 		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 		if r.Method == http.MethodPut && len(parts) == 4 && parts[0] == "v1" && parts[1] == "uploads" && parts[3] == "bytes" {
 			return evidencedomain.MaxUploadBytes + 1
+		}
+		// One station request document in base64 (B-BR-BO-37), only while open.
+		if cfg.StationClaimsEnabled && r.Method == http.MethodPost && len(parts) == 5 && parts[0] == "v1" && parts[1] == "profile" && parts[2] == "claims" && parts[4] == "proof" {
+			return maxProfileBody + 1
 		}
 		// The private document ingress (EMP-DOC-002) carries one bounded
 		// original; the extra byte lets orgmedia prove an oversized body.

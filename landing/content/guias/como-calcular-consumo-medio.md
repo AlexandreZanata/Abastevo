@@ -106,7 +106,7 @@ Esse número é a base para planejar o orçamento do mês, estimar viagens com a
 
 ## Como fazer no aplicativo
 
-O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. O aplicativo guarda os abastecimentos de cada veículo, o que facilita aplicar o método tanque a tanque:
+O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro e 22 de dezembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. O aplicativo guarda os abastecimentos de cada veículo, o que facilita aplicar o método tanque a tanque:
 
 1. Em "Veículos", toque no ícone de lista ao lado do veículo para abrir os registros e escolha "Abastecimento".
 2. Em "Novo lançamento", informe a "Quantidade (L)", marque "Cheio" quando completar o tanque e anote o "Odômetro (km)". O campo "Total (R$)" guarda o valor pago.

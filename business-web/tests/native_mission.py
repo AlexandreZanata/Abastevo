@@ -136,7 +136,7 @@ def verify_field(page, correction, linked, incident, fueling):
             expect(page.locator("#fuels-history")).to_contain_text(PUMP_REASON)
             print("PASS web received the signed correction beside the original purchase", flush=True)
         print("Web opened", area, flush=True)
-        check_photo(page, prefix + "attachments button")
+        check_photo(page, prefix + "attachments button:last-of-type")
         print("Web checked synthetic receipt", area, flush=True)
         page.locator(prefix + "begin").click()
         page.locator(prefix + "action").select_option("APPROVE")

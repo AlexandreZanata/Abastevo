@@ -107,10 +107,14 @@ func (a *admission) AdmitBatch(_ context.Context, _ app.Source, units int) error
 type store struct {
 	called  []string
 	process func(context.Context, protocol.Operation) (protocol.Acknowledgement, error)
+	handled func(protocol.Operation, app.Handler)
 }
 
-func (s *store) Process(ctx context.Context, _ app.Source, operation protocol.Operation, _ protocol.Limits, _ app.Handler) (protocol.Acknowledgement, error) {
+func (s *store) Process(ctx context.Context, _ app.Source, operation protocol.Operation, _ protocol.Limits, handler app.Handler) (protocol.Acknowledgement, error) {
 	s.called = append(s.called, operation.ID())
+	if s.handled != nil {
+		s.handled(operation, handler)
+	}
 	return s.process(ctx, operation)
 }
 func retry(t *testing.T, operation protocol.Operation, code string) protocol.Acknowledgement {
@@ -189,6 +193,41 @@ func TestIntakePreservesIndependentRetryAndDoesNotInventUnknownEffects(t *testin
 		if ack.IsFinal() {
 			t.Fatal("unavailable/dependency retry became final")
 		}
+	}
+}
+
+// B-BR-EMP-652: one operation the company may not send is refused alone.
+func TestRefusingEndsOnlyTheBarredOperationBeforeItsOwnerReadsIt(t *testing.T) {
+	barred, allowed := operation(t, 194, "synthetic.record"), operation(t, 195, "synthetic.record")
+	outcomes, late := map[string]app.Outcome{}, map[string]bool{}
+	s := &store{}
+	s.handled = func(value protocol.Operation, handler app.Handler) {
+		outcome, err := handler.Apply(t.Context(), &querySource{}, source(t), value)
+		if err == nil {
+			outcomes[value.ID()] = outcome
+		}
+		if holder := app.LateHolderOf(handler); holder != nil {
+			held, err := holder.HoldLate(t.Context(), &querySource{}, source(t), value, app.LateHeldCode)
+			late[value.ID()] = err == nil && held.Result == protocol.Rejected && held.Code == "MALFORMED"
+		}
+	}
+	s.process = func(_ context.Context, value protocol.Operation) (protocol.Acknowledgement, error) {
+		return retry(t, value, "DEPENDENCY_PENDING"), nil
+	}
+	service := app.Service{Store: s, Admission: &admission{}, Registry: registry(t)}
+	refusing := service.Refusing(func(value protocol.Operation) bool { return value.ID() == barred.ID() })
+	if values, err := refusing.Intake(t.Context(), source(t), batch(t, barred, allowed)); err != nil || len(values) != 2 {
+		t.Fatal("a barred operation refused its batch", err)
+	}
+	if got := outcomes[barred.ID()]; len(outcomes) != 1 || got.Result != protocol.Rejected || got.Code != "MALFORMED" || got.EntityRevision != nil || got.ReviewItemID != "" {
+		t.Fatal("the owner read a barred operation, or an allowed one was refused")
+	}
+	if !late[barred.ID()] || late[allowed.ID()] {
+		t.Fatal("a barred operation could be held with its content")
+	}
+	clear(outcomes)
+	if _, err := service.Intake(t.Context(), source(t), batch(t, barred)); err != nil || len(outcomes) != 0 {
+		t.Fatal("the refusal leaked into the shared service", err)
 	}
 }
 

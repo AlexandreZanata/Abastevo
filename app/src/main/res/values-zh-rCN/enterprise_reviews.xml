@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-781, 782: who acts after a company decision, and the note of a returned trip -->
+<resources>
+    <string name="enterprise_review_next_company">下一步：由公司核对并决定。</string>
+    <string name="enterprise_review_next_author">下一步：由你更正并重新发送。</string>
+    <string name="enterprise_review_next_author_trip">下一步：由你回应原因并重新发送行程。</string>
+    <string name="enterprise_review_next_blocked">现在无法在此更正。请联系公司。</string>
+    <string name="enterprise_review_next_closed">此记录已关闭。如有异议，请联系公司。</string>
+    <string name="enterprise_review_next_approved">你无需操作。只有公司可以更改已批准的记录。</string>
+    <string name="enterprise_review_trip_company_fixes">读数、时间或车辆有误？只有公司可以更正。</string>
+    <string name="enterprise_review_trip_note">添加备注</string>
+    <string name="enterprise_review_trip_note_title">给公司的备注</string>
+    <string name="enterprise_review_trip_note_time">备注会以行程结束时间记录。</string>
+    <string name="enterprise_review_trip_note_save">保存备注</string>
+    <string name="enterprise_review_trip_entry_waiting">此行程有一条记录尚未送达公司。请先发送它，再重新发送行程。</string>
+    <string name="enterprise_review_reason_title">公司给出的原因</string>
+</resources>

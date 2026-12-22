@@ -3,7 +3,8 @@
 # could leave a required check missing), including draft and docs-only PRs.
 # Docs-only changes run a meaningful docs + contract subset; code changes run
 # the full quick set via the same `make quick-verify` composition used
-# locally. Release certification lives outside this job (P09 candidate).
+# locally, one part per runner. The last job is the required check and passes
+# only when every part did.
 name: quick
 
 on:
@@ -24,45 +25,70 @@ env:
   # this must not float via go-version-file.
   GO_VERSION: '1.27.5'
   RUST_VERSION: '1.99.0'
-  SQLC_VERSION: v1.31.1
-  STATICCHECK_VERSION: v0.8.1
-  VACUUM_VERSION: v0.30.6
-  GOVULNCHECK_VERSION: v1.8.0
 
 jobs:
-  quick:
+  scope:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
-    name: Quick verification
+    name: quick scope
     runs-on: ubuntu-latest
-    # Measured: the F6 stacked-phase head finished in 9m30s and the F7 head
-    # reached the final secret-scan step when the former 12m bound expired
-    # (2026-11-20, run 44802147100), so the bound is 16m to cover the stacked
-    # phase diff plus runner variance. The gate itself never shrinks.
-    timeout-minutes: 16
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      verified: ${{ steps.tree.outputs.verified }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      # On main, the same files may have passed in their pull request already.
+      - id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci-verified-tree.py check --workflow quick
+
+  parts:
+    needs: scope
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.scope.outputs.verified != 'true' }}
+    name: quick (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [repository, go, web, rust]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           # quick-verify scans the committed PR diff (a clean CI checkout has
           # no working-tree changes), so the base branch must be present.
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        if: matrix.part == 'go' || matrix.part == 'repository'
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: backend/go.sum
+          cache: false
+      # Filled by ci-cache.yml on main.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: matrix.part == 'go'
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-plain-${{ env.GO_VERSION }}-${{ hashFiles('backend/go.sum') }}
+          restore-keys: |
+            go-plain-${{ env.GO_VERSION }}-${{ hashFiles('backend/go.sum') }}-
+            go-plain-${{ env.GO_VERSION }}-
+      - uses: ./.github/actions/go-tools
+        if: matrix.part == 'go'
       - name: Install pinned Rust toolchain
+        if: matrix.part == 'rust'
         run: |
           rustup toolchain install ${{ env.RUST_VERSION }} --profile minimal --component rustfmt,clippy
           rustup default ${{ env.RUST_VERSION }}
           cargo --version
-      - name: Install pinned tools
-        run: |
-          go install github.com/sqlc-dev/sqlc/cmd/sqlc@${{ env.SQLC_VERSION }}
-          GOTOOLCHAIN=go1.27.1 go install honnef.co/go/tools/cmd/staticcheck@${{ env.STATICCHECK_VERSION }}
-          go install github.com/daveshanley/vacuum@${{ env.VACUUM_VERSION }}
-          GOTOOLCHAIN=go1.27.1 go install golang.org/x/vuln/cmd/govulncheck@${{ env.GOVULNCHECK_VERSION }}
       - name: Ensure distribution PyYAML for the company Caddy mirror check
         # business-web/tests/caddy.py compares the Caddyfile with its ConfigMap
         # mirror through PyYAML. Install the Ubuntu package only when absent.
+        if: matrix.part == 'web'
         run: |
           python3 -c 'import yaml' 2>/dev/null || {
             sudo apt-get update -qq
@@ -70,4 +96,36 @@ jobs:
           }
           python3 -c 'import yaml; print("PyYAML", yaml.__version__)'
       - name: Bounded integration gate
-        run: make quick-verify
+        run: make quick-verify PART=${{ matrix.part }}
+
+  record:
+    needs: [parts]
+    name: quick record
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - id: tree
+        run: python3 scripts/ci-verified-tree.py record --workflow quick
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.tree.outputs.name }}
+          path: ${{ runner.temp }}/verified-tree.txt
+          retention-days: 14
+          overwrite: true
+
+  quick:
+    needs: [scope, parts]
+    if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    name: Quick verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          PARTS: ${{ needs.parts.result }}
+          VERIFIED: ${{ needs.scope.outputs.verified }}
+        run: |
+          test "$SCOPE" = success
+          test "$PARTS" = success || { test "$PARTS" = skipped && test "$VERIFIED" = true; }

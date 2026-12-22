@@ -40,6 +40,7 @@ import com.anpfuel.app.ui.components.AnpTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -146,6 +147,16 @@ fun VehicleScreen(
         onPhotoPickFailed = viewModel::onPhotoPickFailed,
         onRemovePhoto = viewModel::onPhotoRemoved,
         modifier = modifier,
+        consumptionActions = remember(viewModel, locale) {
+            ConsumptionActions(
+                onTyped = viewModel::onConsumptionTyped,
+                onClear = viewModel::onConsumptionCleared,
+                onOpenSearch = viewModel::openModelSearch,
+                onCloseSearch = viewModel::closeModelSearch,
+                onQueryChanged = viewModel::onModelQueryChanged,
+                onPick = { viewModel.onModelPicked(it, locale) },
+            )
+        },
     )
 }
 
@@ -181,7 +192,9 @@ internal fun VehicleContent(
     onPhotoPickFailed: (Throwable) -> Unit,
     onRemovePhoto: () -> Unit,
     modifier: Modifier = Modifier,
+    consumptionActions: ConsumptionActions = ConsumptionActions(),
 ) {
+    uiState.modelSearch?.let { ModelSearchSheet(it, locale, consumptionActions) }
     val context = LocalContext.current
     val photoScope = rememberCoroutineScope()
     val photoPicker = rememberLauncherForActivityResult(
@@ -345,6 +358,7 @@ internal fun VehicleContent(
                         onRemovePhoto = onRemovePhoto,
                         onSave = onSaveVehicle,
                         onCancel = onDismissForm,
+                        consumptionActions = consumptionActions,
                     )
                 }
 

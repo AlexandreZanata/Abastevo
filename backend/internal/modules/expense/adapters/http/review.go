@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
 	"net/http"
 
+	budgetweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters/http"
 	company "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/adapters/http"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
@@ -49,6 +49,8 @@ func (r reviewRecords) Resolve(ctx context.Context, scope kernel.OrgScope, subje
 		if !audit.ValidID(facts.ID) {
 			return permissions.ResourceFacts{}, access.ErrNotFound
 		}
+	} else {
+		facts.Collection = true
 	}
 	return facts, nil
 }
@@ -67,15 +69,33 @@ type readRequest struct{}
 func (readRequest) Credentials() orgapi.Session { return orgapi.Session{} }
 func (r *readRequest) UnmarshalJSON(raw []byte) error {
 	type plain readRequest
+	return readObject(raw, (*plain)(r))
+}
+
+// ownReadRequest asks for the approved amount by name: the installed apps
+// refuse an answer with a field they do not know (B-BR-EMP-754).
+type ownReadRequest struct {
+	IncludeApproved bool `json:"include_approved_amount,omitempty"`
+}
+
+func (ownReadRequest) Credentials() orgapi.Session { return orgapi.Session{} }
+func (r *ownReadRequest) UnmarshalJSON(raw []byte) error {
+	type plain ownReadRequest
+	return readObject(raw, (*plain)(r))
+}
+
+func readObject(raw []byte, into any) error {
 	if !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) {
 		return orgapi.Malformed
 	}
-	return httpapi.DecodeJSON(raw, (*plain)(r))
+	return httpapi.DecodeJSON(raw, into)
 }
 
 type listRequest struct {
 	orgapi.Page
 	History json.RawMessage `json:"history,omitempty"`
+	State   review.State    `json:"state,omitempty"`
+	TripID  string          `json:"trip_id,omitempty"`
 }
 
 func (listRequest) Credentials() orgapi.Session { return orgapi.Session{} }
@@ -96,9 +116,26 @@ func (r *listRequest) UnmarshalJSON(raw []byte) error {
 
 type decisionRequest struct {
 	orgapi.Command
-	Decision review.Kind `json:"decision"`
-	Reason   string      `json:"reason,omitempty"`
+	Decision review.Kind    `json:"decision"`
+	Reason   string         `json:"reason,omitempty"`
+	Approved approvedAmount `json:"approved_company_centavos,omitempty"`
+	// Exception passes budget lines (B-BR-EMP-791).
+	Exception budgetweb.ExceptionRequest `json:"budget_exception"`
 }
+
+// approvedAmount refuses null and an empty text, which would otherwise read as
+// an approval in full.
+type approvedAmount string
+
+func (a *approvedAmount) UnmarshalJSON(raw []byte) error {
+	var value *string
+	if err := json.Unmarshal(raw, &value); err != nil || value == nil || *value == "" {
+		return orgapi.Malformed
+	}
+	*a = approvedAmount(*value)
+	return nil
+}
+
 type correctionRequest struct {
 	orgapi.Command
 	app.Amounts
@@ -117,11 +154,9 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 		return err
 	}
 	for _, route := range []struct {
-		action       app.ReviewAction
-		list, detail string
-	}{
-		{app.ReviewRead, ListReviewPath, ReadReviewPath}, {app.OwnRead, OwnListPath, OwnReadPath},
-	} {
+		action app.ReviewAction
+		list   string
+	}{{app.ReviewRead, ListReviewPath}, {app.OwnRead, OwnListPath}} {
 		if err := register(owned, route.list, gateway, authorization, route.action,
 			func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, _ string, input listRequest) (any, error) {
 				page, err := input.Normalize()
@@ -129,12 +164,23 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 					return nil, orgapi.Malformed
 				}
 				history := string(input.History) == "true"
+				if route.action.Own() && (input.State != "" || input.TripID != "") || input.TripID != "" && !audit.ValidID(input.TripID) {
+					return nil, orgapi.Malformed
+				}
+				switch input.State {
+				case "", review.Submitted, review.InReview, review.Returned, review.Approved, review.Rejected:
+				default:
+					return nil, orgapi.Malformed
+				}
 				binding := fmt.Sprintf("expense.review.v1:%d:%t", page.Limit, history)
+				if input.State != "" || input.TripID != "" {
+					binding += fmt.Sprintf(":%s:%s", input.State, input.TripID)
+				}
 				after, err := gateway.OpenCursor(p, route.list, binding, page.Cursor)
 				if err != nil || after != "" && !audit.ValidID(after) {
 					return nil, orgapi.Malformed
 				}
-				response, err := service.ListReviews(ctx, p.Scope, actor, p.MembershipID, route.action, app.ReviewFilter{AfterID: after, Limit: page.Limit, History: history})
+				response, err := service.ListReviews(ctx, p.Scope, actor, p.MembershipID, route.action, app.ReviewFilter{AfterID: after, Limit: page.Limit, History: history, State: input.State, TripID: input.TripID})
 				if err != nil {
 					return nil, mapError(err, route.action)
 				}
@@ -149,18 +195,31 @@ func RegisterReview(router chi.Router, service app.ReviewService, cookies compan
 			}); err != nil {
 			return err
 		}
-		if err := register(owned, route.detail, gateway, authorization, route.action,
-			func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, _ readRequest) (any, error) {
-				view, err := service.ReadReview(ctx, p.Scope, actor, p.MembershipID, route.action, id)
-				return view, mapError(err, route.action)
-			}); err != nil {
-			return err
-		}
+	}
+	if err := register(owned, ReadReviewPath, gateway, authorization, app.ReviewRead,
+		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, _ readRequest) (any, error) {
+			view, err := service.ReadReview(ctx, p.Scope, actor, p.MembershipID, app.ReviewRead, id)
+			return view, mapError(err, app.ReviewRead)
+		}); err != nil {
+		return err
+	}
+	if err := register(owned, OwnReadPath, gateway, authorization, app.OwnRead,
+		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, req ownReadRequest) (any, error) {
+			view, err := service.ReadReview(ctx, p.Scope, actor, p.MembershipID, app.OwnRead, id)
+			if !req.IncludeApproved {
+				view.Approved = ""
+				for i := range view.History {
+					view.History[i].Approved = ""
+				}
+			}
+			return view, mapError(err, app.OwnRead)
+		}); err != nil {
+		return err
 	}
 	if err := register(owned, DecidePath, gateway, authorization, app.ReviewDecide,
 		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, req decisionRequest) (any, error) {
 			status, replayed, err := service.WriteReview(ctx, p.Scope, actor, p.MembershipID, app.ReviewDecide, id, req.OperationID, app.ReviewInput{
-				Decision: req.Decision, ExpectedSequence: *req.Revision, Reason: req.Reason,
+				Decision: req.Decision, ExpectedSequence: *req.Revision, Reason: req.Reason, Approved: string(req.Approved), Exception: req.Exception.Value(),
 			})
 			return result{status, replayed}, mapError(err, app.ReviewDecide)
 		}); err != nil {
@@ -192,17 +251,22 @@ func register[T orgapi.Request](router chi.Router, path string, gateway orgapi.G
 }
 
 func mapError(err error, action app.ReviewAction) error {
+	return mapped(err, string(app.ReviewPolicy(action).Permission))
+}
+
+func mapped(err error, permission string) error {
+	if refused := budgetweb.Refusal(err); refused != nil {
+		return refused
+	}
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, budget.ErrExceeded):
-		return orgapi.BudgetExceeded
 	case errors.Is(err, app.ErrPeriodLocked):
 		return orgapi.PeriodLocked
 	case errors.Is(err, review.ErrSelfApproval):
 		return orgapi.SelfApproval
 	case errors.Is(err, review.ErrForbidden), errors.Is(err, permissions.ErrPermissionDenied):
-		return orgapi.MissingPermission(string(app.ReviewPolicy(action).Permission))
+		return orgapi.MissingPermission(permission)
 	case errors.Is(err, app.ErrNotFound), errors.Is(err, orgapp.ErrNotFound), errors.Is(err, access.ErrNoMembership):
 		return orgapi.NotFound
 	case errors.Is(err, access.ErrUnauthenticated), errors.Is(err, orgapp.ErrUnauthenticated):

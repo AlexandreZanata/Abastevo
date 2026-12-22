@@ -14,6 +14,7 @@ import (
 	"mime"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -38,6 +39,8 @@ type Handler struct {
 	AllowedCIDRs []netip.Prefix
 	ClientIP     func(*http.Request) (string, error)
 	CursorSecret []byte
+	// Pending counts the work that waits for each power (BUC-BO-07).
+	Pending []PendingWork
 }
 
 func (h Handler) RegisterRoutes(r chi.Router) {
@@ -47,6 +50,9 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 	r.Group(func(admin chi.Router) {
 		admin.Use(h.securityHeaders, h.fence)
 		admin.Post("/v1/admin/session", h.login)
+		if h.Service.Team != nil {
+			admin.Post("/v1/admin/team/accept", h.acceptInvite)
+		}
 		admin.Group(func(auth chi.Router) {
 			auth.Use(h.RequireSession)
 			auth.Get("/v1/admin/session", h.whoami)
@@ -58,6 +64,10 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 			auth.Get("/v1/admin/grants", h.listGrants)
 			auth.Post("/v1/admin/grants/{id}/revoke", h.revokeGrant)
 			auth.Get("/v1/admin/audit", h.audit)
+			auth.Get("/v1/admin/overview", h.overview)
+			if h.Service.Team != nil {
+				h.registerTeam(auth)
+			}
 		})
 	})
 }
@@ -118,8 +128,23 @@ func (h Handler) RequireSession(next http.Handler) http.Handler {
 			}
 			return
 		}
+		if need := routeNeed(r); !session.Allows(need) {
+			writeAdminError(w, r, http.StatusForbidden, "admin.forbidden")
+			return
+		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, session)))
 	})
+}
+
+// routeNeed names the power of the matched route (B-BR-BO-01). Every admin
+// surface passes here, so a route that nobody listed stays with the owner.
+func routeNeed(r *http.Request) domain.Permission {
+	route := chi.RouteContext(r.Context())
+	if route == nil {
+		return domain.OwnerOnly
+	}
+	need, _ := domain.RoutePermission(r.Method, route.RoutePattern())
+	return need
 }
 
 func SessionFromContext(ctx context.Context) (app.Session, bool) {
@@ -170,9 +195,16 @@ func (h Handler) whoami(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, r, http.StatusUnauthorized, "admin.denied")
 		return
 	}
+	held := session.Permissions
+	if session.Owner() {
+		held = domain.Permissions
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"key_fingerprint": session.KeyFingerprint,
 		"expires_at":      session.ExpiresAt.UTC(),
+		"owner":           session.Owner(),
+		"member_name":     session.MemberName,
+		"permissions":     append([]domain.Permission{}, held...),
 	})
 }
 
@@ -248,7 +280,7 @@ func (h Handler) PrepareMutation(w http.ResponseWriter, r *http.Request, session
 		return app.Mutation{}, false
 	}
 	return app.Mutation{
-		SessionID: session.ID, Action: action, TargetType: targetType, TargetID: targetID,
+		SessionID: session.ID, Need: routeNeed(r), Action: action, TargetType: targetType, TargetID: targetID,
 		Key: key, RequestHash: requestHash(action, targetType, targetID, raw),
 		RequestID: r.Header.Get("X-Request-ID"), ClientIPHash: hashIP(rawIP),
 	}, true
@@ -272,6 +304,8 @@ func (h Handler) FinishMutation(w http.ResponseWriter, r *http.Request, result a
 }
 
 type accountView struct {
+	Granted     bool      `json:"granted"`
+	Paid        bool      `json:"paid"`
 	AccountID   string    `json:"account_id"`
 	Alias       string    `json:"alias"`
 	DisplayName string    `json:"display_name,omitempty"`
@@ -285,16 +319,63 @@ type paidView struct {
 }
 
 func (h Handler) searchAccounts(w http.ResponseWriter, r *http.Request) {
-	items, err := h.Service.SearchAccounts(r.Context(), r.URL.Query().Get("q"))
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+		return
+	}
+	for key, values := range query {
+		if len(values) != 1 || (key != "q" && key != "status" && key != "access" && key != "cursor" && key != "limit") {
+			writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+			return
+		}
+	}
+	limit, err := httpapi.ParseLimit(query.Get("limit"))
+	if err != nil {
+		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+		return
+	}
+	filter := app.AccountFilter{Query: strings.TrimSpace(query.Get("q")), Status: query.Get("status"), Access: query.Get("access"), Limit: limit + 1}
+	// Only the owner browses the whole directory. An employee looks one person up.
+	if session, ok := SessionFromContext(r.Context()); !ok || (!session.Owner() && filter.Query == "") {
+		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+		return
+	}
+	hash := httpapi.FilterHash("admin-accounts-v1", filter.Query, filter.Status, filter.Access)
+	if token := query.Get("cursor"); token != "" {
+		if len(h.CursorSecret) < 32 {
+			writeAdminError(w, r, http.StatusServiceUnavailable, "admin.unavailable")
+			return
+		}
+		position, err := httpapi.Open(h.CursorSecret, token, hash, time.Now())
+		stamp, id, ok := strings.Cut(position, ",")
+		created, parseErr := time.Parse(time.RFC3339Nano, stamp)
+		if err != nil || !ok || parseErr != nil || !domain.ValidUUID(id) {
+			writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+			return
+		}
+		filter.BeforeCreated, filter.BeforeID = created, id
+	}
+	items, err := h.Service.ListAccounts(r.Context(), filter)
 	if err != nil {
 		writeAdminServiceError(w, r, err)
 		return
 	}
+	next := ""
+	if len(items) > limit {
+		if len(h.CursorSecret) < 32 {
+			writeAdminError(w, r, http.StatusServiceUnavailable, "admin.unavailable")
+			return
+		}
+		items = items[:limit]
+		last := items[limit-1]
+		next = httpapi.Seal(h.CursorSecret, hash, last.CreatedAt.UTC().Format(time.RFC3339Nano)+","+last.ID, time.Now())
+	}
 	out := make([]accountView, 0, len(items))
 	for _, item := range items {
-		out = append(out, accountView{AccountID: item.ID, Alias: item.Alias, DisplayName: item.DisplayName, Status: item.Status, CreatedAt: item.CreatedAt})
+		out = append(out, accountView{AccountID: item.ID, Alias: item.Alias, DisplayName: item.DisplayName, Status: item.Status, CreatedAt: item.CreatedAt, Granted: item.Granted, Paid: item.Paid})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+	writeJSON(w, http.StatusOK, map[string]any{"items": out, "next_cursor": next})
 }
 
 func (h Handler) accountDetail(w http.ResponseWriter, r *http.Request) {
@@ -320,10 +401,12 @@ func (h Handler) accountDetail(w http.ResponseWriter, r *http.Request) {
 }
 
 type createGrantDTO struct {
-	Tier    string     `json:"tier"`
-	EndAt   *time.Time `json:"end_at"`
-	Reason  string     `json:"reason"`
-	Replace bool       `json:"replace"`
+	Tier      string          `json:"tier"`
+	EndAt     json.RawMessage `json:"end_at"`
+	Days      json.RawMessage `json:"days"`
+	ReplaceID json.RawMessage `json:"replace_id"`
+	Reason    string          `json:"reason"`
+	Replace   bool            `json:"replace"`
 }
 
 func (h Handler) createGrant(w http.ResponseWriter, r *http.Request) {
@@ -343,9 +426,18 @@ func (h Handler) createGrant(w http.ResponseWriter, r *http.Request) {
 		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
 		return
 	}
+	var days *int
+	var endAt *time.Time
+	var replaceID string
+	if (dto.Days != nil && (dto.EndAt != nil || json.Unmarshal(dto.Days, &days) != nil || days == nil)) ||
+		(dto.EndAt != nil && json.Unmarshal(dto.EndAt, &endAt) != nil) ||
+		(dto.ReplaceID != nil && (json.Unmarshal(dto.ReplaceID, &replaceID) != nil || !domain.ValidUUID(replaceID) || !dto.Replace)) {
+		writeAdminError(w, r, http.StatusBadRequest, "admin.invalid")
+		return
+	}
 	m.Reason = reason
 	result, err := h.Service.CreateGrant(r.Context(), session, app.CreateGrantInput{
-		AccountID: accountID, Tier: dto.Tier, EndAt: dto.EndAt, Reason: reason, Replace: dto.Replace,
+		AccountID: accountID, Tier: dto.Tier, EndAt: endAt, Days: days, Reason: reason, Replace: dto.Replace, ReplaceID: replaceID,
 		Key: m.Key, RequestHash: m.RequestHash, RequestID: m.RequestID, ClientIPHash: m.ClientIPHash,
 	})
 	if err != nil {
@@ -554,6 +646,16 @@ func writeAdminServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		writeAdminError(w, r, http.StatusTooManyRequests, "admin.rate-limited")
 	case errors.Is(err, domain.ErrDenied), errors.Is(err, domain.ErrUnauthorized):
 		writeAdminError(w, r, http.StatusUnauthorized, "admin.denied")
+	case errors.Is(err, domain.ErrForbidden):
+		writeAdminError(w, r, http.StatusForbidden, "admin.forbidden")
+	case errors.Is(err, domain.ErrNameTaken):
+		writeAdminError(w, r, http.StatusConflict, "team.name-taken")
+	case errors.Is(err, domain.ErrStale):
+		writeAdminError(w, r, http.StatusConflict, "team.stale")
+	case errors.Is(err, domain.ErrState):
+		writeAdminError(w, r, http.StatusConflict, "team.state")
+	case errors.Is(err, domain.ErrLimit):
+		writeAdminError(w, r, http.StatusConflict, "team.limit")
 	case errors.Is(err, domain.ErrCSRF):
 		writeAdminError(w, r, http.StatusForbidden, "admin.csrf")
 	case errors.Is(err, domain.ErrInvalid):
@@ -583,6 +685,13 @@ func writeAdminError(w http.ResponseWriter, r *http.Request, status int, code st
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	httpapi.WriteError(w, r, status, code, "admin request refused", nil)
 }
+
+// WriteError and WriteJSON give other admin surfaces the same answers.
+func WriteError(w http.ResponseWriter, r *http.Request, status int, code string) {
+	writeAdminError(w, r, status, code)
+}
+
+func WriteJSON(w http.ResponseWriter, status int, value any) { writeJSON(w, status, value) }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	raw, err := json.Marshal(value)

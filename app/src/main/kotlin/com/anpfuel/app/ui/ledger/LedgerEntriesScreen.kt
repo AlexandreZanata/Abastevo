@@ -91,6 +91,7 @@ fun LedgerEntriesScreen(
     onNavigateBack: () -> Unit,
     onOpenMonthly: (String) -> Unit = {},
     initialDataset: LedgerDataset? = null,
+    initialTollCentavos: Long? = null,
     modifier: Modifier = Modifier,
     viewModel: LedgerEntriesViewModel = hiltViewModel(),
 ) {
@@ -101,8 +102,12 @@ fun LedgerEntriesScreen(
         viewModel.load(DomainId.from(vehicleId), locale)
     }
     var initialStarted by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(initialDataset, uiState.isLoading) {
-        if (!initialStarted && initialDataset != null && !uiState.isLoading) {
+    LaunchedEffect(initialDataset, initialTollCentavos, uiState.isLoading) {
+        if (initialStarted || uiState.isLoading) return@LaunchedEffect
+        if (initialTollCentavos != null) {
+            initialStarted = true
+            viewModel.startTollExpense(initialTollCentavos)
+        } else if (initialDataset != null) {
             initialStarted = true
             viewModel.startAdd(initialDataset)
         }

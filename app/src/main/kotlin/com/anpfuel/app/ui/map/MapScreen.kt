@@ -76,6 +76,13 @@ import com.anpfuel.app.ui.designsystem.AbastevoButtonDefaults
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.TextButton
 import com.anpfuel.app.ui.theme.AbastevoSpacing
+import com.anpfuel.app.ui.roadcost.RouteTollsActions
+import com.anpfuel.app.ui.roadcost.RouteTollsButton
+import com.anpfuel.app.ui.roadcost.RouteTollsSection
+import com.anpfuel.app.ui.roadcost.RouteTollsSheet
+import com.anpfuel.app.ui.roadcost.RouteTollsUi
+import com.anpfuel.app.ui.roadcost.RouteTollsViewModel
+import com.anpfuel.app.ui.roadcost.TollDetailSheet
 import com.anpfuel.domain.map.saved.SavedTrip
 import com.anpfuel.domain.routing.NativeRouteRequest
 import com.anpfuel.domain.routing.RoadAvoidance
@@ -140,6 +147,10 @@ fun MapScreen(
     onAddChargingSite: (() -> Unit)? = null,
     routeTarget: MapRouteTarget? = null,
     onRouteTargetConsumed: () -> Unit = {},
+    routeTolls: RouteTollsViewModel? = null,
+    onOpenTripCalculator: () -> Unit = {},
+    onAddTollExpense: (vehicleId: String, centavos: Long) -> Unit = { _, _ -> },
+    onAddVehicle: () -> Unit = {},
 ) {
     val density = LocalDensity.current
     var bottomOverlayInset by remember { mutableStateOf(164.dp) }
@@ -153,10 +164,13 @@ fun MapScreen(
     val currentPositionLabel = stringResource(R.string.map22_current)
     val guidanceUi by guidance.serviceState.collectAsStateWithLifecycle()
     val routeUi = planner?.ui?.collectAsStateWithLifecycle()?.value ?: NativeRouteUi()
+    val tollUi = routeTolls?.ui?.collectAsStateWithLifecycle()?.value ?: RouteTollsUi()
+    var showTolls by remember { mutableStateOf(false) }
     var showRoute by rememberSaveable { mutableStateOf(false) }
     var routeOnMap by rememberSaveable { mutableStateOf(false) }
     var requestOrigin by rememberSaveable { mutableStateOf(false) }
-    var destinationQuery by remember { mutableStateOf("") }
+    // Kept with showRoute: a recreated screen would reopen the sheet without its destination.
+    var destinationQuery by rememberSaveable { mutableStateOf("") }
     var searchText by rememberSaveable { mutableStateOf("") }
     var pendingStart by remember { mutableStateOf<NativeRouteRequest?>(null) }
     var showFilters by remember { mutableStateOf(false) }
@@ -300,6 +314,18 @@ fun MapScreen(
         showRoute = true
     }
 
+    LaunchedEffect(routeTolls, routeUi.preview) {
+        routeTolls?.onRoute(routeUi.preview, routeUi.origin?.label.orEmpty(), routeUi.destination?.label.orEmpty())
+        if (routeUi.preview == null) showTolls = false
+    }
+    LaunchedEffect(discovery, tollUi.tolls) { discovery?.setRouteTolls(tollUi.tolls?.outbound.orEmpty()) }
+    val tollActions = RouteTollsActions(
+        onSelectClass = { routeTolls?.selectClass(it) },
+        onOpenCalculator = { showTolls = false; onOpenTripCalculator() },
+        onAddExpense = { vehicleId, centavos -> showTolls = false; onAddTollExpense(vehicleId, centavos) },
+        onAddVehicle = { showTolls = false; onAddVehicle() },
+    )
+
     val savedUi = saved?.ui?.collectAsStateWithLifecycle()?.value
     if (showRoute && planner != null && !guidanceUi.active && !guidanceUi.starting) NativeRouteSheet(
         planner,
@@ -313,6 +339,7 @@ fun MapScreen(
         savedMessage = savedUi?.message,
         initialDestinationQuery = destinationQuery,
         onDestinationPicked = if (destinationQuery.isBlank()) null else { point -> openPoint(point) },
+        tolls = { RouteTollsSection(tollUi, tollActions) },
     )
 
     val overlayLabels = MapOverlayLabels(
@@ -495,6 +522,7 @@ fun MapScreen(
                 onCameraAction = { planner?.controlGuidanceCamera(it) },
                 onVoiceMuted = guidance::setVoiceMuted,
                 loadManeuvers = { planner?.guidanceManeuvers(routeLanguage).orEmpty() },
+                tolls = { RouteTollsButton(tollUi) { showTolls = true } },
             )
         } else if (mapReady && station == null) {
             Column(
@@ -624,6 +652,18 @@ fun MapScreen(
             )
         }
     }
+    val guiding = guidanceUi.active || guidanceUi.starting
+    LaunchedEffect(guiding, discUi?.selectedToll) {
+        if (guiding) {
+            showTolls = false
+            if (discUi?.selectedToll != null) discovery.clearSelection()
+        }
+    }
+    if (showTolls && !guiding) RouteTollsSheet(tollUi, tollActions, onDismiss = { showTolls = false })
+    // B-BR-MAP-TOLL-01: nothing covers the map while the person drives.
+    discUi?.selectedToll?.takeIf { !guiding }?.let { toll ->
+        TollDetailSheet(toll, onDismiss = { discovery.clearSelection() })
+    }
     if (showStations && discUi != null) {
         MapStationPicker(
             title = stringResource(R.string.vehicle_select_station),
@@ -717,6 +757,8 @@ fun MapScreen(
             selectedMinPowerKw = discUi?.minPowerKw,
             cityLabel = discUi?.municipalityName.orEmpty(),
             onOpenCity = { showFilterLocation = true },
+            showTolls = discUi?.showTolls ?: true,
+            onTollFilter = discovery?.let { it::onTollFilter },
             onApplyExtendedFilters = { f, c, product, conn, cur, acc, power ->
                 viewModel.selectFuelProduct(product)
                 discovery?.onApplyFilters(

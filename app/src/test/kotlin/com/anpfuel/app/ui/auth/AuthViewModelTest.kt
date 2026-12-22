@@ -431,6 +431,18 @@ class AuthViewModelTest {
         verify(exactly = 1) { authFlow.deleteAccount() }
         coVerify(exactly = 0) { ownerErasure.purgeScope(any()) }
     }
+    @Test
+    fun pautaRenewalConflictNamesPautaAndKeepsTheAccount() = runTest {
+        every { authFlow.rehydrate() } returns AuthFlow.AuthState.Active(session())
+        every { authFlow.deleteAccount() } returns AuthApiResult.Err("pauta_renewal")
+        viewModel = AuthViewModel(authFlow, ownerErasure).also { it.ioDispatcher = dispatcher }
+        advanceUntilIdle()
+        viewModel.onDeleteAccount()
+        advanceUntilIdle()
+        assertEquals(AuthStep.AUTHENTICATED, viewModel.uiState.value.step)
+        assertEquals(AuthUiError.PautaRenewal, viewModel.uiState.value.error)
+    }
+
 
     @Test
     fun deletionOutageKeepsSignedInStateAndBackup() = runTest {

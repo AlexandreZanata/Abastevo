@@ -69,7 +69,7 @@ public struct AnpPriceDrop: Equatable, Sendable {
 public enum AnpOfficialRules {
     public static let staleThresholdDays = 8
     public static let minimumHistoryWeeks = 2
-    public static let periodicCheckSeconds: Int64 = 7 * 24 * 60 * 60
+    public static let periodicCheckSeconds: Int64 = 24 * 60 * 60
 
     /// Android `FuelProduct` declaration order, used to list averages.
     public static let productDisplayOrder: [FuelProduct] = [
@@ -212,10 +212,11 @@ public enum AnpOfficialRules {
         return drops
     }
 
-    /// Automatic weekly check: never ran, a week has passed, or the clock moved backwards.
+    /// Check the weekly publication once per day, including first use and clock rollback.
     public static func shouldRunAutomaticCheck(lastCheckEpochSeconds: Int64?, nowEpochSeconds: Int64) -> Bool {
         guard let last = lastCheckEpochSeconds else { return true }
-        return nowEpochSeconds < last || nowEpochSeconds - last >= periodicCheckSeconds
+        let delta = nowEpochSeconds.subtractingReportingOverflow(last)
+        return nowEpochSeconds < last || delta.overflow || delta.partialValue >= periodicCheckSeconds
     }
 
     /// Downloaded station rows as dated official prices (collection date falls back to the week start).

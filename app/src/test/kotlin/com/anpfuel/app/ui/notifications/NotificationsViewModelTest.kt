@@ -87,6 +87,23 @@ class NotificationsViewModelTest {
     private val week = drop.copy(id = "l2", content = AppNotificationContent.NewSurveyWeek("2026-06-07", "2026-06-13"))
 
     @Test
+    fun `a weather alert opens its own detail`() = runTest(dispatcher) {
+        val content = AppNotificationContent.WeatherWarning(
+            com.anpfuel.domain.weather.WeatherAlert(
+                "54321", "Tempestade", com.anpfuel.domain.weather.WeatherSeverity.DANGER,
+                java.time.Instant.ofEpochMilli(1), java.time.Instant.ofEpochMilli(2), listOf("Granizo"), listOf("Ligue 199"), null,
+            ),
+            "CURITIBA", "PR",
+        )
+        val vm = loaded()
+
+        assertNull(vm.open(drop.copy(id = "weather-54321", content = content)))
+        assertEquals(NoticeDetail.Weather(content), vm.state.value.detail)
+        vm.closeDetail()
+        assertNull(vm.state.value.detail)
+    }
+
+    @Test
     fun `city notice stays in the inbox even when Explore could show another city`() = runTest(dispatcher) {
         val vm = loaded()
         assertNull(vm.open(city))

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-780: what the company still owes the member -->
+<resources>
+    <string name="enterprise_reimbursements_title">报销</string>
+    <string name="enterprise_reimbursements_open">打开报销</string>
+    <string name="enterprise_reimbursements_copy">已批准且由你自己垫付的费用。</string>
+    <string name="enterprise_reimbursements_total">公司还欠你</string>
+    <string name="enterprise_reimbursements_money">R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_checked">查询时间：%1$s</string>
+    <string name="enterprise_reimbursements_refresh">立即查询</string>
+    <string name="enterprise_reimbursements_history">同时显示已支付的费用</string>
+    <string name="enterprise_reimbursements_more">显示更多</string>
+    <string name="enterprise_reimbursements_empty">目前没有待收款项。公司批准后，费用会显示在这里。</string>
+    <string name="enterprise_reimbursements_empty_history">还没有报销。</string>
+    <string name="enterprise_reimbursements_fuel">加油</string>
+    <string name="enterprise_reimbursements_due">金额：R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_paid">公司已支付：R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_remaining">尚未收到：R$\u00A0%1$s</string>
+    <string name="enterprise_reimbursements_to_return">公司多付了 R$\u00A0%1$s。请与公司商量退款。</string>
+    <string name="enterprise_reimbursements_state_open">等待付款</string>
+    <string name="enterprise_reimbursements_state_part">已支付部分</string>
+    <string name="enterprise_reimbursements_state_settled">已支付</string>
+    <string name="enterprise_reimbursements_state_overpaid">多付</string>
+    <string name="enterprise_reimbursements_offline">没有连接。请联网查询公司欠你的金额。</string>
+    <string name="enterprise_reimbursements_offline_kept">没有连接。这些是上次查询的金额。</string>
+    <string name="enterprise_reimbursements_failed">现在无法查询。请重试。</string>
+    <string name="enterprise_reimbursements_failed_kept">现在无法查询。这些是上次查询的金额。</string>
+    <string name="enterprise_reimbursements_denied">你无权查看这家公司的报销。</string>
+</resources>

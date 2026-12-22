@@ -48,6 +48,33 @@ test('a separate company pilot is visible before sign-in without indexing the wo
   assert.doesNotMatch(read('sitemap.xml'), /<loc>[^<]*\/empresas\/<\/loc>/);
 });
 
+test('the commercial API product is visible on home, navigation, footer and llms.txt across locales', () => {
+  for (const [prefix, hint] of [['', '1.000 consultas grátis por mês'], ['en/', '1,000 free calls per month'], ['es/', '1.000 consultas gratis al mes']]) {
+    const home = read(prefix + 'index.html');
+    const section = home.match(/<section id="api"[\s\S]*?<\/section>/)?.[0] || '';
+    assert.ok(section.includes('Abastevo API') && section.includes(hint), prefix + ' api section');
+    assert.match(section, /href="https:\/\/developers\.abastevo\.com\.br\/developers\/"/);
+    assert.match(home, /<footer\b[\s\S]*?href="https:\/\/developers\.abastevo\.com\.br\/developers\/"/);
+  }
+  assert.ok(read('llms.txt').includes('https://developers.abastevo.com.br/developers/'));
+});
+
+test('the home shows the four products in one grid, in the same order and with the same parts', () => {
+  for (const prefix of ['', 'en/', 'es/']) {
+    const home = read(prefix + 'index.html');
+    const grid = home.slice(home.indexOf('<div class="products">'), home.indexOf('id="aplicativo"'));
+    const products = [...grid.matchAll(/<section id="([a-z]+)" class="product">([\s\S]*?)<\/section>/g)];
+    assert.deepEqual(products.map(match => match[1]), ['revendas', 'empresas', 'api', 'pauta'], prefix);
+    for (const [, id, body] of products) {
+      for (const part of ['<h2>Abastevo ', 'class="product-lead"', 'class="product-cta"', 'class="home-arrow"', 'class="product-link"', 'class="product-note"']) {
+        assert.equal(body.split(part).length, 2, prefix + id + ' ' + part);
+      }
+      assert.doesNotMatch(body, /HOME_|undefined/);
+    }
+    assert.ok(products[3][2].includes('href="/pauta/"'), prefix + 'pauta link');
+  }
+});
+
 test('free offer and seller terms are discoverable before any script or account', () => {
   const page = read('revendas/index.html');
   for (const phrase of ['R$ 79,90', 'R$ 352,00', 'Stripe', 'km/kWh', 'QR Code', 'PDF', 'PNG',

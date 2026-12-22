@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,27 +25,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,15 +52,16 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -78,10 +74,10 @@ import com.anpfuel.app.location.openAppSettings
 import com.anpfuel.app.location.rememberLocationPermissionRequest
 import com.anpfuel.app.mapper.FuelProductI18n
 import com.anpfuel.app.ui.components.AnpScaffold
-import com.anpfuel.app.ui.components.AnpTopAppBar
 import com.anpfuel.app.ui.components.FuelProductIcon
 import com.anpfuel.app.ui.designsystem.Button
 import com.anpfuel.app.ui.designsystem.OutlinedButton
+import com.anpfuel.app.ui.map.stationDisplayText
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
 import com.anpfuel.application.port.ImagePriceOcr
 import com.anpfuel.data.local.media.BoundedPhotoBitmap
@@ -93,10 +89,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Photo-contribution screen: explicit nominal station selection,
- * then the contributor reviews a large zoomable photo, crops to the
- * price board, and fills one row per fuel (blanks are not sent, crossed
- * rows are hidden). Payment conditions are intentionally not collected:
+ * Photo contribution in three steps named by the bar under the title:
+ * the station, the photo and the review of one row per fuel (blanks are
+ * not sent, removed rows are hidden). [onReviewing] tells the host when the
+ * review is open, so its send button takes the place of the app's tabs. Payment conditions are intentionally not collected:
  * every row ships STANDARD. Nothing uploads from here (P10-T05 owns the
  * outbox); existing ANP routes stay untouched.
  */
@@ -109,6 +105,7 @@ fun CaptureScreen(
     fuelProductWire: String? = null,
     onReturnCommunity: () -> Unit = onNavigateBack,
     onChooseCity: () -> Unit = onNavigateBack,
+    onReviewing: (Boolean) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val target by viewModel.target.collectAsStateWithLifecycle()
@@ -226,132 +223,123 @@ fun CaptureScreen(
             }
         }
     }
+    val stationCity by viewModel.stationCity.collectAsStateWithLifecycle()
+    val stationName = selectedStation?.let { stationDisplayText(it.displayName) }
+    // A photo under review stays on screen whatever the camera answered afterwards.
+    val reviewing = reviewPhotoUri != null && !targetInvalid && state != CaptureOcrUiState.Disabled
+    val reportReviewing by rememberUpdatedState(onReviewing)
+    DisposableEffect(reviewing) {
+        reportReviewing(reviewing)
+        onDispose { reportReviewing(false) }
+    }
+    val editable = reviewEditable(submit, processing, cameraBusy = gateBusy || phase != CameraPhase.IDLE)
     Box(Modifier.fillMaxSize()) {
         AnpScaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
-                AnpTopAppBar(
-                    title = { Text(stringResource(R.string.capture_screen_title)) },
-                    onNavigateUp = onNavigateBack,
+                // A station chosen elsewhere has its own city: offering another one here would mislead.
+                val choosesCity = !reviewing && !targetInvalid && target == null && state != CaptureOcrUiState.Disabled
+                ContributionTopBar(
+                    title = stringResource(if (reviewing) R.string.capture_review_prices else R.string.capture_screen_title),
+                    step = if (reviewing) ContributionStep.REVIEW else ContributionStep.STATION,
+                    onNavigateBack = onNavigateBack,
+                    city = stationCity?.let { "${stationDisplayText(it.name)}, ${it.state.abbreviation}" },
+                    onChooseCity = if (choosesCity) {
+                        { viewModel.changeNominalStation(); onChooseCity() }
+                    } else null,
                 )
             },
         ) { padding ->
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding)
-                    .verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                target?.takeIf { selectedStation == null }?.let {
-                    Text(
-                        text = stringResource(
-                            R.string.capture_target_label,
-                            it.stationId.take(8),
-                            it.fuelProductWire,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (targetInvalid) {
-                    Text(
-                        text = stringResource(R.string.capture_target_invalid),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    return@Column
-                }
-                if (gateFailure != null) Text(stringResource(if(gateFailure=="photo.policy-unavailable") R.string.capture_policy_unavailable else R.string.capture_authorization_required), color = MaterialTheme.colorScheme.error)
-                when (state) {
-                    CaptureOcrUiState.Disabled -> {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                val scroll = key(reviewing) { rememberScrollState() }
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (targetInvalid) {
                         Text(
-                            stringResource(R.string.capture_disabled),
+                            text = stringResource(R.string.capture_target_invalid),
                             style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        return@Column
+                    }
+                    gateFailure?.let { failure ->
+                        Text(
+                            stringResource(
+                                if (failure == "photo.policy-unavailable") R.string.capture_policy_unavailable
+                                else R.string.capture_authorization_required,
+                            ),
+                            color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    CaptureOcrUiState.PermissionDenied -> {
-                        Text(
-                            stringResource(R.string.capture_permission_required),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        NominalStationPicker(viewModel, requestCamera, onChooseCity, useMyLocation)
-                    }
-                    CaptureOcrUiState.Cancelled -> {
-                        Text(
-                            stringResource(R.string.capture_cancelled),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        NominalStationPicker(viewModel, requestCamera, onChooseCity, useMyLocation)
-                    }
-                    else -> {
-                        val photoUri = reviewPhotoUri
-                        if (photoUri == null) {
-                            NominalStationPicker(viewModel, requestCamera, onChooseCity, useMyLocation)
-
-                        } else {
-                            val allowChange = !processing && !gateBusy &&
-                                submit !is CaptureOcrViewModel.SubmitState.Submitting &&
-                                submit !is CaptureOcrViewModel.SubmitState.Queued &&
-                                submit !is CaptureOcrViewModel.SubmitState.Sent &&
-                                submit !is CaptureOcrViewModel.SubmitState.Partial
-                            selectedStation?.let { station ->
-                                Surface(
-                                    shape = AnpContainerDefaults.containerShape(),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = AnpContainerDefaults.borderStroke(MaterialTheme.colorScheme.surfaceContainerLow),
-                                ) {
-                                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(station.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                        Text(station.shortAddress(), style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
-                            if (allowChange) {
-                                OutlinedButton(onClick = { confirmChange = true }) {
-                                    Text(stringResource(R.string.capture_change_station))
-                                }
-                                if (confirmChange) {
-                                    DiscardSheet(onClose = { confirmChange = false }) {
-                                        confirmChange = false
-                                        if (viewModel.discardReviewForStationChange()) {
-                                            scope.launch { withContext(Dispatchers.IO) { files.delete(photoUri) } }
-                                        }
-                                    }
-                                }
-                            }
-                            PhotoReviewContent(
-                                photoUri = photoUri,
-                                fuelAmounts = fuelAmounts,
-                                removedFuels = removedFuels,
-                                fuelErrors = fuelErrors,
-                                unassigned = unassignedAmounts,
-                                photoAttached = photoId != null,
-                                photoRefused = photoRefused,
-                                submit = submit,
-                                onAmount = viewModel::setFuelAmount,
-                                onRemoveFuel = viewModel::removeFuel,
-                                onAddFuel = viewModel::addFuel,
-                                onAssignUnassigned = viewModel::assignUnassigned,
-                                onDismissUnassigned = viewModel::dismissUnassigned,
-                                processing = processing,
-                                cameraBusy = gateBusy || phase != CameraPhase.IDLE,
-                                conditional = conditional,
-                                defaultPriceConfirmed = defaultConfirmed,
-                                onConfirmDefault = viewModel::confirmDefaultPrice,
-                                onReanalyze = {
-                                    scope.launch {
-                                        val bytes = withContext(Dispatchers.IO) { files.read(photoUri, viewModel.originalCapturedAtMillis) }
-                                        if (bytes != null) viewModel.reanalyzeOriginal(bytes, "image/jpeg")
-                                    }
-                                },
-                                onCrop = { bytes -> viewModel.replacePhoto(bytes, "image/jpeg") },
-                                onRetake = requestCamera,
-                                onNavigateBack = onReturnCommunity,
-                                onSubmit = viewModel::submitContributions,
-                                boardFrame = boardFrame,
-                            )
+                    when (state) {
+                        CaptureOcrUiState.Disabled -> {
+                            Text(stringResource(R.string.capture_disabled), style = MaterialTheme.typography.bodyLarge)
+                            return@Column
                         }
+                        CaptureOcrUiState.PermissionDenied ->
+                            Text(stringResource(R.string.capture_permission_required), style = MaterialTheme.typography.bodyMedium)
+                        CaptureOcrUiState.Cancelled ->
+                            Text(stringResource(R.string.capture_cancelled), style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else -> Unit
                     }
+                    if (reviewPhotoUri == null) {
+                        NominalStationPicker(viewModel, requestCamera, useMyLocation, scroll)
+                    } else {
+                        PhotoSubmissionFeedback(submit, onReturnCommunity)
+                        if (confirmChange && editable) {
+                            DiscardSheet(onClose = { confirmChange = false }) {
+                                confirmChange = false
+                                if (viewModel.discardReviewForStationChange()) {
+                                    scope.launch { withContext(Dispatchers.IO) { files.delete(reviewPhotoUri) } }
+                                }
+                            }
+                        }
+                        PhotoReviewContent(
+                            photoUri = reviewPhotoUri,
+                            stationName = stationName,
+                            fuelAmounts = fuelAmounts,
+                            removedFuels = removedFuels,
+                            fuelErrors = fuelErrors,
+                            unassigned = unassignedAmounts,
+                            photoRefused = photoRefused,
+                            editable = editable,
+                            processing = processing,
+                            conditional = conditional,
+                            onAmount = viewModel::setFuelAmount,
+                            onRemoveFuel = viewModel::removeFuel,
+                            onAddFuel = viewModel::addFuel,
+                            onAssignUnassigned = viewModel::assignUnassigned,
+                            onDismissUnassigned = viewModel::dismissUnassigned,
+                            onReanalyze = {
+                                scope.launch {
+                                    val bytes = withContext(Dispatchers.IO) { files.read(reviewPhotoUri, viewModel.originalCapturedAtMillis) }
+                                    if (bytes != null) viewModel.reanalyzeOriginal(bytes, "image/jpeg")
+                                }
+                            },
+                            onCrop = { bytes -> viewModel.replacePhoto(bytes, "image/jpeg") },
+                            onRetake = requestCamera,
+                            boardFrame = boardFrame,
+                            onChangeStation = if (editable) {
+                                { confirmChange = true }
+                            } else null,
+                        )
+                    }
+                }
+                if (reviewing) {
+                    ReviewSubmitBar(
+                        filled = reviewFuels(fuelAmounts, removedFuels).count { fuelAmounts[it].orEmpty().isNotBlank() },
+                        unnamed = unassignedAmounts.size,
+                        photoAttached = photoId != null,
+                        editable = editable,
+                        conditional = conditional,
+                        defaultPriceConfirmed = defaultConfirmed,
+                        onConfirmDefault = viewModel::confirmDefaultPrice,
+                        submit = submit,
+                        onSubmit = viewModel::submitContributions,
+                    )
                 }
             }
         }
@@ -366,209 +354,16 @@ fun CaptureScreen(
                     shotError = gateFailure?.let { stringResource(R.string.capture_retry_shot) },
                     onDone = finishCamera,
                     onUnavailable = viewModel::fallbackRequested,
+                    stationName = stationName,
+                    onChangeStation = if (reviewPhotoUri == null) {
+                        {
+                            finishCamera(false)
+                            viewModel.changeNominalStation()
+                            viewModel.loadStationSearch()
+                        }
+                    } else null,
                 )
             }
-        }
-    }
-}
-
-/**
- * Photo review: the shot large with a fixed crop frame (pre-processing
- * before the outbox), then one row per fuel with the icon, a price
- * input and a remove cross. Blank rows are not sent.
- */
-@Composable
-internal fun PhotoReviewContent(
-    photoUri: Uri,
-    fuelAmounts: Map<FuelProduct, String>,
-    removedFuels: Set<FuelProduct>,
-    fuelErrors: Set<FuelProduct>,
-    unassigned: List<String>,
-    photoAttached: Boolean,
-    photoRefused: String?,
-    submit: CaptureOcrViewModel.SubmitState?,
-    onAmount: (FuelProduct, String) -> Unit,
-    onRemoveFuel: (FuelProduct) -> Unit,
-    onAddFuel: (FuelProduct) -> Unit,
-    onAssignUnassigned: (Int, FuelProduct) -> Unit,
-    onDismissUnassigned: (Int) -> Unit,
-    processing: Boolean,
-    conditional: Boolean,
-    defaultPriceConfirmed: Boolean,
-    onConfirmDefault: (Boolean) -> Unit,
-    onReanalyze: () -> Unit,
-    onRetake: () -> Unit,
-    onNavigateBack: () -> Unit,
-    onCrop: (ByteArray) -> Unit,
-    onSubmit: () -> Unit,
-    modifier: Modifier = Modifier,
-    boardFrame: ImagePriceOcr.BoardFrame? = null,
-    cameraBusy: Boolean = false,
-) {
-    val fuels = FuelProduct.entries.filter { it in fuelAmounts && it !in removedFuels }
-    var addingFuel by rememberSaveable(photoUri) { mutableStateOf(false) }
-    var assigningIndex by rememberSaveable(photoUri, unassigned) { mutableStateOf<Int?>(null) }
-    val options = FuelProduct.entries.filter { it !in fuels }
-    val filled = fuels.count { fuelAmounts[it].orEmpty().isNotBlank() }
-    val editable = !cameraBusy && !processing && submit !is CaptureOcrViewModel.SubmitState.Queued &&
-        submit !is CaptureOcrViewModel.SubmitState.Submitting && submit !is CaptureOcrViewModel.SubmitState.Sent &&
-        submit !is CaptureOcrViewModel.SubmitState.Partial
-    PhotoSubmissionFeedback(submit, onNavigateBack)
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        StaticCropPhoto(photoUri = photoUri, onCrop = onCrop, enabled = editable, boardFrame = boardFrame)
-        if (boardFrame != null && !processing) {
-            Text(
-                text = stringResource(R.string.capture_board_found),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (processing) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text(stringResource(R.string.capture_recognizing))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onReanalyze, Modifier.weight(1f), enabled = editable, contentPadding = PaddingValues(8.dp)) {
-                Text(stringResource(R.string.capture_read_again), textAlign = TextAlign.Center)
-            }
-            OutlinedButton(onRetake, Modifier.weight(1f), enabled = editable, contentPadding = PaddingValues(8.dp)) {
-                Text(stringResource(R.string.capture_retake), textAlign = TextAlign.Center)
-            }
-        }
-        Text(stringResource(R.string.capture_review_prices), style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() })
-        photoRefused?.let {
-            Text(
-                text = stringResource(R.string.capture_recognition_unavailable),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        Text(
-            text = stringResource(R.string.capture_review_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        fuels.forEach { product ->
-            val raw = fuelAmounts[product].orEmpty()
-            val error = product in fuelErrors
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = raw,
-                    onValueChange = { onAmount(product, it) },
-                    label = { Text(stringResource(FuelProductI18n.toStringRes(product))) },
-                    placeholder = { Text("0,000") },
-                    prefix = { Text("R$ ") },
-                    suffix = { Text(when (product) {
-                        FuelProduct.CNG -> "/ m³"
-                        FuelProduct.LPG_P13 -> "/ 13 kg"
-                        else -> "/ L"
-                    }) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    enabled = editable,
-                    isError = error,
-                    supportingText = if (error) {
-                        { Text(stringResource(R.string.capture_fuel_invalid)) }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { onRemoveFuel(product) }, enabled = editable) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.capture_remove_fuel))
-                }
-            }
-        }
-        unassigned.forEachIndexed { index, amount ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { assigningIndex = index },
-                    enabled = editable && options.isNotEmpty(),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Column(Modifier.padding(vertical = 4.dp)) {
-                        Text("R$ $amount", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(stringResource(R.string.capture_choose_fuel))
-                    }
-                }
-                IconButton(onClick = { onDismissUnassigned(index) }, enabled = editable) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.capture_remove_fuel) + " " + amount)
-                }
-            }
-        }
-        if (options.isNotEmpty()) {
-            OutlinedButton(onClick = { addingFuel = true }, enabled = editable, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Add, null, Modifier.padding(end = 8.dp))
-                Text(stringResource(R.string.capture_add_fuel))
-            }
-            val index = assigningIndex
-            if (editable && (addingFuel || index != null)) {
-                val close = { addingFuel = false; assigningIndex = null }
-                FuelSelectionSheet(options, index?.let(unassigned::getOrNull), close) { product ->
-                    close()
-                    if (index == null) onAddFuel(product) else onAssignUnassigned(index, product)
-                }
-            }
-        }
-        if (fuels.isEmpty() && !processing) Text(stringResource(R.string.capture_no_recognition))
-        if (conditional) {
-            Text(stringResource(R.string.capture_conditional_warning), color = MaterialTheme.colorScheme.error)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = defaultPriceConfirmed, onCheckedChange = onConfirmDefault, enabled = editable)
-                Text(stringResource(R.string.capture_default_confirmation), modifier = Modifier.weight(1f))
-            }
-        }
-        Button(onClick = onSubmit, enabled = photoAttached && filled > 0 && editable && (!conditional || defaultPriceConfirmed), modifier = Modifier.fillMaxWidth()) {
-            Text(if (filled == 1) stringResource(R.string.capture_single_price) else stringResource(R.string.capture_send_prices, filled))
-        }
-        when (submit) {
-            CaptureOcrViewModel.SubmitState.Submitting -> Text(stringResource(R.string.capture_saving))
-            is CaptureOcrViewModel.SubmitState.Queued ->
-                Text(
-                    text = stringResource(R.string.capture_sent_count, submit.count),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            is CaptureOcrViewModel.SubmitState.Sent -> {
-                Text(
-                    text = stringResource(R.string.capture_sent, submit.count),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Button(onClick = onNavigateBack, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.capture_back_community))
-                }
-            }
-            is CaptureOcrViewModel.SubmitState.Partial ->
-                Text(
-                    text = stringResource(R.string.capture_partial, submit.sent, submit.reason),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            is CaptureOcrViewModel.SubmitState.Failed ->
-                Text(
-                    text = stringResource(R.string.capture_submit_failed, stringResource(R.string.capture_retry_guidance)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            is CaptureOcrViewModel.SubmitState.NoTarget ->
-                Text(
-                    text = stringResource(R.string.capture_pick_station),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            is CaptureOcrViewModel.SubmitState.FuelMismatch ->
-                Text(
-                    text = stringResource(R.string.capture_target_invalid),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            is CaptureOcrViewModel.SubmitState.Disabled -> Text(stringResource(R.string.capture_disabled))
-            null -> Unit
         }
     }
 }
@@ -587,6 +382,8 @@ internal fun StaticCropPhoto(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
     boardFrame: ImagePriceOcr.BoardFrame? = null,
+    /** On a short screen the photo gives up height so the buttons below it stay in view. */
+    maxPhotoHeight: Dp = Dp.Infinity,
 ) {
     val context = LocalContext.current
     var bitmap by remember(photoUri) { mutableStateOf<Bitmap?>(null) }
@@ -612,9 +409,18 @@ internal fun StaticCropPhoto(
             offset = startOffset + (target.second - startOffset) * progress
         }
     }
+    // An upright photo on an upright screen gets an upright frame, so it is shown as large as it can be.
+    val window = LocalConfiguration.current
+    val upright = window.screenHeightDp > window.screenWidthDp && bitmap?.let { it.height > it.width } == true
+    val aspect = if (upright) 3f / 4f else 4f / 3f
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
-            modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f)
+            modifier = Modifier.fillMaxWidth()
+                .layout { photo, space ->
+                    val height = minOf(space.maxWidth / aspect, maxPhotoHeight.toPx()).roundToInt()
+                    val placed = photo.measure(Constraints.fixed(space.maxWidth, height))
+                    layout(placed.width, placed.height) { placed.place(0, 0) }
+                }
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .onSizeChanged { containerSize = it }
@@ -651,13 +457,13 @@ internal fun StaticCropPhoto(
                         .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
                 )
             }
-            // Fixed crop frame: 85% width, 4:3, centered (matches cropToFrame).
+            // Fixed crop frame: 85% of the container on both sides, centered (matches cropToFrame).
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    modifier = Modifier.fillMaxWidth(0.85f).aspectRatio(4f / 3f)
+                    modifier = Modifier.fillMaxSize(0.85f)
                         .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)),
                 )
             }
@@ -691,7 +497,7 @@ internal fun StaticCropPhoto(
 }
 
 /**
- * Zoom and pan that put the found board inside the fixed crop frame (85% width, 4:3),
+ * Zoom and pan that put the found board inside the fixed crop frame (85% of the container),
  * within the same 1..5x and edge limits as the gestures. Null when nothing is laid out.
  */
 internal fun boardFraming(
@@ -707,7 +513,7 @@ internal fun boardFraming(
     val boardH = (frame.bottom - frame.top) * bitmapH * fit
     if (boardW <= 0f || boardH <= 0f) return null
     val cropW = containerW * 0.85f
-    val cropH = cropW * 3f / 4f
+    val cropH = containerH * 0.85f
     val scale = (minOf(cropW / boardW, cropH / boardH) * 0.96f).coerceIn(1f, 5f)
     val centerX = ((frame.left + frame.right) / 2f - 0.5f) * bitmapW * fit
     val centerY = ((frame.top + frame.bottom) / 2f - 0.5f) * bitmapH * fit
@@ -716,7 +522,7 @@ internal fun boardFraming(
     return scale to Offset((-centerX * scale).coerceIn(-maxX, maxX), (-centerY * scale).coerceIn(-maxY, maxY))
 }
 
-private fun decodeSampled(context: Context, uri: Uri, maxSide: Int): Bitmap? = try {
+internal fun decodeSampled(context: Context, uri: Uri, maxSide: Int): Bitmap? = try {
     // Only the app's private provider can be read; external content is not accepted here.
     if (uri.authority != context.packageName + ".fileprovider") null else {
         val bytes = PrivateCaptureFiles(context).readReview(uri)
@@ -738,9 +544,9 @@ private fun cropToFrame(
     if (fit <= 0f) return null
     fun toBitmapX(px: Float): Float = (px - containerW / 2f - offset.x) / (fit * scale) + bw / 2f
     fun toBitmapY(py: Float): Float = (py - containerH / 2f - offset.y) / (fit * scale) + bh / 2f
-    // Frame matches the overlay: 85% width, centered, 4:3 aspect.
+    // Frame matches the overlay: 85% of the container on both sides, centered.
     val frameW = containerW * 0.85f
-    val frameH = frameW * 3f / 4f
+    val frameH = containerH * 0.85f
     val left = ((toBitmapX(containerW / 2f - frameW / 2f)).coerceIn(0f, bw - 1f)).roundToInt()
     val top = ((toBitmapY(containerH / 2f - frameH / 2f)).coerceIn(0f, bh - 1f)).roundToInt()
     val right = ((toBitmapX(containerW / 2f + frameW / 2f)).coerceIn(0f, bw)).roundToInt()
@@ -784,8 +590,7 @@ internal fun FuelSelectionSheet(
     ContributionSheet(stringResource(R.string.capture_choose_fuel), onClose) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 20.dp)) {
             if (amount != null) item {
-                Text("R$ $amount", style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
+                Text("R$ $amount", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             }
             items(options, key = { it.name }) { fuel ->
                 Surface(

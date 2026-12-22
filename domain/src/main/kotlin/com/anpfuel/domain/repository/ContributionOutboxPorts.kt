@@ -152,6 +152,19 @@ data class OwnedContribution(
     /** Display-only fuel parsed from the stored payload; null when absent. */
     val fuelProduct: FuelProduct? = null,
 ) {
+    /**
+     * Refused for good before the server took it: the outbox stores a
+     * reason without a receipt only in [ContributionOutboxRepository.refusePermanently],
+     * and that command never dispatches again.
+     */
+    val isRefused: Boolean
+        get() = phase == OwnedContributionPhase.FAILED && remoteStatus == null && reason != null
+
+    /** B-BR-C07: a local cancel works only on a command that still waits to be sent. */
+    val isCancellable: Boolean
+        get() = remoteStatus == null && !isRefused &&
+            (phase == OwnedContributionPhase.QUEUED || phase == OwnedContributionPhase.FAILED)
+
     companion object {
         fun phaseOf(stored: String): OwnedContributionPhase = when (stored) {
             OwnedContributionPhase.QUEUED.name -> OwnedContributionPhase.QUEUED

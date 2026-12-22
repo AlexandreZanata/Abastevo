@@ -569,7 +569,8 @@ public enum AnpXlsxReader {
     }
 
     private static func run<Handler: NSObject & XMLParserDelegate & AnpXmlFailing>(_ xml: Data, _ handler: Handler) throws {
-        let parser = XMLParser(data: xml)
+        // Full station sheets exceed 10 MiB. Give the SAX parser chunks instead of a single push.
+        let parser = XMLParser(stream: InputStream(data: xml))
         parser.shouldProcessNamespaces = true
         parser.shouldResolveExternalEntities = false
         parser.delegate = handler

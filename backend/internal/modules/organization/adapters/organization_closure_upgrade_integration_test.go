@@ -10,7 +10,7 @@ import (
 	"testing/fstest"
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -59,7 +59,7 @@ WHERE (o.org_id,m.id)=($1,$2)`, org, fx.member).Scan(&state); err != nil {
 		t.Fatal(err)
 	}
 	files[filename] = &fstest.MapFile{Data: append(slices.Clone(raw), []byte("\nSELECT 1/0;\n")...)}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, files); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, files); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatalf("migration did not reach the injected failure: %v", err)
 	}
 	var clean bool
@@ -68,7 +68,7 @@ AND to_regclass('public.org_lifecycle_receipts') IS NULL`).Scan(&clean); err != 
 		t.Fatalf("failed migration altered the archived organization or membership: %v", err)
 	}
 	files[filename] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), f.AdminDSN, files); err != nil || !slices.Equal(applied, []string{"000286"}) || read() != before {
+	if applied, err := migratetest.Apply(t.Context(), f.AdminDSN, files); err != nil || !slices.Equal(applied, []string{"000286"}) || read() != before {
 		t.Fatalf("closure upgrade altered the archived organization or membership: %v / %v", applied, err)
 	}
 	if err := f.Admin.QueryRow(t.Context(), `SELECT NOT EXISTS (SELECT 1 FROM org_closure_requests)`).Scan(&clean); err != nil || !clean {

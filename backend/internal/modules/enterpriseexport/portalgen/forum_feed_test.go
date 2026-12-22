@@ -12,6 +12,7 @@ import (
 const forumFeedHeadLink = `<link rel="alternate" type="application/atom+xml" title="Fórum abastevo" href="/forum/feed.xml">`
 
 func TestForumFeedListsEditorialPostsNewestFirst(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	raw := readPortal(t, out, forumFeedPath)
 	var feed atomFeed
@@ -69,6 +70,7 @@ func TestForumFeedListsEditorialPostsNewestFirst(t *testing.T) {
 }
 
 func TestForumFeedEscapesHostileText(t *testing.T) {
+	t.Parallel()
 	raw := readPortal(t, generateSEOPortal(t, true), forumFeedPath)
 	if strings.Contains(raw, "<script>") || strings.Contains(raw, `& "aspas"`) {
 		t.Fatal("feed carries unescaped post text")
@@ -79,6 +81,7 @@ func TestForumFeedEscapesHostileText(t *testing.T) {
 }
 
 func TestForumFeedIsDeterministicAndPassesTheStrictVerifier(t *testing.T) {
+	t.Parallel()
 	first, second := generateSEOPortal(t, true), generateSEOPortal(t, true)
 	if readPortal(t, first, forumFeedPath) != readPortal(t, second, forumFeedPath) {
 		t.Fatal("two builds of the same snapshot produced different feeds")
@@ -92,6 +95,7 @@ func TestForumFeedIsDeterministicAndPassesTheStrictVerifier(t *testing.T) {
 }
 
 func TestForumFeedIsAdvertisedOnlyOnForumPages(t *testing.T) {
+	t.Parallel()
 	for route, body := range portalPages(t, generateSEOPortal(t, true)) {
 		forumPage := strings.HasPrefix(route, "forum/")
 		if strings.Contains(body, forumFeedHeadLink) != forumPage {
@@ -101,6 +105,7 @@ func TestForumFeedIsAdvertisedOnlyOnForumPages(t *testing.T) {
 }
 
 func TestForumFeedNeedsAForumAndAnIndexableBuild(t *testing.T) {
+	t.Parallel()
 	withoutForum := filepath.Join(t.TempDir(), "portal")
 	if _, err := Generate(Options{
 		SnapshotDir: writeSEOFixtureWithoutForum(t), OutputDir: withoutForum, Indexable: true, SiteURL: seoSite, LandingURL: seoSite,

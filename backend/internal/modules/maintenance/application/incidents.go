@@ -20,6 +20,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/incident"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
@@ -340,6 +341,9 @@ type Handler struct {
 // membership/role order in the caller's transaction and returns the handler.
 type IncidentAuthority interface {
 	CheckIncidentTx(context.Context, pgx.Tx, kernel.OrgScope, IncidentActor, string, string, IncidentAction) (Handler, error)
+	// IncidentReachTx proves the read of the report queue and returns which
+	// reports the member may see (B-BR-EMP-700).
+	IncidentReachTx(context.Context, pgx.Tx, kernel.OrgScope, IncidentActor, string) (permissions.Reach, error)
 }
 
 // DecisionInput is one handling command.

@@ -2,9 +2,7 @@
 <resources>
     <string name="capture_station_ready">Ausgewählte Tankstelle</string>
     <string name="capture_around">In der Nähe</string>
-    <string name="capture_by_name">Nach Name</string>
-    <string name="capture_search_hint">Name eingeben</string>
-    <string name="capture_all_stations">Alle Tankstellen</string>
+    <string name="capture_search_hint">Tankstelle nach Name suchen</string>
     <string name="capture_photo_tip">Kraftstoffnamen und Preise im Bild halten. Vor dem Senden kannst du die Preise prüfen.</string>
     <string name="capture_review_prices">Preise prüfen</string>
     <string name="capture_discard_title">Tankstelle wechseln?</string>
@@ -13,7 +11,6 @@
     <string name="capture_read_again">Neu lesen</string>
     <string name="capture_station_details">Stationsdaten</string>
     <string name="capture_gps_live">Der Standort wird während der Auswahl aktualisiert.</string>
-    <string name="capture_choose_title">Tankstelle wählen</string>
     <string name="capture_search_short">Mindestens 2 Zeichen eingeben.</string>
     <string name="capture_retry_shot">Verbindung prüfen und erneut auslösen.</string>
     <string name="capture_station_none">Keine Tankstelle in der Nähe. Suche nach Namen oder wähle aus der Stadtliste.</string>

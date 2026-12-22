@@ -13,6 +13,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	checklists "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/application"
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
@@ -55,15 +56,51 @@ type companyAuthority struct {
 	// LiveTrip states that the target is either the organization live list or
 	// a stored trip whose live position is read (EMP-GPS-007).
 	LiveTrip bool
+	// Reach states that the target is an organization-level list whose owner
+	// filters every row (B-BR-EMP-700) and receives the member's reach; nil
+	// keeps the list closed to structural grants.
+	Reach *permissions.Reach
+	// OwnRoles states that the target is the organization and the subject is
+	// the member's own roles (EMP-AUTH-007): any live assignment with the
+	// permission admits it and the owner proves which one is passed.
+	OwnRoles bool
+	// Later asks, with Reach, whether the member may give an approval after
+	// the first one of a cost (B-BR-EMP-747), or one above a budget line
+	// (B-BR-EMP-792).
+	Later *laterApproval
+}
+
+// laterApproval is one cost and the people behind its approvals so far, or
+// with any other part in it.
+type laterApproval struct {
+	Record  string
+	People  []string
+	Allowed bool
+}
+
+// settle proves the right over the whole company, as the member's own or from
+// a delegation of someone with no part in the cost, who did not approve it
+// either (B-BR-EMP-725). The audit then names that delegation.
+func (l *laterApproval) settle(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, account, member string, assignments []permissions.Assignment, permission permissions.Permission, now time.Time) error {
+	own, by, err := permissions.WholeCompany(scope, member, assignments, permission, now)
+	if l.Allowed = own; err != nil || own || len(by) == 0 {
+		return err
+	}
+	if err := accesspg.NoteDelegationsTx(ctx, tx, account, by); err != nil {
+		return err
+	}
+	l.Allowed, err = accesspg.SettleDelegationsTx(ctx, tx, scope, l.Record, l.People...)
+	return err
 }
 
 func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.CompanyActor, member, target string, policy access.Policy, requestedRole ...permissions.Role) error {
-	if policy != orgsupport.Policy(false) && policy != orgsupport.Policy(true) && policy != budget.Policy(false) && policy != budget.Policy(true) && policy != app.LifecyclePolicy(false) && policy != app.LifecyclePolicy(true) && !connector.CompanyPolicy(policy) && policy != fueling.ReviewPolicy(false) && policy != fueling.ReviewPolicy(true) &&
+	if policy != orgsupport.Policy(false) && policy != orgsupport.Policy(true) && policy != budget.Policy(false) && policy != budget.Policy(true) && policy != app.LifecyclePolicy(false) && policy != app.LifecyclePolicy(true) && !connector.CompanyPolicy(policy) && policy != fueling.ReviewPolicy(false) && policy != fueling.ReviewPolicy(true) && policy != fueling.HistoryPolicy(false) && policy != fueling.HistoryPolicy(true) && policy != fueling.VoidPolicy(false) && policy != fueling.VoidPolicy(true) &&
 		(policy != fueling.Policy(fueling.ReadAction) || !guard.OwnTarget) &&
 		policy != expense.ReviewPolicy(expense.ReviewRead) && policy != expense.ReviewPolicy(expense.ReviewDecide) &&
 		policy != expense.ReviewPolicy(expense.OwnRead) && policy != expense.ReviewPolicy(expense.OwnResubmit) &&
+		policy != expense.ReimbursementPolicy(expense.ReimbursementRead) && policy != expense.ReimbursementPolicy(expense.ReimbursementWrite) &&
 		policy != data.UsagePolicy() && policy != data.KeyPolicy(data.ListKeys) && policy != data.KeyPolicy(data.IssueKey) &&
-		policy != data.KeyPolicy(data.RotateKey) && policy != data.KeyPolicy(data.RevokeKey) && policy != billing.ReadPlanPolicy() && policy != billing.SelectVehiclesPolicy() && policy != exports.Policy(exports.ActionRequest) && policy != exports.Policy(exports.ActionRead) && policy != periods.PeriodPolicy(periods.PeriodRead) && policy != periods.PeriodPolicy(periods.PeriodClose) && policy != periods.PeriodPolicy(periods.PeriodReopen) && policy != fleet.MeterReviewPolicy(false) && policy != fleet.MeterReviewPolicy(true) && policy != tripapp.ReviewPolicy(tripapp.ReviewReadAction) && policy != tripapp.ReviewPolicy(tripapp.ReviewDecideAction) && policy != tripapp.ClosePolicy(tripapp.ClosureReadAction) && policy != tripapp.ClosePolicy(tripapp.ClosureWriteAction) && policy != tripapp.HandoverPolicy(tripapp.HandoverReadAction) && policy != tripapp.HandoverPolicy(tripapp.HandoverWriteAction) && policy != tripapp.MissionPolicy(tripapp.MissionRead) && policy != tripapp.MissionPolicy(tripapp.MissionManage) && policy != tripapp.MissionPolicy(tripapp.MissionOwnRead) && policy != fleet.Policy(false) && policy != fleet.Policy(true) && policy != fleet.AssignPolicy() && policy != fleet.ReservePolicy() && policy != checklists.Policy(checklists.TemplateRead) && policy != checklists.Policy(checklists.TemplateManage) && policy != checklists.IncidentPolicy(checklists.IncidentRead) && policy != checklists.IncidentPolicy(checklists.IncidentDecide) && policy != checklists.IncidentPolicy(checklists.IncidentOwn) && policy != app.SettingsMembersPolicy() && policy != members.DevicePolicy(false) && policy != members.DevicePolicy(true) && policy != members.EmployeeMergePolicy(false) && policy != members.EmployeeMergePolicy(true) && policy != members.MembershipAccessPolicy(members.MembershipAccessRead) && policy != members.MembershipAccessPolicy(members.MembershipSuspend) && policy != members.MembershipAccessPolicy(members.MembershipReactivate) && policy != members.InvitationPolicy(members.InvitationIssue) && policy != members.InvitationPolicy(members.InvitationRead) && policy != members.InvitationPolicy(members.InvitationRevoke) && policy != access.RolePolicy(access.RoleAssignAction) && policy != access.RolePolicy(access.RoleEndAction) && policy != access.RolePolicy(access.RoleReadAction) && policy != app.OwnershipTransferProposePolicy() && policy != app.OwnershipTransferReadPolicy() && policy != app.OwnershipTransferAcceptPolicy() && policy != app.OwnershipTransferCancelPolicy() && policy != app.SettingsPolicy(false) && policy != app.SettingsPolicy(true) && policy != app.LegalPolicy(false, false) && policy != app.LegalPolicy(false, true) && policy != app.LegalPolicy(true, true) && policy != app.StructurePolicy(false) && policy != app.StructurePolicy(true) && policy != members.EmployeePolicy(members.EmployeeRead) && policy != members.EmployeePolicy(members.EmployeeReview) && policy != members.EmployeePolicy(members.EmployeeManage) && policy != trackingapp.TrackPolicy() && policy != trackingapp.LivePolicy() && policy != trackingapp.GeofencePolicy(false) && policy != trackingapp.GeofencePolicy(true) && policy != trackingapp.RoutePlanPolicy(false) && policy != trackingapp.RoutePlanPolicy(true) && policy != intelapp.TankPolicy(false) && policy != intelapp.TankPolicy(true) && policy != intelapp.MovementPolicy(false) && policy != intelapp.MovementPolicy(true) && policy != intelapp.PlanPolicy(false) && policy != intelapp.PlanPolicy(true) && policy != intelapp.WorkOrderPolicy(false) && policy != intelapp.WorkOrderPolicy(true) && policy != intelapp.WorkOrderReviewPolicy(false) && policy != intelapp.WorkOrderReviewPolicy(true) && policy != intelapp.MaintenanceRequestPolicy() && policy != intelapp.AssetDocumentManagePolicy() && policy != intelapp.KpiPolicy() && policy != intelapp.FindingReadPolicy() && policy != intelapp.FindingResolvePolicy(false) && policy != intelapp.FindingResolvePolicy(true) && policy != intelapp.SettingsManagePolicy() && policy != intelapp.AuditReadPolicy() && policy != intelapp.GroupManagePolicy(false) && policy != intelapp.GroupManagePolicy(true) && policy != agreeapp.AgreementPolicy(false) && policy != agreeapp.AgreementPolicy(true) && policy != agreeapp.AuthorizationPolicy(false) && policy != agreeapp.AuthorizationPolicy(true) {
+		policy != data.KeyPolicy(data.RotateKey) && policy != data.KeyPolicy(data.RevokeKey) && policy != billing.ReadPlanPolicy() && policy != billing.SelectVehiclesPolicy() && policy != exports.Policy(exports.ActionRequest) && policy != exports.Policy(exports.ActionRead) && policy != periods.ApprovalLimitsPolicy(false) && policy != periods.ApprovalLimitsPolicy(true) && policy != periods.PeriodPolicy(periods.PeriodRead) && policy != periods.PeriodPolicy(periods.PeriodClose) && policy != periods.PeriodPolicy(periods.PeriodReopen) && policy != fleet.MeterReviewPolicy(false) && policy != fleet.MeterReviewPolicy(true) && policy != tripapp.ReadPolicy() && policy != tripapp.ReviewPolicy(tripapp.ReviewReadAction) && policy != tripapp.ReviewPolicy(tripapp.ReviewDecideAction) && policy != tripapp.ClosePolicy(tripapp.ClosureReadAction) && policy != tripapp.ClosePolicy(tripapp.ClosureWriteAction) && policy != tripapp.HandoverPolicy(tripapp.HandoverReadAction) && policy != tripapp.HandoverPolicy(tripapp.HandoverWriteAction) && policy != tripapp.MissionPolicy(tripapp.MissionRead) && policy != tripapp.MissionPolicy(tripapp.MissionManage) && policy != tripapp.MissionPolicy(tripapp.MissionOwnRead) && policy != fleet.Policy(false) && policy != fleet.Policy(true) && policy != fleet.AssignPolicy() && policy != fleet.SupplierPolicy(false) && policy != fleet.SupplierPolicy(true) && policy != fleet.ReservePolicy() && policy != checklists.Policy(checklists.TemplateRead) && policy != checklists.Policy(checklists.TemplateManage) && policy != checklists.IncidentPolicy(checklists.IncidentRead) && policy != checklists.IncidentPolicy(checklists.IncidentDecide) && policy != checklists.IncidentPolicy(checklists.IncidentOwn) && policy != app.SettingsMembersPolicy() && policy != members.DevicePolicy(false) && policy != members.DevicePolicy(true) && policy != members.EmployeeMergePolicy(false) && policy != members.EmployeeMergePolicy(true) && policy != members.MembershipAccessPolicy(members.MembershipAccessRead) && policy != members.MembershipAccessPolicy(members.MembershipSuspend) && policy != members.MembershipAccessPolicy(members.MembershipReactivate) && policy != members.InvitationPolicy(members.InvitationIssue) && policy != members.InvitationPolicy(members.InvitationRead) && policy != members.InvitationPolicy(members.InvitationRevoke) && policy != access.RolePolicy(access.RoleAssignAction) && policy != access.RolePolicy(access.RoleEndAction) && policy != access.RolePolicy(access.RoleReadAction) && !access.DelegationManagement(policy) && policy != app.OwnershipTransferProposePolicy() && policy != app.OwnershipTransferReadPolicy() && policy != app.OwnershipTransferAcceptPolicy() && policy != app.OwnershipTransferCancelPolicy() && policy != app.SettingsPolicy(false) && policy != app.SettingsPolicy(true) && policy != app.LegalPolicy(false, false) && policy != app.LegalPolicy(false, true) && policy != app.LegalPolicy(true, true) && policy != app.StructurePolicy(false) && policy != app.StructurePolicy(true) && policy != members.EmployeePolicy(members.EmployeeRead) && policy != members.EmployeePolicy(members.EmployeeReview) && policy != members.EmployeePolicy(members.EmployeeManage) && policy != trackingapp.TrackPolicy() && policy != trackingapp.LivePolicy() && policy != trackingapp.GeofencePolicy(false) && policy != trackingapp.GeofencePolicy(true) && policy != trackingapp.RoutePlanPolicy(false) && policy != trackingapp.RoutePlanPolicy(true) && policy != intelapp.TankPolicy(false) && policy != intelapp.TankPolicy(true) && policy != intelapp.MovementPolicy(false) && policy != intelapp.MovementPolicy(true) && policy != intelapp.PlanPolicy(false) && policy != intelapp.PlanPolicy(true) && policy != intelapp.WorkOrderPolicy(false) && policy != intelapp.WorkOrderPolicy(true) && policy != intelapp.WorkOrderReviewPolicy(false) && policy != intelapp.WorkOrderReviewPolicy(true) && policy != intelapp.MaintenanceRequestPolicy() && policy != intelapp.AssetDocumentManagePolicy() && policy != intelapp.KpiPolicy() && policy != intelapp.FindingReadPolicy() && policy != intelapp.FindingResolvePolicy(false) && policy != intelapp.FindingResolvePolicy(true) && policy != intelapp.SettingsManagePolicy() && policy != intelapp.FindingSettingsReadPolicy() && policy != intelapp.AuditReadPolicy() && policy != intelapp.GroupManagePolicy(false) && policy != intelapp.GroupManagePolicy(true) && policy != agreeapp.AgreementPolicy(false) && policy != agreeapp.AgreementPolicy(true) && policy != agreeapp.AuthorizationPolicy(false) && policy != agreeapp.AuthorizationPolicy(true) {
 		return app.ErrUnavailable
 	}
 	write := policy.Effect == access.ConfigurationWrite || policy.Effect == access.OperationalWrite || policy.Effect == access.RetainedExport
@@ -71,7 +108,7 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 	// while writers still wait for them. A settings read can initialize the
 	// first version under the root (org_settings_bootstrap locks it FOR
 	// UPDATE); two readers holding FOR SHARE would then deadlock on upgrade.
-	exclusive := policy.Effect != access.Read || policy == app.SettingsPolicy(false) || policy == app.OwnershipTransferReadPolicy() || policy == members.InvitationPolicy(members.InvitationRead)
+	exclusive := policy.Effect != access.Read || policy == app.SettingsPolicy(false) || policy == app.OwnershipTransferReadPolicy() || policy == members.InvitationPolicy(members.InvitationRead) || policy == access.DelegationPolicy(access.DelegationList)
 	queries := q.New(tx)
 	var account q.LockLegalAccountRow
 	var err error
@@ -178,6 +215,18 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 	if len(requestedRole) == 1 {
 		facts.RequestedRole = requestedRole[0]
 	}
+	if guard.Reach != nil {
+		if target != scope.OrgID().String() || policy.Effect != access.Read {
+			return app.ErrUnavailable
+		}
+		*guard.Reach, facts.Collection = permissions.Reach{}, true
+	}
+	if delegation := access.DelegationManagement(policy); guard.OwnRoles || delegation {
+		if !guard.OwnRoles || !delegation || target != scope.OrgID().String() {
+			return app.ErrUnavailable
+		}
+		facts.Collection = true
+	}
 	// EMP-GPS-012 (EDR-281): the stored trip's author, read under the retained
 	// locks, is the own record and the driver of a recorded-track read.
 	if guard.TrackedTrip || policy == trackingapp.TrackPolicy() {
@@ -226,7 +275,14 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 	if facts, err = guard.Assignee.assigneeTx(ctx, tx, scope, member, assignments, policy, facts, now.Time); err != nil {
 		return err
 	}
-	if _, err := permissions.CoveringRules(scope, member, assignments, policy.Permission, facts, now.Time); err != nil {
+	var reach permissions.Reach
+	var used []permissions.DelegationOrigin
+	if guard.Reach != nil {
+		reach, err = permissions.CollectionReach(scope, member, assignments, policy.Permission, facts, now.Time)
+	} else if _, err = permissions.CoveringRules(scope, member, assignments, policy.Permission, facts, now.Time); err == nil {
+		used, err = permissions.CoveringDelegations(scope, member, assignments, policy.Permission, facts, now.Time)
+	}
+	if err != nil {
 		return err
 	}
 	// The root/capability locks could have waited: recheck freshness immediately
@@ -236,6 +292,30 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 			return app.ErrUnauthenticated
 		}
 		return err
+	}
+	if guard.Reach != nil {
+		*guard.Reach = reach
+	}
+	if guard.Later != nil {
+		return guard.Later.settle(ctx, tx, scope, actor.AccountID, member, assignments, policy.Permission, now.Time)
+	}
+	if len(used) == 0 {
+		return nil
+	}
+	// EMP-AUTH-007: the action is allowed only by a delegation. The audit names
+	// it, and it never decides a record of the person who gave it.
+	if err := accesspg.NoteDelegationsTx(ctx, tx, actor.AccountID, used); err != nil {
+		return err
+	}
+	if policy.Effect == access.Read || !permissions.DecidesRecords(policy.Permission) {
+		return nil
+	}
+	free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, target)
+	if err != nil {
+		return err
+	}
+	if !free {
+		return permissions.DenyPermission(policy.Permission)
 	}
 	return nil
 }

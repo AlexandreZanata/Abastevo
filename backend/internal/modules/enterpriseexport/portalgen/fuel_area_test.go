@@ -14,6 +14,7 @@ import (
 )
 
 func TestFuelSlugsNeverCollideWithStateCodes(t *testing.T) {
+	t.Parallel()
 	seen := map[string]string{}
 	for code, words := range fuelVocabulary {
 		if len(words.Slug) < 3 || isUF(strings.ToUpper(words.Slug)) || knownUF(strings.ToUpper(words.Slug)) {
@@ -44,6 +45,7 @@ func TestFuelSlugsNeverCollideWithStateCodes(t *testing.T) {
 }
 
 func TestFuelByStatePageShowsOneFuelInOneState(t *testing.T) {
+	t.Parallel()
 	out := generatePricePortal(t, nil)
 	pages := portalPages(t, out)
 	page, ok := pages["precos/gasolina-comum/mt/index.html"]
@@ -114,6 +116,7 @@ func TestFuelByStatePageShowsOneFuelInOneState(t *testing.T) {
 }
 
 func TestFuelByStatePagesExistOnlyForFuelsOfTheState(t *testing.T) {
+	t.Parallel()
 	out := generatePricePortal(t, nil)
 	pages := portalPages(t, out)
 	got := []string{}
@@ -153,6 +156,7 @@ func TestFuelByStatePagesExistOnlyForFuelsOfTheState(t *testing.T) {
 }
 
 func TestFuelByStatePagesAreLinkedListedAndDeterministic(t *testing.T) {
+	t.Parallel()
 	out := generatePricePortal(t, nil)
 	pages := portalPages(t, out)
 	if !strings.Contains(pages["precos/gasolina-comum/index.html"], `<a href="/precos/gasolina-comum/mt/">Mato Grosso (MT)</a>`) {
@@ -189,6 +193,7 @@ func TestFuelByStatePagesAreLinkedListedAndDeterministic(t *testing.T) {
 }
 
 func TestFuelByStateHistoryMarksGapsAndUsesTheNewestRevisionOfAWeek(t *testing.T) {
+	t.Parallel()
 	_, revisions, _ := pricePagesFixture()
 	// A correction of week 2 with a higher revision id stands for that week.
 	correction := revisions[1]
@@ -239,6 +244,7 @@ func cityFuelMutation(n int, city, uf string, fuel string, amount int64) func(*[
 }
 
 func TestFuelByCityPageNeedsFiveStationsOfTheFuel(t *testing.T) {
+	t.Parallel()
 	const small = "precos/gasolina-comum/mt/varzea-grande/index.html"
 	pages := portalPages(t, generatePricePortal(t, nil))
 	got := []string{}
@@ -277,6 +283,7 @@ func TestFuelByCityPageNeedsFiveStationsOfTheFuel(t *testing.T) {
 }
 
 func TestFuelByCityPlanIgnoresNonCanonicalUnitsAndUnknownCities(t *testing.T) {
+	t.Parallel()
 	summary := func(level, code, fuel, unit string, stations int) analytics.Summary {
 		return analytics.Summary{Geography: analytics.Geography{Level: level, Code: code}, Fuel: fuel, Unit: unit, StationCount: stations}
 	}
@@ -310,6 +317,7 @@ func TestFuelByCityPlanIgnoresNonCanonicalUnitsAndUnknownCities(t *testing.T) {
 }
 
 func TestFuelByCityPageListsEveryStationWithItsDistrict(t *testing.T) {
+	t.Parallel()
 	out := generatePricePortal(t, nil)
 	pages := portalPages(t, out)
 	page := pages["precos/gasolina-comum/mt/cuiaba/index.html"]
@@ -377,6 +385,7 @@ func TestFuelByCityPageListsEveryStationWithItsDistrict(t *testing.T) {
 }
 
 func TestFuelByCityTableCountsTiesAndIsCutAtTheCap(t *testing.T) {
+	t.Parallel()
 	// Two stations at the same price share the tie count.
 	tied := portalPages(t, generatePricePortal(t, func(_ *[]enterpriseexport.Station, prices *[]enterpriseexport.Price) {
 		for i := range *prices {
@@ -413,6 +422,7 @@ func TestFuelByCityTableCountsTiesAndIsCutAtTheCap(t *testing.T) {
 }
 
 func TestFuelByCityPagesChangeTheLinksAndTitleOfTheCityPage(t *testing.T) {
+	t.Parallel()
 	out := generatePricePortal(t, nil)
 	pages := portalPages(t, out)
 	city := pages["precos/mt/cuiaba/index.html"]

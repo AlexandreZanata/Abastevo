@@ -10,8 +10,8 @@ settings:
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-    MARKETING_VERSION: "3.1.18"
-    CURRENT_PROJECT_VERSION: "30118"
+    MARKETING_VERSION: "3.1.68"
+    CURRENT_PROJECT_VERSION: "30168"
 targets:
   AnpFuelCore:
     type: framework
@@ -20,6 +20,9 @@ targets:
       - path: Sources/AnpFuelCore
         excludes:
           - Resources/Localizable.xcstrings
+          - Resources/PublishedDocuments.json
+      - path: Sources/AnpFuelCore/Resources/PublishedDocuments.json
+        buildPhase: resources
       - path: Sources/AnpFuelCore/Resources/Localizable.xcstrings
         buildPhase: resources
     settings:
@@ -224,6 +227,12 @@ targets:
       - path: ../contracts/testdata/enterprise/fueling/fueling-author-v1.psv
         buildPhase: resources
       - path: ../contracts/testdata/enterprise/meter/meter-reading-record-v1.psv
+        buildPhase: resources
+      - path: ../contracts/testdata/enterprise/tracking/track-batch-v1.psv
+        buildPhase: resources
+      - path: ../contracts/testdata/enterprise/tracking/session-operations-v1.psv
+        buildPhase: resources
+      - path: ../contracts/testdata/enterprise/tracking/session-v1.psv
         buildPhase: resources
       - path: ../contracts/testdata/enterprise/agreement/voucher-limits-v1.psv
         buildPhase: resources

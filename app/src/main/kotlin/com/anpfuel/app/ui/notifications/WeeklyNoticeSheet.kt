@@ -47,6 +47,7 @@ import com.anpfuel.domain.valueobject.SurveyWeek
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WeeklyNoticeSheet(detail: NoticeDetail, onClose: () -> Unit, onRetry: () -> Unit) {
+    val weather = (detail as? NoticeDetail.Weather)?.notice
     val drop = detail is NoticeDetail.Drop
     ModalBottomSheet(
         onDismissRequest = onClose,
@@ -63,19 +64,30 @@ internal fun WeeklyNoticeSheet(detail: NoticeDetail, onClose: () -> Unit, onRetr
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        if (drop) Icons.AutoMirrored.Outlined.TrendingDown else Icons.Outlined.CalendarMonth,
+                        when {
+                            weather != null -> weatherIcon(weather.alert.severity)
+                            drop -> Icons.AutoMirrored.Outlined.TrendingDown
+                            else -> Icons.Outlined.CalendarMonth
+                        },
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
-                        tint = MaterialTheme.colorScheme.secondary,
+                        tint = if (weather != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.secondary,
                     )
                     Text(
-                        stringResource(if (drop) R.string.notice_drop_heading else R.string.notice_city_heading),
+                        stringResource(
+                            when {
+                                weather != null -> R.string.weather_heading
+                                drop -> R.string.notice_drop_heading
+                                else -> R.string.notice_city_heading
+                            },
+                        ),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.headingSemantics(),
                     )
                 }
                 when (detail) {
                     is NoticeDetail.Drop -> CityComparison(detail.notice)
+                    is NoticeDetail.Weather -> WeatherAlertDetail(detail.notice)
                     is NoticeDetail.Week -> when (val data = detail.data) {
                         NoticeWeek.MissingCity -> Text(stringResource(R.string.notice_pick_city))
                         NoticeWeek.Unavailable -> Text(stringResource(R.string.notice_unavailable))

@@ -7,12 +7,12 @@ category: direitos-e-qualidade
 tags: [consumer-rights, pump-price, tax-receipt, anp]
 primaryQuery: "fuel station consumer rights in brazil"
 datePublished: 2026-11-22
-dateModified: 2026-11-22
+dateModified: 2026-12-21
 translationOf: /guias/direitos-do-consumidor-no-posto/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-21
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-21
 related:
   - /en/guides/recognize-and-report-adulterated-fuel/
   - /en/guides/how-to-read-fuel-prices/
@@ -82,13 +82,13 @@ The [regional fuel prices](/en/fuel-prices/) show the ANP weekly sample and coll
 
 ## In the app
 
-The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/direitos-do-consumidor-no-posto/#como-fazer-no-aplicativo) were taken on November 17, 2026, and show the interface and dated ANP information. Contributions help other drivers. Use the official channels above for complaints.
+The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/direitos-do-consumidor-no-posto/#como-fazer-no-aplicativo) were taken on November 17 and December 21, 2026, and show real app screens; the contribution ones use fictitious stations. Contributions help other drivers. Use the official channels above for complaints.
 
-1. In **Community**, tap **Contribute price**, pick the station and use **Take price photo** to capture the sign. Keep people and vehicle plates out of the photo.
+1. In **Community**, tap **Report price**, pick the station and use **Take price photo** to capture the sign. Keep people and vehicle plates out of the photo.
 2. In the station profile, **Suggest a correction** sends a name or address correction for review before the map changes.
 3. In **Profile**, **Help and community rules** explains contributions and in-app reports.
 
-The captures show station selection in Sorriso, MT, the change-station and photograph controls, the blank correction form with name, street and permanent-closure options, and the contribution, community rules, reporting and appeals cards. See [Photograph a price](/en/how-to/photograph-a-price/) and [Check a station profile](/en/how-to/view-station-profile/).
+The captures show the closest station in Sorriso, MT, listed first with the photo button, another station chosen by name, the blank correction form with name, street and permanent-closure options, and the contribution, community rules, reporting and appeals cards. See [Photograph a price](/en/how-to/photograph-a-price/) and [Check a station profile](/en/how-to/view-station-profile/).
 
 ## Sources
 

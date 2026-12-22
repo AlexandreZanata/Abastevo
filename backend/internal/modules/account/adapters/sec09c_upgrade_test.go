@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 // SEC09-C release-scoped fault/recovery: migration 000060 applies alone
@@ -75,7 +75,7 @@ func TestRefreshHistoryUpgradeAppliesOnly000060(t *testing.T) {
 	}
 	u.Path = "/" + name
 	dsn := u.String()
-	if _, err := migrate.Apply(ctx, dsn, previous); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, previous); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pgx.Connect(ctx, dsn)
@@ -90,7 +90,7 @@ func TestRefreshHistoryUpgradeAppliesOnly000060(t *testing.T) {
 	if _, err := conn.Exec(ctx, `INSERT INTO account_session_families (id, account_id, refresh_salt, refresh_hash, access_salt, access_hash, access_expires, issued_at, revoked_at) VALUES ('cccccccc-3333-4333-8333-000000000011','cccccccc-3333-4333-8333-000000000001','s-old','h-old','s-acc','h-acc',now()+interval '15 minutes',now(),NULL)`); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, dsn, target)
+	applied, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 1 || applied[0] != "000060" {
 		t.Fatalf("upgrade %v %v", applied, err)
 	}
@@ -106,7 +106,7 @@ func TestRefreshHistoryUpgradeAppliesOnly000060(t *testing.T) {
 	if _, err := conn.Exec(ctx, `INSERT INTO account_session_refresh_history (family_id, refresh_salt, refresh_hash, rotated_at) VALUES ('cccccccc-3333-4333-8333-000000000011','s-older','h-older',now())`); err != nil {
 		t.Fatalf("history write: %v", err)
 	}
-	again, err := migrate.Apply(ctx, dsn, target)
+	again, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(again) != 0 {
 		t.Fatalf("replay %v %v", again, err)
 	}

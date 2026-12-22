@@ -14,7 +14,7 @@ import (
 	"time"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -45,7 +45,7 @@ func testDSN(t *testing.T) string {
 func freshDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := testDSN(t)
-	if _, err := migrate.Apply(context.Background(), dsn, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(context.Background(), dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(context.Background(), dsn)
@@ -182,7 +182,7 @@ func TestUpgradeFromPreviousSchemaPreservesExistingData(t *testing.T) {
 		}
 		previous[name] = &fstest.MapFile{Data: data}
 	}
-	if _, err := migrate.Apply(ctx, dsn, previous); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, previous); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(ctx, dsn)
@@ -197,7 +197,7 @@ func TestUpgradeFromPreviousSchemaPreservesExistingData(t *testing.T) {
 		t.Fatal(err)
 	}
 	previous[linksMigration] = &fstest.MapFile{Data: data}
-	applied, err := migrate.Apply(ctx, dsn, previous)
+	applied, err := migratetest.Apply(ctx, dsn, previous)
 	if err != nil || len(applied) != 1 || applied[0] != "000121" {
 		t.Fatalf("link upgrade %v %v", applied, err)
 	}
@@ -206,7 +206,7 @@ func TestUpgradeFromPreviousSchemaPreservesExistingData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	applied, err = migrate.Apply(ctx, dsn, dbmigrations.Files)
+	applied, err = migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil || len(applied) != 1 || applied[0] != "000150" {
 		t.Fatalf("method upgrade %v %v", applied, err)
 	}
@@ -217,7 +217,7 @@ func TestUpgradeFromPreviousSchemaPreservesExistingData(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT name FROM charging_places WHERE id=$1`, placeID).Scan(&name); err != nil || name != "Test place" {
 		t.Fatalf("existing place changed %q %v", name, err)
 	}
-	again, err := migrate.Apply(ctx, dsn, dbmigrations.Files)
+	again, err := migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil || len(again) != 0 {
 		t.Fatalf("replay %v %v", again, err)
 	}

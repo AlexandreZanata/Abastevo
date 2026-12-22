@@ -1,0 +1,145 @@
+{
+  "lessonId": "TU32",
+  "slug": "central-do-motorista",
+  "titlePtBr": "Central do motorista",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu32-s1",
+      "navTitlePtBr": "Abra a Central",
+      "image": "/assets/app/driver-hub-03-guest-driver-hub-720w.webp",
+      "imageSha256": "342f8696d9291602c00a7357a0c1e1aa960c149e63d8784a31a8bde8798da074",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra a Central",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Toque em \"Perfil\" e em \"Central do motorista\".",
+      "controlLabelPtBr": "Central do motorista",
+      "expectedPtBr": "Aparecem o veículo em uso, os lançamentos rápidos, o controle do trabalho e, em \"Viagens\", a \"Calculadora de viagem\", que faz parte do Premium.",
+      "recoveryPtBr": "Sem veículo, aparece \"Comece pelo veículo\" com \"Abrir veículos\".",
+      "altPtBr": "Central do motorista com o veículo em uso e os atalhos de abastecimento, recarga e turno.",
+      "target": {
+        "x": 42,
+        "y": 1012,
+        "width": 996,
+        "height": 362
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu32-s2",
+      "navTitlePtBr": "Registre turno e ganhos",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "Passo descrito em texto: a tela de turno ainda está em ajuste no aplicativo.",
+      "state": "Registre turno e ganhos",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Em \"Turno e ganhos\", informe \"Hodômetro inicial (km)\" e toque em \"Iniciar turno\". Registre a plataforma e o valor líquido do dia.",
+      "controlLabelPtBr": "Iniciar turno",
+      "expectedPtBr": "O turno fica ativo até você encerrá-lo.",
+      "recoveryPtBr": "O botão \"Iniciar turno\" só ativa com o hodômetro preenchido.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu32-s3",
+      "navTitlePtBr": "Anote gastos",
+      "image": "/assets/app/vehicles-06-fuel-log-720w.webp",
+      "imageSha256": "af9dee7192e6f3897a06965b792a08ffa4e3eac2552f9132e9ac053978461f66",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Anote gastos",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "No veículo, abra os lançamentos e escolha \"Abastecimento\" ou \"Despesa\".",
+      "controlLabelPtBr": "Abastecimento",
+      "expectedPtBr": "Os registros ficam neste aparelho.",
+      "recoveryPtBr": "A eficiência em km/L é opcional e ajuda nas estimativas.",
+      "altPtBr": "Lançamentos do veículo com os botões de abastecimento e despesa.",
+      "target": {
+        "x": 32,
+        "y": 242,
+        "width": 500,
+        "height": 270
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubScreen.kt"
+      ],
+      "capturedAt": "2026-11-17",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu32-s4",
+      "navTitlePtBr": "Registre um abastecimento",
+      "image": "/assets/app/vehicles-07-add-fill-up-720w.webp",
+      "imageSha256": "cecdba419cfb19fc51d3d84f0082aaad130c20c4af4ccffd651e479f8ccd22d1",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Registre um abastecimento",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Informe a quantidade em litros, se o tanque ficou \"Cheio\" ou \"Parcial\", o total pago e o odômetro, e toque em \"Salvar\".",
+      "controlLabelPtBr": "Salvar",
+      "expectedPtBr": "O lançamento entra na lista com data e hora.",
+      "recoveryPtBr": "Se não souber como ficou o tanque, escolha \"Desconhecido\".",
+      "altPtBr": "Formulário “Novo lançamento” com litros, total e odômetro.",
+      "target": {
+        "x": 660,
+        "y": 1788,
+        "width": 322,
+        "height": 128
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu32-s5",
+      "navTitlePtBr": "Acompanhe o resultado",
+      "image": "/assets/app/vehicles-08-fuel-log-entry-720w.webp",
+      "imageSha256": "dac50592ecc55f6e6d82471983ebce8d335186a225405569a93e3cbe9e87d622",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Acompanhe o resultado",
+      "prerequisite": "App aberto.",
+      "instructionPtBr": "Volte à lista para ver o lançamento. Em \"Mensal\" ficam os indicadores do mês.",
+      "controlLabelPtBr": "Mensal",
+      "expectedPtBr": "Os totais ajudam a comparar quanto entrou e quanto saiu.",
+      "recoveryPtBr": "\"Redefinir segmento\" reinicia o cálculo de consumo.",
+      "altPtBr": "Lista de lançamentos com um abastecimento registrado.",
+      "target": {
+        "x": 40,
+        "y": 940,
+        "width": 1000,
+        "height": 150
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHubScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

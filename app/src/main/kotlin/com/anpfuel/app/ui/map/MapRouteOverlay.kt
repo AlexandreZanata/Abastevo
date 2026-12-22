@@ -95,6 +95,7 @@ internal fun MapRouteOverlay(
     onCameraAction: (GuidanceCameraAction) -> Unit,
     onVoiceMuted: (Boolean) -> Unit,
     loadManeuvers: () -> List<RouteManeuver>,
+    tolls: @Composable () -> Unit = {},
 ) {
     val density = LocalDensity.current
     val safeInsets = WindowInsets.safeDrawing
@@ -118,7 +119,6 @@ internal fun MapRouteOverlay(
     val preview = route.preview
     val progress = guidance.progress
     val waiting = route.findingOrigin || route.checkingEntrance || route.building || guidance.starting
-    var showSteps by remember(preview) { mutableStateOf(false) }
     var guidanceSteps by remember(guidance.active) { mutableStateOf<List<RouteManeuver>?>(null) }
     val destination = guidance.destinationLabel.ifBlank {
         route.destination?.label.orEmpty().ifBlank { stringResource(R.string.map22_destination) }
@@ -267,6 +267,7 @@ internal fun MapRouteOverlay(
                             )
                         }
                         if (preview?.warnings == true) Text(stringResource(R.string.map22_warnings))
+                        if (preview != null && !guidance.starting) tolls()
                         if (preview != null && !guidance.starting && !route.tripPreview) {
                             Button(onClick = onStart, modifier = Modifier.fillMaxWidth().testTag("guidance-start")) {
                                 Text(stringResource(R.string.map23_start))
@@ -291,14 +292,15 @@ internal fun MapRouteOverlay(
                                 if (route.offerDownloads) {
                                     TextButton(onClick = onDownloads) { Text(stringResource(R.string.map_downloads)) }
                                 }
-                                if (!preview?.maneuvers.isNullOrEmpty()) {
-                                    TextButton(onClick = { showSteps = !showSteps }) {
+                                val maneuvers = preview?.maneuvers.orEmpty()
+                                if (maneuvers.isNotEmpty()) {
+                                    // In its own sheet: this card scrolls and would open the list out of sight.
+                                    TextButton(onClick = { guidanceSteps = maneuvers }, modifier = Modifier.testTag("map-route-steps")) {
                                         Text(stringResource(R.string.map_route_steps))
                                     }
                                 }
                             }
                         }
-                        if (showSteps) preview?.maneuvers?.forEach { step -> Text(step.instruction) }
                     }
                 }
             }

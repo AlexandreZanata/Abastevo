@@ -99,3 +99,131 @@ func TestClosedHourIntervalsKeepTimeAndDistanceSeparate(t *testing.T) {
 		}
 	}
 }
+
+func TestConsumptionSpansNameTheMissingEvidence(t *testing.T) {
+	fill := func(id string, reading int64, change func(*FuelMeasurement)) FuelMeasurement {
+		m := FuelMeasurement{ID: id, AssetID: "a", Product: "DIESEL_S10", Unit: "L", Segment: "s", Approved: true, Valid: true,
+			SingleTank: true, Compatible: true, Full: true, InPeriod: true, Reading: reading, Quantity: 50_000, Cents: 30_000}
+		if change != nil {
+			change(&m)
+		}
+		return m
+	}
+	partial := func(change func(*FuelMeasurement)) FuelMeasurement {
+		return fill("middle", 200_000, func(m *FuelMeasurement) { m.Full = false; change(m) })
+	}
+	for want, middle := range map[InsufficiencyReason]FuelMeasurement{
+		"":                       partial(func(*FuelMeasurement) {}),
+		ReasonPendingReview:      partial(func(m *FuelMeasurement) { m.Approved = false }),
+		ReasonDeclaredGap:        partial(func(m *FuelMeasurement) { m.Approved, m.Refused = false, true }),
+		ReasonCNGUnsupported:     partial(func(m *FuelMeasurement) { m.Product, m.Unit = "CNG", "M3" }),
+		ReasonMethodUnsupported:  partial(func(m *FuelMeasurement) { m.Unit = "KWH" }),
+		ReasonSharedUsage:        partial(func(m *FuelMeasurement) { m.SingleTank = false }),
+		ReasonProductNotAccepted: partial(func(m *FuelMeasurement) { m.Compatible = false }),
+		ReasonReadingMissing:     partial(func(m *FuelMeasurement) { m.Segment, m.Valid, m.Reading = "", false, 0 }),
+		ReasonReadingSuspect:     partial(func(m *FuelMeasurement) { m.Valid = false }),
+		ReasonMeterChanged:       partial(func(m *FuelMeasurement) { m.Segment = "other" }),
+		ReasonMixedProducts:      partial(func(m *FuelMeasurement) { m.Product = "ETHANOL" }),
+		ReasonReadingOrder:       partial(func(m *FuelMeasurement) { m.Reading = 50_000 }),
+	} {
+		spans, tails := ConsumptionSpans([]FuelMeasurement{fill("first", 100_000, nil), middle, fill("last", 700_000, nil)}, false)
+		if len(spans) != 1 || spans[0].Reason != want || spans[0].Fuelings != 2 || spans[0].OpenedBy != "first" || spans[0].ClosedBy != "last" {
+			t.Fatalf("%q: %+v", want, spans)
+		}
+		measured := spans[0].Usage == 600_000 && spans[0].QuantityMilli == 100_000 && spans[0].CostCentavos == 60_000
+		empty := spans[0].Usage == 0 && spans[0].QuantityMilli == 0 && spans[0].CostCentavos == 0
+		if want == "" && !measured || want != "" && !empty {
+			t.Fatalf("%q: figures %+v", want, spans[0])
+		}
+		// The next full tank starts a clean span whatever broke this one.
+		if tails["a"] != (ConsumptionTail{OpenedBy: "last"}) {
+			t.Fatalf("%q: tail %+v", want, tails["a"])
+		}
+	}
+}
+
+func TestConsumptionTailsExplainWhatIsMissing(t *testing.T) {
+	m := FuelMeasurement{ID: "one", AssetID: "a", Product: "DIESEL_S10", Unit: "L", Segment: "s", Approved: true, Valid: true, SingleTank: true, Compatible: true, Reading: 10, Quantity: 1}
+	never, waiting := m, m
+	waiting.AssetID, waiting.Full, waiting.Approved = "b", true, false
+	open, after := m, m
+	open.AssetID, open.Full = "c", true
+	after.AssetID, after.ID, after.Reading = "c", "two", 20
+	broken := after
+	broken.ID, broken.Valid = "three", false
+	spans, tails := ConsumptionSpans([]FuelMeasurement{never, waiting, open, after, broken}, false)
+	if len(spans) != 0 || len(tails) != 3 || tails["a"] != (ConsumptionTail{Reason: ReasonNoFullTank, Fuelings: 1}) ||
+		tails["b"] != (ConsumptionTail{Reason: ReasonPendingReview, Fuelings: 1}) ||
+		tails["c"] != (ConsumptionTail{OpenedBy: "one", Reason: ReasonReadingSuspect, Fuelings: 2}) {
+		t.Fatalf("%+v %+v", spans, tails)
+	}
+}
+
+// B-BR-EMP-839: history is measured by the same rules and never mixed with
+// what the company recorded.
+func TestImportedConsumptionStaysApart(t *testing.T) {
+	fill := func(id string, reading int64, imported bool) FuelMeasurement {
+		return FuelMeasurement{ID: id, AssetID: "a", Product: "DIESEL_S10", Unit: "L", Segment: "s", Approved: !imported, Imported: imported, Valid: true,
+			SingleTank: true, Compatible: true, Full: true, InPeriod: true, Reading: reading, Quantity: 50_000, Cents: 30_000}
+	}
+	spans, tails := ConsumptionSpans([]FuelMeasurement{fill("one", 100_000, true), fill("two", 600_000, true), fill("three", 900_000, false), fill("four", 1_400_000, false)}, false)
+	if len(spans) != 3 || !spans[0].Imported || spans[0].Reason != "" || spans[0].Usage != 500_000 ||
+		!spans[1].Imported || spans[1].Reason != ReasonImportedMix || spans[1].Usage != 0 || spans[2].Imported || spans[2].Reason != "" || spans[2].Usage != 500_000 {
+		t.Fatalf("imported and recorded spans: %+v", spans)
+	}
+	if tails["a"] != (ConsumptionTail{OpenedBy: "four"}) {
+		t.Fatalf("tail %+v", tails["a"])
+	}
+	// A record waiting for review says that the mix is what stays.
+	waiting := fill("three", 900_000, false)
+	waiting.Approved = false
+	if spans, tails := ConsumptionSpans([]FuelMeasurement{fill("one", 100_000, true), waiting}, false); len(spans) != 0 || tails["a"].Reason != ReasonImportedMix {
+		t.Fatalf("pending after history: %+v %+v", spans, tails)
+	}
+	// Imported history inside a recorded interval leaves it without a figure.
+	partial := fill("middle", 300_000, true)
+	partial.Full = false
+	if spans, _ := ConsumptionSpans([]FuelMeasurement{fill("one", 100_000, false), partial, fill("two", 600_000, false)}, false); len(spans) != 1 || spans[0].Reason != ReasonImportedMix || !spans[0].Imported {
+		t.Fatalf("history inside a recorded interval: %+v", spans)
+	}
+}
+
+func TestOrderImportedDays(t *testing.T) {
+	event := func(id, day string, reading int64, imported, timed bool) FuelMeasurement {
+		return FuelMeasurement{ID: id, AssetID: "a", Segment: "s", Day: day, Imported: imported, Timed: timed, Valid: true, Reading: reading}
+	}
+	ids := func(events []FuelMeasurement) (order string) {
+		for _, m := range events {
+			order += m.ID
+			if m.Unordered {
+				order += "?"
+			}
+		}
+		return order
+	}
+	missing, doubt, other, other2 := event("n", "2026-01-02", 0, true, false), event("d", "2026-01-02", 5, true, false), event("o", "2026-01-02", 25, true, false), event("p", "2026-01-02", 20, true, false)
+	missing.Segment, missing.Valid, doubt.Valid, other.Segment, other2.AssetID = "", false, false, "t", "b"
+	for want, events := range map[string][]FuelMeasurement{
+		"xbay":  {event("x", "2026-01-01", 1, true, false), event("a", "2026-01-02", 20, true, false), event("b", "2026-01-02", 10, true, false), event("y", "2026-01-03", 30, true, false)},
+		"ba":    {event("a", "2026-01-02", 20, true, true), event("b", "2026-01-02", 10, true, false)},
+		"a?n?":  {event("a", "2026-01-02", 20, true, false), missing},
+		"a?d?":  {event("a", "2026-01-02", 20, true, false), doubt},
+		"a?o?":  {event("a", "2026-01-02", 20, true, false), other},
+		"ap":    {event("a", "2026-01-02", 20, true, false), other2},
+		"a?r?":  {event("a", "2026-01-02", 20, true, false), event("r", "2026-01-02", 30, false, true)},
+		"tr":    {event("t", "2026-01-02", 20, true, true), event("r", "2026-01-02", 30, false, true)},
+		"nx":    {missing, event("x", "2026-01-03", 1, true, false)},
+		"rs":    {event("r", "2026-01-02", 30, false, true), event("s", "2026-01-02", 10, false, true)},
+		"b?e?a": {event("b", "2026-01-02", 10, true, false), event("e", "2026-01-02", 10, true, false), event("a", "2026-01-04", 20, true, false)},
+	} {
+		OrderImportedDays(events)
+		if got := ids(events); got != want {
+			t.Errorf("order %s, want %s", got, want)
+		}
+	}
+	unordered := event("one", "2026-01-02", 10, true, false)
+	unordered.Unordered, unordered.Product, unordered.Unit, unordered.Quantity, unordered.SingleTank, unordered.Compatible = true, "DIESEL_S10", "L", 1, true, true
+	if unordered.problem(false) != ReasonImportedOrder {
+		t.Fatal("an unknown order has no reason of its own", unordered.problem(false))
+	}
+}

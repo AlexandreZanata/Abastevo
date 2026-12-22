@@ -1,10 +1,10 @@
-import { type Authority } from './model.js';
-import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, missionStateLabel } from './missions.js';
+import { type Authority, partial } from './model.js';
+import { AVAILABILITY } from './format.js';
+import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, bookedWindow, missionStateLabel } from './missions.js';
 
 // EMP-TRIP-022 DOM for the mission board (SCR-TRIP-03) and the vehicle agenda
 // list view (SCR-FLEET-06, EDR-306). Every label is fixed pt-BR copy over the
 // server's own vocabulary; unknown values are never echoed as status.
-const AVAILABILITY: Record<string, string> = { AVAILABLE: 'Disponível', RESERVED: 'Reservado', IN_USE: 'Em uso', IN_MAINTENANCE: 'Em manutenção', BLOCKED: 'Bloqueado', UNAVAILABLE: 'Indisponível' };
 const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do ativo', ACTIVE_USE: 'Viagem em andamento', MAINTENANCE_HOLD: 'Manutenção', BLOCK: 'Bloqueio', RESERVATION: 'Reserva', CHECKLIST_RUN: 'Checklist bloqueante' };
 const MISSING: Record<string, string> = { ACTIVE_USE: 'viagens em andamento', MAINTENANCE_HOLD: 'manutenções', CHECKLIST_RUN: 'checklists bloqueantes' };
 const RESERVATIONS: Record<string, string> = { REQUESTED: 'Solicitada', CONFIRMED: 'Confirmada', FULFILLED: 'Utilizada', CANCELLED: 'Cancelada', NO_SHOW: 'Não utilizada', EXPIRED: 'Expirada' };
@@ -27,6 +27,15 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
   const when = (value: string): string => { try { return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)); } catch { return value; } };
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, value: string): HTMLElementTagNameMap[K] => { const item = doc.createElement(tag); item.textContent = value; return item; };
   const option = (value: string, label: string): HTMLOptionElement => { const item = node('option', label); item.value = value; return item; };
+  // Built here because the page document is at its size budget.
+  const reserve = node('form', ''), reserved = node('p', ''), booking = node('fieldset', ''), purpose = node('input', ''), purposeLabel = node('label', 'Finalidade da reserva');
+  const reserveHelp = node('p', 'Pede o veículo da missão para o horário planejado. O pedido só vale depois que um responsável o confirmar em “Situação e agenda dos veículos”; até lá, o veículo continua livre para outras reservas.');
+  const reserveSubmit = node('button', 'Pedir reserva');
+  reserve.id = 'mission-reserve-form'; reserve.autocomplete = 'off'; reserved.id = 'mission-reserved'; reserved.className = reserveHelp.className = 'field-help';
+  purpose.id = purposeLabel.htmlFor = 'reserve-purpose'; purpose.maxLength = 280; purpose.required = true; reserveHelp.id = 'reserve-help'; purpose.setAttribute('aria-describedby', 'reserve-help');
+  reserveSubmit.id = 'mission-reserve-submit'; reserveSubmit.type = 'submit'; reserveSubmit.className = 'button-quiet';
+  booking.append(node('legend', 'Reserva do veículo'), purposeLabel, purpose, reserveHelp, reserveSubmit); reserve.append(booking);
+  el('mission-cancel-form').before(reserved, reserve);
   function assetLabel(state: BoardState, id: string): string {
     if (!id) return 'Sem veículo';
     const asset = state.assets?.find(a => a.id === id);
@@ -84,7 +93,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
       list.append(item);
     }
     el('missions-next').hidden = state.cursor === '';
-    el('mission-create').hidden = !state.listedAt || state.assets === null;
+    el('mission-create').hidden = !state.listedAt || state.assets === null || partial(state.authority, 'trip.mission.manage');
     el('mission-zone').textContent = `Informe os horários no fuso deste navegador (${zone}).`;
     const vehicles = select('mission-vehicle'), chosen = vehicles.value; vehicles.replaceChildren(option('', 'Selecione um veículo'));
     for (const a of state.assets ?? []) vehicles.append(option(a.id, assetLabel(state, a.id)));
@@ -105,6 +114,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
         input('plan-destination').value = detail.plan?.destinationText ?? ''; input('plan-reason').value = detail.plan?.reason ?? '';
         select('plan-load').value = detail.plan?.load ?? 'NONE'; input('plan-cargo').value = detail.plan?.cargo ?? ''; input('plan-passengers').value = detail.plan?.passengers ? String(detail.plan.passengers) : '';
         for (const id of ['vehicle-reason', 'cancel-reason']) input(id).value = '';
+        purpose.value = '';
       }
       // Focus moves once per opened mission, after its reads settle.
       if (!busy && detail.id !== focused) { focused = detail.id; el('mission-detail-title').focus({ preventScroll: true }); }
@@ -124,6 +134,10 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
       el('mission-plan-form').hidden = !PLAN.includes(detail.state);
       el('mission-assign-form').hidden = !ASSIGN.includes(detail.state);
       el('mission-vehicle-form').hidden = !VEHICLE.includes(detail.state) || state.assets === null;
+      const booked = bookedWindow(detail, state.agenda), upcoming = Date.parse(detail.startsAt) > Date.now();
+      reserve.hidden = !VEHICLE.includes(detail.state) || !detail.assetId || !upcoming || booked !== null;
+      reserved.hidden = booked === null || !VEHICLE.includes(detail.state);
+      reserved.textContent = booked === null ? '' : booked.state === 'CONFIRMED' ? 'O veículo está reservado para o horário desta missão.' : 'A reserva do veículo para o horário desta missão foi pedida e ainda não foi confirmada.';
       el('mission-cancel-form').hidden = !ASSIGN.includes(detail.state);
     } else { shown = ''; focused = ''; }
     agenda(state);
@@ -160,6 +174,11 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
     if (!el<HTMLFormElement>('mission-vehicle-form').reportValidity()) return;
     void controller.changeVehicle(select('vehicle-asset').value, input('vehicle-reason').value.trim());
   });
+  reserve.addEventListener('submit', event => {
+    event.preventDefault();
+    purpose.value = purpose.value.trim();
+    if (reserve.reportValidity()) void controller.reserve(purpose.value);
+  });
   el('mission-cancel-form').addEventListener('submit', event => {
     event.preventDefault();
     const mission = controller.state.selected;
@@ -169,6 +188,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
   function clear(): void {
     identity = ''; shown = ''; focused = ''; controller.clear();
     for (const id of ['mission-create-form', 'mission-plan-form', 'mission-vehicle-form', 'mission-cancel-form']) el<HTMLFormElement>(id).reset();
+    reserve.reset();
   }
   return {
     clear,

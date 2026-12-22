@@ -14,6 +14,8 @@ data class OwnedProfileClaim(
     val declaration: String,
     val expiresAt: Long,
     val declarationState: String = "active",
+    /** What the reviewer answered: what is missing, or why the request was denied. */
+    val reviewMessage: String = "",
 ) {
     val canSupplyProof: Boolean get() = declarationState == "active" && state in setOf("draft", "awaiting_proof", "needs_information")
 }

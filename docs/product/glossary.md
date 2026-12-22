@@ -233,12 +233,13 @@ Shared enum values:
 **THEN** require manual week selection (BR-018) before sync
 
 ### BR-021 — Nominatim Usage Compliance
-**GIVEN** a reverse geocode request  
-**WHEN** calling the public Nominatim API  
-**THEN** send a custom `User-Agent` identifying the app  
-**AND** enforce max 1 request per second (client-side throttle)  
-**AND** cache successful rounded `(lat, lon)` → municipality results locally  
-**AND** never run periodic bulk geocoding in background  
+**GIVEN** a reverse geocode request\
+**WHEN** calling the public Nominatim API\
+**THEN** send a custom `User-Agent` identifying the app\
+**AND** send only the approximate position: latitude and longitude snapped to a 0.02° grid, never the device fix\
+**AND** enforce max 1 request per second (client-side throttle)\
+**AND** cache successful results locally, keyed by that grid cell\
+**AND** never run periodic bulk geocoding in background\
 **AND** display OSM attribution where geocoding is used
 
 ### BR-022 — One Fuel Product per Vehicle

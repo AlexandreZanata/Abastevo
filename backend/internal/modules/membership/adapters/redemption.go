@@ -75,7 +75,7 @@ func (s *RedemptionStore) consent(scope kernel.OrgScope, v d.InvitationSnapshot,
 }
 func canGrantInvitation(scope kernel.OrgScope, issuer string, grants []d.InvitationGrant, assignments []permissions.Assignment, now time.Time) bool {
 	roles := []permissions.Role{}
-	for _, a := range assignments {
+	for _, a := range permissions.OwnAssignments(assignments) {
 		v, e := a.Snapshot(scope)
 		if e != nil {
 			return false

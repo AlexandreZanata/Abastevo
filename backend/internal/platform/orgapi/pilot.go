@@ -18,15 +18,32 @@ func PilotBodyOK(raw []byte) bool {
 	var v any
 	return json.Unmarshal(raw, &v) == nil && allowedPilotValue(v)
 }
+
+// pilotPrivate are the inputs the pilot declaration excludes: contact data,
+// public identifiers of people and vehicles, personal or insurance documents,
+// photos and location (B-BR-EMP-51). The route gate classifies every accepted
+// write field, so a new one is a decision and never a silent opening.
+var pilotPrivate = map[string]bool{
+	"work_phone": true, "work_email": true, "contact": true, "document": true, "plate": true, "serial_number": true,
+	"invoice_document_id": true, "document_id": true, "photo_on_not_ok": true, "is_cover_photo": true,
+	"licence_category": true, "licence_categories": true, "licence_expiry_day": true, "licence_enabled": true, "policy_number": true, "insurer_name": true,
+	"latitude": true, "longitude": true, "lat": true, "lng": true, "lon": true,
+	"latitude_e7": true, "longitude_e7": true, "lat_e7": true, "lng_e7": true, "lon_e7": true,
+}
+
+// PilotPrivate reports whether a pilot may never fill the field.
+func PilotPrivate(field string) bool { return pilotPrivate[strings.ToLower(field)] }
+
 func allowedPilotValue(value any) bool {
 	switch obj := value.(type) {
 	case map[string]any:
 		for name, item := range obj {
-			switch strings.ToLower(name) {
-			case "work_phone", "work_email", "plate", "serial_number", "invoice_document_id", "document_id", "photo_on_not_ok", "latitude", "longitude", "lat", "lng", "lon", "latitude_e7", "longitude_e7", "lat_e7", "lng_e7", "lon_e7":
-				if item != nil && item != "" && item != false {
-					return false
-				}
+			if PilotPrivate(name) && item != nil && item != "" && item != false {
+				return false
+			}
+			// A natural person registers with a CPF, a personal document.
+			if item == "NATURAL_PERSON" && strings.EqualFold(name, "kind") {
+				return false
 			}
 			if !allowedPilotValue(item) {
 				return false

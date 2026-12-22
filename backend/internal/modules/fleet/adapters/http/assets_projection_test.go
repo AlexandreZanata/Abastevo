@@ -49,6 +49,13 @@ func TestAssetProjectionPreservesExactValuesAndActualAllocation(t *testing.T) {
 	if roundtrip["plate"] != "abc-1d23" || roundtrip["tanks"].([]any)[0].(map[string]any)["capacity_milli"] != "275000" || roundtrip["expected_consumption"].([]any)[0].(map[string]any)["value"] != "9007199254740993" || roundtrip["initial_allocation"].(map[string]any)["started_at"] != "2026-11-14T12:00:00.123Z" {
 		t.Fatal("raw source or exact allocation projection changed")
 	}
+	// B-BR-EMP-678: an asset that moved answers for its current unit and keeps
+	// the unit of its activation.
+	moved := value
+	moved.Allocation = &app.UnitAllocation{UnitID: "7b0e2a54-0000-4000-8000-000000000802", StartedAt: value.Allocation.StartedAt}
+	if wire, err := assetView(scope, moved); err != nil || wire["unit_id"] != value.UnitID || wire["initial_allocation"].(map[string]any)["unit_id"] != moved.Allocation.UnitID {
+		t.Fatal("moved asset lost its current or its first unit", err)
+	}
 	foreign := projectionScope(t, "7b0e2a54-0000-4000-8000-000000008002")
 	if _, err := assetView(foreign, value); err != orgapi.Unavailable {
 		t.Fatal("foreign private projection published")
@@ -59,8 +66,8 @@ func TestAssetProjectionPreservesExactValuesAndActualAllocation(t *testing.T) {
 		"unknown kind":              func(v *app.AssetView) { v.Profile.Kind = "GUESS" },
 		"invalid category":          func(v *app.AssetView) { v.Profile.Category = "00000000-0000-0000-0000-000000000000" },
 		"invalid category label":    func(v *app.AssetView) { v.CategoryLabel = "\x00Synthetic" },
-		"mismatched allocation": func(v *app.AssetView) {
-			v.Allocation = &app.UnitAllocation{UnitID: "7b0e2a54-0000-4000-8000-000000000802", StartedAt: time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)}
+		"allocation of no unit": func(v *app.AssetView) {
+			v.Allocation = &app.UnitAllocation{UnitID: "NORTE", StartedAt: time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)}
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

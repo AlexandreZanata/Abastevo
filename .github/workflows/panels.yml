@@ -1,0 +1,109 @@
+# The company panel and the backoffice in a real Chromium. A hidden button or a
+# route that the page no longer reaches passes every other gate. No secrets are
+# used, so fork PRs run the same checks. It runs on pull requests only: main
+# receives what passed here, and the release does not wait for it again.
+name: panels
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+    paths:
+      - business-web/**
+      - admin-web/**
+      - backend/**
+      - contracts/**
+      - infra/db/**
+      - scripts/panel-browser-tests.py
+      - .github/workflows/panels.yml
+
+env:
+  # Same pin as backend.yml; see there.
+  GO_VERSION: '1.27.5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sections:
+    if: ${{ github.event.pull_request.draft == false }}
+    name: panels (sections)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/panel-browser
+      - name: Every section with synthetic data
+        run: '"$PANEL_PYTHON" scripts/panel-browser-tests.py'
+
+  api:
+    if: ${{ github.event.pull_request.draft == false }}
+    name: panels (${{ matrix.leg }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { leg: walk, test: browser.py }
+          - { leg: backoffice, test: backoffice.py }
+          - { leg: support, test: supportaccess.py }
+    services:
+      # Same images and settings as backend.yml: nothing outlives the job.
+      postgres:
+        image: postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677
+        env:
+          POSTGRES_USER: anpfuel
+          POSTGRES_PASSWORD: anpfuel
+          POSTGRES_DB: anpfuel
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql:rw,size=4g
+          --health-cmd "pg_isready -U anpfuel -d anpfuel"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      storage:
+        image: bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+        env:
+          MINIO_ROOT_USER: localvalidation
+          MINIO_ROOT_PASSWORD: local-validation-only-20260930
+          MINIO_DEFAULT_BUCKETS: validation-private
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -fsS http://127.0.0.1:9000/minio/health/live"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      ANPFUEL_TEST_DATABASE_URL: postgres://anpfuel:anpfuel@127.0.0.1:5432/anpfuel?sslmode=disable
+      ANPFUEL_TEST_STORAGE_ENDPOINT: http://127.0.0.1:9000
+      ANPFUEL_TEST_STORAGE_BUCKET: validation-private
+      ANPFUEL_TEST_STORAGE_REGION: us-east-1
+      ANPFUEL_TEST_STORAGE_ACCESS_KEY_ID: localvalidation
+      ANPFUEL_TEST_STORAGE_SECRET_ACCESS_KEY: local-validation-only-20260930
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      # Filled by ci-cache.yml on main.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-plain-${{ env.GO_VERSION }}-${{ hashFiles('backend/go.sum') }}
+          restore-keys: |
+            go-plain-${{ env.GO_VERSION }}-${{ hashFiles('backend/go.sum') }}-
+            go-plain-${{ env.GO_VERSION }}-
+      - uses: ./.github/actions/panel-browser
+      - name: The real API behind the panel
+        run: '"$PANEL_PYTHON" -B business-web/tests/${{ matrix.test }}'

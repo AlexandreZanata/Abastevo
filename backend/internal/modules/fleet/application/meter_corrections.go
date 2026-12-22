@@ -159,7 +159,7 @@ func (r MeterDecisionResult) Clone() MeterDecisionResult {
 }
 
 // MeterHistoryItem is one reading of the open segment with its history
-// (B-BR-EMP-291). Previous and Next are filled for the suspect list only.
+// (B-BR-EMP-291) and its closest VALID neighbours (B-BR-EMP-699).
 type MeterHistoryItem struct {
 	private
 	Reading      meter.Reading
@@ -170,8 +170,16 @@ type MeterHistoryItem struct {
 	SupersededBy string
 	Supersedes   string
 	Reason       string
-	Previous     string
-	Next         string
+	Previous     *MeterNeighbour
+	Next         *MeterNeighbour
+}
+
+// MeterNeighbour is the closest VALID reading on one side of another.
+type MeterNeighbour struct {
+	private
+	ID         string
+	Value      int64
+	OccurredAt time.Time
 }
 
 func (v MeterHistoryItem) Clone() MeterHistoryItem {

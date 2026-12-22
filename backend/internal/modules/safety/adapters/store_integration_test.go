@@ -24,7 +24,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/safety/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/safety/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/safety/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 const (
@@ -106,7 +106,7 @@ func setup(t *testing.T) env {
 		t.Fatal(err)
 	}
 	u.Path = "/" + name
-	if _, err := migrate.Apply(ctx, u.String(), dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, u.String(), dbmigrations.Files); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	pool, err := pgxpool.New(ctx, u.String())

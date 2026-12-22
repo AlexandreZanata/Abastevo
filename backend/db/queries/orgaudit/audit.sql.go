@@ -124,7 +124,8 @@ INSERT INTO org_audit_events
     (org_id, operation_id, actor_id, delegation_id, action, target_type, target_id, reason_code, request_hash)
 VALUES
     (CAST($1::text AS uuid), CAST($2::text AS uuid), CAST($3::text AS uuid),
-     NULLIF($4::text, '')::uuid, $5, $6,
+     COALESCE(NULLIF($4::text, '')::uuid, CASE WHEN split_part(current_setting('anpfuel.delegation', true), '|', 1) = $3::text
+         THEN NULLIF(split_part(split_part(current_setting('anpfuel.delegation', true), '|', 2), ',', 1), '')::uuid END), $5, $6,
      CAST($7::text AS uuid), $8, $9)
 ON CONFLICT (org_id, operation_id) DO NOTHING
 RETURNING operation_id::text
@@ -142,6 +143,8 @@ type ReserveEventParams struct {
 	RequestHash  string `json:"request_hash"`
 }
 
+// Without an explicit delegation the event names the one the authority check
+// noted in this transaction for the same actor (B-BR-EMP-726).
 func (q *Queries) ReserveEvent(ctx context.Context, arg ReserveEventParams) (string, error) {
 	row := q.db.QueryRow(ctx, reserveEvent,
 		arg.OrgID,

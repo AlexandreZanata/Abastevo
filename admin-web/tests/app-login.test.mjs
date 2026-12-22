@@ -27,7 +27,7 @@ test('login: wrong key shows the invalid-key error and stays on login without a 
   assert.deepEqual(page.calls.map((c) => `${c.method} ${c.input}`), ['POST /v1/admin/session']);
 });
 
-test('login: correct key after a wrong one clears the error and opens accounts', async () => {
+test('login: correct key after a wrong one clears the error and opens the first screen', async () => {
   const page = await app.mount({
     fetchHandler: (input, init, calls) => {
       if (init.method === 'POST' && calls.length === 1) return denied();
@@ -41,8 +41,8 @@ test('login: correct key after a wrong one clears the error and opens accounts',
   submitLogin(page, 'right-key');
   await settle();
   assert.equal(page.byId('login-error').textContent, '');
-  assert.equal(page.window.location.pathname, '/admin/accounts/');
-  assert.equal(page.byId('view-accounts').hidden, false);
+  assert.equal(page.window.location.pathname, '/admin/overview/');
+  assert.equal(page.byId('view-overview').hidden, false);
 });
 
 test('session expiry: 401 on an authenticated call still returns to login', async () => {
@@ -54,12 +54,12 @@ test('session expiry: 401 on an authenticated call still returns to login', asyn
       if (input === '/v1/admin/session') {
         return jsonResponse(200, { key_fingerprint: 'fp-1', expires_at: '2026-10-27T20:00:00Z' });
       }
-      return denied();
+      return input === '/v1/admin/overview' ? jsonResponse(200, { items: [] }) : denied();
     },
   });
   submitLogin(page, 'right-key');
   await settle();
-  assert.equal(page.window.location.pathname, '/admin/accounts/');
+  page.window.popTo('/admin/accounts/');
   page.byId('search-q').value = 'abc';
   page.byId('search-form').dispatch('submit');
   await settle();

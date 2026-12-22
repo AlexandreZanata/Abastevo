@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	entdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/entitlement/domain"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -81,19 +83,54 @@ func token(random io.Reader, size int) (string, error) {
 	return domain.NewToken(raw), nil
 }
 
-// Login serializes every attempt on the singleton global window row, checks
-// both limits, then runs the constant-time key comparison supplied by the
-// application. Only real key mismatches increment the failure counters.
+// Login accepts the owner key or the personal key of a person who may work.
+// Both follow the same limits, session and refusal (B-BR-BO-07).
 func (s *Store) Login(ctx context.Context, in app.LoginInput) (app.LoginResult, error) {
 	if s == nil || s.Pool == nil || s.NewID == nil || s.Random == nil {
 		return app.LoginResult{}, domain.ErrUnavailable
 	}
-	if !domain.ValidHash(in.PresentedHash) || !domain.ValidHash(in.IPHash) || in.Verify == nil || in.Now.IsZero() {
+	if !domain.ValidHash(in.PresentedHash) || in.Verify == nil {
 		return app.LoginResult{}, domain.ErrInvalid
+	}
+	var out app.LoginResult
+	err := s.attempt(ctx, in.IPHash, in.RequestID, in.Now, func(q *qadmin.Queries) (bool, error) {
+		fingerprint, ok := in.Verify()
+		var member pgtype.UUID
+		if !ok && in.MemberKey {
+			row, err := q.MemberByKey(ctx, qadmin.MemberByKeyParams{KeyHash: text(in.PresentedHash), Now: stamp(in.Now)})
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return false, domain.ErrUnavailable
+			}
+			if err == nil {
+				if err := q.RecordMemberLogin(ctx, qadmin.RecordMemberLoginParams{Now: stamp(in.Now), ID: row.ID}); err != nil {
+					return false, domain.ErrUnavailable
+				}
+				fingerprint, member, ok = domain.Fingerprint(in.PresentedHash), row.ID, true
+			}
+		}
+		if !ok {
+			return false, nil
+		}
+		var err error
+		out, err = s.openSession(ctx, q, in, fingerprint, member)
+		return err == nil, err
+	})
+	if err != nil {
+		return app.LoginResult{}, err
+	}
+	return out, nil
+}
+
+// attempt serializes every use of a long-lived credential on the singleton
+// global window row and checks both limits before try. Only a real mismatch
+// (false without an error) increments the failure counters.
+func (s *Store) attempt(ctx context.Context, ipHash, requestID string, now time.Time, try func(*qadmin.Queries) (bool, error)) error {
+	if !domain.ValidHash(ipHash) || now.IsZero() {
+		return domain.ErrInvalid
 	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
-		return app.LoginResult{}, domain.ErrUnavailable
+		return domain.ErrUnavailable
 	}
 	defer rollback(tx)
 	q := qadmin.New(tx)
@@ -104,60 +141,74 @@ func (s *Store) Login(ctx context.Context, in app.LoginInput) (app.LoginResult, 
 		Scope: "global", Subject: "global", WindowStart: stamp(globalBlockRow),
 	})
 	if err != nil {
-		return app.LoginResult{}, domain.ErrUnavailable
+		return domain.ErrUnavailable
 	}
 	global, err := q.SumLoginFailures(ctx, qadmin.SumLoginFailuresParams{
-		Scope: "global", Subject: "global", Since: stamp(in.Now.Add(-globalWindow)),
+		Scope: "global", Subject: "global", Since: stamp(now.Add(-globalWindow)),
 	})
 	if err != nil {
-		return app.LoginResult{}, domain.ErrUnavailable
+		return domain.ErrUnavailable
 	}
 	ip, err := q.SumLoginFailures(ctx, qadmin.SumLoginFailuresParams{
-		Scope: "ip", Subject: in.IPHash, Since: stamp(in.Now.Add(-ipWindow)),
+		Scope: "ip", Subject: ipHash, Since: stamp(now.Add(-ipWindow)),
 	})
 	if err != nil {
-		return app.LoginResult{}, domain.ErrUnavailable
+		return domain.ErrUnavailable
 	}
-	if retry, blocked, err := s.loginLimit(ctx, q, sentinel, global, ip, in.Now); err != nil {
-		return app.LoginResult{}, err
+	if retry, blocked, err := s.loginLimit(ctx, q, sentinel, global, ip, now); err != nil {
+		return err
 	} else if blocked {
-		return app.LoginResult{}, &domain.RateLimitedError{RetryAfter: retry}
+		return &domain.RateLimitedError{RetryAfter: retry}
 	}
-
-	fingerprint, ok := in.Verify()
+	ok, err := try(q)
+	if err != nil {
+		return err
+	}
 	if !ok {
-		failedAt := stamp(in.Now.UTC().Truncate(time.Microsecond))
-		for _, row := range []qadmin.LockLoginWindowParams{
-			{Scope: "global", Subject: "global", WindowStart: failedAt},
-			{Scope: "ip", Subject: in.IPHash, WindowStart: failedAt},
-		} {
-			if _, err := q.LockLoginWindow(ctx, row); err != nil {
-				return app.LoginResult{}, domain.ErrUnavailable
-			}
-			if err := q.AddLoginFailure(ctx, qadmin.AddLoginFailureParams(row)); err != nil {
-				return app.LoginResult{}, domain.ErrUnavailable
-			}
+		if err := recordFailure(ctx, q, global.Failures, ipHash, requestID, now); err != nil {
+			return err
 		}
-		if global.Failures+1 >= globalFailureLimit {
-			if err := q.BlockLoginWindow(ctx, qadmin.BlockLoginWindowParams{
-				BlockedUntil: stamp(in.Now.Add(globalBlockDuration)),
-				Scope:        "global", Subject: "global", WindowStart: stamp(globalBlockRow),
-			}); err != nil {
-				return app.LoginResult{}, domain.ErrUnavailable
-			}
-		}
-		if err := q.InsertAudit(ctx, qadmin.InsertAuditParams{
-			Action: "admin.login.failed", TargetType: "admin",
-			RequestID: in.RequestID, ClientIpHash: in.IPHash,
-		}); err != nil {
-			return app.LoginResult{}, domain.ErrUnavailable
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return app.LoginResult{}, domain.ErrUnavailable
-		}
-		return app.LoginResult{}, domain.ErrDenied
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.ErrUnavailable
+	}
+	if !ok {
+		return domain.ErrDenied
+	}
+	return nil
+}
 
+func recordFailure(ctx context.Context, q *qadmin.Queries, globalFailures int32, ipHash, requestID string, now time.Time) error {
+	failedAt := stamp(now.UTC().Truncate(time.Microsecond))
+	for _, row := range []qadmin.LockLoginWindowParams{
+		{Scope: "global", Subject: "global", WindowStart: failedAt},
+		{Scope: "ip", Subject: ipHash, WindowStart: failedAt},
+	} {
+		if _, err := q.LockLoginWindow(ctx, row); err != nil {
+			return domain.ErrUnavailable
+		}
+		if err := q.AddLoginFailure(ctx, qadmin.AddLoginFailureParams(row)); err != nil {
+			return domain.ErrUnavailable
+		}
+	}
+	if globalFailures+1 >= globalFailureLimit {
+		if err := q.BlockLoginWindow(ctx, qadmin.BlockLoginWindowParams{
+			BlockedUntil: stamp(now.Add(globalBlockDuration)),
+			Scope:        "global", Subject: "global", WindowStart: stamp(globalBlockRow),
+		}); err != nil {
+			return domain.ErrUnavailable
+		}
+	}
+	if err := q.InsertAudit(ctx, qadmin.InsertAuditParams{
+		Action: "admin.login.failed", TargetType: "admin",
+		RequestID: requestID, ClientIpHash: ipHash,
+	}); err != nil {
+		return domain.ErrUnavailable
+	}
+	return nil
+}
+
+func (s *Store) openSession(ctx context.Context, q *qadmin.Queries, in app.LoginInput, fingerprint string, member pgtype.UUID) (app.LoginResult, error) {
 	sessionID, err := s.NewID()
 	if err != nil || !domain.ValidUUID(sessionID) {
 		return app.LoginResult{}, domain.ErrUnavailable
@@ -190,6 +241,7 @@ func (s *Store) Login(ctx context.Context, in app.LoginInput) (app.LoginResult, 
 		CreatedAt:      stamp(in.Now),
 		LastSeenAt:     stamp(in.Now),
 		ExpiresAt:      stamp(expires),
+		MemberID:       member,
 	}); err != nil {
 		return app.LoginResult{}, domain.ErrUnavailable
 	}
@@ -198,9 +250,6 @@ func (s *Store) Login(ctx context.Context, in app.LoginInput) (app.LoginResult, 
 		TargetType: "admin_session", TargetID: sessionID,
 		RequestID: in.RequestID, ClientIpHash: in.IPHash,
 	}); err != nil {
-		return app.LoginResult{}, domain.ErrUnavailable
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return app.LoginResult{}, domain.ErrUnavailable
 	}
 	return app.LoginResult{Token: rawToken, CSRFToken: rawCSRF, Fingerprint: fingerprint, ExpiresAt: expires}, nil
@@ -260,7 +309,54 @@ func (s *Store) Authenticate(ctx context.Context, rawToken string, now time.Time
 		CreatedAt:      row.CreatedAt.Time,
 		LastSeenAt:     row.LastSeenAt.Time,
 		ExpiresAt:      row.ExpiresAt.Time,
+		MemberID:       idstr(row.MemberID),
+		MemberName:     row.MemberName,
+		Permissions:    known(row.Permissions),
 	}, nil
+}
+
+// known drops a stored name that the running catalog no longer has.
+func known(raw []string) []domain.Permission {
+	out := make([]domain.Permission, 0, len(raw))
+	for _, p := range domain.Permissions {
+		if slices.Contains(raw, string(p)) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// confirmActor checks inside the mutation that the session is live and that
+// the person still holds the power (B-BR-BO-03). The shared lock on the person
+// makes a concurrent removal wait or win.
+func confirmActor(ctx context.Context, tx pgx.Tx, m app.Mutation) error {
+	q := qadmin.New(tx)
+	member, err := q.MutationActor(ctx, uid(m.SessionID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrUnauthorized
+	}
+	if err != nil {
+		return domain.ErrUnavailable
+	}
+	if !member.Valid {
+		return nil
+	}
+	if _, err := q.ShareLiveMember(ctx, member); errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrUnauthorized
+	} else if err != nil {
+		return domain.ErrUnavailable
+	}
+	if _, err := q.ShareMemberRoles(ctx, member); err != nil {
+		return domain.ErrUnavailable
+	}
+	held, err := q.MemberPermissions(ctx, member)
+	if err != nil {
+		return domain.ErrUnavailable
+	}
+	if !domain.Allowed(false, known(held), m.Need) {
+		return domain.ErrForbidden
+	}
+	return nil
 }
 
 func (s *Store) Logout(ctx context.Context, session app.Session, m app.Mutation) (app.MutationResult, error) {
@@ -333,6 +429,38 @@ func (s *Store) SearchAccounts(ctx context.Context, query string) ([]app.Account
 	return out, nil
 }
 
+func (s *Store) ListAccounts(ctx context.Context, filter app.AccountFilter) ([]app.AccountRow, error) {
+	if s == nil || s.Pool == nil {
+		return nil, domain.ErrUnavailable
+	}
+	if filter.Limit < 1 || filter.Limit > 101 {
+		return nil, domain.ErrInvalid
+	}
+	params := qadmin.ListAccountsParams{
+		Query: filter.Query, Prefix: likePrefix(filter.Query), Status: filter.Status, Access: filter.Access,
+		BeforeCreated: stamp(filter.BeforeCreated), BeforeID: uid(filter.BeforeID),
+		PolicyVersion: entdomain.PolicyVersion, RowLimit: int32(filter.Limit),
+	}
+	if domain.ValidUUID(filter.Query) {
+		params.ID = uid(filter.Query)
+	}
+	if accountdomain.ValidEmail(filter.Query) {
+		params.AddressHash = accountdomain.AddressHash(filter.Query)
+	}
+	rows, err := qadmin.New(s.Pool).ListAccounts(ctx, params)
+	if err != nil {
+		return nil, domain.ErrUnavailable
+	}
+	out := make([]app.AccountRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, app.AccountRow{
+			Account: app.Account{ID: idstr(row.ID), Alias: row.Alias, DisplayName: row.DisplayName.String, Status: row.Status, CreatedAt: row.CreatedAt.Time},
+			Granted: row.Granted, Paid: row.Paid,
+		})
+	}
+	return out, nil
+}
+
 func (s *Store) GetAccountTx(ctx context.Context, tx pgx.Tx, accountID string) (app.Account, error) {
 	row, err := qadmin.New(tx).GetAccount(ctx, uid(accountID))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -369,7 +497,7 @@ func (s *Store) ListAudit(ctx context.Context, filter app.AuditFilter) ([]app.Au
 	out := make([]app.AuditRecord, 0, len(rows))
 	for _, row := range rows {
 		record := app.AuditRecord{
-			ID: row.ID, At: row.At.Time, SessionID: idstr(row.SessionID),
+			ID: row.ID, At: row.At.Time, SessionID: idstr(row.SessionID), MemberName: row.MemberName,
 			Action: row.Action, TargetType: row.TargetType, TargetID: row.TargetID,
 			Reason: row.Reason, RequestID: row.RequestID, ClientIPHash: row.ClientIpHash,
 		}
@@ -430,6 +558,36 @@ func (s *Store) ConfirmFreshTx(ctx context.Context, tx pgx.Tx, sessionID string)
 	return nil
 }
 
+func (s *Store) confirm(ctx context.Context, tx pgx.Tx, m app.Mutation, fresh bool) error {
+	if fresh {
+		if err := s.ConfirmFreshTx(ctx, tx, m.SessionID); err != nil {
+			return err
+		}
+	}
+	if err := confirmActor(ctx, tx, m); err != nil {
+		return err
+	}
+	if fresh || (m.Action != "admin.grant.create" && m.Action != "admin.grant.revoke") {
+		return nil
+	}
+	return lockGrantSession(ctx, tx, m.SessionID)
+}
+
+// lockGrantSession holds a live session until the grant commits, so logout and
+// global revocation win or wait (B-BR-ADM-14). A replay needs the same
+// authority as a new grant. The person's row is locked before, in the order a
+// removal uses, so the two cannot deadlock.
+func lockGrantSession(ctx context.Context, tx pgx.Tx, sessionID string) error {
+	_, err := qadmin.New(tx).LockGrantOperator(ctx, uid(sessionID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrUnauthorized
+	}
+	if err != nil {
+		return domain.ErrUnavailable
+	}
+	return nil
+}
+
 func (s *Store) mutateWithProof(ctx context.Context, m app.Mutation, fresh bool, fn func(context.Context, pgx.Tx) (app.MutationResult, []app.AuditEvent, error)) (app.MutationResult, error) {
 	if s == nil || s.Pool == nil || !domain.ValidUUID(m.SessionID) || !domain.ValidUUID(m.Key) || !domain.ValidHash(m.RequestHash) {
 		return app.MutationResult{}, domain.ErrInvalid
@@ -441,11 +599,9 @@ func (s *Store) mutateWithProof(ctx context.Context, m app.Mutation, fresh bool,
 		if err != nil {
 			return app.MutationResult{}, domain.ErrUnavailable
 		}
-		if fresh {
-			if e := s.ConfirmFreshTx(ctx, tx, m.SessionID); e != nil {
-				rollback(tx)
-				return app.MutationResult{}, e
-			}
+		if err := s.confirm(ctx, tx, m, fresh); err != nil {
+			rollback(tx)
+			return app.MutationResult{}, err
 		}
 		q := qadmin.New(tx)
 		_, err = q.ReserveMutation(ctx, qadmin.ReserveMutationParams{
@@ -491,11 +647,9 @@ func (s *Store) mutateWithProof(ctx context.Context, m app.Mutation, fresh bool,
 		if err != nil {
 			return app.MutationResult{}, domain.ErrUnavailable
 		}
-		if fresh {
-			if e := s.ConfirmFreshTx(ctx, lockTx, m.SessionID); e != nil {
-				rollback(lockTx)
-				return app.MutationResult{}, e
-			}
+		if err := s.confirm(ctx, lockTx, m, fresh); err != nil {
+			rollback(lockTx)
+			return app.MutationResult{}, err
 		}
 		stored, err := qadmin.New(lockTx).LockMutation(ctx, qadmin.LockMutationParams{SessionID: sessionID, Key: key})
 		if err != nil {

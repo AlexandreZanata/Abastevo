@@ -1,18 +1,20 @@
 ---
 title: "Calculadora de costo de viaje en auto"
 headline: "Calculadora de costo de viaje"
-description: "Estima cuánto vas a gastar en combustible en un viaje en auto: distancia, consumo, precio del litro, ida y vuelta, peajes y división del costo entre las personas."
+description: "Calcula cuánto cuesta un viaje en auto por Brasil: busca la distancia y los peajes entre dos ciudades, suma el combustible y divide el total."
 summary: "Cuánto cuesta el viaje en combustible y peajes, con división entre pasajeros."
 slug: calculadora-costo-de-viaje
 primaryQuery: "calculadora de costo de viaje en auto"
 datePublished: 2026-11-21
-dateModified: 2026-11-21
+dateModified: 2026-12-21
 translationOf: /ferramentas/custo-de-viagem/
-sourceRevision: 2026-11-17
+sourceRevision: 2026-12-21
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-11-22
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-21
 related:
+  - /es/peajes/
+  - /es/peaje-free-flow/
   - /es/guias/ahorrar-combustible/
   - /es/guias/calcular-consumo-medio/
   - /es/guias/por-que-varian-los-precios-entre-ciudades/
@@ -29,6 +31,16 @@ litros = distancia ÷ consumo (km/l)
 costo del combustible = litros × precio del litro
 costo total = costo del combustible + peajes
 ```
+
+En **Buscar distancia y peajes**, elige las ciudades y el vehículo. La
+distancia y la suma de los peajes entran solas en la cuenta, y puedes cambiar
+los dos valores. Si la búsqueda no responde, escribe todo a mano: el cálculo es
+el mismo.
+
+La suma de los peajes sigue el sentido de la ruta. En la ida y vuelta, cada
+sentido se busca por separado, porque hay plazas que cobran de un solo lado. Un
+peaje sin precio publicado aparece en la lista y queda fuera de la suma, con
+aviso. Mira los valores y las fuentes en [peajes de Brasil](/es/peajes/).
 
 Si marcas **ida y vuelta**, la distancia se duplica. Los peajes entran tal como
 los indiques: suma todos los peajes del trayecto que vas a recorrer (ida,
@@ -84,7 +96,7 @@ tramo hasta la estación:
    tu trayecto en la calculadora de esta página.
 
 Las capturas de pantalla están en la página en portugués, muestran la interfaz
-en portugués y son del 17 de noviembre de 2026. Su ejemplo es de Sorriso, Mato
+en portugués y son del 21 de diciembre y del 22 de diciembre de 2026. Su ejemplo es de Sorriso, Mato
 Grosso: la estimación para un tanque de 50 L con la referencia de la ANP, el
 regulador brasileño del petróleo y los combustibles, del 8 al 14 de noviembre
 de 2026, y una ruta hasta una estación resumida como 8 min · 5,1 km. Consulta

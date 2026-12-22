@@ -1,5 +1,7 @@
+import { type FindingDecision } from './findings.js';
 import { ApiError, type CompanyTransport } from './api.js';
 import { stockTanks } from './stock.js';
+import { supplierNames, type SupplierName } from './suppliers.js';
 import { FleetApi } from './fleet.js';
 import { isDataMode, type Authority, isUuid, record } from './model.js';
 
@@ -51,6 +53,7 @@ export interface FindingItem {
   title: string;
   nonProofNote: string;
   revision: number;
+  evidence: Record<string, unknown>;
 }
 
 export interface AuditEventItem {
@@ -136,7 +139,7 @@ interface Choice { id: string; name: string }
 export function allowedDimension(auth: Authority | null, dimension: string): boolean {
   const permissions = auth?.permissions ?? [];
   return permissions.includes('kpi.dashboard.read') && (dimension === 'ORG' ||
-    dimension === 'UNIT' && permissions.includes('org.structure.manage') ||
+    dimension === 'UNIT' && permissions.includes('org.settings.read') ||
     dimension === 'ASSET' && permissions.includes('fleet.asset.read'));
 }
 
@@ -153,6 +156,7 @@ export interface IntelligenceSource {
   saveTank(orgId: string, payload: Record<string, unknown>): Promise<void>;
   movements(orgId:string, tank:string, signal?:AbortSignal):Promise<Record<string, unknown>>;
   recordMovement(orgId:string, payload:Record<string, unknown>, signal?:AbortSignal):Promise<Record<string, unknown>>;
+  suppliers(orgId:string, signal:AbortSignal):Promise<SupplierName[]>;
   listConsolidation(orgId: string): Promise<{ grants: ConsolidationGrantItem[] }>;
 }
 
@@ -267,6 +271,7 @@ export class IntelligenceApi implements IntelligenceSource {
           title: String(r.title ?? ''),
           nonProofNote: String(r.non_proof_note ?? ''),
           revision: Number(r.revision ?? 1),
+          evidence: record(r.evidence) ?? {},
         };
       }),
     };
@@ -353,6 +358,7 @@ export class IntelligenceApi implements IntelligenceSource {
     await this.api.privatePost(`/v1/orgs/${orgId}/stock/tanks/save`, payload);
   }
 
+  suppliers(orgId:string, signal:AbortSignal) { return supplierNames(this.api, orgId, signal); }
   recordMovement(orgId:string, payload:Record<string, unknown>, signal?:AbortSignal) {
     return this.api.privatePost(`/v1/orgs/${orgId}/stock/movements/record`, payload, signal);
   }
@@ -546,7 +552,7 @@ export class IntelligenceController {
       orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action: 'REPROCESS' }));
   }
 
-  async resolveFinding(operationId: string, findingId: string, revision: number, action: 'CONFIRM' | 'EXPLAIN' | 'FALSE_POSITIVE', reason: string): Promise<void> {
+  async resolveFinding(operationId: string, findingId: string, revision: number, action: FindingDecision, reason: string): Promise<void> {
     await this.#command('Registrando decisão sobre achado…', 'Decisão sobre o achado registrada.',
       orgId => this.source.decideFinding(orgId, { schema_version: 1, operation_id: operationId, action, finding_id: findingId, revision, reason }));
   }

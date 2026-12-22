@@ -49,6 +49,22 @@ class NotificationFeedRuleTest {
     }
 
     @Test
+    fun `a weather alert leaves the inbox when it ends`() {
+        val alert = com.anpfuel.domain.weather.WeatherAlert(
+            id = "54321", event = "Tempestade", severity = com.anpfuel.domain.weather.WeatherSeverity.DANGER,
+            startsAt = java.time.Instant.ofEpochMilli(1_000), endsAt = java.time.Instant.ofEpochMilli(5_000),
+            risks = emptyList(), instructions = emptyList(), sourceUrl = null,
+        )
+        val notice = AppNotification(
+            "weather-54321", AppNotificationSource.LOCAL,
+            AppNotificationContent.WeatherWarning(alert, "Curitiba", "PR"), 2_000, false,
+        )
+
+        assertEquals(listOf(notice), NotificationFeedRule.boundLocal(listOf(notice), 4_999))
+        assertTrue(NotificationFeedRule.boundLocal(listOf(notice), 5_000).isEmpty())
+    }
+
+    @Test
     fun `city drops list only fuels that got cheaper, largest drop first`() {
         val drops = NotificationFeedRule.cityAverageDrops(
             previous = mapOf(FuelProduct.GASOLINE_REGULAR to 6_590, FuelProduct.ETHANOL to 4_200, FuelProduct.DIESEL_S10 to 6_100),

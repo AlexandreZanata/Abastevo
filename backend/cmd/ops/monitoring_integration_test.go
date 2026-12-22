@@ -61,6 +61,7 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 		"SELECT last_error FROM job_queue LIMIT 1",
 		"SELECT reason FROM job_dead_acknowledgements LIMIT 1",
 		"SELECT count(*) FROM organizations",
+		"SELECT org_id FROM org_platform_index",
 		"INSERT INTO job_queue (id, kind) VALUES (gen_random_uuid(), 'x')",
 		"UPDATE job_queue SET status = 'done'",
 		"INSERT INTO job_dead_acknowledgements (job_id, lease_token, kind, reason, operator_id) VALUES (gen_random_uuid(), 1, 'x', 'bypass', 'x')",
@@ -138,6 +139,20 @@ func TestScheduledEvaluationOnTheReadOnlyRole(t *testing.T) {
 	}
 	if count() != 2 || delivered[1].Name != "jobs_dead" || delivered[1].State != alerts.StateResolved {
 		t.Fatalf("resolution delivered %+v", delivered)
+	}
+	// A company waiting for the pilot reminds the operator until it is approved.
+	if _, err := f.Admin.Exec(ctx, `INSERT INTO organizations(org_id) VALUES('7b0e2a54-0000-4000-8000-0000000000a1');
+		UPDATE org_platform_index SET pilot=true,state='PENDING_SETUP' WHERE org_id='7b0e2a54-0000-4000-8000-0000000000a1'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err == nil || count() != 3 || delivered[2].Name != "pilots_waiting" || delivered[2].Detail != "waiting=1" || delivered[2].Severity != alerts.SeverityWarning {
+		t.Fatalf("waiting company: err %v, delivered %+v", err, delivered)
+	}
+	if _, err := f.Admin.Exec(ctx, `UPDATE org_platform_index SET approved=true`); err != nil {
+		t.Fatal(err)
+	}
+	if err := eval(); err != nil || count() != 4 || delivered[3].Name != "pilots_waiting" || delivered[3].State != alerts.StateResolved {
+		t.Fatalf("approved company: err %v, delivered %+v", err, delivered)
 	}
 	info, err := os.Stat(state)
 	if err != nil || info.Mode().Perm() != 0o600 {

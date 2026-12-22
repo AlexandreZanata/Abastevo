@@ -9,6 +9,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'scripts/quick-verify.sh').read_text()
 CLASSIFIER = re.search(r'case "\$f" in\n.*?\n        esac', SOURCE, re.S).group()
+# Every part of the gate at once, as `make quick-verify` runs locally.
+PARTS = 'runs() { :; }\n'
 
 
 def classify(path):
@@ -56,7 +58,7 @@ class QuickPathSelection(unittest.TestCase):
             result = subprocess.run(
                 ['bash', '-c',
                  'set -euo pipefail\nCHANGED_ALL=$1\nBUSINESS_WEB_CHANGED=0\n'
-                 'npm() { printf "%s\\n" "$*"; }\npython3() { :; }\ndocker() { :; }\n' + block,
+                 + PARTS + 'npm() { printf "%s\\n" "$*"; }\npython3() { :; }\ndocker() { :; }\n' + block,
                  'company-selection-fixture', changed], capture_output=True, text=True)
             self.assertEqual(0, result.returncode, result.stderr)
             for command in ['run typecheck', 'run build', 'run check', 'business-web test']:
@@ -66,7 +68,7 @@ class QuickPathSelection(unittest.TestCase):
         block = SOURCE.split('    BUSINESS_WEB_CHANGED=0', 1)[1].split('    # Bounded Rust selection', 1)[0]
 
         def run(changed, docker, ci):
-            script = ('set -euo pipefail\nCHANGED_ALL=$1\nBUSINESS_WEB_CHANGED=0\nnpm() { :; }\n'
+            script = ('set -euo pipefail\nCHANGED_ALL=$1\nBUSINESS_WEB_CHANGED=0\nnpm() { :; }\n' + PARTS +
                       'python3() { printf "python3 %s\\n" "$*"; }\n'
                       + ('docker() { :; }\n' if docker else 'docker() { return 1; }\n') + block)
             env = {k: v for k, v in os.environ.items() if k != 'CI'}
@@ -108,7 +110,7 @@ class QuickPathSelection(unittest.TestCase):
                 result = subprocess.run(
                     ['bash', '-c',
                      'set -euo pipefail\nCHANGED_ALL=$1\nDEVELOPER_WEB_CHANGED=0\n'
-                     'npm() { printf "%s\\n" "$*"; }\n' + block,
+                     'npm() { printf "%s\\n" "$*"; }\n' + PARTS + block,
                      'developer-selection-fixture', changed], capture_output=True, text=True)
                 self.assertEqual(0, result.returncode, result.stderr)
                 for command in ['run build', 'developer-web test']:

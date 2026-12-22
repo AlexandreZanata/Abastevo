@@ -253,6 +253,7 @@ func (s *ReplayStore) ReadReplay(ctx context.Context, scope kernel.OrgScope, act
 		AccessID:     issued,
 		RequestID:    issued,
 		Binding:      replayBinding(scope, view),
+		DelegationID: decision.DelegationID(),
 	}
 	if err := s.Access.RecordAccess(ctx, scope, record); err != nil {
 		return app.ReplayView{}, app.ErrAccessUnrecorded

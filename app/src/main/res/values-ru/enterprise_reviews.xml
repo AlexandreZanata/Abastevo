@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-781, 782: who acts after a company decision, and the note of a returned trip -->
+<resources>
+    <string name="enterprise_review_next_company">Следующий шаг: компания проверяет и принимает решение.</string>
+    <string name="enterprise_review_next_author">Следующий шаг: вы исправляете и отправляете снова.</string>
+    <string name="enterprise_review_next_author_trip">Следующий шаг: вы отвечаете на причину и отправляете поездку снова.</string>
+    <string name="enterprise_review_next_blocked">Сейчас здесь исправить нельзя. Обратитесь в компанию.</string>
+    <string name="enterprise_review_next_closed">Эта запись закрыта. Если вы не согласны, обратитесь в компанию.</string>
+    <string name="enterprise_review_next_approved">Вам ничего не нужно делать. Одобренную запись меняет только компания.</string>
+    <string name="enterprise_review_trip_company_fixes">Неверны показания, время или автомобиль? Это исправляет только компания.</string>
+    <string name="enterprise_review_trip_note">Добавить заметку</string>
+    <string name="enterprise_review_trip_note_title">Заметка для компании</string>
+    <string name="enterprise_review_trip_note_time">Заметка записывается временем окончания поездки.</string>
+    <string name="enterprise_review_trip_note_save">Сохранить заметку</string>
+    <string name="enterprise_review_trip_entry_waiting">Одна запись этой поездки ещё не дошла до компании. Отправьте её до повторной отправки поездки.</string>
+    <string name="enterprise_review_reason_title">Причина, указанная компанией</string>
+</resources>

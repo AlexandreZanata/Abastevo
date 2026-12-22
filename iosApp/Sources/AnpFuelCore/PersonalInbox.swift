@@ -203,6 +203,7 @@ extension AbastevoHttpClient {
 
 /// Persist only bounded display fields. The cursor, credentials and unfiltered wire payloads stay out of storage.
 public struct PersonalInboxState: Codable, Sendable {
+    public var reminders: DriverReminders?
     public var cached: [PersonalNotice] = []
     public private(set) var local: [PersonalNotice] = []
     private var latestEnd: String?

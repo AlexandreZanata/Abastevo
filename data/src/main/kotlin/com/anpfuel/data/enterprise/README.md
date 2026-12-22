@@ -168,6 +168,9 @@ The worker idles while signed out, drains at most ten acknowledged batches per
 partition per run, schedules a delayed continuation for a known due time and
 keeps system backoff for unknown failures; Retry-After is bounded at the 6-hour
 queue backoff cap (EDR-122).
+`ProtectedDeviceWork` counts the unsent operations and photos of the signed-in account through the same discovery, for the
+question before a sign out and the choice of company (B-BR-EMP-783..785). A partition of an earlier login, one that needs
+contact or one that cannot be read is reported as unchecked, never as empty.
 Queue evidence
 keeps host, native, normal product composition and integration states distinct.
 

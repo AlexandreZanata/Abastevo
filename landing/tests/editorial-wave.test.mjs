@@ -37,7 +37,8 @@ test('wave 1 ships ten guides in their planned categories', () => {
     assert.ok(guide, `${slug} exists`);
     assert.equal(guide.category, category, `${slug} category`);
     assert.equal(guide.datePublished, '2026-11-14');
-    assert.equal(guide.dateModified, '2026-11-17'); // in-app steps added with the 17 Nov captures
+    // In-app steps: 17 Nov captures; the consumer guide was refreshed with the 21 Dec screens.
+    assert.equal(guide.dateModified, { 'direitos-do-consumidor-no-posto': '2026-12-21', 'gasolina-comum-ou-aditivada': '2026-12-22' }[slug] || '2026-11-17');
   }
 });
 

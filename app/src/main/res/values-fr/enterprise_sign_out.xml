@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-783..785: unsent company work before a sign out and in the choice of company -->
+<resources>
+    <string name="sign_out_trip_title">Un trajet est en cours</string>
+    <string name="sign_out_trip_copy">Mettez le trajet en pause ou terminez-le dans l’entreprise avant de vous déconnecter. Si vous partez maintenant, il reste ouvert et le parcours n’est plus enregistré.</string>
+    <string name="sign_out_leave_anyway">Se déconnecter quand même</string>
+    <string name="sign_out_work_title">Enregistrements de l’entreprise non envoyés</string>
+    <string name="sign_out_unchecked_title">Tout n’a pas pu être vérifié</string>
+    <string name="sign_out_records">Enregistrements : %1$d</string>
+    <string name="sign_out_photos">Photos : %1$d</string>
+    <string name="sign_out_size">Taille : %1$s</string>
+    <string name="sign_out_send">Envoyer maintenant</string>
+    <string name="sign_out_sending">Envoi…</string>
+    <string name="sign_out_keep">Garder sur l’appareil et se déconnecter</string>
+    <string name="sign_out_keep_copy">Si vous les gardez, ils ne sont envoyés qu’après votre reconnexion avec ce compte et l’ouverture de l’entreprise.</string>
+    <string name="sign_out_loss_copy">Ils sont perdus si vous désinstallez l’application, effacez l’appareil ou restez 30 jours sans ouvrir l’entreprise en ligne.</string>
+    <string name="sign_out_offline">Pas d’internet pour l’instant. Connectez-vous pour envoyer.</string>
+    <string name="sign_out_incomplete">Tout n’a pas été envoyé. Vous êtes toujours connecté.</string>
+    <string name="sign_out_unchecked_copy">Cet appareil peut encore contenir des enregistrements d’entreprise non envoyés. Pour vérifier, ouvrez chaque entreprise avec internet.</string>
+    <string name="enterprise_context_waiting">Pas encore envoyés depuis cet appareil : %1$d</string>
+    <string name="enterprise_context_waiting_unchecked">Les envois de toutes les entreprises n’ont pas pu être vérifiés. Ouvrez une entreprise pour vérifier.</string>
+</resources>

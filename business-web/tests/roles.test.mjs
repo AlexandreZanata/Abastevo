@@ -17,7 +17,7 @@ const member = { ...data, membership_id: mid, employee_id: employee, revision: 3
   state: 'ACTIVE', suspension_origin: '', end_reason: '', observed_at: at };
 const handover = { ...member, scope_version: 'ORG_F1', employee_state: 'ACTIVE', employee_revision: 4, handover_digest: 'f'.repeat(64),
   handover_state: 'REVIEW_REQUIRED', items: [{ key: 'TRIP:' + uuid(77), source_revision: 1 }],
-  pending_sources: ['MANAGED_ACCESS', 'DEVICE_ENROLMENTS', 'DELEGATIONS', 'OPERATIONAL_WORK', 'LATE_INTAKE'] };
+  pending_sources: ['MANAGED_ACCESS', 'DEVICE_ENROLMENTS', 'OPERATIONAL_WORK', 'LATE_INTAKE'] };
 const reason = 'Mudança de função';
 const page = (items = [role], next_cursor = '') => ({ items, next_cursor });
 const base = '/v1/orgs/' + org + '/';

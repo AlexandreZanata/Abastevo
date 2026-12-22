@@ -145,13 +145,15 @@ fun AnpNavGraph(
     val mapLocationDenied = stringResource(R.string.map_host_location_denied)
     val mapGpsOff = stringResource(R.string.map_host_gps_off)
     val mapWaitingFix = stringResource(R.string.map_host_waiting_fix)
+    // The review of a price photo keeps its own send button at the bottom.
+    var reviewingPrices by remember { mutableStateOf(false) }
     val tabRoutes = setOf(Routes.HOME, Routes.COMMUNITY, Routes.MAP, Routes.PROFILE)
 
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (currentRoute != Routes.ENTERPRISE_CONTEXT && (!isMapRoute || !guidance.active)) {
+            if (currentRoute != Routes.ENTERPRISE_CONTEXT && !reviewingPrices && (!isMapRoute || !guidance.active)) {
                 AbastevoBottomBar(
                     currentRoute = currentRoute,
                     onNavigateToTab = navController::navigateToTabBase,
@@ -537,6 +539,17 @@ fun AnpNavGraph(
                 onOpenWork = { vehicleId -> navController.navigate(Routes.driverWork(vehicleId)) },
                 onOpenPremium = { navController.navigate(Routes.PREMIUM) { launchSingleTop = true } },
                 onSignIn = { navController.navigate(Routes.AUTH) },
+                onOpenTripCalculator = { navController.navigate(Routes.tripCalculator(fromRoute = false)) },
+            )
+        }
+        composable(
+            route = Routes.TRIP_CALCULATOR,
+            arguments = listOf(navArgument("fromRoute") { type = NavType.BoolType; defaultValue = false }),
+        ) {
+            com.anpfuel.app.ui.roadcost.TripCalculatorScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenPremium = { navController.navigate(Routes.PREMIUM) { launchSingleTop = true } },
+                onSignIn = { navController.navigate(Routes.AUTH) },
             )
         }
         composable(
@@ -568,6 +581,7 @@ fun AnpNavGraph(
             arguments = listOf(
                 navArgument("vehicleId") { type = NavType.StringType },
                 navArgument("action") { type = NavType.StringType; defaultValue = "" },
+                navArgument("centavos") { type = NavType.StringType; defaultValue = "" },
             ),
         ) { backStackEntry ->
             val vehicleId = backStackEntry.arguments?.getString("vehicleId").orEmpty()
@@ -581,6 +595,9 @@ fun AnpNavGraph(
                     "charge" -> com.anpfuel.domain.premium.LedgerDataset.CHARGE
                     else -> null
                 },
+                initialTollCentavos = Routes.tollExpenseCentavos(
+                    action, backStackEntry.arguments?.getString("centavos").orEmpty(),
+                ),
             )
         }
         composable(
@@ -725,7 +742,12 @@ fun AnpNavGraph(
             )
         }
         composable(Routes.CAPTURE) {
-            CaptureScreen(onNavigateBack = { navController.popBackStack() }, onReturnCommunity = returnToCommunity, onChooseCity = { navController.navigate(Routes.LOCATION) })
+            CaptureScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onReturnCommunity = returnToCommunity,
+                onChooseCity = { navController.navigate(Routes.LOCATION) },
+                onReviewing = { reviewingPrices = it },
+            )
         }
         composable(Routes.SUGGEST) {
             com.anpfuel.app.ui.suggest.SuggestStationScreen(
@@ -749,6 +771,7 @@ fun AnpNavGraph(
         ) { entry ->
             CaptureScreen(
                 onChooseCity = { navController.navigate(Routes.LOCATION) },
+                onReviewing = { reviewingPrices = it },
                 onReturnCommunity = returnToCommunity,
                 onNavigateBack = { navController.popBackStack() },
                 stationId = entry.arguments?.getString("stationId")?.takeIf { it.isNotEmpty() },
@@ -848,5 +871,11 @@ private fun MapDestination(
             sheet = sheet,
             planner = hiltViewModel(),
             saved = hiltViewModel(),
+            routeTolls = hiltViewModel(),
+            onOpenTripCalculator = { navController.navigate(Routes.tripCalculator(fromRoute = true)) },
+            onAddTollExpense = { vehicleId, centavos ->
+                navController.navigate(Routes.vehicleTollExpense(vehicleId, centavos))
+            },
+            onAddVehicle = { navController.navigate(Routes.VEHICLES) },
         )
 }

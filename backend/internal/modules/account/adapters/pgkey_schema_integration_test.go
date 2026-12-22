@@ -8,7 +8,7 @@ import (
 	"testing/fstest"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func TestPGKeyLoginAcrossRecoveryProfileExpansion(t *testing.T) {
@@ -49,7 +49,7 @@ func TestPGKeyLoginAcrossRecoveryProfileExpansion(t *testing.T) {
 	}
 	previous[profileMigration] = &fstest.MapFile{Data: profileSQL}
 	store := svc.Store.(*PGStore)
-	applied, err := migrate.Apply(ctx, store.pool.Config().ConnString(), previous)
+	applied, err := migratetest.Apply(ctx, store.pool.Config().ConnString(), previous)
 	if err != nil || len(applied) != 1 || applied[0] != "000302" {
 		t.Fatalf("profile migration: %v %v", applied, err)
 	}

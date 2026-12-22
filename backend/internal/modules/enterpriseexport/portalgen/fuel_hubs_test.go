@@ -10,6 +10,7 @@ import (
 )
 
 func TestFuelHubsComeFromSurveyProductsInTheirOwnUnit(t *testing.T) {
+	t.Parallel()
 	summary := func(fuel, unit string) analytics.Summary {
 		return analytics.Summary{Geography: analytics.Geography{Level: analytics.LevelNational, Code: "BR"}, Fuel: fuel, Unit: unit, MinMilliBRL: 1, MaxMilliBRL: 2}
 	}
@@ -31,6 +32,7 @@ func TestFuelHubsComeFromSurveyProductsInTheirOwnUnit(t *testing.T) {
 }
 
 func TestGeneratedFuelHubs(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	for _, slug := range []string{"gasolina-comum", "etanol", "diesel-s10", "diesel-s500", "gnv"} {
 		if _, err := os.Stat(filepath.Join(out, "precos", slug, "index.html")); err != nil {

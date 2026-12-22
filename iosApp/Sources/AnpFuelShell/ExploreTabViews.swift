@@ -18,6 +18,8 @@ private struct ExploreHome: View {
     @ObservedObject var anp: AnpSurveyModel
     @Environment(\.colorScheme) private var scheme
     @AppStorage("home.benefits.dismissed") private var benefitsDismissed = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var twoColumnsFit = false
     @State private var communitySelected = false
     @State private var metric: ExplorePriceMetric = .average
     @State private var retrySummary = 0
@@ -44,26 +46,7 @@ private struct ExploreHome: View {
                     if !communitySelected, anp.hasHomeStatus {
                         AnpSyncStatusView(anp: anp)
                     }
-                    // The driver's own tank leads; without a vehicle, the city's difference does.
-                    if hasVehicle {
-                        VehicleTankCarousel(app: viewModel, survey: anp)
-                    }
-                    if !communitySelected, let week = anp.displayWeek, let city = viewModel.selectedMunicipality,
-                       let saving = CitySavingsRule.saving(anp.cityAverages) {
-                        HomeSavingsCard(
-                            saving: saving, parity: CitySavingsRule.ethanolParity(anp.cityAverages),
-                            week: AnpWeekText.compact(week), city: "\(city.name), \(city.state.rawValue)"
-                        ) {
-                            viewModel.selectFuel(saving.product)
-                            viewModel.activeSheet = .stations
-                        }
-                    }
-                    if !hasVehicle, !needsSetup {
-                        CommunityHeroCard { viewModel.activeSheet = .capturePrice }
-                    }
-                    if !benefitsDismissed, !needsSetup {
-                        BenefitsCard { benefitsDismissed = true }
-                    }
+                    if hasVehicle || !needsSetup { highlights }
                     SegmentedChoice(
                         label: String(localized: "android.map_sheet_price_source"),
                         options: [
@@ -94,11 +77,57 @@ private struct ExploreHome: View {
                 .padding(.vertical, 12)
             }
             .abastevoScreen()
+            .onGeometryChange(for: Bool.self) { $0.size.width >= 760 } action: { twoColumnsFit = $0 }
             .task { await viewModel.followCityIfDue() }
             .refreshable {
                 await viewModel.refreshCityData()
                 if communitySelected { retrySummary &+= 1 }
                 else { await anp.manualSync() }
+            }
+        }
+    }
+
+    private var wide: Bool { twoColumnsFit && !typeSize.isAccessibilitySize }
+
+    private var highlights: some View {
+        let saving = communitySelected ? nil : CitySavingsRule.saving(anp.cityAverages)
+        let sideBySide = wide && hasVehicle && !needsSetup && saving != nil && anp.displayWeek != nil
+        let layout = sideBySide
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+        return layout {
+            if hasVehicle {
+                VehicleTankCarousel(app: viewModel, survey: anp)
+                    .frame(maxWidth: .infinity)
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                if let week = anp.displayWeek, let city = viewModel.selectedMunicipality, let saving {
+                    HomeSavingsCard(
+                        saving: saving, parity: CitySavingsRule.ethanolParity(anp.cityAverages),
+                        week: AnpWeekText.compact(week), city: city, vehicles: viewModel.snapshot.vehicles
+                    ) {
+                        viewModel.selectFuel(saving.product)
+                        viewModel.activeSheet = .stations
+                    }
+                }
+                if !needsSetup { ExploreDriverPrompt(host: viewModel, engagement: viewModel.engagement) }
+                if !hasVehicle, !needsSetup {
+                    CommunityHeroCard { viewModel.activeSheet = .capturePrice }
+                }
+                if !benefitsDismissed, !needsSetup {
+                    BenefitsCard { benefitsDismissed = true }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var priceCards: some View {
+        ForEach(anp.cityAverages, id: \.product) { average in
+            AnpReferencePriceCard(average: average, metric: metric) {
+                viewModel.selectFuel(average.product)
+                viewModel.activeSheet = .stations
             }
         }
     }
@@ -128,11 +157,12 @@ private struct ExploreHome: View {
                 .font(.titleLarge)
                 .accessibilityAddTraits(.isHeader)
             metricFilter
-            ForEach(anp.cityAverages, id: \.product) { average in
-                AnpReferencePriceCard(average: average, metric: metric) {
-                    viewModel.selectFuel(average.product)
-                    viewModel.activeSheet = .stations
+            if wide {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 12) {
+                    priceCards
                 }
+            } else {
+                priceCards
             }
             if let note = anp.displayManifest?.operationalNote {
                 Text(String(localized: "android.week_picker_operational_note", defaultValue: "Note: \(note)"))
@@ -179,86 +209,6 @@ private struct ExploreHome: View {
             PillButton(title: String(localized: "android.nav_vehicles"), icon: "directions_car_outlined") { viewModel.activeSheet = .vehiclesLedger }
             PillButton(title: String(localized: "android.nav_settings"), icon: "settings_outlined") { viewModel.activeSheet = .settings }
         }
-    }
-}
-
-/// B-BR-HOME-SAVINGS-01: what choosing the station changes in this city, before any account or vehicle.
-private struct HomeSavingsCard: View {
-    @Environment(\.colorScheme) private var scheme
-    let saving: CitySaving
-    let parity: EthanolParity?
-    let week: String
-    let city: String
-    let viewStations: () -> Void
-
-    private var lowest: String { AnpPriceRounding.formatBrl(milli: saving.lowestMilli, locale: .current) }
-    private var average: String { AnpPriceRounding.formatBrl(milli: saving.averageMilli, locale: .current) }
-    private var amount: String { AnpPriceRounding.formatBrl(milli: saving.amountMilli, locale: .current) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(String(
-                        format: String(localized: "android.home_savings_overline"), saving.product.localizedName, saving.litres
-                    ))
-                    .font(.labelMedium)
-                    .foregroundStyle(AbastevoTheme.chromeMuted)
-                    Text(String(format: String(localized: "android.home_savings_amount"), amount)).font(.headlineMedium)
-                    Text(String(format: String(localized: "android.home_savings_detail"), lowest, average)).font(.bodyMedium)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                ShareLink(item: shareText) {
-                    AbIcon("share", size: 20)
-                        .frame(width: 48, height: 48)
-                        .background(AbastevoTheme.chromeControl, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "android.home_savings_share"))
-            }
-            if let parity {
-                Rectangle().fill(AbastevoTheme.chromeMuted.opacity(0.35)).frame(height: 1)
-                HStack(spacing: 12) {
-                    FuelIcon(.ethanol, size: 28)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(String(format: String(localized: "android.home_savings_ethanol_ratio"), parity.wholePercent))
-                            .font(.titleSmall)
-                        Text(String(format: comparison(parity.position)))
-                            .font(.bodySmall)
-                            .foregroundStyle(AbastevoTheme.chromeMuted)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            Button(action: viewStations) {
-                Text(String(localized: "android.home_savings_action")).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.abastevoOnHero)
-            Text(String(format: String(localized: "android.home_savings_source"), week))
-                .font(.bodySmall)
-                .foregroundStyle(AbastevoTheme.chromeMuted)
-        }
-        .foregroundStyle(.white)
-        .padding(16)
-        .background(AbastevoTheme.hero(scheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private func comparison(_ position: EthanolParityPosition) -> String {
-        switch position {
-        case .below: return String(localized: "android.home_savings_ethanol_below")
-        case .even: return String(localized: "android.home_savings_ethanol_even")
-        case .above: return String(localized: "android.home_savings_ethanol_above")
-        }
-    }
-
-    /// The same figures with their source and week. No account, position or vehicle goes along.
-    private var shareText: String {
-        String(
-            format: String(localized: "android.home_savings_share_text"),
-            saving.product.localizedName, city, lowest, average, amount, saving.litres, week, ForumPublicPost.publicHome
-        )
     }
 }
 
@@ -550,6 +500,16 @@ public struct StationDetailSheetView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if state == .loading { ProgressView() }
         }
+        if let url = PublicWebLinks.station(displayStation.id) {
+            let city = viewModel.municipalityCatalog.municipality(code: displayStation.municipalityCode)
+            let footer = String(format: String(localized: "android.station_share_link"), url.absoluteString)
+            let message = [displayStation.name, city?.displayTitle, footer].compactMap { $0 }.joined(separator: "\n")
+            ShareLink(item: message) {
+                Label(String(localized: "android.station_share"), systemImage: "square.and.arrow.up")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.abastevoOutlined)
+        }
         HStack(alignment: .top, spacing: 8) {
             AbIcon("location_on", size: 20)
             VStack(alignment: .leading, spacing: 2) {
@@ -621,6 +581,8 @@ public struct LocationPickerSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
+    var linkedCity: Municipality?
+    @State private var appliedLink = false
     @State private var showWeeks = false
     @State private var query = ""
     @State private var selectedState: BrazilianState?
@@ -707,6 +669,12 @@ public struct LocationPickerSheetView: View {
             .scrollDismissesKeyboard(.interactively)
             .pageCover(isPresented: $showWeeks) { WeekPickerSheetView(viewModel: viewModel) }
             .onDisappear { lookup?.cancel() }
+            .onAppear {
+                guard !appliedLink, let linkedCity else { return }
+                appliedLink = true
+                selectedState = linkedCity.state
+                query = linkedCity.name
+            }
             .rootPageTitle(String(localized: "android.location_picker_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

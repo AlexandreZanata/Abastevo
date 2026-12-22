@@ -57,6 +57,11 @@ type ResourceFacts struct {
 	// instant. Empty means "none"; nothing is derived from another field.
 	UnitID, CostCentreID, AssetID string
 	Teams                         []string
+	// Collection states that the target is one organization-level list whose
+	// owner filters every row by the member's Reach (B-BR-EMP-700). Only a
+	// source-owned list resolver and the owning transaction set it, never a
+	// request: without both a structural grant opens no list.
+	Collection bool
 }
 
 // WithStructure returns these facts with only the structural fields taken
@@ -68,7 +73,7 @@ func (r ResourceFacts) WithStructure(scope kernel.OrgScope, resolved ResourceFac
 	if err := resolved.Validate(scope); err != nil {
 		return ResourceFacts{}, err
 	}
-	if resolved.OrgID != r.OrgID || resolved.ID != r.ID || resolved.AuthoredBy != r.AuthoredBy || resolved.AssignedTo != r.AssignedTo || resolved.TripDriver != r.TripDriver || resolved.AgreementSide != r.AgreementSide || resolved.RecordedTrack != r.RecordedTrack || resolved.StationAuthorityLive != r.StationAuthorityLive || resolved.RequestedRole != r.RequestedRole {
+	if resolved.OrgID != r.OrgID || resolved.ID != r.ID || resolved.AuthoredBy != r.AuthoredBy || resolved.AssignedTo != r.AssignedTo || resolved.TripDriver != r.TripDriver || resolved.AgreementSide != r.AgreementSide || resolved.RecordedTrack != r.RecordedTrack || resolved.StationAuthorityLive != r.StationAuthorityLive || resolved.RequestedRole != r.RequestedRole || resolved.Collection != r.Collection {
 		return ResourceFacts{}, ErrAssignmentInvalid
 	}
 	r.UnitID, r.CostCentreID, r.AssetID, r.Teams = resolved.UnitID, resolved.CostCentreID, resolved.AssetID, slices.Clone(resolved.Teams)
@@ -85,8 +90,7 @@ func StructuralCandidate(scope kernel.OrgScope, member string, assignments []Ass
 	if !canonicalID(member) || now.IsZero() {
 		return false, ErrAssignmentInvalid
 	}
-	catalog := SystemCatalog()
-	if _, err := catalog.Lookup(Owner, permission); err != nil {
+	if _, err := SystemCatalog().Lookup(Owner, permission); err != nil {
 		return false, err
 	}
 	for _, assignment := range assignments {
@@ -104,7 +108,7 @@ func StructuralCandidate(scope kernel.OrgScope, member string, assignments []Ass
 		if !valid {
 			continue
 		}
-		rule, err := catalog.Lookup(v.Role, permission)
+		rule, err := assignment.Rule(permission)
 		if err != nil {
 			return false, err
 		}
@@ -126,8 +130,7 @@ func SelfCandidate(scope kernel.OrgScope, member string, assignments []Assignmen
 	if !canonicalID(member) || now.IsZero() {
 		return false, ErrAssignmentInvalid
 	}
-	catalog := SystemCatalog()
-	if _, err := catalog.Lookup(Owner, permission); err != nil {
+	if _, err := SystemCatalog().Lookup(Owner, permission); err != nil {
 		return false, err
 	}
 	for _, assignment := range assignments {
@@ -145,7 +148,7 @@ func SelfCandidate(scope kernel.OrgScope, member string, assignments []Assignmen
 		if !valid {
 			continue
 		}
-		rule, err := catalog.Lookup(v.Role, permission)
+		rule, err := assignment.Rule(permission)
 		if err != nil {
 			return false, err
 		}
@@ -157,8 +160,12 @@ func SelfCandidate(scope kernel.OrgScope, member string, assignments []Assignmen
 }
 
 // scopeCovers applies BR-AUTH-004 to server-resolved facts. A structural
-// scope never matches an empty snapshot value (B-BR-EMP-236/237).
+// scope never matches an empty snapshot value (B-BR-EMP-236/237); it opens a
+// Collection, whose rows the owner filters by CollectionReach.
 func scopeCovers(v AssignmentSnapshot, own bool, target ResourceFacts) bool {
+	if target.Collection && v.Scope.Structural() {
+		return true
+	}
 	switch v.Scope {
 	case OrgScope:
 		return true
@@ -206,6 +213,12 @@ func (r ResourceFacts) Validate(scope kernel.OrgScope) error {
 	if r.AgreementSide != "" && r.AgreementSide != FleetParty && r.AgreementSide != StationParty {
 		return ErrAssignmentInvalid
 	}
+	// A list is the organization itself: it has no author, assignee or
+	// structure that could stand for one of its rows.
+	if r.Collection && (r.ID != scope.OrgID().String() || r.AuthoredBy != "" || r.AssignedTo != "" || r.TripDriver != "" ||
+		r.UnitID != "" || r.CostCentreID != "" || r.AssetID != "" || len(r.Teams) != 0) {
+		return ErrAssignmentInvalid
+	}
 	if r.RequestedRole != "" && !knownRole(r.RequestedRole) {
 		return ErrUnknownRole
 	}
@@ -223,8 +236,7 @@ func CoveringRules(scope kernel.OrgScope, member string, assignments []Assignmen
 	if _, err := kernel.ParseOrgID(member); err != nil || now.IsZero() {
 		return nil, ErrAssignmentInvalid
 	}
-	catalog := SystemCatalog()
-	if _, err := catalog.Lookup(Owner, permission); err != nil {
+	if _, err := SystemCatalog().Lookup(Owner, permission); err != nil {
 		return nil, err
 	}
 	var result []Rule
@@ -243,7 +255,7 @@ func CoveringRules(scope kernel.OrgScope, member string, assignments []Assignmen
 		if !valid {
 			continue
 		}
-		rule, err := catalog.Lookup(v.Role, permission)
+		rule, err := assignment.Rule(permission)
 		if err != nil {
 			return nil, err
 		}

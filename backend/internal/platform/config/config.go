@@ -87,11 +87,17 @@ const (
 	keyPriceRankingEnabled         = "ANPFUEL_PRICE_RANKING_ENABLED"
 	keyPriceRankingCacheEntries    = "ANPFUEL_PRICE_RANKING_CACHE_ENTRIES"
 	keyPriceRankingCacheTTLSeconds = "ANPFUEL_PRICE_RANKING_CACHE_TTL_SECONDS"
+	// In-process shared cache of public reads and the per-client allowance for
+	// costly anonymous reads. Both default to zero, which disables them and is
+	// the documented recovery (docs/operations/edge-cache.md).
+	keyPublicCacheMegabytes = "ANPFUEL_PUBLIC_CACHE_MB"
+	keyPublicReadsPerSecond = "ANPFUEL_PUBLIC_READS_PER_SECOND"
 	// Source discovery/revalidation schedules are independent and default
 	// off. Installing a schedule never enables native imports.
 	keyQualityEnforcementImportsEnabled   = "ANPFUEL_QUALITY_ENFORCEMENT_IMPORTS_ENABLED"
 	keyChargingImportsEnabled             = "ANPFUEL_CHARGING_IMPORTS_ENABLED"
 	keyChargingReadsEnabled               = "ANPFUEL_CHARGING_READS_ENABLED"
+	keyRoadCostsEnabled                   = "ANPFUEL_ROAD_COSTS_ENABLED"
 	keyQualityEnforcementDiscoveryEnabled = "ANPFUEL_QUALITY_ENFORCEMENT_DISCOVERY_ENABLED"
 	keyQualitySanctionsDiscoveryEnabled   = "ANPFUEL_QUALITY_SANCTIONS_DISCOVERY_ENABLED"
 	keyQualityDiscoveryEnabled            = "ANPFUEL_QUALITY_DISCOVERY_ENABLED"
@@ -113,6 +119,7 @@ const (
 	keyForumEnabled                = "ANPFUEL_FORUM_ENABLED"
 	keyEnterpriseBillingEnabled    = "ANPFUEL_ENTERPRISE_BILLING_ENABLED"
 	keyEnterpriseEnabled           = "ANPFUEL_ENTERPRISE_ENABLED"
+	keyStationClaimsEnabled        = "ANPFUEL_STATION_CLAIMS_ENABLED"
 	keyEnterpriseDeviceLimit       = "ANPFUEL_ENTERPRISE_DEVICE_LIMIT"
 	keyEnterpriseWebhookKeyRoot    = "ANPFUEL_ENTERPRISE_WEBHOOK_KEY_ROOT"
 	keyEnterpriseAccountingKeyRoot = "ANPFUEL_ENTERPRISE_ACCOUNTING_KEY_ROOT"
@@ -160,15 +167,21 @@ type Config struct {
 	QualityImportsEnabled bool
 	// Bounded source schedules are independent and default off. Handlers
 	// still require the native imports switch; a schedule alone only queues.
-	QualityEnforcementImportsEnabled   bool
-	ChargingImportsEnabled             bool
-	ChargingReadsEnabled               bool
+	QualityEnforcementImportsEnabled bool
+	ChargingImportsEnabled           bool
+	ChargingReadsEnabled             bool
+	// RoadCostsEnabled serves the reviewed toll, freight and vehicle data
+	// (public and paid). Off answers 404 / 503 and calls no source.
+	RoadCostsEnabled                   bool
 	QualityEnforcementDiscoveryEnabled bool
 	QualitySanctionsDiscoveryEnabled   bool
 	QualityDiscoveryEnabled            bool
 	QualityRevalidationEnabled         bool
 	// DriverEnabled gates private driver report/command routes and worker cleanup.
 	DriverEnabled bool
+	// StationClaimsEnabled receives requests to represent a station with their
+	// private documents (B-BR-BO-37). It needs private storage.
+	StationClaimsEnabled bool
 	// ForumEnabled gates forum read endpoints, news collection and admin surface.
 	ForumEnabled bool
 	// EnterpriseEnabled gates private organization surfaces; default off.
@@ -190,8 +203,12 @@ type Config struct {
 	QualityReportsEnabled      bool
 	// PriceRankingEnabled gates /v1/prices/ranking. The in-process cache is
 	// bounded; PriceRankingCacheEntries=0 runs the exact uncached query.
-	PriceRankingEnabled         bool
-	PriceRankingCacheEntries    int
+	PriceRankingEnabled      bool
+	PriceRankingCacheEntries int
+	// PublicCacheMegabytes and PublicReadsPerSecond bound anonymous public
+	// reads; zero disables each one.
+	PublicCacheMegabytes        int
+	PublicReadsPerSecond        int
 	PriceRankingCacheTTLSeconds int
 	// TrainingTermsDigest is the published digest fresh training
 	// grants must present; served to owners on the status read, never
@@ -250,6 +267,7 @@ type Config struct {
 	// (B-BR-ADS-11); every value is public.
 	RewardedAds   RewardedAdsConfig
 	Revendas      RevendasConfig
+	Pauta         PautaConfig
 	CommercialAPI CommercialAPIConfig
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
 	// it is configured.
@@ -447,6 +465,14 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		}
 		cfg.ChargingReadsEnabled = enabled
 	}
+	cfg.RoadCostsEnabled = true
+	if raw, present := getenv(keyRoadCostsEnabled); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("ANPFUEL_ROAD_COSTS_ENABLED must be boolean")
+		}
+		cfg.RoadCostsEnabled = enabled
+	}
 
 	if raw, present := getenv(keyDriverEnabled); present {
 		enabled, err := strconv.ParseBool(raw)
@@ -462,6 +488,14 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 			return Config{}, fmt.Errorf("ANPFUEL_FORUM_ENABLED must be boolean")
 		}
 		cfg.ForumEnabled = enabled
+	}
+
+	if raw, present := getenv(keyStationClaimsEnabled); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("ANPFUEL_STATION_CLAIMS_ENABLED must be boolean")
+		}
+		cfg.StationClaimsEnabled = enabled
 	}
 
 	if raw, present := getenv(keyEnterpriseEnabled); present {
@@ -526,6 +560,25 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 			return Config{}, fmt.Errorf("ANPFUEL_PRICE_RANKING_CACHE_TTL_SECONDS must be 1..3600")
 		}
 		cfg.PriceRankingCacheTTLSeconds = n
+	}
+
+	for _, tc := range []struct {
+		key string
+		max int
+		dst *int
+	}{
+		{keyPublicCacheMegabytes, 256, &cfg.PublicCacheMegabytes},
+		{keyPublicReadsPerSecond, 10_000, &cfg.PublicReadsPerSecond},
+	} {
+		raw, present := getenv(tc.key)
+		if !present || raw == "" {
+			continue
+		}
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 || n > tc.max {
+			return Config{}, fmt.Errorf("%s must be 0..%d", tc.key, tc.max)
+		}
+		*tc.dst = n
 	}
 
 	env, _ := getenv(keyEnv)
@@ -708,6 +761,9 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 	cfg.R2 = r2
+	if cfg.StationClaimsEnabled && cfg.R2 == nil {
+		return Config{}, fmt.Errorf("ANPFUEL_STATION_CLAIMS_ENABLED needs the private storage variables")
+	}
 	cfg.Payments = loadPayments(getenv, cfg.Env)
 	cfg.StoreBilling = loadStoreBilling(getenv)
 	cfg.RewardedAds = loadRewardedAds(getenv)
@@ -717,6 +773,13 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.Env != EnvDevelopment && cfg.Revendas.Mode == "test" {
 		return Config{}, fmt.Errorf("revendas test checkout requires an isolated development database")
+	}
+	cfg.Pauta, err = loadPauta(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	if cfg.Env != EnvDevelopment && cfg.Pauta.Mode == "test" {
+		return Config{}, fmt.Errorf("pauta test checkout requires an isolated development database")
 	}
 	cfg.CommercialAPI, err = loadCommercialAPI(getenv, cfg.Env)
 	if err != nil {

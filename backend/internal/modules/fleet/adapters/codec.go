@@ -164,7 +164,9 @@ func loadAsset(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, id string)
 	} else if err != pgx.ErrNoRows {
 		return app.AssetView{}, err
 	}
-	if state == fleet.Active && (view.Allocation == nil || view.UnitID == "" || view.Allocation.UnitID != view.UnitID) {
+	// B-BR-EMP-678: the initial allocation keeps its unit; the asset may have
+	// moved since.
+	if state == fleet.Active && (view.Allocation == nil || view.UnitID == "") {
 		return app.AssetView{}, app.ErrUnavailable
 	}
 	return view, nil

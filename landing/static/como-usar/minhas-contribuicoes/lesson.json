@@ -7,6 +7,7 @@
   "steps": [
     {
       "stepId": "tu17-s1",
+      "navTitlePtBr": "Ver os envios",
       "image": "/assets/app/contribute-price-08-my-contributions-720w.webp",
       "imageSha256": "dab384d65cc7c8aa7d366d1770bd7be504b8efb4706ce1a85ebd0f07b7f50237",
       "nativeWidth": 1080,
@@ -36,6 +37,7 @@
     },
     {
       "stepId": "tu17-s2",
+      "navTitlePtBr": "Enviar um preço",
       "image": "/assets/app/contribute-price-08-my-contributions-720w.webp",
       "imageSha256": "dab384d65cc7c8aa7d366d1770bd7be504b8efb4706ce1a85ebd0f07b7f50237",
       "nativeWidth": 1080,
@@ -44,7 +46,7 @@
       "prerequisite": "Tela \"Minhas contribuições\" aberta.",
       "instructionPtBr": "Toque em \"Colaborar com preço\" para começar um envio direto desta tela.",
       "controlLabelPtBr": "Colaborar com preço",
-      "expectedPtBr": "O app abre \"Fotografar preço\" para escolher o posto.",
+      "expectedPtBr": "O app abre \"Informar preço\" para escolher o posto.",
       "recoveryPtBr": "Depois de enviar, volte a esta tela para ver o envio na lista.",
       "altPtBr": "Tela “Minhas contribuições” com os dois botões “Colaborar com preço” que abrem o envio de um preço.",
       "target": {

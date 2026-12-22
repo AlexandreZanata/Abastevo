@@ -5,18 +5,33 @@
 -- name: InsertSession :exec
 INSERT INTO admin_sessions
     (id, token_lookup, token_salt, token_hash, csrf_salt, csrf_hash,
-     key_fingerprint, created_at, last_seen_at, expires_at)
+     key_fingerprint, created_at, last_seen_at, expires_at, member_id)
 VALUES (@id, @token_lookup, @token_salt, @token_hash, @csrf_salt, @csrf_hash,
-    @key_fingerprint, @created_at, @last_seen_at, @expires_at);
+    @key_fingerprint, @created_at, @last_seen_at, @expires_at, sqlc.narg('member_id')::uuid);
 
+-- The person and their permissions are read with the session on every request
+-- (B-BR-BO-02). A session whose person may not work returns no row.
 -- name: TouchSession :one
-UPDATE admin_sessions
-SET last_seen_at = @now
-WHERE token_lookup = @token_lookup
-  AND revoked_at IS NULL
-  AND expires_at > @now
-  AND last_seen_at > @idle_cutoff
-RETURNING *;
+WITH touched AS (
+    UPDATE admin_sessions
+    SET last_seen_at = @now
+    WHERE token_lookup = @token_lookup
+      AND revoked_at IS NULL
+      AND expires_at > @now
+      AND last_seen_at > @idle_cutoff
+    RETURNING *
+)
+SELECT t.id, t.token_salt, t.token_hash, t.csrf_salt, t.csrf_hash, t.key_fingerprint,
+    t.created_at, t.last_seen_at, t.expires_at, t.member_id,
+    COALESCE(m.name, '')::text AS member_name,
+    ARRAY(SELECT DISTINCT p FROM backoffice_member_roles mr
+          JOIN backoffice_roles r ON r.id = mr.role_id AND r.archived_at IS NULL,
+          unnest(r.permissions) AS p
+          WHERE mr.member_id = t.member_id)::text[] AS permissions
+FROM touched t
+LEFT JOIN backoffice_members m ON m.id = t.member_id
+WHERE t.member_id IS NULL
+   OR (m.state = 'ACTIVE' AND (m.access_until IS NULL OR m.access_until > @now));
 
 -- name: RevokeSession :execrows
 UPDATE admin_sessions SET revoked_at = @now
@@ -112,14 +127,16 @@ WHERE p.account_id = sqlc.arg('account_id')::uuid
   AND p.verified_at > statement_timestamp() - interval '15 minutes';
 
 -- name: ListAuditEvents :many
-SELECT id, at, session_id, action, target_type, target_id, reason, before, after,
-    request_id, client_ip_hash
-FROM admin_audit_events
-WHERE (sqlc.narg('action')::text IS NULL OR action = sqlc.narg('action')::text)
-  AND (sqlc.narg('target_id')::text IS NULL OR target_id = sqlc.narg('target_id')::text)
+SELECT e.id, e.at, e.session_id, e.action, e.target_type, e.target_id, e.reason, e.before, e.after,
+    e.request_id, e.client_ip_hash, COALESCE(m.name, '')::text AS member_name
+FROM admin_audit_events e
+LEFT JOIN admin_sessions s ON s.id = e.session_id
+LEFT JOIN backoffice_members m ON m.id = s.member_id
+WHERE (sqlc.narg('action')::text IS NULL OR e.action = sqlc.narg('action')::text)
+  AND (sqlc.narg('target_id')::text IS NULL OR e.target_id = sqlc.narg('target_id')::text)
   AND (sqlc.narg('before_at')::timestamptz IS NULL OR
-       (at, id) < (sqlc.narg('before_at')::timestamptz, sqlc.narg('before_id')::bigint))
-ORDER BY at DESC, id DESC
+       (e.at, e.id) < (sqlc.narg('before_at')::timestamptz, sqlc.narg('before_id')::bigint))
+ORDER BY e.at DESC, e.id DESC
 LIMIT @row_limit;
 
 -- name: LockFreshOperatorSession :one
@@ -127,4 +144,50 @@ SELECT id FROM admin_sessions
 WHERE id=sqlc.arg('session_id')::uuid AND revoked_at IS NULL
  AND created_at<=clock_timestamp() AND created_at>clock_timestamp()-interval '15 minutes'
  AND last_seen_at>clock_timestamp()-interval '30 minutes' AND expires_at>clock_timestamp()
+FOR UPDATE;
+
+-- name: ListAccounts :many
+WITH directory AS (
+    SELECT a.id, a.alias, a.display_name, a.status, a.created_at,
+           (a.status = 'active' AND EXISTS (
+               SELECT 1 FROM entitlement_grants g
+               WHERE g.account_id = a.id AND g.state = 'ACTIVE'
+                 AND g.policy_version = sqlc.arg('policy_version')::integer
+                 AND g.start_at <= statement_timestamp()
+                 AND (g.end_at IS NULL OR g.end_at > statement_timestamp())
+           ))::boolean AS granted,
+           (a.status = 'active' AND EXISTS (
+               SELECT 1 FROM subscription_purchases p
+               WHERE p.account_id = a.id
+                 AND NOT p.retired AND NOT p.refresh_required
+                 AND p.state IN ('ACTIVE', 'CANCELED', 'GRACE')
+                 AND isfinite(p.valid_until) AND p.valid_until > statement_timestamp()
+                 AND p.verified_at <= statement_timestamp()
+                 AND p.verified_at > statement_timestamp() - interval '15 minutes'
+           ))::boolean AS paid
+    FROM accounts a
+    WHERE (sqlc.arg('status')::text = '' OR a.status = sqlc.arg('status')::text)
+      AND (sqlc.narg('before_created')::timestamptz IS NULL OR
+           (a.created_at, a.id) < (sqlc.narg('before_created')::timestamptz, sqlc.narg('before_id')::uuid))
+      AND (sqlc.arg('query')::text = ''
+           OR a.id = sqlc.narg('id')::uuid
+           OR a.alias ILIKE sqlc.arg('prefix')::text ESCAPE '\'
+           OR a.display_name ILIKE sqlc.arg('prefix')::text ESCAPE '\'
+           OR a.id IN (SELECT ad.account_id FROM account_addresses ad
+                       WHERE ad.address_hash = sqlc.arg('address_hash')::text))
+)
+SELECT id, alias, display_name, status, created_at, granted, paid
+FROM directory
+WHERE sqlc.arg('access')::text = ''
+   OR (sqlc.arg('access')::text = 'paid' AND paid)
+   OR (sqlc.arg('access')::text = 'granted' AND granted)
+   OR (sqlc.arg('access')::text = 'none' AND NOT paid AND NOT granted)
+ORDER BY created_at DESC, id DESC
+LIMIT @row_limit;
+
+-- name: LockGrantOperator :one
+SELECT id FROM admin_sessions
+WHERE id = sqlc.arg('session_id')::uuid AND revoked_at IS NULL
+  AND created_at <= clock_timestamp() AND expires_at > clock_timestamp()
+  AND last_seen_at > clock_timestamp() - interval '30 minutes'
 FOR UPDATE;

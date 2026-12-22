@@ -14,6 +14,20 @@ private struct LineRouter: EvRoadRouter {
     }
 }
 
+private struct RefusingSecondLeg: EvRoadRouter {
+    func leg(points: [EvRoutePoint]) async -> EvRoadLeg {
+        if points.first?.longitude == 0.4 { return .unavailable(.noRoute) }
+        return await LineRouter().leg(points: points)
+    }
+}
+
+private struct CancellingLeg: EvRoadRouter {
+    func leg(points: [EvRoutePoint]) async -> EvRoadLeg {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return await LineRouter().leg(points: points)
+    }
+}
+
 final class EvTripPlanningTests: XCTestCase {
     private func render(_ estimate: EnergyEstimate) -> String {
         switch estimate {
@@ -93,6 +107,140 @@ final class EvTripPlanningTests: XCTestCase {
             equipmentId: "e-\(longitude)", connectorId: "g-\(longitude)", connector: connector, current: .dc,
             powerW: 100_000, access: access, sourceRevision: "rev", point: EvCoordinate(latitude: 0, longitude: longitude)
         )
+    }
+
+    func testOrderedWaypointsRequireRealRoadLegsAndIncludeDetourEnergy() async throws {
+        var request = input(soc: 10_000)
+        let turn = EvRoutePoint(latitude: 0.45, longitude: 0.8)
+        request.waypoints = [turn]
+        let expectedRoute = [origin, turn, destination]
+        let result = await EvTripPlanner(router: LineRouter()).plan(request) { route in
+            XCTAssertEqual(route, expectedRoute)
+            return EvCandidateResult(candidates: [], coverage: .present)
+        }
+        XCTAssertEqual(result.status, .planned)
+        XCTAssertEqual(result.routeCalls, 2)
+        XCTAssertGreaterThan(try XCTUnwrap(result.mainRoute?.road.distanceMeters), 220_000)
+        XCTAssertGreaterThan(try XCTUnwrap(result.mainRoute?.road.durationSeconds), 11_000)
+        XCTAssertLessThan(try XCTUnwrap(result.arrivalSocBp?.value), 3_500)
+    }
+
+    func testWaypointValidationPrecedesAnyRoadOrCandidateCall() async {
+        var request = input(soc: 9_000)
+        let stop = EvRoutePoint(latitude: 0.5, longitude: 1)
+        let many = (1...101).map { EvRoutePoint(latitude: 0, longitude: Double($0) / 100) }
+        request.waypoints = Array(many.prefix(100))
+        XCTAssertTrue(EvChargingPlanRules.validate(request).isEmpty)
+        for invalid in [[origin], [destination], [stop, stop], many, [EvRoutePoint(latitude: .nan, longitude: 0)]] {
+            request.waypoints = invalid
+            let result = await EvTripPlanner(router: LineRouter()).plan(request) { _ in
+                XCTFail("An invalid route cannot request candidates")
+                return EvCandidateResult(candidates: [], coverage: .missing)
+            }
+            XCTAssertEqual(result.status, .invalidInput)
+            XCTAssertTrue(result.issues.contains(EvIssue(.invalidRoute)))
+            XCTAssertEqual(result.routeCalls, 0)
+        }
+    }
+
+    func testOneHundredPersonalWaypointsAllowAllLegsWithinTheProviderLimit() async {
+        var request = input(soc: 9_000)
+        let points = (1...100).map { EvRoutePoint(latitude: 0, longitude: Double($0) / 100) }
+        request.includePersonalWaypoints(points)
+        XCTAssertLessThanOrEqual(request.maxRouteCalls, EvChargingPlanRules.maxRouteCalls)
+        let result = await EvTripPlanner(router: LineRouter()).plan(request) { _ in
+            EvCandidateResult(candidates: [], coverage: .present)
+        }
+        XCTAssertEqual(result.status, .planned)
+        XCTAssertEqual(result.routeCalls, 101)
+        XCTAssertEqual(result.mainRoute?.road.geometry, [origin] + points + [destination])
+        let budget = request.maxRouteCalls
+        request.includePersonalWaypoints(points)
+        XCTAssertEqual(request.maxRouteCalls, budget)
+    }
+
+    func testMissingMiddleLegOrExhaustedBudgetCannotProducePartialTrip() async {
+        var request = input(soc: 9_000)
+        request.waypoints = [EvRoutePoint(latitude: 0, longitude: 0.4), EvRoutePoint(latitude: 0, longitude: 0.7)]
+        let refused = await EvTripPlanner(router: RefusingSecondLeg()).plan(request) { _ in
+            XCTFail("No catalog for partial geometry")
+            return EvCandidateResult(candidates: [], coverage: .missing)
+        }
+        XCTAssertEqual(refused.status, .noRoute)
+        XCTAssertEqual(refused.routeCalls, 2)
+        XCTAssertNil(refused.arrivalSocBp)
+        request.maxRouteCalls = 1
+        let over = await EvTripPlanner(router: LineRouter()).plan(request) { _ in
+            XCTFail("No catalog after budget refusal")
+            return EvCandidateResult(candidates: [], coverage: .missing)
+        }
+        XCTAssertEqual(over.status, .budgetExhausted)
+        XCTAssertEqual(over.routeCalls, 1)
+        XCTAssertNil(over.arrivalSocBp)
+    }
+
+    func testReplanRetiresOnlyPassedWaypointsAndForbidsFailedSiteEnergy() async throws {
+        var request = input(soc: 5_000)
+        let before = EvRoutePoint(latitude: 0, longitude: 0.4)
+        let after = EvRoutePoint(latitude: 0, longitude: 1.3)
+        request.waypoints = [before, after]
+        let site = candidate(longitude: 0.9)
+        let plan = await EvTripPlanner(router: LineRouter()).plan(request) { _ in
+            EvCandidateResult(candidates: [site], coverage: .present)
+        }
+        XCTAssertEqual(plan.status, .planned)
+        let first = try XCTUnwrap(plan.stops.first)
+        XCTAssertEqual(first.arrival.road.geometry, [origin, before, site.routePoint])
+        XCTAssertEqual(plan.finalLeg?.road.geometry, [site.routePoint, after, destination])
+        let now = Date(timeIntervalSince1970: 12_345)
+        let retry = try XCTUnwrap(request.afterPrimaryFailure(in: plan, at: now))
+        XCTAssertEqual(retry.origin, site.routePoint)
+        XCTAssertEqual(retry.initialPoint, site.routePoint)
+        XCTAssertEqual(retry.initialSocBp, first.arrivalSocBp)
+        XCTAssertEqual(retry.waypoints, [after])
+        XCTAssertEqual(retry.departureAt, now)
+        XCTAssertEqual(retry.failures.map(\.siteId), [site.siteId])
+        XCTAssertEqual(request.waypoints, [before, after])
+        let again = await EvTripPlanner(router: LineRouter()).plan(retry) { _ in
+            EvCandidateResult(candidates: [site], coverage: .present)
+        }
+        XCTAssertEqual(again.mainRoute?.road.geometry, [site.routePoint, after, destination])
+        XCTAssertTrue(again.stops.isEmpty)
+        XCTAssertNotEqual(again.status, .planned)
+        XCTAssertNil(retry.afterPrimaryFailure(in: again, at: now))
+        XCTAssertNil(retry.afterPrimaryFailure(in: plan, at: now))
+    }
+
+    func testCancelledResponseCannotStartAnotherLegOrLookUpChargers() async {
+        var request = input(soc: 9_000)
+        request.waypoints = [EvRoutePoint(latitude: 0, longitude: 0.7)]
+        let task = Task { [request] in
+            await EvTripPlanner(router: CancellingLeg()).plan(request) { _ in
+                XCTFail("A cancelled provider cannot request candidates")
+                return EvCandidateResult(candidates: [], coverage: .present)
+            }
+        }
+        let cancelled = await task.value
+        XCTAssertEqual(cancelled.status, .cancelled)
+        XCTAssertEqual(cancelled.routeCalls, 1)
+    }
+
+    func testRoadJoinKeepsUnknownTimeAndRejectsBadMetricsOrGeometry() {
+        let stop = EvRoutePoint(latitude: 0, longitude: 0.9)
+        let first = EvRoadLeg.ready(distanceMeters: 50, durationSeconds: 60, warnings: true, geometry: [origin, stop])
+        let second = EvRoadLeg.ready(distanceMeters: 30, durationSeconds: nil, warnings: false, geometry: [stop, destination])
+        XCTAssertEqual(EvRoadLeg.join([first, second]),
+                       .ready(distanceMeters: 80, durationSeconds: nil, warnings: true, geometry: [origin, stop, destination]))
+        XCTAssertEqual(EvRoadLeg.join([first, .unavailable(.timeout)]), .unavailable(.timeout))
+        for invalid in [
+            EvRoadLeg.ready(distanceMeters: 0, durationSeconds: 0, warnings: false, geometry: [origin, stop]),
+            .ready(distanceMeters: .max, durationSeconds: 1, warnings: false, geometry: [origin, stop]),
+            .ready(distanceMeters: 1, durationSeconds: -1, warnings: false, geometry: [origin, stop]),
+            .ready(distanceMeters: 1, durationSeconds: .max, warnings: false, geometry: [origin, stop]),
+            .ready(distanceMeters: 1, durationSeconds: 1, warnings: false, geometry: [])
+        ] {
+            XCTAssertEqual(EvRoadLeg.join([first, invalid]), .unavailable(.noRoute))
+        }
     }
 
     func testReachableTripNeedsNoStop() async {

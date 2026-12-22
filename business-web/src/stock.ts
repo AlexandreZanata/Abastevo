@@ -1,6 +1,7 @@
 import {ApiError} from './api.js';
 import {dateTime, money, quantity, product} from './format.js';
-import { isDataMode, isUuid, record } from './model.js';
+import { isDataMode, isUuid, may, record } from './model.js';
+import { KIND, supplierLabel, type SupplierName } from './suppliers.js';
 import type {IntelligenceSource, IntelligenceState, StockTankItem} from './intelligence.js';
 
 const actions = { RECEIPT:'Receber combustível', DISPENSE:'Abastecer veículo ou máquina', TRANSFER:'Transferir entre tanques',
@@ -35,10 +36,10 @@ export function stockTanks(res:Row):StockTankItem[] {
   });
 }
 
-interface StockInput {kind:string; volume:string; amount:string; reason:string; fill:string; asset:string; destination:string; adjust:boolean}
+interface StockInput {kind:string; volume:string; amount:string; reason:string; fill:string; asset:string; destination:string; adjust:boolean; supplier?:string}
 const compatible = (from:StockTankItem, to:StockTankItem) =>
   to.id !== from.id && to.state === 'ACTIVE' && to.unit === from.unit && to.product === from.product;
-export function movement(tank:StockTankItem, input:StockInput, tanks:StockTankItem[], assets:string[], operationId:string):Row {
+export function movement(tank:StockTankItem, input:StockInput, tanks:StockTankItem[], assets:string[], operationId:string, suppliers:SupplierName[] = []):Row {
   const {kind, asset, destination, fill, adjust} = input;
   const reason = input.reason.trim();
   valid(tank.state === 'ACTIVE' && isUuid(tank.id) && isUuid(operationId) && Object.hasOwn(actions,kind) && reason.length <= 500);
@@ -54,7 +55,10 @@ export function movement(tank:StockTankItem, input:StockInput, tanks:StockTankIt
   }
   valid(value > 0);
   const cmd = {...base, quantity_milli:value};
-  if (kind === 'RECEIPT') return {...cmd,amount_centavos:scaledStock(input.amount,2)};
+  if (kind === 'RECEIPT') {
+    valid(!input.supplier || suppliers.some(v=>v.id === input.supplier && !v.archived));
+    return {...cmd,amount_centavos:scaledStock(input.amount,2),...(input.supplier && {supplier_id:input.supplier})};
+  }
   if (kind === 'TRANSFER') {
     valid(isUuid(destination) && tanks.some(t=>t.id === destination && compatible(tank,t)));
     return {...cmd,counterpart_tank_id:destination};
@@ -67,12 +71,13 @@ function eventTime(value:unknown) {
   ensure(typeof value === 'string' && Number.isFinite(Date.parse(value)));
   return dateTime(value);
 }
-function entry(row:Row, id:unknown, code:unknown, unit:unknown):string {
+function entry(row:Row, id:unknown, code:unknown, unit:unknown, suppliers:SupplierName[] = []):string {
   ensure(isUuid(row.id) && row.tank_id === id && row.unit === unit && typeof unit === 'string' && row.product === code &&
-    typeof row.kind === 'string' && Object.hasOwn(kinds,row.kind) &&
+    typeof row.kind === 'string' && Object.hasOwn(kinds,row.kind) && (row.supplier_id === undefined || isUuid(row.supplier_id)) &&
     [row.delta_quantity_milli,row.amount_centavos,row.pool_quantity_after_milli,row.pool_value_after_centavos].every(Number.isSafeInteger));
   return [eventTime(row.occurred_at), kinds[row.kind as keyof typeof kinds], quantity(row.delta_quantity_milli,unit),
-    money(row.amount_centavos),'Saldo '+quantity(row.pool_quantity_after_milli,unit)].join(' · ');
+    money(row.amount_centavos),'Saldo '+quantity(row.pool_quantity_after_milli,unit),
+    ...(isUuid(row.supplier_id) ? [supplierLabel(suppliers,row.supplier_id)] : [])].join(' · ');
 }
 function measurement(row:Row,id:unknown,unit:string):string {
   ensure(isUuid(row.id) && row.tank_id === id && typeof row.state === 'string' && Object.hasOwn(states,row.state) &&
@@ -81,7 +86,7 @@ function measurement(row:Row,id:unknown,unit:string):string {
   return [eventTime(row.measured_at),states[row.state as keyof typeof states],'Medição '+quantity(row.measured_milli,unit),
     'Diferença '+quantity(row.variance_milli,unit)].join(' · ');
 }
-export function stockHistory(tank:StockTankItem, raw:Row):string[] {
+export function stockHistory(tank:StockTankItem, raw:Row, suppliers:SupplierName[] = []):string[] {
   ensure(isDataMode(raw.data_mode));
   // The Go reader serializes a nil slice as null. A missing field is not an empty list.
   const read = (value:unknown, limit:number, line:(r:Row)=>string) => {
@@ -95,7 +100,7 @@ export function stockHistory(tank:StockTankItem, raw:Row):string[] {
       return line(row);
     });
   };
-  return [...read(raw.movements,200,r=>entry(r,tank.id,tank.product,tank.unit)),
+  return [...read(raw.movements,200,r=>entry(r,tank.id,tank.product,tank.unit,suppliers)),
     ...read(raw.reconciliations,100,r=>measurement(r,tank.id,tank.unit))];
 }
 export function verifiedStockResult(command:Row, raw:Row):void {
@@ -165,6 +170,8 @@ export function mountStock(doc:Document, browser:Window, api:IntelligenceSource,
   const volume = field('input','volume','Quantidade');
   const total = field('input','amount','Valor total pago (R$)');
   volume.input.inputMode = total.input.inputMode = 'decimal';
+  const supplier = field('select','supplier','Fornecedor (opcional)');
+  const names = button(supplier.box,'suppliers','Carregar fornecedores');
   const asset = field('select','asset','Veículo ou máquina');
   const more = button(asset.box,'more','Mais veículos');
   const fill = field('select','fill','Nível após abastecer');
@@ -190,7 +197,7 @@ export function mountStock(doc:Document, browser:Window, api:IntelligenceSource,
   list.className = 'record-list';
 
   let scope = new AbortController(), company = '', companyName = '', tanks:StockTankItem[] = [];
-  let assets:string[] = [], cursor = '', allowed = false, pending:Row|undefined;
+  let suppliers:SupplierName[] = [], assets:string[] = [], cursor = '', allowed = false, pending:Row|undefined;
   let working = false, loading = false;
   const selected = () => tanks.find(t=>t.id === tank.input.value);
   function lock() {
@@ -205,15 +212,16 @@ export function mountStock(doc:Document, browser:Window, api:IntelligenceSource,
     scope.abort();
     scope = new AbortController();
     company = companyName = cursor = '';
-    tanks = []; assets = []; working = loading = false; pending = undefined;
+    tanks = []; assets = []; suppliers = []; working = loading = false; pending = undefined;
     root.hidden = true; root.open = false;
     form.reset();
-    for (const node of [tank.input,asset.input,destination.input,list,status,help]) node.replaceChildren();
+    for (const node of [tank.input,supplier.input,asset.input,destination.input,list,status,help]) node.replaceChildren();
     lock();
   }
   function describe() {
     const t = selected(), k = kind.input.value;
     total.box.hidden = k !== 'RECEIPT';
+    supplier.box.hidden = k !== 'RECEIPT' || !allowed;
     asset.box.hidden = fill.box.hidden = k !== 'DISPENSE';
     destination.box.hidden = k !== 'TRANSFER';
     reason.box.hidden = k !== 'RECONCILE' && k !== 'ADJUST';
@@ -245,7 +253,7 @@ export function mountStock(doc:Document, browser:Window, api:IntelligenceSource,
     company = auth.organization.id;
     companyName = auth.organization.name;
     loading = state.phase === 'loading';
-    allowed = auth.permissions.includes('fleet.asset.read');
+    allowed = may(auth, 'fleet.asset.read');
     kind.input.querySelector<HTMLOptionElement>('[value="DISPENSE"]')!.disabled = !allowed;
     if (state.failed.includes('tanks') || !state.loaded.includes('tanks')) {
       if (!pending) { clear(); return; }
@@ -298,11 +306,34 @@ export function mountStock(doc:Document, browser:Window, api:IntelligenceSource,
     cursor = page.nextCursor;
     status.textContent = assets.length ? 'Veículos e máquinas atualizados.' : 'Nenhum veículo ou máquina disponível.';
   });
+  async function loadSuppliers(signal:AbortSignal) {
+    const found = await api.suppliers(company,signal);
+    if (signal.aborted) return;
+    const prior = supplier.input.value;
+    suppliers = found;
+    supplier.input.replaceChildren();
+    option(supplier.input,'','Não informado');
+    // Stations first: they are who usually delivers fuel.
+    const offered = found.filter(v=>!v.archived), first = offered.filter(v=>v.kinds.includes('STATION'));
+    for (const v of [...first,...offered.filter(v=>!first.includes(v))]) option(supplier.input,v.id,v.name+' · '+v.kinds.map(k=>KIND[k]).join(', '));
+    supplier.input.value = offered.some(v=>v.id === prior) ? prior : '';
+  }
+  names.onclick = () => void run(async signal => {
+    if (!allowed) return;
+    await loadSuppliers(signal);
+    if (!signal.aborted) status.textContent = suppliers.some(v=>!v.archived) ? 'Fornecedores atualizados.' : 'Nenhum fornecedor cadastrado.';
+  });
   history.onclick = () => void run(async signal => {
     const t = selected();
     if (!t) return;
     list.replaceChildren();
-    const lines = stockHistory(t,await api.movements(company,t.id,signal));
+    const raw = await api.movements(company,t.id,signal);
+    // The name is only help: the ledger stays readable without it.
+    if (allowed && !suppliers.length && Array.isArray(raw.movements) && raw.movements.some(v=>record(v).supplier_id)) {
+      try { await loadSuppliers(signal); } catch (e) { if (signal.aborted || e instanceof ApiError && (e.kind === 'fresh' || e.kind === 'unauthenticated')) throw e; }
+    }
+    if (signal.aborted) return;
+    const lines = stockHistory(t,raw,suppliers);
     if (signal.aborted) return;
     for (const line of lines) add(list,'li',line);
     status.textContent = lines.length ? 'Até 200 movimentos e 100 medições recentes.' : 'Sem movimentações ou medições neste tanque.';
@@ -329,7 +360,8 @@ export function mountStock(doc:Document, browser:Window, api:IntelligenceSource,
     if (working || loading || pending || !t) return;
     try {
       const cmd = movement(t,{kind:kind.input.value, volume:volume.input.value, amount:total.input.value, reason:reason.input.value,
-        fill:fill.input.value, asset:asset.input.value,destination:destination.input.value,adjust:adjust.input.checked},tanks,assets,browser.crypto.randomUUID());
+        fill:fill.input.value, asset:asset.input.value,destination:destination.input.value,adjust:adjust.input.checked,
+        supplier:supplier.input.value},tanks,assets,browser.crypto.randomUUID(),suppliers);
       const review = [companyName, actions[kind.input.value as keyof typeof actions], t.name,
         quantity(cmd.quantity_milli ?? cmd.measured_milli ?? cmd.delta_milli,t.unit)];
       if (cmd.kind === 'RECEIPT') review.push(money(cmd.amount_centavos));

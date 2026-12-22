@@ -19,7 +19,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 // Controlled real 24-hour soak for the revoked-copy SLO (CS10C,
@@ -77,7 +77,7 @@ func soakSetup(t *testing.T) (context.Context, *pgxpool.Pool, *TrainingObjects, 
 	if i := len(dsn) - len("/anpfuel?sslmode=disable"); i > 0 {
 		dsn = dsn[:i] + "/training_soak?sslmode=disable"
 	}
-	if _, err := migrate.Apply(ctx, dsn, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	pool, err := pgxpool.New(ctx, dsn)

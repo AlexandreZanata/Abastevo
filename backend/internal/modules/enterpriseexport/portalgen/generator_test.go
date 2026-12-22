@@ -171,6 +171,7 @@ func fixtureSearchRelease(t *testing.T, out string) string {
 }
 
 func TestGenerateFixturePages(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	out := filepath.Join(t.TempDir(), "portal")
 	result, err := Generate(Options{SnapshotDir: snapshot, OutputDir: out})
@@ -261,7 +262,7 @@ func TestGenerateFixturePages(t *testing.T) {
 	}
 	curiosidades := readPortal(t, out, "curiosidades/index.html")
 	for _, want := range []string{
-		"Perguntas aprovadas sobre os dados", "Quantos postos tinham preço",
+		"Curiosidades da pesquisa", "Quantos postos tinham preço",
 		"A pesquisa de 11/10/2026 a 17/10/2026 tem 7 postos",
 		"aumentou R$ 0,300", "ficou igual", "1 de 2 municípios",
 		"Nenhuma observação da revisão foi descartada",
@@ -365,6 +366,7 @@ func TestGenerateFixturePages(t *testing.T) {
 }
 
 func TestGenerateIsDeterministic(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	firstDir := filepath.Join(t.TempDir(), "first")
 	secondDir := filepath.Join(t.TempDir(), "second")
@@ -388,6 +390,7 @@ func TestGenerateIsDeterministic(t *testing.T) {
 }
 
 func TestGenerateRejectsStaleAnalyticsAndBudgets(t *testing.T) {
+	t.Parallel()
 	t.Run("stale analytics", func(t *testing.T) {
 		snapshot := writeFixture(t)
 		path := filepath.Join(snapshot, "analytics-v1.json")
@@ -450,6 +453,7 @@ func TestGenerateRejectsStaleAnalyticsAndBudgets(t *testing.T) {
 }
 
 func TestGeneratedLinksResolve(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	out := filepath.Join(t.TempDir(), "portal")
 	if _, err := Generate(Options{SnapshotDir: snapshot, OutputDir: out}); err != nil {
@@ -493,6 +497,7 @@ func checkPortalLinks(t *testing.T, out string) {
 }
 
 func TestSearchScriptIsEmbeddedAndReferenced(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	out := filepath.Join(t.TempDir(), "portal")
 	expected := "__portalSearch"
@@ -540,6 +545,7 @@ func TestSearchScriptIsEmbeddedAndReferenced(t *testing.T) {
 }
 
 func TestRegionalSearchShardIsBounded(t *testing.T) {
+	t.Parallel()
 	stations := make([]enterpriseexport.Station, 0, 6000)
 	for i := 0; i < 6000; i++ {
 		uf := "SP"
@@ -604,6 +610,7 @@ func gzipLen(data []byte) int {
 }
 
 func TestDownloadsCensusAndCSVSafety(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	out := filepath.Join(t.TempDir(), "portal")
 	if _, err := Generate(Options{SnapshotDir: snapshot, OutputDir: out}); err != nil {
@@ -652,6 +659,7 @@ func TestDownloadsCensusAndCSVSafety(t *testing.T) {
 }
 
 func TestInsightsExplainSampleChange(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixtureWith(t, func(stations *[]enterpriseexport.Station, prices *[]enterpriseexport.Price) {
 		*stations = append(*stations, enterpriseexport.Station{
 			StationID: stH, DisplayName: "Posto Eta", CNPJ: "11444777000161",
@@ -745,6 +753,7 @@ func writeOfficialFixture(t *testing.T, dir string) {
 }
 
 func TestOfficialRecordsPages(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
 	out := filepath.Join(t.TempDir(), "portal")
@@ -760,7 +769,7 @@ func TestOfficialRecordsPages(t *testing.T) {
 	index := readPortal(t, out, "fiscalizacao/index.html")
 	indexLower := strings.ToLower(index)
 	for _, want := range []string{
-		"Fiscalização — multas aplicadas", "Edição 2025", "1",
+		"Fiscalização da ANP", "Edição 2025", "1",
 		"não prova adulteração",
 		"não é certidão negativa", "48000.1/2025-11", "48000.2/2025-12",
 		"48000.3/2025-13", "R$ 1.500,00",
@@ -816,6 +825,7 @@ func TestOfficialRecordsPages(t *testing.T) {
 }
 
 func TestOfficialIntegrityFailures(t *testing.T) {
+	t.Parallel()
 	t.Run("payload hash", func(t *testing.T) {
 		snapshot := writeFixture(t)
 		writeOfficialFixture(t, snapshot)
@@ -854,6 +864,7 @@ func TestOfficialIntegrityFailures(t *testing.T) {
 }
 
 func TestRealOfficialSnapshotPages(t *testing.T) {
+	t.Parallel()
 	dir := os.Getenv("ANPFUEL_TEST_REAL_OFFICIAL_DIR")
 	if dir == "" {
 		t.Skip("ANPFUEL_TEST_REAL_OFFICIAL_DIR is not set")
@@ -914,7 +925,7 @@ func TestRealOfficialSnapshotPages(t *testing.T) {
 		verified.Pages, verified.Files, verified.Bytes, verified.LargestHTMLGzipBytes,
 		verified.LargestShardGzipBytes, verified.InitialViewGzipBytes, out)
 	index := readPortal(t, out, "fiscalizacao/index.html")
-	if !strings.Contains(index, "Fiscalização — multas aplicadas") || !strings.Contains(index, "Edição 2025") {
+	if !strings.Contains(index, "Fiscalização da ANP") || !strings.Contains(index, "Edição 2025") {
 		t.Errorf("real official index missing identity")
 	}
 	firstLine := strings.SplitN(string(payload), "\n", 2)[0]
@@ -930,6 +941,7 @@ func TestRealOfficialSnapshotPages(t *testing.T) {
 }
 
 func TestGenerateOfficialOnly(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
 	out := filepath.Join(t.TempDir(), "official-only")
@@ -971,7 +983,7 @@ func TestGenerateOfficialOnly(t *testing.T) {
 		t.Fatalf("manifest = %+v, want official-only with official pin", manifest)
 	}
 	index := readPortal(t, out, "fiscalizacao/index.html")
-	for _, want := range []string{"Fiscalização — multas aplicadas", "Edição 2025", `href="/fiscalizacao/"`, `href="/metodologia/"`} {
+	for _, want := range []string{"Fiscalização da ANP", "Edição 2025", `href="/fiscalizacao/"`, `href="/metodologia/"`} {
 		if !strings.Contains(index, want) {
 			t.Errorf("official-only index missing %q", want)
 		}
@@ -1001,6 +1013,7 @@ func TestGenerateOfficialOnly(t *testing.T) {
 }
 
 func TestGenerateOfficialOnlyRequiresOfficialDataset(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	out := filepath.Join(t.TempDir(), "official-only-empty")
 	if _, err := Generate(Options{SnapshotDir: snapshot, OutputDir: out, OfficialOnly: true}); err == nil {
@@ -1009,6 +1022,7 @@ func TestGenerateOfficialOnlyRequiresOfficialDataset(t *testing.T) {
 }
 
 func TestOfficialInsightsAdmittedFactsOnly(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
 	out := filepath.Join(t.TempDir(), "portal")
@@ -1039,6 +1053,7 @@ func TestOfficialInsightsAdmittedFactsOnly(t *testing.T) {
 }
 
 func TestLandingURLSharedChrome(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	out := filepath.Join(t.TempDir(), "with-landing")
 	if _, err := Generate(Options{SnapshotDir: snapshot, OutputDir: out, LandingURL: "https://abastevo.example/"}); err != nil {
@@ -1076,6 +1091,7 @@ func TestLandingURLSharedChrome(t *testing.T) {
 }
 
 func TestGenerationBudgetErrorsAreTyped(t *testing.T) {
+	t.Parallel()
 	out := filepath.Join(t.TempDir(), "portal")
 	_, err := Generate(Options{SnapshotDir: writeFixture(t), OutputDir: out, MaxPages: 1})
 	var budget *BudgetError
@@ -1085,6 +1101,7 @@ func TestGenerationBudgetErrorsAreTyped(t *testing.T) {
 }
 
 func TestDefaultBudgetsFitMeasuredNationalScale(t *testing.T) {
+	t.Parallel()
 	// Real staging edition 2026-10-26: 52,578 pages (48,750 stations) and a
 	// 461,000-byte gzip SP shard (8,381 stations).
 	if defaultMaxPages < 52_578*3/2 {

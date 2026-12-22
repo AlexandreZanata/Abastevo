@@ -1,0 +1,144 @@
+{
+  "lessonId": "TU12",
+  "slug": "chave-e-backup",
+  "titlePtBr": "Entrar com chave e guardar backup",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu12-s1",
+      "navTitlePtBr": "Abra a entrada por chave",
+      "image": "/assets/app/account-01-guest-profile-720w.webp",
+      "imageSha256": "08ff617b09e1a1f780f9ab452d11f3b3d24a44ea4de2cac876aefb0e26e57c7d",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra a entrada por chave",
+      "prerequisite": "Conta gratuita criada.",
+      "instructionPtBr": "Em \"Perfil\", toque em \"Entrar ou criar conta gratuita\" e depois em \"Entrar com a chave\".",
+      "controlLabelPtBr": "Entrar ou criar conta gratuita",
+      "expectedPtBr": "Abre \"Bem-vindo de volta\".",
+      "recoveryPtBr": "Quem usa o Google pode tocar em \"Continuar com o Google\" na mesma tela, quando disponível.",
+      "altPtBr": "Perfil de visitante com o botão “Entrar ou criar conta gratuita”.",
+      "target": {
+        "x": 74,
+        "y": 527,
+        "width": 930,
+        "height": 144
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AccountKeyCard.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu12-s2",
+      "navTitlePtBr": "Cole a chave",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura no aplicativo.",
+      "state": "Cole a chave",
+      "prerequisite": "Conta gratuita criada.",
+      "instructionPtBr": "Cole a chave em \"Chave da conta\" e toque em \"Entrar com a chave\".",
+      "controlLabelPtBr": "Chave da conta",
+      "expectedPtBr": "Você volta à tela anterior, conectado.",
+      "recoveryPtBr": "Com \"Chave errada, confira e tente de novo\", copie a chave inteira, sem espaços.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AccountKeyCard.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu12-s3",
+      "navTitlePtBr": "Encontre sua chave",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura no aplicativo.",
+      "state": "Encontre sua chave",
+      "prerequisite": "Conta gratuita criada.",
+      "instructionPtBr": "Em \"Perfil\", toque em \"Gerenciar conta\". O cartão \"Chave da sua conta\" mostra a chave escondida.",
+      "controlLabelPtBr": "Gerenciar conta",
+      "expectedPtBr": "O ícone de olho pede o desbloqueio do aparelho e a chave volta a se esconder em 60 segundos.",
+      "recoveryPtBr": "Sem bloqueio de tela, configure um no Android antes de mostrar ou exportar a chave.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AccountKeyCard.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu12-s4",
+      "navTitlePtBr": "Faça o backup",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura no aplicativo.",
+      "state": "Faça o backup",
+      "prerequisite": "Conta gratuita criada.",
+      "instructionPtBr": "Toque em \"Copiar chave\" ou \"Exportar chave\", leia o aviso \"Proteja a chave da sua conta\" e toque em \"Continuar\".",
+      "controlLabelPtBr": "Exportar chave",
+      "expectedPtBr": "A chave copiada sai da área de transferência em um minuto; a exportada vira um arquivo que só você deve guardar.",
+      "recoveryPtBr": "Nunca envie a chave a ninguém: quem a tiver acessa sua conta.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AccountKeyCard.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu12-s5",
+      "navTitlePtBr": "Recupere o acesso",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura no aplicativo.",
+      "state": "Recupere o acesso",
+      "prerequisite": "Conta gratuita criada.",
+      "instructionPtBr": "Se perder a chave, toque em \"Perdi minha chave\", informe o \"E-mail\" e depois o código recebido.",
+      "controlLabelPtBr": "Perdi minha chave",
+      "expectedPtBr": "Você recebe uma chave nova; a anterior deixa de funcionar e os outros aparelhos são desconectados.",
+      "recoveryPtBr": "Com \"Nenhuma conta usa este e-mail de recuperação.\", confira o endereço digitado.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AccountKeyCard.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu12-s6",
+      "navTitlePtBr": "Prepare a recuperação",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "As telas de conta são protegidas contra captura no aplicativo.",
+      "state": "Prepare a recuperação",
+      "prerequisite": "Conta gratuita criada.",
+      "instructionPtBr": "Em \"Gerenciar conta\", use \"Adicionar e-mail de recuperação\" ou \"Alterar e-mail\" e, se quiser, \"Vincular Google\".",
+      "controlLabelPtBr": "Vincular Google",
+      "expectedPtBr": "O app pede que você entre novamente antes de mudar o acesso.",
+      "recoveryPtBr": "\"Sair de todos os aparelhos\" encerra as sessões e apaga os dados locais da conta, inclusive a fila de envio.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/AccountKeyCard.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

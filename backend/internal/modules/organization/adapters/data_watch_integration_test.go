@@ -158,6 +158,15 @@ VALUES ('data','synthetic',1,$1,$2,'synthetic-watch-plan')`, dataset, revision);
 	if _, _, err := store.CreateWatch(ctx, fx.scope, fx.actor, fx.member, wrong); !errors.Is(err, datapg.ErrWatchConflict) {
 		t.Fatalf("duplicate active watch returned %v", err)
 	}
+	// The approved series without a sample of the fuel leaves no watch behind.
+	missing := input
+	missing.OperationID, missing.Fuel = onboardingID(t), kernel.CNG
+	if _, _, err := store.CreateWatch(ctx, fx.scope, fx.actor, fx.member, missing); !errors.Is(err, datapg.ErrSeriesUnavailable) {
+		t.Fatalf("watch of a fuel without a sample returned %v", err)
+	}
+	if page, err := store.ListWatches(ctx, fx.scope, fx.actor, fx.member, "", 10); err != nil || len(page.Items) != 1 {
+		t.Fatalf("refused watch left state behind: %+v %v", page, err)
+	}
 	foreign := fx.f.Organizations[1].Scope(t)
 	if _, _, err := store.DisableWatch(ctx, foreign, fx.actor, fx.member, w.ID, onboardingID(t)); err == nil {
 		t.Fatal("foreign organization disabled the watch")

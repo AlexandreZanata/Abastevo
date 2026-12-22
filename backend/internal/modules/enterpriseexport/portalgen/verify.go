@@ -66,7 +66,7 @@ var (
 	fiscalRecordIDShape   = regexp.MustCompile(`^[0-9a-f]{24}$`)
 	cpfTextPattern        = regexp.MustCompile(`(^|[^0-9A-Za-z])([0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2})([^0-9A-Za-z]|$)`)
 	rawScriptTag          = regexp.MustCompile(`<script\b[^>]*>`)
-	allowedScript         = regexp.MustCompile(`^(?:<script type="module" src="/assets/portal\.[0-9a-f]{8}\.js" defer>|<script type="module" src="/assets/language-picker\.0a6803bb\.js">|<script type="application/ld\+json">)$`)
+	allowedScript         = regexp.MustCompile(`^(?:<script type="module" src="/assets/portal\.[0-9a-f]{8}\.js" defer>|<script type="module" src="/assets/(?:language-picker\.0a6803bb|navigation\.04319bdd)\.js">|<script type="application/ld\+json">)$`)
 	unsafeAttribute       = regexp.MustCompile(`(?i)<[^>]*\sonerror\s*=`)
 	unsafeURL             = regexp.MustCompile(`(?i)(?:href|src)="\s*javascript:`)
 	assetRef              = regexp.MustCompile(`(?:href|src)="(/assets/[^"]+)"`)
@@ -83,7 +83,10 @@ var LandingRoutes = map[string]bool{
 	"/assets/fonts/manrope-latin-wght.a30ddcd3.woff2":       true,
 	"/assets/fonts/source-sans-3-latin-wght.19143dca.woff2": true,
 	"/assets/language-picker.0b779891.css":                  true, "/assets/language-picker.0a6803bb.js": true,
-	"/favicon.ico": true, "/assets/brand/favicon.svg": true, "/assets/brand/favicon-dark.svg": true,
+	"/assets/navigation.20813bbe.css": true, "/assets/navigation.04319bdd.js": true,
+	"/favicon.ico": true,
+	"/assets/art/guide-pumps-480w.bdc1b4e4.webp": true, "/assets/art/guide-pumps-789w.4fb88e58.webp": true,
+	"/assets/brand/favicon.svg": true, "/assets/brand/favicon-dark.svg": true,
 	"/": true, "/en/": true, "/es/": true, "/en/guides/": true, "/es/guias/": true, "/en/tools/": true, "/es/herramientas/": true,
 	"/en/about/": true, "/es/sobre/": true, "/en/editorial-policy/": true, "/es/politica-editorial/": true, "/como-usar/": true, "/guias/": true, "/privacidade/": true,
 	"/en/how-to/": true, "/es/como-usar/": true, "/en/privacy/": true, "/es/privacidad/": true,

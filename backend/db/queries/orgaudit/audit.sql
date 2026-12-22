@@ -1,9 +1,12 @@
 -- name: ReserveEvent :one
+-- Without an explicit delegation the event names the one the authority check
+-- noted in this transaction for the same actor (B-BR-EMP-726).
 INSERT INTO org_audit_events
     (org_id, operation_id, actor_id, delegation_id, action, target_type, target_id, reason_code, request_hash)
 VALUES
     (CAST(sqlc.arg('org_id')::text AS uuid), CAST(sqlc.arg('operation_id')::text AS uuid), CAST(sqlc.arg('actor_id')::text AS uuid),
-     NULLIF(@delegation_id::text, '')::uuid, @action, @target_type,
+     COALESCE(NULLIF(@delegation_id::text, '')::uuid, CASE WHEN split_part(current_setting('anpfuel.delegation', true), '|', 1) = sqlc.arg('actor_id')::text
+         THEN NULLIF(split_part(split_part(current_setting('anpfuel.delegation', true), '|', 2), ',', 1), '')::uuid END), @action, @target_type,
      CAST(sqlc.arg('target_id')::text AS uuid), @reason_code, @request_hash)
 ON CONFLICT (org_id, operation_id) DO NOTHING
 RETURNING operation_id::text;

@@ -9,6 +9,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	organization "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	tripapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/application"
 	"github.com/jackc/pgx/v5"
@@ -26,6 +27,20 @@ type HeldCostAuthority struct {
 var _ heldpg.Authority = HeldCostAuthority{}
 
 func (g HeldCostAuthority) CheckHeldCostTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor heldcost.Actor, member, target string, kind heldcost.Kind, write bool) error {
+	return g.check(ctx, tx, scope, actor, member, target, kind, write, nil)
+}
+
+// HeldCostReachTx proves the kind's review permission over its queue and
+// returns which items the reviewer may see (B-BR-EMP-700).
+func (g HeldCostAuthority) HeldCostReachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor heldcost.Actor, member string, kind heldcost.Kind) (permissions.Reach, error) {
+	var reach permissions.Reach
+	if err := g.check(ctx, tx, scope, actor, member, scope.OrgID().String(), kind, false, &reach); err != nil {
+		return permissions.Reach{}, err
+	}
+	return reach, nil
+}
+
+func (g HeldCostAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor heldcost.Actor, member, target string, kind heldcost.Kind, write bool, reach *permissions.Reach) error {
 	if meterMissing(tx) || meterMissing(g.Memberships) || meterMissing(g.Roles) || meterMissing(g.Capabilities) || g.Structure == nil || g.Structure.Kind != HeldCostStructure ||
 		len(kind.OperationTypes()) == 0 || legalIdentity(scope, member) != nil || legalIdentity(scope, target) != nil {
 		return heldcost.ErrUnavailable
@@ -34,7 +49,7 @@ func (g HeldCostAuthority) CheckHeldCostTx(ctx context.Context, tx pgx.Tx, scope
 	if proof.Validate() != nil {
 		return heldcost.ErrUnauthorized
 	}
-	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Structure: g.Structure}
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Structure: g.Structure, Reach: reach}
 	if err := guard.check(ctx, tx, scope, proof, member, target, kind.Policy(write)); err != nil {
 		switch err := tripReviewAuthorityError(err); {
 		case errors.Is(err, tripapp.ErrReviewUnauthorized):

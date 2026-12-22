@@ -1,0 +1,293 @@
+{
+ "checked_on": "2026-12-21",
+ "sources": [
+  {
+   "file": "antt_plazas.csv",
+   "url": "https://dados.antt.gov.br/dataset/a7e1e12d-f8e8-40cd-bc1f-57973a4a4a6d/resource/9aa29243-c54c-4084-bc3d-c44a75c9bd7e/download/dados-dos-praas-de-pedgio.csv",
+   "max_bytes": 1048576,
+   "contains": "praca_de_pedagio"
+  },
+  {
+   "file": "antt_buildings.csv",
+   "url": "https://dados.antt.gov.br/dataset/25ef7863-c809-4dae-9ad7-e7eec3cf4c93/resource/34af58a2-139f-4644-a5fe-428b80ec90e7/download/informacoes-sobre-as-edificacoes-operacionais.csv",
+   "max_bytes": 1048576,
+   "contains": "Base operacional"
+  },
+  {
+   "file": "antt_map.html",
+   "url": "https://www.gov.br/antt/pt-br/concessoes/lista-de-concessoes/",
+   "max_bytes": 4194304,
+   "contains": "CONC"
+  },
+  {
+   "file": "freight_act.html",
+   "url": "https://anttlegis.antt.gov.br/action/ActionDatalegis.php?acao=abrirTextoAto&tipo=POR&numeroAto=00000022&seqAto=000&valorAno=2026&orgao=SUROC/ANTT/MT&cod_modulo=623&cod_menu=9230",
+   "max_bytes": 1048576,
+   "contains": "Deslocamento"
+  },
+  {
+   "file": "pbev.pdf",
+   "url": "https://www.gov.br/inmetro/pt-br/assuntos/regulamentacao/avaliacao-da-conformidade/programa-brasileiro-de-etiquetagem/tabelas-de-eficiencia-energetica/veiculos-automotivos-pbe-veicular/mascara-pbev-2026_19_jan-rev01.pdf/@@download/file",
+   "max_bytes": 12582912,
+   "contains": ""
+  },
+  {
+   "file": "aneel_b1.json",
+   "url": "https://dadosabertos.aneel.gov.br/api/3/action/datastore_search?resource_id=fcf2906c-7c32-4b9b-a637-054e7a5234f4&filters=%7B%22DscSubGrupo%22%3A+%22B1%22%2C+%22DscSubClasse%22%3A+%22Residencial%22%2C+%22DscModalidadeTarifaria%22%3A+%22Convencional%22%2C+%22DscBaseTarifaria%22%3A+%22Tarifa+de+Aplica%C3%A7%C3%A3o%22%7D&sort=DatInicioVigencia+desc&limit=1500",
+   "max_bytes": 4194304,
+   "contains": "VlrTUSD"
+  },
+  {
+   "file": "aneel_flags.csv",
+   "url": "https://dadosabertos.aneel.gov.br/dataset/7f43a020-6dc5-44b8-80b4-d97eaa94436c/resource/0591b8f6-fe54-437b-b72b-1aa2efd46e42/download/bandeira-tarifaria-acionamento.csv",
+   "max_bytes": 1048576,
+   "contains": "NomBandeiraAcionada"
+  },
+  {
+   "file": "aneel_flag_values.csv",
+   "url": "https://dadosabertos.aneel.gov.br/dataset/7f43a020-6dc5-44b8-80b4-d97eaa94436c/resource/5879ca80-b3bd-45b1-a135-d9b77c1d5b36/download/bandeira-tarifaria-adicional.csv",
+   "max_bytes": 1048576,
+   "contains": "NomBandeiraAcionada"
+  },
+  {
+   "file": "anp_pml.csv",
+   "url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/arquivos-pml/dados-abertos-pml.csv",
+   "max_bytes": 12582912,
+   "contains": "MARCA_COMERCIAL"
+  },
+  {
+   "file": "ibge_municipalities.json",
+   "url": "https://servicodados.ibge.gov.br/api/v1/localidades/municipios?view=nivelado",
+   "max_bytes": 8388608,
+   "contains": "municipio-id"
+  },
+  {
+   "file": "ibge_boundaries.geojson",
+   "url": "https://servicodados.ibge.gov.br/api/v4/malhas/paises/BR?formato=application%2Fvnd.geo%2Bjson&intrarregiao=municipio&qualidade=minima",
+   "max_bytes": 8388608,
+   "contains": "FeatureCollection"
+  },
+  {
+   "file": "ff_operators.csv",
+   "url": "https://raw.githubusercontent.com/Sem-Parar/SEM-PARAR-FREE-FLOW/HEAD/dados/concessionarias-free-flow.csv",
+   "max_bytes": 1048576,
+   "contains": "concessionaria"
+  },
+  {
+   "file": "help_numbers.csv",
+   "url": "https://raw.githubusercontent.com/Sem-Parar/SEM-PARAR-GUINCHO/HEAD/dados/canais-de-socorro-nas-rodovias.csv",
+   "max_bytes": 1048576,
+   "contains": "telefone_socorro"
+  },
+  {
+   "file": "emergency.csv",
+   "url": "https://raw.githubusercontent.com/Sem-Parar/SEM-PARAR-GUINCHO/HEAD/dados/emergencia-nas-rodovias.csv",
+   "max_bytes": 1048576,
+   "contains": "numero"
+  },
+  {
+   "file": "tariffs/Transbrasiliana.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/Transbrasiliana/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/autopista-fluminense.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/autopista-fluminense/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/autopista-litoral-sul.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/autopista-litoral-sul/tarifas-de-pedagios",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/autopista-planalto-sul.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/autopista-planalto-sul/tarifas-de-pedagio-autopista-planalto-sul",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/ccr-rio-sp.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/ccr-rio-sp/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/ccr-viacosteira.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/ccr-viacosteira/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/concebra.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/concebra/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/eco050.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/eco050/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/ecoponte.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/ecoponte/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/ecoriominas.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/ecoriominas/revisoes-e-reajustes/tarifas-de-pedagios",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/ecovias-araguaia.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/ecovias-araguaia/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/ecovias-capixaba.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/ecovias-capixaba/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/ecovias-das-gerais.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/ecovias-das-gerais/revisoes-e-reajustes/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/ecovias-do-cerrado.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/ecovias-do-cerrado/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/elovias.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/elovias/tarifas-de-pedagio/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/epr-iguacu.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/epr-iguacu/tarifas-de-pedagio/tarifas-de-pedagio/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/epr-litoral-pioneiro.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/epr-litoral-pioneiro/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/epr-parana.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/epr-parana/tarifas-de-pedagio/tarifas-de-pedagio/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/epr-regis.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/epr-regis/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/epr-via-mineira.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/epr-via-mineira/tarifas-de-pedagios-via-mineira",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/motiva-minas-sp.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/motiva-minas-sp/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/motiva-pantanal.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/motiva-pantanal/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/nova-364.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/nova-364/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/nova-381.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/nova-381/tarifas-de-pedagio/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/pr-vias.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/pr-vias/tarifas-de-pedagio/tarifas-de-pedagio/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/rota-agro.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/rota-agro/tarifas-de-pedagio/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/rota-do-oeste.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/rota-do-oeste/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/rota-sertaneja.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/rota-sertaneja/tarifas-de-pedagio/tarifas-de-pedagio/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/rota-verde-goias.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/rota-verde-goias/revisoes-e-reajustes/tarifas-de-pedagio/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/via-araucaria.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/via-araucaria/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/via-brasil.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/via-brasil/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/via-cristais.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/via-cristais/revisoes-e-reajustes/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/viasul.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/viasul/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  },
+  {
+   "file": "tariffs/way-262.html",
+   "url": "https://www.gov.br/antt/pt-br/assuntos/rodovias/concessionarias/lista-de-concessoes/way-262/tarifas-de-pedagio/tarifas-de-pedagio",
+   "max_bytes": 2097152,
+   "contains": "<table"
+  }
+ ]
+}

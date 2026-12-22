@@ -22,7 +22,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/runtimegrants"
 )
 
@@ -113,12 +113,23 @@ func NewWithMigrations(t *testing.T, files fs.FS) *Fixture {
 	}
 	location.Path = "/" + databaseName
 	f.AdminDSN = location.String()
-	if _, err := migrate.Apply(ctx, f.AdminDSN, files); err != nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, files); err != nil {
 		t.Fatalf("orgtest migrate fresh database: %v", err)
 	}
 	f.Admin, err = pgxpool.New(ctx, f.AdminDSN)
 	if err != nil {
 		t.Fatal("orgtest open migration pool failed")
+	}
+	// The upgrade tests write through today's stores on an earlier schema.
+	// Before 000339 an asset never left its activation unit, so the function
+	// those stores read is stated here with that meaning; 000339 replaces it.
+	if _, err := f.Admin.Exec(ctx, `DO $$ BEGIN
+ IF to_regclass('public.org_assets') IS NOT NULL AND to_regprocedure('public.org_asset_unit_at(uuid,uuid,timestamptz)') IS NULL THEN
+  CREATE FUNCTION public.org_asset_unit_at(selected_org UUID,selected_asset UUID,instant TIMESTAMPTZ) RETURNS UUID LANGUAGE sql STABLE SET search_path=pg_catalog AS
+   'SELECT unit_id FROM public.org_assets WHERE org_id=selected_org AND id=selected_asset';
+ END IF;
+END $$`); err != nil {
+		t.Fatalf("orgtest earlier schema: %v", err)
 	}
 	var postgis string
 	if err := f.Admin.QueryRow(ctx, "SELECT PostGIS_version()").Scan(&postgis); err != nil || postgis == "" {
@@ -165,6 +176,7 @@ func NewWithMigrations(t *testing.T, files fs.FS) *Fixture {
 		}
 	}
 
+	f.GrantAuthorityRead(t)
 	f.GrantFleetUsage(t)
 	f.GrantMeterUsage(t)
 	f.GrantAssignmentReductions(t)
@@ -280,6 +292,35 @@ func randomHex(t *testing.T, size int) string {
 		t.Fatal("orgtest random identifier unavailable")
 	}
 	return hex.EncodeToString(data)
+}
+
+// GrantAuthorityRead lets the ordinary login read received delegations, which
+// every authority read joins since 000346. The upgrade tests run today's
+// authority on an earlier schema, where nobody had delegated: an empty table
+// in a later schema of this login's path says that, and 000346 takes its
+// place because public comes first. Such a test calls this again after the rest
+// of the chain, as the migration command does with the grants of a release.
+func (f *Fixture) GrantAuthorityRead(t *testing.T) {
+	t.Helper()
+	var roles, installed bool
+	if err := f.Admin.QueryRow(t.Context(), `SELECT to_regclass('public.org_role_assignments') IS NOT NULL,to_regclass('public.org_delegations') IS NOT NULL`).Scan(&roles, &installed); err != nil {
+		t.Fatal(err)
+	}
+	r := pgx.Identifier{f.RuntimeRole}.Sanitize()
+	switch {
+	case installed:
+		if _, err := f.Admin.Exec(t.Context(), "GRANT SELECT ON org_delegations TO "+r); err != nil {
+			t.Fatal(err)
+		}
+	case roles:
+		if _, err := f.Admin.Exec(t.Context(), `CREATE SCHEMA orgtest_earlier;
+CREATE TABLE orgtest_earlier.org_delegations(org_id UUID,id UUID,source_assignment_id UUID,delegator_membership_id UUID,delegate_membership_id UUID,
+ role TEXT,scope_type TEXT,scope_target UUID,valid_from TIMESTAMPTZ,valid_to TIMESTAMPTZ,reason TEXT,ended_at TIMESTAMPTZ);
+GRANT USAGE ON SCHEMA orgtest_earlier TO `+r+`;GRANT SELECT ON orgtest_earlier.org_delegations TO `+r+`;
+ALTER ROLE `+r+` SET search_path=public,orgtest_earlier`); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // GrantTeamReductions provisions only this disposable runtime role's current

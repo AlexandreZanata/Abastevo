@@ -69,8 +69,8 @@ Landing pages: `/como-usar/`, `/como-usar/conta-e-privacidade/`, `/termos/`, `/p
 | Step | Image | Caption |
 |---|---|---|
 | 01 | [`first-open/01-terms-gate.png`](first-open/01-terms-gate.png) | On first open the app shows the Terms of Use and Privacy Policy before anything else. |
-| 02 | [`first-open/02-accept-terms.png`](first-open/02-accept-terms.png) | Tick the acceptance box; "Aceitar e continuar" only works after a real tick. |
-| 03 | [`first-open/03-welcome.png`](first-open/03-welcome.png) | "Consultar preços" starts the weekly ANP and city flow without an account. "Conhecer o app" opens the optional tour. |
+| 02 | [`first-open/02-accept-terms.png`](first-open/02-accept-terms.png) | Checking the acceptance box enables the button to continue. |
+| 03 | [`first-open/03-welcome.png`](first-open/03-welcome.png) | The welcome page offers going straight to prices or taking the optional tour. |
 | 04 | [`first-open/04-works-offline.png`](first-open/04-works-offline.png) | After the first sync the averages work without internet. |
 | 05 | [`first-open/05-community-rules.png`](first-open/05-community-rules.png) | Share legible prices from a safe public place. The next page explains the free first vehicle and optional Premium plan. |
 | 06 | [`first-open/06-choose-survey-week.png`](first-open/06-choose-survey-week.png) | On the city step, tap "Trocar semana" to use an earlier ANP survey instead of the newest one. |
@@ -119,7 +119,7 @@ Landing pages: `/como-usar/postos/`, `/como-usar/perfil-do-posto/`, `/como-usar/
 | 04 | [`stations/04-search-by-name.png`](stations/04-search-by-name.png) | Type part of a station name to filter the list. _(sao-paulo-sp)_ |
 | 05 | [`stations/05-station-profile.png`](stations/05-station-profile.png) | The station page shows the name, brand, address and the main actions. _(sao-paulo-sp)_ |
 | 06 | [`stations/06-community-and-anp-prices.png`](stations/06-community-and-anp-prices.png) | Choose a fuel chip; community prices (beta) and the ANP reference appear in separate cards. _(sao-paulo-sp)_ |
-| 07 | [`stations/07-anp-reference-price.png`](stations/07-anp-reference-price.png) | The ANP reference price always shows the collection date and the survey week. _(sao-paulo-sp)_ |
+| 07 | [`stations/07-anp-reference-price.png`](stations/07-anp-reference-price.png) | The ANP reference price always shows the collection date and the survey week, with a warning when the survey is out of date. _(sao-paulo-sp)_ |
 | 08 | [`stations/08-fuel-quality.png`](stations/08-fuel-quality.png) | "Consultar análises de qualidade" lists ANP quality sampling for the station, with its limits. _(sao-paulo-sp)_ |
 | 09 | [`stations/09-allow-location-for-route.png`](stations/09-allow-location-for-route.png) | "Rota e ir" asks for the device location the first time (Android system dialog). _(sao-paulo-sp; Android system screen)_ |
 | 10 | [`stations/10-driver-experience.png`](stations/10-driver-experience.png) | Ratings and comments live in "Experiência dos motoristas"; this build shows the verification notice because station feedback is behind a feature flag. _(sorriso-mt; signed in)_ |
@@ -148,11 +148,11 @@ Landing pages: `/como-usar/postos/`, `/como-usar/offline-e-recuperacao/`
 | Step | Image | Caption |
 |---|---|---|
 | 01 | [`map/01-stations-on-map.png`](map/01-stations-on-map.png) | The map shows fuel stations (orange) and EV chargers (teal) of the chosen city. _(sorriso-mt)_ |
-| 02 | [`map/02-map-filters.png`](map/02-map-filters.png) | "Filtros" chooses the city, the price source (ANP or community), the service (fuel or charging) and the product. _(sorriso-mt)_ |
+| 02 | [`map/02-map-filters.png`](map/02-map-filters.png) | "Filtros" chooses the city, the price source (ANP or community), the service (fuel or charging), the product and whether tolls appear. _(sorriso-mt)_ |
 | 03 | [`map/03-station-sheet.png`](map/03-station-sheet.png) | Tap one pin, or choose a station from a cluster. Check the fuel, price, date and source. “Detalhes” shows the address, payment conditions, other prices and “Informar preço”. _(sorriso-mt)_ |
 | 04 | [`map/04-save-favorite.png`](map/04-save-favorite.png) | Use the bookmark beside the station name to save it on this device. Tap it again to remove it. _(sorriso-mt)_ |
-| 05 | [`map/05-route-preview.png`](map/05-route-preview.png) | “Como chegar” opens directions. The map shows driving distance and time after calculation. Use the external navigation button to open just the station destination in another app. _(sorriso-mt)_ |
-| 06 | [`map/06-route-maneuvers.png`](map/06-route-maneuvers.png) | "Manobras" lists every turn before you leave. _(sorriso-mt)_ |
+| 05 | [`map/05-route-preview.png`](map/05-route-preview.png) | “Como chegar” opens directions. The map shows driving distance, time and the tolls on the way after calculation. Use the external navigation button to open just the station destination in another app. _(sorriso-mt)_ |
+| 06 | [`map/06-route-maneuvers.png`](map/06-route-maneuvers.png) | "Manobras" lists every turn before you leave; scroll the card to read them all. _(sorriso-mt)_ |
 | 07 | [`map/07-turn-by-turn-navigation.png`](map/07-turn-by-turn-navigation.png) | "Iniciar navegação" starts offline turn-by-turn guidance with voice, zoom and recentre controls. _(sorriso-mt)_ |
 | 08 | [`map/08-ev-charger-sheet.png`](map/08-ev-charger-sheet.png) | EV chargers come from open sources; the sheet says ANP has no electricity tariffs. _(sorriso-mt)_ |
 
@@ -193,7 +193,7 @@ Landing pages: `/como-usar/veiculos/`, `/ferramentas/`
 |---|---|---|
 | 01 | [`vehicles/01-no-vehicles.png`](vehicles/01-no-vehicles.png) | The empty garage explains the free vehicle and Premium limit. Tap "Adicionar veículo" to start. _(sorriso-mt)_ |
 | 02 | [`vehicles/02-name-and-tank.png`](vehicles/02-name-and-tank.png) | Give the vehicle a name, choose the propulsion and type the tank capacity in litres. _(sorriso-mt)_ |
-| 03 | [`vehicles/03-fuel-and-price-alert.png`](vehicles/03-fuel-and-price-alert.png) | Choose the fuel and the price reference, and switch on "Avisar quando o preço cair" for a local price-drop alert. _(sorriso-mt)_ |
+| 03 | [`vehicles/03-fuel-and-price-alert.png`](vehicles/03-fuel-and-price-alert.png) | Add the consumption if you know it, choose the price reference, and switch on "Avisar quando o preço cair" for a local price-drop alert. _(sorriso-mt)_ |
 | 04 | [`vehicles/04-vehicle-saved.png`](vehicles/04-vehicle-saved.png) | The saved vehicle lists its fuel, tank size and price reference. _(sorriso-mt)_ |
 | 05 | [`vehicles/05-tank-fill-cost.png`](vehicles/05-tank-fill-cost.png) | The home screen shows the cost to fill the tank at the cheapest surveyed station and a shortcut to go there. _(sorriso-mt)_ |
 | 06 | [`vehicles/06-fuel-log.png`](vehicles/06-fuel-log.png) | "Lançamentos" keeps the vehicle's fill-ups and expenses on the device. _(sorriso-mt)_ |
@@ -208,7 +208,7 @@ Landing pages: `/como-usar/configuracoes/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`settings/01-sync-and-preferences.png`](settings/01-sync-and-preferences.png) | Sync now, change the survey week and choose background sync and Wi-Fi-only rules. _(sorriso-mt)_ |
+| 01 | [`settings/01-sync-and-preferences.png`](settings/01-sync-and-preferences.png) | Sync now, change the survey week and choose background sync, Wi-Fi-only and mobile-data map rules. _(sorriso-mt)_ |
 | 02 | [`settings/02-language-and-search-distance.png`](settings/02-language-and-search-distance.png) | Pick the app language and the radius of "Mais barato perto de mim". _(sorriso-mt)_ |
 | 03 | [`settings/03-data-retention-and-city-directory.png`](settings/03-data-retention-and-city-directory.png) | Choose how many weeks of station data to keep and whether to keep the city's public directory offline. _(sorriso-mt)_ |
 | 04 | [`settings/04-storage-account-and-about.png`](settings/04-storage-account-and-about.png) | See storage use, clear caches, open account and privacy, share the app and the official ANP page. _(sorriso-mt)_ |
@@ -224,7 +224,8 @@ Landing pages: `/como-usar/conta-e-privacidade/`, `/contribuidores/`
 | 01 | [`profile-and-tools/01-tools-list.png`](profile-and-tools/01-tools-list.png) | "Ferramentas e referências": settings, vehicles, contributions, ANP history, surveyed stations and survey week. _(sorriso-mt)_ |
 | 02 | [`profile-and-tools/02-more-tools.png`](profile-and-tools/02-more-tools.png) | More tools: games, company access and invitations, help, privacy and project contributors. _(sorriso-mt)_ |
 | 03 | [`profile-and-tools/03-premium-status.png`](profile-and-tools/03-premium-status.png) | Premium shows the status and subscription actions for an account without an active plan. Payment never affects trust. _(sorriso-mt; emulator test scene; signed in)_ |
-| 04 | [`profile-and-tools/04-project-contributors.png`](profile-and-tools/04-project-contributors.png) | "Contribuidores do projeto" lists approved contributor profiles. _(sorriso-mt; signed in)_ |
+| 04 | [`profile-and-tools/04-project-contributors.png`](profile-and-tools/04-project-contributors.png) | "Contribuidores do projeto" lists approved contributor profiles (fictional people in this capture). _(sorriso-mt; signed in)_ |
+| 05 | [`profile-and-tools/05-premium-guest.png`](profile-and-tools/05-premium-guest.png) | The Premium screen asks a guest to sign in. _(sorriso-mt)_ |
 
 > Not captured (after step 04): "Modo empresa", "Entrar em uma empresa" and "Meus relatos privados" are FLAG_SECURE screens and are not captured.
 
@@ -237,7 +238,7 @@ Landing pages: `/como-usar/ajuda-e-regras/`, `/como-usar/conta-e-privacidade/`, 
 | Step | Image | Caption |
 |---|---|---|
 | 01 | [`help-and-privacy/01-help-and-community-rules.png`](help-and-privacy/01-help-and-community-rules.png) | "Ajuda e regras da comunidade": how to contribute well, community rules, reports and appeals. _(sorriso-mt)_ |
-| 02 | [`help-and-privacy/02-privacy-and-terms.png`](help-and-privacy/02-privacy-and-terms.png) | "Privacidade": full policy, web account deletion and the terms version accepted on this device. _(sorriso-mt)_ |
+| 02 | [`help-and-privacy/02-privacy-and-terms.png`](help-and-privacy/02-privacy-and-terms.png) | "Privacidade": community rules, the policy and terms with the version accepted on this device, privacy rights and web account deletion. _(sorriso-mt)_ |
 
 ### Free account: create and delete
 
@@ -265,6 +266,7 @@ Landing pages: `/como-usar/veiculos/`
 |---|---|---|
 | 01 | [`driver-hub/01-driver-hub.png`](driver-hub/01-driver-hub.png) | "Central do motorista" shows the vehicle in use, quick expense entries and work tracking (Premium gate shown). _(sorriso-mt; emulator test scene; signed in)_ |
 | 02 | [`driver-hub/02-shift-and-earnings.png`](driver-hub/02-shift-and-earnings.png) | "Turno e ganhos": start a shift with the odometer and record the day's net earnings. _(sorriso-mt; signed in)_ **Known issue:** Shift and earnings labels are hard-coded Portuguese in DriverWorkScreen.kt (not string resources). |
+| 03 | [`driver-hub/03-guest-driver-hub.png`](driver-hub/03-guest-driver-hub.png) | The driver hub as a guest, with the vehicle in use. _(sorriso-mt)_ |
 
 ### Community tab
 
@@ -274,8 +276,8 @@ Landing pages: `/como-usar/comunidade/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`community/01-community-tab.png`](community/01-community-tab.png) | Open "Comunidade" to contribute a price. The current app also offers "Ranking de contribuições", with a public alias, validated totals and an optional profile photo. _(sorriso-mt)_ |
-| 02 | [`community/02-community-prices-empty.png`](community/02-community-prices-empty.png) | The feed filters by order and fuel; with no recent community price it invites a contribution. _(sorriso-mt; signed in)_ |
+| 01 | [`community/01-community-tab.png`](community/01-community-tab.png) | The Community tab opens with the action to report a price and the forum. _(sorriso-mt)_ |
+| 02 | [`community/02-community-prices-empty.png`](community/02-community-prices-empty.png) | The feed filters by order and fuel; with no recent community price it invites a contribution. _(sorriso-mt)_ |
 
 ### Forum: read, comment, post and block
 
@@ -285,7 +287,7 @@ Landing pages: `/como-usar/comunidade/`, `/como-usar/denunciar-abuso/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`forum/01-forum-feed.png`](forum/01-forum-feed.png) | "Fórum Abastevo" lists posts with author, category and time; the pencil starts a new topic. _(sorriso-mt; signed in)_ |
+| 01 | [`forum/01-forum-feed.png`](forum/01-forum-feed.png) | "Fórum Abastevo" lists posts with author, category and time; the pencil starts a new topic. _(sorriso-mt)_ |
 | 02 | [`forum/02-filter-by-category.png`](forum/02-filter-by-category.png) | Category tabs filter the feed (fuels, e-mobility, traffic law…). _(sorriso-mt; signed in)_ |
 | 03 | [`forum/03-read-article.png`](forum/03-read-article.png) | Open a post to read it in full. _(sorriso-mt; signed in)_ |
 | 04 | [`forum/04-reactions-and-comments.png`](forum/04-reactions-and-comments.png) | At the end: comment, like, dislike, share and the live comment list. _(sorriso-mt; signed in)_ |
@@ -298,19 +300,19 @@ Landing pages: `/como-usar/comunidade/`, `/como-usar/denunciar-abuso/`
 
 ### Contribute a price with a photo
 
-Confirm a nearby suggestion or search by name, photograph the board, check the readings and send the reviewed prices.
+Three steps: the station suggested by location or found by name, a photo of the board inside the app and the review before sending.
 
 Landing pages: `/como-usar/fotografar-preco/`, `/como-usar/minhas-contribuicoes/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`contribute-price/01-choose-station.png`](contribute-price/01-choose-station.png) | Tap "Colaborar com preço". With location enabled a close and unambiguous station can appear automatically. Check the address or compare "Por perto" choices. _(sorriso-mt; signed in)_ |
-| 02 | [`contribute-price/02-search-station.png`](contribute-price/02-search-station.png) | Use "Buscar por nome", check the city and type at least two characters. Select the right branch by its address. _(sorriso-mt; signed in)_ |
-| 03 | [`contribute-price/03-station-selected.png`](contribute-price/03-station-selected.png) | Confirm the selected station or use "Trocar posto". Tap "Fotografar preço" when the address matches. _(sorriso-mt; signed in)_ |
+| 01 | [`contribute-price/01-choose-station.png`](contribute-price/01-choose-station.png) | With the location on, the station where the driver is comes first, with the camera button inside it. _(sorriso-mt; signed in)_ |
+| 02 | [`contribute-price/02-search-station.png`](contribute-price/02-search-station.png) | Any other station of the city is found by part of its name. _(sorriso-mt; signed in)_ |
+| 03 | [`contribute-price/03-station-selected.png`](contribute-price/03-station-selected.png) | A station chosen by hand takes the same place, with the camera button ready. _(sorriso-mt; signed in)_ |
 | 04 | [`contribute-price/04-allow-camera.png`](contribute-price/04-allow-camera.png) | Android asks for camera permission the first time. _(sorriso-mt; Android system screen; signed in)_ |
-| 05 | [`contribute-price/05-phone-camera.png`](contribute-price/05-phone-camera.png) | Keep fuel names and prices in view. The in-app camera checks authorization again at the shutter. This frozen capture shows the emulator test scene. _(sorriso-mt; Android system screen; emulator test scene; signed in)_ |
-| 06 | [`contribute-price/06-photo-attached.png`](contribute-price/06-photo-attached.png) | Check the fuel and amount. Crop the original, use "Ler de novo" to retry recognition or choose another photo. Changing the station requires discarding the draft. _(sorriso-mt; emulator test scene; signed in)_ |
-| 07 | [`contribute-price/07-type-price-and-send.png`](contribute-price/07-type-price-and-send.png) | Use "Escolher combustível" for an unlabelled price or "Adicionar combustível" for a missing one. Check the decimal digits and standard price, then explicitly send the reviewed rows. Blank fields are omitted. _(sorriso-mt; draft, not submitted; signed in)_ **Known issue:** Send button reads "Enviar 1 preços" (plural not handled). |
+| 05 | [`contribute-price/05-phone-camera.png`](contribute-price/05-phone-camera.png) | The camera opens inside the app: point it at the price board and tap the round button. _(sorriso-mt; signed in)_ |
+| 06 | [`contribute-price/06-photo-attached.png`](contribute-price/06-photo-attached.png) | "Ampliar" shows the photo large: crop it to the prices or read it again. _(sorriso-mt; signed in)_ |
+| 07 | [`contribute-price/07-type-price-and-send.png`](contribute-price/07-type-price-and-send.png) | Tap a price to correct it, then send. Nothing is sent before this button. _(sorriso-mt; signed in)_ |
 | 08 | [`contribute-price/08-my-contributions.png`](contribute-price/08-my-contributions.png) | "Minhas contribuições" tracks sends, queue and cancellations on this device only. _(sorriso-mt; signed in)_ |
 
 ### Offline games
@@ -323,5 +325,65 @@ Two offline mini-games with local records only.
 | 02 | [`games/02-second-game.png`](games/02-second-game.png) | Fuel Run and accessibility options: mute, reduce motion, save battery. _(sorriso-mt)_ |
 | 03 | [`games/03-how-to-play.png`](games/03-how-to-play.png) | Each game explains how to play before "Começar". _(sorriso-mt)_ |
 | 04 | [`games/04-match-over.png`](games/04-match-over.png) | End of a match with the score and the local record. _(sorriso-mt)_ |
+
+### Suggest a station
+
+Report a station missing from the city list.
+
+Landing pages: `/como-usar/sugerir-posto/`
+
+| Step | Image | Caption |
+|---|---|---|
+| 01 | [`suggest/01-suggest-form.png`](suggest/01-suggest-form.png) | The form to suggest a station missing from the list, still empty. _(draft, not submitted)_ |
+
+### Price alerts
+
+Enable price alerts and set reminders.
+
+Landing pages: `/como-usar/alertas/`
+
+| Step | Image | Caption |
+|---|---|---|
+| 01 | [`alerts/01-notifications.png`](alerts/01-notifications.png) | The notifications screen offers price alerts and INMET weather alerts for the chosen city. _(sorriso-mt)_ |
+| 02 | [`alerts/02-reminders.png`](alerts/02-reminders.png) | The reminders panel, with the monthly review and the ethanol notice. _(sorriso-mt)_ |
+
+### Review a price photo
+
+Check the prices read from the photo, correct, name or add what is missing, then send.
+
+Landing pages: `/como-usar/revisar-precos/`
+
+| Step | Image | Caption |
+|---|---|---|
+| 01 | [`photo-review/01-photo.png`](photo-review/01-photo.png) | The review opens with the station, the photo and one row per fuel read. _(sorriso-mt; signed in)_ |
+| 02 | [`photo-review/02-values.png`](photo-review/02-values.png) | Tapping a price edits it; the button beside it removes the fuel. _(sorriso-mt; signed in)_ |
+| 03 | [`photo-review/03-send.png`](photo-review/03-send.png) | Below the list, a missing fuel can be added or the station changed. The button counts the prices to send. _(sorriso-mt; signed in)_ |
+| 04 | [`photo-review/04-choose-fuel.png`](photo-review/04-choose-fuel.png) | A price read without a name asks which fuel it is and stays out until answered. _(sorriso-mt; signed in)_ |
+
+### Sending and refusals
+
+What the app says after prices are sent.
+
+Landing pages: `/como-usar/envio-e-fila/`
+
+| Step | Image | Caption |
+|---|---|---|
+| 01 | [`photo-send/01-saved.png`](photo-send/01-saved.png) | After sending, the app confirms the prices were saved and queued. _(sorriso-mt; signed in)_ |
+| 02 | [`photo-send/02-sent.png`](photo-send/02-sent.png) | Received by the server, with validation still in progress. _(sorriso-mt; signed in)_ |
+| 03 | [`photo-send/03-partial.png`](photo-send/03-partial.png) | When some prices are refused, the app gives the count and says what to do next. _(sorriso-mt; signed in)_ |
+
+### Rate, confirm and report
+
+The actions on a community price card.
+
+Landing pages: `/como-usar/confirmar-ou-contestar/`, `/como-usar/utilidade-da-contribuicao/`
+
+| Step | Image | Caption |
+|---|---|---|
+| 01 | [`price-actions/01-actions.png`](price-actions/01-actions.png) | A community price card with the actions to rate, confirm and report. |
+| 02 | [`price-actions/02-confirmed.png`](price-actions/02-confirmed.png) | The seal filled after confirming the price. |
+| 03 | [`price-actions/03-report.png`](price-actions/03-report.png) | The reasons offered to report a price. |
+| 04 | [`price-actions/04-helpful.png`](price-actions/04-helpful.png) | The thumb up filled after marking the price as helpful. |
+| 05 | [`price-actions/05-guest.png`](price-actions/05-guest.png) | Without an account the card asks to sign in before voting. |
 
 <!-- END GENERATED STEPS -->

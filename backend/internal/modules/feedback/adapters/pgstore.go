@@ -505,6 +505,18 @@ func (s *PGStore) SetVisibility(ctx context.Context, id, visibility string) erro
 	})
 }
 
+// SettleReportedTx applies a moderation decision to one comment inside the
+// decision transaction (B-BR-BO-22). A comment that its author deleted, or that
+// was not flagged, stays as it is.
+func (s *PGStore) SettleReportedTx(ctx context.Context, tx pgx.Tx, id string, hide bool) error {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return domain.ErrCommentNotFound
+	}
+	_, err = feedback.New(tx).SettleReportedComment(ctx, feedback.SettleReportedCommentParams{Hide: hide, ID: uid})
+	return err
+}
+
 // EditComment compare-and-swaps the text of an owned live comment.
 func (s *PGStore) EditComment(ctx context.Context, id, accountID, text string, scalars, expectedRevision int, nowUnix int64) (domain.StoredComment, error) {
 	uid, err := mustUUID(id)

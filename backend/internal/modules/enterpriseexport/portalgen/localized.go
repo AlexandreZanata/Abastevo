@@ -242,11 +242,21 @@ type localizedCell struct {
 
 type localizedNote struct {
 	ID, Title, Body, Detail, SourceHref string
-	Calculator                          *moduleLink
+	// Figure, FigureUnit and Summary are set on the insight shown large.
+	Figure, FigureUnit, Summary string
+	Calculator                  *moduleLink
 }
 
 type localizedPage struct {
 	pageBase
+	// The section pages (pageBase.Hub) use these besides the fields below.
+	Detail            []localizedTable
+	Featured          *localizedNote
+	Others            []localizedNote
+	Summary           []localizedSummaryRow
+	Regions           []moduleLink
+	MethodHref        string
+	Doc               *localizedDoc
 	Locale            portalLocale
 	Links             []languageLink
 	Nav               []moduleLink
@@ -329,6 +339,13 @@ var localizedSections = []struct{ kind, portuguese string }{
 	{"prices", "/precos/"}, {"methodology", "/metodologia/"}, {"data", "/dados/"}, {"insights", "/curiosidades/"},
 }
 
+// localizedNavigation is the secondary navigation: the sections of the
+// Portuguese portal plus the download page only the translations list here.
+var localizedNavigation = []struct{ kind, portuguese string }{
+	{"search", "/consultar/"}, {"prices", "/precos/"}, {"enforcement", "/fiscalizacao/"}, {"insights", "/curiosidades/"},
+	{"forum", "/forum/"}, {"methodology", "/metodologia/"}, {"data", "/dados/"},
+}
+
 func (p localizedPortal) write(source localizedSource) error {
 	original := source.data.page()
 	route := source.route(p.portalLocale)
@@ -345,7 +362,10 @@ func (p localizedPortal) write(source localizedSource) error {
 		Indexable:   p.indexable && decision, Robots: robotsValue(p.indexable, decision),
 		Route: route, Family: original.Family, Language: p.Code, LastMod: original.LastMod, CSSURL: p.cssURL,
 		PublishedAt: p.publication(), InputHash: original.InputHash,
-		HasLanding: original.HasLanding, Landing: original.Landing,
+		HasLanding: original.HasLanding, Landing: original.Landing, Hub: original.Hub,
+	}
+	if base.Hub != "" {
+		base.ScriptURL = original.ScriptURL
 	}
 	data := localizedPage{
 		pageBase: base, Locale: p.portalLocale, Links: p.languageGroups[route],
@@ -372,12 +392,14 @@ func (p localizedPortal) write(source localizedSource) error {
 		data.Breadcrumbs = append(data.Breadcrumbs, crumb{Label: p.text("nav.prices"), Href: p.routes["/precos/"]})
 	}
 	data.Breadcrumbs = append(data.Breadcrumbs, crumb{Label: title, Current: true})
+	for _, section := range localizedNavigation {
+		if href := p.routes[section.portuguese]; href != "" {
+			data.Nav = append(data.Nav, moduleLink{Label: p.text("nav." + section.kind), Href: href})
+		}
+	}
 	for _, section := range localizedSections {
-		href := p.routes[section.portuguese]
-		link := moduleLink{Label: p.text("nav." + section.kind), Href: href}
-		data.Nav = append(data.Nav, link)
-		if href != route {
-			data.appendModule(p.text("section.related"), link)
+		if href := p.routes[section.portuguese]; href != route {
+			data.appendModule(p.text("section.related"), moduleLink{Label: p.text("nav." + section.kind), Href: href})
 		}
 	}
 	data.appendModule(p.text("section.related"), moduleLink{Label: p.text("nav.search"), Href: p.routes["/consultar/"]})
@@ -412,7 +434,7 @@ func (p localizedPortal) write(source localizedSource) error {
 			data.ScriptURL = original.ScriptURL
 		}
 		data.addRankings(p, page.Rankings, "ranking.emptyNational")
-		data.addTable(p.prices(page.National, "", ""))
+		data.Detail = p.summaryDetail(page.National)
 		for _, hub := range page.FuelHubs {
 			link := p.localizedLink(p.fuel(hub.Code), hub.Href)
 			link.Note = p.text("sample.fuelRange", "min", p.money(hub.Min), "max", p.money(hub.Max), "unit", p.unit(hub.Unit))
@@ -423,12 +445,14 @@ func (p localizedPortal) write(source localizedSource) error {
 		for _, state := range page.States {
 			link := p.localizedLink(placeLabel(state.Name, state.Code), state.Href)
 			link.Note = p.text("sample.stateCount", "stations", p.integer(state.Stations), "fuels", p.integer(state.Fuels))
-			data.appendModule(p.text("section.states"), link)
+			data.Regions = append(data.Regions, link)
 		}
+		data.Summary, data.MethodHref = p.summaryCards(page.National), p.routes["/metodologia/"]
 		if page.ParityHref != "" {
 			data.appendModule(p.text("section.related"), p.localizedLink(p.text("ratio.link"), page.ParityHref))
 		}
 		p.addDirectory(&data, true)
+		data.dropModule(p.text("section.states"))
 	case fuelHubPage:
 		if len(page.National) > 0 {
 			p.addFuelReading(&data, page.National[0], p.text("data.country"), len(page.States), page.Comparison)
@@ -467,9 +491,10 @@ func (p localizedPortal) write(source localizedSource) error {
 		p.addDirectory(&data, true)
 	case curiosidadesPage:
 		p.insights(&data)
+		p.splitInsights(&data)
 		p.addDirectory(&data, true)
 	default: // methodology
-		p.addMethodology(&data)
+		data.Doc = p.methodologyDoc(&data)
 		p.addDirectory(&data, true)
 	}
 	if node == nil && (data.IsPrice || source.kind == "insights") {

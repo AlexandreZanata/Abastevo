@@ -191,7 +191,10 @@ final class AnpOfficialRulesTests: XCTestCase {
 
     func testAutomaticWeeklyCheckAndStationMatchByCnpj() {
         XCTAssertTrue(AnpOfficialRules.shouldRunAutomaticCheck(lastCheckEpochSeconds: nil, nowEpochSeconds: 100))
-        XCTAssertFalse(AnpOfficialRules.shouldRunAutomaticCheck(lastCheckEpochSeconds: 100, nowEpochSeconds: 100 + 6 * 86_400))
+        XCTAssertFalse(AnpOfficialRules.shouldRunAutomaticCheck(lastCheckEpochSeconds: 100, nowEpochSeconds: 100 + 86_399))
+        XCTAssertTrue(AnpOfficialRules.shouldRunAutomaticCheck(lastCheckEpochSeconds: 100, nowEpochSeconds: 100 + 86_400))
+        XCTAssertTrue(AnpOfficialRules.shouldRunAutomaticCheck(lastCheckEpochSeconds: 100, nowEpochSeconds: 100 + 6 * 86_400))
+        XCTAssertTrue(AnpOfficialRules.shouldRunAutomaticCheck(lastCheckEpochSeconds: .min, nowEpochSeconds: .max))
         XCTAssertTrue(AnpOfficialRules.shouldRunAutomaticCheck(lastCheckEpochSeconds: 100, nowEpochSeconds: 100 + 7 * 86_400))
         XCTAssertTrue(AnpOfficialRules.shouldRunAutomaticCheck(lastCheckEpochSeconds: 1_000, nowEpochSeconds: 10))
 

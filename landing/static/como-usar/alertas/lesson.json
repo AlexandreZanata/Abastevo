@@ -1,0 +1,150 @@
+{
+  "lessonId": "TU27",
+  "slug": "alertas",
+  "titlePtBr": "Alertas locais",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu27-s1",
+      "navTitlePtBr": "Abra as notificações",
+      "image": "/assets/app/alerts-01-notifications-720w.webp",
+      "imageSha256": "07ab268409e65a64a10a4b5c11b41937a2bc945309e0943dc1b7c8824ab8b132",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Abra as notificações",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Toque no sino no topo de \"Explorar\".",
+      "controlLabelPtBr": "Notificações",
+      "expectedPtBr": "Abre \"Notificações\", com os cartões \"Alertas do tempo\" e \"Avisos de preço\". Os alertas do tempo vêm do INMET, valem para a cidade escolhida e não usam sua localização.",
+      "recoveryPtBr": "Os avisos continuam listados ali mesmo sem a permissão do celular.",
+      "altPtBr": "Tela “Notificações” com os cartões “Alertas do tempo” e “Avisos de preço” e o botão “Ativar notificações”.",
+      "target": {
+        "x": 40,
+        "y": 728,
+        "width": 1000,
+        "height": 596
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu27-s2",
+      "navTitlePtBr": "Permita os avisos",
+      "image": "/assets/app/alerts-01-notifications-720w.webp",
+      "imageSha256": "07ab268409e65a64a10a4b5c11b41937a2bc945309e0943dc1b7c8824ab8b132",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Permita os avisos",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Toque em \"Ativar notificações\" e aceite o pedido do Android.",
+      "controlLabelPtBr": "Ativar notificações",
+      "expectedPtBr": "O app mostra \"Os avisos de preço estão ativados.\".",
+      "recoveryPtBr": "Se o pedido foi negado antes, toque em \"Abrir ajustes do Android\" e depois em \"Notificações\".",
+      "altPtBr": "Cartão “Avisos de preço” com o botão “Ativar notificações”.",
+      "target": {
+        "x": 92,
+        "y": 1142,
+        "width": 896,
+        "height": 130
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu27-s3",
+      "navTitlePtBr": "Alerta do seu veículo",
+      "image": "/assets/app/vehicles-03-fuel-and-price-alert-720w.webp",
+      "imageSha256": "e7d4c15b43b48161bd2772bf23fc559ecfeb7c068e5171537740ab4bdb2dc871",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Alerta do seu veículo",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Em \"Perfil\", abra \"Meus veículos\", adicione um veículo, escolha o combustível e ligue \"Avisar quando o preço cair\".",
+      "controlLabelPtBr": "Avisar quando o preço cair",
+      "expectedPtBr": "O alerta acompanha o posto mais barato ou um posto específico.",
+      "recoveryPtBr": "Carros 100% elétricos não têm essa chave.",
+      "altPtBr": "Cadastro do veículo com os campos de consumo, a referência de preço e a chave de alerta ligada.",
+      "target": {
+        "x": 36,
+        "y": 1340,
+        "width": 1008,
+        "height": 242
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu27-s4",
+      "navTitlePtBr": "Crie lembretes",
+      "image": "/assets/app/alerts-02-reminders-720w.webp",
+      "imageSha256": "fda78881937d551effa3765b6544e28d3b004599502bb11da72e407d43135942",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Crie lembretes",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Em \"Notificações\", toque em \"Meus lembretes\", marque o que quiser e toque em \"Salvar lembretes\".",
+      "controlLabelPtBr": "Meus lembretes",
+      "expectedPtBr": "Há o lembrete mensal de gastos e o aviso de quando o etanol compensa, com os seus consumos em km/L.",
+      "recoveryPtBr": "Este painel não pede a permissão do Android: ative os avisos antes.",
+      "altPtBr": "Painel “Meus lembretes” com o lembrete mensal e o aviso de etanol.",
+      "target": {
+        "x": 120,
+        "y": 526,
+        "width": 840,
+        "height": 866
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu27-s5",
+      "navTitlePtBr": "Saiba quando chegam",
+      "textOnly": true,
+      "textOnlyReasonPtBr": "Passo de explicação, sem tela própria no aplicativo.",
+      "state": "Saiba quando chegam",
+      "prerequisite": "Cidade escolhida.",
+      "instructionPtBr": "Os avisos são avaliados depois de cada sincronização semanal; não são em tempo real.",
+      "controlLabelPtBr": "Configurações",
+      "expectedPtBr": "O aviso de queda na cidade compara a semana nova com a anterior, então a primeira importação só cria a base.",
+      "recoveryPtBr": "Se demorarem, confira em \"Configurações\" as regras de sincronização e de Wi-Fi.",
+      "availability": "Disponível",
+      "claimClass": "text-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

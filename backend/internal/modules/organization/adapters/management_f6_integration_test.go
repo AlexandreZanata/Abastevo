@@ -39,7 +39,8 @@ func grantF6Tables(t *testing.T, f *orgtest.Fixture) {
 		org_report_schedules, org_recurring_and_fine_costs, org_payable_statements,
 		org_retention_and_holds, org_consolidation_grants, org_custom_roles, org_voluntary_price_publications
 	TO ` + role + `; GRANT USAGE ON SEQUENCE org_work_orders_number_seq TO ` + role + `;
-	GRANT SELECT ON org_expenses, org_expense_review_entries, org_fueling_review_entries, org_trip_review_entries, org_meter_reading_states, org_meter_segments, org_asset_tanks, org_fueling_warnings, org_fuelings, org_trips, org_documents, org_sync_review_items, org_sync_review_resolutions, org_meters, org_meter_readings, org_finance_periods, org_asset_unit_periods, org_asset_cost_centre_periods, org_assets, org_units, org_cost_centres TO ` + role
+	GRANT EXECUTE ON FUNCTION org_fueling_import_service(uuid,uuid,text,timestamptz,timestamptz) TO ` + role + `;
+	GRANT SELECT ON org_imported_fuelings, org_fueling_imports, org_fueling_import_lines, org_fueling_import_reversals, org_expenses, org_expense_splits, org_expense_split_parts, org_expense_review_entries, org_fueling_review_entries, org_trip_review_entries, org_meter_reading_states, org_meter_segments, org_asset_tanks, org_fueling_warnings, org_fuelings, org_trips, org_documents, org_sync_review_items, org_sync_review_resolutions, org_meters, org_meter_readings, org_finance_periods, org_asset_unit_periods, org_asset_cost_centre_periods, org_assets, org_units, org_cost_centres TO ` + role
 	if _, err := f.Admin.Exec(t.Context(), stmt); err != nil {
 		t.Fatal("grant f6 tables:", err)
 	}
@@ -161,6 +162,12 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 	if disp["recognized_expense_centavos"] != float64(24000) || disp["pool_quantity_after_milli"] != float64(60000) || disp["pool_value_after_centavos"] != float64(36000) {
 		t.Fatal("stock moving average valuation mismatch", disp)
 	}
+	// Fuel from the own tank has no reading; the single tank of the vehicle is
+	// not what is missing.
+	consumption := matrixCall(t, fx, router, owner, base+"/intelligence/consumption/read", map[string]any{"asset_id": assetID}, 200, "", "", nil)["consumption"].(map[string]any)
+	if w := consumption["vehicles"].([]any)[0].(map[string]any)["waiting"].(map[string]any); w["fuelings"] != float64(1) || w["reason"] != "READING_MISSING" {
+		t.Fatal("consumption of an own-tank fueling", w)
+	}
 
 	// 3. Maintenance plan + work order lifecycle + availability hold
 	planRes := matrixCall(t, fx, router, owner, base+"/maintenance/plans/save", map[string]any{
@@ -279,6 +286,12 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 	matrixCall(t, fx, router, owner, base+"/consolidation/grants/save", map[string]any{
 		"schema_version": 1, "operation_id": onboardingID(t), "action": "DELETION_REPLAY", "category": "TRIPS", "target_id": assetID, "reason": "purge attempt",
 	}, 409, "HOLD_OPEN", "", nil)
+	matrixCall(t, fx, router, owner, base+"/consolidation/grants/save", map[string]any{
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "LEGAL_HOLD", "category": "TRIPS", "target_id": assetID, "hold_active": false, "reason": "litigio encerrado",
+	}, 200, "", "", nil)
+	matrixCall(t, fx, router, owner, base+"/consolidation/grants/save", map[string]any{
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "DELETION_REPLAY", "category": "TRIPS", "target_id": assetID, "reason": "purge after release",
+	}, 200, "", "", nil)
 
 	// 6. Real F6 Exports via worker dispatcher & MinIO: accounting CSV, PDF, full ZIP
 	for _, kind := range []string{"fin.accounting_competence.csv", "rpt.period_summary.pdf", "org.full_export.zip"} {

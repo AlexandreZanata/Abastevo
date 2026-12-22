@@ -76,7 +76,7 @@ Drivers with high mileage, including taxi and ride-hailing drivers or small flee
 
 ## In the app
 
-The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/gnv-compensa/#como-fazer-no-aplicativo) were taken on November 17, 2026. They show ANP reference prices for the survey week. Check the station for its current pump price.
+The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/gnv-compensa/#como-fazer-no-aplicativo) were taken on November 17 and December 22, 2026. They show ANP reference prices for the survey week. Check the station for its current pump price.
 
 1. Under **Prices in your city**, scroll to **CNG**. The card shows the amount per m³ and the number of stations in that survey sample.
 2. Record the CNG reference and the gasoline or ethanol reference from the same week, then compare the cost per kilometer.

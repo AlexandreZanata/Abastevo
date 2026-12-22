@@ -29,7 +29,7 @@ func (q *Queries) CanonicalReviewEmployee(ctx context.Context, arg CanonicalRevi
 
 const insertMeterHeldReading = `-- name: InsertMeterHeldReading :exec
 INSERT INTO org_meter_held_readings(org_id,review_item_id,operation_id,reading_id,asset_id,meter_id,segment_id,value,occurred_at,occurred_submicro,entry_zone,device_offset_seconds,origin,method,request_hash,unit_id)
-SELECT a.org_id,CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),a.id,CAST($4::text AS uuid),CAST($5::text AS uuid),$6::bigint,$7::timestamptz,$8::smallint,$9::text,$10::bigint,$11::text,$12::text,$13::text,a.unit_id
+SELECT a.org_id,CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),a.id,CAST($4::text AS uuid),CAST($5::text AS uuid),$6::bigint,$7::timestamptz,$8::smallint,$9::text,$10::bigint,$11::text,$12::text,$13::text,org_asset_unit_at(a.org_id,a.id,$7::timestamptz)
 FROM org_assets a WHERE a.org_id=CAST($14::text AS uuid) AND a.id=CAST($15::text AS uuid)
 `
 
@@ -183,24 +183,36 @@ LEFT JOIN org_sync_review_resolutions z ON(z.org_id,z.review_item_id)=(i.org_id,
 WHERE i.org_id=CAST($1::text AS uuid) AND i.operation_type='meter.reading.record' AND i.operation_schema=1
 AND($2::text='' OR i.id>CAST(NULLIF($2::text,'') AS uuid))
 AND($3::text='' OR CASE WHEN z.outcome='ACCEPTED' THEN 'RESOLVED_ACCEPTED' WHEN z.outcome='REFUSED' THEN 'RESOLVED_REFUSED' WHEN a.received_at+make_interval(secs=>i.expiry_days::int*86400)<=$4::timestamptz THEN 'EXPIRED_UNRESOLVED' ELSE 'OPEN' END=$3::text)
-ORDER BY i.id LIMIT $5::int
+AND($5::boolean OR h.unit_id=ANY($6::text[]::uuid[]) OR h.asset_id=ANY($7::text[]::uuid[])
+  OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=i.org_id AND l.team_id=ANY($8::text[]::uuid[]) AND l.employee_id IN(i.author_employee_id)
+   AND l.started_at<=a.received_at AND(l.ended_at IS NULL OR l.ended_at>a.received_at)))
+ORDER BY i.id LIMIT $9::int
 `
 
 type ListMeterReviewIDsParams struct {
-	OrgID    string             `json:"org_id"`
-	AfterID  string             `json:"after_id"`
-	State    string             `json:"state"`
-	At       pgtype.Timestamptz `json:"at"`
-	RowLimit int32              `json:"row_limit"`
+	OrgID       string             `json:"org_id"`
+	AfterID     string             `json:"after_id"`
+	State       string             `json:"state"`
+	At          pgtype.Timestamptz `json:"at"`
+	ReachAll    bool               `json:"reach_all"`
+	ReachUnits  []string           `json:"reach_units"`
+	ReachAssets []string           `json:"reach_assets"`
+	ReachTeams  []string           `json:"reach_teams"`
+	RowLimit    int32              `json:"row_limit"`
 }
 
-// Uses the same elapsed review-expiry-v1 deadline as ReadMeterReview.
+// Uses the same elapsed review-expiry-v1 deadline as ReadMeterReview, within
+// the reviewer's reach over the stored held reading (B-BR-EMP-700).
 func (q *Queries) ListMeterReviewIDs(ctx context.Context, arg ListMeterReviewIDsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, listMeterReviewIDs,
 		arg.OrgID,
 		arg.AfterID,
 		arg.State,
 		arg.At,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachAssets,
+		arg.ReachTeams,
 		arg.RowLimit,
 	)
 	if err != nil {

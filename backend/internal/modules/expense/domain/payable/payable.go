@@ -47,7 +47,7 @@ func (r redacted) Format(f fmt.State, _ rune)   { _, _ = io.WriteString(f, r.Str
 func (r redacted) LogValue() slog.Value         { return slog.StringValue(r.String()) }
 func (r redacted) MarshalJSON() ([]byte, error) { return json.Marshal(r.String()) }
 
-// Kind is the closed obligation kind; ADVANCE belongs to EMP-FIN-003.
+// Kind is the closed obligation kind; an advance has its own ledger (B-BR-EMP-770).
 type Kind string
 
 const (

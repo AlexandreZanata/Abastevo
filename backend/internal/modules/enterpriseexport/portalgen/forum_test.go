@@ -36,6 +36,7 @@ func planForum(t *testing.T, rows ...enterpriseexport.ForumPost) *forumPlan {
 }
 
 func TestForumSlugsFollowTheSharedRuleWithACap(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"Etanol ou Gasolina? A regra dos 70% em Cuiabá": "etanol-ou-gasolina-a-regra-dos-70-em-cuiaba",
 		"Alta Floresta D'Oeste: preços":                 "alta-floresta-doeste-precos",
@@ -61,6 +62,7 @@ func TestForumSlugsFollowTheSharedRuleWithACap(t *testing.T) {
 }
 
 func TestForumRoutesAreStableUniqueAndOrderIndependent(t *testing.T) {
+	t.Parallel()
 	a := forumRow("abcdef12-0000-4000-8000-000000000001", "FUELS", "Combustíveis", "Preço da gasolina")
 	plan := planForum(t, a)
 	if got := plan.Posts[0].Route; got != "/forum/combustiveis/preco-da-gasolina-abcdef12/" {
@@ -103,6 +105,7 @@ func TestForumRoutesAreStableUniqueAndOrderIndependent(t *testing.T) {
 }
 
 func TestForumHeadsAreUniqueAndBounded(t *testing.T) {
+	t.Parallel()
 	a := forumRow("aaaaaaaa-0000-4000-8000-000000000001", "FUELS", "Combustíveis", "Preço da gasolina")
 	b := forumRow("bbbbbbbb-0000-4000-8000-000000000002", "FUELS", "Combustíveis", "Preço da gasolina")
 	c := forumRow("cccccccc-0000-4000-8000-000000000003", "ELECTRIC", "Eletromobilidade", "Preço da gasolina")
@@ -131,6 +134,7 @@ func TestForumHeadsAreUniqueAndBounded(t *testing.T) {
 }
 
 func TestForumFuelProductsMapToFuelHubs(t *testing.T) {
+	t.Parallel()
 	for wire, product := range forumFuelProducts {
 		if fuelSlug(product) == "" {
 			t.Errorf("forum fuel %s maps to %s without a hub slug", wire, product)
@@ -141,7 +145,20 @@ func TestForumFuelProductsMapToFuelHubs(t *testing.T) {
 	}
 }
 
+// postContent is the article column of a publication page: its body, call to
+// action, related links and source note.
+func postContent(t *testing.T, page string) string {
+	t.Helper()
+	_, rest, found := strings.Cut(page, `<div class="post-content">`)
+	content, _, closed := strings.Cut(rest, `<p class="post-source">`)
+	if !found || !closed {
+		t.Fatal("publication page lacks its article column")
+	}
+	return content
+}
+
 func TestForumPagesOnTheGeneratedPortal(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	pages := portalPages(t, out)
 	forumPages := []string{"forum/index.html", "forum/combustiveis/index.html", "forum/eletromobilidade/index.html",
@@ -158,17 +175,20 @@ func TestForumPagesOnTheGeneratedPortal(t *testing.T) {
 	post := pages[forumPost1]
 	for _, want := range []string{
 		"<h1>Etanol ou gasolina em Cuiabá? A regra dos 70%</h1>",
-		`Por <a href="/sobre/">Equipe abastevo</a> · Publicado em <time datetime="2026-10-20T13:00:00Z">20/10/2026</time> · Atualizado em <time datetime="2026-10-22T09:30:00Z">22/10/2026</time>`,
-		`<a class="tag" href="/precos/mt/">Preço dos combustíveis em Mato Grosso</a>`,
-		`<a class="tag" href="/precos/mt/cuiaba/">Preços em Cuiabá (MT)</a>`,
-		`<a class="tag" href="/precos/etanol/">Preço do etanol hidratado por estado</a>`,
-		`<a class="tag" href="/postos/` + seoID(1) + `/">Preços do posto Auto Posto Cuiabá Ltda</a>`,
+		`<a class="post-author" href="/sobre/">Equipe abastevo</a>`,
+		`<time datetime="2026-10-20T13:00:00Z">20 out. 2026</time>`,
+		`Atualizado em <time datetime="2026-10-22T09:30:00Z">22 out. 2026</time>`,
+		`<p class="post-action"><a href="/precos/mt/cuiaba/">Consultar preços em Cuiabá (MT)</a></p>`,
+		`<a href="/precos/mt/">Preço dos combustíveis em Mato Grosso</a>`,
+		`<a href="/precos/etanol/">Preço do etanol hidratado por estado</a>`,
+		`<a href="/postos/` + seoID(1) + `/">Preços do posto Auto Posto Cuiabá Ltda</a>`,
 		"<p>O etanol compensa quando custa até 70% da gasolina.</p>",
 		"<h2>Como fazer a conta</h2>",
 		"<ul><li>Divida o preço do etanol pelo da gasolina.</li><li>Até 0,70: etanol.</li></ul>",
 		"<p>Veja o preço de cada posto<br>na página da cidade.</p>",
-		"<h2>Outras publicações</h2>", `href="/` + strings.TrimSuffix(forumPost3, "index.html") + `">Diesel S10 em Várzea Grande</a>`,
-		"<h2>Categorias do fórum</h2>", `href="/forum/eletromobilidade/">Publicações sobre Eletromobilidade</a>`,
+		`<h2 id="post-others">Outras publicações</h2>`, `href="/` + strings.TrimSuffix(forumPost3, "index.html") + `">`,
+		"<strong>Diesel S10 em Várzea Grande</strong>", `<h2 id="post-categories">Categorias do fórum</h2>`,
+		`<a class="post-back" href="/forum/">`, `data-post-share data-url="` + seoSite + `/` + strings.TrimSuffix(forumPost1, "index.html") + `"`, `href="/forum/eletromobilidade/">Publicações sobre Eletromobilidade</a>`,
 		`<a href="/#aplicativo">Acompanhe o fórum e os preços no aplicativo abastevo</a>`,
 		`<meta property="og:type" content="article">`, `<meta property="article:modified_time" content="2026-10-22T09:30:00Z">`,
 	} {
@@ -177,12 +197,13 @@ func TestForumPagesOnTheGeneratedPortal(t *testing.T) {
 		}
 	}
 	statewide := pages[forumPost2]
-	if strings.Contains(statewide, "Atualizado em") || !strings.Contains(statewide, `<a class="tag" href="/precos/sp/">`) ||
-		strings.Contains(statewide, `class="tag" href="/precos/sp/sao-paulo/"`) || strings.Contains(statewide, `class="tag" href="/postos/`) {
+	if content := postContent(t, statewide); strings.Contains(statewide, "Atualizado em") ||
+		!strings.Contains(content, `<a href="/precos/sp/">Consultar preços em São Paulo</a>`) ||
+		strings.Contains(content, `href="/precos/sp/sao-paulo/"`) || strings.Contains(content, `href="/postos/`) {
 		t.Error("statewide post shows an update or links data it is not about")
 	}
-	if diesel := pages[forumPost3]; !strings.Contains(diesel, `<a class="tag" href="/precos/diesel-s10/">Preço do diesel S10 por estado</a>`) ||
-		!strings.Contains(diesel, `<a class="tag" href="/precos/mt/varzea-grande/">Preços em Várzea Grande (MT)</a>`) {
+	if diesel := postContent(t, pages[forumPost3]); !strings.Contains(diesel, `<a href="/precos/diesel-s10/">Preço do diesel S10 por estado</a>`) ||
+		!strings.Contains(diesel, `<a href="/precos/mt/varzea-grande/">Consultar preços em Várzea Grande (MT)</a>`) {
 		t.Error("diesel post lacks its fuel hub or city link")
 	}
 
@@ -287,6 +308,7 @@ func stripTags(body string) string {
 }
 
 func TestForumEscapesHostileText(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	body := readPortal(t, out, forumPost4)
 	for _, forbidden := range []string{"<script>alert", "<img src=x", "<b>negrito", "</script><b>"} {
@@ -316,6 +338,7 @@ func TestForumEscapesHostileText(t *testing.T) {
 // post, as the next release after a hide does: the page is gone (404), the
 // sitemap and every module drop it, and no link points at it.
 func TestForumPostLeavesTheNextRelease(t *testing.T) {
+	t.Parallel()
 	snapshot := writeSEOFixtureWithoutForum(t)
 	posts := seoForumFixture()
 	writeForumSection(t, snapshot, append(posts[:2:2], posts[3]))
@@ -344,6 +367,7 @@ func TestForumPostLeavesTheNextRelease(t *testing.T) {
 }
 
 func TestPortalWithoutForumHasNoForumRoutes(t *testing.T) {
+	t.Parallel()
 	out := filepath.Join(t.TempDir(), "portal")
 	if _, err := Generate(Options{SnapshotDir: writeSEOFixtureWithoutForum(t), OutputDir: out, Indexable: true, SiteURL: seoSite, LandingURL: seoSite}); err != nil {
 		t.Fatal(err)
@@ -365,6 +389,7 @@ func TestPortalWithoutForumHasNoForumRoutes(t *testing.T) {
 }
 
 func TestOfficialOnlyBuildHasNoForum(t *testing.T) {
+	t.Parallel()
 	snapshot := writeSEOFixture(t)
 	writeOfficialFixture(t, snapshot)
 	out := filepath.Join(t.TempDir(), "portal")
@@ -380,6 +405,7 @@ func TestOfficialOnlyBuildHasNoForum(t *testing.T) {
 }
 
 func TestForumSectionMustMatchTheExportManifest(t *testing.T) {
+	t.Parallel()
 	cases := map[string]func(t *testing.T, dir string){
 		"count mismatch": func(t *testing.T, dir string) {
 			writeForumSection(t, dir, seoForumFixture())
@@ -408,6 +434,7 @@ func TestForumSectionMustMatchTheExportManifest(t *testing.T) {
 }
 
 func TestForumInvalidRowsFailClosed(t *testing.T) {
+	t.Parallel()
 	for name, mutate := range map[string]func(*enterpriseexport.ForumPost){
 		"duplicate id":            nil,
 		"upper-case id":           func(p *enterpriseexport.ForumPost) { p.PostID = strings.ToUpper(p.PostID) },
@@ -437,6 +464,7 @@ func TestForumInvalidRowsFailClosed(t *testing.T) {
 // the category hub is bounded, every page fits the HTML gzip budget and
 // every post keeps at least three inbound body links.
 func TestForumAtScaleFitsTheBudgets(t *testing.T) {
+	t.Parallel()
 	posts := make([]enterpriseexport.ForumPost, 0, 400)
 	body := strings.TrimSpace(strings.Repeat("Parágrafo editorial longo sobre preços e consumo de combustível. ", 60))
 	if utf8.RuneCountInString(body) > 4000 {
@@ -469,6 +497,7 @@ func TestForumAtScaleFitsTheBudgets(t *testing.T) {
 }
 
 func TestForumSinglePostKeepsThreeInboundLinks(t *testing.T) {
+	t.Parallel()
 	snapshot := writeSEOFixtureWithoutForum(t)
 	writeForumSection(t, snapshot, seoForumFixture()[3:])
 	out := filepath.Join(t.TempDir(), "portal")
@@ -482,6 +511,7 @@ func TestForumSinglePostKeepsThreeInboundLinks(t *testing.T) {
 }
 
 func TestForumLandingRouteGuideChip(t *testing.T) {
+	t.Parallel()
 	t.Run("renders_chip_when_landing_enabled_and_route_allowlisted", func(t *testing.T) {
 		posts := seoForumFixture()
 		posts[0].LandingRoute = "/guias/etanol-ou-gasolina/"
@@ -495,20 +525,20 @@ func TestForumLandingRouteGuideChip(t *testing.T) {
 		}
 
 		post1 := readPortal(t, out, forumPost1)
-		wantChip1 := `<a class="tag" href="/guias/etanol-ou-gasolina/">Guia completo: quando o etanol compensa mais que a gasolina</a>`
-		if !strings.Contains(post1, wantChip1) {
-			t.Errorf("post 1 missing guide chip %q", wantChip1)
+		wantGuide := `<p class="post-action"><a href="/guias/etanol-ou-gasolina/">Ler guia completo: quando o etanol compensa mais que a gasolina</a></p>`
+		if !strings.Contains(post1, wantGuide) || strings.Count(post1, `href="/guias/etanol-ou-gasolina/"`) != 1 {
+			t.Errorf("post 1 wants its guide as the only call to action %q", wantGuide)
 		}
 
 		post4 := readPortal(t, out, forumPost4)
-		wantChip4 := `<a class="tag" href="/ferramentas/etanol-ou-gasolina/">Calculadora: etanol ou gasolina</a>`
-		if !strings.Contains(post4, wantChip4) {
-			t.Errorf("post 4 missing tool chip %q", wantChip4)
+		wantTool := `<p class="post-action"><a href="/ferramentas/etanol-ou-gasolina/">Comparar etanol e gasolina</a></p>`
+		if !strings.Contains(post4, wantTool) {
+			t.Errorf("post 4 missing tool action %q", wantTool)
 		}
 
 		post2 := readPortal(t, out, forumPost2)
 		if strings.Contains(post2, "/guias/rota-nao-listada/") {
-			t.Error("unallowlisted landing route leaked as chip")
+			t.Error("unallowlisted landing route leaked as a link")
 		}
 
 		if _, err := Verify(out, VerifyOptions{SiteURL: seoSite}); err != nil {

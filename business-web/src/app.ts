@@ -2,7 +2,7 @@ import { CompanyApi, type SessionPort } from './api.js';
 import { CompanyController, unavailableMemberships, type MembershipSource, type Phase, type State } from './controller.js';
 import { CREATE, HOME, LOGIN, organizationPath, setupPath, route } from './model.js';
 import { mountOverview } from './overview.js';
-import { CurrentMemberships, orgNotice, suspendedNotice } from './company.js';
+import { CurrentMemberships, orgNotice, reachNotice, suspendedNotice } from './company.js';
 import { EmployeeAccessApi } from './employees.js';
 import { mountEmployeeAccess } from './panel.js';
 import { mountRolePanel } from './rolepanel.js';
@@ -11,14 +11,33 @@ import { MissionBoardApi } from './missions.js';
 import { mountMissionBoard } from './missionpanel.js';
 import { mountTripReviews } from './tripreviewpanel.js';
 import { mountOpenTrips } from './opentrippanel.js';
+import { mountTripList } from './triplistpanel.js';
+import { mountApprovals } from './approvalpanel.js';
 import { mountHeldTrips } from './heldtrippanel.js';
 import { mountHeldCosts } from './heldcostpanel.js';
 import { mountExpenseReviewPanel } from './expensereviewpanel.js';
 import { mountFuelReviews } from './fuelreviewpanel.js';
 import { CheckPanelApi } from './checks.js';
 import { mountMaintenance } from './maintenancepanel.js';
+import { mountStructure } from './structurepanel.js';
+import { mountLegal } from './legalpanel.js';
+import { mountOwnership } from './ownershippanel.js';
+import { mountTrackingPolicy } from './trackingpolicy.js';
+import { mountPeople } from './peoplepanel.js';
+import { mountVehicles } from './vehiclespanel.js';
 import { mountSupport } from './supportpanel.js';
 import { mountBudgets } from './budgetpanel.js';
+import { mountConsumption } from './consumptionpanel.js';
+import { mountSuppliers } from './supplierspanel.js';
+import { mountDelegations } from './delegationspanel.js';
+import { mountImports } from './importpanel.js';
+import { mountHistory } from './historypanel.js';
+import { mountReimbursements } from './reimbursementpanel.js';
+import { mountAdvances } from './advancepanel.js';
+import { mountPayables } from './payablepanel.js';
+import { mountFindingLimits } from './findinglimitpanel.js';
+import { mountApprovalLimits } from './approvallimitpanel.js';
+import { mountExpenseCategories } from './expensecategorypanel.js';
 import { mountPeriods } from './periodpanel.js';
 import { mountConnections } from './connectionpanel.js';
 import { mountInbox } from './noticepanel.js';
@@ -37,6 +56,7 @@ import { PlanOverviewApi } from './subscriptions.js';
 import { mountPlanPanel } from './subscriptionpanel.js';
 import { DataApi } from './data.js';
 import { mountDataPanel } from './datapanel.js';
+import { mountPriceWatches } from './pricewatchpanel.js';
 
 const COPY: Partial<Record<Phase, [string, string]>> = {
   loading: ['Carregando seu espaço', 'Verificando seu acesso. Aguarde um instante.'],
@@ -63,6 +83,12 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   };
   const key = el<HTMLInputElement>('account-key');
   const form = el<HTMLFormElement>('login-form');
+  function visit(title:HTMLElement) {
+    if (title.closest('[hidden]')) return;
+    title.tabIndex = -1;
+    title.focus({preventScroll:true});
+    title.scrollIntoView({block:'start'});
+  }
   function sections(ready:boolean) {
     const jumps = el('workspace-jumps');
     const picker = el<HTMLSelectElement>('workspace-destination');
@@ -78,10 +104,10 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     go.disabled = true;
     const targets = new Map<string,HTMLElement>();
     const groups: Record<string,string[]> = {
-      'Pessoas e frota': ['employees','roles','fleet','templates'],
-      'Operação': ['missions','running','trips','heldtrips','fuels','expenses','heldcosts','checks','ops','maintenance'],
-      'Gestão e finanças': ['intel','budgets','periods','exports','audit'],
-      'Empresa': ['notices','connections','support','subscription','data','agreements'],
+      'Pessoas e frota': ['employees','people','roles','delegations','structure','fleet','vehicles','suppliers','imports','templates'],
+      'Operação': ['approvals','missions','running','triplist','trips','heldtrips','fuels','expenses','heldcosts','checks','ops','gps','maintenance'],
+      'Gestão e finanças': ['intel','consumption','history','findinglimits','approvallimits','categories','reimbursements','advances','payables','budgets','periods','exports','audit'],
+      'Empresa': ['legal','ownership','notices','connections','support','subscription','data','pricewatches','agreements'],
     };
     if (ready) {
       for (const panel of doc.querySelectorAll<HTMLElement>('#workspace > section[aria-labelledby]:not([hidden])')) {
@@ -111,9 +137,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
       const title = targets.get(id);
       if (!title || title.closest('[hidden]')) return;
       picker.value = id; go.disabled = false;
-      title.tabIndex = -1;
-      title.focus({preventScroll:true});
-      title.scrollIntoView({block:'start'});
+      visit(title);
     }
     go.onclick = () => jump(picker.value);
     const normalize = (value:string) => value.trim().normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
@@ -155,17 +179,38 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const overview = api ? mountOverview(doc, api, message => controller.reset(message), id => { void missions?.inspect(id); }) : null;
   const panel = api ? mountEmployeeAccess(doc, browser, new EmployeeAccessApi(api), message => controller.reset(message)) : null;
   const roles = api ? mountRolePanel(doc, browser, api, message => controller.reset(message)) : null;
+  const delegations = api ? mountDelegations(doc, browser, api, message => controller.reset(message)) : null;
   const fleet = api ? mountFleet(doc, browser, api, message => controller.reset(message), id => { void missions?.planFor(id); }) : null;
   const missions = api ? mountMissionBoard(doc, browser, new MissionBoardApi(api), message => controller.reset(message)) : null;
   const trips = api ? mountTripReviews(doc, browser, api, message => controller.reset(message), trip => { void ops?.showTrack(trip); }) : null;
   const running = api ? mountOpenTrips(doc, browser, api, message => controller.reset(message)) : null;
   const heldTrips = api ? mountHeldTrips(doc, browser, api, message => controller.reset(message)) : null;
-  const fuels = api ? mountFuelReviews(doc, browser, api, message => controller.reset(message)) : null;
-  const expenses = api ? mountExpenseReviewPanel(doc, browser, api, message => controller.reset(message)) : null;
+  const openCost = (kind: 'FUELING' | 'EXPENSE', id: string): void => {
+    visit(el(kind === 'FUELING' ? 'fuels-title' : 'expenses-title'));
+    if (kind === 'FUELING') void fuels?.open(id); else void expenses?.review(id);
+  };
+  const fuels = api ? mountFuelReviews(doc, browser, api, message => controller.reset(message), openCost) : null;
+  const expenses = api ? mountExpenseReviewPanel(doc, browser, api, message => controller.reset(message), openCost) : null;
   const heldCosts = api ? mountHeldCosts(doc, browser, api, message => controller.reset(message)) : null;
   const maintenance = api ? mountMaintenance(doc, browser, api, message => controller.reset(message)) : null;
+  const structure = api ? mountStructure(doc, browser, api, message => controller.reset(message)) : null;
+  const legal = api ? mountLegal(doc, browser, api, message => controller.reset(message)) : null;
+  const ownership = api ? mountOwnership(doc, browser, api, message => controller.reset(message), () => { void controller.revalidate(target); }) : null;
+  const gps = api ? mountTrackingPolicy(doc, browser, api, message => controller.reset(message)) : null;
+  const people = api ? mountPeople(doc, browser, api, message => controller.reset(message)) : null;
+  const vehicles = api ? mountVehicles(doc, browser, api, message => controller.reset(message)) : null;
   const support = api ? mountSupport(doc, browser, api, message => controller.reset(message)) : null;
+  const consumption = api ? mountConsumption(doc, api, message => controller.reset(message)) : null;
+  const suppliers = api ? mountSuppliers(doc, browser, api, message => controller.reset(message)) : null;
+  const imports = api ? mountImports(doc, browser, api, message => controller.reset(message)) : null;
+  const pastFuels = api ? mountHistory(doc, browser, api, message => controller.reset(message)) : null;
   const budgets = api ? mountBudgets(doc, browser, api, message => controller.reset(message)) : null;
+  const reimbursed = api ? mountReimbursements(doc, browser, api, message => controller.reset(message)) : null;
+  const advances = api ? mountAdvances(doc, browser, api, message => controller.reset(message)) : null;
+  const payables = api ? mountPayables(doc, browser, api, message => controller.reset(message)) : null;
+  const limits = api ? mountFindingLimits(doc, browser, api, message => controller.reset(message)) : null;
+  const levels = api ? mountApprovalLimits(doc, browser, api, message => controller.reset(message)) : null;
+  const categories = api ? mountExpenseCategories(doc, browser, api, message => controller.reset(message)) : null;
   const periods = api ? mountPeriods(doc, browser, api, message => controller.reset(message)) : null;
   const connectors = api ? mountConnections(doc, browser, api, message => controller.reset(message)) : null;
   const inbox = api ? mountInbox(doc, browser, api, message => controller.reset(message)) : null;
@@ -176,8 +221,24 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const intel = api ? mountIntelligencePanel(doc, browser, new IntelligenceApi(api), message => controller.reset(message)) : null;
   const agreements = api ? mountAgreementsPanel(doc, browser, new AgreementsApi(api), message => controller.reset(message)) : null;
   const billing = api ? mountPlanPanel(doc, new PlanOverviewApi(api), message => controller.reset(message)) : null;
+  const watches = api ? mountPriceWatches(doc, browser, api, message => controller.reset(message)) : null;
   const data = api ? mountDataPanel(doc, browser, new DataApi(api), message => controller.reset(message)) : null;
-  const panels = [panel, roles, fleet, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, inbox, maintenance, periods, budgets, support, reports, connectors, agreements, billing, data];
+  const triplist = api ? mountTripList(doc, api, message => controller.reset(message), {
+    trip: id => { void trips?.open(id); }, fuel: id => { void fuels?.open(id); }, expense: id => { void expenses?.review(id); },
+    held: () => { visit(el('heldtrips-title')); void heldTrips?.list(); },
+  }) : null;
+  // The inbox opens the queue in its own section, where the decision is made.
+  const approvals = api ? mountApprovals(doc, api, message => controller.reset(message), (key, state) => {
+    const open = {
+      trips: () => trips?.list(false, false), fuels: () => fuels?.list(false, false), expenses: () => expenses?.switchTo(false, false), quotes: () => maintenance?.list('review'),
+      heldtrips: () => heldTrips?.list(state || undefined), heldfuels: () => heldCosts?.list('FUELING', state || undefined), heldexpenses: () => heldCosts?.list('EXPENSE', state || undefined),
+      heldreadings: () => fleet?.held.list(state || undefined),
+    };
+    const section = { trips: 'trips', fuels: 'fuels', expenses: 'expenses', quotes: 'maintenance', heldtrips: 'heldtrips', heldfuels: 'heldcosts', heldexpenses: 'heldcosts', heldreadings: 'held' }[key];
+    visit(el(section + '-title'));
+    void open[key]();
+  }) : null;
+  const panels = [approvals, triplist, panel, people, roles, delegations, structure, legal, ownership, gps, fleet, vehicles, suppliers, imports, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, consumption, pastFuels, limits, levels, categories, inbox, maintenance, periods, budgets, reimbursed, advances, payables, support, reports, connectors, agreements, billing, data, watches];
   const setup = api ? mountOrganizationSetup(doc, browser, new OrganizationSetupApi(api), message => controller.reset(message), id => {
     if (target.kind !== 'create' && target.kind !== 'setup') return;
     const path = setupPath(id);
@@ -286,7 +347,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     }
     const guidance = mode === 'PILOT' ? 'Piloto gratuito. Use apenas identificadores internos para a equipe e a frota. Não envie documentos pessoais, dados sensíveis, fotos ou localização.' :
       mode === 'SYNTHETIC' ? 'Demonstração. Use apenas dados fictícios.' : '';
-    const notice = state.selected ? [orgNotice(state.selected),guidance].filter(Boolean).join(' ') : '';
+    const notice = state.selected ? [orgNotice(state.selected),reachNotice(state.authority),guidance].filter(Boolean).join(' ') : '';
     el('scope-note').hidden = !notice;
     el('scope-note').textContent = notice;
     el('workspace-state-card').classList.toggle('active-overview',state.phase === 'ready');

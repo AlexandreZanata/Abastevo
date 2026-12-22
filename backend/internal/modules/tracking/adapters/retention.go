@@ -21,6 +21,15 @@ type RetentionPGStore struct {
 
 var _ app.RetentionStore = (*RetentionPGStore)(nil)
 
+// heldTrip keeps a trip under a legal hold: one on its category, on the trip
+// or on its vehicle, until that same hold is released (B-BR-EMP-650).
+const heldTrip = `EXISTS(SELECT 1 FROM org_retention_and_holds h
+  WHERE h.org_id=s.org_id AND h.record_kind='LEGAL_HOLD' AND h.hold_active
+   AND (h.target_id IS NULL AND h.category IN ('TRIPS','TRACKING','LOCATION') OR h.target_id=s.trip_id
+    OR h.target_id=(SELECT t.asset_id FROM org_trips t WHERE t.org_id=s.org_id AND t.id=s.trip_id))
+   AND NOT EXISTS(SELECT 1 FROM org_retention_and_holds r WHERE r.org_id=h.org_id AND r.record_kind='LEGAL_HOLD'
+    AND r.category=h.category AND r.target_id IS NOT DISTINCT FROM h.target_id AND NOT r.hold_active AND (r.created_at,r.id)>(h.created_at,h.id)))`
+
 func (s *RetentionPGStore) PurgeExpired(ctx context.Context, orgID *kernel.OrgID, now time.Time) (app.RetentionResult, error) {
 	if s == nil || s.Pool == nil {
 		return app.RetentionResult{}, app.ErrUnavailable
@@ -29,7 +38,9 @@ func (s *RetentionPGStore) PurgeExpired(ctx context.Context, orgID *kernel.OrgID
 	if orgID != nil {
 		orgs = []kernel.OrgID{*orgID}
 	} else {
-		rows, err := s.Pool.Query(ctx, `SELECT org_id::text FROM organizations`)
+		// organizations is hidden from an unscoped serving role: reading it
+		// here returned nothing and expired positions were never deleted.
+		rows, err := s.Pool.Query(ctx, `SELECT org_id::text FROM org_platform_index ORDER BY org_id`)
 		if err != nil {
 			return app.RetentionResult{}, err
 		}
@@ -86,7 +97,7 @@ func (s *RetentionPGStore) PurgeExpired(ctx context.Context, orgID *kernel.OrgID
   (SELECT f.occurred_at FROM org_trip_finishes f WHERE f.org_id=s.org_id AND f.trip_id=s.trip_id),
   (SELECT tr.occurred_at FROM org_trip_transitions tr WHERE tr.org_id=s.org_id AND tr.trip_id=s.trip_id AND tr.command='CANCEL' LIMIT 1)
  ) AS ended_at) end_ref ON end_ref.ended_at IS NOT NULL
- WHERE s.org_id=$1 AND end_ref.ended_at<=$2
+ WHERE s.org_id=$1 AND end_ref.ended_at<=$2 AND NOT `+heldTrip+`
   AND EXISTS(SELECT 1 FROM org_tracking_segments g WHERE g.org_id=s.org_id AND g.session_id=s.id)
   AND (EXISTS(SELECT 1 FROM org_tracking_summaries sm WHERE sm.org_id=s.org_id AND sm.session_id=s.id)
    OR NOT EXISTS(SELECT 1 FROM org_tracking_transitions tr WHERE tr.org_id=s.org_id AND tr.session_id=s.id AND tr.state='ENDED'))`,
@@ -136,7 +147,7 @@ func (s *RetentionPGStore) PurgeExpired(ctx context.Context, orgID *kernel.OrgID
   (SELECT f.occurred_at FROM org_trip_finishes f WHERE f.org_id=s.org_id AND f.trip_id=s.trip_id),
   (SELECT tr.occurred_at FROM org_trip_transitions tr WHERE tr.org_id=s.org_id AND tr.trip_id=s.trip_id AND tr.command='CANCEL' LIMIT 1)
  ) AS ended_at) end_ref ON end_ref.ended_at IS NOT NULL
- WHERE s.org_id=$1
+ WHERE s.org_id=$1 AND NOT `+heldTrip+`
   AND EXISTS(SELECT 1 FROM org_tracking_summaries sm WHERE sm.org_id=s.org_id AND sm.session_id=s.id)
   AND EXISTS(SELECT 1 FROM org_tracking_segments g WHERE g.org_id=s.org_id AND g.session_id=s.id AND g.first_at>end_ref.ended_at)`, org)
 			if err != nil {

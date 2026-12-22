@@ -6,7 +6,7 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
 
 | Term | Meaning |
 |---|---|
-| Admin | The project owner holding the single administrative key. Not an app account. |
+| Admin | The project owner holding the single administrative key. Not an app account. Employees with their own keys and limited permissions follow the [backoffice rules](backoffice.md). |
 | Admin key | `abv_admin_` + 43 base64url chars (32 random bytes). Lives only in the owner's password manager. |
 | Admin session | Opaque server session obtained by presenting the key once. |
 | Tier | Named bundle of capabilities from the frozen catalog (§3). |
@@ -63,6 +63,8 @@ Plan: ADMIN_CONTRIBUTOR_PLAN. Rule IDs: `B-BR-ADM-*` (admin auth), `B-BR-ENT-*` 
 - **ADM-12** Every mutation needs `reason` (10–500 Unicode chars after trim) and
   header `Idempotency-Key` (UUID). Same key + same body replays the stored
   result; same key + different body → `409`.
+
+See [the account directory, timed Premium and VPS CLI](admin-accounts.md) for ADM-13 through ADM-15.
 
 ## 3. Tier catalog and granted tiers (B-BR-ENT)
 
@@ -230,9 +232,9 @@ Admin (cookie session + CSRF on mutations, all `no-store`):
 | `GET /v1/admin/session` | Who-am-I: `{key_fingerprint, expires_at}` |
 | `DELETE /v1/admin/session` | Logout |
 | `POST /v1/admin/sessions/revoke-all` | Revoke all admin sessions |
-| `GET /v1/admin/accounts?q=` | Search (max 20) |
+| `GET /v1/admin/accounts` | [Account directory and search](admin-accounts.md), filtered by status and access. Signed pagination defaults to 20 and allows up to 100. |
 | `GET /v1/admin/accounts/{id}` | Account details, grants and store subscription summary (`paid.state`, `paid.valid_until`) |
-| `POST /v1/admin/accounts/{id}/grants` | `{tier, end_at?, reason, replace?}` |
+| `POST /v1/admin/accounts/{id}/grants` | `{tier, end_at?, days?, reason, replace?, replace_id?}`. PRO days and explicit end times are mutually exclusive. |
 | `GET /v1/admin/grants?tier=&state=&cursor=` | List grants |
 | `POST /v1/admin/grants/{id}/revoke` | `{reason}` |
 | `GET /v1/admin/github/contributors?refresh=` | Snapshot + link/claim state |

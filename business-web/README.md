@@ -120,7 +120,8 @@ approved fueling cost and BRL 321.52 of approved operating costs.
 | `src/controller.ts`, `src/company.ts`, `src/model.ts` | Membership source port, current memberships and role catalog, identity-carrying values. |
 | `src/employees.ts` + `panel.ts`, `src/setup.ts` + `setuppanel.ts`, `src/missions.ts` + `missionpanel.ts`, `src/checks.ts` + `checkpanel.ts` | Feature parsers/controllers (employees and invitations, onboarding and settings, missions, checklists and incidents) and their DOM panels. |
 | `src/overview.ts`, `roles.ts`, `fleet.ts` and their panels | Bounded first-operation summary, role assignments and fleet preparation. |
-| `src/reviewqueue.ts`, `tripreviews.ts`, `fuelreviews.ts`, `expensereviews.ts` and their panels | Scoped queue, record history, reasoned decisions, trip correction proposals and private evidence. Authors can correct their own returned standalone expenses. |
+| `src/reviewqueue.ts`, `tripreviews.ts`, `fuelreviews.ts`, `expensereviews.ts` and their panels | Scoped queue, record history, reasoned decisions, trip and fueling correction proposals and private evidence. Authors can correct their own returned standalone expenses. |
+| `src/people.ts`, `vehicles.ts`, `legal.ts`, `ownership.ts` and their panels, `src/trackingpolicy.ts` | Employee corrections and joins, vehicle status and schedule, declared documents, closure and ownership transfer, trip location rule. |
 | `static/` | `index.html` shell, `404.html`, `robots.txt`, assets. |
 | `scripts/build.mjs`, `scripts/check.mjs` | Build (landing tokens/fonts, fingerprinted ES-module graph, allowlisted dist) and dist verification. |
 | `tests/*.test.mjs` | Node suites: parsers and controllers against in-memory synthetic servers. |
@@ -159,12 +160,16 @@ python3 business-web/tests/browser.py         # real Go API + HTTPS proxy; Playw
 (cd business-web && npm run build && python3 tests/connections.py)
 (cd business-web && npm run build && python3 tests/expensereviews.py)
 (cd business-web && npm run build && python3 tests/tripreviews.py)
+(cd business-web && npm run build && python3 tests/fuelamendments.py)
+(cd business-web && npm run build && python3 tests/budgetoverruns.py)
 (cd business-web && npm run build && python3 tests/opentrips.py)
+(cd business-web && npm run build && python3 tests/triplist.py)
 (cd business-web && npm run build && python3 tests/heldcosts.py)
 (cd business-web && npm run build && python3 tests/invitation.py)
 (cd business-web && npm run build && python3 tests/missionboard.py)   # synthetic routes
 (cd business-web && npm run build && python3 tests/checkpanel.py)     # synthetic routes
 (cd admin-web && npm run build) && python3 business-web/tests/supportaccess.py   # both panels, real API
+(cd admin-web && npm run build) && python3 business-web/tests/backoffice.py      # owner, employee and companies, real API and S3
 ```
 
 `browser.py` migrates only the explicit disposable database, runs the API as a

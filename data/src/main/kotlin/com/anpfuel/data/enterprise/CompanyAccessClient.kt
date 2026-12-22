@@ -153,13 +153,22 @@ class CompanyAccessClient(
         READ_EXPENSE("expenses", "read"), CORRECT_EXPENSE("expenses", "resubmit"), READ_FUELING("fuelings", "read")
     }
 
-    /** A company-bound channel may have been claimed by another screen. Reopen once for the same account and epoch. */
     internal suspend fun postForAuthor(requestOwner: Owner, context: EnterpriseContextSummary, id: String,
         route: AuthorRoute, body: JSONObject = JSONObject()): EnterpriseAccessResult<JSONObject> {
+        if (runCatching { EnterprisePartition.requireId(id) }.isFailure) return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+        return postForMember(requestOwner, context, "${route.collection}/$id/mine/${route.action}", body)
+    }
+
+    /** B-BR-EMP-780: the balances of this member only. */
+    internal suspend fun ownReimbursements(requestOwner: Owner, context: EnterpriseContextSummary, body: JSONObject): EnterpriseAccessResult<JSONObject> =
+        postForMember(requestOwner, context, OWN_REIMBURSEMENTS, body)
+
+    /** A company-bound channel may have been claimed by another screen. Reopen once for the same account and epoch. */
+    private suspend fun postForMember(requestOwner: Owner, context: EnterpriseContextSummary, route: String, body: JSONObject): EnterpriseAccessResult<JSONObject> {
         val binding = currentBinding() ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.SIGN_IN_REQUIRED)
-        if (binding.accountId != context.partition.ownerAccount || binding.origin != context.partition.origin ||
-            runCatching { EnterprisePartition.requireId(id) }.isFailure) return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
-        val path = "/v1/orgs/${context.partition.organizationId}/${route.collection}/$id/mine/${route.action}"
+        if (binding.accountId != context.partition.ownerAccount || binding.origin != context.partition.origin)
+            return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
+        val path = "/v1/orgs/${context.partition.organizationId}/$route"
         val response = post(requestOwner, binding, path, body)
         if (response !is EnterpriseAccessResult.Err || response.error != EnterpriseAccessError.STALE) return response
         when (val opened = open(requestOwner)) {
@@ -226,8 +235,8 @@ class CompanyAccessClient(
             if (!allowed) return EnterpriseAccessResult.Err(EnterpriseAccessError.STALE)
             owned = call
             awaitCompanyResponse(call).use { response ->
-                // Private contexts and author decisions must be withdrawn even on an unreadable denial.
-                if (response.code in setOf(403, 404) && (path in CONTEXT_PATHS || AuthorRoute.entries.any {
+                // Private contexts, author decisions and own balances must be withdrawn even on an unreadable denial.
+                if (response.code in setOf(403, 404) && (path in CONTEXT_PATHS || path.endsWith("/$OWN_REIMBURSEMENTS") || AuthorRoute.entries.any {
                         path.contains("/${it.collection}/") && path.endsWith("/mine/${it.action}")
                     })) return EnterpriseAccessResult.Err(EnterpriseAccessError.ACCESS_DENIED)
                 val content = response.body ?: return EnterpriseAccessResult.Err(EnterpriseAccessError.UNAVAILABLE)
@@ -260,6 +269,7 @@ class CompanyAccessClient(
     companion object {
         private const val COOKIE = "__Host-empresas-session"
         private const val BODY_LIMIT = 64L * 1024
+        private const val OWN_REIMBURSEMENTS = "reimbursements/mine/list"
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private val CONTEXT_PATHS = setOf("/v1/org-access/contexts/list", "/v1/org-access/contexts/read")
     }

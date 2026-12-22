@@ -260,3 +260,5 @@ func TestStatusCancelAreOwnerOnly(t *testing.T) {
 		t.Fatalf("double cancel err = %v", err)
 	}
 }
+
+func (f *fakeClaimStore) ReviewMessage(context.Context, string) (string, error) { return "", nil }

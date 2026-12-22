@@ -94,7 +94,13 @@ func (store *Store) recordChangeTx(ctx context.Context, tx pgx.Tx, scope kernel.
 		if err != nil {
 			return false, domain.ErrUnavailable
 		}
-		if record(row).Event != event {
+		stored := record(row).Event
+		if event.DelegationID == "" {
+			// The stored event may name the delegation noted by its own
+			// transaction; the command is the same one without it.
+			stored.DelegationID = ""
+		}
+		if stored != event {
 			return false, domain.ErrReused
 		}
 		return true, nil

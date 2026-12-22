@@ -91,7 +91,7 @@ is historical evidence, not a completed native-acceptance claim.
 
 Uploads and platform operators:
 
-- **BR-PRIV-020 — Uploads are bounded and inspected.** Type is decided by content, not by name. Limits (defaults): image 5 MiB, PDF 10 MiB, XML 1 MiB. PDF with active content or encryption, XML with external entities, archives and executables are refused. Originals are preserved unmodified once accepted.
+- **BR-PRIV-020 — Uploads are bounded and inspected.** Type is decided by content, not by name. Limits (defaults): image 5 MiB, PDF 10 MiB, XML 1 MiB. PDF with active content or encryption, XML with external entities, archives and executables are refused. Originals are preserved unmodified once accepted; a receipt JPEG is accepted only after the device removes its metadata, location included, without touching the image data (B-BR-EMP-451, EDR-450).
 - **BR-PRIV-021 — Support access is exceptional.** A platform operator opens organization content only inside an approved support session ([modules/back-office](modules/back-office.md)); document content and location need the session to name them explicitly.
 
 ## 5. Use cases

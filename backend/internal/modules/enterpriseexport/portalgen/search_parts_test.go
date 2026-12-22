@@ -11,6 +11,7 @@ import (
 )
 
 func TestLargeRegionalSearchIsPartitionedInsteadOfExceedingFileBudget(t *testing.T) {
+	t.Parallel()
 	rows := make([]searchStation, 12000)
 	for i := range rows {
 		rows[i] = searchStation{ID: fmt.Sprintf("00000000-0000-4000-8000-%012d", i), Name: fmt.Sprintf("[TEST] Station %08d", i), SearchName: fmt.Sprintf("test station %08d", i), LegalName: fmt.Sprintf("[TEST] Legal identity %08d", i), Municipality: "3550308", UF: "SP"}
@@ -42,6 +43,7 @@ func TestLargeRegionalSearchIsPartitionedInsteadOfExceedingFileBudget(t *testing
 }
 
 func TestSearchPartitionIntegrityAndCompatibility(t *testing.T) {
+	t.Parallel()
 	raw, _ := json.Marshal(searchShard{Schema: SearchSchema, Release: "rel", UF: "SP", Count: 2, Stations: []searchStation{{ID: "one", Name: strings.Repeat("a", 200000)}, {ID: "two", Name: strings.Repeat("b", 200000)}}})
 	parts, err := partitionSearchFile("dados/busca/rel/SP.json", raw)
 	if err != nil {

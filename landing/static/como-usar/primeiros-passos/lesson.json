@@ -1,0 +1,189 @@
+{
+  "lessonId": "TU01",
+  "slug": "primeiros-passos",
+  "titlePtBr": "Primeiros passos",
+  "appVersion": "3.1.0-debug",
+  "appSourceSha": "e36472cd39cc58b677ed8ea15588a69fd5e71d31",
+  "steps": [
+    {
+      "stepId": "tu01-s1",
+      "navTitlePtBr": "Leia antes de começar",
+      "image": "/assets/app/first-open-01-terms-gate-720w.webp",
+      "imageSha256": "4802efe11f1c8bf1e4c5af3ec4c2a824eb193c6a35cde104ebe3790998d02fbb",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Leia antes de começar",
+      "prerequisite": "App instalado, na primeira abertura.",
+      "instructionPtBr": "Na primeira abertura aparece \"Antes de começar\". Se quiser, toque em \"Ler os Termos de Uso\" ou \"Ler a Política de Privacidade\"; os dois abrem no navegador.",
+      "controlLabelPtBr": "Antes de começar",
+      "expectedPtBr": "Nada é liberado antes do seu aceite.",
+      "recoveryPtBr": "\"Não aceito · sair do app\" fecha o aplicativo sem registrar nada.",
+      "altPtBr": "Tela “Antes de começar” com os links para os Termos de Uso e a Política de Privacidade, a caixa de aceite e o botão “Aceitar e continuar”.",
+      "target": {
+        "x": 80,
+        "y": 520,
+        "width": 920,
+        "height": 295
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu01-s2",
+      "navTitlePtBr": "Aceite os termos",
+      "image": "/assets/app/first-open-02-accept-terms-720w.webp",
+      "imageSha256": "ae1172fcaf04a0e6987e0d897879cdfa2c3be77a1d4ba19d4ea68325a7b2d50f",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Aceite os termos",
+      "prerequisite": "App instalado, na primeira abertura.",
+      "instructionPtBr": "Marque \"Li e aceito os Termos de Uso e declaro que li a Política de Privacidade.\" e toque em \"Aceitar e continuar\".",
+      "controlLabelPtBr": "Aceitar e continuar",
+      "expectedPtBr": "O botão só funciona depois de marcar a caixa. Em seguida aparece \"Passo 1 de 5\".",
+      "recoveryPtBr": "Se aparecer \"Não foi possível registrar o aceite neste aparelho. Tente novamente.\", toque em \"Aceitar e continuar\" outra vez.",
+      "altPtBr": "Tela de termos com a caixa de aceite marcada e o botão “Aceitar e continuar” ativo.",
+      "target": {
+        "x": 40,
+        "y": 1540,
+        "width": 1000,
+        "height": 132
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu01-s3",
+      "navTitlePtBr": "Escolha como começar",
+      "image": "/assets/app/first-open-03-welcome-720w.webp",
+      "imageSha256": "24da7822798756f74ae58b9589d10ef0d1125ef7954b1c48bb9767d643f3c51e",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Escolha como começar",
+      "prerequisite": "App instalado, na primeira abertura.",
+      "instructionPtBr": "Em \"Compare antes de abastecer\", toque em \"Consultar preços\" para ir direto à cidade, ou em \"Conhecer o app\" para ver a apresentação.",
+      "controlLabelPtBr": "Consultar preços",
+      "expectedPtBr": "Consultar preços é grátis e não pede cadastro.",
+      "recoveryPtBr": "\"Pular\" leva à última página da apresentação; a escolha da cidade continua depois dela.",
+      "altPtBr": "Boas-vindas com o título “Compare antes de abastecer” e os botões “Consultar preços” e “Conhecer o app”.",
+      "target": {
+        "x": 40,
+        "y": 1366,
+        "width": 1000,
+        "height": 128
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+      ],
+      "capturedAt": "2026-12-21",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu01-s4",
+      "navTitlePtBr": "Conheça o app",
+      "image": "/assets/app/first-open-04-works-offline-720w.webp",
+      "imageSha256": "25ca4c3ead117fc88171e1c6adfcd854da132471548370111a0736d8e4714725",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Conheça o app",
+      "prerequisite": "App instalado, na primeira abertura.",
+      "instructionPtBr": "Na apresentação, use \"Avançar\" e \"Voltar\". Ela explica o uso sem internet, as contribuições e os veículos.",
+      "controlLabelPtBr": "Avançar",
+      "expectedPtBr": "Na última página, \"Começar\" ou \"Pular por enquanto\" encerram a apresentação.",
+      "recoveryPtBr": "Tudo o que a apresentação mostra continua disponível depois.",
+      "altPtBr": "Página “Funciona offline” da apresentação, com os botões “Voltar” e “Avançar”.",
+      "target": {
+        "x": 556,
+        "y": 1512,
+        "width": 482,
+        "height": 135
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu01-s5",
+      "navTitlePtBr": "Indique sua cidade",
+      "image": "/assets/app/first-open-07-find-city-720w.webp",
+      "imageSha256": "1df12f1f09bdf3558855a1c2a7c514ee31d6acbf1fb7b27d574ea57e8d4ff074",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Indique sua cidade",
+      "prerequisite": "App instalado, na primeira abertura.",
+      "instructionPtBr": "Em \"Onde você abastece?\", toque em \"Escolher minha cidade\" ou em \"Usar minha localização\". O app já começa a baixar a pesquisa mais recente da ANP.",
+      "controlLabelPtBr": "Escolher minha cidade",
+      "expectedPtBr": "O cartão da pesquisa mostra \"Preços prontos neste aparelho\" quando o download termina.",
+      "recoveryPtBr": "\"Pular por enquanto\" abre o app sem cidade; você escolhe depois em \"Explorar\".",
+      "altPtBr": "Tela “Onde você abastece?” com o cartão da pesquisa da ANP e os botões para escolher a cidade.",
+      "target": {
+        "x": 34,
+        "y": 565,
+        "width": 1012,
+        "height": 142
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+      ],
+      "capturedAt": "2026-12-22",
+      "privacyReviewed": true,
+      "demoOnly": false
+    },
+    {
+      "stepId": "tu01-s6",
+      "navTitlePtBr": "Troque a semana, se quiser",
+      "image": "/assets/app/first-open-06-choose-survey-week-720w.webp",
+      "imageSha256": "667883c95563c86f2db28e5c6973c978874c253dc553f75430d7f53c35ca7a6e",
+      "nativeWidth": 1080,
+      "nativeHeight": 1920,
+      "state": "Troque a semana, se quiser",
+      "prerequisite": "App instalado, na primeira abertura.",
+      "instructionPtBr": "Antes de escolher a cidade, toque em \"Trocar semana\" para usar uma pesquisa anterior. Uma semana antiga pede confirmação em \"Baixar semana histórica?\".",
+      "controlLabelPtBr": "Trocar semana",
+      "expectedPtBr": "A semana escolhida aparece no cartão da pesquisa.",
+      "recoveryPtBr": "Sem internet aparece \"Não foi possível acessar a ANP. Verifique a conexão e tente novamente.\"; toque em \"Tentar novamente\".",
+      "altPtBr": "Lista de semanas de pesquisa da ANP para escolher uma semana anterior.",
+      "target": {
+        "x": 34,
+        "y": 840,
+        "width": 1012,
+        "height": 142
+      },
+      "availability": "Disponível",
+      "claimClass": "visible-state-only",
+      "sourceFiles": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/terms/TermsGate.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
+      ],
+      "capturedAt": "2026-12-16",
+      "privacyReviewed": true,
+      "demoOnly": false
+    }
+  ]
+}

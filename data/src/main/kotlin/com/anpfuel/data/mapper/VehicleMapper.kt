@@ -12,6 +12,9 @@ import com.anpfuel.domain.valueobject.Propulsion
 import com.anpfuel.domain.valueobject.TankCapacity
 import com.anpfuel.domain.valueobject.VehiclePriceSource
 import com.anpfuel.domain.valueobject.VehiclePriceSourceMode
+import com.anpfuel.domain.vehicleeconomy.OfficialModel
+import com.anpfuel.domain.vehicleeconomy.RoadEfficiency
+import com.anpfuel.domain.vehicleeconomy.VehicleConsumption
 
 object VehicleMapper {
 
@@ -55,8 +58,23 @@ object VehicleMapper {
             batteryCapacity = batteryCapacity,
             chargeConnector = chargeConnector,
             photoPath = entity.photoPath,
+            consumption = consumption(entity)?.forPropulsion(propulsion),
         )
     }
+
+    /** Optional detail: an unreadable value is dropped instead of hiding the vehicle. */
+    private fun consumption(entity: VehicleEntity): VehicleConsumption? = runCatching {
+        val official = entity.officialModelId?.let { id ->
+            OfficialModel(id, entity.officialModelLabel.orEmpty(), entity.officialModelEdition.orEmpty())
+        }
+        VehicleConsumption(
+            ethanol = RoadEfficiency.of(entity.ethanolCityTenths, entity.ethanolHighwayTenths),
+            gasoline = RoadEfficiency.of(entity.gasolineCityTenths, entity.gasolineHighwayTenths),
+            diesel = RoadEfficiency.of(entity.dieselCityTenths, entity.dieselHighwayTenths),
+            kwhPer100KmTenths = entity.kwhPer100KmTenths,
+            official = official,
+        )
+    }.getOrNull()
 
     fun toEntity(vehicle: Vehicle): VehicleEntity = VehicleEntity(
         id = vehicle.id.value,
@@ -71,5 +89,15 @@ object VehicleMapper {
         propulsion = vehicle.propulsion.name,
         batteryWh = vehicle.batteryCapacity?.wattHours,
         chargeConnector = vehicle.chargeConnector?.name,
+        ethanolCityTenths = vehicle.consumption?.ethanol?.cityTenths,
+        ethanolHighwayTenths = vehicle.consumption?.ethanol?.highwayTenths,
+        gasolineCityTenths = vehicle.consumption?.gasoline?.cityTenths,
+        gasolineHighwayTenths = vehicle.consumption?.gasoline?.highwayTenths,
+        dieselCityTenths = vehicle.consumption?.diesel?.cityTenths,
+        dieselHighwayTenths = vehicle.consumption?.diesel?.highwayTenths,
+        kwhPer100KmTenths = vehicle.consumption?.kwhPer100KmTenths,
+        officialModelId = vehicle.consumption?.official?.id,
+        officialModelLabel = vehicle.consumption?.official?.label,
+        officialModelEdition = vehicle.consumption?.official?.edition,
     )
 }

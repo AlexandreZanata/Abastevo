@@ -21,6 +21,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/cmd/internal/claimdocuments"
+
 	"github.com/jackc/pgx/v5"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
@@ -100,6 +102,7 @@ import (
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	orgaudit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	orgexportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
+	pautaadmin "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/pautaaffiliate/adapters/http"
 	privacyadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters"
 	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
@@ -118,6 +121,7 @@ import (
 	usageadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/adapters"
 	usagehttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/adapters/http"
 	usageapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/backoffice"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/clientbudget"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -127,6 +131,8 @@ import (
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/metrics"
 	"github.com/go-chi/chi/v5"
@@ -226,15 +232,41 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	usageRecorder := &usageapp.Recorder{Now: time.Now, OnError: func(error) {
 		logger.Warn(context.Background(), "usage.flush_failed", "usage counts kept for the next write")
 	}}
+	// SEC02-B: bill the proxy-observed forwarding address only from
+	// explicitly trusted immediate proxies (ANPFUEL_TRUSTED_PROXIES);
+	// validated at startup, empty trusts nothing (peer-only billing).
+	trustedProxies, err := identityhttp.ParseTrustedProxies(cfg.TrustedProxies)
+	if err != nil {
+		return err
+	}
+	regions, err := usageadapters.LoadRegions("/var/run/abastevo-regions/uf.gz")
+	if err != nil {
+		logger.Warn(context.Background(), "usage.regions_invalid", "regional attribution unavailable")
+	}
+	clientIP := identityhttp.Resolver{TrustedProxies: trustedProxies}.ClientIP
+	traffic := usagehttp.Traffic{Recorder: usageRecorder, Region: func(r *http.Request) string {
+		ip, err := clientIP(r)
+		if err != nil {
+			return "unknown"
+		}
+		return regions.Lookup(ip)
+	}}
+	router.Use(traffic.Measure)
 	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds, usageRecorder.Observe))
 	organizationTelemetry, err := orgapi.Observe(metricsReg)
 	if err != nil {
 		return err
 	}
 	router.Use(organizationTelemetry)
+	// The cache answers first: only reads that reach storage spend the
+	// client's allowance.
+	router.Use(
+		publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil).Middleware,
+		readlimit.New(cfg.PublicReadsPerSecond, clientIP, costlyPublicRead, nil).Middleware,
+	)
 	// Lazy pool: the process boots (live, not ready) while PostgreSQL is
 	// down. Closed after the server drains, at shutdown.
-	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.DefaultOptions())
+	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.RequestOptions())
 	if err != nil {
 		return err
 	}
@@ -256,6 +288,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	rawPool := pool.Underlying()
 	usageStore := usageadapters.Store{Pool: rawPool}
 	usageRecorder.Store = usageStore
+	router.Post("/v1/usage/web", traffic.Web)
 	jobQueue := platformjobs.NewQueue(rawPool)
 	scrapeCtx := func() (context.Context, context.CancelFunc) {
 		return context.WithTimeout(context.Background(), 2*time.Second)
@@ -355,6 +388,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	profileadapters.Handler{
 		Store: profileadapters.Store{Q: dbstationprofile.New(pool.Underlying())},
 		Representation: func(ctx context.Context, stationID, cnpj string) (bool, error) {
+			// A company change in the official registry ends the badge at once.
+			if station, err := stations.Detail(ctx, stationID); err != nil {
+				return false, err
+			} else if station.CNPJNormalized != nil && *station.CNPJNormalized != cnpj {
+				return false, nil
+			}
 			return (profileadapters.ReviewDecisions{Pool: pool.Underlying()}).HasRepresentation(ctx, stationID, cnpj, func(ctx context.Context, accountID string) (bool, error) {
 				account, found, err := accountStore.GetAccount(ctx, accountID)
 				if err != nil || !found {
@@ -469,19 +508,16 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Enabled:      func() bool { return cfg.ChargingReadsEnabled },
 		PilotEnabled: cfg.Env == config.EnvStaging && cfg.CanonicalHost == config.OwnedHost,
 	}.RegisterRoutes(router)
+	roadCosts, err := registerRoadCosts(router, cfg)
+	if err != nil {
+		return err
+	}
 	// Community writes and owner reads (P04-T04). Same closure rule: every
 	// cross-module collaborator arrives as a narrow function built here.
 	communityStore := communityadapters.NewStore(pool.Underlying())
 	identityRegistrar := identityadapters.NewRegistrar(pool.Underlying())
 	identityRunner := identityadapters.NewRunner(pool.Underlying())
 	identityLimiter := identityadapters.NewLimiter(pool.Underlying(), identitydomain.DefaultQuotaPolicy())
-	// SEC02-B: bill the proxy-observed forwarding address only from
-	// explicitly trusted immediate proxies (ANPFUEL_TRUSTED_PROXIES);
-	// validated at startup, empty trusts nothing (peer-only billing).
-	trustedProxies, err := identityhttp.ParseTrustedProxies(cfg.TrustedProxies)
-	if err != nil {
-		return err
-	}
 	// SEC02-C: deliberate global ceilings, separate from per-client/key
 	// fairness; zero disables an operation (no global cap).
 	globalBreaker := identityhttp.NewGlobalBreaker(cfg.GlobalQuotaChallenge, cfg.GlobalQuotaRegister, cfg.GlobalQuotaWrite)
@@ -558,7 +594,10 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err := registerRevendas(router, pool.Underlying(), cfg.Revendas, accountService); err != nil {
 		return err
 	}
-	if err := registerCommercialAPI(router, pool.Underlying(), cfg, accountService, trustedProxies); err != nil {
+	if err := registerPauta(router, pool.Underlying(), cfg.Pauta, accountService); err != nil {
+		return err
+	}
+	if err := registerCommercialAPI(router, pool.Underlying(), cfg, accountService, trustedProxies, roadCosts); err != nil {
 		return err
 	}
 	// Sign in with Apple grant capture (P13-T05, App Store 5.1.1(v)):
@@ -588,7 +627,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	accounthttp.Handler{
-		Service: accountService, Audience: "anpfuel-backend",
+		Created: traffic.AccountCreated, Service: accountService, Audience: "anpfuel-backend",
 		CreationBudget: accountCreationBudget.Spend, CodeBudget: accountCodeBudget.Spend,
 	}.RegisterRoutes(router)
 	// Export files use the existing private bucket when configured; without it
@@ -606,7 +645,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		defer accountingKeys.Close()
 	}
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, BillingEnabled: cfg.EnterpriseBillingEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
 		return err
 	}
 	// Station/fuel feedback (P14-T03). Same closure rule: session
@@ -765,6 +804,14 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Clock: time.Now,
 		NewID: newUUID,
 		OperatorOf: func(ctx context.Context, stationID string) (string, string, bool, error) {
+			// The official registry names the company of nearly every station.
+			station, err := stations.Detail(ctx, stationID)
+			if err != nil {
+				return "", "", false, err
+			}
+			if station.CNPJNormalized != nil && *station.CNPJNormalized != "" {
+				return *station.CNPJNormalized, "registry", true, nil
+			}
 			operator, found, err := profileStore.CurrentOperator(ctx, stationID)
 			if err != nil || !found {
 				return "", "", false, err
@@ -773,28 +820,34 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}
 	privateProfiles := router.With(privateProfileUnavailable)
-	profileadapters.ClaimHandler{
-		Ports: profileClaimPorts,
-		Sessions: func(ctx context.Context, familyID, accessToken string) (string, error) {
-			return accountService.ValidateAccess(ctx, familyID, accessToken)
-		},
-	}.RegisterRoutes(privateProfiles)
-	// Private proof intake (P30-T04). Object storage is unprovisioned:
-	// Bytes stays nil so intake refuses with 503 instead of any
-	// approval fallback. Wire it with the storage scope when that
-	// lands; nothing else changes.
+	// Requests and documents (B-BR-BO-37): closed unless the switch is on, and
+	// then every request needs the device's signature and the same account's
+	// session. Without the switch nothing reaches storage.
+	claimRoutes, claimBytes := privateProfiles, profileapplication.ProofBytes(nil)
+	if cfg.StationClaimsEnabled {
+		claimBytes = claimdocuments.Storage{Config: cfg.R2}
+		claimVerifier := &identityauth.Verifier{Pool: pool.Underlying(), Authority: cfg.CanonicalHost, MaxBody: maxProfileBody}
+		claimRoutes = router.With(documentSlots(4), requireSignedProfile(func(r *http.Request) (string, error) {
+			id, err := claimVerifier.Verify(r.Context(), r)
+			if err != nil {
+				return "", err
+			}
+			owner, _, err := accountStore.FindBindingOwner(r.Context(), id.ContributorID)
+			return owner, err
+		}))
+	}
+	claimSessions := signedProfileSession(func(ctx context.Context, familyID, accessToken string) (string, error) {
+		return accountService.ValidateAccess(ctx, familyID, accessToken)
+	})
+	profileadapters.ClaimHandler{Ports: profileClaimPorts, Sessions: claimSessions}.RegisterRoutes(claimRoutes)
 	profileadapters.ProofHandler{
 		Ports: profileapplication.ProofPorts{
 			Proofs: profileadapters.ProofStore{Q: dbstationprofile.New(pool.Underlying())},
 			Claims: profileadapters.ClaimStore{Q: dbstationprofile.New(pool.Underlying())},
-			Clock:  time.Now,
-			NewID:  newUUID,
-			Bytes:  nil,
+			Clock:  time.Now, NewID: newUUID, Bytes: claimBytes,
 		},
-		Sessions: func(ctx context.Context, familyID, accessToken string) (string, error) {
-			return accountService.ValidateAccess(ctx, familyID, accessToken)
-		},
-	}.RegisterRoutes(privateProfiles)
+		Sessions: claimSessions,
+	}.RegisterRoutes(claimRoutes)
 	// Scoped business management (P31-T04). Same composition rule:
 	// grant/operator checks, feedback reply submission and business
 	// attribution arrive as closures so modules never cross-read.
@@ -933,7 +986,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	premiumService := storefront.Storefront
 	// Rewarded ads (B-BR-ADS-11): off until the ad unit is configured.
 	for _, issue := range cfg.RewardedAds.Issues {
-		logger.Warn(context.Background(), "subscription.rewarded-ads-off", "issue", issue)
+		event := "subscription.rewarded-ads-off"
+		if cfg.RewardedAds.Configured {
+			event = "subscription.rewarded-ads-ios-off"
+		}
+		logger.Warn(context.Background(), event, "issue", issue)
 	}
 	premiumHTTP := subscriptionhttp.Handler{
 		Service: premiumService, CursorSecret: cfg.CursorSecret, Ads: rewardedAds(cfg.RewardedAds, premiumStore),
@@ -1079,7 +1136,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 
 	// B-BR-FOR-18 live conversations: one LISTEN connection per process feeds
 	// the open SSE streams; no websocket, broker or polling (B-BR-FOR-16).
-	forumHub := forumstream.NewHub(5000, 1000, 32)
+	forumHub := forumstream.NewHub(5000, 1000, 50, 32)
 	forumStreamsCtx, stopForumStreams := context.WithCancel(context.Background())
 	defer stopForumStreams()
 	if forumCfg.ReadsAllowed() {
@@ -1106,6 +1163,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Hub:          forumHub,
 		Posts:        forumadapters.PublicPosts{Store: forumStore},
 		Config:       &forumCfg,
+		Client:       clientSubject(clientIP),
 		Done:         forumStreamsCtx.Done(),
 		Heartbeat:    20 * time.Second,
 		MaxLifetime:  5 * time.Minute,
@@ -1115,7 +1173,13 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// Optional administrative surface (ADR-023). No configured key hash means
 	// no route is mounted and every /v1/admin/* path stays 404.
 	if adminSurface, ok := newAdminHandler(cfg, pool.Underlying(), trustedProxies); ok {
+		screens := backoffice.Suite{Pool: pool.Underlying(), Admin: adminSurface, CursorSecret: cfg.CursorSecret, Companies: cfg.EnterpriseEnabled}
+		if cfg.R2 != nil {
+			screens.Documents = claimdocuments.Storage{Config: cfg.R2}
+		}
+		adminSurface.Pending = screens.Pending()
 		adminSurface.RegisterRoutes(router)
+		screens.RegisterRoutes(router)
 		if err := enterprisesuite.RegisterAdmin(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, Pool: pool.Underlying()}, adminSurface); err != nil {
 			return err
 		}
@@ -1139,7 +1203,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 
 		router.Group(func(g chi.Router) {
 			g.Use(adminSurface.AdminMiddleware()...)
+			pautaadmin.Admin{Guard: adminSurface, Enabled: cfg.Pauta.Affiliates}.RegisterRoutes(g)
 			usagehttp.AdminHandler{Service: &usageapp.Service{Store: usageStore, Now: time.Now}}.RegisterRoutes(g)
+			g.Get(usagehttp.OwnerOverviewPath, usagehttp.Overview(usageapp.Dashboard{Store: usageStore, Now: time.Now, Schema: func(ctx context.Context) bool { return schemaChecker.Check(ctx, rawPool) == nil }}))
 			contributorAdmin.RegisterRoutes(g)
 			staffAdmin.RegisterRoutes(g)
 			if cfg.ForumEnabled {
@@ -1770,6 +1836,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		ShutdownDrainDelay: cfg.ShutdownDrainDelay,
 		MaxBodyBytes:       cfg.MaxBodyBytes,
 		BodyLimit:          requestBodyLimit(cfg),
+		RequestTimeout:     httpserver.DefaultRequestTimeout,
+		LongLived:          isConversationStream,
 		Logger:             logger,
 	}, router)
 	if err != nil {

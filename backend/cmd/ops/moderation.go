@@ -12,21 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	accountadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
-	communityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/adapters"
 	driveradapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/adapters"
-	forumadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/adapters"
-	identityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters"
 	moderationadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/adapters"
 	moderationapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/application"
 	moderationdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/domain"
-	qualityadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters"
-	trustadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trust/adapters"
-	trustdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trust/domain"
-	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/moderationsuite"
 )
 
 // actArgs carries one parsed operator action invocation. Parsing stays
@@ -218,39 +210,7 @@ func moderationAct(a actArgs, getenv func(string) string) error {
 	}
 	defer pool.Close()
 	raw := pool.Underlying()
-	store := moderationadapters.NewStore(raw)
-	// An invalidation is a rejection the contributor's account hears
-	// about in the same transaction (B-BR-NOTIF-02).
-	observations := communityadapters.NewStore(raw)
-	observations.Decided = contributionNotices(contributionProducers(raw, identityadapters.NewRegistrar(raw), accountadapters.NewPGStore(raw)))
-	res, err := moderationapp.Act(ctx, moderationapp.ActPorts{
-		ApplyQualityReport:    (&qualityadapters.ReportStore{Pool: raw}).ApplyReviewTx,
-		Clock:                 time.Now,
-		NewID:                 newUUID,
-		Store:                 store,
-		InvalidateObservation: observations.InvalidateTx,
-		InvalidateForumTarget: forumadapters.NewStore(raw).InvalidateForumTargetTx,
-		RemoveDriverPhoto:     driveradapters.Store{Pool: raw}.RemoveReportedTx,
-		BlockContributor: func(ctx context.Context, tx pgx.Tx, contributorRef, caseID, reason string, at time.Time) error {
-			id, err := newUUID()
-			if err != nil {
-				return err
-			}
-			verdict, _, err := trustdomain.NewDecision(trustdomain.DecisionParams{
-				ID: id, ContributorRef: contributorRef, Tier: trustdomain.TierBlocked, Reason: reason,
-				CaseRefs: []string{caseID}, OccurredAt: at,
-			})
-			if err != nil {
-				return err
-			}
-			_, err = trustadapters.NewStore(raw).AppendDecisionTx(ctx, tx, verdict)
-			return err
-		},
-		EnqueueJob: func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
-			_, err := platformjobs.Enqueue(ctx, tx, kind, payload, dedupe, 5, time.Time{})
-			return err
-		},
-	}, moderationapp.Caller{OperatorID: operator}, moderationapp.ActDTO{
+	res, err := moderationapp.Act(ctx, moderationsuite.Ports(raw, moderationadapters.NewStore(raw)), moderationapp.Caller{OperatorID: operator}, moderationapp.ActDTO{
 		CaseID: a.caseID, Action: a.action, Reason: a.reason,
 	})
 	if err != nil {

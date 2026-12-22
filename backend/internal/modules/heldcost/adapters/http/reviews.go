@@ -53,17 +53,8 @@ func (Records) Check(_ context.Context, scope kernel.OrgScope, subject access.Su
 	return nil
 }
 
-// queueRoot is the organization itself: only an organization grant covers a
-// list. item is one path item; its structure comes from the server.
-type queueRoot struct{}
+// item is one path item; its structure comes from the server.
 type item struct{}
-
-func (queueRoot) Resolve(_ context.Context, scope kernel.OrgScope, _ access.Subject) (permissions.ResourceFacts, error) {
-	if scope.Validate() != nil {
-		return permissions.ResourceFacts{}, access.ErrUnavailable
-	}
-	return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String()}, nil
-}
 
 func (item) Resolve(ctx context.Context, scope kernel.OrgScope, _ access.Subject) (permissions.ResourceFacts, error) {
 	if scope.Validate() != nil {
@@ -230,7 +221,7 @@ func Register(router chi.Router, service app.Service, cookies company.Handler, g
 
 func register(router chi.Router, service app.Service, kind app.Kind, gateway orgapi.Gateway, authorization access.Authorization) error {
 	listPath := prefix(kind) + listSuffix
-	if err := guarded.Register(router, listPath, gateway, rule(kind, false), authorization, kind.Policy(false), queueRoot{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input listRequest) (any, error) {
+	if err := guarded.Register(router, listPath, gateway, rule(kind, false), authorization, kind.Policy(false), access.CollectionResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input listRequest) (any, error) {
 		actor, err := currentActor(ctx)
 		if err != nil {
 			return nil, err

@@ -29,6 +29,10 @@ import com.anpfuel.domain.valueobject.VehiclePriceSourceMode
 import com.anpfuel.app.mapper.StationPriceUiMapper
 import com.anpfuel.data.local.media.VehiclePhotoStore
 import com.anpfuel.domain.charging.ChargingConnector
+import com.anpfuel.domain.vehicleeconomy.FuelEconomyCatalog
+import com.anpfuel.domain.vehicleeconomy.FuelEconomyModel
+import com.anpfuel.domain.vehicleeconomy.FuelEconomySearch
+import com.anpfuel.domain.vehicleeconomy.ReferenceSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
@@ -69,12 +73,16 @@ data class VehicleFormState(
     val validationErrorKey: VehicleFormValidationError? = null,
     val pendingPhotoBytes: ByteArray? = null,
     val removeExistingPhoto: Boolean = false,
-)
+    val consumption: ConsumptionFormState = ConsumptionFormState(),
+) {
+    val consumptionFields: List<ConsumptionField> get() = ConsumptionFields.of(propulsion, fuelProduct)
+}
 
 enum class VehicleFormValidationError {
     NAME_REQUIRED,
     TANK_CAPACITY_INVALID,
     BATTERY_CAPACITY_INVALID,
+    CONSUMPTION_INVALID,
     STATION_REQUIRED,
 }
 
@@ -97,6 +105,7 @@ data class VehicleUiState(
     val showNotificationPermissionHint: Boolean = false,
     val error: AppError? = null,
     val errorMessage: String? = null,
+    val modelSearch: ModelSearchState? = null,
 )
 
 @HiltViewModel
@@ -110,6 +119,7 @@ class VehicleViewModel @Inject constructor(
     private val notificationPermissionHandler: NotificationPermissionHandler,
     private val vehiclePhotoStore: VehiclePhotoStore,
     private val loadPublicStorePlans: com.anpfuel.application.usecase.premium.LoadPublicStorePlansUseCase? = null,
+    private val fuelEconomy: ReferenceSource<FuelEconomyCatalog>? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(VehicleUiState())
@@ -118,6 +128,13 @@ class VehicleViewModel @Inject constructor(
     /** Test seam for photo file IO (unit tests inject the test dispatcher). */
     internal var photoIoDispatcher: kotlinx.coroutines.CoroutineDispatcher =
         kotlinx.coroutines.Dispatchers.IO
+
+    /** Test seam for the Inmetro table search. */
+    internal var searchDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default
+
+    private var modelIndex: FuelEconomySearch? = null
+    private var modelLoadJob: Job? = null
+    private var modelQueryJob: Job? = null
 
     private val _notificationPermissionRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val notificationPermissionRequest: SharedFlow<Unit> = _notificationPermissionRequest.asSharedFlow()
@@ -255,6 +272,7 @@ class VehicleViewModel @Inject constructor(
                     priceSourceMode = vehicle.priceSource.mode,
                     selectedStationCnpj = vehicle.priceSource.specificStationCnpj,
                     priceDropAlertEnabled = vehicle.priceDropAlertEnabled,
+                    consumption = ConsumptionFormState.from(vehicle.consumption, locale),
                 ),
                 showNotificationPermissionHint = vehicle.priceDropAlertEnabled &&
                     !notificationPermissionHandler.hasPostNotificationsPermission(),
@@ -269,6 +287,7 @@ class VehicleViewModel @Inject constructor(
 
     fun dismissForm() {
         resumeAfterPremium = false
+        closeModelSearch()
         _uiState.update {
             it.copy(
                 showForm = false,
@@ -329,6 +348,7 @@ class VehicleViewModel @Inject constructor(
                     fuelProduct = fuelProduct,
                     selectedStationCnpj = null,
                     validationErrorKey = null,
+                    consumption = it.form.consumption.only(ConsumptionFields.of(it.form.propulsion, fuelProduct)),
                 ),
             )
         }
@@ -352,7 +372,13 @@ class VehicleViewModel @Inject constructor(
                     chargeConnector = null,
                 )
             }
-            it.copy(form = cleared.copy(propulsion = propulsion, validationErrorKey = null))
+            it.copy(
+                form = cleared.copy(
+                    propulsion = propulsion,
+                    validationErrorKey = null,
+                    consumption = cleared.consumption.only(ConsumptionFields.of(propulsion, cleared.fuelProduct)),
+                ),
+            )
         }
         if (propulsion != Propulsion.BEV &&
             _uiState.value.form.priceSourceMode == VehiclePriceSourceMode.SPECIFIC_STATION
@@ -372,6 +398,77 @@ class VehicleViewModel @Inject constructor(
     fun onChargeConnectorSelected(connector: ChargingConnector?) {
         _uiState.update {
             it.copy(form = it.form.copy(chargeConnector = connector, validationErrorKey = null))
+        }
+    }
+
+    fun onConsumptionTyped(field: ConsumptionField, value: String) =
+        updateConsumption { it.consumption.typed(field, value) }
+
+    fun onConsumptionCleared() = updateConsumption { ConsumptionFormState() }
+
+    private fun updateConsumption(change: (VehicleFormState) -> ConsumptionFormState) {
+        _uiState.update { it.copy(form = it.form.copy(consumption = change(it.form), validationErrorKey = null)) }
+    }
+
+    /** B-BR-ROAD-07: the copy on the device answers at once; a newer table replaces it while the search is open. */
+    fun openModelSearch() {
+        val source = fuelEconomy ?: return
+        if (_uiState.value.modelSearch != null) return
+        _uiState.update { it.copy(modelSearch = ModelSearchState()) }
+        modelLoadJob = viewModelScope.launch {
+            val local = source.local()
+            if (local != null) showCatalog(local.value)
+            val fresh = source.refresh()
+            if (fresh != null && fresh.value != local?.value) showCatalog(fresh.value)
+            _uiState.update { it.copy(modelSearch = it.modelSearch?.copy(loading = false)) }
+        }
+    }
+
+    fun closeModelSearch() {
+        modelLoadJob?.cancel()
+        modelQueryJob?.cancel()
+        modelIndex = null
+        _uiState.update { it.copy(modelSearch = null) }
+    }
+
+    fun onModelQueryChanged(query: String) {
+        _uiState.update { it.copy(modelSearch = it.modelSearch?.copy(query = query)) }
+        findModels()
+    }
+
+    fun onModelPicked(model: FuelEconomyModel, locale: Locale) {
+        val edition = _uiState.value.modelSearch?.edition ?: return
+        updateConsumption { it.consumption.picked(model, edition, it.consumptionFields, locale) }
+        closeModelSearch()
+    }
+
+    private suspend fun showCatalog(catalog: FuelEconomyCatalog) {
+        modelIndex = withContext(searchDispatcher) { FuelEconomySearch(catalog) }
+        _uiState.update {
+            it.copy(
+                modelSearch = it.modelSearch?.copy(loading = false, edition = catalog.edition, sourceUrl = catalog.sourceUrl),
+            )
+        }
+        findModels()
+    }
+
+    private fun findModels() {
+        val index = modelIndex ?: return
+        modelQueryJob?.cancel()
+        modelQueryJob = viewModelScope.launch {
+            val state = _uiState.value
+            val query = state.modelSearch?.query ?: return@launch
+            val found = withContext(searchDispatcher) {
+                index.find(query, state.form.propulsion, state.form.fuelProduct)
+            }
+            _uiState.update {
+                it.copy(
+                    modelSearch = it.modelSearch?.copy(
+                        results = found.take(ModelSearchState.MAX_SHOWN),
+                        matches = found.size,
+                    ),
+                )
+            }
         }
     }
 
@@ -536,6 +633,8 @@ class VehicleViewModel @Inject constructor(
             null
         }
 
+        val consumption = form.consumption.toConsumption()
+
         val priceSource = when (form.priceSourceMode) {
             VehiclePriceSourceMode.CHEAPEST_STATION -> VehiclePriceSource.cheapest()
             VehiclePriceSourceMode.SPECIFIC_STATION -> VehiclePriceSource.specific(form.selectedStationCnpj!!)
@@ -574,6 +673,7 @@ class VehicleViewModel @Inject constructor(
                         batteryCapacity = batteryCapacity,
                         chargeConnector = if (isElectric) form.chargeConnector else null,
                         photoPath = photoPath,
+                        consumption = consumption,
                     )
                 } else {
                     val existing = _uiState.value.vehicles.first { it.id == editingId }
@@ -589,6 +689,7 @@ class VehicleViewModel @Inject constructor(
                         .withPriceSource(priceSource)
                         .withPriceDropAlertEnabled(form.priceDropAlertEnabled)
                         .withPhotoPath(photoPath)
+                        .withConsumption(consumption)
                 }
                 saveVehicleUseCase(vehicle)
                 configurePriceDropAlertUseCase(updated = vehicle, previous = previousVehicle)
@@ -693,6 +794,9 @@ class VehicleViewModel @Inject constructor(
             }
         } else if (parseTankCapacity(form.tankCapacityInput) == null) {
             return VehicleFormValidationError.TANK_CAPACITY_INVALID
+        }
+        if (form.consumption.invalid().isNotEmpty()) {
+            return VehicleFormValidationError.CONSUMPTION_INVALID
         }
         if (!isBev && form.priceSourceMode == VehiclePriceSourceMode.SPECIFIC_STATION &&
             form.selectedStationCnpj == null

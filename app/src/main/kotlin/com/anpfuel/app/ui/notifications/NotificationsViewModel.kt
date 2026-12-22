@@ -33,6 +33,7 @@ data class NotificationsUiState(
 
 sealed interface NoticeDetail {
     data class Drop(val notice: AppNotificationContent.CityAverageDrop) : NoticeDetail
+    data class Weather(val notice: AppNotificationContent.WeatherWarning) : NoticeDetail
     data object Loading : NoticeDetail
     data class Week(val data: NoticeWeek) : NoticeDetail
     data class Failed(val notice: AppNotificationContent.NewSurveyWeek) : NoticeDetail
@@ -82,6 +83,10 @@ class NotificationsViewModel @Inject constructor(
             }
             is AppNotificationContent.NewSurveyWeek -> {
                 showWeek(notice)
+                null
+            }
+            is AppNotificationContent.WeatherWarning -> {
+                _state.update { it.copy(detail = NoticeDetail.Weather(notice)) }
                 null
             }
         }

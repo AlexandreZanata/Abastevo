@@ -349,6 +349,11 @@ internal fun SavingsSheetContent(
             suffix = "km",
         )
 
+        val ownParity = remember(savings.parityPrices, activeVehicle, vehicles) {
+            OwnCarParityUiModel.from(savings.parityPrices, activeVehicle, vehicles)
+        }
+        if (ownParity != null) OwnCarParityCard(ownParity)
+
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -390,7 +395,7 @@ internal fun SavingsSheetContent(
                     )
                     val percent = savings.ethanolPercent
                     val position = savings.ethanolPosition
-                    if (percent != null && position != null) {
+                    if (ownParity == null && percent != null && position != null) {
                         Text(
                             text = stringResource(R.string.home_savings_ethanol_ratio, percent),
                             style = MaterialTheme.typography.titleSmall,
@@ -403,6 +408,14 @@ internal fun SavingsSheetContent(
                                     EthanolParityPosition.EVEN -> R.string.home_savings_ethanol_even
                                     EthanolParityPosition.ABOVE -> R.string.home_savings_ethanol_above
                                 },
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.own_parity_general,
+                                stringResource(R.string.vehicle_screen_title),
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

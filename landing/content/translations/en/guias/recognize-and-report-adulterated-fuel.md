@@ -70,7 +70,7 @@ Choose stations you know. Compare unusually low prices with the same week's date
 
 ## In the app
 
-The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/combustivel-adulterado/#como-fazer-no-aplicativo) were taken on November 17, 2026. They document the interface and dated official data.
+The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/combustivel-adulterado/#como-fazer-no-aplicativo) were taken on November 17 and December 22, 2026. They document the interface and dated official data.
 
 1. Open a station's profile and choose the quality analysis option, labeled **Consultar análises de qualidade** in the app.
 2. The fuel quality screen, **Qualidade do combustível**, displays ANP results by fuel and tells you when there are no official results. Past results do not guarantee the station's current quality.

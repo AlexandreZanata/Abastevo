@@ -106,7 +106,7 @@ Use this result to plan a monthly budget, [estimate a trip](/en/tools/trip-fuel-
 
 ## In the app
 
-The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/como-calcular-consumo-medio/#como-fazer-no-aplicativo) were taken on November 17, 2026. The dated ANP reference and the amount paid at the pump are separate.
+The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/como-calcular-consumo-medio/#como-fazer-no-aplicativo) were taken on November 17 and December 22, 2026. The dated ANP reference and the amount paid at the pump are separate.
 
 1. In **Vehicles**, use the list icon next to a vehicle to open its records and choose **Refuel**.
 2. In **New entry**, enter **Quantity (L)**, mark **Full** if you filled the tank, and enter the **Odometer (km)** and **Total (R$)**.

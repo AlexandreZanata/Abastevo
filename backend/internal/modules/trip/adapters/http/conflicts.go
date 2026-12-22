@@ -182,7 +182,7 @@ func RegisterConflicts(router chi.Router, service app.ConflictService, cookies c
 	if err != nil {
 		return err
 	}
-	if err := guarded.Register(owned, ConflictListPath, gateway, conflictRule(false), authorization, app.ConflictPolicy(false), queueRoot{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input conflictListRequest) (any, error) {
+	if err := guarded.Register(owned, ConflictListPath, gateway, conflictRule(false), authorization, app.ConflictPolicy(false), access.CollectionResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input conflictListRequest) (any, error) {
 		actor, err := currentActor(ctx)
 		if err != nil {
 			return nil, err

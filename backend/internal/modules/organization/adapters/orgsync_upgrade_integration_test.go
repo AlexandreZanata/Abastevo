@@ -28,6 +28,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -110,7 +111,7 @@ func TestSyncIntakeOrdinaryPopulatedUpgradeRollbackRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("late intake migration fault not reached", err)
 	}
 	var clean bool
@@ -122,13 +123,13 @@ func TestSyncIntakeOrdinaryPopulatedUpgradeRollbackRecovery(t *testing.T) {
 		current[key] = value
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000196" {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000196" {
 		t.Fatal("ordinary intake migration recovery", applied, err)
 	}
 	if snapshot() != before {
 		t.Fatal("intake migration rewrote populated identity or enterprise history")
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("repeat intake migration", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
@@ -211,6 +212,8 @@ func TestSyncIntakePersonalErasurePreservesCompanyHistoryAndExportBoundary(t *te
 		// The commercial API exit trigger checks renewal and closes workspace/keys.
 		"GRANT SELECT ON commercial_api_checkouts,commercial_api_contracts TO ",
 		"GRANT SELECT,UPDATE ON commercial_api_keys,commercial_api_workspaces TO ",
+		"GRANT SELECT ON pauta_checkouts,pauta_contracts TO ",
+		"GRANT SELECT,DELETE ON pauta_selections TO ",
 		"GRANT SELECT,INSERT,UPDATE ON cloud_state,driver_earning_owner_state TO ",
 		"GRANT SELECT,INSERT ON cloud_erased_ids,cloud_device_revocations,subscription_retired_tokens,account_provider_revocations TO ",
 		"GRANT SELECT,UPDATE ON cloud_records,cloud_changes,cloud_devices,entitlement_grants,contributor_github_links,staff_assignments,subscription_purchases,subscription_operations,subscription_verification_slots,community_driver_photos TO ",

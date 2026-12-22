@@ -1,0 +1,91 @@
+# Fills the build caches that quick.yml, backend.yml and ci.yml restore. A pull
+# request can read only the caches of main, and main skips checks that already
+# passed, so the caches are built here: when a dependency or the toolchain
+# changes, and weekly so they follow the code. Everything is compiled and no
+# test runs, so a cache never holds a test result. It gates nothing.
+name: ci-cache
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - backend/go.sum
+      - '**/*.gradle.kts'
+      - gradle/**
+      - gradle.properties
+      - .github/actions/go-tools/**
+      - .github/workflows/ci-cache.yml
+  schedule:
+    - cron: '41 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cache
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: '1.27.5'
+
+jobs:
+  go:
+    name: cache (go ${{ matrix.kind }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [plain, race]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - uses: ./.github/actions/go-tools
+        if: matrix.kind == 'plain'
+      - if: matrix.kind == 'plain'
+        run: cd backend && go build ./... && go vet ./... && go test -run '^$' ./...
+      - if: matrix.kind == 'race'
+        run: cd backend && go build ./cmd/migrate && go test -race -tags=integration -run '^$' ./...
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ matrix.kind }}-${{ env.GO_VERSION }}-${{ hashFiles('backend/go.sum') }}-${{ github.run_id }}
+
+  gradle:
+    name: cache (gradle)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: |
+          cat > "$RUNNER_TEMP/compile-only.init.gradle.kts" <<'KTS'
+          allprojects {
+              tasks.withType<AbstractTestTask>().configureEach { enabled = false }
+              // What only a running test needs, such as the JaCoCo agent. Without
+              // it every pull request asks Maven Central and can get a 429. The
+              // plain Kotlin modules name their classpath without a variant.
+              tasks.register("resolveTestRuntime") {
+                  doLast {
+                      configurations.filter { it.isCanBeResolved && (it.name.startsWith("jacoco") || it.name == "testRuntimeClasspath" || it.name.endsWith("UnitTestRuntimeClasspath")) }
+                          .forEach { it.incoming.artifactView { lenient(true) }.files.files }
+                  }
+              }
+          }
+          KTS
+          ./gradlew test resolveTestRuntime :app:assembleRelease --no-daemon --max-workers=4 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" -Pkotlin.daemon.jvmargs=-Xmx6g -I "$RUNNER_TEMP/compile-only.init.gradle.kts"
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}-${{ github.run_id }}

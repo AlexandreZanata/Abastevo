@@ -96,6 +96,53 @@ type AdminSession struct {
 	LastSeenAt     pgtype.Timestamptz `json:"last_seen_at"`
 	ExpiresAt      pgtype.Timestamptz `json:"expires_at"`
 	RevokedAt      pgtype.Timestamptz `json:"revoked_at"`
+	MemberID       pgtype.UUID        `json:"member_id"`
+}
+
+type BackofficeMember struct {
+	ID              pgtype.UUID        `json:"id"`
+	Name            string             `json:"name"`
+	AccountID       pgtype.UUID        `json:"account_id"`
+	State           string             `json:"state"`
+	KeyHash         pgtype.Text        `json:"key_hash"`
+	InviteHash      pgtype.Text        `json:"invite_hash"`
+	InviteExpiresAt pgtype.Timestamptz `json:"invite_expires_at"`
+	AccessUntil     pgtype.Timestamptz `json:"access_until"`
+	Revision        int32              `json:"revision"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	ActivatedAt     pgtype.Timestamptz `json:"activated_at"`
+	LastLoginAt     pgtype.Timestamptz `json:"last_login_at"`
+}
+
+type BackofficeMemberRole struct {
+	MemberID pgtype.UUID `json:"member_id"`
+	RoleID   pgtype.UUID `json:"role_id"`
+}
+
+type BackofficeRole struct {
+	ID          pgtype.UUID        `json:"id"`
+	Name        string             `json:"name"`
+	Permissions []string           `json:"permissions"`
+	Revision    int32              `json:"revision"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+	ArchivedAt  pgtype.Timestamptz `json:"archived_at"`
+}
+
+type EntitlementGrant struct {
+	ID               pgtype.UUID        `json:"id"`
+	AccountID        pgtype.UUID        `json:"account_id"`
+	Tier             string             `json:"tier"`
+	PolicyVersion    int32              `json:"policy_version"`
+	State            string             `json:"state"`
+	StartAt          pgtype.Timestamptz `json:"start_at"`
+	EndAt            pgtype.Timestamptz `json:"end_at"`
+	Reason           string             `json:"reason"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	CreatedSessionID pgtype.UUID        `json:"created_session_id"`
+	RevokedAt        pgtype.Timestamptz `json:"revoked_at"`
+	RevokeReason     pgtype.Text        `json:"revoke_reason"`
 }
 
 type SubscriptionOperation struct {

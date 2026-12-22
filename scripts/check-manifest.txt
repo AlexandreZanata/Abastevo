@@ -135,6 +135,10 @@ backend/internal/modules/trust/application
 backend/internal/modules/moderation/domain
 backend/internal/modules/moderation/adapters
 backend/internal/modules/moderation/application
+backend/internal/modules/roadcost/domain
+backend/internal/modules/roadcost/application
+backend/internal/modules/roadcost/adapters/http
+backend/internal/modules/roadcost/adapters/inmet
 backend/internal/modules/privacy/domain
 backend/internal/modules/privacy/adapters
 backend/internal/modules/privacy/application
@@ -147,6 +151,14 @@ backend/internal/modules/revendas/adapters
 backend/internal/modules/revendas/adapters/http
 backend/internal/modules/revendasbilling/domain
 backend/internal/modules/revendasbilling/adapters
+backend/internal/modules/pauta/domain
+backend/internal/modules/pauta/adapters/http
+backend/internal/modules/pautaaffiliate/domain
+backend/internal/modules/pautaaffiliate/application
+backend/internal/modules/pautaaffiliate/adapters
+backend/internal/modules/pautaaffiliate/adapters/http
+backend/internal/modules/pautabilling/domain
+backend/internal/modules/pautabilling/adapters
 
 [required-checks]
 gofmt

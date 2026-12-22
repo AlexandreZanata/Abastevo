@@ -28,3 +28,20 @@ func TestDocumentIngressBodyLimitIsExactAndNarrow(t *testing.T) {
 		}
 	}
 }
+
+// The larger request exists only for the document of a station request, and
+// only while the switch is on (B-BR-BO-37).
+func TestStationDocumentBodyLimitFollowsTheSwitch(t *testing.T) {
+	path := "/v1/profile/claims/11111111-1111-4111-8111-111111111111/proof"
+	limit := func(on bool, method, path string) int64 {
+		return requestBodyLimit(config.Config{MaxBodyBytes: 1 << 20, StationClaimsEnabled: on})(httptest.NewRequest(method, path, nil))
+	}
+	if got := limit(true, "POST", path); got != maxProfileBody+1 {
+		t.Fatalf("limit %d", got)
+	}
+	for _, got := range []int64{limit(false, "POST", path), limit(true, "PUT", path), limit(true, "POST", path+"/x"), limit(true, "POST", "/v1/profile/claims/mine")} {
+		if got != 1<<20 {
+			t.Fatalf("widened to %d", got)
+		}
+	}
+}

@@ -6,11 +6,11 @@ Bring authorized organization data into existing workflows and deliver scoped ou
 
 ## 2. Scope
 
-F1/F2 provide previewed employee and asset imports and in-app notices where required. Later imports use existing fueling, meter and expense rules. External email, push, telematics, fiscal retrieval, extraction and accounting connections require their own decision, reviewed dependency and activation.
+The panel previews and applies employee and asset sheets (B-BR-EMP-695..698), imports the fuelings from before the company used Abastevo (B-BR-EMP-830..839) and shows in-app notices. Later imports use existing fueling, meter and expense rules. External email, push, telematics, fiscal retrieval, extraction and accounting connections require their own decision, reviewed dependency and activation.
 
 ## 3. Entities and ownership
 
-The organization owns import batch, mapped row, row outcome, notification preference, inbox event and integration connection. Secrets stay in the approved protected store and only safe references appear in records. A connection has no authority outside its assigned organization and purpose.
+An employee or asset import has no record of its own: the created employee or asset and its audit event are the record (EDR-417). Imported fuelings are different: they are statements of the company about the past, so a batch, its accepted lines and its reversal are append-only facts of their own (EDR-448). They are never fuelings, readings or expenses. The sheet is not stored, only its fingerprint. The organization owns notification preference, inbox event and integration connection. Secrets stay in the approved protected store and only safe references appear in records. A connection has no authority outside its assigned organization and purpose.
 
 ## 4. Business rules
 
@@ -23,13 +23,15 @@ The organization owns import batch, mapped row, row outcome, notification prefer
 
 **UC-IMPORT-01 — Preview and apply.** A permitted member uploads a bounded admitted file, maps columns and reviews valid rows and errors. Confirmation rechecks current scope and applies each eligible row through its owning workflow. Retry preserves accepted row identities.
 
+**UC-IMPORT-02 — Bring past fuelings.** A member whose `import.batch.run` covers the company pastes or opens a sheet. The server judges the lines against the vehicles, the closed months and everything already recorded, and names each problem by line. The confirmation carries the proof of that preview and stores the accepted lines as one batch. The member answers for it. The company can undo the whole batch once, with a reason (BUC-EMP-414..416).
+
 **UC-NOTIF-01 — Dispatch a notice.** A scoped accepted event identifies eligible recipients. The worker checks preferences and current authority, stores one inbox outcome and uses only enabled approved channels. A failed external send leaves the in-app path available.
 
 **UC-INTEG-01 — Configure a connection.** An authorized member selects an admitted adapter and scope. Secret material is entered through its protected path. Health reports expose safe status. Disabling stops new work without deleting prior facts.
 
 ## 6. States and transitions
 
-Import state follows uploaded, parsed, mapped, validated, confirmed, applying and applied or applied-with-errors. Failure and cancellation retain results. Reversal uses the owning correction path and never deletes approved history. Notifications are pending, delivered, failed or suppressed. Connections are configured, active, degraded or disabled. [The state catalog](../state-model.md) is canonical.
+An import on the panel is read, mapped, validated, confirmed, applying and finished, all in the page. Failure and cancellation keep each row's result. A batch of past fuelings is stored whole (`APPLIED`) or not at all, and undone whole (`REVERTED`). Reversal uses the owning correction path and never deletes approved history. Notifications are pending, delivered, failed or suppressed. Connections are configured, active, degraded or disabled. [The state catalog](../state-model.md) is canonical.
 
 ## 7. Roles and permissions
 
@@ -37,11 +39,11 @@ Use [import, notification and connection permissions](../permissions.md). Import
 
 ## 8. Offline, concurrency, idempotency and corrections
 
-Apply and provider setup require the server. Imported data obeys the same revision, money and scope rules as entered data. Each row and delivery has stable identity. Partial failure records exact outcomes. Retry is bounded for provider work, preserves idempotency and never silently discards durable accepted facts.
+Apply and provider setup require the server. Imported data obeys the same revision, money and scope rules as entered data. Each row and delivery has stable identity. Partial failure records exact outcomes. A batch of past fuelings has one operation identity: a retry answers the stored batch, and a company that changed after the preview refuses the confirmation. Retry is bounded for provider work, preserves idempotency and never silently discards durable accepted facts.
 
 ## 9. Events, notifications and integrations
 
-Existing PostgreSQL jobs drive apply, delivery and health work. Adapters use typed ports and reviewed allowlists. Manual entry, CSV export and in-app notification remain useful when an optional integration is disabled. No new broker or service is implied.
+The panel drives an import row by row. Existing PostgreSQL jobs drive delivery and health work. Adapters use typed ports and reviewed allowlists. Manual entry, CSV export and in-app notification remain useful when an optional integration is disabled. No new broker or service is implied.
 
 ## 10. Data, formulas and examples
 
@@ -52,6 +54,7 @@ Import values use explicit mapping, units and time zones. Unknown input remains 
 | ID | Surface | Objective | Actor | Data and actions | Validation |
 |---|---|---|---|---|---|
 | SCR-IMPORT-01 | PANEL | Preview and confirm mapped rows | Permitted importer | Mapping, row errors and apply summary | Explicit confirmation, keyboard access and no false success |
+| SCR-IMPORT-02 | PANEL | Bring past fuelings and undo a batch | `import.batch.run` over the company | Mapping, problems by line, totals, who answers, stored batches and their lines | Nothing stored before confirmation, a file of the lines to correct, one reversal with a reason |
 | SCR-NOTIF-01 | APP, PANEL | Read own notices | Current member | Scoped event and authorized link | Context visible, safe lock-screen behavior and five shared states |
 | SCR-INTEG-01 | PANEL | Manage an admitted connection | Authorized manager | Safe metadata, health and disable | Secrets never redisplayed, permission checked on every action |
 

@@ -37,12 +37,36 @@ pt-BR strings, so a changed app screen points at the page or field to update.
 | `/excluir-conta/` | Web path to request account/data deletion | Yes / Yes | Required by Google Play for apps with account creation |
 | `/termos/` | Community terms | Yes / Yes | Reporting/moderation rules from the moderation policy |
 | `/guias/` + 3 evergreen guides | Education (P26) | Yes / Yes | Retained unchanged by the redesign |
-| `/como-usar/` | Tutorial hub: grouped chapter links, step counts, availability labels | Yes / Yes | New in redesign (LR15); crawlable links, no placeholders |
-| `/como-usar/<slug>/` | 30 chapters, one per TU01–TU30 slug frozen in the tutorial catalog | Yes / Yes | New in redesign (LR16–LR24); pending chapters show a factual note, never invented screens |
+| `/como-usar/` | Tutorial hub: one list per subject with step counts, search, upcoming chapters | Yes / Yes | New in redesign (LR15); crawlable links, no placeholders |
+| `/como-usar/<slug>/` | One chapter per catalog slug. TU01–TU35; TU18, TU24 and TU25 stay listed as planned until the app exposes them | Yes / Yes | Slugs are frozen; read one step at a time (all steps without JavaScript), step list beside, one capture or a written explanation per step. Screens that only exist after a server write are real app components rendered with a fictitious station and prices, labelled as such |
 | `/billing/checkout/return/` and `/billing/checkout/cancel/` | Stripe return and recovery instructions | No / No | Static guidance only. Neither page reads a session identifier, confirms a payment or changes access. |
 | `/404.html` | Real 404 | No / No | Short message with links to home and repository |
 
-This contract does not cover a blog, dashboards, forms, analytics or a newsletter. Guides, city pages and translations are owned by the [organic growth and multilingual contract](organic-growth-i18n-plan.md), per decision 026.
+This contract does not cover a blog, dashboards, forms or a newsletter. Guides, city pages and translations are owned by the [organic growth and multilingual contract](organic-growth-i18n-plan.md), per decision 026.
+
+### Navigation and anonymous counts
+
+- **B-BR-WEB-01.** Keep the HTML, canonical links, focus, browser history and
+  native navigation intact. Never hide a readable page while waiting for
+  another one or delay a navigation for animation. Show a transient status
+  only on slow local page changes. Remove it after cancellation, restore
+  from the back/forward cache and page exit. Support reduced motion, static
+  reading without scripts and native controls when a request fails.
+- **B-BR-WEB-02.** Count one visit per public document activation, never on
+  hash changes or back/forward cache restores. Count actual Google Play
+  activations for the Abastevo listing separately. Keep the event and one
+  of five fixed categories only. Exclude private surfaces and account exits.
+  Suppress both events with Do Not Track or Global Privacy Control. Never
+  send a URL, input, identity, cookie or referrer to the measurement endpoint.
+  Failure has no effect on the user action. Counts are neither unique people
+  nor verified installations.
+- **BUC-WEB-01.** A reader follows an internal link, sees immediate feedback
+  when the response takes time and can go back normally. The editor reserves
+  space for its asynchronous survey and replaces it with dates and coverage
+  or a retry message. The optional contributors list has loading placeholders
+  only during a real request. Success, an empty list, unavailable API and
+  failed requests all end the loading state. Reading and account use require no
+  telemetry permissions.
 
 ## Information architecture freeze (LR02) — 2026-10-11
 
@@ -57,11 +81,13 @@ sections (LR10–LR12/LR15), never as empty targets.
 
 Chapter slugs are frozen to the parenthesized slug in each TU01–TU30 catalog
 heading (e.g. TU02 → `/como-usar/escolher-cidade/`); never renumber chapters,
-never add city/keyword doorway pages. Hub groups: driver/discovery
-(TU01–TU10), accounts/participation (TU11–TU21), representatives/tools
-(TU22–TU28), help/offline (TU29–TU30). Availability labels: chapter headers
-use `Disponível` (captured), `Em breve` (accepted capture, chapter pending) or
-`Planejado` (gated per LR01); the prelaunch store notice stays
+never add city/keyword doorway pages. Hub subjects: city and prices
+(TU01–TU09), account and community (TU10–TU21), stations and settings
+(TU22–TU28), help and offline use (TU29–TU30). Step counts come from each
+`lesson.json`. Published chapters are listed as links; the others sit under a
+closed "Próximos tutoriais" with `Em breve` (accepted capture, chapter
+pending) or `Planejado` (gated per LR01). Chapter codes and development notes
+are not shown. The prelaunch store notice stays
 `Em breve na Google Play` (plain text, B-BR-L03) until a verified listing.
 
 ## Verified-feature inventory and claim classes
@@ -127,7 +153,7 @@ estimate the cost of a fill-up and small fleet operators can compare cities
 when planning fuel stops. The home makes no fleet management offer.
 
 **O projeto:** `Código aberto, com fonte e data à vista. Participar da comunidade será gratuito; pagamento nunca aumenta a confiança de um preço (planejado).` plus link `Ver código no GitHub`.
-**Privacidade em resumo** (each line must stay true at publication, see legal pages): `Consultar preços não exige conta nem localização.` · `Este site não usa cookies nem rastreadores.` · `Fotos de comprovação serão privadas, apagadas em até 24 h (política do projeto).` · `Código aberto sob licença MIT.`
+**Privacidade em resumo** (each line must stay true at publication, see legal pages): `Consultar preços não exige conta nem localização.` · `Contamos visitas e cliques sem cookies de medição ou identificadores pessoais.` · `Fotos de comprovação serão privadas, apagadas em até 24 h (política do projeto).` · `Código aberto sob licença MIT.`
 
 **FAQ.** Native `<details>` explain available station prices, the dated
 [ANP survey](https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas),
@@ -142,7 +168,7 @@ replying in the forum. Payment never improves price confidence or ranking.
 
 | Page | Content sources | Must state | Must not state |
 |---|---|---|---|
-| `/privacidade/` | [Security and privacy plan](../../security/security-privacy.md), [location/media policy](../../security/media-location-policy.md), [free accounts](../../security/free-account-access.md), [backend notice draft](../../security/privacy-notice.md) | Data categories (device contributor key, account email/provider identity, photos, location, price facts), purpose, retention, who can access, rights, backup aging, contact (D-L04); site uses no cookies/trackers | Legal approval, response deadlines (legal review sets them), shipped status of unreleased features |
+| `/privacidade/` | [Security and privacy plan](../../security/security-privacy.md), [location/media policy](../../security/media-location-policy.md), [free accounts](../../security/free-account-access.md), [backend notice draft](../../security/privacy-notice.md) | Data categories (device contributor key, account email/provider identity, photos, location, price facts), purpose, retention, who can access, rights, backup aging, contact (D-L04), first-party counts and opt-outs | Legal approval, response deadlines (legal review sets them), shipped status of unreleased features |
 | `/excluir-conta/` | Rights workflow in the privacy plan, account erasure rules | How to request deletion without the app (contact channel), what is deleted, what remains anonymized, backup delay up to the backup horizon | Automated deletion that does not exist; identity disclosure without proof |
 | `/termos/` | Community moderation policy | Reporting, reviewed removals, no automatic deletion by votes, free participation, MIT software license vs. name/logo rights | Moderation powers that do not exist |
 
@@ -502,3 +528,30 @@ On co-hosted city and fuel-city pages with a sufficient current sample,
 pass the mean, minimum and week end in a local fragment. Show the source
 date until a price is edited. Leave distance and consumption empty.
 Only compare liquid prices with at most three decimal places.
+
+## LH12 Road costs amendment — 2026-12-21
+
+Owner scope: publish the road-cost data and calculators in the visual system
+of LH08–LH11. The rules and the data contract are in
+[road costs](../road-costs.md).
+
+- **B-BR-LH12-01:** seven data pages, in pt-BR, `en` and `es`: tolls (with one
+  page per state), free flow, highway phones, car consumption (with one page
+  per brand, pt-BR only), home energy tariff, motor oil and freight floor.
+  Each one shows its source, its date and the independence notice.
+- **B-BR-LH12-02:** no price is estimated. "Não paga" is a published zero,
+  "Não publicado" is an unknown value, and the status column says who
+  published it. Weekend prices and charges by distance stay apart.
+- **B-BR-LH12-03:** the trip calculator finds distance and tolls between two
+  cities; the freight calculator adds tolls to the ANTT floor and says that
+  profit and taxes are not in it; the ethanol calculator can start from the
+  official consumption of one exact version. Typed values always work alone.
+- **B-BR-LH12-04:** the toll base is a free download under the ODbL, with the
+  attribution to keep. No rate, ranking or percentage is shown for a motor oil
+  with fewer than five samples.
+- **B-BR-LH12-05:** the pages reuse the tokens and components of the learning
+  pages: white page, hairlines, one green accent, no fills in cards and no new
+  art. `roads.css` and the `road-*` scripts load only where they are used.
+- **Acceptance:** the full lists are in the HTML and work without JavaScript;
+  search, tables and forms work at 390 and 1440 CSS pixels and with the
+  keyboard; `tests/roads.test.mjs`.

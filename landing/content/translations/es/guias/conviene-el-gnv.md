@@ -76,7 +76,7 @@ El retorno suele ser más rápido para quien conduce mucho, como taxistas, condu
 
 ## En la aplicación
 
-La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/gnv-compensa/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre de 2026. Muestran la referencia de la ANP para la semana de la encuesta. Consulta la estación para saber el precio actual en el surtidor.
+La app Android de Abastevo está en desarrollo. Las [capturas de la guía en portugués](/guias/gnv-compensa/#como-fazer-no-aplicativo) se tomaron el 17 de noviembre y el 22 de diciembre de 2026. Muestran la referencia de la ANP para la semana de la encuesta. Consulta la estación para saber el precio actual en el surtidor.
 
 1. En **Precios en tu ciudad**, busca la tarjeta **GNC**, el gas natural vehicular. Indica el precio por m³ y el número de estaciones encuestadas, que corresponde a una muestra.
 2. Anota la referencia de GNV y la de gasolina o etanol para la misma semana y calcula el costo por kilómetro.

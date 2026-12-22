@@ -1,7 +1,8 @@
 -- Read-only login of the scheduled alert evaluator (`ops monitoring eval`,
 -- docs/operations/monitoring.md). It can read only the job-queue columns the
--- backlog rules need: no payload, no error text, no other table.
--- Apply after 000305 as the migration owner to an existing ordinary login;
+-- backlog rules need and the lifecycle facts that count companies waiting for
+-- approval: no payload, no error text, no company identifier, no other table.
+-- Apply after 000332 as the migration owner to an existing ordinary login;
 -- the operator creates the login and sets its password from a secret first:
 --   psql "<owner DSN>" -v ON_ERROR_STOP=1 -v monitoring_role=abastevo_monitoring -f infra/db/monitoring-role.sql
 -- Idempotent. It refuses a privileged, owning or member login.
@@ -22,7 +23,8 @@ BEGIN
        OR EXISTS (SELECT 1 FROM pg_catalog.pg_class WHERE relowner = role_oid)
        OR pg_catalog.has_schema_privilege(role_oid, 'public', 'CREATE')
        OR pg_catalog.has_table_privilege(role_oid, 'public.job_queue', 'INSERT,UPDATE,DELETE,TRUNCATE')
-       OR pg_catalog.has_table_privilege(role_oid, 'public.job_dead_acknowledgements', 'INSERT,UPDATE,DELETE,TRUNCATE') THEN
+       OR pg_catalog.has_table_privilege(role_oid, 'public.job_dead_acknowledgements', 'INSERT,UPDATE,DELETE,TRUNCATE')
+       OR pg_catalog.has_table_privilege(role_oid, 'public.org_platform_index', 'INSERT,UPDATE,DELETE,TRUNCATE') THEN
         RAISE EXCEPTION 'the monitoring evaluator requires a dedicated read-only ordinary login';
     END IF;
     EXECUTE pg_catalog.format('GRANT CONNECT ON DATABASE %I TO %I', pg_catalog.current_database(), role_name);
@@ -33,4 +35,5 @@ $monitoring_role$;
 GRANT USAGE ON SCHEMA public TO :"monitoring_role";
 GRANT SELECT (id, status, lease_token, created_at) ON TABLE public.job_queue TO :"monitoring_role";
 GRANT SELECT (job_id, lease_token) ON TABLE public.job_dead_acknowledgements TO :"monitoring_role";
+GRANT SELECT (state, pilot, approved, requested_at) ON TABLE public.org_platform_index TO :"monitoring_role";
 COMMIT;

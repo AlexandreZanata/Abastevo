@@ -34,6 +34,15 @@ export const STATES = [
   { uf: 'to', name: 'Tocantins' },
 ];
 
+// IBGE macro-regions, in the order the home offers them as filters.
+export const STATE_REGIONS = {
+  north: ['ac', 'ap', 'am', 'pa', 'ro', 'rr', 'to'],
+  northeast: ['al', 'ba', 'ce', 'ma', 'pb', 'pe', 'pi', 'rn', 'se'],
+  centralWest: ['df', 'go', 'mt', 'ms'],
+  southeast: ['es', 'mg', 'rj', 'sp'],
+  south: ['pr', 'rs', 'sc'],
+};
+
 const STATE_BY_UF = new Map(STATES.map((state) => [state.uf, state]));
 
 // Routes owned by the separately generated portal (same origin).
@@ -95,55 +104,60 @@ export const GITHUB_URL = 'https://github.com/AlexandreZanata/abastevo';
 export const TOOL_NAV_LABELS = {
   'etanol-ou-gasolina': 'Etanol ou gasolina',
   'custo-de-viagem': 'Custo de viagem',
+  'calculadora-de-frete': 'Calculadora de frete',
   'consumo-medio': 'Consumo médio',
   'custo-por-km': 'Custo por km',
   'encher-o-tanque': 'Encher o tanque',
 };
 
-// Visible form controls for each calculator. Field names must match the
+// Calculators in the order of the hub, the side list and the footer. The
+// freight form is in road-tools.mjs: it asks the API instead of computing here.
+export const TOOL_ORDER = ['etanol-ou-gasolina', 'custo-de-viagem', 'calculadora-de-frete', 'consumo-medio', 'custo-por-km', 'encher-o-tanque'];
+
+// Visible form controls for each calculator that runs in the browser. Field names must match the
 // TOOL_SPECS rules in src/tools.ts (verified by tests/tools.test.mjs).
 const PRICE_HINT = 'Em reais por litro, com vírgula, como na bomba: 6,29 ou 6,299.';
 const KML_HINT = 'Quilômetros por litro, por exemplo 12,5. Veja como medir no guia de consumo médio.';
 
 export const TOOL_FORMS = {
   'etanol-ou-gasolina': [
-    { name: 'gasolina', label: 'Preço da gasolina (R$/litro)', hint: PRICE_HINT, required: true },
-    { name: 'etanol', label: 'Preço do etanol (R$/litro)', hint: 'Em reais por litro, por exemplo 4,19.', required: true },
-    { name: 'consumo_gasolina', label: 'Consumo com gasolina (km/l, opcional)', hint: 'Preencha os dois consumos para usar a relação do seu carro em vez dos 70%.' },
-    { name: 'consumo_etanol', label: 'Consumo com etanol (km/l, opcional)', hint: 'Medido no seu carro, tanque a tanque.' },
+    { name: 'gasolina', label: 'Preço da gasolina', hint: PRICE_HINT, required: true, money: true, unit: '/L' },
+    { name: 'etanol', label: 'Preço do etanol', hint: 'Em reais por litro, por exemplo 4,19.', required: true, money: true, unit: '/L' },
+    { name: 'consumo_gasolina', label: 'Consumo com gasolina', hint: 'Preencha os dois consumos para usar a relação do seu carro em vez dos 70%.', showHint: true, unit: 'km/l' },
+    { name: 'consumo_etanol', label: 'Consumo com etanol', hint: 'Medido no seu carro, tanque a tanque.', unit: 'km/l' },
   ],
   'custo-de-viagem': [
-    { name: 'distancia', label: 'Distância da viagem (km)', hint: 'Somente ida. Marque "ida e volta" para dobrar.', required: true },
-    { name: 'consumo', label: 'Consumo do veículo (km/l)', hint: KML_HINT, required: true },
-    { name: 'preco', label: 'Preço do combustível (R$/litro)', hint: PRICE_HINT, required: true },
+    { name: 'distancia', label: 'Distância', hint: 'Somente ida. Marque "ida e volta" para dobrar.', required: true, unit: 'km' },
+    { name: 'consumo', label: 'Consumo', hint: KML_HINT, required: true, unit: 'km/l' },
+    { name: 'preco', label: 'Preço por litro', hint: PRICE_HINT, required: true, money: true },
+    { name: 'pedagio', label: 'Pedágios', hint: 'Some todos os pedágios do trajeto que você vai fazer.', money: true },
+    { name: 'pessoas', label: 'Pessoas', hint: 'Número inteiro, por exemplo 2.', inputmode: 'numeric', stepper: true, value: '1' },
     { name: 'ida_e_volta', label: 'Ida e volta', kind: 'checkbox' },
-    { name: 'pedagio', label: 'Total de pedágios (R$, opcional)', hint: 'Some todos os pedágios do trajeto que você vai fazer.' },
-    { name: 'pessoas', label: 'Pessoas para dividir (opcional)', hint: 'Número inteiro, por exemplo 2.', inputmode: 'numeric' },
   ],
   'consumo-medio': [
-    { name: 'distancia', label: 'Distância percorrida (km)', hint: 'Quilômetros rodados desde o último tanque cheio (hodômetro parcial).', required: true },
-    { name: 'litros', label: 'Litros abastecidos para completar (l)', hint: 'Litros da bomba ao completar o tanque de novo, por exemplo 35,6.', required: true },
-    { name: 'preco', label: 'Preço por litro (R$, opcional)', hint: 'Para calcular também o custo por quilômetro.' },
+    { name: 'distancia', label: 'Distância percorrida', hint: 'Quilômetros rodados desde o último tanque cheio (hodômetro parcial).', showHint: true, required: true, unit: 'km' },
+    { name: 'litros', label: 'Litros abastecidos', hint: 'Litros da bomba ao completar o tanque de novo, por exemplo 35,6.', required: true, unit: 'L' },
+    { name: 'preco', label: 'Preço por litro', hint: 'Para calcular também o custo por quilômetro.', money: true },
   ],
   'custo-por-km': [
-    { name: 'preco_combustivel', label: 'Preço do combustível (R$/litro)', hint: PRICE_HINT, required: true },
-    { name: 'consumo', label: 'Consumo do carro a combustão (km/l)', hint: KML_HINT, required: true },
-    { name: 'tarifa_kwh', label: 'Tarifa de energia (R$/kWh)', hint: 'Valor por kWh com impostos, da conta de luz ou do eletroposto, por exemplo 0,95.', required: true },
-    { name: 'consumo_eletrico', label: 'Consumo do carro elétrico (km/kWh)', hint: 'Quilômetros por kWh, por exemplo 6,5. Se tiver kWh/100 km, divida 100 por esse valor.', required: true },
-    { name: 'km_mes', label: 'Quilômetros por mês (opcional)', hint: 'Para estimar o gasto mensal com energia de cada carro.' },
+    { name: 'preco_combustivel', label: 'Preço do combustível', hint: PRICE_HINT, required: true, money: true, unit: '/L' },
+    { name: 'consumo', label: 'Consumo a combustão', hint: KML_HINT, required: true, unit: 'km/l' },
+    { name: 'tarifa_kwh', label: 'Tarifa de energia', hint: 'Valor por kWh com impostos, da conta de luz ou do eletroposto, por exemplo 0,95.', required: true, money: true, unit: '/kWh' },
+    { name: 'consumo_eletrico', label: 'Consumo do elétrico', hint: 'Quilômetros por kWh. Se tiver kWh/100 km, divida 100 por esse valor.', showHint: true, required: true, unit: 'km/kWh' },
+    { name: 'km_mes', label: 'Quilômetros por mês', hint: 'Para estimar o gasto mensal com energia de cada carro.', unit: 'km' },
   ],
   'encher-o-tanque': [
-    { name: 'capacidade', label: 'Capacidade do tanque (litros)', hint: 'Está no manual do veículo, por exemplo 50.', required: true },
+    { name: 'capacidade', label: 'Capacidade do tanque', hint: 'Está no manual do veículo, por exemplo 50.', required: true, unit: 'L' },
     {
-      name: 'nivel', label: 'Nível atual do tanque', kind: 'select', required: true,
+      name: 'nivel', label: 'Nível atual', kind: 'select', required: true,
       options: [
         ['0', 'Vazio (na reserva)'], ['12.5', '1/8'], ['25', '1/4'], ['37.5', '3/8'],
         ['50', '1/2 (meio tanque)'], ['62.5', '5/8'], ['75', '3/4'], ['87.5', '7/8'],
       ],
     },
-    { name: 'preco', label: 'Preço do combustível (R$/litro)', hint: PRICE_HINT, required: true },
-    { name: 'consumo', label: 'Consumo do veículo (km/l, opcional)', hint: 'Para estimar a autonomia com o tanque cheio.' },
-    { name: 'alternativo', label: 'Preço no outro posto (R$/litro, opcional)', hint: 'Compare o mesmo combustível e forma de pagamento.' },
-    { name: 'desvio', label: 'Distância extra total (km, opcional)', hint: 'Para comparar, informe o consumo e os quilômetros adicionais de ida e volta.' },
+    { name: 'preco', label: 'Preço por litro', hint: PRICE_HINT, required: true, money: true },
+    { name: 'consumo', label: 'Consumo', hint: 'Para estimar a autonomia com o tanque cheio.', unit: 'km/l' },
+    { name: 'alternativo', label: 'Preço no outro posto', hint: 'Compare o mesmo combustível e forma de pagamento.', money: true },
+    { name: 'desvio', label: 'Distância extra', hint: 'Ida e volta até o outro posto. Para comparar, informe também o consumo.', showHint: true, unit: 'km' },
   ],
 };

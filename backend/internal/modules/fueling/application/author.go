@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	fuel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
@@ -69,6 +70,11 @@ func ParseAuthorChange(op protocol.Operation) (AuthorChange, error) {
 func (c AuthorChange) Next(history []review.Entry, facts review.Facts) (review.Entry, error) {
 	if len(history) == 0 || c.Kind != review.Cancel && c.Kind != review.Resubmit {
 		return review.Entry{}, review.ErrInvalid
+	}
+	if done, err := settled(history); err != nil {
+		return review.Entry{}, err
+	} else if done {
+		return review.Entry{}, review.ErrConflict
 	}
 	current, err := review.Replay(history)
 	if err != nil {

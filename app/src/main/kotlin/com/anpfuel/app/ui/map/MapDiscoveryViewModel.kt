@@ -19,6 +19,8 @@ import com.anpfuel.domain.repository.MunicipalityCatalogRepository
 import com.anpfuel.domain.repository.ServerStationCache
 import com.anpfuel.domain.repository.ServerStationGateway
 import com.anpfuel.domain.repository.UserPreferencesRepository
+import com.anpfuel.domain.roadcost.RoadCostRepository
+import com.anpfuel.domain.roadcost.Toll
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.maps.engine.MapCamera
 import com.anpfuel.maps.engine.MapCameraStore
@@ -87,6 +89,8 @@ data class MapDiscoveryUi(
     val generation: Long = 0,
     val showFuel: Boolean = true,
     val showCharging: Boolean = true,
+    val showTolls: Boolean = true,
+    val selectedToll: MapTollSelection? = null,
     val fuelProduct: FuelProduct? = null,
     val connector: ChargingConnector? = null,
     val current: ChargingCurrent? = null,
@@ -133,6 +137,7 @@ class MapDiscoveryViewModel @Inject constructor(
     private val catalog: MunicipalityCatalogRepository?,
     private val stationCache: ServerStationCache = NoopServerStationCache,
     private val cameraStore: MapCameraStore? = null,
+    private val roadCosts: RoadCostRepository? = null,
 ) : ViewModel(), com.anpfuel.maps.engine.LiveMapCamera {
 
     constructor(
@@ -162,6 +167,12 @@ class MapDiscoveryViewModel @Inject constructor(
     private var lastNullCharging: List<ChargingPlace> = emptyList()
     private var overlayLabels: MapOverlayLabels = MapOverlayLabels()
     private var lastPreferredMunicipalityCode: String? = null
+    private var tollJob: Job? = null
+    private var tollRefresh: Job? = null
+    private var tollsNearby: List<Toll> = emptyList()
+    private var tollsOnRoute: List<Toll> = emptyList()
+    private var tollsByUuid: Map<String, Toll> = emptyMap()
+    private var stationPins: List<MapOverlayMarker> = emptyList()
     /**
      * City the camera was last explicitly moved to. Resume, recomposition,
      * refresh and marker reloads must never move the camera: only a genuine
@@ -172,11 +183,16 @@ class MapDiscoveryViewModel @Inject constructor(
 
     init {
         engine.setOnOverlaySelected(::onNativeSelection)
-        // B-BR-MAP-FOCUS-01: only another station or closing the panel ends the focus.
-        engine.setOnMapBackgroundTap { if (_ui.value.selectedUuid == null) clearSelection() }
+        // B-BR-MAP-FOCUS-01: only another pin or closing the panel ends the focus.
+        engine.setOnMapBackgroundTap {
+            if (_ui.value.selectedUuid == null && _ui.value.selectedToll == null) clearSelection()
+        }
         viewModelScope.launch {
             // Only pins have a map point; list-only stations clear the highlight.
-            _ui.map { ui -> (ui.selectedMarker ?: ui.searchFocus)?.takeIf { it.canRouteByCoordinates } }
+            _ui.map { ui ->
+                (ui.selectedToll?.toll?.toMarker() ?: ui.selectedMarker ?: ui.searchFocus)
+                    ?.takeIf { it.canRouteByCoordinates }
+            }
                 .distinctUntilChanged()
                 .collect(engine::setHighlightedMarker)
         }
@@ -401,6 +417,7 @@ class MapDiscoveryViewModel @Inject constructor(
                 viewportRadiusMeters = boundedRadius,
             )
         }
+        loadTolls()
         fetchJob = viewModelScope.launch {
             delay(300)
             if (gen != generation) return@launch
@@ -600,6 +617,75 @@ class MapDiscoveryViewModel @Inject constructor(
         refreshSearch()
     }
 
+    /** B-BR-MAP-TOLL-01: the toll layer is its own choice and never hides stations. */
+    fun onTollFilter(show: Boolean) {
+        if (_ui.value.showTolls == show) return
+        _ui.update { it.copy(showTolls = show, selectedToll = it.selectedToll.takeIf { show }) }
+        if (show) loadTolls() else showTolls(nearby = emptyList())
+    }
+
+    /** Tolls of the planned route stay on the map at any zoom while the route is open. */
+    fun setRouteTolls(tolls: List<Toll>) {
+        if (tolls == tollsOnRoute) return
+        tollsOnRoute = tolls
+        showTolls(tollsNearby)
+    }
+
+    private fun loadTolls() {
+        val source = roadCosts ?: return
+        if (!_ui.value.showTolls) return
+        tollJob?.cancel()
+        tollJob = viewModelScope.launch { quietly { showTollsInView(source.tolls().tolls) } }
+        // Moving the map again must not restart a download that is already on its way.
+        if (tollRefresh?.isActive == true) return
+        tollRefresh = viewModelScope.launch {
+            quietly { if (source.refreshIfDue()) showTollsInView(source.tolls().tolls) }
+        }
+    }
+
+    /** The toll layer is an extra; when it fails the stations stay as they are. */
+    private suspend fun quietly(block: suspend () -> Unit) = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+    }
+
+    private fun showTollsInView(tolls: List<Toll>) {
+        val state = _ui.value
+        val zoom = engine.currentCamera()?.zoom ?: TOLLS_FALLBACK_ZOOM
+        showTolls(tollsInView(tolls, state.viewportLatitude, state.viewportLongitude, zoom))
+    }
+
+    private fun showTolls(nearby: List<Toll>) {
+        tollsNearby = nearby
+        val shown = if (_ui.value.showTolls) (tollsOnRoute + nearby).associateBy { it.markerUuid } else emptyMap()
+        if (shown == tollsByUuid) return
+        tollsByUuid = shown
+        pushPins()
+    }
+
+    private fun pushPins() {
+        engine.setOverlayMarkers(stationPins + tollsByUuid.values.map { it.toMarker() })
+    }
+
+    private fun onTollSelected(toll: Toll) {
+        clearSelection()
+        _ui.update { it.copy(selectedToll = MapTollSelection(toll)) }
+        val source = roadCosts ?: return
+        viewModelScope.launch {
+            val detail = try {
+                val directory = source.operators()
+                MapTollSelection(toll, directory.operatorOf(toll), source.tolls().attribution, directory.freeFlowDueDays)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return@launch
+            }
+            _ui.update { if (it.selectedToll?.toll == toll) it.copy(selectedToll = detail) else it }
+        }
+    }
+
     fun onApplyFilters(
         showFuel: Boolean,
         showCharging: Boolean,
@@ -686,6 +772,7 @@ class MapDiscoveryViewModel @Inject constructor(
             val keepClusterMembers = it.selectedMembers.size > 1 && it.selectedMembers.any { m -> m.uuid == key }
             it.copy(
                 selectedUuid = key,
+                selectedToll = null,
                 stationFocused = true,
                 searchFocus = it.searchFocus?.takeIf { pin -> pin.uuid == key },
                 selectedMarker = marker,
@@ -727,6 +814,7 @@ class MapDiscoveryViewModel @Inject constructor(
     fun clearSelection() {
         _ui.update {
             it.copy(
+                selectedToll = null,
                 selectedUuid = null,
                 selectedMarker = null,
                 searchFocus = null,
@@ -738,7 +826,8 @@ class MapDiscoveryViewModel @Inject constructor(
 
     private fun onNativeSelection(selection: MapOverlaySelection) {
         when (selection) {
-            is MapOverlaySelection.Station -> onSelection(selection.uuid)
+            is MapOverlaySelection.Station ->
+                tollsByUuid[selection.uuid]?.let(::onTollSelected) ?: onSelection(selection.uuid)
             is MapOverlaySelection.Cluster -> {
                 if (selection.members.size == 1) {
                     onSelection(selection.members.single().uuid)
@@ -751,6 +840,7 @@ class MapDiscoveryViewModel @Inject constructor(
                         it.copy(
                             expandedClusterId = matchingCluster?.id ?: "cluster",
                             selectedMembers = selection.members,
+                            selectedToll = null,
                             selectedUuid = null,
                             selectedMarker = null,
                             searchFocus = null,
@@ -774,7 +864,8 @@ class MapDiscoveryViewModel @Inject constructor(
             lastNullCharging = nullCoordsCharging
         }
         val overlay = prepareDiscoveryOverlay(markers, gen, nullCoordsStations, nullCoordsCharging)
-        engine.setOverlayMarkers(overlay.clusters.flatMap { it.markers })
+        stationPins = overlay.clusters.flatMap { it.markers }
+        pushPins()
         _ui.update { prev ->
             // B-BR-MAP-FOCUS-01: a focused station outside the new area stays focused.
             val preservedMarker = prev.selectedUuid?.let { uuid ->

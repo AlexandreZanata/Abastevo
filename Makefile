@@ -4,8 +4,9 @@
 
 .PHONY: quick-verify test-gate test-flow check-mobile check-rust check-infra test-infra test-deploy test-deploy-agent test-seo test-backup test-restore test-load check-security test-security test-rehearse test-portal-release rehearse-portal check-portal-capacity portal-capacity check-preview-probe preview-portal check-publication-gate preflight-portal-publication smoke-portal-public help
 
+# PART=repository|go|web|rust runs one part, as the CI runners do.
 quick-verify:
-	bash scripts/quick-verify.sh
+	PART=$(PART) bash scripts/quick-verify.sh
 
 check-mobile:
 	bash scripts/check-mobile.sh
@@ -21,6 +22,7 @@ test-flow:
 	bash scripts/tests/test-git-flow.sh
 	bash scripts/tests/test-project-batch-flow.sh
 	python3 scripts/tests/test-ci-cadence.py
+	python3 scripts/tests/test-ci-verified-tree.py
 	python3 scripts/tests/test-backend-integration-shard.py
 
 check-infra:

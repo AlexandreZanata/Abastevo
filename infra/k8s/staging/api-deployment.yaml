@@ -55,6 +55,34 @@
                 "value": "768MiB"
               },
               {
+                "name": "ANPFUEL_PUBLIC_CACHE_MB",
+                "value": "32"
+              },
+              {
+                "name": "ANPFUEL_PUBLIC_READS_PER_SECOND",
+                "value": "20"
+              },
+              {
+                "name": "DATABASE_USER",
+                "value": ""
+              },
+              {
+                "name": "DATABASE_PASSWORD",
+                "value": ""
+              },
+              {
+                "name": "DATABASE_NAME",
+                "value": ""
+              },
+              {
+                "name": "MINIO_ROOT_USER",
+                "value": ""
+              },
+              {
+                "name": "MINIO_ROOT_PASSWORD",
+                "value": ""
+              },
+              {
                 "name": "ANPFUEL_TRAINING_TERMS_DIGEST",
                 "value": "4a9763192620d267311f49fd43c9f4502144fa3bf78edc04b4112982e87bf8ce"
               },
@@ -158,6 +186,76 @@
                 }
               },
               {
+                "name": "ANPFUEL_PAUTA_MODE",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_MODE",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_SALES",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_SALES",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_PRICE_ID",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_PRICE_ID",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_LINK_ID",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_LINK_ID",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_LINK_URL",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_LINK_URL",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_PORTAL_URL",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_PORTAL_URL",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_WEBHOOK_SECRET",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_WEBHOOK_SECRET",
+                    "optional": true
+                  }
+                }
+              },
+              {
                 "name": "ANPFUEL_DATA_API_ENABLED",
                 "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_ENABLED", "optional": true } }
               },
@@ -226,6 +324,11 @@
                 "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_SCALE_LINK_URL", "optional": true } }
               }
             ],
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": { "drop": ["ALL"] },
+              "runAsNonRoot": true
+            },
             "envFrom": [
               {
                 "secretRef": {
@@ -281,6 +384,11 @@
                 "mountPath": "${RST_TOOLS_MOUNT}",
                 "name": "rst-compatible-binaries",
                 "readOnly": true
+              },
+              {
+                "name": "regions",
+                "mountPath": "/var/run/abastevo-regions",
+                "readOnly": true
               }
             ],
             "startupProbe": {
@@ -308,7 +416,27 @@
               },
               {
                 "name": "GOMEMLIMIT",
-                "value": "384MiB"
+                "value": "640MiB"
+              },
+              {
+                "name": "DATABASE_USER",
+                "value": ""
+              },
+              {
+                "name": "DATABASE_PASSWORD",
+                "value": ""
+              },
+              {
+                "name": "DATABASE_NAME",
+                "value": ""
+              },
+              {
+                "name": "MINIO_ROOT_USER",
+                "value": ""
+              },
+              {
+                "name": "MINIO_ROOT_PASSWORD",
+                "value": ""
               },
               {
                 "name": "ANPFUEL_TRAINING_TERMS_DIGEST",
@@ -368,6 +496,11 @@
                 "value": "true"
               }
             ],
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": { "drop": ["ALL"] },
+              "runAsNonRoot": true
+            },
             "envFrom": [
               {
                 "secretRef": {
@@ -381,7 +514,7 @@
             "resources": {
               "limits": {
                 "cpu": "500m",
-                "memory": "512Mi"
+                "memory": "1Gi"
               },
               "requests": {
                 "cpu": "100m",
@@ -408,6 +541,7 @@
             ]
           }
         ],
+        "automountServiceAccountToken": false,
         "dnsPolicy": "ClusterFirst",
         "restartPolicy": "Always",
         "schedulerName": "default-scheduler",
@@ -434,6 +568,13 @@
               "type": "Directory"
             },
             "name": "landing-web"
+          },
+          {
+            "name": "regions",
+            "configMap": {
+              "name": "abastevo-regions",
+              "optional": true
+            }
           }
         ]
       }

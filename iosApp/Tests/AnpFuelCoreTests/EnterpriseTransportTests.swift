@@ -235,6 +235,56 @@ final class EnterpriseTransportTests: XCTestCase {
         XCTAssertEqual(exchange.requests.count, before)
     }
 
+    func testMyTrackingPolicyBindsCookieAndRechecksTheFamilyBeforeAndAfterRead() async throws {
+        let partition = try XCTUnwrap(EnterprisePartition(accountId: session.accountId, origin: origin, organizationId: org))
+        let member = "00000000-0000-4000-8000-000000000110"
+        let device = "00000000-0000-4000-8000-000000000111"
+        let account = session.accountId
+        let next = PortableAuth.Session(familyId: "00000000-0000-4000-8000-000000000112", accountId: account,
+                                        accessToken: "", refreshToken: "", accessExpiresAt: 0, absoluteExpiresAt: 0)
+        let path = "/v1/orgs/\(org)/tracking/policy/mine"
+        let csrf = "abv_company_csrf_" + String(repeating: "e", count: 64)
+        let cookie = "__Host-empresas-session=abv_company_" + String(repeating: "d", count: 64)
+        let applicationOrigin = origin
+        for scenario in ["permitted", "foreign", "loginChanged", "responseChanged", "forbidden", "duplicate"] {
+            let source = StaticSessions(session: session)
+            let exchange = ScriptedExchange { request in
+                if request.url?.path == EnterpriseCompanyWire.loginPath {
+                    if scenario == "loginChanged" { source.set(next) }
+                    let reply = #"{"account_id":"\#(account)","csrf_token":"\#(csrf)","authenticated_at":"2026-11-15T12:00:00Z","expires_at":"2026-11-15T20:00:00Z"}"#
+                    return ScriptedExchange.Reply(200, reply, headers: ["Set-Cookie": cookie + "; Path=/; HttpOnly; Secure; SameSite=Strict"])
+                }
+                guard request.url?.path == path, request.url?.query == nil,
+                      request.httpMethod == "POST", request.httpBody == Data("{}".utf8),
+                      request.value(forHTTPHeaderField: "Origin") == applicationOrigin,
+                      request.value(forHTTPHeaderField: "Cookie") == cookie,
+                      request.value(forHTTPHeaderField: "X-CSRF") == csrf,
+                      request.value(forHTTPHeaderField: "Signature") == nil,
+                      request.value(forHTTPHeaderField: "Authorization") == nil else { return ScriptedExchange.Reply(400, "{}") }
+                if scenario == "responseChanged" { source.set(next) }
+                if scenario == "forbidden" { return ScriptedExchange.Reply(403, #"{"error":{"code":"FORBIDDEN"}}"#) }
+                let reply = #"{"policy":"OFF","revision":0,"notice_version":null,"notice_in_force_at":null,"data_mode":"SYNTHETIC"}"#
+                return ScriptedExchange.Reply(200, scenario == "duplicate" ? "{\"revision\":0," + reply.dropFirst() : reply)
+            }
+            let site = scenario == "foreign" ? "https://other.example" : origin
+            let client = EnterpriseCompanyClient(origin: site, exchange: exchange, sessions: source)
+            do {
+                let rule = try await client.trackingPolicy(partition: partition, membershipId: member, enrollmentId: device)
+                XCTAssertEqual(scenario, "permitted")
+                XCTAssertEqual(rule.mode, .off)
+                XCTAssertTrue(rule.matches(membershipId: member, enrollmentId: device))
+            } catch let error as EnterpriseAccessError {
+                switch scenario {
+                case "foreign", "forbidden": XCTAssertEqual(error, .accessDenied)
+                case "loginChanged", "responseChanged": XCTAssertEqual(error, .stale)
+                case "duplicate": XCTAssertEqual(error, .unavailable)
+                default: XCTFail("The valid read must be accepted")
+                }
+            }
+            XCTAssertEqual(exchange.requests.count, scenario == "foreign" ? 0 : scenario == "loginChanged" ? 1 : 2)
+        }
+    }
+
     func testCompanyChannelUsesTheCookieAndCsrfButNeverDeviceProof() async throws {
         let secret = String(repeating: "d", count: 64)
         let csrf = "abv_company_csrf_" + String(repeating: "e", count: 64)

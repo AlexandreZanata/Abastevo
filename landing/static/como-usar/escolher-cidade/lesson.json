@@ -7,20 +7,21 @@
   "steps": [
     {
       "stepId": "tu02-s1",
+      "navTitlePtBr": "Escolher a localização",
       "image": "/assets/app/first-open-07-find-city-720w.webp",
-      "imageSha256": "2cdd1d0e7254b4143a5fba7258c2e7901c94489f2d00142f362468e7e7b17388",
+      "imageSha256": "1df12f1f09bdf3558855a1c2a7c514ee31d6acbf1fb7b27d574ea57e8d4ff074",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Escolha da cidade com a semana da ANP visível",
       "prerequisite": "Termos aceitos e \"Consultar preços\" tocado na primeira tela.",
-      "instructionPtBr": "A tela \"Onde você abastece?\" é a única pergunta do primeiro acesso. A pesquisa mais recente da ANP baixa enquanto você responde. Toque em \"Escolher minha cidade\" ou, se preferir usar a localização do aparelho, em \"Usar minha localização\".",
+      "instructionPtBr": "Na tela \"Onde você abastece?\", toque em \"Escolher minha cidade\". Se preferir, toque em \"Usar minha localização\".",
       "controlLabelPtBr": "Escolher minha cidade",
-      "expectedPtBr": "O botão \"Escolher minha cidade\" abre a tela \"Selecionar localização\". Se a pesquisa ainda estiver baixando, o app guarda sua escolha e mostra os preços quando ela terminar.",
-      "recoveryPtBr": "Se o app não identificar sua cidade ou você negar a permissão de localização, escolha o estado e o município na lista.",
+      "expectedPtBr": "Ao escolher manualmente, o app abre a tela \"Selecionar localização\" com a lista de estados.",
+      "recoveryPtBr": "Se o app não identificar sua cidade ou você negar a permissão de localização, escolha o estado e o município na lista. Se a pesquisa ainda estiver baixando, o app guarda sua escolha e mostra os preços quando ela terminar.",
       "altPtBr": "Tela “Onde você abastece?” com os botões “Escolher minha cidade” e “Usar minha localização” e as datas da pesquisa mais recente da ANP.",
       "target": {
         "x": 34,
-        "y": 611,
+        "y": 565,
         "width": 1012,
         "height": 142
       },
@@ -31,19 +32,20 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt"
       ],
-      "capturedAt": "2026-12-16",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu02-s2",
+      "navTitlePtBr": "Selecionar o estado",
       "image": "/assets/app/choose-city-01-state-list-720w.webp",
       "imageSha256": "70bfe557bd95c176556c4dbed35bd9d4a1a87d4786504c7d225f04390874fd75",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de estados",
       "prerequisite": "Tela \"Selecionar localização\" aberta.",
-      "instructionPtBr": "A tela \"Selecionar localização\" lista os estados. Toque no seu estado ou use \"Usar localização atual\" para o app detectar a cidade.",
+      "instructionPtBr": "Na tela \"Selecionar localização\", toque no seu estado. Se preferir, toque em \"Usar localização atual\" para o app detectar a cidade.",
       "controlLabelPtBr": "Usar localização atual",
       "expectedPtBr": "Ao tocar em um estado, o app passa para a lista de municípios daquele estado.",
       "recoveryPtBr": "A seta no topo volta para a tela anterior sem mudar a cidade.",
@@ -65,13 +67,14 @@
     },
     {
       "stepId": "tu02-s3",
+      "navTitlePtBr": "Buscar cidade ou estado",
       "image": "/assets/app/choose-city-02-search-state-720w.webp",
       "imageSha256": "5f87767be0aee0157eaba480321902ddbfb8d6fc2f941d60c2d761051b20de97",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Busca de cidade ou estado com texto digitado",
       "prerequisite": "Lista de estados aberta.",
-      "instructionPtBr": "Para achar mais rápido, digite o nome da cidade ou do estado em \"Buscar cidade ou estado\". Tocar na cidade termina a escolha, sem abrir a lista do estado.",
+      "instructionPtBr": "Digite o nome da cidade ou do estado em \"Buscar cidade ou estado\". Se tocar em uma cidade, a escolha termina ali, sem abrir a lista do estado.",
       "controlLabelPtBr": "Buscar cidade ou estado",
       "expectedPtBr": "A lista mostra os estados e as cidades que combinam com o texto; no exemplo, \"São Paulo\".",
       "recoveryPtBr": "Apague o texto para ver todos os estados de novo.",
@@ -93,8 +96,9 @@
     },
     {
       "stepId": "tu02-s4",
+      "navTitlePtBr": "Ver os municípios",
       "image": "/assets/app/choose-city-03-municipality-list-720w.webp",
-      "imageSha256": "5fd4e6a3edd53f25cd61c206b2094964b04306ba34974f80613ac7e1bd4988c8",
+      "imageSha256": "deee4c10049f51a5c49c68dc9415ba295d4f6b67dfad2b64a277646cd0ec6122",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de municípios do estado",
@@ -106,9 +110,9 @@
       "altPtBr": "Lista “Municípios em São Paulo” em ordem alfabética, com o campo “Buscar município” no topo.",
       "target": {
         "x": 34,
-        "y": 290,
+        "y": 264,
         "width": 1012,
-        "height": 190
+        "height": 170
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -116,14 +120,15 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu02-s5",
+      "navTitlePtBr": "Escolher o município",
       "image": "/assets/app/choose-city-04-search-municipality-720w.webp",
-      "imageSha256": "b86a60812a9c875b3ee5ed4bb3afb1f88966af3ac7546c9a35741b1aff3116b2",
+      "imageSha256": "0c8d677cc6532c7518c0a66ea433b72212db2ecb9f8185222046c7bf7ae77ff2",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Busca de município com resultado",
@@ -135,7 +140,7 @@
       "altPtBr": "Campo “Buscar município” com o texto sao paulo e o resultado SÃO PAULO na lista.",
       "target": {
         "x": 24,
-        "y": 649,
+        "y": 603,
         "width": 1032,
         "height": 163
       },
@@ -145,14 +150,15 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
     {
       "stepId": "tu02-s6",
+      "navTitlePtBr": "Conferir a cidade",
       "image": "/assets/app/choose-city-05-home-with-city-720w.webp",
-      "imageSha256": "e78edbb6a897028d723f368a94dc017db86ddab12a3604562f4053869f0628a1",
+      "imageSha256": "a24ed601f1a0efb4a54a0b79afaf3aa4f7ffc3e99f4b225e6375fa99666879f9",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Tela inicial com a cidade escolhida",
@@ -161,7 +167,7 @@
       "controlLabelPtBr": "Cidade no topo da tela inicial",
       "expectedPtBr": "Preços, postos e mapa passam a usar a cidade escolhida; no exemplo, São Paulo, SP, na semana de 8 a 14 de nov. de 2026.",
       "recoveryPtBr": "A cidade fica salva no aparelho; não é preciso escolher de novo a cada abertura.",
-      "altPtBr": "Tela inicial do abastevo com SÃO PAULO, SP e a semana 8–14 nov. 2026 no topo, o seletor “ANP” e “Comunidade” e o título “Preços na sua cidade”.",
+      "altPtBr": "Tela inicial do abastevo com SÃO PAULO, SP e a semana 8–14 nov. 2026 no topo, a diferença de R$ 42,50 entre o menor preço e a média em 50 litros e os botões “Ver postos” e “Simular”.",
       "target": {
         "x": 44,
         "y": 232,
@@ -175,7 +181,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeIntro.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     }

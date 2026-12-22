@@ -14,6 +14,7 @@ import (
 	notifypg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgnotify/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -89,7 +90,7 @@ func TestNotificationMigrationPopulatedUpgradeFailureRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); err == nil {
 		t.Fatal("broken migration succeeded")
 	}
 	var clean bool
@@ -108,7 +109,7 @@ func TestNotificationMigrationPopulatedUpgradeFailureRecovery(t *testing.T) {
 		current[filename] = file
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 1 || applied[0] != version {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 1 || applied[0] != version {
 		t.Fatal("retry failed", applied, err)
 	}
 	if err := migrate.Check(ctx, f.Admin, previous); err != nil {
@@ -117,7 +118,7 @@ func TestNotificationMigrationPopulatedUpgradeFailureRecovery(t *testing.T) {
 	if err := migrate.Check(ctx, f.Admin, current); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
 		t.Fatal("migration not idempotent", applied, err)
 	}
 	if snapshot() != before {

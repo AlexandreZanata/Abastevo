@@ -35,6 +35,8 @@ function withContent(mutate) {
   fs.copyFileSync(path.join(root, provenanceRel), path.join(tmp, provenanceRel));
   const tutorials = path.join('static', 'como-usar');
   fs.cpSync(path.join(root, tutorials), path.join(tmp, tutorials), { recursive: true });
+  // The road pages read the snapshot beside the API; it is only linked.
+  fs.symlinkSync(path.join(root, '..', 'backend'), path.join(base, 'backend'), 'dir');
   try {
     mutate(path.join(tmp, 'content'));
     return () => loadSite(tmp);
@@ -96,9 +98,12 @@ test('the shipped content manifest and Markdown sources validate', () => {
   // Each locale ships editorial, legal and tutorial pages alongside its calculators.
   for (const code of ['en', 'es']) {
     const localized = count([...site.registry.values()].filter((e) => e.locale === code && !e.hub));
-    assert.deepEqual(localized, { 'tutorial-hub': 1, tutorial: 16, guide: 13, tool: 5, page: code === 'en' ? 6 : 5 }, `${code} translations`);
+    assert.deepEqual(localized, { 'tutorial-hub': 1, tutorial: 32, guide: 13, tool: 6, page: code === 'en' ? 6 : 5, road: 7, 'road-area': site.roads.states.length }, `${code} translations`);
   }
-  assert.equal(kinds.tool, 5);
+  assert.equal(kinds.tool, 6);
+  assert.equal(kinds.road, 7);
+  // One toll page per state and, in Portuguese only, one page per car brand.
+  assert.equal(kinds['road-area'], site.roads.states.length + site.roads.brands.length);
   assert.equal(kinds.page, 2);
   assert.equal(kinds.category, 5);
   assert.equal(kinds['html-guide'], 3);
@@ -114,7 +119,7 @@ test('the shipped content manifest and Markdown sources validate', () => {
   // The map is scoped by locale, so a translation may answer the same query
   // in its own language; here the pt-BR pages are counted.
   const keywordPages = [...site.registry.values()].filter((entry) => !entry.locale && (entry.kind === 'guide' || entry.kind === 'html-guide' || entry.kind === 'tool'));
-  assert.equal(keywordPages.length, 18, '13 guides and 5 tools carry the keyword map');
+  assert.equal(keywordPages.length, 19, '13 guides and 6 tools carry the keyword map');
   for (const code of ['en', 'es']) {
     const localized = [...site.registry.values()].filter((entry) => entry.locale === code && ['guide', 'tool'].includes(entry.kind));
     const queries = localized.map((entry) => normalizeQuery(entry.primaryQuery || ''));
@@ -144,7 +149,7 @@ test('loadSite rejects broken fixtures with a precise message', () => {
       /must match file name/,
     ],
     [
-      (dir) => editFile(path.join(dir, 'ferramentas', 'consumo-medio.md'), '/assets/app/vehicles-06-fuel-log-720w.webp', '/assets/app/contribute-price-05-phone-camera-720w.webp'),
+      (dir) => editFile(path.join(dir, 'ferramentas', 'consumo-medio.md'), '/assets/app/vehicles-06-fuel-log-720w.webp', '/assets/app/contribute-price-07-type-price-and-send-720w.webp'),
       /App capture must be a 720w derivative listed in the asset provenance/,
     ],
     [
@@ -172,7 +177,7 @@ test('loadSite rejects broken fixtures with a precise message', () => {
       /duplicate route \/privacidade\//,
     ],
     [
-      (dir) => editFile(path.join(dir, 'manifest.json'), '"lastmod": "2026-12-14" },\n    { "route": "/como-usar/escolher-cidade/"', '"lastmod": "ontem" },\n    { "route": "/como-usar/escolher-cidade/"'),
+      (dir) => editFile(path.join(dir, 'manifest.json'), '"lastmod": "2026-12-21" },\n    { "route": "/como-usar/escolher-cidade/"', '"lastmod": "ontem" },\n    { "route": "/como-usar/escolher-cidade/"'),
       /indexable pages need a fixed lastmod date/,
     ],
   ];

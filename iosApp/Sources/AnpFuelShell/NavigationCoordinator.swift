@@ -91,10 +91,15 @@ final class NavigationCoordinator: ObservableObject {
     @Published private(set) var legs: [MKRoute] = []
     @Published private(set) var routeRevision = UUID()
     @Published private(set) var progress: NavigationGuidanceProgress?
-    @Published private(set) var currentPosition: CLLocationCoordinate2D?
+    @Published private(set) var liveFix: NavigationGuidanceFix?
     @Published private(set) var hasSession = false
     @Published private(set) var voiceFailed = false
 
+    @Published private(set) var recovery: GuidanceRecovery?
+    @Published private(set) var recoveryFailed = false
+    private var recoveryScope: SavedMapScope?
+    private var manualOrigin: EvRoutePoint?
+    private let store: SavedMapStore
     private let location: ActiveNavigationLocation
     private let voice = IosVoiceGuidance()
     private var guidance: NavigationGuidance?
@@ -107,8 +112,75 @@ final class NavigationCoordinator: ObservableObject {
 
     static let maximumStops = 100
 
-    init(location: ActiveNavigationLocation) {
+    init(location: ActiveNavigationLocation, store: SavedMapStore) {
+        self.store = store
         self.location = location
+    }
+
+    /// Rehydrate only the private plan. A launch must not contact directions, location or speech.
+    func refreshRecovery(in scope: SavedMapScope?) {
+        if let previous = recoveryScope, previous != scope {
+            stop()
+            discardRecovery(in: previous)
+        }
+        recoveryScope = scope
+        guard !hasSession else { return }
+        recovery = nil
+        recoveryFailed = false
+        guard let scope else { return }
+        do {
+            recovery = try store.guidance(in: scope)
+        } catch {
+            recoveryFailed = true
+        }
+    }
+
+    func resumeDestination(in scope: SavedMapScope) -> NavigationDestination? {
+        guard !hasSession, scope == recoveryScope, let retained = recovery else { return nil }
+        refreshRecovery(in: scope)
+        guard retained == recovery else { return nil }
+        return NavigationDestination(
+            title: retained.destination.label, latitude: retained.destination.latitude,
+            longitude: retained.destination.longitude, allowsWaze: false,
+            approximateEntrance: retained.approximateEntrance,
+            roads: NavigationRoadChoices(avoidsTolls: retained.avoidsTolls, avoidsMotorways: retained.avoidsMotorways),
+            origin: retained.manualOrigin, stops: retained.stops, asksForUnsupportedRoads: retained.unsupportedRoads
+        )
+    }
+
+    func discardRecovery(in scope: SavedMapScope) {
+        guard !hasSession, scope == recoveryScope else { return }
+        recovery = nil
+        do {
+            try store.setGuidance(nil, in: scope)
+            recoveryFailed = false
+        } catch {
+            recoveryFailed = true
+        }
+    }
+
+    private func remember(_ request: GuidanceRecovery, in scope: SavedMapScope) -> Bool {
+        guard scope == recoveryScope else { return false }
+        do {
+            try store.setGuidance(request, in: scope)
+            recovery = request
+            recoveryFailed = false
+            return true
+        } catch {
+            recoveryFailed = true
+            return false
+        }
+    }
+
+    private func retireStops(_ pending: [EvRoutePoint], rerouted: Bool) {
+        guard destination?.staysInApp == false, let scope = recoveryScope, let recovery,
+              rerouted || pending.count < recovery.stops.count,
+              let remaining = try? recovery.remaining(pending, rerouted: rerouted), remaining != recovery else { return }
+        if !remember(remaining, in: scope) {
+            // A write failure must not silently send the next drive back through completed stops.
+            self.recovery = nil
+            try? store.setGuidance(nil, in: scope)
+        }
     }
 
     /// Where the calculated route starts, or nil before there is one.
@@ -116,9 +188,61 @@ final class NavigationCoordinator: ObservableObject {
     var distance: Double { routed?.distanceMeters ?? 0 }
     var travelTime: TimeInterval { routed?.expectedTravelTime ?? 0 }
 
+    var maneuvers: [String] {
+        routed?.steps.map(\.instruction).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? []
+    }
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// No provider, location manager, recovery file, speech or network request for this UI journey.
+    private var interfaceLine: MKPolyline?
+
+    func startInterfaceDrive(weakSignal: Bool) -> NavigationDestination? {
+        guard InterfaceTestData.isActive, !hasSession else { return nil }
+        let start = EvRoutePoint(latitude: -15.60, longitude: -56.10)
+        let bend = EvRoutePoint(latitude: -15.60, longitude: -56.096)
+        let end = NavigationDestination(title: "Destino exemplo", latitude: -15.598, longitude: -56.096)
+        let input = NavigationGuidanceInput(origin: start, destination: end.point)
+        let path = [start, bend, end.point]
+        guard let route = NavigationGuidanceRoute(
+            input: input, geometry: path, distanceMeters: 650, expectedTravelTime: 185,
+            steps: [
+                NavigationGuidanceStep(instruction: "", distanceMeters: 390),
+                NavigationGuidanceStep(instruction: "Vire à esquerda na Rua Exemplo", distanceMeters: 260),
+                NavigationGuidanceStep(instruction: "Chegue ao destino", distanceMeters: 0)
+            ]
+        ), var run = NavigationGuidance(route: route, input: input) else { return nil }
+        let now = Date()
+        let time = DispatchTime.now().uptimeNanoseconds
+        let fix = NavigationGuidanceFix(point: start, accuracyMeters: 5, timestamp: now, receivedAt: now,
+                                        receivedUptimeNanos: time, courseDegrees: 90, courseAccuracy: 2)
+        let update = run.ingest(fix, nowNanos: time)
+        let coordinates = path.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+        interfaceLine = MKPolyline(coordinates: coordinates, count: coordinates.count)
+        destination = end
+        if ProcessInfo.processInfo.arguments.contains("-AbastevoElectricDrive") {
+            stops = [EvRoutePoint(latitude: bend.latitude, longitude: bend.longitude, label: "Parada elétrica")]
+            roads = NavigationRoadChoices(avoidsTolls: true)
+        }
+        install(route, legs: [])
+        guidance = run
+        hasSession = true
+        consume(update)
+        if weakSignal, let loss = guidance?.ingest(nil, nowNanos: time + 1) { consume(loss) }
+        return end
+    }
+    #endif
+
+    var driveLines: [MKPolyline] {
+        #if DEBUG && targetEnvironment(simulator)
+        if let interfaceLine { return [interfaceLine] }
+        #endif
+        return legs.map(\.polyline)
+    }
+
     var routeRect: MKMapRect? {
-        guard let first = legs.first else { return nil }
-        return legs.dropFirst().reduce(first.polyline.boundingMapRect) { $0.union($1.polyline.boundingMapRect) }
+        let lines = driveLines
+        guard let first = lines.first else { return nil }
+        return lines.dropFirst().reduce(first.boundingMapRect) { $0.union($1.boundingMapRect) }
     }
 
     var voiceEnabled = true {
@@ -161,6 +285,7 @@ final class NavigationCoordinator: ObservableObject {
         ownerFence = UUID()
         let token = ownerFence
         self.destination = destination
+        manualOrigin = manual
         phase = .planning
         routed = nil
         legs = []
@@ -191,11 +316,21 @@ final class NavigationCoordinator: ObservableObject {
         }
     }
 
-    func start() {
-        guard !hasSession, let routed, let destination,
+    func start(in scope: SavedMapScope) {
+        guard !hasSession, scope == recoveryScope, let routed, let destination,
               routed.input.destination.latitude == destination.latitude,
               routed.input.destination.longitude == destination.longitude,
               let run = NavigationGuidance(route: routed, input: routed.input) else { return }
+        let personal = GuidanceRecovery(
+            manualOrigin: manualOrigin, stops: stops, destination: destination.point,
+            avoidsTolls: roads.avoidsTolls, avoidsMotorways: roads.avoidsMotorways,
+            approximateEntrance: destination.approximateEntrance,
+            unsupportedRoads: destination.asksForUnsupportedRoads, company: destination.staysInApp
+        )
+        guard destination.staysInApp || personal != nil else {
+            phase = .providerFailed
+            return
+        }
         guidance = run
         hasSession = true
         let token = ownerFence
@@ -204,6 +339,11 @@ final class NavigationCoordinator: ObservableObject {
             switch event {
             case .requestingPermission: phase = .permissionRequested
             case .active:
+                if let personal, !remember(personal, in: scope) {
+                    end()
+                    recoveryFailed = true
+                    return
+                }
                 phase = .active(.waitingForFix)
                 startTimer(token)
             case .permissionDenied:
@@ -213,17 +353,16 @@ final class NavigationCoordinator: ObservableObject {
                 end()
                 phase = .providerFailed
             case .weakSignal:
-                phase = .active(.weakSignal)
+                if let update = guidance?.ingest(nil, nowNanos: DispatchTime.now().uptimeNanoseconds) {
+                    consume(update)
+                }
             case .fix(let fix):
                 let uptime = DispatchTime.now().uptimeNanoseconds
                 let input = NavigationGuidanceFix(
                     point: EvRoutePoint(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude),
                     accuracyMeters: fix.horizontalAccuracy, timestamp: fix.timestamp, receivedAt: Date(),
-                    receivedUptimeNanos: uptime
+                    receivedUptimeNanos: uptime, courseDegrees: fix.course, courseAccuracy: fix.courseAccuracy
                 )
-                if let input, NavigationGuidancePolicy.accepts(input, nowNanos: uptime) {
-                    currentPosition = fix.coordinate
-                }
                 if let update = guidance?.ingest(input, nowNanos: uptime) { consume(update) }
             }
         }
@@ -240,10 +379,15 @@ final class NavigationCoordinator: ObservableObject {
 
     func end() {
         ownerFence = UUID()
+        let retire = hasSession && destination?.staysInApp == false
         guidance = nil
         hasSession = false
+        #if DEBUG && targetEnvironment(simulator)
+        interfaceLine = nil
+        #endif
+        if retire, let scope = recoveryScope { discardRecovery(in: scope) }
         progress = nil
-        currentPosition = nil
+        liveFix = nil
         voiceFailed = false
         previewTask?.cancel()
         previewTask = nil
@@ -258,6 +402,7 @@ final class NavigationCoordinator: ObservableObject {
     func stop() {
         end()
         destination = nil
+        manualOrigin = nil
         stops = []
         routed = nil
         legs = []
@@ -279,14 +424,19 @@ final class NavigationCoordinator: ObservableObject {
     }
 
     private func consume(_ update: NavigationGuidanceUpdate) {
-        phase = .active(update.state)
-        progress = update.progress
+        if phase != .active(update.state) { phase = .active(update.state) }
+        if progress != update.progress { progress = update.progress }
+        if liveFix != guidance?.liveFix { liveFix = guidance?.liveFix }
         if update.state == .arrived {
             end()
             phase = .active(.arrived)
             return
         }
 
+        if let remaining = update.progress?.remainingMeters, let route = guidance?.route,
+           recovery?.stops.isEmpty == false {
+            retireStops(route.pendingStops(stops, remainingMeters: remaining), rerouted: false)
+        }
         if let command = update.reroute {
             reroute(command)
         } else if let rerouteID, guidance?.pendingReroute?.id != rerouteID {
@@ -305,7 +455,13 @@ final class NavigationCoordinator: ObservableObject {
         rerouteID = command.id
         let token = ownerFence
         let roads = self.roads
-        let pending = guidance?.route.pendingStops(stops, remainingMeters: progress?.remainingMeters) ?? []
+        let calculated = guidance?.route.pendingStops(stops, remainingMeters: progress?.remainingMeters) ?? []
+        let pending: [EvRoutePoint]
+        if destination?.staysInApp == false, let recovery, recovery.stops.count < calculated.count {
+            pending = recovery.stops
+        } else {
+            pending = calculated
+        }
         rerouteTask = Task { [weak self] in
             let result = try? await Self.plan(command.input, stops: pending, roads: roads)
             guard let self, !Task.isCancelled, ownerFence == token, rerouteID == command.id,
@@ -315,6 +471,8 @@ final class NavigationCoordinator: ObservableObject {
             let update = guidance?.completeReroute(command, route: result?.0, nowNanos: DispatchTime.now().uptimeNanoseconds)
             if let result, guidance?.route == result.0 {
                 stops = pending
+                manualOrigin = nil
+                retireStops(pending, rerouted: true)
                 install(result.0, legs: result.1)
             }
             if let update { consume(update) }

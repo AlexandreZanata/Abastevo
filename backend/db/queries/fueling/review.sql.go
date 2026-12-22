@@ -11,6 +11,56 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const fuelingReceiptMatches = `-- name: FuelingReceiptMatches :many
+SELECT m.kind::text AS kind,m.cost_id::text AS cost_id,COALESCE(m.reporting_day::text,'')::text AS reporting_day,m.state::text AS state,
+ m.paid_centavos::bigint AS paid_centavos,m.same_document::boolean AS same_document
+FROM org_receipt_matches($1::text::uuid,'FUELING',$2::text::uuid) m
+ORDER BY m.reporting_day DESC NULLS FIRST,m.kind,m.cost_id LIMIT $3::int
+`
+
+type FuelingReceiptMatchesParams struct {
+	OrgID     string `json:"org_id"`
+	FuelingID string `json:"fueling_id"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+type FuelingReceiptMatchesRow struct {
+	Kind         string `json:"kind"`
+	CostID       string `json:"cost_id"`
+	ReportingDay string `json:"reporting_day"`
+	State        string `json:"state"`
+	PaidCentavos int64  `json:"paid_centavos"`
+	SameDocument bool   `json:"same_document"`
+}
+
+// The caller bounds the page and learns whether more costs exist.
+func (q *Queries) FuelingReceiptMatches(ctx context.Context, arg FuelingReceiptMatchesParams) ([]FuelingReceiptMatchesRow, error) {
+	rows, err := q.db.Query(ctx, fuelingReceiptMatches, arg.OrgID, arg.FuelingID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FuelingReceiptMatchesRow
+	for rows.Next() {
+		var i FuelingReceiptMatchesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.CostID,
+			&i.ReportingDay,
+			&i.State,
+			&i.PaidCentavos,
+			&i.SameDocument,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const fuelingReviewAttachments = `-- name: FuelingReviewAttachments :many
 SELECT l.document_id::text AS document_id,d.storage_state
 FROM org_document_links l JOIN org_documents d ON (d.org_id,d.id)=(l.org_id,l.document_id)
@@ -65,6 +115,61 @@ func (q *Queries) FuelingReviewDuplicatePending(ctx context.Context, arg Fueling
 	return pending, err
 }
 
+const fuelingReviewDuplicates = `-- name: FuelingReviewDuplicates :many
+SELECT p.other_id::text AS other_id,p.revision::bigint AS revision,p.other_revision::bigint AS other_revision,p.other_state::text AS state,
+       p.other_quantity::bigint AS quantity,p.other_paid::bigint AS paid_centavos,COALESCE(p.decided_reason,'')::text AS reason,f.occurred_at
+FROM org_fueling_duplicates($1::text::uuid,$2::text::uuid) p
+JOIN org_fuelings f ON (f.org_id,f.id)=($1::text::uuid,p.other_id)
+ORDER BY (p.decided_reason IS NOT NULL),f.occurred_at,p.other_id LIMIT $3::int
+`
+
+type FuelingReviewDuplicatesParams struct {
+	OrgID     string `json:"org_id"`
+	FuelingID string `json:"fueling_id"`
+	RowLimit  int32  `json:"row_limit"`
+}
+
+type FuelingReviewDuplicatesRow struct {
+	OtherID       string             `json:"other_id"`
+	Revision      int64              `json:"revision"`
+	OtherRevision int64              `json:"other_revision"`
+	State         string             `json:"state"`
+	Quantity      int64              `json:"quantity"`
+	PaidCentavos  int64              `json:"paid_centavos"`
+	Reason        string             `json:"reason"`
+	OccurredAt    pgtype.Timestamptz `json:"occurred_at"`
+}
+
+// The caller bounds the page and learns whether more pairs exist.
+func (q *Queries) FuelingReviewDuplicates(ctx context.Context, arg FuelingReviewDuplicatesParams) ([]FuelingReviewDuplicatesRow, error) {
+	rows, err := q.db.Query(ctx, fuelingReviewDuplicates, arg.OrgID, arg.FuelingID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FuelingReviewDuplicatesRow
+	for rows.Next() {
+		var i FuelingReviewDuplicatesRow
+		if err := rows.Scan(
+			&i.OtherID,
+			&i.Revision,
+			&i.OtherRevision,
+			&i.State,
+			&i.Quantity,
+			&i.PaidCentavos,
+			&i.Reason,
+			&i.OccurredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const fuelingReviewPeople = `-- name: FuelingReviewPeople :one
 SELECT o.owner_account_id::text AS author_account,
        f.author_membership_id::text AS author_membership,
@@ -116,46 +221,71 @@ func (q *Queries) FuelingReviewPeople(ctx context.Context, arg FuelingReviewPeop
 const fuelingReviewQueue = `-- name: FuelingReviewQueue :many
 SELECT f.id::text AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
        COALESCE(r.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
-       COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state
+       COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state,p.waits::boolean AS amendment_pending
 FROM org_fuelings f
 JOIN LATERAL (
     SELECT h.sequence,h.state,h.corrected_quantity,h.corrected_paid_centavos FROM org_fueling_review_entries h
     WHERE (h.org_id,h.fueling_id)=(f.org_id,f.id)
     ORDER BY h.sequence DESC LIMIT 1
 ) r ON true
+CROSS JOIN LATERAL (
+    SELECT EXISTS(SELECT 1 FROM org_fueling_amendments a WHERE (a.org_id,a.fueling_id,a.sequence)=(f.org_id,f.id,r.sequence)
+      AND NOT EXISTS(SELECT 1 FROM org_fueling_amendment_ends n WHERE (n.org_id,n.amendment_id)=(a.org_id,a.id))) AS waits
+) p
 LEFT JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
 WHERE f.org_id=$1::text::uuid
   AND ($2::text='' OR f.id>NULLIF($2::text,'')::uuid)
-  AND ($3::boolean OR r.state IN ('SUBMITTED','IN_REVIEW'))
-ORDER BY f.id LIMIT $4::int
+  AND ($3::boolean OR r.state IN ('SUBMITTED','IN_REVIEW') OR p.waits)
+  AND ($4::text='' OR f.operation_id=ANY(ARRAY(SELECT l.operation_id FROM org_trip_cost_links l
+       WHERE l.org_id=$1::text::uuid AND l.trip_id=NULLIF($4::text,'')::uuid)))
+  AND ($5::boolean OR f.unit_id=ANY($6::text[]::uuid[]) OR f.cost_centre_id=ANY($7::text[]::uuid[])
+  OR f.asset_id=ANY($8::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=f.org_id AND l.team_id=ANY($9::text[]::uuid[]) AND l.employee_id IN(f.author_employee_id,f.responsible_employee_id)
+   AND l.started_at<=f.received_at AND(l.ended_at IS NULL OR l.ended_at>f.received_at)))
+ORDER BY f.id LIMIT $10::int
 `
 
 type FuelingReviewQueueParams struct {
-	OrgID    string `json:"org_id"`
-	AfterID  string `json:"after_id"`
-	History  bool   `json:"history"`
-	RowLimit int32  `json:"row_limit"`
+	OrgID            string   `json:"org_id"`
+	AfterID          string   `json:"after_id"`
+	History          bool     `json:"history"`
+	TripID           string   `json:"trip_id"`
+	ReachAll         bool     `json:"reach_all"`
+	ReachUnits       []string `json:"reach_units"`
+	ReachCostCentres []string `json:"reach_cost_centres"`
+	ReachAssets      []string `json:"reach_assets"`
+	ReachTeams       []string `json:"reach_teams"`
+	RowLimit         int32    `json:"row_limit"`
 }
 
 type FuelingReviewQueueRow struct {
-	FuelingID    string `json:"fueling_id"`
-	AssetID      string `json:"asset_id"`
-	Product      string `json:"product"`
-	Unit         string `json:"unit"`
-	Quantity     int64  `json:"quantity"`
-	PaidCentavos int64  `json:"paid_centavos"`
-	ReportingDay string `json:"reporting_day"`
-	Sequence     int64  `json:"sequence"`
-	State        string `json:"state"`
+	FuelingID        string `json:"fueling_id"`
+	AssetID          string `json:"asset_id"`
+	Product          string `json:"product"`
+	Unit             string `json:"unit"`
+	Quantity         int64  `json:"quantity"`
+	PaidCentavos     int64  `json:"paid_centavos"`
+	ReportingDay     string `json:"reporting_day"`
+	Sequence         int64  `json:"sequence"`
+	State            string `json:"state"`
+	AmendmentPending bool   `json:"amendment_pending"`
 }
 
 // The signed fact stays SUBMITTED forever. Only its latest review entry
 // reflects the decision. The primary key keeps the page stable as it changes.
+// Only the fuelings within the reviewer's reach are listed (B-BR-EMP-700).
+// A trip lists only its linked fuelings (B-BR-EMP-707). An approved fueling
+// with an open proposal waits for a decision too (B-BR-EMP-765).
 func (q *Queries) FuelingReviewQueue(ctx context.Context, arg FuelingReviewQueueParams) ([]FuelingReviewQueueRow, error) {
 	rows, err := q.db.Query(ctx, fuelingReviewQueue,
 		arg.OrgID,
 		arg.AfterID,
 		arg.History,
+		arg.TripID,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachCostCentres,
+		arg.ReachAssets,
+		arg.ReachTeams,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -175,6 +305,7 @@ func (q *Queries) FuelingReviewQueue(ctx context.Context, arg FuelingReviewQueue
 			&i.ReportingDay,
 			&i.Sequence,
 			&i.State,
+			&i.AmendmentPending,
 		); err != nil {
 			return nil, err
 		}
@@ -184,6 +315,46 @@ func (q *Queries) FuelingReviewQueue(ctx context.Context, arg FuelingReviewQueue
 		return nil, err
 	}
 	return items, nil
+}
+
+const insertFuelingDuplicateDecision = `-- name: InsertFuelingDuplicateDecision :execrows
+INSERT INTO org_fueling_duplicate_decisions(
+    org_id,fueling_id,other_id,revision,other_revision,opened_id,opened_sequence,operation_id,actor_membership_id,reason
+) SELECT $1::text::uuid,LEAST(v.opened,v.other),GREATEST(v.opened,v.other),
+    CASE WHEN v.opened<v.other THEN p.revision ELSE p.other_revision END,
+    CASE WHEN v.opened<v.other THEN p.other_revision ELSE p.revision END,
+    v.opened,$2::bigint,$3::text::uuid,$4::text::uuid,$5::text
+FROM (SELECT $6::text::uuid AS opened,$7::text::uuid AS other) v
+JOIN org_fueling_duplicates($1::text::uuid,v.opened) p ON p.other_id=v.other
+WHERE p.decided_reason IS NULL AND p.other_revision=$8::bigint
+`
+
+type InsertFuelingDuplicateDecisionParams struct {
+	OrgID          string `json:"org_id"`
+	OpenedSequence int64  `json:"opened_sequence"`
+	OperationID    string `json:"operation_id"`
+	Member         string `json:"member"`
+	Reason         string `json:"reason"`
+	FuelingID      string `json:"fueling_id"`
+	OtherID        string `json:"other_id"`
+	OtherRevision  int64  `json:"other_revision"`
+}
+
+func (q *Queries) InsertFuelingDuplicateDecision(ctx context.Context, arg InsertFuelingDuplicateDecisionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertFuelingDuplicateDecision,
+		arg.OrgID,
+		arg.OpenedSequence,
+		arg.OperationID,
+		arg.Member,
+		arg.Reason,
+		arg.FuelingID,
+		arg.OtherID,
+		arg.OtherRevision,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertFuelingReviewDecision = `-- name: InsertFuelingReviewDecision :exec
@@ -358,6 +529,30 @@ type ReadFuelingDecisionRow struct {
 func (q *Queries) ReadFuelingDecision(ctx context.Context, arg ReadFuelingDecisionParams) (ReadFuelingDecisionRow, error) {
 	row := q.db.QueryRow(ctx, readFuelingDecision, arg.OrgID, arg.FuelingID, arg.OperationID)
 	var i ReadFuelingDecisionRow
+	err := row.Scan(&i.Sequence, &i.State)
+	return i, err
+}
+
+const readFuelingDuplicateDecision = `-- name: ReadFuelingDuplicateDecision :one
+SELECT d.opened_sequence AS sequence,r.state FROM org_fueling_duplicate_decisions d
+JOIN org_fueling_review_entries r ON (r.org_id,r.fueling_id,r.sequence)=(d.org_id,d.opened_id,d.opened_sequence)
+WHERE (d.org_id,d.opened_id,d.operation_id)=($1::text::uuid,$2::text::uuid,$3::text::uuid)
+`
+
+type ReadFuelingDuplicateDecisionParams struct {
+	OrgID       string `json:"org_id"`
+	FuelingID   string `json:"fueling_id"`
+	OperationID string `json:"operation_id"`
+}
+
+type ReadFuelingDuplicateDecisionRow struct {
+	Sequence int64  `json:"sequence"`
+	State    string `json:"state"`
+}
+
+func (q *Queries) ReadFuelingDuplicateDecision(ctx context.Context, arg ReadFuelingDuplicateDecisionParams) (ReadFuelingDuplicateDecisionRow, error) {
+	row := q.db.QueryRow(ctx, readFuelingDuplicateDecision, arg.OrgID, arg.FuelingID, arg.OperationID)
+	var i ReadFuelingDuplicateDecisionRow
 	err := row.Scan(&i.Sequence, &i.State)
 	return i, err
 }

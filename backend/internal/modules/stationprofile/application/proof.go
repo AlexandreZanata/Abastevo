@@ -30,6 +30,8 @@ type ProofStore interface {
 	ListExpiredProofs(ctx context.Context, limit int) ([]ProofRow, error)
 	MarkProofExpired(ctx context.Context, id string) error
 	MarkProofDeleted(ctx context.Context, id string) error
+	// LiveProofs counts the documents of one account that still hold bytes.
+	LiveProofs(ctx context.Context, accountID string) (int, error)
 	SetProofStatus(ctx context.Context, id, status string) error
 	BumpAttempts(ctx context.Context, declarationID string) (int64, error)
 	ConsumeDeclaration(ctx context.Context, declarationID string) error
@@ -51,9 +53,9 @@ type ProofRow struct {
 }
 
 // ProofBytes stores and deletes immutable proof objects behind
-// server-generated keys. Production wiring arrives with the storage
-// provisioning scope; until then intake refuses (never approval
-// fallback). No URLs, credentials or personal data cross this port.
+// server-generated keys. Without storage intake refuses (never approval
+// fallback). No URLs, credentials or personal data cross this port. Put is
+// idempotent: a key is bound to its request and content.
 type ProofBytes interface {
 	Put(ctx context.Context, key string, body []byte) error
 	Delete(ctx context.Context, key string) error
@@ -62,6 +64,7 @@ type ProofBytes interface {
 var (
 	ErrProofStorage = errors.New("stationprofile: proof storage not configured")
 	ErrProofClaim   = errors.New("stationprofile: claim is not open for proof")
+	ErrProofLimit   = errors.New("stationprofile: too many documents of this account")
 )
 
 // ProofPorts isolates proof intake and expiry.
@@ -80,11 +83,13 @@ func objectKeyFor(claimID, sha string) string {
 	return "claims/" + claimID + "/" + hex.EncodeToString(sum[:]) + ".pdf"
 }
 
-// SubmitProof validates, dedups by content hash, stores bytes under a
-// server-generated key and records hash-bound metadata. Identical
-// redelivery returns the existing proof (never a second binding);
-// foreign/closed claims, expired declarations, oversize/unsafe bytes
-// and missing storage all fail without approval fallback.
+// SubmitProof validates, dedups by content hash, records hash-bound metadata
+// and stores the bytes under a server-generated key. The row comes first, so
+// every stored byte has a row the purge can find, whatever stops this call.
+// Identical redelivery stores the same bytes again and returns the existing
+// proof (never a second binding); foreign/closed claims, expired
+// declarations, oversize/unsafe bytes and missing storage all fail without
+// approval fallback.
 func SubmitProof(ctx context.Context, ports ProofPorts, accountID, claimID, declarationID, filename, contentType, kind string, body []byte) (Proof, bool, error) {
 	if accountID == "" || claimID == "" || declarationID == "" {
 		return Proof{}, false, ErrClaimNotFound
@@ -105,7 +110,6 @@ func SubmitProof(ctx context.Context, ports ProofPorts, accountID, claimID, decl
 	if !ports.Clock().Before(declaration.ExpiresAt) {
 		return Proof{}, false, ErrClaimProof
 	}
-	_ = claim
 	retention := profiledomain.ExpiryForKind(kind)
 	if retention <= 0 {
 		return Proof{}, false, profiledomain.ErrProofFormat
@@ -118,33 +122,59 @@ func SubmitProof(ctx context.Context, ports ProofPorts, accountID, claimID, decl
 	}
 	sum := sha256.Sum256(body)
 	sha := hex.EncodeToString(sum[:])
-	existing, err := ports.Proofs.ProofByHash(ctx, claimID, sha)
-	if err == nil {
-		return mapProof(existing), false, nil
-	}
-	now := ports.Clock()
-	id, err := ports.NewID()
-	if err != nil {
-		return Proof{}, false, err
-	}
 	key := objectKeyFor(claimID, sha)
-	if err := ports.Bytes.Put(ctx, key, body); err != nil {
-		return Proof{}, false, err
-	}
-	row, created, err := ports.Proofs.CreateProof(ctx, id, claimID, declarationID, sha, "application/pdf", kind, key, int64(len(body)), now.Add(retention))
-	if err != nil {
-		_ = ports.Bytes.Delete(ctx, key)
-		return Proof{}, false, err
-	}
-	if !created {
-		_ = ports.Bytes.Delete(ctx, key)
-		existing, err := ports.Proofs.ProofByHash(ctx, claimID, sha)
-		if err != nil {
-			return Proof{}, false, err
+	row, err := ports.Proofs.ProofByHash(ctx, claimID, sha)
+	created := false
+	if errors.Is(err, ErrClaimNotFound) {
+		live, liveErr := ports.Proofs.LiveProofs(ctx, accountID)
+		if liveErr != nil {
+			return Proof{}, false, liveErr
 		}
-		return mapProof(existing), false, nil
+		if live >= profiledomain.MaxLiveProofs {
+			return Proof{}, false, ErrProofLimit
+		}
+		id, idErr := ports.NewID()
+		if idErr != nil {
+			return Proof{}, false, idErr
+		}
+		row, created, err = ports.Proofs.CreateProof(ctx, id, claimID, declarationID, sha, "application/pdf", kind, key, int64(len(body)), ports.Clock().Add(retention))
+		if err == nil && !created {
+			// Another delivery won: the same document converges, a different
+			// one needs its own declaration.
+			if row, err = ports.Proofs.ProofByHash(ctx, claimID, sha); errors.Is(err, ErrClaimNotFound) {
+				err = ErrClaimProof
+			}
+		}
 	}
-	return mapProof(row), true, nil
+	if err != nil {
+		return Proof{}, false, err
+	}
+	if row.Status == "expired" {
+		// Its bytes are gone and must not return under the same row.
+		return Proof{}, false, ErrClaimProof
+	}
+	if err := ports.Bytes.Put(ctx, key, body); err != nil {
+		if created {
+			discard(ctx, ports, row)
+		}
+		return Proof{}, false, err
+	}
+	// A decision or cancellation that came first keeps its state.
+	if _, err := ports.Claims.SetClaimState(ctx, claim.ID, claim.State, "in_review"); err != nil {
+		return Proof{}, false, err
+	}
+	return mapProof(row), created, nil
+}
+
+// discard frees the declaration only after the bytes are surely gone: storage
+// may keep an object whose answer was lost. Otherwise the row stays, the same
+// document can be sent again, and the purge deletes it on time.
+func discard(ctx context.Context, ports ProofPorts, row ProofRow) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if ports.Bytes.Delete(ctx, row.ObjectKey) == nil {
+		_ = ports.Proofs.MarkProofDeleted(ctx, row.ID)
+	}
 }
 
 // ownedOpenClaim resolves the owner's open claim for proof binding:
@@ -160,9 +190,10 @@ func ownedOpenClaim(ctx context.Context, store ClaimStore, accountID, claimID st
 	return row, nil
 }
 
-// PurgeExpired marks due proofs expired and deletes their bytes. Rows
-// stay as audit; bytes purge physically. Restore replays this ledger
-// before reads/writes (privacy-owned) so expired proof never revives.
+// PurgeExpired deletes the bytes of due proofs and then marks them expired, so
+// a failed deletion is tried again and never holds back the others. Rows stay
+// as audit; bytes purge physically. Restore replays this ledger before
+// reads/writes (privacy-owned) so expired proof never revives.
 func PurgeExpired(ctx context.Context, ports ProofPorts, limit int) (int64, error) {
 	if ports.Bytes == nil {
 		return 0, ErrProofStorage
@@ -172,14 +203,19 @@ func PurgeExpired(ctx context.Context, ports ProofPorts, limit int) (int64, erro
 		return 0, err
 	}
 	var purged int64
+	var failed error
 	for _, row := range rows {
-		if err := ports.Proofs.MarkProofExpired(ctx, row.ID); err != nil {
-			return purged, err
+		err := ports.Bytes.Delete(ctx, row.ObjectKey)
+		if err == nil {
+			err = ports.Proofs.MarkProofExpired(ctx, row.ID)
 		}
-		_ = ports.Bytes.Delete(ctx, row.ObjectKey)
+		if err != nil {
+			failed = errors.Join(failed, err)
+			continue
+		}
 		purged++
 	}
-	return purged, nil
+	return purged, failed
 }
 
 func mapProof(row ProofRow) Proof {

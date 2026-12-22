@@ -1,7 +1,8 @@
 // Command migrate is the restricted one-shot schema-migration tool.
 //
 // It applies the embedded append-only chain with lock/checksum ledger and
-// exits non-zero on any failure. The API role must never run DDL.
+// exits non-zero on any failure. It then adds the runtime grants of its release
+// to the API login (B-BR-EMP-671), which must never run DDL.
 package main
 
 import (
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
+	dbroles "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/roles"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
 )
@@ -32,6 +34,13 @@ func run() error {
 	applied, err := migrate.Apply(ctx, cfg.DatabaseURL, dbmigrations.Files)
 	if err != nil {
 		return err
+	}
+	granted, err := migrate.GrantRuntime(ctx, cfg.DatabaseURL, dbroles.RuntimeGrants, migrate.RuntimeRole)
+	if err != nil {
+		return err
+	}
+	if granted {
+		fmt.Fprintln(os.Stdout, "anpfuel migrate: runtime grants added")
 	}
 	if len(applied) == 0 {
 		fmt.Fprintln(os.Stdout, "anpfuel migrate: schema already current")

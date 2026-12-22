@@ -155,7 +155,7 @@ func RegisterRuns(router chi.Router, service app.RunService, cookies company.Han
 	if err != nil {
 		return err
 	}
-	if err := guarded.Register(owned, RunQueuePath, gateway, RunRule(app.RunQueue), queue, app.RunCompanyPolicy(app.RunQueue), templateRoot{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input runQueueRequest) (any, error) {
+	if err := guarded.Register(owned, RunQueuePath, gateway, RunRule(app.RunQueue), queue, app.RunCompanyPolicy(app.RunQueue), access.CollectionResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input runQueueRequest) (any, error) {
 		actor, err := incidentActor(ctx)
 		if err != nil {
 			return nil, err

@@ -32,11 +32,12 @@ class EnterpriseSyncPresentationDeviceTest {
         "10000000-0000-4000-8000-000000000001", "https://example.invalid", "10000000-0000-4000-8000-000000000002"),
         "10000000-0000-4000-8000-000000000003", "Synthetic company A")
     private val time = Instant.parse("2026-11-13T12:00:00Z")
-    private fun item(index: Int, result: SyncResult? = null, attachments: Int = 0, code: String? = null): EnterpriseSyncItem {
+    private fun item(index: Int, result: SyncResult? = null, attachments: Int = 0, code: String? = null,
+        warnings: List<String> = emptyList()): EnterpriseSyncItem {
         val id = "10000000-0000-4000-8000-" + index.toString().padStart(12, '0')
         return EnterpriseSyncItem(EnterpriseOperationIdentity(id, "sha256:" + "a".repeat(64)), "validation.presentation", 1,
             TimeDeclaration(time, "UTC", 0), QueueRetryState(), result?.let {
-                EnterpriseSyncReceipt(it, code, time.plusSeconds(60), emptyList(), if (it == SyncResult.ACCEPTED) 2 else null,
+                EnterpriseSyncReceipt(it, code, time.plusSeconds(60), warnings, if (it == SyncResult.ACCEPTED) 2 else null,
                     "sha256:" + "b".repeat(64))
             }, attachments)
     }
@@ -112,6 +113,15 @@ class EnterpriseSyncPresentationDeviceTest {
         compose.onNodeWithText("Save time was not recorded").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Upload complete").assertDoesNotExist()
         compose.onNodeWithText("Retry upload").assertDoesNotExist()
+    }
+
+    // EMP-OFFL-007: the skew the server found is told to the person beside the declared time, which stays as it was.
+    @Test fun aClockDifferenceFromTheServerIsShownBesideTheUnchangedDeclaration() {
+        val skewed = item(5, SyncResult.ACCEPTED, warnings = listOf("CLOCK_SKEW"))
+        content(state(detail = EnterpriseSyncDetail(skewed, emptyList())))
+        compose.onNodeWithText("The server reported a difference in the device clock.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Accepted by the company").assertExists()
+        assertEquals(time, skewed.declared.occurredAt)
     }
 
     @Test fun unavailablePrivateStatusNeverRendersRowsAndNetworkCheckingStaysDisabledOffline() {

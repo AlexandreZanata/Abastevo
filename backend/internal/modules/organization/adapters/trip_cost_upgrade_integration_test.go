@@ -14,6 +14,7 @@ import (
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -69,7 +70,7 @@ func TestTripCostUpgradePreservesSignedReceiptAndRecovers(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{migration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(ctx, location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatalf("forced failure did not occur after the migration: %v", err)
 	}
 	var untouched bool
@@ -83,7 +84,7 @@ func TestTripCostUpgradePreservesSignedReceiptAndRecovers(t *testing.T) {
 		current[name] = file
 	}
 	current[migration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(ctx, location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000312" {
+	if applied, err := migratetest.Apply(ctx, location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000312" {
 		t.Fatalf("populated migration recovery failed: %v %v", applied, err)
 	}
 	replay, err := x.processDirect(t, x.syncFixtureState, op)
@@ -93,7 +94,7 @@ func TestTripCostUpgradePreservesSignedReceiptAndRecovers(t *testing.T) {
 	if err := migrate.Check(ctx, f.Admin, previous); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("migration rerun", err)
 	}
 	var intact bool

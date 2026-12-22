@@ -84,7 +84,7 @@ Se o GNV não fizer sentido para você, ainda há muito a ganhar com hábitos de
 
 ## Como fazer no aplicativo
 
-O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. Para levantar os números da conta com a referência da sua cidade:
+O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro e 22 de dezembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. Para levantar os números da conta com a referência da sua cidade:
 
 1. Em "Preços na sua cidade", role até o cartão "GNV". O valor é por metro cúbico, e o cartão informa quantos postos com GNV foram pesquisados na cidade naquela semana. É uma amostra, não o total de postos.
 2. Anote a referência do GNV e a da gasolina ou do etanol na mesma semana e faça a conta do custo por quilômetro deste guia.
