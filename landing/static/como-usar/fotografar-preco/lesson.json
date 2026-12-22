@@ -108,7 +108,7 @@
       "stepId": "tu14-s4",
       "navTitlePtBr": "Permita o uso da câmera",
       "image": "/assets/app/contribute-price-04-allow-camera-720w.webp",
-      "imageSha256": "71a3bc3969e33babb104e256879b8e7b65e4f5c6bcc315fcc06d5fb5ae03affb",
+      "imageSha256": "09e592e30d569409f9725bef3b50c0d4494df7b10316a692aac7e1d8cba14f04",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Permita o uso da câmera",
@@ -117,10 +117,10 @@
       "controlLabelPtBr": "Permissão da câmera",
       "expectedPtBr": "Com a permissão, a câmera abre em seguida.",
       "recoveryPtBr": "Sem a foto não há envio. Se escolheu \"Não permitir\", libere a câmera nos ajustes do Android e toque em \"Fotografar preços\" de novo.",
-      "altPtBr": "Diálogo do Android perguntando se o app abastevo pode tirar fotos e gravar vídeos, com as opções “Durante o uso do app”, “Apenas esta vez” e “Não permitir”.",
+      "altPtBr": "Diálogo do Android perguntando se o app abastevo pode tirar fotos e gravar vídeos, com as opções “Durante o uso do app”, “Apenas esta vez” e “Não permitir”. Exemplo ilustrativo com postos e preços fictícios; nada foi enviado.",
       "target": {
         "x": 134,
-        "y": 890,
+        "y": 912,
         "width": 812,
         "height": 300
       },
@@ -133,9 +133,9 @@
         "app/src/main/kotlin/com/anpfuel/app/capture/LiveBoardCamera.kt",
         "app/src/main/kotlin/com/anpfuel/app/capture/PhotoReview.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
-      "demoOnly": false
+      "demoOnly": true
     },
     {
       "stepId": "tu14-s5",

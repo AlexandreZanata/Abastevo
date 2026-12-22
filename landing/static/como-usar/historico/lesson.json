@@ -41,7 +41,7 @@
       "stepId": "tu07-s2",
       "navTitlePtBr": "Trocar o combustível",
       "image": "/assets/app/history-02-choose-fuel-720w.webp",
-      "imageSha256": "cbf39a5f7f1e533846d0d55e85211eb1d284cd4aba1e640c979529879ab0deae",
+      "imageSha256": "e4dd8653c212344eeff2819491bc3a6936a9b90107f03f5dc70b67e171c590e5",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Seletor de combustível aberto",
@@ -53,7 +53,7 @@
       "altPtBr": "Lista “Combustível” com gasolina comum marcada e as opções etanol, gasolina aditivada, Diesel S500, Diesel S10, GNV, GLP (13 kg) e gasolina Podium.",
       "target": {
         "x": 110,
-        "y": 1040,
+        "y": 1057,
         "width": 480,
         "height": 112
       },
@@ -67,7 +67,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

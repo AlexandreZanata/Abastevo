@@ -469,24 +469,24 @@
       "master": "docs/assets/app-tutorial/stations/03-choose-fuel.png",
       "width": 360,
       "height": 640,
-      "bytes": 13562,
-      "sha256": "c75f2510818ed101f142f26ad624ce43df594d7bfcdbc1e0ea1585c17fc3544c"
+      "bytes": 12778,
+      "sha256": "6ba1f22100a5c899da424b0e50fb98ba2276be2366e765fc4492b4f4ab532f49"
     },
     {
       "file": "stations-03-choose-fuel-720w.webp",
       "master": "docs/assets/app-tutorial/stations/03-choose-fuel.png",
       "width": 720,
       "height": 1280,
-      "bytes": 29104,
-      "sha256": "bea111f46ba9a0b2fa2dfa4f6edfcece5804dda45714c5db4da5107f4773960a"
+      "bytes": 27986,
+      "sha256": "a5f7ed87a7d96714e4bf115f0e1c7088e37668148b686e6c44cac9e1593877c8"
     },
     {
       "file": "stations-03-choose-fuel-1080w.webp",
       "master": "docs/assets/app-tutorial/stations/03-choose-fuel.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 45532,
-      "sha256": "2761b32cad8b436222be321e1224338af74f934509636f92d77265971ca81ac9"
+      "bytes": 43272,
+      "sha256": "e4d8a19590afb37bd1a923e27779acdf5a55be9cb93c53674212e84276561283"
     },
     {
       "file": "stations-04-search-by-name-360w.webp",
@@ -1029,24 +1029,24 @@
       "master": "docs/assets/app-tutorial/history/02-choose-fuel.png",
       "width": 360,
       "height": 640,
-      "bytes": 13436,
-      "sha256": "7a941ab53770668c511f742cbcc1f413e3f2ff1a2010995a943019ba47f1d89a"
+      "bytes": 13024,
+      "sha256": "2ac19386a5b32da36a82a36837576e49e15f985f069ae4d1c38b8eb6d0015c26"
     },
     {
       "file": "history-02-choose-fuel-720w.webp",
       "master": "docs/assets/app-tutorial/history/02-choose-fuel.png",
       "width": 720,
       "height": 1280,
-      "bytes": 28718,
-      "sha256": "cbf39a5f7f1e533846d0d55e85211eb1d284cd4aba1e640c979529879ab0deae"
+      "bytes": 28458,
+      "sha256": "e4dd8653c212344eeff2819491bc3a6936a9b90107f03f5dc70b67e171c590e5"
     },
     {
       "file": "history-02-choose-fuel-1080w.webp",
       "master": "docs/assets/app-tutorial/history/02-choose-fuel.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 44756,
-      "sha256": "a3241085f9883876950689ab10dc2b658f6f80e816c2b4b1672ca5b9f2d44a2a"
+      "bytes": 43928,
+      "sha256": "03f89be81807d2c42ff17e68102157fd4f0df8fb5c6fa014d650fb797ff2b13d"
     },
     {
       "file": "history-03-diesel-s10-trend-360w.webp",
@@ -1758,24 +1758,24 @@
       "master": "docs/assets/app-tutorial/contribute-price/04-allow-camera.png",
       "width": 360,
       "height": 640,
-      "bytes": 11416,
-      "sha256": "1809b10cd7cfa2965d5caec3e587f72606ae580f60bb84ffd0fb16f402c359ea"
+      "bytes": 13234,
+      "sha256": "0cb7bcd9b3dce00a89f61ec7de86322000c4129322413e3f82c257fc1ed3ac2a"
     },
     {
       "file": "contribute-price-04-allow-camera-720w.webp",
       "master": "docs/assets/app-tutorial/contribute-price/04-allow-camera.png",
       "width": 720,
       "height": 1280,
-      "bytes": 25114,
-      "sha256": "71a3bc3969e33babb104e256879b8e7b65e4f5c6bcc315fcc06d5fb5ae03affb"
+      "bytes": 29330,
+      "sha256": "09e592e30d569409f9725bef3b50c0d4494df7b10316a692aac7e1d8cba14f04"
     },
     {
       "file": "contribute-price-04-allow-camera-1080w.webp",
       "master": "docs/assets/app-tutorial/contribute-price/04-allow-camera.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 39570,
-      "sha256": "87a6d9b38fc0798c59e084c0a177064d3f0e7ab199d6e5d591328f191412ae42"
+      "bytes": 44968,
+      "sha256": "2021b88528ac691e42667783097bfb9ed216e288709e20941b65e3be92948684"
     },
     {
       "file": "contribute-price-08-my-contributions-360w.webp",
@@ -2142,72 +2142,72 @@
       "master": "docs/assets/app-tutorial/photo-send/01-saved.png",
       "width": 360,
       "height": 640,
-      "bytes": 12964,
-      "sha256": "0dfabac1d5a58547fc18ceef32643a8de46328310e46013d475550e2fe85aa8d"
+      "bytes": 14828,
+      "sha256": "fa9b918316183cc393cb290fb39a4ef98fc449dd00e4706ee4c1d3b5afe2fbe4"
     },
     {
       "file": "photo-send-01-saved-720w.webp",
       "master": "docs/assets/app-tutorial/photo-send/01-saved.png",
       "width": 720,
       "height": 1280,
-      "bytes": 29300,
-      "sha256": "3c219304bdb019a2afc3d9c15e2edc8d1f1012aac2730248752d2b4328a5b260"
+      "bytes": 33584,
+      "sha256": "0f64a46b9dc72cb38c966ad8495f30eb4e164153fe9d4861459bc63a1c5afea8"
     },
     {
       "file": "photo-send-01-saved-1080w.webp",
       "master": "docs/assets/app-tutorial/photo-send/01-saved.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 45830,
-      "sha256": "f0f94a5cc13e9bc53093c3455f88cbf00079022970feff5b5228a3331da1c6a1"
+      "bytes": 52508,
+      "sha256": "a0797988c40163a96520ca3d4aae3d822cc4459e79ccaf0712b0a63bb0ea0979"
     },
     {
       "file": "photo-send-02-sent-360w.webp",
       "master": "docs/assets/app-tutorial/photo-send/02-sent.png",
       "width": 360,
       "height": 640,
-      "bytes": 13296,
-      "sha256": "0075dfff1f30c933d34ed9fc4cca3ff0ef375a62da0a6de8639b0bc0de2d628c"
+      "bytes": 14422,
+      "sha256": "664013e1bd4e62ad5a524766e7d9447b7bbded7f8afa2b97a9f55e7c225d76e7"
     },
     {
       "file": "photo-send-02-sent-720w.webp",
       "master": "docs/assets/app-tutorial/photo-send/02-sent.png",
       "width": 720,
       "height": 1280,
-      "bytes": 29750,
-      "sha256": "e7dee6791eab70d1971d415e7a72cf14bee921ed8eb47929dfb0d8fee94f6c16"
+      "bytes": 32724,
+      "sha256": "1f93828e791e05960fe631d18882be746e6b4a48fc1634d7ff472bb1694d8cd8"
     },
     {
       "file": "photo-send-02-sent-1080w.webp",
       "master": "docs/assets/app-tutorial/photo-send/02-sent.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 46650,
-      "sha256": "b6f93c43f3585170bf7729ff291c05175daf200de45b6152d7e42a928e6de1b7"
+      "bytes": 50518,
+      "sha256": "2d6a81b0b4f9159d8cf7ffe4d2344c8757bcc525d21d42d1722ee7b3f6b02b4c"
     },
     {
       "file": "photo-send-03-partial-360w.webp",
       "master": "docs/assets/app-tutorial/photo-send/03-partial.png",
       "width": 360,
       "height": 640,
-      "bytes": 14374,
-      "sha256": "fc2d55626b7b407a1e0dd80a63a4372ac4703b5cd929c7de78594c8387335b3c"
+      "bytes": 15366,
+      "sha256": "f147e719f04c1e5a0b7a8becada2c6406e8cf1eb6e4a53e853cbc63412a1c623"
     },
     {
       "file": "photo-send-03-partial-720w.webp",
       "master": "docs/assets/app-tutorial/photo-send/03-partial.png",
       "width": 720,
       "height": 1280,
-      "bytes": 31480,
-      "sha256": "9ab595eeb7525a88d1d812a9fbcf9bfb54843f15c0e2f2041f963b1f16ef12bd"
+      "bytes": 35052,
+      "sha256": "fe2bad6f439416d16237abd8e7f05ce39a2736b43f292b8259ce36dbfb016620"
     },
     {
       "file": "photo-send-03-partial-1080w.webp",
       "master": "docs/assets/app-tutorial/photo-send/03-partial.png",
       "width": 1080,
       "height": 1920,
-      "bytes": 49196,
-      "sha256": "7ad296b6383d8ef977479a49df7cea6ad072b6d6b539848616c39b3054dd4262"
+      "bytes": 54198,
+      "sha256": "f3558502f8555d36ab837d69d4c0b620b3a1c01ddf14821bbbf9ca10d5ff20ef"
     },
     {
       "file": "price-actions-01-actions-360w.webp",

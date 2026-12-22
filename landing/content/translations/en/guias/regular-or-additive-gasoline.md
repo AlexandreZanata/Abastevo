@@ -77,7 +77,7 @@ Any fuel needs to meet its specification. If the car misfires, loses power or co
 
 ## In the app
 
-The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/gasolina-comum-ou-aditivada/#como-fazer-no-aplicativo) were taken on November 17, 2026, and show the dated ANP reference. The survey values and pump prices are separate.
+The Abastevo Android app is in development. The [screenshots in the Portuguese guide](/guias/gasolina-comum-ou-aditivada/#como-fazer-no-aplicativo) were taken on November 17 and December 22, 2026, and show the dated ANP reference. The survey values and pump prices are separate.
 
 1. Under **Prices in your city**, compare **Regular gasoline** and the card for gasoline with additives, labeled **Additived gasoline** in the app. Each card shows the ANP weekly average and how many stations were surveyed.
 2. Open **Stations** from a card and use **Fuel** to switch between grades. The high-octane grade is a separate option, **Podium gasoline**.

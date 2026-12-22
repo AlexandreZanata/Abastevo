@@ -91,7 +91,7 @@ Qualquer gasolina, comum ou aditivada, só entrega o que promete se estiver dent
 
 ## Como fazer no aplicativo
 
-O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. Para comparar os dois tipos com a referência da mesma semana:
+O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo são reais, feitas em 17 de novembro de 2026 e em 22 de dezembro de 2026, e mostram a referência ANP da semana indicada, não o preço da bomba. Para comparar os dois tipos com a referência da mesma semana:
 
 1. Em "Preços na sua cidade", compare os cartões "Gasolina comum" e "Gasolina aditivada": cada um mostra a média semanal da ANP e quantos postos foram pesquisados.
 2. Toque em um dos cartões para abrir a tela "Postos" e, no seletor "Combustível", alterne entre os dois tipos para comparar posto a posto. A de alta octanagem aparece à parte, como "Gasolina Podium".

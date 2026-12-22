@@ -947,24 +947,24 @@
       "steps": {
         "tu16-s1": {
           "title": "Espera a que guarde",
-          "instruction": "Al enviar, la aplicación guarda los precios revisados y avisa de que quedaron guardados. Pulsa para volver a la comunidad.",
+          "instruction": "Al enviar, la aplicación guarda los precios revisados y avisa de que quedaron guardados. Pulsa para volver a la comunidad o quédate en la pantalla.",
           "expected": "El envío sigue solo.",
           "recovery": "Si se cae la conexión tras guardar, los precios quedan en cola y se reintentan.",
           "visual": "Aviso de precios guardados con la cantidad en cola. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
         },
         "tu16-s2": {
           "title": "Confirma la recepción",
-          "instruction": "Si sigues en la pantalla, la aplicación indica que los precios se enviaron.",
+          "instruction": "Si te quedas, la pantalla cambia sola a “Precios enviados” cuando el servidor los recibe.",
           "expected": "Recibido por el servidor no es lo mismo que validado.",
           "recovery": "No envíes la misma foto otra vez; síguela en tus contribuciones.",
           "visual": "Aviso de precios enviados con la validación en curso. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
         },
         "tu16-s3": {
           "title": "Entiende un rechazo",
-          "instruction": "Si la aplicación avisa de que algunos precios fueron rechazados, los demás se recibieron.",
-          "expected": "El motivo aparece como un código, por ejemplo foto vencida.",
-          "recovery": "Haz una foto nueva y revisa los valores rechazados.",
-          "visual": "Aviso de precios rechazados con el total recibido y el motivo. Ejemplo ilustrativo con estación y precios ficticios; no se envió nada."
+          "instruction": "Cuando aparece “Algunos precios fueron rechazados”, los demás se recibieron. Si no se acepta ninguno, el aviso es “Precios rechazados”.",
+          "expected": "El aviso indica cuántos precios se recibieron y qué hacer, como tomar otra foto en la estación.",
+          "recovery": "Revisa el panel de precios y, si hace falta, envía de nuevo con otra foto.",
+          "visual": "Aviso de precios rechazados, con el total recibido y lo que hay que hacer. Ejemplo ilustrativo con estaciones y precios ficticios; no se envió nada."
         },
         "tu16-s4": {
           "title": "Sigue tus envíos",

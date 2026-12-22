@@ -947,24 +947,24 @@
       "steps": {
         "tu16-s1": {
           "title": "Wait for the save",
-          "instruction": "After sending, the app says it is saving the reviewed prices and then that they were saved. Tap to go back to the community.",
+          "instruction": "After sending, the app says it is saving the reviewed prices and then that they were saved. Tap to go back to the community, or stay on the screen.",
           "expected": "Sending continues on its own.",
           "recovery": "If the connection drops after saving, the prices stay queued and are retried automatically.",
           "visual": "Saved prices notice with the number queued. Illustrative example with a fictitious station and prices; nothing was sent."
         },
         "tu16-s2": {
           "title": "Confirm the receipt",
-          "instruction": "If you stay on the screen, the app says the prices were sent.",
+          "instruction": "If you stay, the screen changes by itself to “Prices sent” once the server receives them.",
           "expected": "Received by the server is not the same as validated.",
           "recovery": "Do not send the same photo again; follow it under your contributions.",
           "visual": "Prices sent notice saying validation is in progress. Illustrative example with a fictitious station and prices; nothing was sent."
         },
         "tu16-s3": {
           "title": "Understand a refusal",
-          "instruction": "When the app says some prices were refused, the others were received by the server.",
-          "expected": "The reason appears as a code, for example an expired photo.",
-          "recovery": "Take a new photo and review the refused values.",
-          "visual": "Some prices refused notice with the received count and the reason. Illustrative example with a fictitious station and prices; nothing was sent."
+          "instruction": "When it says “Some prices were refused”, the others were received by the server. If none is accepted, the notice is “Prices refused”.",
+          "expected": "The notice says how many prices were received and what to do, such as taking another photo at the station.",
+          "recovery": "Check the price board and, if needed, send again with another photo.",
+          "visual": "Notice that some prices were refused, with the received count and what to do next. Illustrative example with fictitious stations and prices; nothing was sent."
         },
         "tu16-s4": {
           "title": "Follow your submissions",
