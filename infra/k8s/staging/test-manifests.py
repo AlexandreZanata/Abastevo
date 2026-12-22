@@ -108,6 +108,24 @@ class StagingManifests(unittest.TestCase):
         self.assertIn("key: ANPFUEL_DATABASE_URL",registry)
         self.assertNotIn("ANPFUEL_RUNTIME_DATABASE_URL",registry)
 
+    def test_serving_containers_hold_no_owner_credentials(self):
+        # envFrom loads the whole Secret. An explicit empty value wins over it,
+        # so a compromised API or worker never reads the database owner or the
+        # storage root; both images run as uid 65532 and need no capability.
+        pod=obj("api-deployment.yaml")["spec"]["template"]["spec"]
+        self.assertFalse(pod["automountServiceAccountToken"])
+        for container in pod["containers"]:
+            env={e["name"]:e.get("value") for e in container["env"]}
+            for name in ("DATABASE_USER","DATABASE_PASSWORD","DATABASE_NAME","MINIO_ROOT_USER","MINIO_ROOT_PASSWORD"):
+                self.assertEqual(env[name],"",container["name"])
+            self.assertEqual(container["securityContext"],{"allowPrivilegeEscalation":False,"capabilities":{"drop":["ALL"]},"runAsNonRoot":True})
+
+    def test_public_reads_are_cached_and_bounded(self):
+        [api]=[c for c in obj("api-deployment.yaml")["spec"]["template"]["spec"]["containers"] if c["name"]=="api"]
+        env={e["name"]:e.get("value") for e in api["env"]}
+        self.assertTrue(0<int(env["ANPFUEL_PUBLIC_CACHE_MB"])<=64)
+        self.assertGreaterEqual(int(env["ANPFUEL_PUBLIC_READS_PER_SECOND"]),10)
+
     def test_monitoring_cronjob_is_isolated_and_read_only(self):
         # The alert evaluator reads the database through its own read-only
         # login (infra/db/monitoring-role.sql) and a two-key secret; it never

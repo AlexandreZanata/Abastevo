@@ -50,6 +50,14 @@ manifest change is live.
   `ANPFUEL_ENTERPRISE_ENABLED=true`; the secret's own `ANPFUEL_DATABASE_URL`
   stays the owner DSN used by the agent's backup/migration Jobs and the
   registry CronJob. Enterprise routes must never run on the owner DSN.
+- API and worker blank the database owner and storage root variables that
+  `envFrom` would otherwise load, drop every capability and mount no service
+  account token. The secret's own `ANPFUEL_DATABASE_URL` is overridden the same
+  way.
+- `ANPFUEL_PUBLIC_CACHE_MB` and `ANPFUEL_PUBLIC_READS_PER_SECOND` turn on the
+  in-process shared cache and the per-client bound of costly public reads
+  ([edge cache](../../../docs/operations/edge-cache.md)); `0` switches either
+  one off. The bound needs `ANPFUEL_TRUSTED_PROXIES`.
 - Admin API: patch `ANPFUEL_ADMIN_KEY_SHA256` and
   `ANPFUEL_ADMIN_ORIGIN=https://admin.abastevo.com.br` into the Secret (key
   from `go run ./cmd/ops admin keygen`; rotate via
