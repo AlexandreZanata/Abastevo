@@ -302,7 +302,7 @@ else
     DEVELOPER_WEB_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            developer-web/*|contracts/openapi/commercial-v1.yaml|backend/internal/modules/commercialapi/domain/terms.go)
+            developer-web/*|contracts/openapi/commercial-v1.yaml|backend/internal/modules/commercialapi/domain/terms.go|backend/internal/modules/commercialapi/domain/plan.go)
                 DEVELOPER_WEB_CHANGED=1
                 break
                 ;;
