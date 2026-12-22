@@ -9,7 +9,7 @@ import { decimalText, fill, loadList, make, moneyText, plain, readRoadStrings, t
 // order written by searchIndexes() in scripts/content/road-data.mjs.
 export type TollRow = [name: string, freeFlow: 0 | 1, operator: string, road: string, uf: string,
   car: number | null, moto: number | null, axle: number | null, status: number, byDistance: 0 | 1];
-export type VehicleRow = [brand: string, model: string, version: string, engine: string, fuel: string,
+export type VehicleRow = [brand: string, name: string, engine: string, fuel: string,
   ethanolCity: number | null, ethanolHighway: number | null, gasolineCity: number | null, gasolineHighway: number | null, brandSlug: string];
 
 export type OilRow = [brand: string, holder: string, samples: number, nonconforming: number, lastYear: number];
@@ -46,13 +46,13 @@ export function tollCells(row: TollRow, strings: RoadStrings): Cell[] {
 }
 
 export function vehicleCells(row: VehicleRow, strings: RoadStrings): Cell[] {
-  const [brand, model, version, engine, fuel, ethanolCity, ethanolHighway, gasolineCity, gasolineHighway, slug] = row;
+  const [brand, name, engine, fuel, ethanolCity, ethanolHighway, gasolineCity, gasolineHighway, slug] = row;
   const tenths = (value: number | null): string => (value === null ? '—' : decimalText(value / 10, 1, strings.decimal));
   const pair = (a: number | null, b: number | null): string => (a === null && b === null ? '—' : `${tenths(a)} / ${tenths(b)}`);
   const parity = (ethanol: number | null, gasoline: number | null): string | null => (ethanol && gasoline ? `${decimalText((ethanol / gasoline) * 100, 1, strings.decimal)}%` : null);
   const ratios = [parity(ethanolCity, gasolineCity), parity(ethanolHighway, gasolineHighway)];
   return [
-    { text: [brand, model, version].filter(Boolean).join(' '), detail: engine, href: `/consumo-de-carros/${slug}/` },
+    { text: `${brand} ${name}`, detail: engine, href: `/consumo-de-carros/${slug}/` },
     word(strings, 'fuel', fuel),
     pair(ethanolCity, ethanolHighway),
     pair(gasolineCity, gasolineHighway),
@@ -157,7 +157,7 @@ function setupSearch(root: HTMLElement, doc: Document, strings: RoadStrings): vo
       } else if (mode === 'oils') {
         render(await loadList<OilRow[]>(url), strings['oils'] as string[], (row) => `${row[0]} ${row[1]}`, (row) => oilCells(row, strings));
       } else {
-        render(await loadList<VehicleRow[]>(url), strings['vehicles'] as string[], (row) => row.slice(0, 4).join(' '), (row) => vehicleCells(row, strings));
+        render(await loadList<VehicleRow[]>(url), strings['vehicles'] as string[], (row) => row.slice(0, 3).join(' '), (row) => vehicleCells(row, strings));
       }
     } catch {
       results.replaceChildren();

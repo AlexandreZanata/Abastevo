@@ -49,7 +49,7 @@ export function addRoadPages({ registry, roads, locales, add, checkText }) {
     const locale = locales.find((entry) => (parent.locale ? entry.code === parent.locale : entry.prefix === ''));
     if (parent.dataset === 'tolls') {
       for (const { uf, tolls, roads: highways } of roads.states) {
-        area(parent, locale, 'state', uf.toLowerCase(), uf, { state: stateName(uf), inState: inState(uf, locale), count: tolls.length, roads: highways.length });
+        area(parent, locale, 'state', uf.toLowerCase(), uf, { state: stateName(uf), inState: inState(uf, locale), count: tolls.length, roads: highways.filter(({ road }) => road !== null).length });
       }
     }
     // Model names are the same in every language: one page per brand is enough.

@@ -108,6 +108,8 @@ function validate(data) {
   unique(vehicles, 'vehicles');
   for (const vehicle of vehicles) {
     check(isText(vehicle.brand) && isText(vehicle.model), `vehicle ${vehicle.id}: missing brand or model`);
+    // A row without its category has every other column shifted by one.
+    check(isText(vehicle.category), `vehicle ${vehicle.id}: missing category`);
     for (const field of CONSUMPTION_FIELDS) check(isCents(vehicle[field] ?? null), `vehicle ${vehicle.id}: ${field} must be tenths of km/l or null`);
   }
 
@@ -232,6 +234,12 @@ export function brandName(name) {
   return name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (start) => start.toUpperCase()) : name;
 }
 
+/** Model and version as one name; Inmetro often repeats the model in the version. */
+export function carName({ model, version }) {
+  if (!version) return model;
+  return version.toUpperCase().startsWith(model.toUpperCase()) ? version : `${model} ${version}`;
+}
+
 /** km/l ratio of ethanol to gasoline (B-BR-ROAD-07), or null without both. */
 export function ethanolParity(vehicle, use) {
   const ethanol = vehicle[`ethanol_${use}`];
@@ -266,7 +274,7 @@ export function searchIndexes(data) {
       toll.car ?? null, toll.moto ?? null, toll.axle ?? null, PRICE_STATUSES.indexOf(toll.price_status), toll.by_distance ? 1 : 0,
     ]),
     'road-vehicles.json': data.brands.flatMap((brand) => brand.vehicles.map((vehicle) => [
-      brand.name, vehicle.model, vehicle.version || '', [vehicle.engine, vehicle.transmission].filter(Boolean).join(' '),
+      brand.name, carName(vehicle), [vehicle.engine, vehicle.transmission].filter(Boolean).join(' '),
       vehicle.fuel, ...CONSUMPTION_FIELDS.map((field) => vehicle[field] ?? null), brand.slug,
     ])),
     'road-oils.json': data.motorOils.brands.map((item) => [item.brand, item.holder || '', item.samples, item.nonconforming, item.last_year]),

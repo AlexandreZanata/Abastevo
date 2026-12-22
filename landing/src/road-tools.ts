@@ -338,7 +338,7 @@ function setupTrip(form: HTMLFormElement, strings: RoadStrings): void {
   form.inert = false;
 }
 
-type VehicleRow = [string, string, string, string, string, number | null, number | null, number | null, number | null, string];
+type VehicleRow = [string, string, string, string, number | null, number | null, number | null, number | null, string];
 interface Car extends Option { row: VehicleRow }
 
 /** Official consumption of one exact version, copied into the two km/l fields. */
@@ -350,8 +350,8 @@ function setupCarPicker(root: HTMLElement, strings: RoadStrings): void {
   if (!form || !use || !note) return;
   const say = speaker(strings, 'car');
   const load = async (): Promise<Car[]> => (await loadList<VehicleRow[]>(strings.data['vehicles'] ?? ''))
-    .filter((row) => [row[5], row[6], row[7], row[8]].every((value) => value))
-    .map((row) => ({ row, label: row.slice(0, 3).filter(Boolean).join(' '), detail: row[3], text: plain(row.slice(0, 4).join(' ')) }));
+    .filter((row) => [row[4], row[5], row[6], row[7]].every((value) => value))
+    .map((row) => ({ row, label: `${row[0]} ${row[1]}`, detail: row[2], text: plain(row.slice(0, 3).join(' ')) }));
   let car: Car | null = null;
   const apply = (): void => {
     if (!car) {
@@ -360,8 +360,8 @@ function setupCarPicker(root: HTMLElement, strings: RoadStrings): void {
     }
     const highway = use.value === 'highway' ? 1 : 0;
     const value = (index: number): string => decimalText(Number(car?.row[index]) / 10, 1, strings.decimal);
-    setField(form, 'consumo_etanol', value(5 + highway));
-    setField(form, 'consumo_gasolina', value(7 + highway));
+    setField(form, 'consumo_etanol', value(4 + highway));
+    setField(form, 'consumo_gasolina', value(6 + highway));
     note.textContent = say('applied', { edition: String(strings['edition'] ?? '') });
   };
   const combo = setupCombobox(root, load, (value) => {

@@ -5,7 +5,7 @@
 // source and date beside it. A value nobody published is written as such.
 
 import { escapeHtml as esc } from './markdown.mjs';
-import { CARGO_TYPES, ethanolParity } from './road-data.mjs';
+import { CARGO_TYPES, carName, ethanolParity } from './road-data.mjs';
 import { OPEN_DATA_DIR, stateName } from './road-routes.mjs';
 import {
   t, formatDateLong, jsonLdText, breadcrumbNav, breadcrumbNode, datesLine, documentHtml, headHtml, homeCrumb, linkList,
@@ -198,6 +198,9 @@ function statePage({ site, data, entry, locale, stateRoute }) {
 // ---------------------------------------------------------------------------
 // Free flow and roadside help.
 
+/** Road codes that never break at the hyphen. */
+const roadCodes = (roads) => roads.map((road) => `<span class="road-code">${esc(road)}</span>`).join(', ') || '—';
+
 const phoneLink = (number) => `<a class="road-phone" href="tel:${esc(number.replace(/[^\d+]/g, ''))}">${esc(number)}</a>`;
 
 function freeFlowPage({ data, entry, locale, stateRoute }) {
@@ -216,8 +219,8 @@ function freeFlowPage({ data, entry, locale, stateRoute }) {
         columns: [s('phones.colOperator'), s('phones.colRoads'), s('freeFlow.colPay'), s('phones.colPhone')],
         rows: operators.map((operator) => [
           esc(operator.name),
-          esc(operator.roads.join(', ')),
-          operator.payment_url ? external(operator.payment_url, esc(new URL(operator.payment_url).hostname.replace(/^www\./, ''))) : `<span class="road-none">${text(locale)('freeFlow.noChannel')}</span>`,
+          roadCodes(operator.roads),
+          operator.payment_url ? external(operator.payment_url, esc(new URL(operator.payment_url).hostname.replace(/^www\./, ''))) : `<span class="road-none">${text(locale)(operator.phone ? 'freeFlow.noChannel' : 'phones.none')}</span>`,
           operator.phone ? phoneLink(operator.phone) : `<span class="road-none">${text(locale)('phones.none')}</span>`,
         ]),
       })}`),
@@ -260,7 +263,7 @@ function phonesPage({ data, entry, locale }) {
         columns: [s('phones.colOperator'), s('phones.colRoads'), s('phones.colPhone'), s('phones.colChecked')],
         rows: [...operators].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((operator) => [
           `${operator.site ? external(operator.site, esc(operator.name)) : esc(operator.name)}<small>${esc(operator.ufs.join(', '))}</small>`,
-          esc(operator.roads.join(', ')),
+          roadCodes(operator.roads),
           `${operator.phone ? phoneLink(operator.phone) : `<span class="road-none">${text(locale)('phones.none')}</span>`}${operator.whatsapp ? `<small>WhatsApp ${esc(operator.whatsapp)}</small>` : ''}`,
           operator.checked_on ? (operator.source_url ? external(operator.source_url, shortDate(operator.checked_on, locale)) : shortDate(operator.checked_on, locale)) : '—',
         ]),
@@ -298,7 +301,7 @@ function economyRow(vehicle, locale) {
     ? [vehicle.range_km ? s('economy.range', { km: count(vehicle.range_km, locale) }) : '', vehicle.mj_km ? `${formatDecimal(vehicle.mj_km / 100, 2, locale)} MJ/km` : ''].filter(Boolean).join(' · ')
     : '';
   return [
-    `${esc([vehicle.model, vehicle.version].filter(Boolean).join(' '))}<small>${esc([vehicle.engine, vehicle.transmission].filter(Boolean).join(' · '))}</small>`,
+    `${esc(carName(vehicle))}<small>${esc([vehicle.engine, vehicle.transmission].filter(Boolean).join(' · '))}</small>`,
     `${s(`fuel.${vehicle.fuel}`)}${electric ? `<small>${electric}</small>` : ''}`,
     pair('ethanol'),
     pair('gasoline'),

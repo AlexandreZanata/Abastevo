@@ -76,6 +76,7 @@
 .road-table tbody th small { font-family: var(--sans, 'Source Sans 3', sans-serif); }
 .road-table tbody tr:hover { background: #fafafa; }
 .road-none { color: var(--muted); }
+.road-code { white-space: nowrap; }
 .road-status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: .5rem; border: 1px solid var(--muted); border-radius: 50%; }
 .road-status:is([data-status="OFFICIAL"], [data-status="COMMUNITY"])::before { border-color: var(--accent); }
 .road-status[data-status="OFFICIAL"]::before { background: var(--accent); }

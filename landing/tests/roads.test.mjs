@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from '../scripts/build.mjs';
 import { checkDist } from '../scripts/check.mjs';
-import { brandName, ethanolParity, loadRoadData, RoadDataError, searchIndexes, tollsCsv } from '../scripts/content/road-data.mjs';
+import { brandName, carName, ethanolParity, loadRoadData, RoadDataError, searchIndexes, tollsCsv } from '../scripts/content/road-data.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const roadsDir = path.join(root, 'tests', 'fixtures', 'roads');
@@ -73,6 +73,18 @@ test('brands in capitals are shown with the name the brand uses', () => {
   for (const [printed, name] of Object.entries(shown)) assert.equal(brandName(printed), name);
 });
 
+test('a version that already names the model is not repeated', () => {
+  assert.equal(carName({ model: 'GOLF', version: 'GOLF GTI' }), 'GOLF GTI');
+  assert.equal(carName({ model: 'e-JS1', version: 'e-JS1 EXT' }), 'e-JS1 EXT');
+  assert.equal(carName({ model: 'ONIX', version: 'LT' }), 'ONIX LT');
+  assert.equal(carName({ model: 'TAOS', version: '' }), 'TAOS');
+  const [row] = searchIndexes(loadRoadData(roadsDir))['road-vehicles.json'];
+  const [first, ethanol] = [pages.vehicleCells(row, strings(page('consumo-de-carros'))), row[4]];
+  assert.equal(first[0].text, `${row[0]} ${row[1]}`);
+  assert.equal(first[0].href, '/consumo-de-carros/aurora/');
+  assert.ok(ethanol === null || Number.isInteger(ethanol));
+});
+
 test('a broken snapshot stops the build and names the problem', (t) => {
   const cases = [
     ['tolls.json', (d) => { d.tolls[0].car = 18.4; }, /osm-1: car must be integer centavos/],
@@ -86,6 +98,7 @@ test('a broken snapshot stops the build and names the problem', (t) => {
     ['operators.json', (d) => { d.operators[0].payment_url = 'http://example.com/'; }, /payment_url must be an https URL/],
     ['operators.json', (d) => { d.operators[0].site = 'https://example.com/"onclick="x'; }, /site must be an https URL/],
     ['vehicles.json', (d) => { d.vehicles[0].ethanol_city = 9.3; }, /a-1: ethanol_city must be tenths/],
+    ['vehicles.json', (d) => { d.vehicles[0].category = ''; }, /a-1: missing category/],
     ['energy.json', (d) => { d.distributors[0].kwh_e4 = 0; }, /d-1: needs a name and a tariff/],
     ['motor-oils.json', (d) => { d.brands[0].nonconforming = 99; }, /Óleo Zeta: invalid counts/],
     ['freight-floor.json', (d) => { d.tables.pop(); }, /freight\.tables must be A, B, C and D/],
@@ -110,6 +123,7 @@ test('toll pages tell zero, unknown, unconfirmed and by-distance prices apart, a
   assert.match(html, /Praça &lt;Oeste&gt; &amp; Cia/);
   assert.doesNotMatch(html, /<Oeste>/);
   assert.match(page('pedagios/pr'), /Outras vias/);
+  assert.match(page('pedagios/pr'), /Pontos de cobrança: 3\. Rodovias: 2\./, 'a road without a reference is not counted as a road');
 });
 
 test('every data page names its source and date, and makes no promise', () => {
