@@ -7,19 +7,19 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 
 | Phase | Open tasks |
 |---|---|
-| F0 | 7 |
-| F1 | 9 |
+| F0 | 6 |
+| F1 | 8 |
 | F2 | 3 |
 | F3 | 25 |
 | F4 | 1 |
 | F5 | 0 |
 | F6 | 0 |
-| F7 | 26 |
+| F7 | 25 |
 | F8 | 23 |
 
 | Epic | File | Open tasks |
 |---|---|---|
-| EP00 — Governance, decisions and discovery | [ep00-governance.md](ep00-governance.md) | 7 |
+| EP00 — Governance, decisions and discovery | [ep00-governance.md](ep00-governance.md) | 6 |
 | EP01 — Platform foundations and privacy | [ep01-platform.md](ep01-platform.md) | 1 |
 | EP02 — Organizations | [ep02-organizations.md](ep02-organizations.md) | 2 |
 | EP03 — Identity, employee accounts and authorization | [ep03-identity-access.md](ep03-identity-access.md) | 3 |
@@ -38,5 +38,5 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 | EP16 — Subscriptions, entitlements and public products | [ep16-subscriptions.md](ep16-subscriptions.md) | 12 |
 | EP17 — Abastevo Data | [ep17-data.md](ep17-data.md) | 5 |
 | EP18 — Imports, notifications and integrations | [ep18-imports-notifications-integrations.md](ep18-imports-notifications-integrations.md) | 10 |
-| EP19 — Internal administration and support | [ep19-back-office.md](ep19-back-office.md) | 3 |
+| EP19 — Internal administration and support | [ep19-back-office.md](ep19-back-office.md) | 1 |
 | EP20 — Release gates and validation | [ep20-release.md](ep20-release.md) | 7 |
