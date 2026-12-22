@@ -41,8 +41,8 @@
     <string name="road_class_commercial">Lkw oder Bus, %1$d Achsen</string>
     <string name="road_fuel">Kraftstoff: %1$s</string>
     <string name="road_fuel_basis">%1$s, %2$s. %3$s zu %4$s, ANP-Preis in %5$s, %6$s.</string>
-    <string name="road_consumption_city">%1$s in der Stadt</string>
-    <string name="road_consumption_highway">%1$s auf der Landstraße</string>
+    <string name="road_used_city">%1$s in der Stadt</string>
+    <string name="road_used_highway">%1$s auf der Landstraße</string>
     <string name="road_trip_sum">Kraftstoff und Maut: %1$s</string>
     <string name="road_private">Auf diesem Gerät berechnet. Deine Strecke wird nicht übertragen.</string>
     <string name="road_add_expense">Als Ausgabe erfassen</string>

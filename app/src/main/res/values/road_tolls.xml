@@ -41,8 +41,8 @@
     <string name="road_class_commercial">Truck or bus, %1$d axles</string>
     <string name="road_fuel">Fuel: %1$s</string>
     <string name="road_fuel_basis">%1$s, %2$s. %3$s at %4$s, ANP price in %5$s, %6$s.</string>
-    <string name="road_consumption_city">%1$s in the city</string>
-    <string name="road_consumption_highway">%1$s on the highway</string>
+    <string name="road_used_city">%1$s in the city</string>
+    <string name="road_used_highway">%1$s on the highway</string>
     <string name="road_trip_sum">Fuel and tolls: %1$s</string>
     <string name="road_private">Worked out on this device. Your route is not sent to anyone.</string>
     <string name="road_add_expense">Add to expenses</string>

@@ -241,8 +241,8 @@ private fun consumptionText(fuel: RouteFuelEstimate, locale: Locale): String {
     val value = "${localNumber(fuel.kmPerLitre, locale)} km/${if (fuel.fuelProduct == FuelProduct.CNG) "m³" else "L"}"
     return when (fuel.basis) {
         RouteFuelBasis.MEASURED -> value
-        RouteFuelBasis.CITY -> stringResource(R.string.road_consumption_city, value)
-        RouteFuelBasis.HIGHWAY -> stringResource(R.string.road_consumption_highway, value)
+        RouteFuelBasis.CITY -> stringResource(R.string.road_used_city, value)
+        RouteFuelBasis.HIGHWAY -> stringResource(R.string.road_used_highway, value)
     }
 }
 
