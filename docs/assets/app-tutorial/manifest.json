@@ -1685,7 +1685,7 @@
           },
           "sha256": "59e828d593582b9d03e473e48f2b4e7471ad277901bb480465559eae5137e8ae",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         },
         {
           "file": "02-signed-in-profile.png",
@@ -1708,7 +1708,7 @@
             "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
           "sha256": "d1630c946aa0d03a63e09e1c1c7e843f0d5421bd2aa2db69a7eb8f7d7409624f",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b",
           "capturedOn": "2026-12-22"
         },
         {
@@ -1740,7 +1740,7 @@
           },
           "sha256": "59e828d593582b9d03e473e48f2b4e7471ad277901bb480465559eae5137e8ae",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         }
       ]
     },
@@ -2058,7 +2058,7 @@
           },
           "sha256": "0973ffc2179aaf4ad7afec0972bdbd88c579f40029c4826c03838c60a18ca1c0",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "appSourceCommit": "bf7201cdbf01499cad58f3ca20e764321d3e170b"
         }
       ]
     },
