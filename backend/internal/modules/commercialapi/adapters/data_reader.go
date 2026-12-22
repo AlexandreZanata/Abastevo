@@ -205,24 +205,33 @@ func (r *DataReader) CheckSourceRights(ctx context.Context, sourceCode string) (
 	return status, nil
 }
 
-// LatestRevisionID returns the current published ANP revision ID used to key caches.
-func (r *DataReader) LatestRevisionID(ctx context.Context) (string, error) {
-	var id pgtype.UUID
+// CacheVersion names what every cached answer depends on: the newest published
+// ANP revision and the rights of both sources. A withdrawal changes it, so an
+// answer that is already cached stops at once too (BR-API-013).
+func (r *DataReader) CacheVersion(ctx context.Context) (string, error) {
+	var version string
 	err := r.Pool.QueryRow(ctx, `
-		SELECT r.id
-		FROM official_current_revisions c
-		JOIN official_revisions r ON r.id = c.revision_id
-		WHERE r.status = 'published'
-		ORDER BY r.survey_end DESC, r.survey_start DESC, r.published_at DESC, r.id DESC
-		LIMIT 1
-	`).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "none", nil
-	}
+		SELECT coalesce((
+			SELECT r.id::text
+			FROM official_current_revisions c
+			JOIN official_revisions r ON r.id = c.revision_id
+			WHERE r.status = 'published'
+			ORDER BY r.survey_end DESC, r.survey_start DESC, r.published_at DESC, r.id DESC
+			LIMIT 1
+		), 'none') || coalesce((
+			SELECT string_agg(source_code || status, '' ORDER BY source_code)
+			FROM (
+				SELECT DISTINCT ON (source_code) source_code, status
+				FROM enterprise_data_source_reviews
+				WHERE source_code IN ('S-ESP-01', 'S-ESP-02')
+				ORDER BY source_code, recorded_at DESC, revision DESC
+			) AS latest
+		), '')
+	`).Scan(&version)
 	if err != nil {
 		return "", ErrUnavailable
 	}
-	return id.String(), nil
+	return version, nil
 }
 
 func (r *DataReader) Datasets(ctx context.Context) ([]DatasetSummary, error) {

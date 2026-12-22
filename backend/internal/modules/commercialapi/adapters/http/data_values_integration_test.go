@@ -265,4 +265,17 @@ func TestDataQueriesAnswerTheSeededValues(t *testing.T) {
 			t.Error("calls", used)
 		}
 	})
+
+	// A withdrawn source stops at once, also for answers already cached.
+	a.run("withdrawn", func(t *testing.T) {
+		a.ok("/v1/data/stations/" + sol)
+		a.exec(`INSERT INTO enterprise_data_source_reviews (source_code, source_digest, revision, status, decision_ref)
+			VALUES ('S-ESP-01', 'sha256:0000000000000000000000000000000000000000000000000000000000000000', 1, 'WITHDRAWN', 'TEST-OBJ-1')`)
+		for _, path := range []string{"/v1/data/stations/" + sol, "/v1/data/stations?q=sol", "/v1/data/stations/by-cnpj/11222333000181",
+			"/v1/data/stations/changes", "/v1/data/stations/nearby?lat=-23.55&lon=-46.63"} {
+			a.refused(path, http.StatusServiceUnavailable, "api.source_withdrawn")
+		}
+		has(t, "registry", rows(a.ok("/v1/data/datasets"))[0], map[string]any{"rights_status": "WITHDRAWN"})
+		a.ok("/v1/data/stations/" + sol + "/prices")
+	})
 }
