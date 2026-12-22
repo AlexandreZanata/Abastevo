@@ -1,0 +1,37 @@
+{
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "NetworkPolicy",
+  "metadata": {
+    "name": "abastevo-temp-storage",
+    "namespace": "abastevo-temp"
+  },
+  "spec": {
+    "podSelector": {
+      "matchLabels": {
+        "app": "abastevo-temp-storage"
+      }
+    },
+    "policyTypes": [
+      "Ingress"
+    ],
+    "ingress": [
+      {
+        "from": [
+          {
+            "podSelector": {
+              "matchLabels": {
+                "app": "abastevo-temp-api"
+              }
+            }
+          }
+        ],
+        "ports": [
+          {
+            "protocol": "TCP",
+            "port": 9000
+          }
+        ]
+      }
+    ]
+  }
+}
