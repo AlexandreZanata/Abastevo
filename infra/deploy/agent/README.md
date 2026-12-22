@@ -51,6 +51,28 @@ Migrations are never rolled back; the additive window keeps the previous image
 valid. A cluster call or Job that fails leaves its last three lines in the
 journal, with credentials in addresses cut.
 
+## Two servers
+
+`ABASTEVO_ROLE` is `primary` (the default: a server alone) or `follower`, the
+server whose database is a standby of the other one.
+
+- A follower installs the commit in `ABASTEVO_PRIMARY_STATE`, a copy of the
+  `current.json` of the primary that its user can read, and never the moving
+  tag. It verifies the signature and `main` itself, makes no backup and runs no
+  migration; rollout, smoke, landing and rollback are the same.
+- It starts only when its database received every migration of the release and
+  its last transaction is under five minutes old. Until then, and while the
+  database is away, it logs `waiting for the standby`, rejects nothing and
+  tries again on the next run.
+- The role must match the database: a primary on a standby and a follower on a
+  primary both refuse without rejecting the release. A promotion changes this
+  one line on each server; `ABASTEVO_BACKUP_DIR` is set on both for that day.
+- A contract release needs its `baseline` on both servers. The IndexNow timer
+  runs on the primary only.
+- The public name can be answered by the other server, so each smoke asks its
+  own: `ABASTEVO_SMOKE_BASE_URL=http://127.0.0.1:8081`, the local site of the
+  host Caddy. No other setting of the agent names a public address of the site.
+
 ## Commands
 
 ```sh
@@ -99,6 +121,7 @@ kubeconfig it names. Keys:
   `ABASTEVO_MIGRATE_JOB`, `ABASTEVO_LANDING_ROOT`, `ABASTEVO_BACKUP_DIR`,
   `ABASTEVO_RECEIPT_DIR`.
 - Apply: `ABASTEVO_APPLY`, `ABASTEVO_SMOKE_BASE_URL`, `KUBECONFIG`.
+- [Two servers](#two-servers): `ABASTEVO_ROLE`, `ABASTEVO_PRIMARY_STATE`.
 - Optional: `ABASTEVO_STATE_DIR`, `ABASTEVO_GITHUB_REPOSITORY`,
   `ABASTEVO_GITHUB_API`, `ABASTEVO_WORKFLOW_PATH`,
   `ABASTEVO_MANIFEST_REPOSITORY`, `ABASTEVO_MANIFEST_TAG`,
