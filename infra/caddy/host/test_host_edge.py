@@ -5,6 +5,7 @@ The real file runs with dummy certificates, as an import of a small global
 file, next to stub upstreams on the loopback ports it names. Nothing outside
 the container is contacted.
 """
+import concurrent.futures
 import http.client
 import os
 from pathlib import Path
@@ -18,8 +19,8 @@ HERE = Path(__file__).resolve().parent
 IMAGE = os.environ.get(
     "ABASTEVO_HOST_CADDY_IMAGE",
     "caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d")
-APEX, ADMIN, API, DEVELOPERS = ("abastevo.com.br", "admin.abastevo.com.br",
-                                "api.abastevo.com.br", "developers.abastevo.com.br")
+APEX, WWW, ADMIN, API, DEVELOPERS = ("abastevo.com.br", "www.abastevo.com.br", "admin.abastevo.com.br",
+                                     "api.abastevo.com.br", "developers.abastevo.com.br")
 
 GLOBAL = """{
 	admin off
@@ -28,7 +29,9 @@ GLOBAL = """{
 import /etc/caddy/abastevo.caddy
 """
 
-# Two upstreams that say which one answered and what they received.
+# Two upstreams that say which one answered and what they received. The API
+# stub sends the headers of the real one: its own nosniff on every answer, a
+# shared lifetime on public reads and no-store on the rest.
 STUB = """{
 	admin off
 	auto_https off
@@ -36,7 +39,19 @@ STUB = """{
 }
 :30250 {
 	bind 127.0.0.1
-	respond "api {method} {uri}" 200
+	header X-Content-Type-Options nosniff
+	@minute path /v1/stations /v1/stations/* /v1/quality/* /v1/charging/* /v1/contributors
+	header @minute Cache-Control "public, max-age=60"
+	@detail path /v1/stations/detail
+	header @detail Cache-Control "public, max-age=30, s-maxage=60"
+	@hour path /v1/road-costs/*
+	header @hour Cache-Control "public, max-age=3600"
+	@private path /v1/stations/nearby /v1/account/*
+	header @private Cache-Control "no-store"
+	respond /v1/stations/missing "" 404
+	@dropped path /v1/account/dropped
+	abort @dropped
+	respond "api {method} {uri} {http.request.body}" 200
 }
 :30251 {
 	bind 127.0.0.1
@@ -69,24 +84,24 @@ class Edge:
         docker("exec", "-d", self.name, "caddy", "run", "--config", "/etc/caddy/stub.Caddyfile",
                "--adapter", "caddyfile")
 
-    def get(self, host, path, method="GET", headers=None):
+    def get(self, host, path, method="GET", headers=None, body=None):
         context = ssl.create_default_context()
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
         connection.sock = context.wrap_socket(
             socket.create_connection(("127.0.0.1", self.port), timeout=30), server_hostname=host)
-        connection.request(method, path, headers={"Host": host, **(headers or {})})
+        connection.request(method, path, body=body, headers={"Host": host, **(headers or {})})
         response = connection.getresponse()
-        body = response.read().decode()
+        answer = response.read().decode().rstrip()
         connection.close()
-        return response.status, response.headers, body
+        return response.status, response.headers, answer
 
     def wait(self):
         deadline = time.monotonic() + 20
         while True:
             try:
-                if self.get(APEX, "/health/ready")[0] == 200:
+                if self.get(APEX, "/portal-manifest.json")[0] == 404:
                     return
             except OSError:
                 pass
@@ -136,6 +151,57 @@ def check_portal_manifest(edge: Edge):
     print("PASS: the portal manifest is closed at the public edge")
 
 
+def check_headers(edge: Edge):
+    for host, path in ((APEX, "/v1/stations"), (API, "/v1/stations"), (ADMIN, "/v1/admin/me"),
+                       (DEVELOPERS, "/v1/stations"), (WWW, "/")):
+        _, headers, _ = edge.get(host, path)
+        assert headers.get_all("Strict-Transport-Security") == ["max-age=31536000"], (host, headers.items())
+        if host != WWW:
+            assert headers.get_all("X-Content-Type-Options") == ["nosniff"], (host, headers.items())
+            assert headers.get_all("X-Frame-Options") == ["DENY"], host
+    print("PASS: one copy of every security header")
+
+
+def check_edge_ttl(edge: Edge):
+    name = "Cloudflare-CDN-Cache-Control"
+    for host, path in ((APEX, "/v1/stations?q=posto"), (API, "/v1/stations/detail"),
+                       (APEX, "/v1/quality/overview"), (APEX, "/v1/charging/places")):
+        headers = edge.get(host, path)[1]
+        assert headers.get_all(name) == ["public, max-age=60, stale-if-error=600"], (path, headers.items())
+    for host, path in ((APEX, "/v1/stations/nearby?lat=1&lon=2"), (APEX, "/v1/charging/places?lat=1&lon=2"),
+                       (APEX, "/v1/account/me"), (APEX, "/v1/contributors"), (APEX, "/v1/road-costs/tolls"),
+                       (APEX, "/v1/stations/missing"), (APEX, "/health/ready"), (ADMIN, "/v1/stations")):
+        assert not edge.get(host, path)[1].get(name), f"{host}{path} offers itself to a shared cache"
+    assert not edge.get(APEX, "/v1/stations", method="POST")[1].get(name), "a write offers itself to a shared cache"
+    print("PASS: only short public reads carry an edge lifetime")
+
+
+def check_hold(edge: Edge):
+    """A restarting upstream delays a request; health tells the truth at once."""
+    started = time.monotonic()
+    status, headers, _ = edge.get(APEX, "/health/ready")
+    assert status == 502 and time.monotonic() - started < 1, "health waits for the upstream"
+    started = time.monotonic()
+    assert edge.get(APEX, "/v1/stations")[0] == 502
+    assert 5 < time.monotonic() - started < 9, "the hold is longer than the shortest client timeout (10 s)"
+    started = time.monotonic()
+    status, _, _ = edge.get(APEX, "/v1/account/me", "POST", {"Content-Type": "application/json"}, "{}")
+    assert status == 502 and time.monotonic() - started < 1, "a write waits for nothing: its body cannot be sent twice"
+    with concurrent.futures.ThreadPoolExecutor(40) as pool:
+        started = time.monotonic()
+        reads = [pool.submit(edge.get, APEX, path) for path in ("/v1/stations", "/precos/") for _ in range(20)]
+        time.sleep(1.5)
+        edge.start_upstreams()
+        lost = [read.result()[0] for read in reads if read.result()[0] != 200]
+        assert not lost, f"{len(lost)} of {len(reads)} reads are lost while the upstream restarts"
+        assert time.monotonic() - started < 6
+    # The API saw this one: a second copy of a signed read is a replay to it.
+    started = time.monotonic()
+    assert edge.get(APEX, "/v1/account/dropped")[0] == 502
+    assert time.monotonic() - started < 1, "a read that reached the API is sent again"
+    print("PASS: reads wait for a restarting upstream; health and writes answer at once")
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="abastevo-host-edge-") as directory:
         tree = Path(directory)
@@ -143,9 +209,11 @@ def main():
         docker("run", "--rm", "--network", "none", "-v", f"{tree}:/etc/caddy:ro", IMAGE,
                "caddy", "validate", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile")
         with Edge(tree, f"abastevo-host-edge-{os.getpid()}") as edge:
-            edge.start_upstreams()
             edge.wait()
+            check_hold(edge)
             check_routes(edge)
+            check_headers(edge)
+            check_edge_ttl(edge)
             check_portal_manifest(edge)
 
 

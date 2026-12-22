@@ -85,6 +85,10 @@ def run():
         (tree / "sitemap.xml").write_text("Synthetic landing sitemap sentinel")
         (tree / "admin/login").mkdir(parents=True)
         (tree / "admin/login/index.html").write_text("Synthetic admin sentinel")
+        (tree / "developers/console").mkdir(parents=True)
+        (tree / "developers/index.html").write_text("Synthetic developer sentinel")
+        (tree / "developers/console/index.html").write_text("Synthetic console sentinel")
+        (portal / "portal-manifest.json").write_text("{}")
         (portal / "sitemap.xml").write_text("Synthetic portal sitemap sentinel")
         for root, routes, marker in ((portal, portal_pages, "portal"), (tree, landing_pages, "landing")):
             for route in routes:
@@ -214,6 +218,29 @@ def run():
                 assert request(route)[:3:2] == (200, f"Synthetic landing page for {route}".encode()), route
             for route in ["/en/fuel-prices/missing/", "/es/precios/missing/", "/en/stations/", "/es/fiscalizacion/missing/", "/es/forum/", "/en/consultar/"]:
                 assert request(route)[0] == 404, route
+            # A shared cache keeps public pages for minutes, survives an origin
+            # failure with them, and never learns to keep anything else.
+            edge_ttl = "Cloudflare-CDN-Cache-Control"
+            for route, expected in (
+                    ("/", "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"),
+                    ("/revendas/", "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"),
+                    ("/en/guides/", "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"),
+                    ("/en/fuel-prices/regular-gasoline/pr/", "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"),
+                    ("/sitemap-portal.xml", "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"),
+                    ("/es/foro/dados/", "public, max-age=60, stale-while-revalidate=60, stale-if-error=600"),
+                    ("/en/forum/dados/edicao-44093819/", "public, max-age=60, stale-while-revalidate=60, stale-if-error=600")):
+                code, headers, _ = request(route)
+                assert code == 200 and headers.get_all(edge_ttl) == [expected], f"{route}: {headers.get_all(edge_ttl)}"
+            _, headers, _ = request("/revendas/")
+            code, headers, _ = request("/revendas/", {"If-None-Match": headers["ETag"]})
+            assert code == 304 and headers.get(edge_ttl), "A revalidated page loses its edge lifetime"
+            for route in ("/revendas/?p=00000000-0000-4000-8000-000000000001", "/empresas/", "/empresas/entrar/",
+                          "/admin/login/", "/developers/", "/developers/console/", "/missing/", "/en/forum/missing/",
+                          "/portal-manifest.json", f"/dados/busca/{new_release}/indice.json", "/assets/styles.0a1b2c3d.css"):
+                assert not request(route)[1].get(edge_ttl), f"{route} offers itself to a shared cache"
+            assert request("/sitemap-portal.xml")[1]["Cache-Control"] == "public, max-age=3600, must-revalidate"
+            assert request("/developers/")[1]["Cache-Control"].startswith("public, max-age=3600, must-revalidate")
+            assert request("/developers/console/")[1].get_all("Cache-Control") == ["no-store"]
             immutable = "public, max-age=31536000, immutable"
             for route, expected in (
                     ("/assets/styles.0a1b2c3d.css", b"earlier landing style"),

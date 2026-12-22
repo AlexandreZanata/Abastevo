@@ -3,6 +3,7 @@
 # Read-only client asserting the edge allowlist matrix against a live
 # origin or staging edge. No writes, no containers, no provisioning.
 # Usage: BASE_URL=https://staging.example.invalid bash scripts/cache-regression.sh
+# EDGE=1 adds what only the deployed host edge and web tier can answer.
 set -euo pipefail
 
 BASE="${BASE_URL:-http://127.0.0.1:8080}"
@@ -77,6 +78,32 @@ if [[ "$CODE" == "400" && "$CC" == "no-store" ]]; then
     pass "errors rejected with no-store"
 else
     fail "errors rejected with no-store" "code=$CODE cache=[$CC]"
+fi
+
+if [[ "${EDGE:-0}" == "1" ]]; then
+    once() {
+        local count
+        count="$(grep -ci "^$2:" /tmp/cache-reg-headers || true)"
+        if [[ "$count" == "1" ]]; then pass "$1 sends one $2"; else fail "$1 sends one $2" "got $count"; fi
+        sleep 1
+    }
+    CODE="$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/portal-manifest.json")"
+    if [[ "$CODE" == "404" ]]; then pass "portal manifest is closed"; else fail "portal manifest is closed" "got $CODE"; fi
+    get "$BASE/v1/stations?q=al&limit=1" > /tmp/cache-reg-headers
+    once "API" Strict-Transport-Security
+    once "API" X-Content-Type-Options
+    # A shared proposal and a position never come out of a shared cache; the
+    # second request is the one that would.
+    for path in "/revendas/?p=00000000-0000-4000-8000-000000000001" "/v1/stations/nearby?lat=-15.8&lon=-47.9&radius_m=3000&limit=1"; do
+        get "$BASE$path" > /dev/null
+        sleep 1
+        get "$BASE$path" > /tmp/cache-reg-headers
+        if [[ "$(header Cache-Control)" == *no-store* && ! "$(header cf-cache-status)" =~ ^(HIT|STALE|UPDATING|REVALIDATED)$ ]]; then
+            pass "${path%%\?*} stays private at the edge"
+        else
+            fail "${path%%\?*} stays private at the edge" "[$(header Cache-Control)] [$(header cf-cache-status)]"
+        fi
+    done
 fi
 
 echo "cache-regression: $PASS passed, $FAIL failed against $BASE"

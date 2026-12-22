@@ -40,6 +40,11 @@ image, so validate there again before the switch.
 | `GET /v1/stations/{id}` | `public, max-age=30, s-maxage=60` | yes | Provenance/quality metadata |
 | `GET /v1/stations/{id}/prices` | `public, max-age=60` | yes | Community section carries `expires_at`; clients must honor projection expiry over the TTL |
 | `GET /v1/stations/{id}/official-prices?...` | `public, max-age=60` | yes | Revision-aware history |
+| `GET /v1/stations/by-cnpj/…`, `/{id}/profile`, `/{id}/announced-prices`, `/{id}/promotions` | `public, max-age=30, s-maxage=60` | n/a | Public station data |
+| `GET /v1/quality/…`, `/v1/charging/…` | `public, max-age=60` | yes | `/v1/charging/catalog/*` is immutable; `/v1/quality/enforcement/stations` is `no-store` |
+| `GET /v1/prices/ranking` | `public, max-age=0, must-revalidate` | yes | Stored but always checked |
+| `GET /v1/premium/catalog`, `/v1/developer/terms` | `public, max-age=300` | n/a | |
+| `GET /v1/contributors` | outside every edge rule | n/a | The answer varies by `Origin` |
 | `GET /v1/stations/nearby?...` | `no-store` | n/a | Request position never cached, logged or echoed |
 | `GET /v1/road-costs/{catalog}` | `public, max-age=3600` | yes | Snapshot shipped with the server; carries no identity |
 | `GET /v1/road-costs/trip?...`, `/freight?...` | `public, max-age=3600` | n/a | Municipality codes only, never a position |
@@ -52,26 +57,76 @@ fill-in), so a cached disputed price cannot mislead: there is no
 price in it. Expired projections serve `STALE`/excluded-from-ranking
 at query time regardless of worker health (B-BR-008).
 
+## Lifetime at the edge
+
+The edge must not decide from `Cache-Control` alone: `max-age=0` forces a check
+with the origin on every view, and `must-revalidate` or `s-maxage` forbids a
+stale answer while the origin is down. The two Caddy tiers therefore send
+`Cloudflare-CDN-Cache-Control` beside it, on 200 and 304 only. Browsers do not
+see it.
+
+| Answers | Edge lifetime |
+|---|---|
+| Public landing and portal pages, `/sitemap-portal.xml` | 5 min, stale for 10 min while refreshing, stale for a day when the origin fails |
+| Forum pages | 1 min, stale for 1 min while refreshing, 10 min when the origin fails: a moderated post leaves quickly |
+| `/v1/stations*` (never `nearby`), `/v1/quality/*`, `/v1/charging/*` that the API marks public for one minute, without `lat`/`lon` | 1 min, stale for 10 min when the origin fails |
+
+Nothing private carries it: `/revendas/?p=…` (a shared proposal), `/empresas/`,
+`/admin/`, `/developers/`, errors and the admin host. A moderated price can stay
+visible for about a minute longer than with the in-process cache alone.
+
 ## Key policy
 
-- Key = method + URL only. Caddy strips `Cookie` and `Authorization`
-  on the four shared-cacheable shapes (invariance proven by the
-  `*IgnoreIdentity` unit tests: identical bodies with and without
+- Key = method + URL only. Answers on the shared routes do not depend on
+  identity (`*IgnoreIdentity` unit tests: identical bodies with and without
   identity headers, no `Vary` on identity).
 - Never add contributor, station or observation IDs to cache keys or
   log fields; purge procedures take URL prefixes, never identities.
 
-## CDN rules (Cloudflare, provisioned at deploy)
+## CDN rules
 
-1. Cache `GET /v1/stations*` except `/v1/stations/nearby*`; honor
-   origin `Cache-Control` (bounded 30–60 s); bypass cache when the
-   origin says `no-store`.
-2. Do not vary on `Cookie`/`Authorization` for cached paths (origin
-   already strips them on the shared set).
-3. TLS 1.2+ to origin with strict origin authentication; trusted
-   proxy ranges only (mirrors `Caddyfile`).
-4. CDN outage serves from origin, never from a disabled-security
-   shortcut.
+Without a cache rule Cloudflare stores only static file types; every page and
+API answer reaches the VPS (`cf-cache-status: DYNAMIC`). **No rule exists yet.**
+The account owner creates them, in this order, after the web tier, the host edge
+and the deploy agent of this repository are installed:
+
+1. API: `/v1/stations*` except `nearby`, `/v1/quality/`, `/v1/charging/`,
+   `/v1/road-costs/`, `/v1/prices/ranking`, `/v1/premium/catalog` and
+   `/v1/developer/terms`, without `lat`/`lon`.
+2. Site: the apex except `/v1/`, `/health`, `/admin`, `/empresas`, `/developers`,
+   `/billing`, `/abastevo-dev-photos` and `/revendas` with `p=`.
+3. Last, bypass: the admin host, `/v1/admin`, `nearby`, `/v1/uploads`,
+   `/v1/data/`, `/v1/contributors`, `/abastevo-dev-photos`, `/health` and
+   `/revendas` with `p=`.
+
+Edge TTL is "use cache-control header if present, bypass if not"; browser TTL is
+"respect origin"; Always Online stays off, because it disables the stale answers.
+Whether the Free plan honours the lifetime header is not documented: after the
+first rule, a second GET must answer `HIT` and one after five minutes `STALE`,
+`UPDATING` or `HIT`.
+
+## Host edge
+
+`infra/caddy/host/abastevo.caddy` is the source of `/etc/caddy/abastevo.caddy`.
+That Caddy also serves other sites, so check them after a reload.
+
+- A read waits up to seven seconds for a restarting pod instead of failing.
+  Health checks and writes answer at once, and a request that reached the API is
+  never sent twice.
+- `request_buffers` stays out: on Caddy 2.10.2 held writes lost their body.
+
+Install a change, on the host as root:
+
+```sh
+install -m 0644 abastevo.caddy /etc/caddy/abastevo.caddy.new
+cp -p /etc/caddy/abastevo.caddy /etc/caddy/abastevo.caddy.previous
+mv /etc/caddy/abastevo.caddy.new /etc/caddy/abastevo.caddy
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && systemctl reload caddy
+# Undo: put abastevo.caddy.previous back, validate, reload.
+```
+
+The web tier reads its file only at start (`admin off`): apply the ConfigMap,
+then `kubectl -n abastevo-temp rollout restart deployment/abastevo-temp-web`.
 
 ## In-process shared cache
 
@@ -94,31 +149,22 @@ disables it. Refusals are `429` with `Retry-After`. It needs a correct
 
 ## Purge procedure
 
-Moderation actions, dispute resolutions and projection rebuilds that
-change public prices purge the affected URL prefixes:
-
-```sh
-# Purge by URL prefix after a moderation decision (operator host)
-curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/${CF_ZONE}/purge_cache" \
-  -H "Authorization: Bearer ${CF_TOKEN}" \
-  -H "Content-Type: application/json" \
-  --data '{"prefixes":["https://'"${CANONICAL_HOST}"'/v1/stations/<station_id>/"]}'
-```
-
-Bounded TTLs (≤60 s) cap any missed purge window; `expires_at` on
-community sections bounds semantic staleness independently.
+Lifetimes of a minute or a few cap most cases; `expires_at` on community
+sections bounds semantic staleness independently. When something must disappear
+now (a removal request, a published error), the account owner purges it in the
+dashboard: Caching → Configuration → Purge Cache → Custom Purge, by URL or by
+prefix (`abastevo.com.br/v1/stations/<station_id>/`). No API token for this
+exists on the host. Avoid "Purge Everything": every visit then reaches the VPS.
 
 ## Signature through proxy
 
 Signed owner writes verify through the proxy unchanged: the proxy
-forwards method/authority/path/query/content headers verbatim and
-only strips `Cookie`/`Authorization` on the shared-cacheable GET
-set (which carries no signed traffic). The regression suite below
+forwards method/authority/path/query/content headers verbatim. The regression suite below
 covers headers; protocol vectors cover signatures (P03-T01, frozen).
 
 ## Rollback
 
-Disable the CDN cache rule, purge the affected prefixes, and fall
+Turn the CDN cache rule off, purge the affected prefixes, and fall
 back to secured origin reads. Origin `Cache-Control` stays correct
 without the edge, so reads degrade to slower but safe.
 
@@ -128,10 +174,12 @@ without the edge, so reads degrade to slower but safe.
 # Against a live origin or staging edge (read-only GETs + one 304 round-trip)
 BASE_URL=https://staging.example.invalid bash scripts/cache-regression.sh
 # On a live deployment, point it at a station that exists there:
-STATION=<station uuid> BASE_URL=https://abastevo.com.br bash scripts/cache-regression.sh
+EDGE=1 STATION=<station uuid> BASE_URL=https://abastevo.com.br bash scripts/cache-regression.sh
 ```
 
 The suite asserts the allowlist matrix above, ETag/304 round-trips,
 `no-store` on nearby/private/errors, identity invariance, and that
-no response varies on `Cookie`/`Authorization`. Live edge runs happen
-at staging deploy; the same matrix runs as unit tests in CI.
+no response varies on `Cookie`/`Authorization`. `EDGE=1` adds what only the
+deployed edge can answer: the closed manifest, single security headers and
+private routes that never come out of Cloudflare's cache. Run it after every
+change of the two Caddy files; the same matrix runs as unit tests in CI.
