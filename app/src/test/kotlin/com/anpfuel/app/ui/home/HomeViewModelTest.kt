@@ -180,7 +180,10 @@ class HomeViewModelTest {
         }
     }
 
-    private fun homeViewModel(engagement: com.anpfuel.data.local.preferences.DriverEngagementStore) = HomeViewModel(
+    private fun homeViewModel(
+        engagement: com.anpfuel.data.local.preferences.DriverEngagementStore,
+        stationPin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null,
+    ) = HomeViewModel(
         getDataReadinessUseCase = getDataReadinessUseCase,
         getMunicipalityPricesUseCase = getMunicipalityPricesUseCase,
         selectLocationUseCase = selectLocationUseCase,
@@ -194,6 +197,7 @@ class HomeViewModelTest {
         communitySummary = communitySummary,
         communitySnapshot = communitySnapshot,
         driverEngagement = engagement,
+        stationPin = stationPin,
     )
 
     @Test
@@ -1219,4 +1223,60 @@ class HomeViewModelTest {
         assertEquals(null, vm.uiState.value.cityFollowNotice)
     }
 
+    /** B-BR-MAP-ROUTE-04: the map gets the position, never only the written address. */
+    private fun cheapestStationHome(): com.anpfuel.application.usecase.directory.FindStationPinUseCase {
+        val vehicle = sampleVehicle("Gol")
+        val station = com.anpfuel.domain.model.RetailStation.create(
+            cnpj = com.anpfuel.domain.valueobject.Cnpj.parse(STATION_CNPJ), legalName = "POSTO CENTRO",
+            tradeName = "POSTO CENTRO", address = "RUA XV DE NOVEMBRO, 1000", municipality = municipality,
+            state = state, brand = "BR",
+        )
+        stubReadyHome(listOf(vehicle), listOf(VehicleTankFillCostEstimate(vehicle,
+            tankEstimate(vehicle, "274.50").copy(stationDisplayName = "POSTO CENTRO", referenceStation = station))))
+        return mockk()
+    }
+
+    private fun routeQuery() = viewModel.uiState.value.tankFillCostEstimates.single().stationNavigationQuery
+
+    @Test fun `the station of the fill card routes to its stored position at once`() = runTest(dispatcher) {
+        val pin = cheapestStationHome()
+        coEvery { pin.stored(STATION_CNPJ) } returns com.anpfuel.domain.valueobject.GeoCoordinates.of(-12.565, -55.7217)
+        viewModel = homeViewModel(FakeEngagement().store, pin)
+        viewModel.load(Locale.US)
+        advanceUntilIdle()
+
+        assertEquals("-12.565,-55.7217", routeQuery())
+        coVerify(exactly = 0) { pin(any()) }
+    }
+
+    @Test fun `a position the device lacks arrives later and leaves the address until then`() = runTest(dispatcher) {
+        val pin = cheapestStationHome()
+        val server = kotlinx.coroutines.CompletableDeferred<com.anpfuel.domain.valueobject.GeoCoordinates?>()
+        coEvery { pin.stored(STATION_CNPJ) } returns null
+        coEvery { pin(STATION_CNPJ) } coAnswers { server.await() }
+        viewModel = homeViewModel(FakeEngagement().store, pin)
+        viewModel.load(Locale.US)
+        advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.isLoading)
+        assertTrue(requireNotNull(routeQuery()).startsWith("POSTO CENTRO, RUA XV DE NOVEMBRO, 1000"))
+
+        server.complete(com.anpfuel.domain.valueobject.GeoCoordinates.of(-12.565, -55.7217))
+        advanceUntilIdle()
+        assertEquals("-12.565,-55.7217", routeQuery())
+    }
+
+    @Test fun `a station without a position keeps the address`() = runTest(dispatcher) {
+        val pin = cheapestStationHome()
+        coEvery { pin.stored(STATION_CNPJ) } returns null
+        coEvery { pin(STATION_CNPJ) } returns null
+        viewModel = homeViewModel(FakeEngagement().store, pin)
+        viewModel.load(Locale.US)
+        advanceUntilIdle()
+
+        assertTrue(requireNotNull(routeQuery()).startsWith("POSTO CENTRO, RUA XV DE NOVEMBRO, 1000"))
+    }
+
+    private companion object {
+        const val STATION_CNPJ = "61602199002409"
+    }
 }

@@ -164,6 +164,20 @@ and during guidance, starting at the first turn. Nothing on the route card can
 push them out of sight. Closing the sheet keeps the preview, and a new route
 closes the turns of the old one. Test: `MapRouteOverlayInstrumentedTest`.
 
+B-BR-MAP-ROUTE-04. Every "go to this station" action outside the map starts
+from the station position, found by its CNPJ: first the directory records kept
+on the device, in any scope, then the server within 5 seconds. This covers
+"Ir até o posto" on Explorar, "Mais barato perto de mim" in the station list
+and "Rota e ir" on the station page, also without internet. Only a pin tier
+counts as a position, and two different stations with one CNPJ give none.
+Without a position the planner says that no exact position was found, opens in
+full with the address search first, and says when the search finds nothing. It
+never picks a search result by itself.
+Tests: `FindStationPinUseCaseTest`, `ResolveStationByCnpjUseCaseTest`,
+`DirectoryStationRoomCacheTest`, `HomeViewModelTest`, `StationsViewModelTest`,
+`StationPageViewModelTest`, `NativeRouteViewModelTest`,
+`RouteSearchSectionInstrumentedTest`.
+
 BUC-MAP-ROUTE. Select A, then B before A resolves. Verify B is the only route
 target. With location denied, use a manual origin or open another navigator.
 Return to the map and verify the destination and preview are still present.

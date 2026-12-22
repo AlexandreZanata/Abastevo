@@ -105,6 +105,11 @@ class DirectoryStationRoomCache(
         (if (namespace.isEmpty()) dao.findById(stationId.lowercase())
         else dao.findByIdInNamespace(stationId.lowercase(), namespace))?.toDomain()
 
+    override suspend fun loadByCnpj(cnpj: String): ServerStation? {
+        val copies = dao.findByCnpj(cnpj, namespace)
+        return copies.firstOrNull()?.takeIf { newest -> copies.all { it.stationId == newest.stationId } }?.toDomain()
+    }
+
     override suspend fun clearPublicPages() {
         dao.clearPublicCatalog()
     }

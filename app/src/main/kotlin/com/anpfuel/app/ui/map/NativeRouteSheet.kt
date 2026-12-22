@@ -72,7 +72,26 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
         if(grants.values.any { it }) fix() else viewModel.fail("no-permission")
     }
     DisposableEffect(viewModel) { onDispose { cancelPosition();viewModel.stopSearch() } }
-    ModalBottomSheet(onDismissRequest={if(state.building) viewModel.cancel(); onDismiss()}) {
+    // An address without a known position: the driver has to pick the destination, so the search leads.
+    val searchFirst = initialDestinationQuery.isNotBlank()
+    val search: @Composable () -> Unit = {
+        RouteSearchSection(
+            query = query,
+            state = state,
+            unplaced = searchFirst && state.destination == null,
+            onQuery = { query = it },
+            onSearch = { viewModel.search(context, query) },
+            onPick = { point ->
+                cancelPosition()
+                if (target == RouteInputSlot.DESTINATION && onDestinationPicked != null) onDestinationPicked(point)
+                else viewModel.point(target, point)
+            },
+        )
+    }
+    ModalBottomSheet(
+        onDismissRequest = { if (state.building) viewModel.cancel(); onDismiss() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = searchFirst),
+    ) {
         Column(Modifier.fillMaxWidth().heightIn(max=620.dp).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
                 TextButton(
@@ -81,6 +100,7 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                 ) { Text(stringResource(R.string.action_dismiss)) }
             }
             Text(stringResource(R.string.map22_title),style=MaterialTheme.typography.titleLarge)
+            if (searchFirst) search()
             Text(stringResource(R.string.map22_approximate),style=MaterialTheme.typography.bodySmall)
             Text("${stringResource(R.string.map22_origin)}: ${state.origin?.label ?: stringResource(R.string.map22_unselected)}")
             state.stops.forEachIndexed { index, stop ->
@@ -102,17 +122,7 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                 TextButton(onClick={permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))},enabled=!fixing) { Text(currentLabel) }
             }
             if(fixing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            OutlinedTextField(query,{query=it},label={Text(stringResource(R.string.map22_search_hint))},modifier=Modifier.fillMaxWidth())
-            Button(onClick={viewModel.search(context,query)},enabled=!state.searching) {Text(stringResource(R.string.map_search))}
-            if(state.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
-            state.results.forEach { result ->
-                TextButton(onClick = {
-                    cancelPosition()
-                    val point = RoutePoint(result.latitude, result.longitude, result.name.take(512))
-                    if (target == RouteInputSlot.DESTINATION && onDestinationPicked != null) onDestinationPicked(point)
-                    else viewModel.point(target, point)
-                }) { Text(result.name) }
-            }
+            if (!searchFirst) search()
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(latitude,{latitude=it},label={Text(stringResource(R.string.map22_latitude))},modifier=Modifier.weight(1f))
                 OutlinedTextField(longitude,{longitude=it},label={Text(stringResource(R.string.map22_longitude))},modifier=Modifier.weight(1f))
@@ -169,6 +179,41 @@ fun NativeRouteSheet(viewModel:NativeRouteViewModel, onDismiss:()->Unit, onDownl
                 }
                 viewModel.request(java.util.Locale.forLanguageTag(AppLocaleHolder.localeTag).language)?.let { guidance(preview,it) }
             }
+        }
+    }
+}
+
+/** Offline address search of the planner. [unplaced] explains why the driver has to choose. */
+@Composable
+internal fun RouteSearchSection(
+    query: String,
+    state: NativeRouteUi,
+    unplaced: Boolean,
+    onQuery: (String) -> Unit,
+    onSearch: () -> Unit,
+    onPick: (RoutePoint) -> Unit,
+) {
+    if (unplaced) {
+        Text(
+            stringResource(R.string.map_route_unplaced),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.testTag("native-route-unplaced"),
+        )
+    }
+    OutlinedTextField(
+        query,
+        onQuery,
+        label = { Text(stringResource(R.string.map22_search_hint)) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Button(onClick = onSearch, enabled = !state.searching) { Text(stringResource(R.string.map_search)) }
+    if (state.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (state.noResults) {
+        Text(stringResource(R.string.map_no_results), modifier = Modifier.testTag("native-route-no-results"))
+    }
+    state.results.forEach { result ->
+        TextButton(onClick = { onPick(RoutePoint(result.latitude, result.longitude, result.name.take(512))) }) {
+            Text(result.name)
         }
     }
 }

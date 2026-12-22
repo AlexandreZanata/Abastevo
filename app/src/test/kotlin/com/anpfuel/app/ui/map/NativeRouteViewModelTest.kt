@@ -263,4 +263,15 @@ class NativeRouteViewModelTest {
         restored.point(RouteInputSlot.DESTINATION, start)
         assertNull(NativeRouteViewModel(engine, saved).ui.value.externalStationUri())
     }
+
+    @Test fun `an address search that finds nothing says so until the next search`()=runTest {
+        val engine=mockk<MapEngine>(relaxed=true);val callbacks=mutableListOf<(List<com.anpfuel.maps.engine.MapSearchResult>)->Unit>()
+        every {engine.search(any(),any(),any())} answers {callbacks+=thirdArg<(List<com.anpfuel.maps.engine.MapSearchResult>)->Unit>();true}
+        val vm=NativeRouteViewModel(engine,SavedStateHandle());val context=mockk<android.content.Context>()
+        vm.search(context,"Rua XV");assertEquals(false,vm.ui.value.noResults)
+        callbacks.last()(emptyList());assertEquals(true,vm.ui.value.noResults)
+        vm.search(context,"Rua XV, 100");assertEquals(false,vm.ui.value.noResults)
+        callbacks.last()(listOf(com.anpfuel.maps.engine.MapSearchResult("Rua XV",-25.42,-49.26)));assertEquals(false,vm.ui.value.noResults)
+        vm.stopSearch();assertEquals(false,vm.ui.value.noResults)
+    }
 }

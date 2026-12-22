@@ -35,7 +35,7 @@ class ResolveStationByCnpjUseCaseTest {
     @Test fun unknownIdentifierNeverReplaysStaleAssociation() = runTest {
         coEvery { gateway.byCnpj(cnpj) } returns null
         assertTrue(useCase()(cnpj) is ServerStationDetailOutcome.Unavailable)
-        coVerify(exactly = 0) { cache.loadPage() }
+        coVerify(exactly = 0) { cache.loadByCnpj(any()) }
     }
     @Test fun wrongIdentifierFailsClosedWithoutCacheOrSocialTarget() = runTest {
         coEvery { gateway.byCnpj("11222333000181") } returns station
@@ -44,17 +44,17 @@ class ResolveStationByCnpjUseCaseTest {
     }
     @Test fun outageCanReplayOnlyExactUniqueCachedIdentity() = runTest {
         coEvery { gateway.byCnpj(cnpj) } throws IOException()
-        coEvery { cache.loadPage() } returns com.anpfuel.domain.discovery.ServerStationPage(listOf(station), null)
+        coEvery { cache.loadByCnpj(cnpj) } returns station
         assertTrue(useCase()(cnpj) is ServerStationDetailOutcome.StaleCache)
     }
     @Test fun outageWithAmbiguousCacheNeverChoosesAnArbitraryStation() = runTest {
         coEvery { gateway.byCnpj(cnpj) } throws IOException()
-        coEvery { cache.loadPage() } returns com.anpfuel.domain.discovery.ServerStationPage(listOf(station, station), null)
+        coEvery { cache.loadByCnpj(cnpj) } returns null
         assertTrue(useCase()(cnpj) is ServerStationDetailOutcome.Unavailable)
     }
     @Test fun brokenCacheLeavesRecoverableUnavailableState() = runTest {
         coEvery { gateway.byCnpj(cnpj) } throws IOException()
-        coEvery { cache.loadPage() } throws IOException()
+        coEvery { cache.loadByCnpj(cnpj) } throws IOException()
         assertTrue(useCase()(cnpj) is ServerStationDetailOutcome.Unavailable)
     }
 

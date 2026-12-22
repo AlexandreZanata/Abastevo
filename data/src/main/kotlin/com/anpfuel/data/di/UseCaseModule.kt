@@ -120,6 +120,12 @@ object UseCaseModule {
     ) = com.anpfuel.application.usecase.directory.ResolveStationByCnpjUseCase(flags, gateway, cache)
 
     @Provides
+    fun provideFindStationPinUseCase(
+        flags: CommunityReadsFlagProvider, cache: ServerStationCache,
+        resolve: com.anpfuel.application.usecase.directory.ResolveStationByCnpjUseCase,
+    ) = com.anpfuel.application.usecase.directory.FindStationPinUseCase(flags, cache, resolve)
+
+    @Provides
     @Singleton
     fun provideClearPublicCatalogUseCase(
         cache: ServerStationCache,

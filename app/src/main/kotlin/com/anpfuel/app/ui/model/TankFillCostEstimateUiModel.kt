@@ -17,4 +17,5 @@ data class TankFillCostEstimateUiModel(
     val unitPriceSource: TankFillCostUnitPriceSource?,
     val photoPath: String? = null,
     val consumption: VehicleConsumption? = null,
+    val stationCnpj: String? = null,
 )

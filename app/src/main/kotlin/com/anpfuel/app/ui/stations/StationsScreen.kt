@@ -120,7 +120,7 @@ fun StationsScreen(
     LaunchedEffect(viewModel) {
         viewModel.navigationEffects.collect { effect ->
             when (effect) {
-                is StationsNavigationEffect.LaunchMaps -> onRouteToStation(effect.navigationQuery, "")
+                is StationsNavigationEffect.LaunchMaps -> onRouteToStation(effect.navigationQuery, effect.stationName)
             }
         }
     }

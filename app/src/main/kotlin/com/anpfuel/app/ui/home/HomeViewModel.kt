@@ -133,6 +133,7 @@ class HomeViewModel @Inject constructor(
     private val driverEngagement: DriverEngagementStore? = null,
     private val firstSurvey: FirstSurveyDownload? = null,
     private val premiumOfferSource: HomePremiumOffer? = null,
+    private val stationPin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -462,6 +463,7 @@ class HomeViewModel @Inject constructor(
                     state = tankFillResult.state,
                     municipality = tankFillResult.municipality,
                 )
+                val storedPins = stationPins(uiTankFillEstimates.mapNotNull { it.stationCnpj }) { stored(it) }
 
                 if(ticket!=loadGeneration) return@launch
                 homeVehiclePresenceStore.setHasVehicle(vehicles.isNotEmpty())
@@ -480,7 +482,7 @@ class HomeViewModel @Inject constructor(
                         surveyWeek = pricesResult.surveyWeek,
                         prices = uiPrices,
                         savings = HomeSavingsUiMapper.toUiModel(pricesResult.prices, pricesResult.surveyWeek, locale),
-                        tankFillCostEstimates = uiTankFillEstimates,
+                        tankFillCostEstimates = uiTankFillEstimates.routedTo(storedPins),
                         isEmptyMunicipality = pricesResult.isEmpty,
                         dataAvailability = pricesResult.dataAvailability,
                         operationalNote = pricesResult.operationalNote,
@@ -491,6 +493,11 @@ class HomeViewModel @Inject constructor(
                     )
                 }
                 hasPresentedContent = true
+                val unplaced = uiTankFillEstimates.mapNotNull { it.stationCnpj } - storedPins.keys
+                val foundPins = stationPins(unplaced) { invoke(it) }
+                if (ticket == loadGeneration && foundPins.isNotEmpty()) {
+                    _uiState.update { it.copy(tankFillCostEstimates = it.tankFillCostEstimates.routedTo(foundPins)) }
+                }
             }.onFailure { error ->
                 if(error is kotlinx.coroutines.CancellationException) throw error
                 if(ticket!=loadGeneration) return@launch
@@ -713,4 +720,20 @@ class HomeViewModel @Inject constructor(
         }
         return Triple(stored.verifiedAtMillis, displayed, SyncJobOutcome.NO_NEW_DATA)
     }
+
+    /** B-BR-MAP-ROUTE-04: stations without a known position stay out and keep their address. */
+    private suspend fun stationPins(
+        cnpjs: List<String>,
+        find: suspend com.anpfuel.application.usecase.directory.FindStationPinUseCase.(String) -> com.anpfuel.domain.valueobject.GeoCoordinates?,
+    ): Map<String, com.anpfuel.domain.valueobject.GeoCoordinates> {
+        val pins = stationPin ?: return emptyMap()
+        return cnpjs.distinct().mapNotNull { cnpj -> pins.find(cnpj)?.let { cnpj to it } }.toMap()
+    }
+
+    private fun List<TankFillCostEstimateUiModel>.routedTo(pins: Map<String, com.anpfuel.domain.valueobject.GeoCoordinates>) =
+        map { estimate ->
+            pins[estimate.stationCnpj]?.let {
+                estimate.copy(stationNavigationQuery = com.anpfuel.app.ui.map.MapRouteTarget.pointQuery(it))
+            } ?: estimate
+        }
 }

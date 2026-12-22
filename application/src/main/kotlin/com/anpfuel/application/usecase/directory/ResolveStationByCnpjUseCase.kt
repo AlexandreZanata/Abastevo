@@ -21,7 +21,7 @@ class ResolveStationByCnpjUseCase(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            val cached = try { cache.loadPage()?.items?.filter { it.cnpjNormalized == cnpj }?.singleOrNull() }
+            val cached = try { cache.loadByCnpj(cnpj) }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { null }
             return if (cached == null) ServerStationDetailOutcome.Unavailable(error)

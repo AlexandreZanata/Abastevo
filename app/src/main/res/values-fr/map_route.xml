@@ -1,6 +1,7 @@
 <resources>
     <string name="map_route_go">Itinéraire et départ</string>
     <string name="map_route_search">Rechercher une destination</string>
+    <string name="map_route_unplaced">Position exacte introuvable. Choisissez la destination dans les résultats ou cherchez une autre adresse.</string>
     <string name="map_route_edit">Modifier l’itinéraire</string>
     <string name="map_route_locating">Recherche de votre position…</string>
     <string name="map_route_calculating">Calcul de l’itinéraire…</string>
