@@ -36,7 +36,7 @@
             "env": [
               {
                 "name": "GOMAXPROCS",
-                "value": "1"
+                "value": "2"
               },
               {
                 "name": "GOMEMLIMIT",
@@ -433,7 +433,7 @@
             },
             "resources": {
               "limits": {
-                "cpu": "1",
+                "cpu": "2",
                 "memory": "1Gi"
               },
               "requests": {
