@@ -108,6 +108,7 @@ main :is(.price, .lp-title) { overflow-wrap: anywhere; }
 pre, code { font-family: var(--mono); }
 code { padding: .125rem .375rem; border-radius: 6px; background: #0000000f; font-size: .875em; overflow-wrap: anywhere; }
 pre { margin-block: 1rem; padding: 1.25rem; border-radius: 16px; background: #000; color: #f3f3f3; font-size: .875rem; line-height: 1.55; overflow-x: auto; }
+#pg-output { white-space: pre-wrap; }
 pre code { padding: 0; background: none; color: inherit; font-size: inherit; overflow-wrap: normal; }
 #terms-preview-text, main pre:has(> code:only-child) { tab-size: 2; }
 
@@ -201,5 +202,8 @@ details.endpoint summary > code { background: none; font-size: 1rem; }
   .table-stack td.num { display: flex; justify-content: space-between; gap: .75rem; }
   .table-stack td.num::before { content: attr(data-label); color: var(--muted); }
   article table, details.endpoint > table, section > table { display: block; overflow-x: auto; }
+  :is(article, details, section) > table :is(th, td) { padding-inline: .3rem; font-size: .9375rem; }
+  :is(article, details, section) > table :is(th, td):first-child { padding-left: 0; }
+  :is(article, details, section) > table :is(th, td):last-child { padding-right: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } html { scroll-behavior: auto; } }
