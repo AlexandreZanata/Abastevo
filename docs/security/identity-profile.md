@@ -102,3 +102,7 @@ client registers the key again and signs the refused request once more. An outag
 or a 429 keeps the record. A new key, another account or another origin has its
 own record. Android: `DeviceRegistrationStore` and `PhotoProofTransport`; iOS:
 `SignedRequestTransport`.
+
+A 401 judges the proof. When the server cannot check it, for example because the
+database does not answer, the evidence, community, privacy and Premium routes and
+the key check of the account binding answer 503 instead, so a phone keeps its key.

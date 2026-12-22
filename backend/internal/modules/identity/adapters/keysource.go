@@ -3,8 +3,11 @@ package adapters
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 
 	identity "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/identity"
 )
@@ -21,18 +24,24 @@ type DeviceKey struct {
 	Revoked       bool
 }
 
+// ErrKeySourceUnavailable means that nobody could look the key up.
+var ErrKeySourceUnavailable = errors.New("keysource: lookup failed")
+
 // FindDeviceKey resolves a key fingerprint to its owner and JWK
-// coordinates. Unknown fingerprints report a lookup error; callers map
-// every failure to a uniform proof denial so no oracle distinguishes
-// unknown from revoked keys.
+// coordinates. Callers deny an unknown key like a revoked one, so no oracle
+// distinguishes them. ErrKeySourceUnavailable means that the lookup itself
+// failed, which says nothing about the key.
 func (r *Registrar) FindDeviceKey(ctx context.Context, fingerprint string) (DeviceKey, error) {
 	fingerprint = strings.TrimSpace(fingerprint)
 	if fingerprint == "" {
 		return DeviceKey{}, fmt.Errorf("keysource: empty fingerprint")
 	}
 	row, err := identity.New(r.pool).FindKeyByFingerprint(ctx, fingerprint)
-	if err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return DeviceKey{}, err
+	}
+	if err != nil {
+		return DeviceKey{}, fmt.Errorf("%w: %w", ErrKeySourceUnavailable, err)
 	}
 	var jwk struct {
 		Crv string `json:"crv"`

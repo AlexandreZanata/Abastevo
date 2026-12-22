@@ -5583,6 +5583,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/observations/{observation_id}:
     get:
       summary: Owner observation status (signed).
@@ -5610,6 +5612,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/observations/{observation_id}/confirmations:
     post:
       summary: Confirm one validated observation (signed, idempotent).
@@ -5658,6 +5662,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/observations/{observation_id}/disputes:
     post:
       summary: Report one observation for review (signed, idempotent).
@@ -5708,6 +5714,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/observations/{observation_id}/helpfulness:
     post:
       summary: Mark one validated contribution helpful or not (signed, idempotent).
@@ -5764,6 +5772,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     get:
       summary: Exact helpfulness tally (anonymous; owner overlay only when signed).
       operationId: helpfulnessTally
@@ -5852,6 +5862,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/privacy/training-terms:
     get:
       summary: Read the complete current optional training terms anonymously.
@@ -6024,6 +6036,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/uploads:
     post:
       summary: Reserve an owned upload session with a short PUT authorization (signed).
@@ -6068,6 +6082,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/uploads/{upload_id}/bytes:
     put:
       summary: Transfer reserved bytes through bounded private ingress.
@@ -6159,6 +6175,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/uploads/{upload_id}/complete:
     post:
       summary: Completion intent moving the session to verification (signed, idempotent).
@@ -6188,6 +6206,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/community/drivers/ranking:
     get:
       summary: List top contributors by station location.
@@ -10041,6 +10061,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '410':
           $ref: '#/components/responses/Gone'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/bindings/unbind:
     post:
       summary: Remove one contributor binding from the caller's account.

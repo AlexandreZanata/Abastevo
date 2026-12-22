@@ -561,7 +561,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Keys: func(ctx context.Context, fingerprint string) (string, string, string, bool, error) {
 			key, err := identityRegistrar.FindDeviceKey(ctx, fingerprint)
 			if err != nil {
-				return "", "", "", false, err
+				return "", "", "", false, deviceKeyError(err)
 			}
 			return key.ContributorID, key.JWKX, key.JWKY, key.Revoked, nil
 		},
@@ -1009,7 +1009,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		SignedOwner: func(r *http.Request, accountID string) (string, string, error) {
 			id, err := authVerifier.Verify(r.Context(), r)
 			if err != nil {
-				return "", "", subscriptiondomain.ErrUnauthorized
+				return "", "", signedOwnerError(err)
 			}
 			owner, found, err := accountStore.FindBindingOwner(r.Context(), id.ContributorID)
 			if err != nil {
@@ -1620,11 +1620,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Authenticate: func(r *http.Request) (communityapp.Caller, error) {
 			id, err := authVerifier.Verify(r.Context(), r)
 			if err != nil {
-				return communityapp.Caller{}, err
+				return communityapp.Caller{}, proofError(err)
 			}
 			token, err := identityRegistrar.AttributionToken(r.Context(), id.ContributorID)
 			if err != nil {
-				return communityapp.Caller{}, err
+				return communityapp.Caller{}, proofError(err)
 			}
 			return communityapp.Caller{
 				ContributorID: id.ContributorID, Fingerprint: id.Fingerprint,
@@ -1705,7 +1705,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Authenticate: func(r *http.Request) (privacyapp.Caller, error) {
 			id, err := authVerifier.Verify(r.Context(), r)
 			if err != nil {
-				return privacyapp.Caller{}, err
+				return privacyapp.Caller{}, proofError(err)
 			}
 			return privacyapp.Caller{ContributorID: id.ContributorID}, nil
 		},
@@ -1802,11 +1802,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Authenticate: func(r *http.Request) (evidenceapp.Caller, error) {
 			id, err := authVerifier.Verify(r.Context(), r)
 			if err != nil {
-				return evidenceapp.Caller{}, err
+				return evidenceapp.Caller{}, proofError(err)
 			}
 			token, err := identityRegistrar.AttributionToken(r.Context(), id.ContributorID)
 			if err != nil {
-				return evidenceapp.Caller{}, err
+				return evidenceapp.Caller{}, proofError(err)
 			}
 			return evidenceapp.Caller{ContributorID: id.ContributorID, Fingerprint: id.Fingerprint, KeyID: id.KeyID, Token: token}, nil
 		},

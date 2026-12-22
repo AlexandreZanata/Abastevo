@@ -48,7 +48,7 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 func (h Handler) caller(w http.ResponseWriter, r *http.Request) (privacyapp.Caller, bool) {
 	caller, err := h.Authenticate(r)
 	if err != nil {
-		httpapi.WriteError(w, r, http.StatusUnauthorized, "privacy.auth-required", "authentication required", nil)
+		httpapi.WriteCallerError(w, r, "privacy", err)
 		return privacyapp.Caller{}, false
 	}
 	return caller, true
