@@ -50415,7 +50415,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 57
+          maxItems: 58
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -50473,6 +50473,7 @@ components:
             - maint.workorder.review
             - back.support.approve
             - trip.trip.close_for_other
+            - org.settings.read
             - rpt.export.run
             - import.batch.run
             - fin.period.reopen

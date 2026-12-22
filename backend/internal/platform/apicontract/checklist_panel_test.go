@@ -112,6 +112,7 @@ func TestChecklistRunQueueAndContentHintContractsAreExact(t *testing.T) {
 		"org.lifecycle.manage",
 		"org.ownership.transfer",
 		"org.settings.manage",
+		"org.settings.read",
 		"org.structure.manage",
 		"route.plan.manage",
 		"rpt.export.run",
