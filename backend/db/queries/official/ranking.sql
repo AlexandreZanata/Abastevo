@@ -101,3 +101,77 @@ ORDER BY
     CASE WHEN @sort_asc::boolean THEN l.amount_milli_brl ELSE -l.amount_milli_brl END ASC,
     l.station_id ASC
 LIMIT @limit_plus_one::int;
+
+-- One municipality: start from its few stations instead of reading the whole
+-- national revision. Each query returns exactly what its national counterpart
+-- above returns for the same municipality.
+-- name: RankingMunicipalityAggregatesIn :many
+SELECT d.state AS state,
+    d.municipality_code AS municipality_code,
+    SUM(l.amount_milli_brl)::bigint AS sum_milli_brl,
+    COUNT(*)::bigint AS observation_count,
+    MIN(l.amount_milli_brl)::bigint AS min_milli_brl,
+    MAX(l.amount_milli_brl)::bigint AS max_milli_brl
+FROM directory_stations AS d
+CROSS JOIN LATERAL (
+    SELECT p.amount_milli_brl
+    FROM official_station_prices AS p
+    WHERE p.revision_id = @revision_id::uuid
+        AND p.fuel_product = @fuel_product::text
+        AND p.unit = @unit::text
+        AND p.station_id = d.id
+    ORDER BY p.collected_on DESC, p.id
+    LIMIT 1
+) AS l
+WHERE d.municipality_code = @municipality_code::text
+    AND d.state IS NOT NULL
+    AND (@uf::text = '' OR d.state = @uf)
+GROUP BY d.state, d.municipality_code
+ORDER BY d.state ASC, d.municipality_code ASC;
+
+-- name: RankingSourceStationsIn :one
+SELECT COUNT(*)::bigint AS source_stations
+FROM directory_stations AS d
+WHERE d.municipality_code = @municipality_code::text
+    AND (@uf::text = '' OR d.state = @uf)
+    AND EXISTS (
+        SELECT 1 FROM official_station_prices AS p
+        WHERE p.revision_id = @revision_id::uuid AND p.station_id = d.id
+    );
+
+-- name: RankingSourceObservationsIn :one
+SELECT COUNT(*)::bigint AS source_observations
+FROM directory_stations AS d
+JOIN official_station_prices AS p ON p.station_id = d.id
+WHERE d.municipality_code = @municipality_code::text
+    AND (@uf::text = '' OR d.state = @uf)
+    AND p.revision_id = @revision_id::uuid
+    AND p.fuel_product = @fuel_product::text
+    AND p.unit = @unit::text;
+
+-- name: RankingStationObservationsIn :many
+SELECT d.id AS station_id, l.amount_milli_brl, l.collected_on,
+    d.state AS state, d.municipality_code AS municipality_code
+FROM directory_stations AS d
+CROSS JOIN LATERAL (
+    SELECT p.amount_milli_brl, p.collected_on
+    FROM official_station_prices AS p
+    WHERE p.revision_id = @revision_id::uuid
+        AND p.fuel_product = @fuel_product::text
+        AND p.unit = @unit::text
+        AND p.station_id = d.id
+    ORDER BY p.collected_on DESC, p.id
+    LIMIT 1
+) AS l
+WHERE d.municipality_code = @municipality_code::text
+    AND (@uf::text = '' OR d.state = @uf)
+    AND (@has_after::boolean = FALSE OR
+        (CASE WHEN @sort_asc::boolean
+              THEN (l.amount_milli_brl, d.id) > (@after_amount::bigint, @after_id::uuid)
+              ELSE (l.amount_milli_brl < @after_amount::bigint OR
+                    (l.amount_milli_brl = @after_amount::bigint AND d.id > @after_id::uuid))
+         END))
+ORDER BY
+    CASE WHEN @sort_asc::boolean THEN l.amount_milli_brl ELSE -l.amount_milli_brl END ASC,
+    d.id ASC
+LIMIT @limit_plus_one::int;
