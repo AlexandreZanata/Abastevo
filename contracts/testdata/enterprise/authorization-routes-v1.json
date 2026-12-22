@@ -98,7 +98,10 @@
    "representative_route": "POST /v1/orgs/{org_id}/budgets/lines/list",
    "routes": [
     "POST /v1/orgs/{org_id}/budgets/lines/create",
-    "POST /v1/orgs/{org_id}/budgets/lines/list"
+    "POST /v1/orgs/{org_id}/budgets/lines/list",
+    "POST /v1/orgs/{org_id}/budgets/lines/{line_id}/exceptions/list",
+    "POST /v1/orgs/{org_id}/budgets/overrun/read",
+    "POST /v1/orgs/{org_id}/budgets/overrun/save"
    ]
   },
   {
@@ -230,13 +233,14 @@
    "status": "NOT_YET_ROUTED",
    "representative_route": "",
    "routes": [],
-   "reason": "Expense and expense-category routes have not been delivered."
+   "reason": "The expense categories of a company are served under org.settings.manage (EDR-445): no role holds this key."
   },
   {
    "permission": "exp.expense.read",
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/expenses/mine/list",
    "routes": [
+    "POST /v1/orgs/{org_id}/advances/mine/list",
     "POST /v1/orgs/{org_id}/expenses/mine/list",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/mine/read",
     "POST /v1/orgs/{org_id}/reimbursements/mine/list"
@@ -256,8 +260,12 @@
    "representative_route": "POST /v1/orgs/{org_id}/expenses/review/list",
    "routes": [
     "POST /v1/orgs/{org_id}/expenses/review/list",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/category/read",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/category/set",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/review/decide",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/review/read",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/split/read",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/split/save",
     "POST /v1/orgs/{org_id}/sync/reviews/expenses/list",
     "POST /v1/orgs/{org_id}/sync/reviews/expenses/{review_item_id}/read",
     "POST /v1/orgs/{org_id}/sync/reviews/expenses/{review_item_id}/resolve"
@@ -268,13 +276,26 @@
    "status": "NOT_YET_ROUTED",
    "representative_route": "",
    "routes": [],
-   "reason": "The read-only key has no role grant. The reimbursement list requires fin.payment.record."
+   "reason": "The read-only key has no role grant. The reimbursement, advance and payable lists require fin.payment.record."
   },
   {
    "permission": "fin.payment.record",
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/reimbursements/list",
    "routes": [
+    "POST /v1/orgs/{org_id}/advances/give",
+    "POST /v1/orgs/{org_id}/advances/list",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/read",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/return",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/reverse",
+    "POST /v1/orgs/{org_id}/advances/{advance_id}/settle",
+    "POST /v1/orgs/{org_id}/payables/create",
+    "POST /v1/orgs/{org_id}/payables/expenses/list",
+    "POST /v1/orgs/{org_id}/payables/list",
+    "POST /v1/orgs/{org_id}/payables/{payable_id}/cancel",
+    "POST /v1/orgs/{org_id}/payables/{payable_id}/pay",
+    "POST /v1/orgs/{org_id}/payables/{payable_id}/read",
+    "POST /v1/orgs/{org_id}/payables/{payable_id}/reverse",
     "POST /v1/orgs/{org_id}/reimbursements/list",
     "POST /v1/orgs/{org_id}/reimbursements/{expense_id}/pay",
     "POST /v1/orgs/{org_id}/reimbursements/{expense_id}/read",
@@ -414,6 +435,8 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/void",
    "routes": [
+    "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/propose",
+    "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/withdraw",
     "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/void"
    ],
    "reason": ""
@@ -439,6 +462,7 @@
    "representative_route": "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/read",
    "routes": [
     "POST /v1/orgs/{org_id}/fuelings/review/list",
+    "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/decide",
     "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide",
     "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/keep-both",
     "POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/read",
@@ -551,6 +575,11 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/fuel-card/preview",
    "routes": [
+    "POST /v1/orgs/{org_id}/fueling-imports/confirm",
+    "POST /v1/orgs/{org_id}/fueling-imports/list",
+    "POST /v1/orgs/{org_id}/fueling-imports/preview",
+    "POST /v1/orgs/{org_id}/fueling-imports/{import_id}/read",
+    "POST /v1/orgs/{org_id}/fueling-imports/{import_id}/reverse",
     "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/fuel-card/confirm",
     "POST /v1/orgs/{org_id}/integrations/connections/{connection_id}/fuel-card/preview"
    ],
@@ -713,6 +742,8 @@
    "routes": [
     "POST /v1/orgs/{org_id}/approvals/policy/read",
     "POST /v1/orgs/{org_id}/approvals/policy/save",
+    "POST /v1/orgs/{org_id}/expense-categories/list",
+    "POST /v1/orgs/{org_id}/expense-categories/save",
     "POST /v1/orgs/{org_id}/intelligence/settings/read",
     "POST /v1/orgs/{org_id}/intelligence/settings/save",
     "POST /v1/orgs/{org_id}/organization/activate",

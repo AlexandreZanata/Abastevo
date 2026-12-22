@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-781, 782: who acts after a company decision, and the note of a returned trip -->
+<resources>
+    <string name="enterprise_review_next_company">次の手順: 会社が確認して判断します。</string>
+    <string name="enterprise_review_next_author">次の手順: あなたが修正して再送信します。</string>
+    <string name="enterprise_review_next_author_trip">次の手順: あなたが理由に答えて運行を再送信します。</string>
+    <string name="enterprise_review_next_blocked">今ここでは修正できません。会社に相談してください。</string>
+    <string name="enterprise_review_next_closed">この記録は終了しています。異議がある場合は会社に相談してください。</string>
+    <string name="enterprise_review_next_approved">何もする必要はありません。承認済みの記録を変更できるのは会社だけです。</string>
+    <string name="enterprise_review_trip_company_fixes">メーター値、時刻、車両に誤りがある場合は、会社だけが修正できます。</string>
+    <string name="enterprise_review_trip_note">メモを追加</string>
+    <string name="enterprise_review_trip_note_title">会社へのメモ</string>
+    <string name="enterprise_review_trip_note_time">メモは運行終了時刻で記録されます。</string>
+    <string name="enterprise_review_trip_note_save">メモを保存</string>
+    <string name="enterprise_review_trip_entry_waiting">この運行の記録がまだ会社に届いていません。運行を再送信する前に送信してください。</string>
+    <string name="enterprise_review_reason_title">会社が示した理由</string>
+</resources>

@@ -72,18 +72,20 @@ class ProtectedEnterprisePersistence(
                     val bindings = mutableListOf<EnterpriseEnrollmentBinding>()
                     var unavailable = 0
                     var contactRequired = 0
+                    var earlierSession = 0
                     for (token in candidates) {
                         checkedQueueAccount(account)
                         try {
                             val candidate = queueCandidate(account, token)
                             candidate.descriptor?.let { bindings += it.enrollment() }
                             if (candidate.contactRequired) contactRequired++
+                            if (candidate.earlierSession) earlierSession++
                         } catch (denied: EnterpriseLocalDenied) { throw denied }
                         catch (_: Exception) { unavailable++ }
                     }
                     checkedQueueAccount(account)
                     val last = candidates.lastOrNull()
-                    EnterpriseQueueDiscoveryPage(bindings, last?.takeIf { token -> tokens.any { it > token } }, unavailable, contactRequired)
+                    EnterpriseQueueDiscoveryPage(bindings, last?.takeIf { token -> tokens.any { it > token } }, unavailable, contactRequired, earlierSession)
                 }
             }
         }
@@ -113,14 +115,17 @@ class ProtectedEnterprisePersistence(
         ).any { keys.aliases(it).isNotEmpty() }
 
     /** A null descriptor with [contactRequired] waits for the person's explicit reconfirmation. */
-    private class QueueCandidate(val descriptor: VaultMaintenance? = null, val contactRequired: Boolean = false) {
+    private class QueueCandidate(val descriptor: VaultMaintenance? = null, val contactRequired: Boolean = false,
+        val earlierSession: Boolean = false) {
         override fun toString() = "QueueCandidate(redacted)"
     }
 
     private fun queueCandidate(account: EnterpriseQueueAccountLease, token: String): QueueCandidate {
         if (erasure.deniedLocked(token)) return ABSENT
         val descriptor = generations.descriptor(token) ?: return ABSENT
-        if (!account.identity.owns(descriptor.partition) || descriptor.lease.time.sessionFamily != account.identity.family) return ABSENT
+        if (!account.identity.owns(descriptor.partition)) return ABSENT
+        // Still this account's, but nothing of it is opened, delivered or judged before the company is opened again (B-BR-EMP-783).
+        if (descriptor.lease.time.sessionFamily != account.identity.family) return EARLIER_SESSION
         val decision = EnterpriseOfflineProtection.evaluate(descriptor.lease.time, clock())
         // Proven privacy expiry still wins. Otherwise an existing durable requirement is checked
         // before any RECONFIRM side effect: it is attention, not a failure, and fences nothing.
@@ -475,6 +480,7 @@ class ProtectedEnterprisePersistence(
     private companion object {
         val ABSENT = QueueCandidate()
         val CONTACT_REQUIRED = QueueCandidate(contactRequired = true)
+        val EARLIER_SESSION = QueueCandidate(earlierSession = true)
     }
 }
 

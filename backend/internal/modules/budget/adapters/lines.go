@@ -102,7 +102,7 @@ func (s Store) List(ctx context.Context, scope kernel.OrgScope, actor org.Compan
 			if _, err := v.Validate(scope, row.LineID); err != nil {
 				return app.ErrUnavailable
 			}
-			lines = append(lines, app.Line{Input: v, ID: row.LineID, Consumed: row.ConsumedCentavos, Pending: row.PendingCentavos, Held: "0", Available: row.AvailableCentavos, OverCommitted: row.OverCommitted})
+			lines = append(lines, app.Line{Input: v, ID: row.LineID, Consumed: row.ConsumedCentavos, Pending: row.PendingCentavos, Held: "0", Available: row.AvailableCentavos, OverCommitted: row.OverCommitted, Exceptions: row.Exceptions})
 		}
 		return nil
 	})

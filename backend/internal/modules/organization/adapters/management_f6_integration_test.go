@@ -39,7 +39,8 @@ func grantF6Tables(t *testing.T, f *orgtest.Fixture) {
 		org_report_schedules, org_recurring_and_fine_costs, org_payable_statements,
 		org_retention_and_holds, org_consolidation_grants, org_custom_roles, org_voluntary_price_publications
 	TO ` + role + `; GRANT USAGE ON SEQUENCE org_work_orders_number_seq TO ` + role + `;
-	GRANT SELECT ON org_expenses, org_expense_review_entries, org_fueling_review_entries, org_trip_review_entries, org_meter_reading_states, org_meter_segments, org_asset_tanks, org_fueling_warnings, org_fuelings, org_trips, org_documents, org_sync_review_items, org_sync_review_resolutions, org_meters, org_meter_readings, org_finance_periods, org_asset_unit_periods, org_asset_cost_centre_periods, org_assets, org_units, org_cost_centres TO ` + role
+	GRANT EXECUTE ON FUNCTION org_fueling_import_service(uuid,uuid,text,timestamptz,timestamptz) TO ` + role + `;
+	GRANT SELECT ON org_imported_fuelings, org_fueling_imports, org_fueling_import_lines, org_fueling_import_reversals, org_expenses, org_expense_splits, org_expense_split_parts, org_expense_review_entries, org_fueling_review_entries, org_trip_review_entries, org_meter_reading_states, org_meter_segments, org_asset_tanks, org_fueling_warnings, org_fuelings, org_trips, org_documents, org_sync_review_items, org_sync_review_resolutions, org_meters, org_meter_readings, org_finance_periods, org_asset_unit_periods, org_asset_cost_centre_periods, org_assets, org_units, org_cost_centres TO ` + role
 	if _, err := f.Admin.Exec(t.Context(), stmt); err != nil {
 		t.Fatal("grant f6 tables:", err)
 	}

@@ -201,9 +201,14 @@ func TestApprovalLimitsPolicyThroughCompanyHTTP(t *testing.T) {
 }
 
 func levelsPost(router chi.Router, p matrixPerson, path string, body map[string]any) int {
+	status, _ := levelsAnswer(router, p, path, body)
+	return status
+}
+
+func levelsAnswer(router chi.Router, p matrixPerson, path string, body map[string]any) (int, string) {
 	raw, err := json.Marshal(body)
 	if err != nil {
-		return 0
+		return 0, ""
 	}
 	r := httptest.NewRequest(http.MethodPost, deviceTestOrigin+path, bytes.NewReader(raw))
 	r.Header.Set("Content-Type", "application/json")
@@ -212,7 +217,7 @@ func levelsPost(router chi.Router, p matrixPerson, path string, body map[string]
 	r.AddCookie(p.cookie)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, r)
-	return w.Code
+	return w.Code, w.Body.String()
 }
 
 // B-BR-EMP-747..748: above a limit the cost waits for other people, each of

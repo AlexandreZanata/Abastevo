@@ -91,3 +91,28 @@ func NotedDelegationTx(ctx context.Context, tx pgx.Tx) (string, error) {
 	first, _, _ := strings.Cut(list, ",")
 	return first, nil
 }
+
+// AlsoDelegatedTx settles a second right of one action, apart from the first
+// one, and answers the delegation that gives it, empty for an own right. The
+// audit event names one delegation: the one of the first right stays, and the
+// second takes its place only when the first is the member's own.
+func AlsoDelegatedTx(ctx context.Context, tx pgx.Tx, settle func() error) (string, error) {
+	queries := q.New(tx)
+	first, err := queries.NotedDelegations(ctx)
+	if err != nil {
+		return "", safe(ctx, err)
+	}
+	if first != "" {
+		if err := queries.RestoreDelegations(ctx, ""); err != nil {
+			return "", safe(ctx, err)
+		}
+	}
+	if err := settle(); err != nil {
+		return "", err
+	}
+	second, err := NotedDelegationTx(ctx, tx)
+	if err != nil || first == "" {
+		return second, err
+	}
+	return second, safe(ctx, queries.RestoreDelegations(ctx, first))
+}

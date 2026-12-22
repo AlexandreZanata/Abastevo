@@ -42,8 +42,9 @@ var (
 	ErrStale = errors.New("expense: stale projection")
 )
 
-// DirectCategories is the v1 catalogue of DIRECT expenses until EMP-EXP-003
-// (EDR-288): the REQ-11.1 names other than fuel, sorted.
+// DirectCategories is the fixed catalogue of DIRECT expenses (EDR-288): the
+// REQ-11.1 names other than fuel, sorted. A company adds its own under one of
+// them (EMP-EXP-003), which no signed operation carries.
 func DirectCategories() []string {
 	return []string{"FINE", "INSURANCE", "LEASE", "MAINTENANCE", "OTHER", "PARKING", "TOLL"}
 }

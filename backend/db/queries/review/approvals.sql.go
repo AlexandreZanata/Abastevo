@@ -57,7 +57,9 @@ func (q *Queries) ApprovalPolicyByOperation(ctx context.Context, arg ApprovalPol
 }
 
 const approvalStanding = `-- name: ApprovalStanding :one
-SELECT required::integer AS required,given::integer AS given,mine::boolean AS mine
+SELECT required::integer AS required,given::integer AS given,mine::boolean AS mine,
+ (SELECT COALESCE(min(s.approved_centavos),0) FROM org_approval_steps s
+  WHERE (s.org_id,s.source_kind,s.source_id,s.revision)=($1::text::uuid,$2::text,$3::text::uuid,$4::bigint))::bigint AS lowest
 FROM org_approval_standing($1::text::uuid,$2::text,$3::text::uuid,$4::bigint,$5::bigint,$6::text::uuid)
 `
 
@@ -74,8 +76,10 @@ type ApprovalStandingRow struct {
 	Required int32 `json:"required"`
 	Given    int32 `json:"given"`
 	Mine     bool  `json:"mine"`
+	Lowest   int64 `json:"lowest"`
 }
 
+// The lowest amount is 0 while every approval of this version is in full.
 func (q *Queries) ApprovalStanding(ctx context.Context, arg ApprovalStandingParams) (ApprovalStandingRow, error) {
 	row := q.db.QueryRow(ctx, approvalStanding,
 		arg.OrgID,
@@ -86,7 +90,12 @@ func (q *Queries) ApprovalStanding(ctx context.Context, arg ApprovalStandingPara
 		arg.Member,
 	)
 	var i ApprovalStandingRow
-	err := row.Scan(&i.Required, &i.Given, &i.Mine)
+	err := row.Scan(
+		&i.Required,
+		&i.Given,
+		&i.Mine,
+		&i.Lowest,
+	)
 	return i, err
 }
 
@@ -122,7 +131,7 @@ func (q *Queries) ApprovalStepByOperation(ctx context.Context, arg ApprovalStepB
 }
 
 const approvalSteps = `-- name: ApprovalSteps :many
-SELECT recorded_at,reason,warning_notes FROM org_approval_steps
+SELECT recorded_at,reason,warning_notes,COALESCE(approved_centavos::text,'')::text AS approved_centavos FROM org_approval_steps
 WHERE (org_id,source_kind,source_id,revision)=($1::text::uuid,$2::text,$3::text::uuid,$4::bigint) ORDER BY step
 `
 
@@ -134,9 +143,10 @@ type ApprovalStepsParams struct {
 }
 
 type ApprovalStepsRow struct {
-	RecordedAt   pgtype.Timestamptz `json:"recorded_at"`
-	Reason       string             `json:"reason"`
-	WarningNotes []byte             `json:"warning_notes"`
+	RecordedAt       pgtype.Timestamptz `json:"recorded_at"`
+	Reason           string             `json:"reason"`
+	WarningNotes     []byte             `json:"warning_notes"`
+	ApprovedCentavos string             `json:"approved_centavos"`
 }
 
 func (q *Queries) ApprovalSteps(ctx context.Context, arg ApprovalStepsParams) ([]ApprovalStepsRow, error) {
@@ -153,7 +163,12 @@ func (q *Queries) ApprovalSteps(ctx context.Context, arg ApprovalStepsParams) ([
 	var items []ApprovalStepsRow
 	for rows.Next() {
 		var i ApprovalStepsRow
-		if err := rows.Scan(&i.RecordedAt, &i.Reason, &i.WarningNotes); err != nil {
+		if err := rows.Scan(
+			&i.RecordedAt,
+			&i.Reason,
+			&i.WarningNotes,
+			&i.ApprovedCentavos,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -205,22 +220,23 @@ func (q *Queries) EarlierApprovers(ctx context.Context, arg EarlierApproversPara
 }
 
 const recordApprovalStep = `-- name: RecordApprovalStep :exec
-INSERT INTO org_approval_steps(org_id,source_kind,source_id,revision,sequence,step,reason,warning_notes,actor_membership_id,operation_id)
-VALUES($1::text::uuid,$2::text,$3::text::uuid,$4::bigint,$5::bigint,$6::integer,$7::text,$8::jsonb,
- $9::text::uuid,$10::text::uuid)
+INSERT INTO org_approval_steps(org_id,source_kind,source_id,revision,sequence,step,reason,warning_notes,approved_centavos,actor_membership_id,operation_id)
+VALUES($1::text::uuid,$2::text,$3::text::uuid,$4::bigint,$5::bigint,$6::integer,$7::text,$8::jsonb,NULLIF($9::bigint,0),
+ $10::text::uuid,$11::text::uuid)
 `
 
 type RecordApprovalStepParams struct {
-	OrgID          string `json:"org_id"`
-	SourceKind     string `json:"source_kind"`
-	SourceID       string `json:"source_id"`
-	Revision       int64  `json:"revision"`
-	ReviewSequence int64  `json:"review_sequence"`
-	Step           int32  `json:"step"`
-	Reason         string `json:"reason"`
-	WarningNotes   []byte `json:"warning_notes"`
-	Member         string `json:"member"`
-	OperationID    string `json:"operation_id"`
+	OrgID            string `json:"org_id"`
+	SourceKind       string `json:"source_kind"`
+	SourceID         string `json:"source_id"`
+	Revision         int64  `json:"revision"`
+	ReviewSequence   int64  `json:"review_sequence"`
+	Step             int32  `json:"step"`
+	Reason           string `json:"reason"`
+	WarningNotes     []byte `json:"warning_notes"`
+	ApprovedCentavos int64  `json:"approved_centavos"`
+	Member           string `json:"member"`
+	OperationID      string `json:"operation_id"`
 }
 
 func (q *Queries) RecordApprovalStep(ctx context.Context, arg RecordApprovalStepParams) error {
@@ -233,6 +249,7 @@ func (q *Queries) RecordApprovalStep(ctx context.Context, arg RecordApprovalStep
 		arg.Step,
 		arg.Reason,
 		arg.WarningNotes,
+		arg.ApprovedCentavos,
 		arg.Member,
 		arg.OperationID,
 	)

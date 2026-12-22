@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/domain"
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
@@ -51,21 +52,57 @@ func ParseState(raw string) (review.State, error) {
 	return review.ParseState(raw)
 }
 
-// Standing replays a stored history. A void is only ever its last entry.
-func Standing(history []review.Entry) (int64, review.State, error) {
-	last := len(history) - 1
-	voided := last > 0 && history[last].Kind == Void
-	if voided {
-		history = history[:last]
+// reviewed cuts what the amendment rules added after the approval: approved
+// proposals and then, as the last entry, a void.
+func reviewed(history []review.Entry) []review.Entry {
+	end := len(history)
+	if end > 0 && history[end-1].Kind == Void {
+		end--
 	}
-	current, err := review.Replay(history)
-	if err != nil || len(history) == 0 {
+	for end > 0 && history[end-1].Kind == Amend {
+		end--
+	}
+	return history[:end]
+}
+
+// Standing replays a stored history. Each approved proposal is the next
+// approved version, and a void is only ever the last entry.
+func Standing(history []review.Entry) (int64, review.State, error) {
+	cases := reviewed(history)
+	current, err := review.Replay(cases)
+	if err != nil || len(cases) == 0 {
 		return 0, "", ErrUnavailable
 	}
-	if voided {
-		return current.Revision(), Voided, nil
+	revision, state := current.Revision(), current.State()
+	for _, entry := range history[len(cases):] {
+		if state != review.Approved {
+			return 0, "", ErrUnavailable
+		}
+		if entry.Kind == Void {
+			state = Voided
+			continue
+		}
+		if revision++; entry.Revision != revision || entry.State != review.Approved {
+			return 0, "", ErrUnavailable
+		}
 	}
-	return current.Revision(), current.State(), nil
+	return revision, state, nil
+}
+
+// ReviewedVersion is the version that the review itself approved. Its earlier
+// approvals stay in the history after an amendment.
+func ReviewedVersion(history []review.Entry) int64 {
+	cases := reviewed(history)
+	if len(cases) == 0 {
+		return 0
+	}
+	return cases[len(cases)-1].Revision
+}
+
+// settled reports a fueling that only the amendment rules still change.
+func settled(history []review.Entry) (bool, error) {
+	_, _, err := Standing(history)
+	return err == nil && len(reviewed(history)) != len(history), err
 }
 
 // VoidInput takes an approved fueling out of costs and indicators.
@@ -84,21 +121,13 @@ func CheckVoid(view ReviewView, facts review.Facts, period amend.Period, actorID
 	if err := facts.Independent(); err != nil {
 		return err
 	}
-	if input.ExpectedSequence != view.Sequence || view.State != review.Approved {
+	if input.ExpectedSequence != view.Sequence || view.State != review.Approved || view.OpenAmendment() != nil {
 		return review.ErrConflict
 	}
 	_, err := amend.Decide(
 		amend.Facts{RecordID: view.FuelingID, State: amend.StateApproved, Effective: view.Revision, Latest: view.Revision, ReportingDay: view.ReportingDay, Period: period},
 		amend.Request{Intent: amend.IntentVoid, Expected: view.Revision, Base: view.Revision, ActorID: actorID, At: at, Reason: input.Reason, Authority: amend.Authority{Void: true}})
-	switch {
-	case errors.Is(err, amend.ErrReasonRequired), errors.Is(err, amend.ErrReasonInvalid):
-		return review.ErrReasonRequired
-	case errors.Is(err, amend.ErrPeriodLocked):
-		return ErrPeriodLocked
-	case err != nil:
-		return ErrUnavailable
-	}
-	return nil
+	return amendmentError(err)
 }
 
 type ReviewInput struct {
@@ -107,6 +136,9 @@ type ReviewInput struct {
 	Reason           string
 	WarningNotes     map[string]string
 	FuelEnteredTank  *bool
+	// Exception passes the budget lines that it names (B-BR-EMP-791). It leaves
+	// the request digest alone while empty, for a retry across an upgrade.
+	Exception *budget.Exception `json:",omitempty"`
 }
 
 type ReviewStatus struct {
@@ -134,6 +166,9 @@ type ReviewItem struct {
 	Unit         string `json:"unit"`
 	Quantity     int64  `json:"quantity,string"`
 	PaidCentavos int64  `json:"paid_centavos,string"`
+	// AmendmentPending marks an approved fueling with an open proposal, which
+	// waits in the same queue (B-BR-EMP-765).
+	AmendmentPending bool `json:"amendment_pending,omitempty"`
 }
 
 type ReviewPage struct {
@@ -178,8 +213,13 @@ type ReviewView struct {
 	Duplicates         []ReviewDuplicate  `json:"duplicates"`
 	Warnings           []string           `json:"warnings"`
 	SuspectedDuplicate bool               `json:"suspected_duplicate"`
-	// Voidable tells the panel to offer the void to this member.
+	// Voidable tells the panel to offer the void and a correction to this
+	// member. An open proposal takes both away.
 	Voidable bool `json:"voidable"`
+	// Amendments are the proposed corrections, the last one first.
+	Amendments []Amendment `json:"amendments"`
+	// AmountLocked says that a card statement line proves the amount paid.
+	AmountLocked bool `json:"amount_locked"`
 	// Approvals is present while the amount needs more than one person, and
 	// afterwards when somebody approved before the last decision.
 	Approvals *reviewapp.Approvals `json:"approvals,omitempty"`
@@ -240,6 +280,7 @@ type ReviewService interface {
 	WriteReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, string, ReviewInput) (ReviewStatus, bool, error)
 	VoidApproved(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, string, VoidInput) (ReviewStatus, bool, error)
 	KeepBoth(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, string, DuplicateInput) (ReviewStatus, bool, error)
+	AmendmentService
 }
 
 // CheckKeepBoth accepts one undecided suspicion of the record the reviewer
@@ -270,14 +311,12 @@ func CheckKeepBoth(view ReviewView, opened, other review.Facts, input DuplicateI
 func ApplyReview(history []review.Entry, facts review.Facts, warnings []string, suspectedDuplicate bool, input ReviewInput) (review.Entry, error) {
 	if input.Kind.Role() != review.RoleReviewer || input.ExpectedSequence < 1 ||
 		(input.Kind == review.Reject) != (input.FuelEnteredTank != nil) ||
-		input.Kind != review.Approve && len(input.WarningNotes) != 0 {
+		input.Kind != review.Approve && (len(input.WarningNotes) != 0 || input.Exception != nil) || input.Exception != nil && input.Exception.Validate() != nil {
 		return review.Entry{}, review.ErrInvalid
 	}
-	_, state, err := Standing(history)
-	if err != nil {
+	if done, err := settled(history); err != nil {
 		return review.Entry{}, err
-	}
-	if state == Voided {
+	} else if done {
 		return review.Entry{}, review.ErrConflict
 	}
 	current, err := review.Replay(history)
@@ -295,13 +334,8 @@ func ApplyReview(history []review.Entry, facts review.Facts, warnings []string, 
 		if suspectedDuplicate {
 			return review.Entry{}, ErrDuplicateUnresolved
 		}
-		if len(input.WarningNotes) != len(warnings) {
-			return review.Entry{}, ErrWarningNotesRequired
-		}
-		for _, code := range warnings {
-			if !fleet.ValidReason(input.WarningNotes[code]) {
-				return review.Entry{}, ErrWarningNotesRequired
-			}
+		if err := checkNotes(warnings, input.WarningNotes); err != nil {
+			return review.Entry{}, err
 		}
 	}
 	entries := next.History()

@@ -64,6 +64,10 @@ class TripViewModelTest {
         model.log(trip, TripLogbookType.STOP, null, 0, 7); model.markReady(trip, 0, 7); advanceUntilIdle()
         coVerify(exactly = 1) { flow.log(trip, TripLogbookType.STOP, null, 0, 7) }
         coVerify(exactly = 1) { flow.markReady(trip, 0, 7) }
+        model.note(trip, "Fila na doca", 0, 6); model.note(trip, "Fila na doca", 0, 7); advanceUntilIdle()
+        coVerify(exactly = 1) { flow.note(any(), any(), any(), any()) }
+        model.review(trip, 1, 0, 7); advanceUntilIdle()
+        coVerify(exactly = 0) { flow.review(any(), any(), any(), any()) }
         model.sendNow(0, 7); advanceUntilIdle()
         coVerify(exactly = 0) { flow.sendNow(any(), any()) }
         online.value = true; advanceUntilIdle()

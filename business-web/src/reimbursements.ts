@@ -33,9 +33,10 @@ export function parseReimbursement(raw: unknown, id: string) {
     const e = record(raw);
     check(isUuid(e.entry_id) && (e.kind === 'PAYMENT' || e.kind === 'REVERSAL') && amount(e.amount_centavos) && e.amount_centavos !== '0' &&
       day(e.paid_on) && known(MEANS, e.method) && instant(e.recorded_at) && validReason(e.note, e.kind === 'REVERSAL') &&
-      (e.kind === 'REVERSAL' ? isUuid(e.reversed_entry_id) : e.reversed_entry_id === undefined));
+      (e.kind === 'REVERSAL' ? isUuid(e.reversed_entry_id) : e.reversed_entry_id === undefined) &&
+      (e.advance_id === undefined || isUuid(e.advance_id)));
     balance += e.kind === 'PAYMENT' ? BigInt(e.amount_centavos) : -BigInt(e.amount_centavos);
-    return { id: e.entry_id, payment: e.kind === 'PAYMENT', amount: e.amount_centavos, day: e.paid_on, method: e.method, note: e.note,
+    return { id: e.entry_id, payment: e.kind === 'PAYMENT', amount: e.amount_centavos, day: e.paid_on, means: e.advance_id === undefined ? MEANS[e.method] : 'Adiantamento', note: e.note,
       at: e.recorded_at, reverses: typeof e.reversed_entry_id === 'string' ? e.reversed_entry_id : '' };
   });
   check(String(balance) === item.paid);

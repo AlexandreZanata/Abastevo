@@ -1,10 +1,11 @@
 import { isUuid, record } from './model.js';
+import { type Overrun, parseOverrun } from './overruns.js';
 
 export type Failure = 'unauthenticated' | 'fresh' | 'denied' | 'unavailable' | 'cancelled' | 'limited' | 'conflict' | 'review' | 'invalid';
 export class ApiError extends Error {
   readonly code: string;
   readonly fields: readonly string[];
-  constructor(readonly kind: Failure, code = '', fields: string[] = []) {
+  constructor(readonly kind: Failure, code = '', fields: string[] = [], readonly overrun: Overrun | null = null) {
     super('Company request refused');
     this.code = SAFE_CODES.has(code) ? code : '';
     this.fields = Object.freeze(fields.filter(safeField));
@@ -137,7 +138,7 @@ export class CompanyApi implements SessionPort {
   }
   #safeError(raw: Record<string, unknown>, kind: Failure): ApiError {
     const fields = Array.isArray(raw.details) ? raw.details.slice(0, 32).map(v => record(v).field).filter((v): v is string => typeof v === 'string' && safeField(v)) : [];
-    return new ApiError(kind, typeof raw.code === 'string' ? raw.code : '', fields);
+    return new ApiError(kind, typeof raw.code === 'string' ? raw.code : '', fields, raw.code === 'BUDGET_EXCEEDED' ? parseOverrun(raw.details) : null);
   }
   async #businessError(response: Response, kind: Failure): Promise<ApiError> {
     try { return this.#safeError(record((await this.#json(response)).error), kind); } catch { return new ApiError(kind); }
@@ -204,8 +205,8 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/(?:create|[0-9a-f-]{36}\/(?:read|change|activate|deactivate|reactivate|dispose|disposal\/revert|archive|discard|lifecycle\/list|acquisition\/record|(?:unit|cost-centre)-allocations\/list|attachments\/(?:list|attach|[0-9a-f-]{36}\/detach)|transfers\/(?:list|create|[0-9a-f-]{36}\/cancel)|tenures\/(?:list|change)|reservations\/(?:request|[0-9a-f-]{36}\/(?:confirm|cancel))|blocks\/(?:create|[0-9a-f-]{36}\/remove)|meters\/(?:list|install)|assignments\/(?:list|create|[0-9a-f-]{36}\/end)))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/assets\/[0-9a-f-]{36}\/meters\/[0-9a-f-]{36}\/(?:latest|change|readings\/(?:list|suspect\/list|[0-9a-f-]{36}\/decide))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/sync\/reviews\/(?:meter-readings|trips|fuelings|expenses)\/(?:list|[0-9a-f-]{36}\/(?:read|resolve))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fuelings\/(?:review\/list|[0-9a-f-]{36}\/(?:void|place\/link|review\/(?:read|decide|keep-both)))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/expenses\/(?:(?:review|mine)\/list|[0-9a-f-]{36}\/(?:review\/(?:read|decide)|mine\/(?:read|resubmit)))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fuelings\/(?:review\/list|[0-9a-f-]{36}\/(?:void|place\/link|amendments\/(?:propose|decide|withdraw)|review\/(?:read|decide|keep-both)))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/expenses\/(?:(?:review|mine)\/list|[0-9a-f-]{36}\/(?:review\/(?:read|decide)|split\/(?:read|save)|category\/(?:read|set)|mine\/(?:read|resubmit)))$/.test(path) &&
         // EMP-TRIP-022 board: mission reads/commands and the reads it composes.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:missions\/(?:list|create|[0-9a-f-]{36}\/(?:read|plan|assign|cancel|vehicle\/change|assignees\/list))|fleet\/assets\/(?:list|[0-9a-f-]{36}\/(?:availability\/read|reservations\/list|blocks\/list))|cost-centres\/list)$/.test(path) &&
         // Scoped trip review and exact meter corrections. Content stays on its audited route.
@@ -214,10 +215,13 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reports\/exports\/(?:request|list|[0-9a-f-]{36}\/read)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/memberships\/[0-9a-f-]{36}\/(?:notifications\/self\/(?:list|[0-9a-f-]{36}\/read)|notification-preferences\/self\/(?:read|update))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/integrations\/connections\/(?:list|configure|[0-9a-f-]{36}\/(?:activate|disable|fuel-card\/(?:preview|confirm)))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/fueling-imports\/(?:preview|confirm|list|[0-9a-f-]{36}\/(?:read|reverse))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/finance\/periods\/(?:list|(?!0000)\d{4}-(?:0[1-9]|1[0-2])\/(?:read|close|reopen))$/.test(path) &&
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/budgets\/lines\/(?:list|create)$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/budgets\/(?:lines\/(?:list|create|[0-9a-f-]{36}\/exceptions\/list)|overrun\/(?:read|save))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/fleet\/suppliers\/(?:create|list|names\/list|[0-9a-f-]{36}\/(?:update|archive))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/reimbursements\/(?:list|mine\/list|[0-9a-f-]{36}\/(?:read|pay|reverse))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/advances\/(?:list|mine\/list|give|[0-9a-f-]{36}\/(?:read|settle|return|reverse))$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/payables\/(?:list|expenses\/list|create|[0-9a-f-]{36}\/(?:read|pay|reverse|cancel))$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/support\/(?:list|decide)$/.test(path) &&
         // EMP-CHECK-004 panel: run queue, run read and release, incident queue, read and decide.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:checklists\/(?:runs\/(?:list|[0-9a-f-]{36}\/release)|assets\/[0-9a-f-]{36}\/runs\/[0-9a-f-]{36}\/read)|incidents\/reports\/(?:list|[0-9a-f-]{36}\/(?:read|decide)))$/.test(path) &&
@@ -227,10 +231,11 @@ export class CompanyApi implements SessionPort {
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/subscriptions\/(?:plan\/read|vehicles\/select)$/.test(path) &&
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/data\/(?:usage\/read|keys\/(?:list|issue|[0-9a-f-]{36}\/(?:rotate|revoke)))$/.test(path) &&
         // Management, maintenance and intelligence commands.
-        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:intelligence\/(?:kpis\/overview|consumption\/read|findings\/(?:list|decide)|settings\/(?:read|save))|approvals\/policy\/(?:read|save)|audit\/events\/list|maintenance\/(?:plans\/(?:list|save)|work-orders\/(?:list|save|review\/(?:list|decide)))|stock\/(?:tanks\/(?:list|save)|movements\/(?:list|record))|consolidation\/grants\/list)$/.test(path) &&
+        !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:intelligence\/(?:kpis\/overview|consumption\/read|findings\/(?:list|decide)|settings\/(?:read|save))|approvals\/policy\/(?:read|save)|expense-categories\/(?:list|save)|audit\/events\/list|maintenance\/(?:plans\/(?:list|save)|work-orders\/(?:list|save|review\/(?:list|decide)))|stock\/(?:tanks\/(?:list|save)|movements\/(?:list|record))|consolidation\/grants\/list)$/.test(path) &&
         // Station agreements panel: exactly the reads and commands agreements.ts sends.
         !/^\/v1\/orgs\/[0-9a-f-]{36}\/(?:station-agreements\/(?:list|propose|[0-9a-f-]{36}\/(?:read|suspend|end))|fueling-authorizations\/(?:list|issue|[0-9a-f-]{36}\/cancel)|fueling-redemptions\/list)$/.test(path)) throw new ApiError('denied');
-    return this.#private(path, body, signal, JSON_LIMIT);
+    // A preview names every problem of up to 500 lines.
+    return this.#private(path, body, signal, path.endsWith('/fueling-imports/preview') ? 4 * JSON_LIMIT : JSON_LIMIT);
   }
   // The public directory answers anyone; no session, token or company travels.
   async publicStation(cnpj: string, signal?: AbortSignal): Promise<Record<string, unknown>> {

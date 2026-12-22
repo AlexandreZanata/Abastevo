@@ -91,6 +91,15 @@ test('B-BR-EMP-653: the void of an approved fueling is admitted, and nothing nea
   assert.deepEqual(calls, [record + '/void']);
 });
 
+test('B-BR-EMP-760: the commands of a proposed correction are admitted, and nothing near them', async () => {
+  const { api, calls } = await signedIn(), record = `/v1/orgs/${org}/fuelings/${id}`, tails = ['propose', 'decide', 'withdraw'].map(v => '/amendments/' + v);
+  for (const tail of tails) assert.deepEqual(await api.privatePost(record + tail, {}), {});
+  for (const tail of ['/amendments', '/amendments/propose/', '/amendments/approve', '/amendments/list', '/amendments/' + id + '/decide', '/review/amendments/decide', '/amendments/decide?all']) {
+    await assert.rejects(api.privatePost(record + tail, {}), e => e.kind === 'denied', tail);
+  }
+  assert.deepEqual(calls, tails.map(tail => record + tail));
+});
+
 test('B-BR-EMP-744: the link of a fueling to a supplier is admitted, and nothing near it', async () => {
   const { api, calls } = await signedIn(), record = `/v1/orgs/${org}/fuelings/${id}`;
   assert.deepEqual(await api.privatePost(record + '/place/link', {}), {});
@@ -122,4 +131,13 @@ test('B-BR-EMP-690: the driver profile is read and changed, and nothing near it'
   }
   await assert.rejects(api.privatePost(`/v1/orgs/${org}/employees/driver-profile/read`, {}), e => e.kind === 'denied');
   assert.deepEqual(calls, [profile + '/read', profile + '/change']);
+});
+
+test('B-BR-EMP-831: the import of past fuelings is admitted, and nothing near it', async () => {
+  const { api, calls } = await signedIn(), root = `/v1/orgs/${org}/fueling-imports/`, tails = ['preview', 'confirm', 'list', id + '/read', id + '/reverse'];
+  for (const tail of tails) assert.deepEqual(await api.privatePost(root + tail, {}), {});
+  for (const tail of ['', 'preview/', 'confirm?all', 'lists', id, id + '/delete', id + '/lines/read', 'x/read', id + '/reverse/']) {
+    await assert.rejects(api.privatePost(root + tail, {}), e => e.kind === 'denied', tail);
+  }
+  assert.deepEqual(calls, tails.map(tail => root + tail));
 });

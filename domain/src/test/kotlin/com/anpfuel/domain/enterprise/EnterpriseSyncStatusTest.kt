@@ -44,6 +44,23 @@ class EnterpriseSyncStatusTest {
         }
     }
 
+    // EMP-OFFL-007: the server's skew evidence reaches the person beside an unchanged declaration and changes no decision.
+    @Test fun clockSkewEvidenceStaysVisibleBesideTheUnchangedDeclaration() {
+        val operation = operation(16)
+        val plain = String(acknowledgement(operation).canonicalBytes)
+        assertTrue(plain.contains("\"warnings\":[]"))
+        val skewed = OperationAcknowledgement.parse(plain.replace("\"warnings\":[]", "\"warnings\":[\"CLOCK_SKEW\"]").toByteArray(), operation)
+        val value = EnterpriseSyncProjection.item(EnterpriseQueueEntry(operation, acknowledgement = skewed))
+        assertEquals(listOf("CLOCK_SKEW"), value.receipt!!.warnings)
+        assertEquals(EnterpriseSyncStatus.ACCEPTED, value.status)
+        assertEquals(Instant.parse("2026-11-13T00:00:16Z"), value.declared.occurredAt)
+        assertEquals(Instant.parse("2026-11-13T00:01:00Z"), value.receipt!!.receivedAt)
+        assertTrue(item(17, "ACCEPTED").receipt!!.warnings.isEmpty())
+        for (unknown in listOf("[\"CLOCK_FIXED\"]", "[\"CLOCK_SKEW\",\"CLOCK_SKEW\"]")) assertThrows(SyncProtocolException::class.java) {
+            OperationAcknowledgement.parse(plain.replace("\"warnings\":[]", "\"warnings\":$unknown").toByteArray(), operation)
+        }
+    }
+
     @Test fun receiptFingerprintIsActualImmutableCanonicalEvidenceAndCannotAdoptRetryOrMissingReason() {
         val operation = operation(10); val ack = acknowledgement(operation)
         val expected = "sha256:" + MessageDigest.getInstance("SHA-256").digest(ack.canonicalBytes).joinToString("") { "%02x".format(it.toInt() and 255) }

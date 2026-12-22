@@ -1,5 +1,5 @@
 import { type CompanyTransport } from './api.js';
-import { share } from './expensereviewpanel.js';
+import { shares } from './expensereviewpanel.js';
 import { CATEGORIES } from './expensereviews.js';
 import { dateTime, money, product, quantity } from './format.js';
 import { STATES as FUEL_STATES } from './fuelreviewpanel.js';
@@ -59,7 +59,7 @@ export function mountTripList(doc: Document, api: CompanyTransport, lost: (messa
       if (fuels.more) make(costs, 'li', '', 'Há mais abastecimentos desta viagem. Aqui aparecem os 20 primeiros.');
     } else make(costs, 'li', '', fuels.state === 'failed' ? 'Não foi possível consultar os abastecimentos. Abra a viagem novamente.' : 'Os abastecimentos aparecem para quem analisa abastecimentos.');
     if (expenses.state === 'ready') {
-      for (const v of expenses.items) cost(['Despesa', date(v.day), CATEGORIES[v.category], money(v.paid), share(v.review) + ' ' + money(v.company), REVIEW[v.review as keyof typeof REVIEW]].join(' · '),
+      for (const v of expenses.items) cost(['Despesa', date(v.day), CATEGORIES[v.category], money(v.paid), ...shares(v).map(pair => pair.join(' ')), REVIEW[v.review as keyof typeof REVIEW]].join(' · '),
         'Abrir despesa', () => { links.expense(v.id); });
       if (!expenses.items.length) make(costs, 'li', '', 'Nenhuma despesa ligada a esta viagem na sua consulta.');
       if (expenses.more) make(costs, 'li', '', 'Há mais despesas desta viagem. Aqui aparecem as 20 primeiras.');

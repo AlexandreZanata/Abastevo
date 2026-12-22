@@ -18,7 +18,8 @@ WHERE a.org_id=$1::text::uuid AND ($2::text='' OR a.id=NULLIF($2::text,'')::uuid
  AND ($3::text='' OR (a.name COLLATE "C",a.id)>(SELECT c.name COLLATE "C",c.id FROM org_assets c
   WHERE (c.org_id,c.id)=(a.org_id,NULLIF($3::text,'')::uuid)))
  AND ($2::text<>'' OR EXISTS(SELECT 1 FROM org_fuelings f WHERE (f.org_id,f.asset_id)=(a.org_id,a.id))
-  OR EXISTS(SELECT 1 FROM org_internal_fuelings x WHERE (x.org_id,x.asset_id)=(a.org_id,a.id)))
+  OR EXISTS(SELECT 1 FROM org_internal_fuelings x WHERE (x.org_id,x.asset_id)=(a.org_id,a.id))
+  OR EXISTS(SELECT 1 FROM org_imported_fuelings i WHERE (i.org_id,i.asset_id)=(a.org_id,a.id)))
 ORDER BY a.name COLLATE "C",a.id LIMIT $4::int
 `
 
@@ -35,7 +36,7 @@ type ConsumptionVehiclesRow struct {
 	Identifier string `json:"identifier"`
 }
 
-// Only vehicles with a fueling have something to show.
+// Only vehicles with a fueling, recorded or imported, have something to show.
 func (q *Queries) ConsumptionVehicles(ctx context.Context, arg ConsumptionVehiclesParams) ([]ConsumptionVehiclesRow, error) {
 	rows, err := q.db.Query(ctx, ConsumptionVehicles,
 		arg.OrgID,
@@ -51,6 +52,57 @@ func (q *Queries) ConsumptionVehicles(ctx context.Context, arg ConsumptionVehicl
 	for rows.Next() {
 		var i ConsumptionVehiclesRow
 		if err := rows.Scan(&i.ID, &i.Name, &i.Identifier); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const CostParts = `-- name: CostParts :many
+SELECT p.expense_id::text AS id,p.line,p.asset_id::text AS asset_id,p.company_centavos
+FROM (
+ SELECT DISTINCT ON (x.expense_id) x.org_id,x.expense_id,x.version,x.review_sequence,x.dimension FROM org_expense_splits x
+ WHERE x.org_id=$1::text::uuid AND x.recorded_at<=COALESCE($2::timestamptz,statement_timestamp())
+ ORDER BY x.expense_id,x.version DESC
+) s JOIN org_expense_split_parts p ON (p.org_id,p.expense_id,p.version)=(s.org_id,s.expense_id,s.version)
+WHERE s.dimension='ASSET' AND NOT EXISTS (
+ SELECT 1 FROM org_expense_review_entries h WHERE (h.org_id,h.expense_id)=(s.org_id,s.expense_id)
+ AND h.sequence>s.review_sequence AND h.recorded_at<=COALESCE($2::timestamptz,statement_timestamp()))
+`
+
+type CostPartsParams struct {
+	OrgID  string             `json:"org_id"`
+	Cutoff pgtype.Timestamptz `json:"cutoff"`
+}
+
+type CostPartsRow struct {
+	ID              string `json:"id"`
+	Line            int16  `json:"line"`
+	AssetID         string `json:"asset_id"`
+	CompanyCentavos int64  `json:"company_centavos"`
+}
+
+// B-BR-EMP-802: the parts by vehicle of the splits known at the cutoff. A split
+// counts only while the approval that it divided is the last review entry.
+func (q *Queries) CostParts(ctx context.Context, arg CostPartsParams) ([]CostPartsRow, error) {
+	rows, err := q.db.Query(ctx, CostParts, arg.OrgID, arg.Cutoff)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CostPartsRow
+	for rows.Next() {
+		var i CostPartsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Line,
+			&i.AssetID,
+			&i.CompanyCentavos,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -159,6 +211,133 @@ func (q *Queries) FuelMeasurements(ctx context.Context, arg FuelMeasurementsPara
 			&i.ReportingDay,
 			&i.UnitID,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ImportedFuelMeasurements = `-- name: ImportedFuelMeasurements :many
+SELECT i.asset_id::text AS asset_id,i.import_id::text AS import_id,i.line_number,i.product,i.unit,i.quantity,i.paid_centavos,i.fill,i.occurred_at,
+ i.happened_on::text AS day,(i.happened_at IS NOT NULL)::boolean AS timed,
+ COALESCE(i.reading,0)::bigint AS reading,(i.reading IS NOT NULL AND NOT i.reading_in_doubt)::boolean AS valid_reading,
+ CASE WHEN i.reading IS NULL THEN '' ELSE COALESCE(s.segment_id::text,'BEFORE') END::text AS segment_id,
+ COALESCE(i.meter_kind='HOUR_METER',false)::boolean AS hour_meter,
+ COALESCE((SELECT count(*)=1 AND bool_and(t.unit='L') FROM org_asset_tanks t
+  WHERE (t.org_id,t.asset_id)=(i.org_id,i.asset_id) AND t.role<>'ADDITIVE'),false)::boolean AS single_tank
+FROM org_imported_fuelings i JOIN org_fueling_imports b ON (b.org_id,b.id)=(i.org_id,i.import_id)
+LEFT JOIN LATERAL org_fueling_import_service(i.org_id,i.asset_id,i.meter_kind,i.occurred_at,
+ CASE WHEN i.happened_at IS NULL THEN timezone(b.entry_zone,(i.happened_on+1)::timestamp) ELSE i.occurred_at+interval '1 minute' END) s ON true
+WHERE i.org_id=$1::text::uuid AND i.asset_id=ANY($2::text[]::uuid[]) AND i.product<>'ARLA_32'
+ORDER BY i.asset_id,i.occurred_at,i.import_id,i.line_number
+`
+
+type ImportedFuelMeasurementsParams struct {
+	OrgID    string   `json:"org_id"`
+	AssetIds []string `json:"asset_ids"`
+}
+
+type ImportedFuelMeasurementsRow struct {
+	AssetID      string             `json:"asset_id"`
+	ImportID     string             `json:"import_id"`
+	LineNumber   int32              `json:"line_number"`
+	Product      string             `json:"product"`
+	Unit         string             `json:"unit"`
+	Quantity     int64              `json:"quantity"`
+	PaidCentavos int64              `json:"paid_centavos"`
+	Fill         string             `json:"fill"`
+	OccurredAt   pgtype.Timestamptz `json:"occurred_at"`
+	Day          string             `json:"day"`
+	Timed        bool               `json:"timed"`
+	Reading      int64              `json:"reading"`
+	ValidReading bool               `json:"valid_reading"`
+	SegmentID    string             `json:"segment_id"`
+	HourMeter    bool               `json:"hour_meter"`
+	SingleTank   bool               `json:"single_tank"`
+}
+
+// What the company declared about the past (B-BR-EMP-839), apart from the
+// signed records above: indicators and findings must never read it. The
+// segment is the stretch in which its readings can be compared.
+func (q *Queries) ImportedFuelMeasurements(ctx context.Context, arg ImportedFuelMeasurementsParams) ([]ImportedFuelMeasurementsRow, error) {
+	rows, err := q.db.Query(ctx, ImportedFuelMeasurements, arg.OrgID, arg.AssetIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ImportedFuelMeasurementsRow
+	for rows.Next() {
+		var i ImportedFuelMeasurementsRow
+		if err := rows.Scan(
+			&i.AssetID,
+			&i.ImportID,
+			&i.LineNumber,
+			&i.Product,
+			&i.Unit,
+			&i.Quantity,
+			&i.PaidCentavos,
+			&i.Fill,
+			&i.OccurredAt,
+			&i.Day,
+			&i.Timed,
+			&i.Reading,
+			&i.ValidReading,
+			&i.SegmentID,
+			&i.HourMeter,
+			&i.SingleTank,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ImportedFuelMonths = `-- name: ImportedFuelMonths :many
+SELECT to_char(i.happened_on,'YYYY-MM')::text AS month,sum(i.paid_centavos)::bigint AS paid_centavos,count(*)::bigint AS fuelings
+FROM org_imported_fuelings i
+WHERE i.org_id=$1::text::uuid AND ($2::text='' OR i.asset_id=NULLIF($2::text,'')::uuid)
+ AND ($3::text='' OR i.happened_on>=NULLIF($3::text,'')::date)
+ AND ($4::text='' OR i.happened_on<=NULLIF($4::text,'')::date)
+GROUP BY 1 ORDER BY 1 DESC
+`
+
+type ImportedFuelMonthsParams struct {
+	OrgID    string `json:"org_id"`
+	AssetID  string `json:"asset_id"`
+	FirstDay string `json:"first_day"`
+	LastDay  string `json:"last_day"`
+}
+
+type ImportedFuelMonthsRow struct {
+	Month        string `json:"month"`
+	PaidCentavos int64  `json:"paid_centavos"`
+	Fuelings     int64  `json:"fuelings"`
+}
+
+// What imported history cost in each month. It is never a recorded expense.
+func (q *Queries) ImportedFuelMonths(ctx context.Context, arg ImportedFuelMonthsParams) ([]ImportedFuelMonthsRow, error) {
+	rows, err := q.db.Query(ctx, ImportedFuelMonths,
+		arg.OrgID,
+		arg.AssetID,
+		arg.FirstDay,
+		arg.LastDay,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ImportedFuelMonthsRow
+	for rows.Next() {
+		var i ImportedFuelMonthsRow
+		if err := rows.Scan(&i.Month, &i.PaidCentavos, &i.Fuelings); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

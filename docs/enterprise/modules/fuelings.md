@@ -25,7 +25,7 @@ The first operational cut contains only what a pilot needs to see a fueling trav
 | Suspected duplicates | F3 | EMP-FUEL-006 |
 | Consumption by vehicle for distance and hours, derived on each read; late entries | F3 | Delivered (EDR-428, EDR-429) |
 | Price reference snapshot | F3 | EMP-FUEL-014 |
-| Amendment, void and period lock | F3 | EMP-FUEL-015 |
+| Amendment, void and period lock | F3 | Delivered (EDR-434, EDR-435) |
 | Several tanks, flex, CNG and electricity rules | F6 | EMP-FUEL-009 |
 | Fuel allocated to trips; cost per distance or hour | F6 | EMP-FUEL-010 |
 
@@ -192,6 +192,21 @@ The context hint controls visibility only.
   `VOIDED`. The review view tells each member through `voidable` whether the
   record accepts it from them. The author's own view reports `REJECTED` with the
   reason.
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/propose` requires
+  `fuel.fueling.amend` and fresh proof (B-BR-EMP-760). It names the current
+  review sequence and carries the quantity, amount paid, fill level and reason.
+  The operation is the identifier of the proposal, which answers `PENDING` while
+  the fueling stays `APPROVED`.
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/decide` requires
+  `fuel.fueling.review` and fresh proof (B-BR-EMP-762..763). It names the
+  proposal and the review sequence and approves, with one note per warning, or
+  refuses with a reason. The approval appends the new version to the review
+  history. An approval that is not the last one answers `approval_step`.
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/amendments/withdraw` requires
+  `fuel.fueling.amend` and fresh proof, from who proposed. The review view lists
+  every proposal under `amendments`. `voidable` tells whether this member may
+  propose a correction or void, and is false while a proposal is open;
+  `amount_locked` tells that a card statement line holds the amount.
 
 The decision transaction checks the financial period for the linked
 expense's stored reporting day. A closed month returns `409 PERIOD_LOCKED`.
@@ -359,6 +374,8 @@ Reasons for `INSUFFICIENT_DATA` (exactly one per interval, first match in this o
 | `PENDING_REVIEW` | A fueling of the span is `SUBMITTED`, `IN_REVIEW` or `RETURNED` | new |
 | `ANCHORS_REQUIRED` | Fewer than two anchors: first record, partial fuelings only, or a trailing partial | `full-anchors-required` |
 
+Imported history (B-BR-EMP-839) adds two reasons, checked before the others: `IMPORTED_MIX`, when a span has imported lines and recorded fuelings, and `IMPORTED_ORDER`, when lines of one day have no time and no usable reading to order them. A span of imported lines only follows this method and is counted apart, marked as imported.
+
 The existing reason `incompatible-unit` cannot occur here, because a quantity in the wrong unit is refused when the fueling is submitted (BR-FUEL-003).
 
 ### 10.5 Worked examples
@@ -505,4 +522,4 @@ Dependencies: [fleet](fleet.md) (assets, tanks, meters, readings, suppliers); [t
 
 Risks: drivers marking "full" when the tank was not full (the figure shows its anchors, and outliers are a finding in [intelligence](intelligence.md)); many intervals in `INSUFFICIENT_DATA` at the start (the reason says what to record next); the stricter reading rule discards spans that a looser method would compute (accepted, to stay equal to the existing method); hour-based intervals are new and have no existing vectors (EMP-FUEL-007 adds them before any screen uses them); extending the engine must not change the frozen personal vectors.
 
-Phase: cut C1 for recording and single-level review (tasks EMP-FUEL-001, 002, 003, 011, 012), pulled forward from F3 so that the first flow is complete. F3 for the rest of the record and the consumption engine. F6 for several tanks, flex, CNG, electricity and trip allocation, because they need trips with closed readings and add rules that the pilot does not need to prove the method. Microtasks: EMP-FUEL-001 to EMP-FUEL-015.
+Phase: cut C1 for recording and single-level review (tasks EMP-FUEL-001, 002, 003, 011, 012), pulled forward from F3 so that the first flow is complete. F3 for the rest of the record and the consumption engine. F6 for several tanks, flex, CNG, electricity and trip allocation, because they need trips with closed readings and add rules that the pilot does not need to prove the method. Microtasks: EMP-FUEL-001 to EMP-FUEL-014.

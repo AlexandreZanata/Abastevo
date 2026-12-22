@@ -124,18 +124,21 @@ func RegisterReimbursements(router chi.Router, service app.ReimbursementService,
 		})
 }
 
+// registerReimbursement serves one route. The served identifier is the cost, the
+// advance or the payable that the path names, empty for a list and for a new
+// record, which has no revision to name.
 func registerReimbursement[T orgapi.Request](router chi.Router, path string, gateway orgapi.Gateway, authorization access.Authorization, action app.ReimbursementAction,
 	serve func(context.Context, orgapi.Principal, orgapp.CompanyActor, string, T) (any, error)) error {
 	policy, records, write := app.ReimbursementPolicy(action), reimbursementRecords{action}, action == app.ReimbursementWrite
 	authorization.Records = records
 	return guarded.Register(router, path, gateway, orgapi.Rule{
-		Permission: string(policy.Permission), Write: write, Fresh: policy.Fresh, RequireRevision: write, CompanyOnly: true, Success: http.StatusOK,
+		Permission: string(policy.Permission), Write: write, Fresh: policy.Fresh, RequireRevision: write && path != AdvanceGivePath && path != PayableCreatePath, CompanyOnly: true, Success: http.StatusOK,
 	}, authorization, policy, records, func(ctx context.Context, p orgapi.Principal, _ access.Decision, input T) (any, error) {
 		actor, err := organization.CurrentCompanyActor(ctx)
 		if err != nil {
 			return nil, orgapi.Unauthenticated
 		}
-		return serve(ctx, p, actor, chi.URLParamFromCtx(ctx, "expense_id"), input)
+		return serve(ctx, p, actor, chi.URLParamFromCtx(ctx, "expense_id")+chi.URLParamFromCtx(ctx, "advance_id")+chi.URLParamFromCtx(ctx, "payable_id"), input)
 	})
 }
 

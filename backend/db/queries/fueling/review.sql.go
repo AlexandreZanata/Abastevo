@@ -171,17 +171,21 @@ func (q *Queries) FuelingReviewPeople(ctx context.Context, arg FuelingReviewPeop
 const fuelingReviewQueue = `-- name: FuelingReviewQueue :many
 SELECT f.id::text AS fueling_id,f.asset_id::text AS asset_id,f.product,f.unit,COALESCE(r.corrected_quantity,f.quantity)::bigint AS quantity,
        COALESCE(r.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
-       COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state
+       COALESCE(e.reporting_day::text,'')::text AS reporting_day,r.sequence,r.state,p.waits::boolean AS amendment_pending
 FROM org_fuelings f
 JOIN LATERAL (
     SELECT h.sequence,h.state,h.corrected_quantity,h.corrected_paid_centavos FROM org_fueling_review_entries h
     WHERE (h.org_id,h.fueling_id)=(f.org_id,f.id)
     ORDER BY h.sequence DESC LIMIT 1
 ) r ON true
+CROSS JOIN LATERAL (
+    SELECT EXISTS(SELECT 1 FROM org_fueling_amendments a WHERE (a.org_id,a.fueling_id,a.sequence)=(f.org_id,f.id,r.sequence)
+      AND NOT EXISTS(SELECT 1 FROM org_fueling_amendment_ends n WHERE (n.org_id,n.amendment_id)=(a.org_id,a.id))) AS waits
+) p
 LEFT JOIN org_expenses e ON (e.org_id,e.fueling_id)=(f.org_id,f.id)
 WHERE f.org_id=$1::text::uuid
   AND ($2::text='' OR f.id>NULLIF($2::text,'')::uuid)
-  AND ($3::boolean OR r.state IN ('SUBMITTED','IN_REVIEW'))
+  AND ($3::boolean OR r.state IN ('SUBMITTED','IN_REVIEW') OR p.waits)
   AND ($4::text='' OR f.operation_id=ANY(ARRAY(SELECT l.operation_id FROM org_trip_cost_links l
        WHERE l.org_id=$1::text::uuid AND l.trip_id=NULLIF($4::text,'')::uuid)))
   AND ($5::boolean OR f.unit_id=ANY($6::text[]::uuid[]) OR f.cost_centre_id=ANY($7::text[]::uuid[])
@@ -204,21 +208,23 @@ type FuelingReviewQueueParams struct {
 }
 
 type FuelingReviewQueueRow struct {
-	FuelingID    string `json:"fueling_id"`
-	AssetID      string `json:"asset_id"`
-	Product      string `json:"product"`
-	Unit         string `json:"unit"`
-	Quantity     int64  `json:"quantity"`
-	PaidCentavos int64  `json:"paid_centavos"`
-	ReportingDay string `json:"reporting_day"`
-	Sequence     int64  `json:"sequence"`
-	State        string `json:"state"`
+	FuelingID        string `json:"fueling_id"`
+	AssetID          string `json:"asset_id"`
+	Product          string `json:"product"`
+	Unit             string `json:"unit"`
+	Quantity         int64  `json:"quantity"`
+	PaidCentavos     int64  `json:"paid_centavos"`
+	ReportingDay     string `json:"reporting_day"`
+	Sequence         int64  `json:"sequence"`
+	State            string `json:"state"`
+	AmendmentPending bool   `json:"amendment_pending"`
 }
 
 // The signed fact stays SUBMITTED forever. Only its latest review entry
 // reflects the decision. The primary key keeps the page stable as it changes.
 // Only the fuelings within the reviewer's reach are listed (B-BR-EMP-700).
-// A trip lists only its linked fuelings (B-BR-EMP-707).
+// A trip lists only its linked fuelings (B-BR-EMP-707). An approved fueling
+// with an open proposal waits for a decision too (B-BR-EMP-765).
 func (q *Queries) FuelingReviewQueue(ctx context.Context, arg FuelingReviewQueueParams) ([]FuelingReviewQueueRow, error) {
 	rows, err := q.db.Query(ctx, fuelingReviewQueue,
 		arg.OrgID,
@@ -249,6 +255,7 @@ func (q *Queries) FuelingReviewQueue(ctx context.Context, arg FuelingReviewQueue
 			&i.ReportingDay,
 			&i.Sequence,
 			&i.State,
+			&i.AmendmentPending,
 		); err != nil {
 			return nil, err
 		}

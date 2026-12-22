@@ -65,11 +65,13 @@ type companyAuthority struct {
 	// permission admits it and the owner proves which one is passed.
 	OwnRoles bool
 	// Later asks, with Reach, whether the member may give an approval after
-	// the first one of a cost (B-BR-EMP-747).
+	// the first one of a cost (B-BR-EMP-747), or one above a budget line
+	// (B-BR-EMP-792).
 	Later *laterApproval
 }
 
-// laterApproval is one cost and the people behind its approvals so far.
+// laterApproval is one cost and the people behind its approvals so far, or
+// with any other part in it.
 type laterApproval struct {
 	Record  string
 	People  []string
@@ -92,7 +94,7 @@ func (l *laterApproval) settle(ctx context.Context, tx pgx.Tx, scope kernel.OrgS
 }
 
 func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.CompanyActor, member, target string, policy access.Policy, requestedRole ...permissions.Role) error {
-	if policy != orgsupport.Policy(false) && policy != orgsupport.Policy(true) && policy != budget.Policy(false) && policy != budget.Policy(true) && policy != app.LifecyclePolicy(false) && policy != app.LifecyclePolicy(true) && !connector.CompanyPolicy(policy) && policy != fueling.ReviewPolicy(false) && policy != fueling.ReviewPolicy(true) && policy != fueling.VoidPolicy(false) && policy != fueling.VoidPolicy(true) &&
+	if policy != orgsupport.Policy(false) && policy != orgsupport.Policy(true) && policy != budget.Policy(false) && policy != budget.Policy(true) && policy != app.LifecyclePolicy(false) && policy != app.LifecyclePolicy(true) && !connector.CompanyPolicy(policy) && policy != fueling.ReviewPolicy(false) && policy != fueling.ReviewPolicy(true) && policy != fueling.HistoryPolicy(false) && policy != fueling.HistoryPolicy(true) && policy != fueling.VoidPolicy(false) && policy != fueling.VoidPolicy(true) &&
 		(policy != fueling.Policy(fueling.ReadAction) || !guard.OwnTarget) &&
 		policy != expense.ReviewPolicy(expense.ReviewRead) && policy != expense.ReviewPolicy(expense.ReviewDecide) &&
 		policy != expense.ReviewPolicy(expense.OwnRead) && policy != expense.ReviewPolicy(expense.OwnResubmit) &&

@@ -170,22 +170,6 @@ The [subscription design](../modules/subscriptions.md) records the separate plan
 - **Risks and assumptions:** The [subscription design](../modules/subscriptions.md) and billing approvals govern detailed transitions, fiscal scope and activation. This recovery does not admit a provider or price.
 - **Done when:** The stated result and denials pass the listed validation profiles.
 
-### EMP-PUB-001 — Personal and enterprise separation in app storage and interface
-- **Meta:** module PUB · phase F1 · cut C1 · priority P0 · type APP · size M · state TODO
-- **Objective:** Keep personal and company records separate across local storage and UI.
-- **Rules and use cases:** BR-TEN-004, BR-TEN-010, BR-SRC-003, BR-PRIV-016, REQ-01.4
-- **Depends on:** EMP-PLAT-011
-- **Read first:** [decision register](../decisions.md), [state model](../state-model.md), [product vision](../product-vision.md) and [journeys](../journeys.md)
-- **Scope:** in: explicit context and partitioned state · out: sharing queues or record ownership
-- **Areas:** existing: account entitlements, scoped capabilities and payment policy · proposed: independent organization catalog, billing state and consumers
-- **Steps:** Pin the stated acceptance and denial cases before changing the owning entry point. Verify the affected consumers.
-- **Deliverable:** Personal mode and each organization load only their authorized stores.
-- **Acceptance:** Personal mode and each organization load only their authorized stores.
-- **Negative cases:** Personal data appears in company mode or a queued operation changes context.
-- **Validation:** V-APP, V-SYNC, V-ISO, V-PRIV · migration: rehearse additive upgrade and recovery if persistent state changes · rollback: close the new entry and preserve accepted evidence
-- **Risks and assumptions:** The [subscription design](../modules/subscriptions.md) and billing approvals govern detailed transitions, fiscal scope and activation. This recovery does not admit a provider or price.
-- **Done when:** The stated result and denials pass the listed validation profiles.
-
 ### EMP-PUB-003 — Personal vehicles and history stay personal, with explicit copy only
 - **Meta:** module PUB · phase F2 · cut - · priority P1 · type DOM · size S · state TODO
 - **Objective:** Preserve personal vehicle history and any separately authorized copy boundary.

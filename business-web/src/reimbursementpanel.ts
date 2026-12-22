@@ -62,11 +62,11 @@ export function mountReimbursements(doc: Document, browser: Window, api: Company
           make(facts, 'dt', '', label); make(facts, 'dd', '', value);
         }
         for (const e of current.entries) {
-          make(entries, 'li', '', [e.payment ? 'Pagamento' : 'Estorno', money(e.amount), MEANS[e.method], date(e.day), e.note, 'registrado em ' + dateTime(e.at)].filter(Boolean).join(' · '));
+          make(entries, 'li', '', [e.payment ? 'Pagamento' : 'Estorno', money(e.amount), e.means, date(e.day), e.note, 'registrado em ' + dateTime(e.at)].filter(Boolean).join(' · '));
         }
         entry.replaceChildren();
         make(entry, 'option', '', 'Selecione o pagamento').value = '';
-        for (const e of current.entries.filter(e => e.open)) make(entry, 'option', '', money(e.amount) + ' · ' + MEANS[e.method] + ' · ' + date(e.day)).value = e.id;
+        for (const e of current.entries.filter(e => e.open)) make(entry, 'option', '', money(e.amount) + ' · ' + e.means + ' · ' + date(e.day)).value = e.id;
         amount.value = local(current.left); paidOn.min = current.day; paidOn.max = today();
       }
     }

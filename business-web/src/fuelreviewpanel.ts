@@ -1,12 +1,14 @@
 import { type CompanyTransport, type ContentTransport } from './api.js';
 import { dateTime, money, product, quantity } from './format.js';
 import { type Decision, reviewElements } from './reviewqueue.js';
-import { FILL, FUEL_STEP, type Fuel, FuelReviews, PAYER, PAYMENT, WARNING } from './fuelreviews.js';
+import { mountFuelAmendments } from './fuelamendpanel.js';
+import { mountOverrun } from './overrunpanel.js';
+import { AMENDMENT_WARNING, FILL, FUEL_STEP, type Fuel, FuelReviews, PAYER, PAYMENT, WARNING } from './fuelreviews.js';
 
 const dayLabel = (day: string): string => day ? day.split('-').reverse().join('/') : 'Data contábil pendente';
 export const STATES = { SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovado', RETURNED: 'Devolvido para correção', REJECTED: 'Rejeitado', CANCELLED: 'Cancelado', VOIDED: 'Anulado' };
 export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTransport & ContentTransport, sessionLost: (message: string) => void) {
-  const { el, node, input, select, render, bind, fields, attachments, approvals } = reviewElements(doc, 'fuels');
+  const elements = reviewElements(doc, 'fuels'), { el, node, input, select, render, bind, fields, attachments, approvals } = elements;
   const controller = new FuelReviews(api, draw, sessionLost);
   const decision = select('action');
   function actionFields(): void {
@@ -64,14 +66,16 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
     linkTo.replaceChildren(option('', fuel.place?.supplier ? 'Nenhum: remover a ligação' : 'Escolha um fornecedor'), ...(suppliers ?? []).map(v => option(v.id, v.name)));
     linkTo.value = suppliers?.some(v => v.id === fuel.place?.supplier) ? fuel.place!.supplier : '';
   }
+  const drawAmendments = mountFuelAmendments(doc, browser, () => controller, elements);
+  const drawOverrun = mountOverrun(doc, browser, 'fuels', () => controller, elements, 'decision', 'amend-decision');
   function draw(): void {
     const { detail: fuel, history, vehicle, listedAt } = controller.state;
     const changed = render(controller, item => 'Abastecimento · ' + dayLabel(item.day) + ' · ' +
-      product(item.product) + ' · ' + quantity(item.quantity, item.unit) + ' · ' + money(item.paid) + ' · ' + STATES[item.review],
+      product(item.product) + ' · ' + quantity(item.quantity, item.unit) + ' · ' + money(item.paid) + ' · ' + STATES[item.review] + (item.waiting ? ' · Correção aguardando decisão' : ''),
     history ? 'Nenhum abastecimento nesta página.' : 'Nenhum abastecimento pendente nesta página. Consulte também os já analisados.');
     if (listedAt) el('stamp').prepend(history ? 'Todos os abastecimentos. ' : 'Somente pendências. ');
     attachments(controller, browser);
-    if (!fuel) { el('notes').replaceChildren(); el('similar').replaceChildren(); linkTo.replaceChildren(); offered = null; return; }
+    if (!fuel) { drawAmendments(null); drawOverrun(); el('notes').replaceChildren(); el('similar').replaceChildren(); linkTo.replaceChildren(); offered = null; return; }
     el('heading').textContent = product(fuel.product) + ' · ' + money(fuel.paid) + ' · versão ' + fuel.version;
     fields([['Viagem', fuel.linked ? 'Vínculo confirmado' : 'Sem vínculo confirmado'], ['Data contábil', dayLabel(fuel.day)], ['Veículo', vehicle || 'Referência ' + fuel.asset.slice(-8)],
       ['Quantidade', quantity(fuel.quantity, fuel.unit)], ['Valor pago', money(fuel.paid)],
@@ -79,18 +83,19 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
       ...(fuel.place ? [['Local informado', fuel.place.typed || 'Não informado'], ['Fornecedor ligado', fuel.place.name || 'Nenhum']] as [string, string][] : []),
       ...(fuel.checkReading ? [['Hodômetro', 'Confira a leitura no histórico de medições do veículo.'] as [string, string]] : []), ['Sincronização', 'Recebido pelo servidor'],
       ['Análise', STATES[fuel.review]], ['Alertas', fuel.warnings.map(code => WARNING[code]).join('. ') || 'Nenhum informado'],
-      ['Duplicidade', fuel.duplicate ? 'Há abastecimento parecido. A aprovação depende da sua decisão.' : 'Sem suspeita pendente']]);
+      ['Duplicidade', fuel.duplicate ? 'Há abastecimento parecido. ' + (fuel.review === 'APPROVED' ? 'Decida se os dois são válidos.' : 'A aprovação depende da sua decisão.') : 'Sem suspeita pendente']]);
     for (const entry of fuel.history) {
       const li = node('li', [dateTime(entry.at), FUEL_STEP[entry.kind], 'Versão ' + entry.version, entry.reason, entry.tank === null ? '' :
         entry.tank ? 'Combustível entrou no tanque' : 'Combustível não entrou no tanque'].filter(Boolean).join(' · '));
-      if (entry.kind === 'SUBMIT' || entry.kind === 'RESUBMIT') {
+      if (entry.kind === 'SUBMIT' || entry.kind === 'RESUBMIT' || entry.kind === 'AMEND') {
         li.append(node('p', [quantity(entry.quantity, fuel.unit), money(entry.paid), 'Tanque: ' + FILL[entry.fill],
           entry.document ? 'Comprovante ' + entry.document : ''].filter(Boolean).join(' · ')));
       }
-      for (const code of fuel.warnings) if (entry.notes[code]) li.append(node('p', WARNING[code] + ' — ' + entry.notes[code]));
+      for (const [code, note] of Object.entries(entry.notes)) li.append(node('p', AMENDMENT_WARNING[code as keyof typeof AMENDMENT_WARNING] + ' — ' + note));
       el('history').append(li);
     }
     drawPlace(fuel);
+    drawAmendments(fuel);
     approvals(fuel.approvals, fuel.history, WARNING);
     el('similar-section').hidden = fuel.duplicates.length === 0;
     if (changed) drawSimilar(fuel);
@@ -110,6 +115,7 @@ export function mountFuelReviews(doc: Document, browser: Window, api: CompanyTra
       actionFields();
       el('heading').focus();
     }
+    drawOverrun();
   }
   bind(controller);
   el('all').addEventListener('click', () => { void controller.list(false, true); });

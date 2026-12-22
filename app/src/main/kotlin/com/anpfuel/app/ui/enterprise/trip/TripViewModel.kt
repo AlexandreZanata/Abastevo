@@ -140,6 +140,9 @@ class TripViewModel @Inject constructor(
             // The session ended with the finish (B-BR-EMP-499): release the listener now instead of at the next watchdog tick.
             state.value.tracking?.session(tripId)?.takeIf { it.state == TrackingSessionState.ENDED }?.let { tracking.release(it.sessionId) }
         }
+    /** B-BR-EMP-782: saved on the device like any entry, so it works offline. */
+    fun note(tripId: String, text: String, renderedEpoch: Long, generation: Long) =
+        action(renderedEpoch, generation) { flow.note(tripId, text, renderedEpoch, generation) }
     fun review(tripId: String, resubmitRevision: Long?, renderedEpoch: Long, generation: Long) =
         action(renderedEpoch, generation, online = true) { flow.review(tripId, resubmitRevision, renderedEpoch, generation) }
 
