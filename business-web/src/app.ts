@@ -18,6 +18,11 @@ import { mountFuelReviews } from './fuelreviewpanel.js';
 import { CheckPanelApi } from './checks.js';
 import { mountMaintenance } from './maintenancepanel.js';
 import { mountStructure } from './structurepanel.js';
+import { mountLegal } from './legalpanel.js';
+import { mountOwnership } from './ownershippanel.js';
+import { mountTrackingPolicy } from './trackingpolicy.js';
+import { mountPeople } from './peoplepanel.js';
+import { mountVehicles } from './vehiclespanel.js';
 import { mountSupport } from './supportpanel.js';
 import { mountBudgets } from './budgetpanel.js';
 import { mountPeriods } from './periodpanel.js';
@@ -79,10 +84,10 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     go.disabled = true;
     const targets = new Map<string,HTMLElement>();
     const groups: Record<string,string[]> = {
-      'Pessoas e frota': ['employees','roles','structure','fleet','templates'],
-      'Operação': ['missions','running','trips','heldtrips','fuels','expenses','heldcosts','checks','ops','maintenance'],
+      'Pessoas e frota': ['employees','people','roles','structure','fleet','vehicles','templates'],
+      'Operação': ['missions','running','trips','heldtrips','fuels','expenses','heldcosts','checks','ops','gps','maintenance'],
       'Gestão e finanças': ['intel','budgets','periods','exports','audit'],
-      'Empresa': ['notices','connections','support','subscription','data','agreements'],
+      'Empresa': ['legal','ownership','notices','connections','support','subscription','data','agreements'],
     };
     if (ready) {
       for (const panel of doc.querySelectorAll<HTMLElement>('#workspace > section[aria-labelledby]:not([hidden])')) {
@@ -166,6 +171,11 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const heldCosts = api ? mountHeldCosts(doc, browser, api, message => controller.reset(message)) : null;
   const maintenance = api ? mountMaintenance(doc, browser, api, message => controller.reset(message)) : null;
   const structure = api ? mountStructure(doc, browser, api, message => controller.reset(message)) : null;
+  const legal = api ? mountLegal(doc, browser, api, message => controller.reset(message)) : null;
+  const ownership = api ? mountOwnership(doc, browser, api, message => controller.reset(message), () => { void controller.revalidate(target); }) : null;
+  const gps = api ? mountTrackingPolicy(doc, browser, api, message => controller.reset(message)) : null;
+  const people = api ? mountPeople(doc, browser, api, message => controller.reset(message)) : null;
+  const vehicles = api ? mountVehicles(doc, browser, api, message => controller.reset(message)) : null;
   const support = api ? mountSupport(doc, browser, api, message => controller.reset(message)) : null;
   const budgets = api ? mountBudgets(doc, browser, api, message => controller.reset(message)) : null;
   const periods = api ? mountPeriods(doc, browser, api, message => controller.reset(message)) : null;
@@ -179,7 +189,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const agreements = api ? mountAgreementsPanel(doc, browser, new AgreementsApi(api), message => controller.reset(message)) : null;
   const billing = api ? mountPlanPanel(doc, new PlanOverviewApi(api), message => controller.reset(message)) : null;
   const data = api ? mountDataPanel(doc, browser, new DataApi(api), message => controller.reset(message)) : null;
-  const panels = [panel, roles, structure, fleet, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, inbox, maintenance, periods, budgets, support, reports, connectors, agreements, billing, data];
+  const panels = [panel, people, roles, structure, legal, ownership, gps, fleet, vehicles, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, inbox, maintenance, periods, budgets, support, reports, connectors, agreements, billing, data];
   const setup = api ? mountOrganizationSetup(doc, browser, new OrganizationSetupApi(api), message => controller.reset(message), id => {
     if (target.kind !== 'create' && target.kind !== 'setup') return;
     const path = setupPath(id);

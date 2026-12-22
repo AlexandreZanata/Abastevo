@@ -9998,3 +9998,34 @@ operator path; it does not enable anything by itself.
   revision on screen. An edit returns the stored fields that the form does not
   show. A refused value, the last unit and a record in use keep the form and the
   list and say what to do; any other refusal clears the records on screen.
+- **B-BR-EMP-655 — Offer every panel command the server accepts.** The context
+  answer lists a hint for each command the panel can show. Company closure,
+  ownership transfer and vehicle reservations need a fresh sign-in, so their
+  hints appear only then. A hint only shows a control: each route checks the
+  permission, the scope and the sign-in again.
+- **B-BR-EMP-656 — Vehicle status and schedule from the panel (UC-FLEET-02, 06, 07).**
+  A member with the fleet permissions reserves a vehicle, blocks its use, and
+  records its sale, disposal, return or archive. Each change names the revision on
+  screen. An overlap keeps the form and names the conflict.
+- **B-BR-EMP-657 — Correct an employee record from the panel (UC-IDN-11, 13, 14).**
+  The panel changes, completes and rehires an employee, and joins two records of one
+  person. A join shows both records first and needs a second confirmation. No
+  record is deleted.
+- **B-BR-EMP-658 — Declared documents from the panel (UC-ORG-04).** The panel
+  declares a company or a person and the establishments, and says that a
+  declaration is not a check by Abastevo. A CPF stays masked. Showing it in full
+  is a separate command that the server records in the audit trail.
+- **B-BR-EMP-659 — Archive, close and transfer from the panel (UC-ORG-09, 11, 12).**
+  The panel shows the open work first. Closure needs the exact company name and a
+  term of 7 to 90 days, and can be cancelled inside the term. Only the person
+  named in a transfer accepts it. The panel reads the company again after each
+  change, because the caller's own access may have changed.
+- **B-BR-EMP-660 — Trip location rule from the panel.** Turning location on needs
+  the version of a notice that is already in force. Trips that already started
+  keep the earlier rule (B-BR-EMP-467, B-BR-EMP-468).
+- **BUC-EMP-360 — Hand the company to a partner.** Carla proposes the transfer to
+  Diego and chooses to stay as an administrator. Diego opens the panel, sees the
+  proposal and accepts. Carla's panel stops offering the owner's commands.
+- **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
+  She compares the two records, keeps the one with the active access and joins
+  the other. João's trips and fuelings stay under one record.

@@ -9,7 +9,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'empresas-artifact-'));
  try{
   const {outDir,assets}=build({outDir:path.join(tmp,'dist')});
-  assert.equal(checkDist(outDir),84);
+  assert.equal(checkDist(outDir),93);
   assert.ok(assets['subscriptions.js']);
   assert.ok(assets['subscriptionpanel.js']);
   assert.ok(assets['format.js']);
@@ -39,7 +39,7 @@ test('build is deterministic, self-contained under /empresas, content-hashed and
    assert.ok(served.includes(from),from);fs.writeFileSync(drifted,served.replace(from,to));
    assert.throws(()=>checkDist(outDir,drifted),/Served company policy/,from);
   }
-  assert.equal(checkDist(outDir),84);
+  assert.equal(checkDist(outDir),93);
   assert.throws(()=>build({outDir:root}),/Unsafe output/);
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });

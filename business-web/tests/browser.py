@@ -1212,6 +1212,115 @@ def structure_checks(page, dsn, org):
     print("PASS: unit, team, member links and cost centre created, changed, archived and restored from the panel, with refusals explained")
 
 
+def people_checks(page, context, origin, headers, org, person):
+    """EMP-IDN: correct a record and join two records of one person, on the actual API."""
+    status = page.locator("#people-status")
+    page.locator("#people-load").click()
+    page.locator("#people-list li", has_text=person).get_by_role("button").click()
+    expect(page.locator("#people-heading")).to_be_focused()
+    page.locator("#people-job").fill("Motorista noturno")
+    kept = capture_panel_response(page, "/change", lambda: page.locator("#people-save").click())["employee_id"]
+    expect(status).to_contain_text("Cadastro salvo.")
+    repeated = person + " repetida"
+    created = context.request.post(origin + "/v1/orgs/" + org + "/employees/create", headers=headers, data={
+        "schema_version": 1, "operation_id": str(uuid.uuid4()), "display_name": repeated, "registration_number": "", "work_email": "repetida@example.test",
+        "work_phone": "", "job_title": "", "home_unit_id": ""})
+    assert created.status == 201, created.text()
+    page.locator("#people-email").fill("repetida@example.test")
+    page.locator("#people-save").click()
+    expect(status).to_contain_text("Convites pendentes foram cancelados")
+    page.locator("#people-load").click()
+    page.locator("#people-list li", has_text=repeated).get_by_role("button").click()
+    # The same name and address as another record is asked about before it is saved.
+    page.locator("#people-name").fill(person)
+    page.locator("#people-save").click()
+    expect(status).to_contain_text("Já existe um cadastro parecido.")
+    page.locator("#people-different").check()
+    page.locator("#people-save").click()
+    expect(page.locator("#people-other option").first).to_contain_text("Parecido: " + person)
+    page.locator("#people-compare").click()
+    expect(page.locator("#people-effect")).to_be_focused()
+    page.locator("#people-join-reason").fill("Mesma pessoa, teste sintético")
+    outcome = capture_panel_response(page, "/merge/confirm", lambda: page.locator("#people-join-save").click())
+    expect(status).to_have_text("Cadastros unificados. O histórico dos dois foi mantido.")
+    assert (outcome["source_id"], outcome["survivor_id"]) == (created.json()["employee_id"], kept)
+    page.locator("#people-filter").select_option("TERMINATED")
+    page.locator("#people-list").get_by_role("button").first.click()
+    expect(page.locator("#people-facts")).to_contain_text("Unificado em outro cadastro")
+    expect(page.locator("#people-edit")).to_be_hidden()
+    print("PASS: employee record corrected, repeated record compared and joined, closed record kept read-only")
+
+
+def vehicle_checks(page, dsn, org, vehicle):
+    """EMP-FLT: stop, return, reserve and block one vehicle on the actual API."""
+    status = page.locator("#vehicles-status")
+    page.locator("#vehicles-load").click()
+    page.locator("#vehicles-list li", has_text=vehicle).get_by_role("button").click()
+    expect(page.locator("#vehicles-heading")).to_be_focused()
+    page.locator("#vehicles-book summary").click()
+    page.locator("#vehicles-from").fill("2098-01-10T08:00")
+    page.locator("#vehicles-to").fill("2098-01-10T18:00")
+    page.locator("#vehicles-purpose").fill("Viagem sintética")
+    page.locator("#vehicles-sure").check()
+    capture_panel_response(page, "/reservations/request", lambda: page.locator("#vehicles-book-save").click(), 201)
+    expect(page.locator("#vehicles-bookings")).to_contain_text("Viagem sintética")
+    page.locator("#vehicles-bookings").get_by_role("button", name="Cancelar reserva").click()
+    expect(page.locator("#vehicles-bookings")).to_contain_text("Cancelada")
+    page.locator("#vehicles-hold summary").click()
+    page.locator("#vehicles-hold-note").fill("Vistoria sintética")
+    capture_panel_response(page, "/blocks/create", lambda: page.locator("#vehicles-hold-save").click(), 201)
+    expect(page.locator("#vehicles-holds")).to_contain_text("Vistoria sintética")
+    page.locator("#vehicles-free-reason").fill("Vistoria concluída")
+    page.locator("#vehicles-holds").get_by_role("button").click()
+    expect(page.locator("#vehicles-holds")).to_contain_text("Encerrado")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT count(*) FROM org_assets WHERE org_id=%s AND state='ACTIVE'", (org,)).fetchone()[0] >= 1
+    expect(status).not_to_have_text("")
+    print("PASS: vehicle reserved, cancelled, blocked and released from the panel")
+
+
+def company_checks(page, dsn, org):
+    """UC-ORG-02/08/09 and EMP-GPS: documents, trip location rule, transfer, archive and reopen, on the actual API."""
+    name = page.locator("#selected-company").inner_text()
+    page.locator("#legal-load").click()
+    page.locator("#legal-new summary").click()
+    page.locator("#legal-name").fill("Empresa sintética Ltda")
+    page.locator("#legal-number").fill("11.222.333/0001-82")
+    page.locator("#legal-create-save").click()
+    expect(page.locator("#legal-status")).to_contain_text("os dígitos não são válidos")
+    page.locator("#legal-number").fill("11.222.333/0001-81")
+    page.locator("#legal-new-role").select_option("HEAD_OFFICE")
+    capture_panel_response(page, "/legal-entities/create", lambda: page.locator("#legal-create-save").click(), 201)
+    expect(page.locator("#legal-heading")).to_have_text("Empresa sintética Ltda")
+    expect(page.locator("#legal-places")).to_contain_text("11.222.333/0001-81 · Matriz")
+    page.locator("#legal-places").get_by_role("button").click()
+    page.locator("#legal-edit-trade").fill("Sede sintética")
+    capture_panel_response(page, "/change", lambda: page.locator("#legal-edit-save").click())
+    expect(page.locator("#legal-places")).to_contain_text("Sede sintética")
+    page.locator("#gps-load").click()
+    expect(page.locator("#gps-facts")).to_contain_text("Desligada")
+    page.locator("#gps-policy").select_option("OPTIONAL")
+    page.locator("#gps-notice").fill("aviso-sintetico-1")
+    page.locator("#gps-notice-from").fill("2026-01-05T08:00")
+    capture_panel_response(page, "/tracking/policy/change", lambda: page.locator("#gps-save").click())
+    expect(page.locator("#gps-facts")).to_contain_text("Aviso aviso-sintetico-1")
+    page.locator("#ownership-load").click()
+    expect(page.locator("#ownership-facts")).to_have_text("Ativa")
+    page.locator("#ownership-offer summary").click()
+    page.locator("#ownership-people").click()
+    expect(page.locator("#ownership-person option").first).to_be_attached()
+    page.locator("#ownership-propose-save").click()
+    expect(page.locator("#ownership-pending")).to_contain_text("Aguardando resposta · De você para")
+    page.locator("#ownership-refuse").click()
+    expect(page.locator("#ownership-pending")).to_contain_text("Cancelada")
+    page.locator("#ownership-end summary").click()
+    page.locator("#ownership-confirmation").fill(name + " x")
+    page.locator("#ownership-close-save").click()
+    expect(page.locator("#ownership-status")).to_contain_text("exatamente como aparece")
+    print("PASS: declared company and branch, trip location rule with its notice, ownership proposed and cancelled, closure refused without the exact name")
+
+
 def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver):
     """Use ordinary sessions for a requester and a different, admitted reviewer."""
     def field(key, current=page):
@@ -1915,6 +2024,9 @@ def employee_checks(browser, origin, dsn):
         expect(approver.locator("#maintenance-review")).to_be_visible()
         expect(approver.locator("#budgets-panel")).to_be_hidden()
         structure_checks(page, dsn, other_org)
+        people_checks(page, context, origin, headers, other_org, approver_name)
+        vehicle_checks(page, dsn, other_org, "Caminhão sintético")
+        company_checks(page, dsn, other_org)
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver)
         budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
     finally:

@@ -46462,7 +46462,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 49
+          maxItems: 54
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -46473,8 +46473,11 @@ components:
             - subs.plan.manage
             - find.finding.resolve
             - org.group.manage
+            - org.lifecycle.manage
+            - org.ownership.transfer
             - fleet.asset.manage
             - fleet.asset.assign
+            - fleet.reservation.manage
             - meter.reading.correct
             - auth.role.assign
             - idn.membership.manage
@@ -46494,6 +46497,8 @@ components:
             - gps.geofence.manage
             - route.plan.manage
             - org.structure.manage
+            - org.legal_entity.manage
+            - org.settings.manage
             - trip.mission.manage
             - trip.trip.review
             - fuel.fueling.review

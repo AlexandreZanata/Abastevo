@@ -1,0 +1,187 @@
+import { type ApiError, type CompanyTransport } from './api.js';
+import { EmployeeAccessApi } from './employees.js';
+import { type Asset, FleetApi, STATES } from './fleet.js';
+import { isDataMode, isUuid, record } from './model.js';
+import { CompanyPanel } from './privatepanel.js';
+import { check, instant, known, positive, validReason } from './reviewqueue.js';
+
+const READ = 'fleet.asset.read', MANAGE = 'fleet.asset.manage', BOOK = 'fleet.reservation.manage', PEOPLE = 'idn.employee.read';
+export const DISPOSAL = { SALE: 'Venda', WRITE_OFF: 'Perda total ou sucata', RETURN_TO_HOLDER: 'Devolução ao proprietário' };
+export const BLOCK = { ADMINISTRATIVE: 'Administrativo', SAFETY: 'Segurança', DOCUMENT: 'Documentação', INVESTIGATION: 'Apuração', LENT_OUT: 'Emprestado' };
+export const BOOKING = { REQUESTED: 'Aguardando confirmação', CONFIRMED: 'Confirmada', FULFILLED: 'Utilizada', CANCELLED: 'Cancelada', NO_SHOW: 'Não utilizada', EXPIRED: 'Vencida sem confirmação' };
+export const COMMAND = { DEACTIVATE: 'Retirado de uso', REACTIVATE: 'Voltou ao uso', DISPOSE: 'Baixado', REVERT_DISPOSAL: 'Baixa desfeita', ARCHIVE: 'Arquivado' };
+const FROM = { DEACTIVATE: ['ACTIVE'], REACTIVATE: ['INACTIVE'], DISPOSE: ['ACTIVE', 'INACTIVE'], REVERT_DISPOSAL: ['DISPOSED'], ARCHIVE: ['DISPOSED'], DISCARD: ['DRAFT'] };
+const ROUTE = { DEACTIVATE: 'deactivate', REACTIVATE: 'reactivate', DISPOSE: 'dispose', REVERT_DISPOSAL: 'disposal/revert', ARCHIVE: 'archive', DISCARD: 'discard' };
+const RESULT = { DEACTIVATE: 'INACTIVE', REACTIVATE: 'ACTIVE', DISPOSE: 'DISPOSED', REVERT_DISPOSAL: 'INACTIVE', ARCHIVE: 'ARCHIVED', DISCARD: '' };
+const DONE: Record<Change, string> = {
+  DEACTIVATE: 'Veículo retirado de uso. Novas missões ficam bloqueadas.', REACTIVATE: 'Veículo de volta ao uso.', DISPOSE: 'Baixa registrada. O histórico do veículo foi mantido.',
+  REVERT_DISPOSAL: 'Baixa desfeita. O veículo está inativo; reative-o para voltar a usar.', ARCHIVE: 'Veículo arquivado. A placa e o número de frota podem ser usados em outro cadastro.', DISCARD: 'Rascunho descartado.',
+};
+export type Change = keyof typeof FROM;
+export type AssetState = keyof typeof STATES;
+export interface Step { revision: number; what: string; at: string; reason: string; disposal: string; disposedAt: string }
+export interface Booking { id: string; person: string; purpose: string; from: string; to: string; state: keyof typeof BOOKING; note: string }
+export interface Hold { id: string; kind: keyof typeof BLOCK; note: string; from: string; to: string; removed: string; reason: string }
+interface Person { id: string; name: string }
+interface State {
+  filter: AssetState; items: Asset[]; cursor: string; item: Asset | null; steps: Step[]; bookings: Booking[]; blocks: Hold[];
+  more: { steps: string; bookings: string; blocks: string }; people: Person[]; peopleCursor: string; evaluated: string; saved: string;
+}
+const nothing = () => ({ steps: '', bookings: '', blocks: '' });
+const initial = (): State => ({ filter: 'ACTIVE', items: [], cursor: '', item: null, steps: [], bookings: [], blocks: [], more: nothing(), people: [], peopleCursor: '', evaluated: '', saved: '' });
+const when = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/.test(v) && Number.isFinite(Date.parse(v));
+const maybe = (v: unknown): v is string | undefined => v === undefined || when(v);
+const note = (v: unknown): v is string | undefined => v === undefined || validReason(v, false);
+
+export function parseStep(raw: unknown): Step {
+  const v = record(raw);
+  check(positive(v.revision) && known(COMMAND, v.command) && known(STATES, v.from_state) && known(STATES, v.to_state) && validReason(v.reason, false) &&
+    when(v.recorded_at) && maybe(v.disposed_at) && (v.disposal_kind === undefined || known(DISPOSAL, v.disposal_kind)));
+  return { revision: v.revision, what: COMMAND[v.command], at: v.recorded_at, reason: v.reason, disposal: v.disposal_kind ? DISPOSAL[v.disposal_kind] : '', disposedAt: v.disposed_at ?? '' };
+}
+export function parseBooking(raw: unknown, asset: string): Booking {
+  const v = record(raw);
+  check(isUuid(v.reservation_id) && v.asset_id === asset && (v.employee_id === undefined || isUuid(v.employee_id)) && validReason(v.purpose) &&
+    when(v.starts_at) && when(v.ends_at) && Date.parse(v.starts_at) < Date.parse(v.ends_at) && known(BOOKING, v.state) && note(v.end_reason));
+  return { id: v.reservation_id, person: v.employee_id ?? '', purpose: v.purpose, from: v.starts_at, to: v.ends_at, state: v.state, note: v.end_reason ?? '' };
+}
+export function parseHold(raw: unknown, asset: string): Hold {
+  const v = record(raw);
+  check(isUuid(v.block_id) && v.asset_id === asset && known(BLOCK, v.reason_kind) && note(v.note) && when(v.valid_from) && maybe(v.valid_to) &&
+    maybe(v.removed_at) && note(v.removal_reason));
+  return { id: v.block_id, kind: v.reason_kind, note: v.note ?? '', from: v.valid_from, to: v.valid_to ?? '', removed: v.removed_at ?? '', reason: v.removal_reason ?? '' };
+}
+
+// EMP-FLEET-003, 007 and 008. One vehicle at a time: what it is now, why it
+// changed, who booked it and what blocks it. The server owns every rule; a
+// change always names the revision that the person saw.
+export class Vehicles extends CompanyPanel<State> {
+  constructor(api: CompanyTransport, render: (state: Vehicles['state']) => void, lost: (message: string) => void) {
+    super(api, render, lost, [READ], initial);
+  }
+  get manages(): boolean { return this.active && this.has(MANAGE); }
+  get books(): boolean { return this.active && this.has(BOOK); }
+  can(change: Change): boolean { return this.manages && !!this.state.item && FROM[change].includes(this.state.item.state); }
+  get bookable(): boolean { return this.books && this.state.item?.state === 'ACTIVE'; }
+  get blockable(): boolean { return this.books && ['ACTIVE', 'INACTIVE'].includes(this.state.item?.state ?? ''); }
+  protected override refused(error: ApiError): string {
+    if (error.code === 'ASSET_HAS_OPEN_OPERATIONS') return 'Este veículo tem viagem, missão ou ordem de serviço aberta. Encerre essas operações antes de continuar.';
+    if (error.code === 'RESERVATION_CONFLICT') return 'O veículo já está reservado ou bloqueado nesse período. Escolha outro horário.';
+    if (error.code === 'ASSET_IDENTIFIER_TAKEN') return 'Outro veículo já usa esta placa ou este número de frota.';
+    if (error.kind === 'invalid' && ['active_unit', 'tanks', 'meters', 'unit_id'].some(f => error.fields.includes(f))) return 'Faltam a unidade, o tanque ou o medidor. Complete o cadastro em Frota antes de reativar.';
+    return super.refused(error);
+  }
+  // A refusal that changed nothing keeps the vehicle and the form on screen.
+  protected override kept(error: ApiError): Partial<State> {
+    const { authority: _authority, busy: _busy, message: _message, ...shown } = this.state;
+    return error.kind === 'invalid' || error.code === 'ASSET_HAS_OPEN_OPERATIONS' || error.code === 'RESERVATION_CONFLICT' ? shown : { filter: shown.filter };
+  }
+  async list(filter = this.state.filter, append = false): Promise<void> {
+    const { authority, cursor, items } = this.state;
+    if (this.locked || !authority || !known(STATES, filter) || append && (!cursor || filter !== this.state.filter)) return;
+    await this.run(async (_, signal) => {
+      const page = await new FleetApi(this.api).assets(authority.organization.id, filter, append ? cursor : '', signal);
+      const all = [...(append ? items : []), ...page.items];
+      check(new Set(all.map(v => v.id)).size === all.length);
+      return { ...initial(), filter, items: all, cursor: page.nextCursor, message: all.length ? '' : 'Nenhum veículo nesta situação.' };
+    });
+  }
+  async #page<T>(path: string, cursor: string, parse: (raw: unknown) => T, signal: AbortSignal) {
+    const raw = await this.api.privatePost(path, { limit: 20, ...(cursor && { cursor }) }, signal);
+    check(Array.isArray(raw.items) && raw.items.length <= 20 && typeof raw.next_cursor === 'string' && raw.next_cursor.length <= 2048 &&
+      (!raw.next_cursor || raw.next_cursor !== cursor) && maybe(raw.evaluated_at));
+    return { items: raw.items.map(parse), cursor: raw.next_cursor, evaluated: raw.evaluated_at ?? '' };
+  }
+  async #read(base: string, id: string, signal: AbortSignal) {
+    const at = base + 'fleet/assets/' + id + '/';
+    const [item, steps, bookings, blocks] = await Promise.all([
+      new FleetApi(this.api).detail(this.state.authority!.organization.id, id, signal),
+      this.#page(at + 'lifecycle/list', '', parseStep, signal),
+      this.#page(at + 'reservations/list', '', v => parseBooking(v, id), signal),
+      this.#page(at + 'blocks/list', '', v => parseHold(v, id), signal),
+    ]);
+    return { item, steps: steps.items, bookings: bookings.items, blocks: blocks.items, evaluated: bookings.evaluated,
+      more: { steps: steps.cursor, bookings: bookings.cursor, blocks: blocks.cursor },
+      items: this.state.items.map(v => v.id === id ? item : v).filter(v => v.state === this.state.filter) };
+  }
+  async open(id: string): Promise<void> {
+    if (this.locked || !this.state.items.some(v => v.id === id)) return;
+    await this.run(async (base, signal) => ({ ...await this.#read(base, id, signal), message: '' }));
+  }
+  async next(list: 'steps' | 'bookings' | 'blocks'): Promise<void> {
+    const { item, more } = this.state;
+    if (this.locked || !item || !more[list]) return;
+    await this.run(async (base, signal) => {
+      const at = base + 'fleet/assets/' + item.id + '/', cursor = more[list], done = (next: string) => ({ more: { ...more, [list]: next }, message: '' });
+      if (list === 'steps') { const p = await this.#page(at + 'lifecycle/list', cursor, parseStep, signal); return { ...done(p.cursor), steps: [...this.state.steps, ...p.items] }; }
+      if (list === 'bookings') { const p = await this.#page(at + 'reservations/list', cursor, v => parseBooking(v, item.id), signal); return { ...done(p.cursor), bookings: [...this.state.bookings, ...p.items] }; }
+      const p = await this.#page(at + 'blocks/list', cursor, v => parseHold(v, item.id), signal);
+      return { ...done(p.cursor), blocks: [...this.state.blocks, ...p.items] };
+    });
+  }
+  async findPeople(append = false): Promise<void> {
+    const { authority, people, peopleCursor } = this.state;
+    if (this.locked || !authority || !this.bookable || !this.has(PEOPLE) || append && !peopleCursor) return;
+    await this.run(async (_, signal) => {
+      const page = await new EmployeeAccessApi(this.api).employees(authority.organization.id, 'ACTIVE', append ? peopleCursor : '', signal);
+      const all = [...(append ? people : []), ...page.items.map(v => ({ id: v.id, name: [v.displayName, v.registrationNumber].filter(Boolean).join(' · ') || 'Funcionário sem nome' }))];
+      check(new Set(all.map(v => v.id)).size === all.length);
+      return { people: all, peopleCursor: page.nextCursor, message: all.length ? '' : 'Nenhum funcionário ativo.' };
+    });
+  }
+  async change(change: Change, operation: string, fields: { reason?: string; kind?: string; at?: string } = {}): Promise<void> {
+    const { item } = this.state;
+    if (this.locked || !item || !isUuid(operation) || !this.can(change)) return;
+    const explained = change === 'DEACTIVATE' || change === 'DISPOSE' || change === 'REVERT_DISPOSAL';
+    if (explained && !validReason(fields.reason)) { this.message('Informe o motivo com até 280 caracteres.'); return; }
+    if (change === 'DISPOSE' && (!known(DISPOSAL, fields.kind) || !when(fields.at))) { this.message('Informe o tipo e a data da baixa.'); return; }
+    const body = { schema_version: 1, operation_id: operation, revision: item.revision,
+      ...(explained && { reason: fields.reason }), ...(change === 'DISPOSE' && { kind: fields.kind, disposed_at: fields.at }) };
+    await this.run(async (base, signal, received) => {
+      const raw = await this.api.privatePost(base + 'fleet/assets/' + item.id + '/' + ROUTE[change], body, signal);
+      check(isDataMode(raw.data_mode) && typeof raw.replayed === 'boolean' && raw.asset_id === item.id && positive(raw.revision) &&
+        (change === 'DISCARD' ? raw.discarded === true : raw.state === RESULT[change]));
+      received();
+      if (change === 'DISCARD') return { ...initial(), filter: this.state.filter, items: this.state.items.filter(v => v.id !== item.id), cursor: this.state.cursor, saved: operation, message: DONE[change] };
+      return { ...await this.#read(base, item.id, signal), saved: operation, message: DONE[change] };
+    }, true);
+  }
+  async #write(path: string, body: object, key: 'reservation_id' | 'block_id', operation: string, message: string, id = ''): Promise<void> {
+    const { item } = this.state;
+    if (!item) return;
+    await this.run(async (base, signal, received) => {
+      const raw = await this.api.privatePost(base + 'fleet/assets/' + item.id + '/' + path, { schema_version: 1, operation_id: operation, ...body }, signal);
+      check(isDataMode(raw.data_mode) && typeof raw.replayed === 'boolean' && raw.asset_id === item.id && isUuid(raw[key]) && (!id || raw[key] === id));
+      received();
+      return { ...await this.#read(base, item.id, signal), saved: operation, message };
+    }, true);
+  }
+  async book(fields: { from: string; to: string; person: string; purpose: string; confirm: boolean }, operation: string): Promise<void> {
+    if (this.locked || !this.bookable || !isUuid(operation)) return;
+    if (!instant(fields.from) || !instant(fields.to) || Date.parse(fields.from) >= Date.parse(fields.to) || !validReason(fields.purpose)) {
+      this.message('Informe início, fim depois do início e a finalidade com até 280 caracteres.'); return;
+    }
+    if (fields.person && !this.state.people.some(v => v.id === fields.person)) return;
+    await this.#write('reservations/request', { starts_at: fields.from, ends_at: fields.to, purpose: fields.purpose, ...(fields.person && { employee_id: fields.person }), ...(fields.confirm && { confirm: true }) },
+      'reservation_id', operation, fields.confirm ? 'Reserva confirmada.' : 'Reserva pedida. Falta confirmar.');
+  }
+  async decide(id: string, action: 'confirm' | 'cancel', operation: string, reason = ''): Promise<void> {
+    const booking = this.state.bookings.find(v => v.id === id);
+    if (this.locked || !this.books || !booking || !isUuid(operation) || !(booking.state === 'REQUESTED' || action === 'cancel' && booking.state === 'CONFIRMED')) return;
+    if (!validReason(reason, false)) { this.message('O motivo aceita até 280 caracteres, em uma linha.'); return; }
+    await this.#write('reservations/' + id + '/' + action, reason ? { reason } : {}, 'reservation_id', operation, action === 'confirm' ? 'Reserva confirmada.' : 'Reserva cancelada.', id);
+  }
+  async block(fields: { kind: string; note: string; from: string; to: string }, operation: string): Promise<void> {
+    if (this.locked || !this.blockable || !isUuid(operation)) return;
+    if (!known(BLOCK, fields.kind) || !validReason(fields.note, false) || [fields.from, fields.to].some(v => v && !instant(v)) || fields.from && fields.to && Date.parse(fields.from) >= Date.parse(fields.to)) {
+      this.message('Confira o motivo e o período do bloqueio.'); return;
+    }
+    await this.#write('blocks/create', { reason_kind: fields.kind, ...(fields.note && { note: fields.note }), ...(fields.from && { valid_from: fields.from }), ...(fields.to && { valid_to: fields.to }) },
+      'block_id', operation, 'Bloqueio registrado. Viagens em andamento continuam.');
+  }
+  async unblock(id: string, reason: string, operation: string): Promise<void> {
+    if (this.locked || !this.books || !isUuid(operation) || !this.state.blocks.some(v => v.id === id && !v.removed)) return;
+    if (!validReason(reason)) { this.message('Informe o motivo da liberação com até 280 caracteres.'); return; }
+    await this.#write('blocks/' + id + '/remove', { reason }, 'block_id', operation, 'Veículo liberado.', id);
+  }
+}
