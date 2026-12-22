@@ -1071,10 +1071,11 @@ class CaptureOcrViewModel @Inject constructor(
                         savedState["queuedCount"] = result.commands.size
                         submittedIds = result.commands.map { it.commandId }
                         savedState["submittedIds"] = ArrayList(submittedIds)
-                        watchSubmitted(submittedIds)
                         SubmitState.Queued(result.historical, result.commands.size)
                     }
                 }
+                // Only after the state says "queued": on the main thread the watcher runs at once and would give up.
+                if (_submit.value is SubmitState.Queued) watchSubmitted(submittedIds)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { _submit.value = SubmitState.Failed("photo.review-unavailable") }
             finally { submitting = false }
