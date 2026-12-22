@@ -38,7 +38,10 @@ jobs:
     # reached the final secret-scan step when the former 12m bound expired
     # (2026-11-20, run 44802147100), so the bound is 16m to cover the stacked
     # phase diff plus runner variance. The gate itself never shrinks.
-    timeout-minutes: 16
+    # A change in every area (Go, Kotlin, landing, portals and Rust) passed
+    # each section and was still compiling the last one, the Rust tests, at
+    # 16m (2026-12-22, run 50969269358), so the bound is 20m.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:

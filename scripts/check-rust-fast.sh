@@ -20,6 +20,10 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 1
 fi
 cd "$CRATE"
+# One clean build per run: debug information and incremental state cost time
+# and disk (4.7 GB against 0.5 GB) and no check reads them. Overflow checks and
+# debug assertions stay on.
+export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
 echo "== offline source preparation tests =="
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_*.py'
 
