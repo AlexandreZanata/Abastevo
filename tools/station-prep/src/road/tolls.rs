@@ -74,6 +74,8 @@ pub struct TollCounts {
     pub antt_rows: usize,
     pub antt_matched: usize,
     pub antt_added: usize,
+    /// Listed plazas whose booths are mapped a few kilometres away.
+    pub antt_repeated: Vec<String>,
     /// ANTT rows far from their road and from any booth of the operator.
     pub antt_off_road: Vec<String>,
     pub antt_inactive: usize,
@@ -553,7 +555,12 @@ pub fn build_tolls(
         .collect();
     for group in groups(&keyed) {
         let members: Vec<&Plaza> = group.iter().map(|at| &left[*at]).collect();
-        tolls.push(from_antt(&members, &roads, sources));
+        let listed = from_antt(&members, &roads, sources);
+        if tolls.iter().any(|mapped| is_same_plaza(mapped, &listed)) {
+            counts.antt_repeated.push(listed.id);
+            continue;
+        }
+        tolls.push(listed);
         counts.antt_added += 1;
     }
     let before = tolls.len();
@@ -765,6 +772,18 @@ fn official_operators(located: &mut [Located], plazas: &[Plaza], operators: &[Op
             toll.operator = Some((alias.id.clone(), alias.name.clone()));
         }
     }
+}
+
+/// The same operator, name and price a few kilometres apart is one plaza with
+/// an imprecise position. A booth without a name got the one of its town.
+fn is_same_plaza(mapped: &Toll, listed: &Toll) -> bool {
+    let (a, b) = (mapped.car, listed.car);
+    mapped.operator_id.is_some()
+        && mapped.operator_id == listed.operator_id
+        && !mapped.by_distance
+        && fold(&mapped.name) == fold(&listed.name)
+        && (a.is_none() || b.is_none() || a == b)
+        && distance_m((mapped.lat, mapped.lon), (listed.lat, listed.lon)) <= NAMED_M
 }
 
 /// Groups that carry the same plaza number of one concession are one toll:
@@ -1357,6 +1376,24 @@ mod tests {
         );
         listed.point.0 = -23.004;
         assert_eq!(operator(&[listed]), "x");
+    }
+
+    #[test]
+    fn a_listed_plaza_already_mapped_with_the_same_name_is_not_added() {
+        let toll = |lat: f64, name: &str, car: Option<i64>| Toll {
+            name: name.into(),
+            operator_id: Some("x".into()),
+            lat,
+            lon: -46.0,
+            car,
+            ..Toll::sample()
+        };
+        let mapped = toll(-23.0, "Alfa", Some(870));
+        assert!(is_same_plaza(&mapped, &toll(-23.04, "ALFA", Some(870))));
+        assert!(is_same_plaza(&mapped, &toll(-23.04, "Alfa", None)));
+        assert!(!is_same_plaza(&mapped, &toll(-23.04, "Alfa", Some(500))));
+        assert!(!is_same_plaza(&mapped, &toll(-23.04, "Beta", Some(870))));
+        assert!(!is_same_plaza(&mapped, &toll(-23.09, "Alfa", Some(870))));
     }
 
     #[test]
