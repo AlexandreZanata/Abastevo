@@ -16,6 +16,7 @@ on:
       - '!docs/**'
       - '!infra/**'
       - '!backend/**'
+      - 'backend/cmd/api/testdata/**'
       - 'backend/internal/platform/legalterms/text/**'
       - '!contracts/openapi/**'
       - '!*.md'
