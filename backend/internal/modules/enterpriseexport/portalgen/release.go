@@ -552,13 +552,6 @@ func withdrawLocked(opts WithdrawOptions) (ReleaseState, error) {
 // downloads of an earlier release from its own folder, so a withdrawn one loses
 // them; a promotion of the same content places them again.
 func purgeWithdrawnAssets(root string, state ReleaseState) error {
-	var required []string
-	if state.Current != "" {
-		required = append(required, state.Current)
-	}
-	if _, err := rebuildRetained(root, state, required, defaultRetainKeep, defaultRetainMaxBytes, false); err != nil {
-		return fmt.Errorf("portal release: withdrawal committed but retained purge failed; run portalrelease retain: %w", err)
-	}
 	for _, release := range state.Releases {
 		if !release.Withdrawn || release.ContentSHA256 == state.Current || !validReleaseName(releaseName(release.ContentSHA256)) {
 			continue
@@ -566,6 +559,13 @@ func purgeWithdrawnAssets(root string, state ReleaseState) error {
 		if err := os.RemoveAll(filepath.Join(releasePath(root, release.ContentSHA256), "dados")); err != nil {
 			return fmt.Errorf("portal release: withdrawal committed but its data files stay: %w", err)
 		}
+	}
+	var required []string
+	if state.Current != "" {
+		required = append(required, state.Current)
+	}
+	if _, err := rebuildRetained(root, state, required, defaultRetainKeep, defaultRetainMaxBytes, false); err != nil {
+		return fmt.Errorf("portal release: withdrawal committed but retained purge failed; run portalrelease retain: %w", err)
 	}
 	return nil
 }
