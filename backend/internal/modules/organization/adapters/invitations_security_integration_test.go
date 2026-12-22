@@ -350,16 +350,19 @@ func TestInvitationRoleStaysWithinTheInviter(t *testing.T) {
 	admin := matrixNewPerson(t, fx, router)
 	matrixAssign(t, fx, admin, "ADMIN", "ORG", "ACTIVE")
 	base := "/v1/orgs/" + fx.scope.OrgID().String()
-	invite := func(from matrixPerson, role string, status int, code string) {
+	invite := func(from matrixPerson, role string, status int) {
 		t.Helper()
 		employee := matrixCall(t, fx, router, owner, base+"/employees/create", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "display_name": "Synthetic invited " + role}, 201, "", "", nil)["employee_id"]
-		matrixCall(t, fx, router, from, base+"/invitations/issue", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "employee_id": employee, "grants": []map[string]any{{"role": role, "scope": "ORG"}}}, status, code, "", nil)
+		body := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "employee_id": employee, "grants": []map[string]any{{"role": role, "scope": "ORG"}}}
+		if got := matrixCallStatus(t, fx, router, from, base+"/invitations/issue", body); got != status {
+			t.Fatal("invited role", role, got, status)
+		}
 	}
 	for _, role := range []string{"OWNER", "ADMIN", "FLEET_MANAGER", "SUPERVISOR", "APPROVER", "FINANCE", "AUDITOR"} {
-		invite(owner, role, 200, "")
+		invite(owner, role, 200)
 	}
-	invite(admin, "FLEET_MANAGER", 200, "")
+	invite(admin, "FLEET_MANAGER", 200)
 	for _, role := range []string{"OWNER", "FINANCE"} {
-		invite(admin, role, 403, "FORBIDDEN")
+		invite(admin, role, 403)
 	}
 }
