@@ -15,6 +15,17 @@ import org.junit.jupiter.api.Test
 class RoadCostJsonTest {
 
     @Test
+    fun `the date of a payload is found wherever it is written`() {
+        val rows = "x".repeat(60_000)
+
+        assertEquals(
+            LocalDate.parse("2026-12-21"),
+            RoadCostJson.generatedOn("""{"emergency":"$rows","generated_on": "2026-12-21","operators":[]}"""),
+        )
+        assertNull(RoadCostJson.generatedOn("""{"operators":[]}"""))
+    }
+
+    @Test
     fun `the contract toll keeps every published fact`() {
         val catalog = RoadCostJson.tolls(RoadCostFixtures.TOLLS)
 

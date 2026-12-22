@@ -69,9 +69,9 @@ internal object RoadCostJson {
         )
     }
 
-    /** Date of a payload, read from its first bytes so two copies compare without a full parse. */
+    /** Date of a payload, so two copies compare without a full parse; the key can be anywhere in it. */
     fun generatedOn(body: String): LocalDate? =
-        GENERATED_ON.find(body.take(HEADER_CHARS))?.groupValues?.get(1)?.let(::parseDay)
+        GENERATED_ON.find(body)?.groupValues?.get(1)?.let(::parseDay)
 
     private fun city(row: JSONObject) =
         RoadCity(ibge = row.getString("ibge"), name = row.getString("name"), uf = row.getString("uf"))
@@ -167,7 +167,6 @@ internal object RoadCostJson {
     private val IBGE = Regex("[0-9]{7}")
     private val PHONE = Regex("[0-9+*# ()\\-]{3,24}")
     private val GENERATED_ON = Regex("\"generated_on\"\\s*:\\s*\"([0-9-]{10})\"")
-    private const val HEADER_CHARS = 2_048
     private const val MAX_TEXT = 1_024
     private const val MAX_COUNT = 100_000_000L
     private const val MAX_LATITUDE = 90.0
