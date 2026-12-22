@@ -10396,6 +10396,12 @@ operator path; it does not enable anything by itself.
   deleted. The form offers the names of the active members, and nothing else
   about them. A substitute who holds no role with `auth.delegation.manage` has
   no list and learns of the delegation by the notice.
+- **B-BR-EMP-729 — The work also reaches the substitute.** Every queue and list
+  already opens by the union of B-BR-EMP-724. A notice that goes to who decides
+  something over the whole company also goes to who received that right for the
+  whole company, while the delegation has effect and once per person. Whoever
+  gave it keeps receiving. A notice sent before stays in the inbox, and opening
+  what it names asks for the right of that moment.
 - **B-BR-EMP-740 — Every company role can be given.** The containment of
   BR-AUTH-007 compares each permission of the granted role with the grantor's.
   For `maint.request.create` and `doc.document.attach` an own-records

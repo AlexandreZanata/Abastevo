@@ -332,3 +332,47 @@ func TestFindingDetectionBoundaries(t *testing.T) {
 		}
 	}
 }
+
+// B-BR-EMP-729: the notice reaches who received the right for the whole
+// company, once, only while the delegation has effect.
+func TestFindingNoticeReachesTheSubstitute(t *testing.T) {
+	x := detectionFixture(t)
+	fx, org := x.deviceFixtureState, x.scope.OrgID().String()
+	manager := matrixNewPerson(t, fx, x.router)
+	matrixAssign(t, fx, manager, "FLEET_MANAGER", "ORG", "ACTIVE")
+	whole, both, part, ended := matrixNewPerson(t, fx, x.router), matrixNewPerson(t, fx, x.router), matrixNewPerson(t, fx, x.router), matrixNewPerson(t, fx, x.router)
+	give := func(from, to matrixPerson, source, scope, target string) string {
+		t.Helper()
+		var assignment string
+		if err := x.f.Admin.QueryRow(t.Context(), `SELECT id::text FROM org_role_assignments WHERE org_id=$1 AND membership_id=$2 AND role=$3`, org, from.member, source).Scan(&assignment); err != nil {
+			t.Fatal(err)
+		}
+		return matrixCall(t, fx, x.router, from, x.base+"/delegations/create", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "assignment_id": assignment, "membership_id": to.member, "role": "FLEET_MANAGER",
+			"scope": scope, "target_id": target, "valid_to": time.Now().UTC().Add(time.Hour).Format(time.RFC3339), "reason": "Synthetic holiday"}, 201, "", "", nil)["id"].(string)
+	}
+	give(manager, whole, "FLEET_MANAGER", "ORG", org)
+	give(manager, both, "FLEET_MANAGER", "ORG", org)
+	give(x.owner, both, "OWNER", "ORG", org)
+	give(manager, part, "FLEET_MANAGER", "ASSET", x.vehicle.AssetID)
+	revoked := give(manager, ended, "FLEET_MANAGER", "ORG", org)
+	matrixCall(t, fx, x.router, manager, x.base+"/delegations/"+revoked+"/revoke", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1}, 200, "", "", nil)
+	x.record(t, "150000", "184190000")
+	x.record(t, "150000", "184190000")
+	x.detect(t)
+	for name, c := range map[string]struct {
+		who  matrixPerson
+		want int
+	}{"the giver": {manager, 1}, "another holder": {x.owner, 1}, "the substitute": {whole, 1}, "a substitute of two": {both, 1}, "a substitute for one vehicle": {part, 0}, "a former substitute": {ended, 0}} {
+		var got int
+		if err := x.f.Admin.QueryRow(t.Context(), `SELECT count(*) FROM org_notification_notices n JOIN org_notification_requests r ON (r.org_id,r.id)=(n.org_id,n.request_id) WHERE n.org_id=$1 AND r.kind='find.finding.raised' AND n.membership_id=$2`, org, c.who.member).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != c.want {
+			t.Errorf("%s: %d notices, want %d", name, got, c.want)
+		}
+	}
+	// The audit names a person who holds the right, not a substitute.
+	if got := x.text(t, `SELECT string_agg(DISTINCT actor_id::text,',') FROM org_audit_events WHERE org_id=$1 AND action='find.run.scheduled'`); got != manager.account && got != x.owner.account {
+		t.Error("the run is attributed to a substitute", got)
+	}
+}

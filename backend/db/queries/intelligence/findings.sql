@@ -120,10 +120,22 @@ UPDATE org_finding_runs SET state='COMPLETED',raised_count=sqlc.arg(raised),supe
 WHERE org_id=sqlc.arg(org_id)::text::uuid AND id=sqlc.arg(id)::text::uuid;
 
 -- name: FindingResponsibles :many
+-- Who decides findings of the whole company: by a role held now, or by one
+-- that somebody who holds it passed on (B-BR-EMP-729). The holders come first.
+WITH held AS (
+ SELECT r.org_id,r.id,r.membership_id FROM org_role_assignments r
+ JOIN org_memberships m ON (m.org_id,m.id)=(r.org_id,r.membership_id) AND m.state='ACTIVE'
+ JOIN accounts a ON a.id=m.account_id AND a.status='active'
+ WHERE r.org_id=sqlc.arg(org_id)::text::uuid AND r.role=ANY(sqlc.arg(roles)::text[]) AND r.scope_type='ORG' AND r.scope_target=r.org_id AND r.ended_at IS NULL
+  AND r.valid_from<=statement_timestamp() AND (r.valid_to IS NULL OR r.valid_to>statement_timestamp())
+),people(membership_id,received) AS (
+ SELECT membership_id,false FROM held
+ UNION ALL SELECT g.delegate_membership_id,true FROM held h
+ JOIN org_delegations g ON (g.org_id,g.source_assignment_id,g.delegator_membership_id)=(h.org_id,h.id,h.membership_id) AND g.ended_at IS NULL
+ WHERE g.role=ANY(sqlc.arg(roles)::text[]) AND g.scope_type='ORG' AND g.valid_from<=statement_timestamp() AND g.valid_to>statement_timestamp()
+)
 SELECT m.id::text AS membership_id,m.account_id::text AS account_id FROM org_memberships m
 JOIN accounts a ON a.id=m.account_id AND a.status='active'
+JOIN (SELECT membership_id,bool_and(received) AS received FROM people GROUP BY membership_id) p ON p.membership_id=m.id
 WHERE m.org_id=sqlc.arg(org_id)::text::uuid AND m.state='ACTIVE'
- AND EXISTS (SELECT 1 FROM org_role_assignments r WHERE (r.org_id,r.membership_id)=(m.org_id,m.id) AND r.role=ANY(sqlc.arg(roles)::text[])
-  AND r.scope_type='ORG' AND r.scope_target=m.org_id AND r.ended_at IS NULL
-  AND r.valid_from<=statement_timestamp() AND (r.valid_to IS NULL OR r.valid_to>statement_timestamp()))
-ORDER BY m.id;
+ORDER BY p.received,m.id;
