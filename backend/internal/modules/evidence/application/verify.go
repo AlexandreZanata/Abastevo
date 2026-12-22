@@ -21,6 +21,7 @@ const (
 	ReasonChecksumMismatch   = "checksum-mismatch"
 	ReasonTrailingData       = "trailing-data"
 	ReasonDimensionsExceeded = "dimensions-exceeded"
+	ReasonDuplicatePhoto     = "duplicate-photo"
 )
 
 var (
