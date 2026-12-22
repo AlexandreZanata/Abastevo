@@ -30,7 +30,7 @@ enforces it.
 
 | Item | Value |
 |---|---|
-| App | Debug build (`./gradlew :app:assembleDebug`), package `com.abastevo.debug`, default API origin `https://abastevo.com.br` |
+| App | Debug build of the Play distribution (`./gradlew :app:assembleDebug -PandroidDistribution=play`), package `com.abastevo.debug`, default API origin `https://abastevo.com.br` |
 | AVD | `abastevo-tutorial-api36`: `system-images;android-36;google_apis;x86_64`, device `pixel_7`, 3072 MB RAM, `hw.keyboard=yes` |
 | Display | `wm size 1080x1920`, `wm density 420`, light theme, no cutout: the `com.android.{internal,systemui}.emulation.pixel_7` overlays that newer system images enable are disabled, so the status bar stays 63 px tall |
 | Locale | system `pt-BR` (root `setprop persist.sys.locale`), app `pt-BR` (`cmd locale set-app-locales`), time zone `America/Sao_Paulo` |
@@ -59,7 +59,7 @@ enforces it.
    (system Java is a JRE; use the cached JDK 17):
 
    ```bash
-   JAVA_HOME=~/.gradle/jdks/eclipse_adoptium-17-amd64-linux.2 ./gradlew :app:assembleDebug --offline
+   JAVA_HOME=~/.gradle/jdks/eclipse_adoptium-17-amd64-linux.2 ./gradlew :app:assembleDebug -PandroidDistribution=play --offline
    ```
 
 3. **Start the tutorial emulator.** Create the AVD once, outside the

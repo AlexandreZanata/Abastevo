@@ -118,11 +118,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
           ],
           "context": {
-            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
+            "notes": "Guest first run on the capture emulator; device location was not requested."
           },
-          "sha256": "7a8ce52e2e0212c8095c5109ab8d5fca425cd6f55fdd9a73bd25bd794947f5cc",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "f16cb790783066dd836ae841e066ecd3139e6773f05b788c420be100d30e8d50",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-community-rules.png",
@@ -141,11 +141,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingViewModel.kt"
           ],
           "context": {
-            "notes": "Guest Compose state rendered in the debug app on the tutorial emulator without requesting location or downloading a survey."
+            "notes": "Guest first run on the capture emulator; device location was not requested."
           },
-          "sha256": "0ab365fe0c8e222beee7b500ac14bdd0e6f5412134bd9c5ffbfd2609eaaee055",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "0c24b2a077ebdf9a67af29a7940b74223060dd528b95d30cc7a916e968bc327a",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "06-choose-survey-week.png",
@@ -196,11 +196,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
           ],
           "context": {
-            "notes": "Guest first run on the tutorial emulator with the ANP survey of 6–12 Dec 2026 downloaded; device location was not requested."
+            "notes": "Guest first run on the capture emulator with the ANP survey of 13–19 Dec 2026 downloaded; device location was not requested."
           },
-          "sha256": "17ceeb3676e45b9b62b6020cbd598db772c619b4ad7ca3cd052c43284a47e6d1",
-          "capturedOn": "2026-12-16",
-          "appSourceCommit": "981f096f4c6ae0e23118e1111c6ccbbf5e1cc3a7"
+          "sha256": "ffa1f6504f244648c8e7550a44d3d74d6cb4b070242e6e9da9266666dd413919",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -263,9 +263,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "390ea62f35bc2bb48f9d3e6a83e745501dae368c9acee609e774b85aa57a70fc",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "c320e250e7506af9202ba12a5823382594d6ee8b7bb968e11deae31f57c19eed",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-search-municipality.png",
@@ -281,9 +281,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "0b84a5c3f4ad40548fd1ec3935a1b5657f9a76722125eeaba19d434fe10bebd2",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "2f487f656ae2d69e75720a2d705de5d1deb98de3"
+          "sha256": "c5977e6440075db14d1624fcc5045850c9dd5e2c06a0343761daeec17a31de3b",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-home-with-city.png",
@@ -302,9 +302,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeIntro.kt"
           ],
           "context": {
-            "city": "sao-paulo-sp"
+            "city": "sao-paulo-sp",
+            "notes": "New guest without a vehicle."
           },
-          "sha256": "fe0efa173f12c6fff81655c00a0fe6771b1b56cb8e7f7fc1cd4c0482eb30e8fe"
+          "sha256": "c16711c34bc5609073f647603852e0c52a9542e510ee21b7d8127ccf95c532e1",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -357,8 +360,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "77fb2915d0e727c3ad67282d1fb16d632983eeab9839a46c97ca37e6d71e8773",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "aaf1b6f657ac31a8093ba5b93bef9b92bb29c0ff85e34a273766c0c59cecab3f",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "03-home-shortcuts.png",
@@ -376,8 +380,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "2f2cacc7eb9d8f9afa2076fe0bea04c26ed5194fe1d64188aea105fc31a8a0ec",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "3bd8e22fd53558b96f39d8915a930dae46234cdc4fce39d348707bd076a8e0cb",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "04-sort-prices.png",
@@ -397,8 +402,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "6c287f40061331d18aec7cd944ccae78f39c43458a35b6bda03d59995e7d8547",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "926de95766f69c4cf49ac50df5989f8ac48f66e11e435a7a5086cf01334848a9",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "05-lowest-price.png",
@@ -434,8 +440,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "6e6158ab9edd5adfd11a31a5302b19aa868382638bf89eb8f2f7359d39d4ce00",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "471c7503a194fdcfc34707eb714bd31a048dc9d29d0509da95ffa16cb3b05905",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         }
       ]
     },
@@ -467,7 +474,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "bbf01c50cc1371295fac5385f28164736a72372d7a4e29dd62ddda7837046adf"
+          "sha256": "c79dad7e044de8677486be6dbd801e2fc210eebdc477319c8606baad5124ecd7",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-station-cards.png",
@@ -488,7 +497,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "f4ef8251e1cb890a839b73a6bdb2aa1b7b7def29b44926058fd9f8b935729aa0"
+          "sha256": "fd10adfcfccea522540fe079e5c1b3608ed2d0c341ae1d92be953c71d6577925",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-choose-fuel.png",
@@ -525,7 +536,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "9911a2025815610eb860369449529a543a64a5bcbe5c1244598d7987aadd98d4"
+          "sha256": "6d30ebaf3277e9dfbc14054cd2a3df1a42b0ee19cf4a9c2a40b4d98cfaf802a1",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-station-profile.png",
@@ -550,7 +563,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "8dfe716aa8494ed78419f5add22183c8fec95bea377aa9386d5e633466e763e5"
+          "sha256": "79afb2facc190bcd261bb4744f77219fdd6fcccf8b226642a35ef9166ddfeaf4",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "06-community-and-anp-prices.png",
@@ -577,7 +592,7 @@
         },
         {
           "file": "07-anp-reference-price.png",
-          "caption": "The ANP reference price always shows the collection date and the survey week.",
+          "caption": "The ANP reference price always shows the collection date and the survey week, with a warning when the survey is out of date.",
           "strings": [
             "station_detail_anp_title",
             "quality_entry"
@@ -590,7 +605,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "c5c5d6e38bbdf29c90a252b0689def5e9cb46574ffe380499c34ccc88bd397bd"
+          "sha256": "140262e267e244d0b109f621db1049f28716bb383f26a54defa4b6ee20e64658",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "08-fuel-quality.png",
@@ -608,7 +625,9 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "e845e394b1ed32d61614910f7da331f7bbbd7311c9dcd29c33fe7de86731c2f9"
+          "sha256": "55e3ed87b8ee44dd99cb3726ef81259e5ad75310b3eb19ae7c612357a5e7710b",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "09-allow-location-for-route.png",
@@ -800,27 +819,29 @@
         },
         {
           "file": "02-map-filters.png",
-          "caption": "\"Filtros\" chooses the city, the price source (ANP or community), the service (fuel or charging) and the product.",
+          "caption": "\"Filtros\" chooses the city, the price source (ANP or community), the service (fuel or charging), the product and whether tolls appear.",
           "strings": [
             "map_filter_source",
             "map_filter_fuel_product",
-            "charging_explore_connector_label",
-            "charging_community_connector"
+            "road_filter_title",
+            "road_tolls"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingCommunityScreen.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingExploreScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapControlsCard.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
-            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/roadcost/TripCalculatorScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "No offline map pack was installed; the dialog covers the map."
           },
-          "sha256": "22d2052dff075f3d426f3f62e04d270a060c1a7e245b46cdc6a7d665137b8f92"
+          "sha256": "27cb6461d0bb255894485a89f9045fceab5141e058782a614a8b84af5ab6d5bf",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-station-sheet.png",
@@ -841,9 +862,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "No offline map pack was installed, so the strip of map above the sheet has no streets."
           },
-          "sha256": "30f533aa39ebecc91c499cebcf7af7fd8515157cce0159bf3e2a5b161fb0b6a6"
+          "sha256": "140513ae59c7606fac60614eb901ca9ec54c94917dafa1e3251b7cc95e34fe53",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-save-favorite.png",
@@ -859,9 +883,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "No offline map pack was installed, so the strip of map above the sheet has no streets."
           },
-          "sha256": "3b711b17a2e36c6214af00c97a8fc877f65529a2a48755796cd14aa9b19de415"
+          "sha256": "b024aefad630c1621ca7875ed518ddd43540ef826a9a017f0344662b18cffe8b",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-route-preview.png",
@@ -936,9 +963,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/map/StationPanel.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "No offline map pack was installed, so the strip of map above the sheet has no streets."
           },
-          "sha256": "02755c82d97896d5eb99a70f6cab94750344d6c2497030c29966da0065f92e0e"
+          "sha256": "4e7d8fbc6b1b6986cfc193fbba93139bc0a2ec215fe31396a1e019e9fe2e4427",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -970,9 +1000,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "eaeee52b7adca4e6a0d291fde6fc6813897beef8de10288599e57bb24b4de68b",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "e95f40b85f00576f87ac63822e797d77142007f1d14938399e9676f8f4267943",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-week-list.png",
@@ -1011,7 +1041,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "c1ae4c5b3186ef0859157f48855f5fc2a5e2e52a8f656ad1bcbb8c8da2d2bd41"
+          "sha256": "1f17e2b8c1fa17c9cff30e6c24959b67c64958aa804ef81916456dca05ccb569",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-week-downloaded.png",
@@ -1029,7 +1061,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "844862513715560f46f85ba1dff6f8ef8ba85735dcd0a4c833a1d5693cc0f84e"
+          "sha256": "3718fb74561753898235f4d3b8d679d1e96053fcc3deec8dee6350cc70934769",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-older-week-active.png",
@@ -1052,8 +1086,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "46b220f5c58d6c06ca38d4e3e664e047fc71d5f7f9fcecaf5dd241c3b238461c",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "9e5006d1aeab88354ac69736d96c4e505a5972534b64bea57485ab891774db40",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         }
       ]
     },
@@ -1083,10 +1118,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/placeholder/PlaceholderScreens.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "The four frozen weeks plus one empty newer week row, so the frozen week is not marked \"Última disponível\"."
           },
-          "sha256": "2fcb8e4ed3456a77f88c17aec9de1ed8962fa14aa2a62da2f0c4e0c251f085a5",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "cc58368e3406d241911316b014e04bad2150ceb2f86c88cfca58b1ab755929ad",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "02-choose-fuel.png",
@@ -1123,9 +1160,12 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt"
+            "city": "sorriso-mt",
+            "notes": "The four frozen weeks plus one empty newer week row, so the frozen week is not marked \"Última disponível\"."
           },
-          "sha256": "eacee7781f574483194bd08c324e4940cec5191c8051a8ac6370b839fb8b6d73"
+          "sha256": "56c146f19bd3734d04532e67e7f06b06b1aebcb8b1e629c37b691383d14a74cc",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-tap-a-week.png",
@@ -1169,11 +1209,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Guest Compose state rendered locally in the debug app on the tutorial emulator with synthetic vehicle data."
+            "notes": "Real guest screen on the capture emulator; no account was used."
           },
-          "sha256": "8bd7956afd1011df32e787a70a13217c38324a968969ca7dc088c54c0d875f32",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
+          "sha256": "0e3c122346ef0049990fca27dced4ea2dacaf9176f157765d807b136c4c69463",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-name-and-tank.png",
@@ -1192,13 +1232,14 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "9c2e7fa1465ec90e3d3995ab20425d60cdaea970c6545055aca112f194990f48"
+          "sha256": "9c2e7fa1465ec90e3d3995ab20425d60cdaea970c6545055aca112f194990f48",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-fuel-and-price-alert.png",
-          "caption": "Choose the fuel and the price reference, and switch on \"Avisar quando o preço cair\" for a local price-drop alert.",
+          "caption": "Add the consumption if you know it, choose the price reference, and switch on \"Avisar quando o preço cair\" for a local price-drop alert.",
           "strings": [
-            "vehicle_fuel_product_label",
+            "consumption_title",
             "vehicle_price_source_label",
             "vehicle_price_drop_alert_label"
           ],
@@ -1206,12 +1247,15 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/ConsumptionSection.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/VehicleForm.kt"
           ],
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "af99e2b0f430b4a3f83c7a2a55ff4c8ad639ba0a39839e1876e110705dc53b93"
+          "sha256": "f0a06adf36bfa09bd424519530f34f4ca27215eefb8407f7e41cb7c04ec9a962",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-vehicle-saved.png",
@@ -1225,11 +1269,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Guest Compose state rendered locally in the debug app on the tutorial emulator with synthetic vehicle data."
+            "notes": "Real guest screen on the capture emulator; no account was used. Local-only vehicle \"Meu carro\"."
           },
-          "sha256": "dc314a3b24d556bd7b0fbd512eb9f80818717bc69bce378d06b504302caac134",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
+          "sha256": "f61a04895f86240514679390074517cdf8f69fbddd55e65883a0ab5ebac3b472",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-tank-fill-cost.png",
@@ -1269,7 +1313,8 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "713476efd77f2b724d69578bc35994e286c468cfaf155a7a2ad35f040fcdcdf6"
+          "sha256": "713476efd77f2b724d69578bc35994e286c468cfaf155a7a2ad35f040fcdcdf6",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "07-add-fill-up.png",
@@ -1288,7 +1333,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "6f6d7036f830e358fb25a9e40e8e1ffe7bf2f8cd516a7d10e8a857a69f291faf"
+          "sha256": "95df66f4cf8e607a93ef1a66f899cd31331b28a7cfef0f1e68b8726df69ba339",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "08-fuel-log-entry.png",
@@ -1303,7 +1350,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "acbcb5bdceada550e798c0c037e5b2eee62fef9f2b5afe5ca5676e60a849cb48"
+          "sha256": "b4cda09c01601ce7708579178dd272fb14ab78919c860c9764dc048e7caaa849",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -1317,7 +1366,7 @@
       "steps": [
         {
           "file": "01-sync-and-preferences.png",
-          "caption": "Sync now, change the survey week and choose background sync and Wi-Fi-only rules.",
+          "caption": "Sync now, change the survey week and choose background sync, Wi-Fi-only and mobile-data map rules.",
           "strings": [
             "onboarding_action_sync_now",
             "settings_sync_wifi_only"
@@ -1332,8 +1381,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "71c424f07675993d2eb766ae4b15ef4eb7909dabc695786aeaaabf928bfc9b85",
-          "appSourceCommit": "a9d47c2b28a289c39fdaba5a094c9aa468102065"
+          "sha256": "80404b70d611e0fa014e8699dea9c87e716eca004038bf521ee9d2057443ca6a",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "02-language-and-search-distance.png",
@@ -1352,7 +1402,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "052d257534d85938394d78e988d17437fc8f5bee082c2fd53394924992563e6a"
+          "sha256": "bb59d7b868675181fc5e8e656957620ee80e07b9ef9aff7f13273e52e4c5349b",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-data-retention-and-city-directory.png",
@@ -1370,7 +1422,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "6288741d034bfb034b203390655d9a95d81a3ec84fd5ce1418576f1be2834185"
+          "sha256": "07ceef9922ea2952ad9f151bfc96882943d53fa1554cf66e1b6768d849446dfa",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-storage-account-and-about.png",
@@ -1389,7 +1443,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "7a4118009cc46ab03cda7507a5ec81d2e9e73e9dc21dd328822a6733ec435655"
+          "sha256": "bba14aff35e05145219bbd0a734f0f404e95dfb9b38070d3b2f073a70fc23bf5",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -1422,11 +1478,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
+            "notes": "Real guest screen on the capture emulator; no account was used."
           },
-          "sha256": "fecbde78d6b9f1f853ecb8b464aecdbdb441211e9955efba54c9460fae5e53bb",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "cc5fbe2e3a987fe99f92a6dc310f14fe184a477355a4021a69c1027dc21e3d83",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-more-tools.png",
@@ -1450,11 +1506,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
+            "notes": "Real guest screen on the capture emulator; no account was used."
           },
-          "sha256": "dfa9160fc33b08a06b50d8358d1a145bad4a8816b4d9e33d03885dd11d691193",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "7600a16e56c559582130070e7fb060d0053795d6765afff5c0648752e38854cd",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-premium-status.png",
@@ -1488,15 +1544,15 @@
             "city": "sorriso-mt",
             "account": "signed-in",
             "emulatorArtifact": true,
-            "notes": "Synthetic signed-in state rendered locally in the debug app on the tutorial emulator. No account, credentials or purchases."
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "61da718d2c3857aad070baa0c9de6b8a8ff5306c808162e321c8f90dfca6b3fa",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "8d2b648dd25a3842e108588fa637944cd1b6b1883391b565998a179a24a0661d",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-project-contributors.png",
-          "caption": "\"Contribuidores do projeto\" lists approved contributor profiles.",
+          "caption": "\"Contribuidores do projeto\" lists approved contributor profiles (fictional people in this capture).",
           "strings": [
             "contributors_empty_title",
             "claim_entry_button"
@@ -1509,9 +1565,12 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases. The people and counts are fictional."
           },
-          "sha256": "f8d41e9bb4bd439bc950924a34b5978fda6c447539d0426ddb0024f91911c20f"
+          "sha256": "8208325b1fc207290082ef4bde264a3bbb0ce78a0b9bacfd371128f524670596",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-premium-guest.png",
@@ -1564,9 +1623,12 @@
         },
         {
           "file": "02-privacy-and-terms.png",
-          "caption": "\"Privacidade\": full policy, web account deletion and the terms version accepted on this device.",
+          "caption": "\"Privacidade\": community rules, the policy and terms with the version accepted on this device, privacy rights and web account deletion.",
           "strings": [
             "profile_privacy_section",
+            "privacy_section_community",
+            "privacy_section_documents",
+            "privacy_section_account_data",
             "privacy_external_deletion"
           ],
           "extraSources": [
@@ -1579,7 +1641,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "f8c65afa7a40763a51dce7a195d7e399cfcc3379924f9c0f3381e1939ff66bf5"
+          "sha256": "b8fd9342841c2bc48bb4913057ab1bf491b9818cf370fe3557dfd33745f623cd",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -1617,11 +1681,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
+            "notes": "Real guest screen on the capture emulator; no account was used."
           },
-          "sha256": "3fa9c0224601c0714a49464e7ff552ed06aff2f158e7d3d35a590b8d61286431",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "59e828d593582b9d03e473e48f2b4e7471ad277901bb480465559eae5137e8ae",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-signed-in-profile.png",
@@ -1640,10 +1704,12 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "d5dae46a9659a1e1fc3a0634c5ef2c23345f20c272fd117195b1eda1cd206ebc",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "d1630c946aa0d03a63e09e1c1c7e843f0d5421bd2aa2db69a7eb8f7d7409624f",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "03-after-account-deletion.png",
@@ -1670,11 +1736,11 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "notes": "Synthetic guest state rendered in the debug app on the tutorial emulator. No account was created or deleted."
+            "notes": "Real guest screen on the capture emulator; no account was used. Same guest state the app shows after an account is deleted; no account was created or deleted."
           },
-          "sha256": "3fa9c0224601c0714a49464e7ff552ed06aff2f158e7d3d35a590b8d61286431",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "sha256": "59e828d593582b9d03e473e48f2b4e7471ad277901bb480465559eae5137e8ae",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -1707,11 +1773,11 @@
             "city": "sorriso-mt",
             "account": "signed-in",
             "emulatorArtifact": true,
-            "notes": "Synthetic signed-in state rendered locally in the debug app on the tutorial emulator. No account, credentials or purchases."
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "9e7397588550bcb6c888969cded9261b45742686d706f1704184fc7e6f5cb147",
-          "capturedOn": "2026-12-14",
-          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
+          "sha256": "6694315c06d7d54d2db4138197a208da963fbd647c978b19609072c1b226b7e1",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-shift-and-earnings.png",
@@ -1729,10 +1795,12 @@
           "context": {
             "city": "sorriso-mt",
             "account": "signed-in",
-            "knownIssue": "Shift and earnings labels are hard-coded Portuguese in DriverWorkScreen.kt (not string resources)."
+            "knownIssue": "Shift and earnings labels are hard-coded Portuguese in DriverWorkScreen.kt (not string resources).",
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "98b789e8b5a6d0522a9c41d054adf15cb3fd0662a3d6148dbfe2efb451662525",
-          "appSourceCommit": "5aea2813ca1ac309ef1ee9bef15eb0e8e3a8b46a"
+          "sha256": "1daf7e325dc1b6594840c356bbccf624c60428faf6970338af3661fd64a89a68",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900",
+          "capturedOn": "2026-12-22"
         },
         {
           "file": "03-guest-driver-hub.png",
@@ -1747,9 +1815,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "7633dee60c0210ad79826574a4c1d1f9fbda94382f6803391798b68bb98902b1",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
+          "sha256": "b0b2423c5447c35e7a1ade5ca3638278e196204454fde8683da81361f886bd06",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -1792,10 +1860,11 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt"
           ],
           "context": {
-            "city": "sorriso-mt",
-            "account": "signed-in"
+            "city": "sorriso-mt"
           },
-          "sha256": "6903743ad5b747be896c5c52d68ab234f89cb051c2200d0415b76dd2f6a6c0f8"
+          "sha256": "702005c0f905f155e5d5804fe243892ce24587ef78e572d003058f45effdc682",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -1844,7 +1913,9 @@
             "city": "sorriso-mt",
             "account": "signed-in"
           },
-          "sha256": "efd8cca817cc56c8a7c1109528ba14c527b10005866fe85e0b4bd33aeceb344f"
+          "sha256": "17f43a5c5af1cc41fb50df5bd6fa21db98b3f595beae2f8ce2f82af121f478fa",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "03-read-article.png",
@@ -1861,9 +1932,12 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "notes": "Public editorial post with a fictional signed-in composer; nothing was sent."
           },
-          "sha256": "fe39dc87f00ce8d71e6e82f5d8ee0ecc425d05222b16bc8b53d185d4e8d191b4"
+          "sha256": "9c3940e3ce7ad5e4821c1464e8e4cc35450d7b9c9f75b5be2aa0339d3dd31424",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "04-reactions-and-comments.png",
@@ -1883,9 +1957,12 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "notes": "Public editorial post with a fictional signed-in composer; nothing was sent."
           },
-          "sha256": "ecb0ebc7de2d94eb08e751f3540d9cb53c2e74bcc294a4d8517b82692d35220b"
+          "sha256": "8cb44455b57a715348eab458b3f279a97cf74e9d9f476b3860b87e22363f35d2",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "05-write-comment.png",
@@ -1905,9 +1982,12 @@
           "context": {
             "city": "sorriso-mt",
             "account": "signed-in",
-            "notSubmitted": true
+            "notSubmitted": true,
+            "notes": "Public editorial post with a fictional signed-in composer; nothing was sent."
           },
-          "sha256": "42c121f9908e55c28478a11efb931524cbb496e3fc8c9ec525faece7a723215c"
+          "sha256": "3cc5395689ca11a6772b5c8bfedda63e6cda975358c767a4e31eda1b74e70918",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "06-new-topic-draft.png",
@@ -1929,9 +2009,12 @@
             "city": "sorriso-mt",
             "account": "signed-in",
             "notSubmitted": true,
-            "knownIssue": "Category chips show internal codes (FUELS, ELECTRIC, TRAFFIC_RULES) instead of translated labels."
+            "knownIssue": "Category chips show internal codes (FUELS, ELECTRIC, TRAFFIC_RULES) instead of translated labels.",
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "5bb63d42805e2125da396d80007af0f3aa950a26249e9c430f8e2bdbdb42daf6"
+          "sha256": "a716e7a1a1342395726ab6d8edb2a516cd02caa8673598b40730cf87bb9847a8",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "07-new-topic-options.png",
@@ -1970,9 +2053,12 @@
           ],
           "context": {
             "city": "sorriso-mt",
-            "account": "signed-in"
+            "account": "signed-in",
+            "notes": "Real composable rendered in the debug app with fictional signed-in state. No account, credentials or purchases."
           },
-          "sha256": "70d507d5ace3fa00f5d654cd8836128e2569df548b36c7b34a96aa949ab21255"
+          "sha256": "0973ffc2179aaf4ad7afec0972bdbd88c579f40029c4826c03838c60a18ca1c0",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -2135,7 +2221,7 @@
             "account": "signed-in"
           },
           "sha256": "7139e702ca09119066d109290a756677a46b546b743c5c42e68a4a6ec46cf249",
-          "appSourceCommit": "6908a64a09c60f68c4b3444f631b5a915503a7d5"
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
@@ -2257,20 +2343,23 @@
       "steps": [
         {
           "file": "01-notifications.png",
-          "caption": "The notifications screen offers enabling price alerts.",
-          "strings": [],
+          "caption": "The notifications screen offers price alerts and INMET weather alerts for the chosen city.",
+          "strings": [
+            "weather_switch_title"
+          ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt"
           ],
           "sources": [
-            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt"
+            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/NotificationsScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/notifications/WeatherAlertUi.kt"
           ],
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "4fede3710d890cc39b0b5f3660bc773e4d364f6d97f4b24973015386726ac0cc",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
+          "sha256": "de18f2a839f9eed9e8607244db2f920a62aba38924f7a6163a1e7f6d64bc9988",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         },
         {
           "file": "02-reminders.png",
@@ -2285,9 +2374,9 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "facbae3c97a282bf62f425913072479a6b748126a4f2713a0e15275c29e44049",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
+          "sha256": "8183f6f4fb0adf4e67bb4e75d581941148652f5abd5aa4964598f4a17c49930d",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
         }
       ]
     },
