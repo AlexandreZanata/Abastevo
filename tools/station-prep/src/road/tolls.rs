@@ -13,6 +13,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 pub const TOLLS_FORMAT: &str = "abastevo.road-tolls-v1";
 const CLUSTER_M: f64 = 400.0;
 const MATCH_M: f64 = 2_500.0;
+/// The regulator's position can be kilometres off; a booth of the same
+/// operator with the same name this close is still that plaza.
+const NAMED_M: f64 = 8_000.0;
+/// A booth this close to a listed plaza is that plaza.
+const SAME_SPOT_M: f64 = 300.0;
 const ROAD_M: f64 = 1_500.0;
 const FRESH_MONTHS: i32 = 12;
 
@@ -485,7 +490,7 @@ pub fn build_tolls(
     today: &str,
 ) -> Result<(TollCatalog, TollFacts, TollCounts), RoadError> {
     let mut counts = TollCounts::default();
-    let located = locate(sources, &mut counts);
+    let mut located = locate(sources, &mut counts);
     let mut plazas = plazas(sources.plazas, sources.operators, &mut counts)?;
     let around: Vec<(f64, f64)> = plazas.iter().map(|p| p.point).collect();
     let roads = RoadIndex::new(sources.network, &around);
@@ -506,6 +511,7 @@ pub fn build_tolls(
         }
         near
     });
+    official_operators(&mut located, &plazas, sources.operators);
 
     // A plaza that became free flow keeps booths and gantry on the map: they
     // charge once, so the kind does not separate them.
@@ -733,10 +739,32 @@ fn plaza_of(located: &[Located], group: &[usize], plazas: &[Plaza]) -> Option<(b
                 .map(|point| distance_m(point, plaza.point))
                 .fold(f64::INFINITY, f64::min);
             let named = place_name(&plaza.label).is_some_and(|name| names.contains(&fold(&name)));
-            (distance <= MATCH_M).then_some((!named, distance, at))
+            let limit = if named { NAMED_M } else { MATCH_M };
+            (distance <= limit).then_some((!named, distance, at))
         })
         .min_by(|a, b| (a.0).cmp(&b.0).then(a.1.total_cmp(&b.1)))
         .map(|(unnamed, _, at)| (!unnamed, at))
+}
+
+/// Volunteers may keep the neighbour or the previous operator on a booth. The
+/// regulator's plaza at the same spot says who charges, so the booth is not
+/// charged a second time under the other name.
+fn official_operators(located: &mut [Located], plazas: &[Plaza], operators: &[OperatorAlias]) {
+    for toll in located {
+        let point = (toll.node.lat, toll.node.lon);
+        let own = plazas.iter().any(|plaza| {
+            toll.operator_id() == Some(&plaza.operator) && distance_m(point, plaza.point) <= MATCH_M
+        });
+        let listed = plazas
+            .iter()
+            .map(|plaza| (distance_m(point, plaza.point), &plaza.operator))
+            .filter(|(distance, _)| *distance <= SAME_SPOT_M)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .and_then(|(_, id)| operators.iter().find(|alias| alias.id == *id));
+        if let (false, Some(alias)) = (own, listed) {
+            toll.operator = Some((alias.id.clone(), alias.name.clone()));
+        }
+    }
 }
 
 /// Groups that carry the same plaza number of one concession are one toll:
@@ -746,7 +774,8 @@ fn join_same_number(
     parts: Vec<Vec<usize>>,
     plazas: &[Plaza],
 ) -> Vec<Vec<usize>> {
-    let mut joined: Vec<(Option<(String, u32)>, Vec<usize>)> = Vec::new();
+    type Numbered = (Option<(String, u32)>, Vec<usize>);
+    let mut joined: Vec<Numbered> = Vec::new();
     for part in parts {
         let key = plaza_of(located, &part, plazas)
             .filter(|_| !located[part[0]].by_distance())
@@ -1300,8 +1329,34 @@ mod tests {
         assert_eq!(plaza_of(&[booth.clone()], &[0], &plazas), Some((false, 0)));
         booth.node.tags.insert("note".into(), "Beta - 2".into());
         assert_eq!(plaza_of(&[booth.clone()], &[0], &plazas), Some((true, 1)));
+        booth.node.lat = -23.05;
+        assert_eq!(plaza_of(&[booth.clone()], &[0], &plazas), Some((true, 1)));
         booth.node.lat = -23.1;
         assert_eq!(plaza_of(&[booth], &[0], &plazas), None);
+    }
+
+    #[test]
+    fn the_listed_plaza_at_the_same_spot_says_who_charges() {
+        let alias = |id: &str| OperatorAlias {
+            id: id.into(),
+            name: id.to_uppercase(),
+            ..OperatorAlias::default()
+        };
+        let operators = [alias("x"), alias("y")];
+        let mut listed = plaza("P5 - Alfa", Some(5), -23.001);
+        listed.operator = "y".into();
+        let operator = |plazas: &[Plaza]| {
+            let mut booths = [located(1, -23.0, 40, 1000, "2026-07-01")];
+            official_operators(&mut booths, plazas, &operators);
+            booths[0].operator_id().cloned().unwrap()
+        };
+        assert_eq!(operator(&[listed.clone()]), "y");
+        assert_eq!(
+            operator(&[listed.clone(), plaza("P1 - Beta", Some(1), -23.01)]),
+            "x"
+        );
+        listed.point.0 = -23.004;
+        assert_eq!(operator(&[listed]), "x");
     }
 
     #[test]

@@ -10,7 +10,7 @@ pub const OPERATORS_FORMAT: &str = "abastevo.road-operators-v1";
 const OPERATOR_TABLE: &str = include_str!("operators.json");
 
 /// One reviewed row that ties the names each source uses for an operator.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OperatorAlias {
     pub id: String,

@@ -18,6 +18,9 @@ served by the API. Sources and rights are in the
   a plaza that became free flow keeps both on the map and charges once. It is
   shown as free flow, because the person may have to pay later. Booths up to
   2.5 km apart with the same plaza number in the ANTT list are one toll too.
+- An ANTT plaza and a mapped booth of the same operator are the same toll up to
+  2.5 km apart, or up to 8 km when they have the same name. A booth within
+  300 m of an ANTT plaza takes the operator that ANTT lists there.
 - A booth beside the main road with another price, on another road of the map,
   is a toll of its own (a ramp).
 - A toll keeps every charging point with its position and the travel bearing
