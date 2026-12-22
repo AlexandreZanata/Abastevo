@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -21,9 +20,9 @@ import (
 type Options struct {
 	MaxConns int32
 	MinConns int32
-	// MinIdleConns are opened ahead of need, so that a reader rarely waits
-	// for a new connection.
-	MinIdleConns      int32
+	// MaxConnLifetime ends a connection, up to a sixth later at random:
+	// connections that a burst opened together must not all be opened again
+	// together, because each one costs the database tens of milliseconds.
 	MaxConnLifetime   time.Duration
 	MaxConnIdleTime   time.Duration
 	ConnectTimeout    time.Duration
@@ -33,10 +32,6 @@ type Options struct {
 	// batch work (worker, operator commands) leaves them unset.
 	StatementTimeout         time.Duration
 	IdleInTransactionTimeout time.Duration
-	// WarmUp is a statement that every new session runs before its first
-	// use, to load what the first reader would otherwise wait for. It is
-	// bounded, and a session works the same when it fails.
-	WarmUp string
 }
 
 // DefaultOptions is the single-host starting point: small, bounded, fast to
@@ -58,7 +53,7 @@ func DefaultOptions() Options {
 // readers (readRooms in cmd/api), and two of them stay free for signed requests.
 func RequestOptions() Options {
 	opts := DefaultOptions()
-	opts.MaxConns = 12
+	opts.MaxConns, opts.MinConns = 18, 2
 	opts.StatementTimeout = 15 * time.Second
 	opts.IdleInTransactionTimeout = 30 * time.Second
 	return opts
@@ -75,20 +70,6 @@ func ProbeOptions() Options {
 	return opts
 }
 
-// warmGeography runs the operators of the nearby search once. The first one of
-// a session loads PostGIS and its projection data, 40 to 90 ms on the server.
-const warmGeography = `SELECT ST_AsText(p.a), ST_Distance(p.a, p.b), ST_DWithin(p.a, p.b, 100), p.a <-> p.b
-FROM (SELECT ST_SetSRID(ST_MakePoint(x, 0), 4326)::geography AS a, ST_SetSRID(ST_MakePoint(0, x), 4326)::geography AS b
-	FROM generate_series(1, 1) AS x) AS p`
-
-// WithGeography prepares sessions for readers who ask for distances, and keeps
-// two of them ready: opening one takes longer than most reads.
-func (o Options) WithGeography() Options {
-	o.WarmUp = warmGeography
-	o.MinConns, o.MinIdleConns = max(o.MinConns, 2), max(o.MinIdleConns, 2)
-	return o
-}
-
 // Pool wraps the pgx pool with validated limits.
 type Pool struct {
 	pool *pgxpool.Pool
@@ -102,9 +83,6 @@ func Open(ctx context.Context, dsn string, opts Options) (*Pool, error) {
 	}
 	if opts.MinConns < 0 || opts.MinConns > opts.MaxConns {
 		return nil, fmt.Errorf("database: min conns must be within [0, max conns]")
-	}
-	if opts.MinIdleConns < 0 || opts.MinIdleConns > opts.MaxConns {
-		return nil, fmt.Errorf("database: min idle conns must be within [0, max conns]")
 	}
 	if opts.ConnectTimeout <= 0 {
 		return nil, fmt.Errorf("database: connect timeout must be positive")
@@ -124,8 +102,8 @@ func Open(ctx context.Context, dsn string, opts Options) (*Pool, error) {
 	}
 	cfg.MaxConns = opts.MaxConns
 	cfg.MinConns = opts.MinConns
-	cfg.MinIdleConns = opts.MinIdleConns
 	cfg.MaxConnLifetime = opts.MaxConnLifetime
+	cfg.MaxConnLifetimeJitter = opts.MaxConnLifetime / 6
 	cfg.MaxConnIdleTime = opts.MaxConnIdleTime
 	cfg.HealthCheckPeriod = opts.HealthCheckPeriod
 	cfg.ConnConfig.ConnectTimeout = opts.ConnectTimeout
@@ -142,36 +120,11 @@ func Open(ctx context.Context, dsn string, opts Options) (*Pool, error) {
 			cfg.ConnConfig.RuntimeParams[name] = value
 		}
 	}
-	if opts.WarmUp != "" {
-		cfg.AfterConnect = warmUp(opts.WarmUp)
-	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("database: open pool: %w", err)
 	}
 	return &Pool{pool: pool}, nil
-}
-
-// The server ends a slow warm-up and the session stays usable; the client limit
-// is for a server that stopped answering, and costs the connection.
-const (
-	warmUpServerLimit = time.Second
-	warmUpClientLimit = 3 * time.Second
-)
-
-// warmUp runs statement on a new connection. Only a connection that broke on
-// the way is refused: a failed statement leaves a cold but working session.
-func warmUp(statement string) func(context.Context, *pgx.Conn) error {
-	// One message is one transaction, so the limit ends with the statement.
-	bounded := fmt.Sprintf("SET LOCAL statement_timeout = %d; %s", warmUpServerLimit.Milliseconds(), statement)
-	return func(ctx context.Context, conn *pgx.Conn) error {
-		ctx, cancel := context.WithTimeout(ctx, warmUpClientLimit)
-		defer cancel()
-		if _, err := conn.PgConn().Exec(ctx, bounded).ReadAll(); err != nil && conn.IsClosed() {
-			return fmt.Errorf("database: connection lost while it was prepared: %w", err)
-		}
-		return nil
-	}
 }
 
 // plannerSettings match the servers this runs on: SSD storage with the data

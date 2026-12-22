@@ -121,14 +121,18 @@ const (
 // readRooms leaves two connections that no anonymous read can hold: signed,
 // account and company requests have no room and are never refused here. A
 // nearby search is answered from memory, but without that copy it costs the
-// database ten times a station screen, so it never shares their room. Routes
+// database ten times a station screen, so it never shares their room. A place
+// is mostly spent waiting for the processor between two queries, not in the
+// database: four places for the station screens refused readers while the
+// database was half idle. Routes
 // are calculated in memory, and a driver photo waits for the storage with no
 // connection in hand, so these two are not counted.
-var readRooms = map[string]int{roomStations: 4, roomNearby: 2, roomCommunity: 2, roomReference: 2, roomRoutes: 2, roomPhotos: 16}
+var readRooms = map[string]int{roomStations: 8, roomNearby: 2, roomCommunity: 3, roomReference: 3, roomRoutes: 2, roomPhotos: 16}
 
-// readRoomWait is how long a read queues before it is refused: longer than an
-// ordinary burst, shorter than a person or an installed app waits.
-const readRoomWait = time.Second
+// readRoomWait is how long a read queues before it is refused: longer than the
+// pause after a release or while the host is short of processor time, shorter
+// than a person or an installed app waits.
+const readRoomWait = 3 * time.Second
 
 // readRoom places an anonymous read. Answers held in memory, the
 // conversation streams (they have their own limits) and every read that needs

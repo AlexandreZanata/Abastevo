@@ -161,8 +161,8 @@ func TestReadinessMeasuresTheDatabaseNotTheRequestQueue(t *testing.T) {
 	h, _ := startAPIProcess(t, dsn.String(), private)
 	h.call(h.req("GET", "/health/ready", nil), 200)
 
-	// Signed requests have no room, so only they can still hold all twelve.
-	release := stuck(t, f, "identity_challenges", 15, 12, func(int) *http.Request {
+	// Signed requests have no room, so only they can still hold all eighteen.
+	release := stuck(t, f, "identity_challenges", 21, 18, func(int) *http.Request {
 		body, _ := json.Marshal(map[string]string{"fingerprint": newAPIKey(t).fp, "purpose": "REGISTER"})
 		return h.req("POST", "/v1/identity/challenges", body)
 	})
@@ -175,7 +175,7 @@ func TestReadinessMeasuresTheDatabaseNotTheRequestQueue(t *testing.T) {
 	}
 	release()
 	exposed := scrape()
-	if !strings.Contains(exposed, "\ndb_pool_max 12\n") || !strings.Contains(exposed, "# TYPE db_pool_waits_total counter") {
+	if !strings.Contains(exposed, "\ndb_pool_max 18\n") || !strings.Contains(exposed, "# TYPE db_pool_waits_total counter") {
 		t.Fatalf("no pool totals:\n%s", exposed)
 	}
 	for name, least := range map[string]float64{"db_pool_waits_total": 3, "db_pool_wait_seconds_total": 3} {
@@ -200,7 +200,7 @@ func TestStuckReadsAreRefusedAndLeaveRoomForTheRest(t *testing.T) {
 	f := orgtest.New(t)
 	private, scrape := metricsAddress(t)
 	h, _ := startAPIProcess(t, f.AdminDSN, "ANPFUEL_FORUM_ENABLED=true", "ANPFUEL_PUBLIC_CACHE_MB=1", private)
-	release := stuck(t, f, "forum_posts", 30, 2, func(i int) *http.Request {
+	release := stuck(t, f, "forum_posts", 30, 3, func(i int) *http.Request {
 		return h.req("GET", fmt.Sprintf("/v1/forum/posts?limit=%d", i+1), nil)
 	})
 
@@ -213,7 +213,7 @@ func TestStuckReadsAreRefusedAndLeaveRoomForTheRest(t *testing.T) {
 	}
 	h.challenge(newAPIKey(t).fp, "REGISTER")
 
-	time.Sleep(1500 * time.Millisecond)
+	time.Sleep(3500 * time.Millisecond)
 	var served, refused int
 	for _, got := range release() {
 		switch got.status {
@@ -221,21 +221,21 @@ func TestStuckReadsAreRefusedAndLeaveRoomForTheRest(t *testing.T) {
 			served++
 		case http.StatusServiceUnavailable:
 			refused++
-			if got.retryAfter == "" || got.cache != "no-store" || got.took > 3*time.Second {
+			if got.retryAfter == "" || got.cache != "no-store" || got.took > 5*time.Second {
 				t.Fatalf("refusal: %+v", got)
 			}
 		default:
 			t.Fatalf("unexpected answer: %+v", got)
 		}
 	}
-	if served != 2 || refused != 28 {
+	if served != 3 || refused != 27 {
 		t.Fatalf("served %d, refused %d of 30 stuck reads", served, refused)
 	}
 
 	h.call(h.req("GET", "/v1/stations?municipality_code=3550308", nil), 200) // held since the read above
 	exposed := scrape()
 	for name, want := range map[string]float64{
-		`http_refused_total{cause="busy",kind="community"}`: 28,
+		`http_refused_total{cause="busy",kind="community"}`: 27,
 		`public_cache_reads_total{outcome="hit"}`:           1,
 		`public_cache_reads_total{outcome="miss"}`:          1,
 	} {
@@ -245,7 +245,7 @@ func TestStuckReadsAreRefusedAndLeaveRoomForTheRest(t *testing.T) {
 	}
 
 	// The vote tally of a price report answers anybody, signed or not.
-	release = stuck(t, f, "community_observations", 12, 2, func(int) *http.Request {
+	release = stuck(t, f, "community_observations", 12, 3, func(int) *http.Request {
 		return h.req("GET", "/v1/observations/c0000000-0000-4000-8000-000000000001/helpfulness?decision_sequence=1", nil)
 	})
 	h.call(h.req("GET", "/v1/stations?municipality_code=3550308&limit=7", nil), 200)

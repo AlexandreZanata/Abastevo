@@ -48,7 +48,7 @@ identifier or a position:
 | `code` | Level | Fields | Meaning |
 |---|---|---|---|
 | `http.request` | info | `method route status duration_ms` | Every request, also one whose connection was cut |
-| `http.slow` | warning | `method route status duration_ms` | A request took longer than 1 s. Live streams and requests that carry a file are left out |
+| `http.slow` | warning | `method route status duration_ms` | A request took longer than 1 s after it got its place in a room; the wait before is not counted. Live streams and requests that carry a file are left out |
 | `http.panic` | error | `method route cause frames` | A handler crashed: the Go type of the cause and the first functions of this repository, with file and line. The value is never logged |
 
 A crash after the first byte of the answer cuts the connection, so half an

@@ -252,9 +252,6 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		return regions.Lookup(ip)
 	}}
-	router.Use(httpserver.WarnSlow(logger, time.Second, func(r *http.Request) bool {
-		return isConversationStream(r) || transferDeadline(cfg)(r) > 0
-	}))
 	router.Use(traffic.Measure)
 	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds, usageRecorder.Observe))
 	organizationTelemetry, err := orgapi.Observe(metricsReg)
@@ -280,9 +277,14 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	router.Use(httpserver.AnswerExpired, sharedReads.Middleware)
 	router.Use(clientAllowances(cfg.PublicReadsPerSecond, clientIP, refused("client"), nil)...)
 	router.Use(loadshed.New(readRooms, readRoomWait, readRoom, refused("busy")).Middleware)
+	// Innermost, so that it names the slow routes and not those that queued
+	// behind them.
+	router.Use(httpserver.WarnSlow(logger, time.Second, func(r *http.Request) bool {
+		return isConversationStream(r) || transferDeadline(cfg)(r) > 0
+	}))
 	// Lazy pool: the process boots (live, not ready) while PostgreSQL is
 	// down. Closed after the server drains, at shutdown.
-	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.RequestOptions().WithGeography())
+	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.RequestOptions())
 	if err != nil {
 		return err
 	}

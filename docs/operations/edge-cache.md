@@ -198,20 +198,21 @@ one allowance.
 
 ## Rooms for anonymous reads
 
-Anonymous reads share the request pool (12 connections) in rooms, so one kind
+Anonymous reads share the request pool (18 connections) in rooms, so one kind
 never takes the place of another or of a signed request, which has no room. The
 vote tally of a price report is one anonymous read with or without a signature.
 
 | Room | At once | Reads |
 |---|---:|---|
-| stations | 4 | `/v1/stations*` except nearby |
+| stations | 8 | `/v1/stations*` except nearby |
 | nearby | 2 | `/v1/stations/nearby`; needs a connection only while the copy in memory is missing |
-| community | 2 | community, forum, feedback, contributors, vote tally of a price report |
-| reference | 2 | ranking, map assertions, quality, charging, public catalogs, shared vehicle proposals |
+| community | 3 | community, forum, feedback, contributors, vote tally of a price report |
+| reference | 3 | ranking, map assertions, quality, charging, public catalogs, shared vehicle proposals |
 | routes | 2 | trip and freight; processor only, no connection |
 | photos | 16 | driver photos; they wait for the storage without a connection |
 
-A read waits up to one second for its place. Then it gets `503`
+A read waits up to three seconds for its place, with at most 1,024 in the queue
+of a room. Then it gets `503`
 `request.overloaded` with `Retry-After`, `no-store` and no database work. The
 sizes live in `backend/cmd/api/public_reads.go`; a new anonymous route needs a
 room or a written reason there, and a test checks it.

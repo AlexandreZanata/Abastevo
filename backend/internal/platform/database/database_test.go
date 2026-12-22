@@ -13,8 +13,6 @@ func TestOpenRejectsBadOptions(t *testing.T) {
 		"negative max":      func(o *Options) { o.MaxConns = -1 },
 		"negative min":      func(o *Options) { o.MinConns = -1 },
 		"min above max":     func(o *Options) { o.MinConns = o.MaxConns + 1 },
-		"negative min idle": func(o *Options) { o.MinIdleConns = -1 },
-		"idle above max":    func(o *Options) { o.MinIdleConns = o.MaxConns + 1 },
 		"zero connect":      func(o *Options) { o.ConnectTimeout = 0 },
 		"zero healthcheck":  func(o *Options) { o.HealthCheckPeriod = 0 },
 		"negative idle":     func(o *Options) { o.MaxConnIdleTime = -time.Second },
@@ -44,5 +42,16 @@ func TestDefaultOptionsSane(t *testing.T) {
 	}
 	if opts.ConnectTimeout <= 0 {
 		t.Errorf("ConnectTimeout must be positive: %+v", opts)
+	}
+}
+
+func TestConnectionsOpenedTogetherDoNotEndTogether(t *testing.T) {
+	pool, err := Open(context.Background(), "postgres://u:p@127.0.0.1:1/db", RequestOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if jitter := pool.Underlying().Config().MaxConnLifetimeJitter; jitter < time.Minute {
+		t.Fatalf("lifetimes differ by at most %v", jitter)
 	}
 }

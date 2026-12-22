@@ -15,7 +15,7 @@ import (
 // maxQueue bounds the memory of the readers waiting for one room. It is long
 // on purpose: a reader who waits costs less than one who is refused at once
 // and repeats the request.
-const maxQueue = 512
+const maxQueue = 1024
 
 // retryAfterSeconds spaces the next attempt of a refused reader.
 const retryAfterSeconds = "2"
