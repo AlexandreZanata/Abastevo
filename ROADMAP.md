@@ -123,7 +123,7 @@ The organic growth and multilingual items follow
 
 ## Infrastructure/CD
 
-- **Deploy agent acceptance on the VPS.** Broken-image automatic rollback, contract-floor refusal and landing rollback drills; three measured zero-unavailable rollouts of real releases (surge is on since 2026-12-22, two restarts measured without a lost request); migration rehearsal on a restored dump; confirm which zero-downtime pieces are installed. (ZD-01–ZD-07)
+- **Deploy agent acceptance on the VPS.** Contract-floor refusal and landing rollback drills (broken images: see [capacity](docs/operations/capacity.md#when-something-fails)); three measured zero-unavailable rollouts of real releases (surge is on since 2026-12-22, two restarts measured without a lost request); migration rehearsal on a restored dump; confirm which zero-downtime pieces are installed. (ZD-01–ZD-07)
 - **Deploy operations.** Status screen, owner failure notification, retention/GC of images, releases and backups, verified pause procedure; fix the `imagePullPolicy` drift. (ZD-08)
 - **Hand-managed pieces into signed releases.** Web Caddy config, worker environment (forum, portal URLs and indexing; branch `forum-enable-staging` holds an unmerged manifest change), registry-sync tool releases, charging review timers. (EVC-08)
 - **National overlay automation.** Rebuild when a new data generation or ANP week lands (today a manual `mapoverlay` run), switch atomically, keep the previous release; document the national location pipeline rerun cadence with byte-identical reruns.
@@ -135,6 +135,7 @@ The organic growth and multilingual items follow
 - **Direct requests to the host.** The refusal of requests that skip the CDN is written and off. First compare the address list with the published one on a schedule: one missing range refuses real visitors.
 - **Replace the photo storage server.** It is an archived MinIO build with unpatched advisories. The API shields it from the internet; choose a maintained S3 server, move the files and rotate the key.
 - **Own dispatcher for photo checks.** They share the serial dispatcher of the worker, so one long job delays every photo. Measure the speed with real photos first.
+- **Network rule for the database.** The file is ready and must not be applied yet: with a rule in place the cluster refuses the first 0.4 to 1.5 s of every new pod, and the migration, backup and registry Jobs connect only once. Make them wait for the database first.
 - **Alert for refused readers.** The API counts refused requests, and no alert reads the counter yet.
 - **Restart policy of the host Caddy (owner).** The unit does not restart after a crash, and the versioned global options are not installed, because both touch every site of the shared host.
 

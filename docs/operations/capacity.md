@@ -39,6 +39,25 @@ the load starting right after a restart of the API:
 answered from an index in memory. Repeated reads come from the
 [in-process cache](edge-cache.md#in-process-shared-cache).
 
+## When something fails
+
+Drills on the same copy, with 200 requests per second arriving:
+
+| Failure | What readers saw | Back by itself |
+|---|---|---|
+| API restarted by a release | nothing | no gap |
+| API process killed | 9 of 9 000 requests lost, others waited up to 4 s | 3 s |
+| Worker killed | nothing; the running job was finished later | yes |
+| Photo storage killed or unreachable for 30 s | nothing on pages and prices | yes |
+| Database killed | about half the answers came from memory, the rest failed | 24 s |
+| Database frozen, stopped or unreachable for 30 to 60 s | answers from memory for the first seconds, then most failed | within seconds of its return |
+| Database disk full | reads went on, writes failed | when space returned |
+| 20 000 jobs in the queue | nothing; the slowest 5 % took 30 ms | yes |
+| Release that crashes, hangs, does not exist or fails its last check | nothing; the previous images stayed or came back within 36 s | yes |
+
+There is one database. While it is away most pages fail, and only a second one
+or the edge cache would change that.
+
 ## Database settings
 
 Kept in the data directory with `ALTER SYSTEM`, so they survive a restart and a
