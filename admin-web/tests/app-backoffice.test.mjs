@@ -121,6 +121,27 @@ test('moderation shows the content as text, and a lost answer repeats the same d
   assert.equal(page.byId('moderation-status').textContent, 'Conteúdo retirado. Nenhuma denúncia aguardando.');
 });
 
+test('a charging report says what each decision does to its text', async () => {
+  const sent = [];
+  const note = { ...report, target_type: 'CHARGING_OBSERVATION', priority: 'P3', reason: 'NOTE_REVIEW' };
+  const page = await open('/admin/moderation/', (input, init) => {
+    if (init.method === 'POST') {
+      sent.push(JSON.parse(init.body));
+      return jsonResponse(200, { id: note.id, status: 'REJECTED' });
+    }
+    if (input.startsWith('/v1/admin/moderation/cases?')) return jsonResponse(200, { items: [note], counts: [{ target_type: note.target_type, open: 1 }], next_cursor: '' });
+    return jsonResponse(200, { case: note, history: [], allowed: ['REVIEW', 'INVALIDATE', 'RESOLVE', 'DISMISS'], content: { state: 'PENDING', author: '', title: 'Eletroposto Modelo', body: 'cabo curto', created_at: null, station: null, facts: { connector: 'CCS2', price_milli_brl: 1890, unit: 'kWh', reports: 0 } } });
+  });
+  await press(page.byId('moderation-list'), 'Relato de recarga · Texto novo para ler · Baixa');
+  const detail = page.byId('moderation-case');
+  assert.match(detail.textContent, /Pendente.*1,890.*CCS2.*cabo curto/s);
+  assert.deepEqual(buttons(detail).map((b) => b.textContent), ['Colocar em análise', 'Retirar o relato', 'Manter o relato sem o texto', 'Publicar o texto']);
+  typeReason(detail, 'Texto útil e sem dados pessoais');
+  await press(detail, 'Publicar o texto');
+  assert.deepEqual(sent, [{ action: 'DISMISS', reason: 'Texto útil e sem dados pessoais' }]);
+  assert.match(page.byId('moderation-status').textContent, /^Texto publicado\./);
+});
+
 const station = { id: id(3), name: 'Posto Modelo', uf: 'MT' };
 const request = { id: id(4), station, cnpj: '11222333000181', role: 'administrator', state: 'in_review', documents: 1, documents_until: '2026-12-23T12:00:00Z', competing: true, created_at: '2026-12-22T12:00:00Z', updated_at: '2026-12-22T12:00:00Z' };
 const requestDetail = {
