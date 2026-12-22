@@ -187,9 +187,10 @@ the schema is not the one it was built for.
   `database schema is not compatible`. Run the migrations; do not restart it.
 - **Leases.** A lease lasts 5 minutes and the running handler renews it every
   100 seconds, so an expired lease means a dead worker and the job is claimed
-  again. A job whose worker died on its last attempt parks as dead with
-  `lease expired on the last attempt`: look for an out-of-memory kill or a
-  crash of the worker container at that time.
+  again. A job whose worker died on its last attempt runs once more, so that
+  its handler can settle what was left. If the worker dies again, the job parks
+  as dead with `lease expired on the last attempt`: look for an out-of-memory
+  kill or a crash of the worker container at that time.
 - **Shutdown.** A rollout interrupts running handlers. The interrupted job goes
   back to the queue at once with its attempt given back; it is not a failure.
   A handler can also postpone its job in the same way while another process

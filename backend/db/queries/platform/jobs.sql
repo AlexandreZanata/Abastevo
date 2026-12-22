@@ -9,8 +9,9 @@ RETURNING id;
 
 -- name: ClaimJob :one
 -- A running handler renews its lease, so an expired one belongs to a worker
--- that died. A job that did so on its last attempt parks here: it never
--- reached FailJob, and claiming it again would repeat the crash forever.
+-- that died. If that was the last attempt, the job runs once more: a handler
+-- may settle its own records on that run. If the worker dies again the job
+-- parks here, because it never reaches FailJob and would crash forever.
 WITH exhausted AS (
     UPDATE job_queue AS e SET
         status = 'dead',
@@ -21,7 +22,7 @@ WITH exhausted AS (
     WHERE e.id IN (
         SELECT x.id FROM job_queue AS x
         WHERE x.status = 'leased' AND x.lease_expires_at < now()
-            AND x.attempts >= x.max_attempts
+            AND x.attempts > x.max_attempts
             AND (@kind = '' OR x.kind = @kind)
             AND NOT (x.kind = ANY(@excluded_kinds::text[]))
         FOR UPDATE SKIP LOCKED
@@ -36,7 +37,7 @@ UPDATE job_queue AS j SET
     attempts = j.attempts + 1
 WHERE j.id = (
     SELECT id FROM job_queue
-    WHERE (status = 'queued' OR (status = 'leased' AND lease_expires_at < now() AND attempts < max_attempts))
+    WHERE (status = 'queued' OR (status = 'leased' AND lease_expires_at < now() AND attempts <= max_attempts))
         AND not_before <= now()
         AND (@kind = '' OR kind = @kind)
         AND NOT (kind = ANY(@excluded_kinds::text[]))

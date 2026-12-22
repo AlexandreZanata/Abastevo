@@ -92,9 +92,43 @@ func expireLease(t *testing.T, pool *pgxpool.Pool, key string) {
 	}
 }
 
+// A handler can settle its own records on the last attempt. When the worker
+// dies during that attempt, one more run must still let it do so.
+func TestLastAttemptLostWithItsWorkerIsSettledOnce(t *testing.T) {
+	var runs []int32
+	settling := settlingHandler{run: func(job Job) { runs = append(runs, job.Attempts) }}
+	d, pool := freshDispatcher(t, map[string]Handler{"settles": settling})
+	ctx := context.Background()
+	if _, err := Enqueue(ctx, pool, "settles", []byte(`{"version":1}`), "settles", 1, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Queue.Claim(ctx, "settles", "killed", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	expireLease(t, pool, "settles")
+	if found, err := d.RunOnce(ctx); !found || err != nil {
+		t.Fatalf("the handler never settled the lost attempt: %v %v", found, err)
+	}
+	if len(runs) != 1 || runs[0] != 2 {
+		t.Fatalf("runs = %v, want one run past the limit", runs)
+	}
+	if status, _ := jobStatus(t, pool, "settles"); status != "done" {
+		t.Fatalf("status = %s", status)
+	}
+}
+
+type settlingHandler struct{ run func(Job) }
+
+func (settlingHandler) Kind() string { return "settles" }
+func (settlingHandler) Version() int { return 1 }
+func (h settlingHandler) Handle(_ context.Context, job Job) error {
+	h.run(job)
+	return nil
+}
+
 // A job that kills its worker never reaches Fail, so the claim itself must
 // stop repeating it.
-func TestExpiredLeaseParksAtTheAttemptLimit(t *testing.T) {
+func TestExpiredLeaseParksAfterItsRecoveryRun(t *testing.T) {
 	d, pool := freshDispatcher(t, nil)
 	ctx := context.Background()
 	if _, err := Enqueue(ctx, pool, "crasher", []byte(`{"version":1}`), "crasher", 2, time.Time{}); err != nil {
@@ -103,9 +137,9 @@ func TestExpiredLeaseParksAtTheAttemptLimit(t *testing.T) {
 	if _, err := Enqueue(ctx, pool, "neighbour", []byte(`{"version":1}`), "neighbour", 1, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
-	for attempt := 1; attempt <= 2; attempt++ {
+	for attempt := 1; attempt <= 3; attempt++ { // Two attempts and the recovery run.
 		if job, err := d.Queue.Claim(ctx, "crasher", "crashing", time.Minute); err != nil || job.Attempts != int32(attempt) {
-			t.Fatalf("attempt %d below the limit: %+v %v", attempt, job, err)
+			t.Fatalf("run %d: %+v %v", attempt, job, err)
 		}
 		expireLease(t, pool, "crasher")
 	}
@@ -117,7 +151,7 @@ func TestExpiredLeaseParksAtTheAttemptLimit(t *testing.T) {
 		t.Fatalf("a foreign lane parked the job: %s", status)
 	}
 	if job, err := d.Queue.Claim(ctx, "crasher", "survivor", time.Minute); !errors.Is(err, ErrNoJob) {
-		t.Fatalf("a job over its limit was claimed: attempts=%d %v", job.Attempts, err)
+		t.Fatalf("a job was claimed after its recovery run: attempts=%d %v", job.Attempts, err)
 	}
 	var status, reason string
 	if err := pool.QueryRow(ctx, `SELECT status, last_error FROM job_queue WHERE dedupe_key='crasher'`).Scan(&status, &reason); err != nil {
@@ -127,7 +161,7 @@ func TestExpiredLeaseParksAtTheAttemptLimit(t *testing.T) {
 		t.Fatalf("status=%s reason=%q", status, reason)
 	}
 	// The parked job does not cost the general lane its next claim.
-	if _, err := pool.Exec(ctx, `UPDATE job_queue SET status='leased', attempts=2, lease_expires_at=now()-interval '1 second' WHERE dedupe_key='crasher'`); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE job_queue SET status='leased', attempts=3, lease_expires_at=now()-interval '1 second' WHERE dedupe_key='crasher'`); err != nil {
 		t.Fatal(err)
 	}
 	job, err := d.Queue.Claim(ctx, "", "general", time.Minute)

@@ -172,8 +172,9 @@ func Enqueue(ctx context.Context, db platform.DBTX, kind string, payload []byte,
 }
 
 // Claim takes the oldest claimable job of a kind ("" for any), fencing it
-// with a fresh lease token. Expired leases re-enter the pool automatically
-// until the job has used its attempts; then they park in DEAD.
+// with a fresh lease token. Expired leases re-enter the pool automatically.
+// After the last attempt that happens once, with Attempts above MaxAttempts,
+// so that the handler can settle what the dead worker left; then they park.
 func (q *Queue) Claim(ctx context.Context, kind, workerID string, leaseTTL time.Duration) (Job, error) {
 	return q.claim(ctx, kind, workerID, leaseTTL, nil)
 }
