@@ -2,22 +2,6 @@
 
 This epic delivers the organization's asset register (vehicles, machines, implements, tanks, tenure, unit and cost-centre history), assignments, reservations, blocks, derived availability, the supplier registry and meter readings kept as append-only evidence with corrections, replacement, reset and rollover. The specification is [modules/fleet](../modules/fleet.md); rules are `BR-FLEET` and `BR-METER`. Tasks tagged cut C1 give the first operational cut an asset, an assignment and validated readings. Three panel screens of the specification have no task in [INDEX](INDEX.md) yet: SCR-FLEET-05 (lifecycle, tenure, transfer), SCR-FLEET-07 (suppliers) and the replacement dialog SCR-METER-04, which needs EMP-METER-005; they are named in the tasks that provide their commands.
 
-### EMP-FLEET-004 — Tenure kinds: owned, leased, rented, third-party, loaned
-- **Meta:** module FLEET · phase F2 · cut - · priority P1 · type API · size S · state TODO
-- **Objective:** Let the organization state how it holds each asset and until when, so that leased, rented, third-party and borrowed assets are managed beside owned ones.
-- **Rules and use cases:** BR-FLEET-012, BR-FLEET-013, UC-FLEET-03
-- **Depends on:** EMP-FLEET-002
-- **Read first:** [modules/fleet](../modules/fleet.md) §3 and §4 (tenure rules); [06-domain-model](../domain-model.md) §5 and §6.
-- **Scope:** in: tenure period table with an exclusion constraint, the five kinds, counterpart name and contract reference, expected end, read of the history, `fleet.tenure.changed` · out: linking the counterpart to a supplier record (after EMP-FLEET-009), recurring lease costs (expenses epic), delivery of the expected-end alert (notification epic), lending out (a block, EMP-FLEET-007).
-- **Areas:** existing: `backend/db/migrations/`, `contracts/openapi/v1.yaml` · new (proposed): `backend/internal/modules/fleet/application/`, `backend/db/queries/fleet/`
-- **Steps:** 1) Migration with the period table and a backfill of one `OWNED` period for existing assets from their creation instant. 2) Command "change tenure" that closes the current period and opens the next in one transaction. 3) Contract and vectors. 4) Tests for the one-period-per-instant invariant.
-- **Deliverable:** Tenure history readable and changeable through the contract.
-- **Acceptance:** AC1 at any instant from acquisition exactly one tenure period applies; AC2 a new period closes the previous one at its start and rewrites nothing earlier; AC3 a kind held from others without a counterpart is refused with `VALIDATION_FAILED`; AC4 the personal data stored about a third-party holder is the name and the contract reference only.
-- **Negative cases:** two concurrent changes leave no overlap and no gap; a start before the current period's start; another organization's asset; a role without `fleet.asset.manage`.
-- **Validation:** V-SQL, V-ISO, V-AUTHZ, V-API, V-PRIV · migration: additive table with backfill · rollback: capability flag off; table remains
-- **Risks and assumptions:** The backfill assumes assets created before this task are owned; the panel must let a manager correct that. The counterpart becomes a supplier reference only when the supplier registry exists.
-- **Done when:** The invariant test passes after random sequences of tenure changes.
-
 ### EMP-FLEET-012 — Panel: fleet list, detail and assignments
 - **Meta:** module FLEET · phase F2 · cut C1 · priority P0 · type WEB · size M · state TODO
 - **Objective:** Give managers the screens to register assets, see the fleet and assign drivers, so that the first cut can be set up without direct database work.

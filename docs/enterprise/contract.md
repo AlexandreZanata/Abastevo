@@ -10150,6 +10150,21 @@ operator path; it does not enable anything by itself.
   receipt, an operating cost or a payable that gains a supplier must name one of
   the same organization that is not archived, or is refused. A record that
   already names one keeps it after the archive and can still be worked on.
+- **B-BR-EMP-683 — How an asset is held is a history.** Who holds
+  `fleet.asset.manage` over an asset that is not disposed of states that it is
+  owned, leased, rented, held for a third party or borrowed, from an instant on
+  (UC-FLEET-03). A period lasts until the next one starts, so no instant has
+  two or none. The start is after the start of the current period, not before
+  the recorded acquisition and never in the future. An asset with no record is
+  owned. Nothing recorded is changed or deleted; the period the member saw
+  travels with the command and a stale one is `CONFLICT`.
+- **B-BR-EMP-684 — What is held from others says from whom.** Every kind except
+  owned names a supplier in use (B-BR-EMP-682) and may state a contract
+  reference of 80 characters and an expected end, a calendar day. Reaching that
+  day changes nothing. The history keeps an archived supplier.
+- **B-BR-EMP-685 — Who sees the asset sees how it is held.** The history needs
+  `fleet.asset.read` over the asset and shows the supplier's name and the
+  contract reference, never a document or a contact. The audit stores neither.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10179,3 +10194,8 @@ operator path; it does not enable anything by itself.
   and chooses it by name, without seeing the CPF. Bruno tries to register the
   same CPF and is told that a supplier in use has it. A year later Carla archives
   the workshop: the old order still names it, a new one cannot.
+- **BUC-EMP-368 — A rented truck is bought.** Ana records a truck as rented from
+  "Locadora Sul" since June, contract 12/2026, until next June. In December the
+  company buys it and she records it as owned. The list shows the rent from June
+  to December and the ownership since then. Bruno, who still had the old screen
+  open, tries to record a lease and is told that the record changed.
