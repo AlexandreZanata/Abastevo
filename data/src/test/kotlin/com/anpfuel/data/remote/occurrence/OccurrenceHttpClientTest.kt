@@ -87,7 +87,7 @@ class OccurrenceHttpClientTest {
 
     @Test fun `cancellation stops transport without caching`(@TempDir dir: File) = runTest {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(page()).throttleBody(1, 5, TimeUnit.SECONDS))
+            server.enqueue(MockResponse().setBody(page()).throttleBody(1, 1, TimeUnit.SECONDS))
             val cache = QualityPublicCache(File(dir, "cache"))
             val api = OccurrenceHttpClient(OkHttpClient(), server.url("/").toString(), cache)
             val job = launch { api.records() }
