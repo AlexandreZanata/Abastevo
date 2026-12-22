@@ -30,6 +30,7 @@ func readSitemaps(t *testing.T, out string) string {
 }
 
 func TestBuildSitemapsSplitsFamiliesUnderTheURLLimit(t *testing.T) {
+	t.Parallel()
 	entries := []sitemapEntry{
 		{Route: "/precos/", Family: familyHub, LastMod: "2026-10-18"},
 		{Route: "/fiscalizacao/", Family: familyFiscalHub, LastMod: "2026-10-20"},
@@ -96,6 +97,7 @@ func TestBuildSitemapsSplitsFamiliesUnderTheURLLimit(t *testing.T) {
 }
 
 func TestBuildSitemapsPartitionsPricesByLocale(t *testing.T) {
+	t.Parallel()
 	entries := []sitemapEntry{
 		{Route: "/precos/mt/", Locale: "pt-BR", Family: familyState, LastMod: "2026-11-14"},
 		{Route: "/en/fuel-prices/mt/", Locale: "en", Family: familyState, LastMod: "2026-11-14"},
@@ -127,6 +129,7 @@ func TestBuildSitemapsPartitionsPricesByLocale(t *testing.T) {
 }
 
 func TestGeneratedSitemapIndexAndDataDates(t *testing.T) {
+	t.Parallel()
 	out := filepath.Join(t.TempDir(), "portal")
 	if _, err := Generate(Options{SnapshotDir: writeFixture(t), OutputDir: out, Indexable: true, SiteURL: "https://portal.example"}); err != nil {
 		t.Fatal(err)
@@ -161,6 +164,7 @@ func TestGeneratedSitemapIndexAndDataDates(t *testing.T) {
 }
 
 func TestVerifyRejectsSitemapIndexTampering(t *testing.T) {
+	t.Parallel()
 	generate := func(t *testing.T) string {
 		t.Helper()
 		out := filepath.Join(t.TempDir(), "portal")

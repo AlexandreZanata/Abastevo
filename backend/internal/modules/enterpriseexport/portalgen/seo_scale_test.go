@@ -17,6 +17,7 @@ import (
 // registry cities, then verifies the default per-page gzip budget and the
 // link graph still hold.
 func TestDenseCityAndStatePagesFitTheHTMLBudget(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("dense portal build")
 	}

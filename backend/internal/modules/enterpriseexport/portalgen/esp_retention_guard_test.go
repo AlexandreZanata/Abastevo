@@ -36,6 +36,7 @@ func releaseJSAssets(t *testing.T, artifact string) []string {
 }
 
 func TestRetentionKeepsCurrentAssetsBeyondKeep(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidateWithJS(t, "Retention A", "globalThis.__retentionA=1;\n")
 	second := releaseCandidateWithJS(t, "Retention B", "globalThis.__retentionB=2;\n")
@@ -71,6 +72,7 @@ func TestRetentionKeepsCurrentAssetsBeyondKeep(t *testing.T) {
 }
 
 func TestFirstPublicationRetainsEveryCurrentAsset(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	artifact := releaseCandidateWithJS(t, "Retention First", "globalThis.__retentionFirst=1;\n")
 	manifest, err := readPortalManifest(artifact)
@@ -93,6 +95,7 @@ func TestFirstPublicationRetainsEveryCurrentAsset(t *testing.T) {
 }
 
 func TestPromotionFailsBeforeSwitchWhenRequiredAssetsDoNotFit(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidateWithJS(t, "Budget A", "globalThis.__budgetA=1;\n")
 	second := releaseCandidateWithJS(t, "Budget B", "globalThis.__budgetB=2;\n")
@@ -129,6 +132,7 @@ func TestPromotionFailsBeforeSwitchWhenRequiredAssetsDoNotFit(t *testing.T) {
 }
 
 func TestSafeRetainedAssetPath(t *testing.T) {
+	t.Parallel()
 	for _, valid := range []string{"assets/app.js", "assets/nested/app.css", "assets/a/b/c.json"} {
 		if got, ok := safeRetainedAssetPath(valid); !ok || got != valid {
 			t.Errorf("valid path %q rejected: %q %v", valid, got, ok)
@@ -142,6 +146,7 @@ func TestSafeRetainedAssetPath(t *testing.T) {
 }
 
 func TestRetentionHandlesNestedAssetsAndWithdrawPurgesThem(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	content := "sha256:" + strings.Repeat("a", 64)
 	name := strings.TrimPrefix(content, "sha256:")
@@ -199,6 +204,7 @@ func TestRetentionHandlesNestedAssetsAndWithdrawPurgesThem(t *testing.T) {
 }
 
 func TestRetentionRejectsConflictingSharedPaths(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	firstContent := "sha256:" + strings.Repeat("b", 64)
 	secondContent := "sha256:" + strings.Repeat("c", 64)
@@ -235,6 +241,7 @@ func TestRetentionRejectsConflictingSharedPaths(t *testing.T) {
 }
 
 func TestRetainAssetsRequiresCurrentState(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		t.Fatal(err)

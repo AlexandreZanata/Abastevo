@@ -36,6 +36,7 @@ func planForum(t *testing.T, rows ...enterpriseexport.ForumPost) *forumPlan {
 }
 
 func TestForumSlugsFollowTheSharedRuleWithACap(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"Etanol ou Gasolina? A regra dos 70% em Cuiabá": "etanol-ou-gasolina-a-regra-dos-70-em-cuiaba",
 		"Alta Floresta D'Oeste: preços":                 "alta-floresta-doeste-precos",
@@ -61,6 +62,7 @@ func TestForumSlugsFollowTheSharedRuleWithACap(t *testing.T) {
 }
 
 func TestForumRoutesAreStableUniqueAndOrderIndependent(t *testing.T) {
+	t.Parallel()
 	a := forumRow("abcdef12-0000-4000-8000-000000000001", "FUELS", "Combustíveis", "Preço da gasolina")
 	plan := planForum(t, a)
 	if got := plan.Posts[0].Route; got != "/forum/combustiveis/preco-da-gasolina-abcdef12/" {
@@ -103,6 +105,7 @@ func TestForumRoutesAreStableUniqueAndOrderIndependent(t *testing.T) {
 }
 
 func TestForumHeadsAreUniqueAndBounded(t *testing.T) {
+	t.Parallel()
 	a := forumRow("aaaaaaaa-0000-4000-8000-000000000001", "FUELS", "Combustíveis", "Preço da gasolina")
 	b := forumRow("bbbbbbbb-0000-4000-8000-000000000002", "FUELS", "Combustíveis", "Preço da gasolina")
 	c := forumRow("cccccccc-0000-4000-8000-000000000003", "ELECTRIC", "Eletromobilidade", "Preço da gasolina")
@@ -131,6 +134,7 @@ func TestForumHeadsAreUniqueAndBounded(t *testing.T) {
 }
 
 func TestForumFuelProductsMapToFuelHubs(t *testing.T) {
+	t.Parallel()
 	for wire, product := range forumFuelProducts {
 		if fuelSlug(product) == "" {
 			t.Errorf("forum fuel %s maps to %s without a hub slug", wire, product)
@@ -154,6 +158,7 @@ func postContent(t *testing.T, page string) string {
 }
 
 func TestForumPagesOnTheGeneratedPortal(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	pages := portalPages(t, out)
 	forumPages := []string{"forum/index.html", "forum/combustiveis/index.html", "forum/eletromobilidade/index.html",
@@ -303,6 +308,7 @@ func stripTags(body string) string {
 }
 
 func TestForumEscapesHostileText(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	body := readPortal(t, out, forumPost4)
 	for _, forbidden := range []string{"<script>alert", "<img src=x", "<b>negrito", "</script><b>"} {
@@ -332,6 +338,7 @@ func TestForumEscapesHostileText(t *testing.T) {
 // post, as the next release after a hide does: the page is gone (404), the
 // sitemap and every module drop it, and no link points at it.
 func TestForumPostLeavesTheNextRelease(t *testing.T) {
+	t.Parallel()
 	snapshot := writeSEOFixtureWithoutForum(t)
 	posts := seoForumFixture()
 	writeForumSection(t, snapshot, append(posts[:2:2], posts[3]))
@@ -360,6 +367,7 @@ func TestForumPostLeavesTheNextRelease(t *testing.T) {
 }
 
 func TestPortalWithoutForumHasNoForumRoutes(t *testing.T) {
+	t.Parallel()
 	out := filepath.Join(t.TempDir(), "portal")
 	if _, err := Generate(Options{SnapshotDir: writeSEOFixtureWithoutForum(t), OutputDir: out, Indexable: true, SiteURL: seoSite, LandingURL: seoSite}); err != nil {
 		t.Fatal(err)
@@ -381,6 +389,7 @@ func TestPortalWithoutForumHasNoForumRoutes(t *testing.T) {
 }
 
 func TestOfficialOnlyBuildHasNoForum(t *testing.T) {
+	t.Parallel()
 	snapshot := writeSEOFixture(t)
 	writeOfficialFixture(t, snapshot)
 	out := filepath.Join(t.TempDir(), "portal")
@@ -396,6 +405,7 @@ func TestOfficialOnlyBuildHasNoForum(t *testing.T) {
 }
 
 func TestForumSectionMustMatchTheExportManifest(t *testing.T) {
+	t.Parallel()
 	cases := map[string]func(t *testing.T, dir string){
 		"count mismatch": func(t *testing.T, dir string) {
 			writeForumSection(t, dir, seoForumFixture())
@@ -424,6 +434,7 @@ func TestForumSectionMustMatchTheExportManifest(t *testing.T) {
 }
 
 func TestForumInvalidRowsFailClosed(t *testing.T) {
+	t.Parallel()
 	for name, mutate := range map[string]func(*enterpriseexport.ForumPost){
 		"duplicate id":            nil,
 		"upper-case id":           func(p *enterpriseexport.ForumPost) { p.PostID = strings.ToUpper(p.PostID) },
@@ -453,6 +464,7 @@ func TestForumInvalidRowsFailClosed(t *testing.T) {
 // the category hub is bounded, every page fits the HTML gzip budget and
 // every post keeps at least three inbound body links.
 func TestForumAtScaleFitsTheBudgets(t *testing.T) {
+	t.Parallel()
 	posts := make([]enterpriseexport.ForumPost, 0, 400)
 	body := strings.TrimSpace(strings.Repeat("Parágrafo editorial longo sobre preços e consumo de combustível. ", 60))
 	if utf8.RuneCountInString(body) > 4000 {
@@ -485,6 +497,7 @@ func TestForumAtScaleFitsTheBudgets(t *testing.T) {
 }
 
 func TestForumSinglePostKeepsThreeInboundLinks(t *testing.T) {
+	t.Parallel()
 	snapshot := writeSEOFixtureWithoutForum(t)
 	writeForumSection(t, snapshot, seoForumFixture()[3:])
 	out := filepath.Join(t.TempDir(), "portal")
@@ -498,6 +511,7 @@ func TestForumSinglePostKeepsThreeInboundLinks(t *testing.T) {
 }
 
 func TestForumLandingRouteGuideChip(t *testing.T) {
+	t.Parallel()
 	t.Run("renders_chip_when_landing_enabled_and_route_allowlisted", func(t *testing.T) {
 		posts := seoForumFixture()
 		posts[0].LandingRoute = "/guias/etanol-ou-gasolina/"

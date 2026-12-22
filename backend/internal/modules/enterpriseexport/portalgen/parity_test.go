@@ -12,6 +12,7 @@ import (
 )
 
 func TestFuelRatioIsExactRoundsHalfUpAndNeedsBothSamples(t *testing.T) {
+	t.Parallel()
 	sample := func(sum int64, stations int) analytics.Summary {
 		return analytics.Summary{SumMilliBRL: sum, StationCount: stations}
 	}
@@ -51,6 +52,7 @@ func TestFuelRatioIsExactRoundsHalfUpAndNeedsBothSamples(t *testing.T) {
 }
 
 func TestRatioRouteIsReservedAndHasItsOwnFamily(t *testing.T) {
+	t.Parallel()
 	const slug = "etanol-ou-gasolina"
 	if isFuelSlug(slug) || knownUF(strings.ToUpper(slug)) {
 		t.Fatalf("%q is also a fuel slug or a state code", slug)
@@ -67,6 +69,7 @@ func TestRatioRouteIsReservedAndHasItsOwnFamily(t *testing.T) {
 }
 
 func TestRatioPageListsOnlyAreasWithBothSamples(t *testing.T) {
+	t.Parallel()
 	out := generatePricePortal(t, nil)
 	pages := portalPages(t, out)
 	page, ok := pages["precos/etanol-ou-gasolina/index.html"]
@@ -135,6 +138,7 @@ func TestRatioPageListsOnlyAreasWithBothSamples(t *testing.T) {
 }
 
 func TestSampleCalculatorLinksUseOnlyDisplayedMeansAndSurveyEnd(t *testing.T) {
+	t.Parallel()
 	pages := portalPages(t, generatePricePortal(t, nil))
 	for _, locale := range []struct{ prices, tool string }{
 		{"precos/", "/ferramentas/etanol-ou-gasolina/"},
@@ -157,6 +161,7 @@ func TestSampleCalculatorLinksUseOnlyDisplayedMeansAndSurveyEnd(t *testing.T) {
 }
 
 func TestRatioLineAndLinksAppearOnlyWhereTheAreaHasARatio(t *testing.T) {
+	t.Parallel()
 	out := generatePricePortal(t, nil)
 	pages := portalPages(t, out)
 	const link = `<a href="/precos/etanol-ou-gasolina/">Ver por estado e cidade</a>`
@@ -199,6 +204,7 @@ func TestRatioLineAndLinksAppearOnlyWhereTheAreaHasARatio(t *testing.T) {
 }
 
 func TestRatioPageNeedsTheNationalRatio(t *testing.T) {
+	t.Parallel()
 	// Without ethanol there is no ratio anywhere: no page, no line, no link.
 	out := generatePricePortal(t, func(_ *[]enterpriseexport.Station, prices *[]enterpriseexport.Price) {
 		kept := (*prices)[:0]
@@ -229,6 +235,7 @@ func TestRatioPageNeedsTheNationalRatio(t *testing.T) {
 }
 
 func TestRatioPageWithoutALandingHasNoLandingLinks(t *testing.T) {
+	t.Parallel()
 	out := filepath.Join(t.TempDir(), "portal")
 	if _, err := Generate(Options{SnapshotDir: writePricePagesSnapshot(t, nil), OutputDir: out, Indexable: true, SiteURL: seoSite}); err != nil {
 		t.Fatal(err)
@@ -246,6 +253,7 @@ func TestRatioPageWithoutALandingHasNoLandingLinks(t *testing.T) {
 }
 
 func TestCityDetourIncludesOnlyValidPricePairs(t *testing.T) {
+	t.Parallel()
 	pages := portalPages(t, generatePricePortal(t, nil))
 	want := "/ferramentas/encher-o-tanque/#desvio=6250,"
 	for _, route := range []string{"precos/mt/cuiaba/", "precos/gasolina-comum/mt/cuiaba/"} {

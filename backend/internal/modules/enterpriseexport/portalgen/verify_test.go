@@ -70,6 +70,7 @@ func refreshPortalManifest(t *testing.T, dir string) {
 }
 
 func TestVerifyNoindexArtifactAndSitemap(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	noindex := filepath.Join(t.TempDir(), "noindex")
 	generated, err := Generate(Options{SnapshotDir: snapshot, OutputDir: noindex})
@@ -137,6 +138,7 @@ func TestVerifyNoindexArtifactAndSitemap(t *testing.T) {
 }
 
 func TestVerifyReproducibleBuildsAndTampering(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	first := filepath.Join(t.TempDir(), "first")
 	second := filepath.Join(t.TempDir(), "second")
@@ -161,6 +163,7 @@ func TestVerifyReproducibleBuildsAndTampering(t *testing.T) {
 }
 
 func TestVerifyRejectsTamperingBudgetsAndPrivateFields(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	base := filepath.Join(t.TempDir(), "base")
 	if _, err := Generate(Options{SnapshotDir: snapshot, OutputDir: base}); err != nil {
@@ -272,6 +275,7 @@ func TestVerifyRejectsTamperingBudgetsAndPrivateFields(t *testing.T) {
 }
 
 func TestVerifyRejectsNonContentAddressedAssetsAndMixedRelease(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	t.Run("asset", func(t *testing.T) {
 		out := filepath.Join(t.TempDir(), "asset")
@@ -323,6 +327,7 @@ func TestVerifyRejectsNonContentAddressedAssetsAndMixedRelease(t *testing.T) {
 }
 
 func TestHostileSourceTextIsEscapedAndVerified(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixtureWith(t, func(stations *[]enterpriseexport.Station, prices *[]enterpriseexport.Price) {
 		(*stations)[0].DisplayName = `<script>alert("x")</script>`
 		(*stations)[0].OperationStatus = `"><img src=x onerror=alert(1)>`
@@ -384,6 +389,7 @@ func TestHostileSourceTextIsEscapedAndVerified(t *testing.T) {
 }
 
 func TestVerifyOfficialSitemapCensus(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
 	out := filepath.Join(t.TempDir(), "official-indexable")
@@ -420,6 +426,7 @@ func TestVerifyOfficialSitemapCensus(t *testing.T) {
 }
 
 func TestVerifyOfficialOnlyFileAllowlist(t *testing.T) {
+	t.Parallel()
 	newOfficialOnly := func(t *testing.T) string {
 		t.Helper()
 		snapshot := writeFixture(t)

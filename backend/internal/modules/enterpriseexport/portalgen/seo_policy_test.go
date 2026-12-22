@@ -7,6 +7,7 @@ import (
 )
 
 func TestPageIndexablePolicy(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		facts indexFacts
@@ -42,6 +43,7 @@ func TestPageIndexablePolicy(t *testing.T) {
 }
 
 func TestRobotsValueHonoursGlobalSwitch(t *testing.T) {
+	t.Parallel()
 	if got := robotsValue(false, true); got != "noindex,nofollow" {
 		t.Errorf("global off = %q", got)
 	}
@@ -54,6 +56,7 @@ func TestRobotsValueHonoursGlobalSwitch(t *testing.T) {
 }
 
 func TestRecentSurveyWeeksAndStationGate(t *testing.T) {
+	t.Parallel()
 	revisions := map[string]enterpriseexport.Revision{}
 	// Ten weekly revisions plus a correction of the newest week.
 	for i := 0; i < 10; i++ {

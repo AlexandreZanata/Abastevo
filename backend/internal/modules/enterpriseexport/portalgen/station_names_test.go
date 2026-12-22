@@ -9,6 +9,7 @@ import (
 )
 
 func TestPortalCanonicalNamesStaySearchableAndRenderSecondaryLegalName(t *testing.T) {
+	t.Parallel()
 	snapshot := writeFixtureWith(t, func(stations *[]enterpriseexport.Station, _ *[]enterpriseexport.Price) {
 		(*stations)[0].LegalName = "Comercial Sintética LTDA 12345678909"
 		(*stations)[1].LegalName = "  posto   BETA "
