@@ -477,7 +477,7 @@
           },
           "sha256": "c79dad7e044de8677486be6dbd801e2fc210eebdc477319c8606baad5124ecd7",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "appSourceCommit": "43661d16c8439a9d13ffc575a6a88de48e56b2fb"
         },
         {
           "file": "02-station-cards.png",
@@ -527,7 +527,7 @@
           },
           "sha256": "196cc4aa53f8cb70b4f93013643d8a7e781ab564ce6d26a85fea2659c13e0f03",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
+          "appSourceCommit": "43661d16c8439a9d13ffc575a6a88de48e56b2fb"
         },
         {
           "file": "04-search-by-name.png",
@@ -544,7 +544,7 @@
           },
           "sha256": "6d30ebaf3277e9dfbc14054cd2a3df1a42b0ee19cf4a9c2a40b4d98cfaf802a1",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "c0e9cf448eb83fde9d14dbc111d425762162d900"
+          "appSourceCommit": "43661d16c8439a9d13ffc575a6a88de48e56b2fb"
         },
         {
           "file": "05-station-profile.png",
@@ -1174,7 +1174,7 @@
           },
           "sha256": "6416d7401add894dcaceed9160828d3f1be05c123abeea6ec0ac9cd566bf3e49",
           "capturedOn": "2026-12-22",
-          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
+          "appSourceCommit": "43661d16c8439a9d13ffc575a6a88de48e56b2fb"
         },
         {
           "file": "03-diesel-s10-trend.png",
