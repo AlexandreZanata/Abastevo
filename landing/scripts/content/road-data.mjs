@@ -225,8 +225,8 @@ export function loadRoadData(dir) {
 // Inmetro prints every brand in capitals, and Volkswagen as "VW". The pages show
 // the name each brand uses; one that is not listed is only recased.
 const BRAND_NAMES = new Map([
-  ['VW', 'Volkswagen'], ['CITROEN', 'Citroën'], ['MCLAREN', 'McLaren'], ['CAOA CHERY', 'CAOA Chery'],
-  ...['BMW', 'BYD', 'GAC', 'GWM', 'JAC', 'MG', 'MINI', 'RAM'].map((name) => [name, name]),
+  ['VW', 'Volkswagen'], ['CITROEN', 'Citroën'], ['MCLAREN', 'McLaren'], ['CAOA CHERY', 'CAOA Chery'], ['CAOA CHANGAN', 'CAOA Changan'],
+  ...['BAIC', 'BMW', 'BYD', 'GAC', 'GWM', 'JAC', 'MG', 'MINI', 'RAM'].map((name) => [name, name]),
 ]);
 
 export function brandName(name) {

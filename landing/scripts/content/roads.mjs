@@ -201,6 +201,9 @@ function statePage({ site, data, entry, locale, stateRoute }) {
 /** Road codes that never break at the hyphen. */
 const roadCodes = (roads) => roads.map((road) => `<span class="road-code">${esc(road)}</span>`).join(', ') || '—';
 
+/** ANEEL writes its acts in capitals; long capitals are hard to read. */
+const sentenceCase = (value) => (value === value.toUpperCase() ? value.charAt(0) + value.slice(1).toLowerCase() : value);
+
 const phoneLink = (number) => `<a class="road-phone" href="tel:${esc(number.replace(/[^\d+]/g, ''))}">${esc(number)}</a>`;
 
 function freeFlowPage({ data, entry, locale, stateRoute }) {
@@ -376,7 +379,7 @@ function energyPage({ data, entry, locale }) {
         rows: [...distributors].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((item) => [
           esc(item.name), tariff(item.kwh_e4, locale), tariff(item.kwh_e4 + flag.surcharge_e4, locale),
           `<span>${item.valid_to ? `${shortDate(item.valid_from, locale)} – ${shortDate(item.valid_to, locale)}` : `${text(locale)('energy.since')} ${shortDate(item.valid_from, locale)}`}</span>`,
-          item.act ? esc(item.act) : '—',
+          item.act ? esc(sentenceCase(item.act)) : '—',
         ]),
       }), { group: true }),
       entry.html,

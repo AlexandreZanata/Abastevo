@@ -69,7 +69,7 @@ test('a toll without an identified state stays in the search and in the open dat
 });
 
 test('brands in capitals are shown with the name the brand uses', () => {
-  const shown = { FIAT: 'Fiat', VW: 'Volkswagen', 'MERCEDES-BENZ': 'Mercedes-Benz', 'LAND ROVER': 'Land Rover', 'CAOA CHERY': 'CAOA Chery', BYD: 'BYD', CITROEN: 'Citroën', Aurora: 'Aurora' };
+  const shown = { BAIC: 'BAIC', 'CAOA CHANGAN': 'CAOA Changan', FIAT: 'Fiat', VW: 'Volkswagen', 'MERCEDES-BENZ': 'Mercedes-Benz', 'LAND ROVER': 'Land Rover', 'CAOA CHERY': 'CAOA Chery', BYD: 'BYD', CITROEN: 'Citroën', Aurora: 'Aurora' };
   for (const [printed, name] of Object.entries(shown)) assert.equal(brandName(printed), name);
 });
 

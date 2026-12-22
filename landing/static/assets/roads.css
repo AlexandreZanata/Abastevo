@@ -62,7 +62,7 @@
 .road-doc .road-fine { max-width: 56rem; margin: 1rem 0 0; font-size: .9375rem; }
 .road-notes { display: grid; gap: .5rem; max-width: 48rem; margin: 0; padding-left: 1.25rem; line-height: 1.6; color: var(--muted); }
 .road-emergency { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
-.road-emergency a { display: flex; align-items: center; gap: 1rem; min-height: 72px; padding: .75rem 1.25rem; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; }
+.road-emergency a { display: flex; align-items: center; gap: 1rem; height: 100%; min-height: 72px; padding: .75rem 1.25rem; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; }
 .road-emergency a:hover { border-color: var(--ink); }
 .road-emergency strong { font-family: var(--display); font-size: 1.75rem; font-weight: 800; letter-spacing: -.03em; }
 
