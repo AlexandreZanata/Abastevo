@@ -31,15 +31,18 @@ python3 infra/stripe/pauta.py test --account "$MERCHANT_ID" --state-dir "$STATE_
 ## Deployment sequence
 
 1. Deploy the signed release with the migrations and public landing page.
-   Ensure the application runtime role has the [generated grants](../../infra/db/runtime-role.sql)
-   for the **exact** deployed schema, following [runtime role activation](enterprise-activation.md).
+   The migration job adds the [generated grants](../../infra/db/runtime-role.sql)
+   of the release to the runtime role and prints `runtime grants added`
+   ([runtime role](enterprise-activation.md)). Check that line.
    A pod restart alone does not apply Kubernetes environment references.
 2. Check that the public catalog shows current samples, prices and the
    correct city destinations. While the provider is unset, the webhook
    returns 503 and sales stay closed. Run the same provisioning command
    with `--webhook` for the intended mode once the route is reachable.
-   Never point two modes at the same running service. Test on an isolated
-   installation or local signed replay before configuring the live endpoint.
+   Never point two modes at the same running service. The API refuses to start
+   with test mode unless `ANPFUEL_ENV` is `development`, so a test purchase
+   never grants a term in the public database. Test on an isolated installation
+   or local signed replay before configuring the live endpoint.
 3. Supply Secret `abastevo-pauta` only to the API through the [deployment references](../../infra/k8s/staging/api-deployment.yaml).
    Use a protected file or secret input stream. Do not use shell arguments,
    service logs or a ConfigMap for secret values. Map the fields below.

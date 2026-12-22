@@ -45,3 +45,20 @@ func TestPautaSwitchesRequireExplicitSeparateCredentials(t *testing.T) {
 		t.Fatal("settings leak")
 	}
 }
+
+// A test checkout would grant a real term in a shared database.
+func TestPautaTestModeStaysInDevelopment(t *testing.T) {
+	vars := map[string]string{keyDatabaseURL: "postgres://app:synthetic@db/app?sslmode=require", keyCanonicalHost: "fuel.example.org", keyCursorSecret: strings.Repeat("a", 32)}
+	for _, name := range []string{"PRICE_ID", "LINK_ID", "LINK_URL", "PORTAL_URL", "WEBHOOK_SECRET"} {
+		vars["ANPFUEL_PAUTA_"+name] = "synthetic-payment-setting"
+	}
+	for _, c := range []struct {
+		env, mode string
+		ok        bool
+	}{{"development", "test", true}, {"staging", "test", false}, {"production", "test", false}, {"staging", "live", true}, {"production", "live", true}} {
+		vars[keyEnv], vars["ANPFUEL_PAUTA_MODE"] = c.env, c.mode
+		if _, err := load(envFunc(vars)); (err == nil) != c.ok {
+			t.Errorf("%s with %s mode: %v", c.env, c.mode, err)
+		}
+	}
+}
