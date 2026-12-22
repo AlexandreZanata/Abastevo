@@ -1416,13 +1416,12 @@ def reach_checks(browser, page, origin, headers, dsn, org, vehicle, member_name,
         person.goto(origin + "/empresas/")
         person.locator("#account-key").fill(member_key)
         capture_panel_login(person, lambda: person.locator("#login-button").click())
-        if person.locator("#organization-open").is_enabled():
-            person.locator("#organization-select").select_option(org)
-            person.locator("#organization-open").click()
+        person.locator("#organization-select").select_option(org)
+        person.locator("#organization-open").click()
         expect(person.locator("#scope-note")).to_contain_text("cobre uma parte da empresa")
-        for id in ("fleet-panel", "expenses-panel", "fuels-panel"):
+        for id in ("fleet-panel", "mission-board", "trips-panel", "checks-panel"):
             expect(person.locator("#" + id)).to_be_visible()
-        for id in ("budgets-panel", "roles-panel"):
+        for id in ("budgets-panel", "roles-panel", "fuels-panel", "employee-access"):
             expect(person.locator("#" + id)).to_be_hidden()
         person.locator("#fleet-load").click()
         expect(person.locator("#fleet-list")).to_contain_text(vehicle)

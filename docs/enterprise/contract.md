@@ -10336,7 +10336,7 @@ operator path; it does not enable anything by itself.
   correction file lists what is left.
 - **BUC-EMP-372 — The branch supervisor.** João supervises Norte only. He opens
   the fleet and sees the 12 vehicles of Norte, searches "abc-1d23" and finds the
-  plate, and reviews the fuelings recorded in Norte. A truck that moved to Sul
+  plate, and reviews the trips recorded in Norte. A truck that moved to Sul
   last week left his fleet list, but the trip it made in Norte before that stays
   in his review queue. Ana, who manages the company, sees both.
 - **BUC-EMP-387 — The branch gets its supervisor.** Ana owns the company. She
