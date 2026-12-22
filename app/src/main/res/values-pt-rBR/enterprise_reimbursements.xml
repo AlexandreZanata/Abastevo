@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-780: what the company still owes the member -->
+<resources>
+    <string name="enterprise_reimbursements_title">Reembolsos</string>
+    <string name="enterprise_reimbursements_open">Abrir reembolsos</string>
+    <string name="enterprise_reimbursements_copy">Despesas aprovadas que você pagou do seu bolso.</string>
+    <string name="enterprise_reimbursements_total">A empresa ainda deve a você</string>
+    <string name="enterprise_reimbursements_money">R$ %1$s</string>
+    <string name="enterprise_reimbursements_checked">Consultado em %1$s</string>
+    <string name="enterprise_reimbursements_refresh">Consultar agora</string>
+    <string name="enterprise_reimbursements_history">Mostrar também as já pagas</string>
+    <string name="enterprise_reimbursements_more">Mostrar mais</string>
+    <string name="enterprise_reimbursements_empty">Não há nada a receber agora. Uma despesa aparece aqui depois que a empresa aprova.</string>
+    <string name="enterprise_reimbursements_empty_history">Ainda não há reembolso.</string>
+    <string name="enterprise_reimbursements_fuel">Abastecimento</string>
+    <string name="enterprise_reimbursements_due">Valor: R$ %1$s</string>
+    <string name="enterprise_reimbursements_paid">Pago pela empresa: R$ %1$s</string>
+    <string name="enterprise_reimbursements_remaining">Falta receber: R$ %1$s</string>
+    <string name="enterprise_reimbursements_to_return">A empresa pagou R$ %1$s a mais. Fale com a empresa sobre a devolução.</string>
+    <string name="enterprise_reimbursements_state_open">Aguardando pagamento</string>
+    <string name="enterprise_reimbursements_state_part">Pago em parte</string>
+    <string name="enterprise_reimbursements_state_settled">Pago</string>
+    <string name="enterprise_reimbursements_state_overpaid">Pago a mais</string>
+    <string name="enterprise_reimbursements_offline">Sem conexão. Conecte-se para consultar o que a empresa deve a você.</string>
+    <string name="enterprise_reimbursements_offline_kept">Sem conexão. Estes valores são da última consulta.</string>
+    <string name="enterprise_reimbursements_failed">Não foi possível consultar agora. Tente de novo.</string>
+    <string name="enterprise_reimbursements_failed_kept">Não foi possível consultar agora. Estes valores são da última consulta.</string>
+    <string name="enterprise_reimbursements_denied">Você não tem acesso aos reembolsos nesta empresa.</string>
+</resources>

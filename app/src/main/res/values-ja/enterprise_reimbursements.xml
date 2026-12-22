@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-780: what the company still owes the member -->
+<resources>
+    <string name="enterprise_reimbursements_title">立替金の精算</string>
+    <string name="enterprise_reimbursements_open">立替金の精算を開く</string>
+    <string name="enterprise_reimbursements_copy">承認済みで、あなたが立て替えた費用です。</string>
+    <string name="enterprise_reimbursements_total">会社からの未払い額</string>
+    <string name="enterprise_reimbursements_money">R$ %1$s</string>
+    <string name="enterprise_reimbursements_checked">確認日時: %1$s</string>
+    <string name="enterprise_reimbursements_refresh">今すぐ確認</string>
+    <string name="enterprise_reimbursements_history">支払い済みも表示</string>
+    <string name="enterprise_reimbursements_more">さらに表示</string>
+    <string name="enterprise_reimbursements_empty">現在、受け取るものはありません。会社が承認した費用がここに表示されます。</string>
+    <string name="enterprise_reimbursements_empty_history">精算はまだありません。</string>
+    <string name="enterprise_reimbursements_fuel">給油</string>
+    <string name="enterprise_reimbursements_due">金額: R$ %1$s</string>
+    <string name="enterprise_reimbursements_paid">会社の支払い額: R$ %1$s</string>
+    <string name="enterprise_reimbursements_remaining">未受取額: R$ %1$s</string>
+    <string name="enterprise_reimbursements_to_return">会社が R$ %1$s 多く支払いました。返金については会社に相談してください。</string>
+    <string name="enterprise_reimbursements_state_open">支払い待ち</string>
+    <string name="enterprise_reimbursements_state_part">一部支払い済み</string>
+    <string name="enterprise_reimbursements_state_settled">支払い済み</string>
+    <string name="enterprise_reimbursements_state_overpaid">過払い</string>
+    <string name="enterprise_reimbursements_offline">接続がありません。会社の未払い額を確認するには接続してください。</string>
+    <string name="enterprise_reimbursements_offline_kept">接続がありません。これは前回確認した金額です。</string>
+    <string name="enterprise_reimbursements_failed">今は確認できません。もう一度お試しください。</string>
+    <string name="enterprise_reimbursements_failed_kept">今は確認できません。これは前回確認した金額です。</string>
+    <string name="enterprise_reimbursements_denied">この会社では精算を表示する権限がありません。</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-780: what the company still owes the member -->
+<resources>
+    <string name="enterprise_reimbursements_title">Erstattungen</string>
+    <string name="enterprise_reimbursements_open">Erstattungen öffnen</string>
+    <string name="enterprise_reimbursements_copy">Genehmigte Kosten, die du selbst bezahlt hast.</string>
+    <string name="enterprise_reimbursements_total">Die Firma schuldet dir noch</string>
+    <string name="enterprise_reimbursements_money">R$ %1$s</string>
+    <string name="enterprise_reimbursements_checked">Abgefragt am %1$s</string>
+    <string name="enterprise_reimbursements_refresh">Jetzt abfragen</string>
+    <string name="enterprise_reimbursements_history">Auch bereits bezahlte zeigen</string>
+    <string name="enterprise_reimbursements_more">Mehr anzeigen</string>
+    <string name="enterprise_reimbursements_empty">Zurzeit ist nichts offen. Kosten erscheinen hier, sobald die Firma sie genehmigt.</string>
+    <string name="enterprise_reimbursements_empty_history">Es gibt noch keine Erstattung.</string>
+    <string name="enterprise_reimbursements_fuel">Tankvorgang</string>
+    <string name="enterprise_reimbursements_due">Betrag: R$ %1$s</string>
+    <string name="enterprise_reimbursements_paid">Von der Firma bezahlt: R$ %1$s</string>
+    <string name="enterprise_reimbursements_remaining">Noch offen: R$ %1$s</string>
+    <string name="enterprise_reimbursements_to_return">Die Firma hat R$ %1$s zu viel bezahlt. Sprich mit der Firma über die Rückgabe.</string>
+    <string name="enterprise_reimbursements_state_open">Wartet auf Zahlung</string>
+    <string name="enterprise_reimbursements_state_part">Teilweise bezahlt</string>
+    <string name="enterprise_reimbursements_state_settled">Bezahlt</string>
+    <string name="enterprise_reimbursements_state_overpaid">Zu viel bezahlt</string>
+    <string name="enterprise_reimbursements_offline">Keine Verbindung. Verbinde dich, um abzufragen, was die Firma dir schuldet.</string>
+    <string name="enterprise_reimbursements_offline_kept">Keine Verbindung. Diese Beträge stammen von der letzten Abfrage.</string>
+    <string name="enterprise_reimbursements_failed">Die Abfrage ist jetzt nicht möglich. Versuche es noch einmal.</string>
+    <string name="enterprise_reimbursements_failed_kept">Die Abfrage ist jetzt nicht möglich. Diese Beträge stammen von der letzten Abfrage.</string>
+    <string name="enterprise_reimbursements_denied">Du hast in dieser Firma keinen Zugriff auf Erstattungen.</string>
+</resources>

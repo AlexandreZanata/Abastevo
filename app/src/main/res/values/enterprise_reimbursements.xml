@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-780: what the company still owes the member -->
+<resources>
+    <string name="enterprise_reimbursements_title">Reimbursements</string>
+    <string name="enterprise_reimbursements_open">Open reimbursements</string>
+    <string name="enterprise_reimbursements_copy">Approved costs that you paid out of your own pocket.</string>
+    <string name="enterprise_reimbursements_total">The company still owes you</string>
+    <string name="enterprise_reimbursements_money">R$ %1$s</string>
+    <string name="enterprise_reimbursements_checked">Checked on %1$s</string>
+    <string name="enterprise_reimbursements_refresh">Check now</string>
+    <string name="enterprise_reimbursements_history">Also show costs already paid</string>
+    <string name="enterprise_reimbursements_more">Show more</string>
+    <string name="enterprise_reimbursements_empty">There is nothing to receive now. A cost appears here after the company approves it.</string>
+    <string name="enterprise_reimbursements_empty_history">There is no reimbursement yet.</string>
+    <string name="enterprise_reimbursements_fuel">Fueling</string>
+    <string name="enterprise_reimbursements_due">Amount: R$ %1$s</string>
+    <string name="enterprise_reimbursements_paid">Paid by the company: R$ %1$s</string>
+    <string name="enterprise_reimbursements_remaining">Still to receive: R$ %1$s</string>
+    <string name="enterprise_reimbursements_to_return">The company paid R$ %1$s more than it owes. Talk to the company about the return.</string>
+    <string name="enterprise_reimbursements_state_open">Waiting for payment</string>
+    <string name="enterprise_reimbursements_state_part">Partly paid</string>
+    <string name="enterprise_reimbursements_state_settled">Paid</string>
+    <string name="enterprise_reimbursements_state_overpaid">Paid too much</string>
+    <string name="enterprise_reimbursements_offline">No connection. Connect to check what the company owes you.</string>
+    <string name="enterprise_reimbursements_offline_kept">No connection. These amounts are from the last check.</string>
+    <string name="enterprise_reimbursements_failed">It was not possible to check now. Try again.</string>
+    <string name="enterprise_reimbursements_failed_kept">It was not possible to check now. These amounts are from the last check.</string>
+    <string name="enterprise_reimbursements_denied">You do not have access to reimbursements in this company.</string>
+</resources>
