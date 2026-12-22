@@ -51,6 +51,7 @@ jobs:
         include:
           - { leg: walk, test: browser.py }
           - { leg: backoffice, test: backoffice.py }
+          - { leg: support, test: supportaccess.py }
     services:
       # Same images and settings as backend.yml: nothing outlives the job.
       postgres:

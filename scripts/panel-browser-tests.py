@@ -18,6 +18,7 @@ TESTS = Path(__file__).resolve().parents[1] / "business-web/tests"
 ELSEWHERE = {
     "browser.py": "real API and PostGIS: the walk leg of panels.yml",
     "backoffice.py": "real API, PostGIS and storage: the backoffice leg of panels.yml",
+    "supportaccess.py": "real API and PostGIS: the support leg of panels.yml",
     "caddy.py": "Caddy container: quick (web)",
     "native_mission.py": "started by TestMissionNativeSourceFixture",
 }

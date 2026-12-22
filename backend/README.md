@@ -124,8 +124,8 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
   (`python3 scripts/tests/test-backend-integration-shard.py`).
 - `.github/workflows/panels.yml` runs the browser tests of a pull request: every
   section of the company panel with synthetic data
-  (`scripts/panel-browser-tests.py`), the walk of the panel and the backoffice,
-  both against the real API. The test tools are pinned by hash in
+  (`scripts/panel-browser-tests.py`), and against the real API the walk of the
+  panel, the backoffice and the approved support access. The test tools are pinned by hash in
   `business-web/tests/requirements.txt`.
 - Unit tests, static checks and the vulnerability scan run once per commit, in
   `quick.yml`; `make quick-verify PART=go` is that runner.
