@@ -52,7 +52,8 @@ host's own disk:
   after a verified copy: newest 7 daily, then 4 Sunday copies, nothing past
   35 days; unknown names survive. A failed run deletes nothing.
 - **Before each release:** the deploy agent's verified `pre-<sha>-<ts>.dump`
-  in `/opt/abastevo-temp/backups/deploy-agent` (newest 7).
+  in `/opt/abastevo-temp/backups/deploy-agent` (newest 20, 4 GB: a day and a
+  half at the busiest release rate so far; `ABASTEVO_BACKUP_KEEP`).
 
 The [host check](../../infra/deploy/agent/README.md#host-check) pages
 `backup_stale` when no verified `daily-*` copy is younger than 26 hours,

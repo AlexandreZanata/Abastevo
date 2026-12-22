@@ -20,6 +20,7 @@ Verification and plan (every mode):
    GitHub request (see [GitHub API quota](#github-api-quota)).
 4. Compare with `current.json` and write a mode-600 plan receipt
    (`abastevo-deploy-plan-v1`; `action` is `no-change` when nothing differs).
+   Plan receipts leave after 14 days; deploy, failure and baseline receipts stay.
 
 Apply (`ABASTEVO_APPLY=1`), in fixed order:
 
@@ -27,8 +28,10 @@ Apply (`ABASTEVO_APPLY=1`), in fixed order:
    above the database, or when the target `schema_min_supported` is above the
    current floor (a contract change is never automatic).
 2. Verified backup Job (`pg_dump -Fc`, `pg_restore --list`, SHA-256 re-checked
-   on the host; last 7 kept).
-3. Migration Job with the signed `migrate` image (`backoffLimit: 0`).
+   on the host; last `ABASTEVO_BACKUP_KEEP` (20) kept).
+3. Migration Job with the signed `migrate` image (`backoffLimit: 0`). The
+   cluster ends every agent Job 15 s before `ABASTEVO_JOB_TIMEOUT`, so none goes
+   on after its release was refused; a Job that fails is noticed at once.
 4. One `kubectl set image` for the `api` and `worker` containers, then
    `rollout status`.
 5. Smoke: `/health/ready`, `/`, `/consultar/`, one station read and the search
@@ -45,7 +48,8 @@ Any failure after the image update runs `rollout undo` and restores the
 previous landing; earlier failures leave the cluster untouched. Failed applies
 write a failure receipt, and `current.json` changes only on success.
 Migrations are never rolled back; the additive window keeps the previous image
-valid.
+valid. A cluster call or Job that fails leaves its last three lines in the
+journal, with credentials in addresses cut.
 
 ## Commands
 
@@ -181,16 +185,16 @@ unit fails), every 4 hours while it keeps firing, and once when it resolves.
 | `backup_job_stale` | critical | CronJob `abastevo-daily-backup` missing, suspended or no success for 26 h |
 | `backup_stale` | critical | no verified `daily-*` copy younger than 26 h in `/opt/abastevo-temp/backups/daily` |
 | `offsite_stale` | warning | `.offsite-pulled` in that directory exists and is older than 72 h (the [off-host pull](../../../docs/operations/backup.md#off-host-copy) stopped) |
-| `check_failed` | critical | a check could not run (named in the notice); it is unknown, never green |
-
-Thresholds are `HOST_CHECK_*` variables in `host-check.py` (set them in a
-service drop-in). The unit fails only when a notice could not be sent or the
 | `release_rejected` | critical | the newest release was refused and the older one keeps running (`checked.json` against `current.json`); names the stage |
 | `deploy_hold` | critical | an incomplete rollback holds every release |
 | `pod_unhealthy` | critical | a service container died with an error in the last 12 min, cannot start (`CrashLoopBackOff`, image or config errors), or its pod is not ready for 5 min; Job pods are left out |
 | `api_errors` | warning, critical from 50% | at least 20 API answers and 5% of all since the last run are 5xx (health probes left out); names the worst route. Read from the pod's private metrics through a port-forward |
 | `edge_down` | critical | the host's `caddy.service` is not active |
 | `public_site_down` | critical | `https://abastevo.com.br/` or its `/health/ready` gives no 200 in three attempts 20 s apart, through DNS and Cloudflare |
+| `check_failed` | critical | a check could not run (named in the notice); it is unknown, never green |
+
+Thresholds are `HOST_CHECK_*` variables in `host-check.py` (set them in a
+service drop-in). The unit fails only when a notice could not be sent or the
 ledger could not be written; findings themselves keep it green. Run it by
 hand with `systemctl start abastevo-host-check.service` and read
 `journalctl -u abastevo-host-check.service -n 5`.

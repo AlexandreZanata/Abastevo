@@ -63,7 +63,7 @@ ABASTEVO_ROLLOUT_TIMEOUT="${ABASTEVO_ROLLOUT_TIMEOUT:-300}"
 ABASTEVO_JOB_TIMEOUT="${ABASTEVO_JOB_TIMEOUT:-300}"
 ABASTEVO_DB_IMAGE="${ABASTEVO_DB_IMAGE:-postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677}"
 ABASTEVO_DB_SECRET="${ABASTEVO_DB_SECRET:-abastevo-temp-secrets}"
-ABASTEVO_BACKUP_KEEP="${ABASTEVO_BACKUP_KEEP:-7}"
+ABASTEVO_BACKUP_KEEP="${ABASTEVO_BACKUP_KEEP:-20}"
 ABASTEVO_LANDING_KEEP="${ABASTEVO_LANDING_KEEP:-5}"
 ABASTEVO_ASSET_KEEP_DAYS="${ABASTEVO_ASSET_KEEP_DAYS:-30}"
 ABASTEVO_SMOKE_BASE_URL="${ABASTEVO_SMOKE_BASE_URL:-}"
@@ -424,6 +424,9 @@ receipt_tmp="$(mktemp "$ABASTEVO_RECEIPT_DIR/.plan.XXXXXX")"
 printf '%s\n' "$receipt" > "$receipt_tmp"
 chmod 0600 "$receipt_tmp"
 mv "$receipt_tmp" "$ABASTEVO_RECEIPT_DIR/$receipt_name"
+# A plan every four minutes only shows that the agent is alive; what happened to
+# a release is in the deploy, failure and baseline receipts, which stay.
+find "$ABASTEVO_RECEIPT_DIR" -maxdepth 1 -type f -name 'plan-*.json' -mtime +13 -delete
 
 log "plan written: $receipt_name ($action)"
 

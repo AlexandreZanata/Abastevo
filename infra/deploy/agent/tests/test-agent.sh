@@ -181,6 +181,13 @@ case "${cmd[0]:-}" in
                     printf '{"items":[{"metadata":{"name":"new"}},{"metadata":{"name":"old","deletionTimestamp":"2026-12-22T17:12:00Z"}}]}\n'
                 fi
                 ;;
+            job)
+                role="$(cat "${KUBECTL_JOBS_DIR:?}/${cmd[2]}.role" 2>/dev/null || true)"
+                if [[ "${KUBECTL_STUCK_ROLE:-}" == "$role" ]]; then printf '{"status":{"active":1}}\n'
+                elif [[ "${KUBECTL_FAIL_ROLE:-}" == "$role" ]]; then
+                    printf '{"status":{"conditions":[{"type":"FailureTarget","status":"True"},{"type":"Failed","status":"True"}]}}\n'
+                else printf '{"status":{"conditions":[{"type":"SuccessCriteriaMet","status":"True"},{"type":"Complete","status":"True"}]}}\n'; fi
+                ;;
             *) exit 1 ;;
         esac
         ;;
@@ -192,7 +199,10 @@ case "${cmd[0]:-}" in
         [[ -n "$name" && -n "$role" ]] || { rm -f "$tmp"; exit 1; }
         mv "$tmp" "$KUBECTL_JOBS_DIR/$name.yaml"
         printf '%s\n' "$role" > "$KUBECTL_JOBS_DIR/$name.role"
-        [[ "${KUBECTL_APPLY_FAIL:-0}" == "0" ]] || exit 1
+        if [[ "${KUBECTL_APPLY_FAIL:-0}" != "0" ]]; then
+            printf 'dial postgres://owner:fixture-password@db:5432/x\nError from server (Forbidden): exceeded quota: abastevo-temp-quota\n' >&2
+            exit 1
+        fi
         if [[ "$role" == "backup" ]]; then
             backup_dir="$(sed -n 's/^ *path: //p' "$KUBECTL_JOBS_DIR/$name.yaml" | tail -n1)"
             backup_name="$(sed -n 's/.*out="\/backup\/\([^"]*\)\.dump".*/\1/p' "$KUBECTL_JOBS_DIR/$name.yaml" | head -n1)"
@@ -207,17 +217,14 @@ case "${cmd[0]:-}" in
             fi
         fi
         ;;
-    wait)
-        job="${cmd[-1]#job/}"
-        role="$(cat "${KUBECTL_JOBS_DIR:?}/$job.role" 2>/dev/null || true)"
-        [[ "${KUBECTL_FAIL_ROLE:-}" != "$role" ]] || exit 1
-        ;;
     logs)
         job="${cmd[-1]#job/}"
         role="$(cat "${KUBECTL_JOBS_DIR:?}/$job.role" 2>/dev/null || true)"
         case "$role" in
             schema) printf '%s\n' "${KUBECTL_SCHEMA_DB:-000132}" ;;
-            migrate) printf '%s\n' "${KUBECTL_MIGRATE_LOG:-anpfuel migrate: applied [000133]}" ;;
+            migrate)
+                if [[ "${KUBECTL_FAIL_ROLE:-}" == migrate ]]; then printf 'anpfuel migrate: 000133: relation "x" already exists\n'
+                else printf '%s\n' "${KUBECTL_MIGRATE_LOG:-anpfuel migrate: applied [000133]}"; fi ;;
             backup) : ;;
             *) exit 1 ;;
         esac
@@ -440,7 +447,7 @@ run_agent_apply() {
         export ABASTEVO_SURGE_INTERVAL=1
         export ABASTEVO_SURGE_RESOURCE_QUOTA="abastevo-temp-quota"
         export ABASTEVO_ROLLOUT_TIMEOUT=30
-        export ABASTEVO_JOB_TIMEOUT=30
+        export ABASTEVO_JOB_TIMEOUT="${ABASTEVO_JOB_TIMEOUT:-30}"
         export ABASTEVO_BACKUP_KEEP=7
         export ABASTEVO_LANDING_KEEP=5
         export ABASTEVO_LOCK_FILE="$dir/state/apply.lock"
@@ -490,7 +497,7 @@ run_agent_baseline() {
         export SMOKE_MODE="${SMOKE_MODE:-ok}"
         export ABASTEVO_DB_IMAGE="postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677"
         export ABASTEVO_DB_SECRET="abastevo-temp-secrets"
-        export ABASTEVO_JOB_TIMEOUT=30
+        export ABASTEVO_JOB_TIMEOUT="${ABASTEVO_JOB_TIMEOUT:-30}"
         export ABASTEVO_LOCK_FILE="$dir/state/apply.lock"
         export KUBECTL_LOG="$dir/kubectl.log"
         export KUBECTL_JOBS_DIR="$dir/jobs"
@@ -598,6 +605,19 @@ else
 fi
 assert_absent "new release does not create current.json" "$CASE/state/current.json"
 assert_absent "new release does not call deployment tools" "$CASE/mutation"
+
+echo "== old plan receipts leave, outcomes stay =="
+CASE="$(new_case plan-prune)"
+for name in plan-old deploy-old failure-old baseline-old; do
+    printf '{}\n' > "$CASE/receipts/$name.json"
+    touch -d "15 days ago" "$CASE/receipts/$name.json"
+done
+printf '{}\n' > "$CASE/receipts/plan-recent.json"
+touch -d "13 days ago" "$CASE/receipts/plan-recent.json"
+expect_success "plan with old receipts" run_agent "$CASE"
+assert_eq "receipts after pruning" \
+    "$(find "$CASE/receipts" -type f -printf '%f\n' | sed -E 's/^plan-[0-9].*/plan-new/' | sort | tr '\n' ' ')" \
+    "baseline-old.json deploy-old.json failure-old.json plan-new plan-recent.json "
 
 echo "== unchanged release writes a no-change receipt =="
 CASE="$(new_case no-change)"
@@ -913,6 +933,30 @@ if [[ -n "$RECEIPT" ]]; then
 fi
 assert_eq "migrate failure current unchanged" "$(sha256sum "$CASE/state/current.json" | cut -d' ' -f1)" "$CURRENT_BEFORE"
 assert_eq "migrate failure no set image" "$(grep -c 'set image' "$CASE/kubectl.log" || true)" "0"
+assert_eq "migrate failure tells its reason" "$(grep -c 'relation "x" already exists' "$CASE/stderr.log" || true)" "1"
+
+echo "== apply: a migration never outlives its rejected release =="
+CASE="$(new_case apply-migrate-stuck)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+ABASTEVO_JOB_TIMEOUT=3 KUBECTL_STUCK_ROLE=migrate expect_failure "a migration past its limit is refused" run_agent_apply "$CASE"
+assert_eq "stuck migration is named" "$(grep -c 'job migrate-.* did not finish in 3s' "$CASE/stderr.log" || true)" "1"
+CASE="$(new_case apply-migrate-deadline)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+ABASTEVO_JOB_TIMEOUT=300 expect_success "apply with the live job limit" run_agent_apply "$CASE"
+for role in schema backup migrate; do
+    assert_eq "$role job ends before the agent gives up" \
+        "$(grep -c '^  activeDeadlineSeconds: 285$' "$(job_yaml_for_role "$CASE" "$role")" || true)" "1"
+done
+
+echo "== apply: a refused cluster call tells its reason, never a password =="
+CASE="$(new_case apply-refused-call)"
+make_current_old "$CASE"
+prepare_landing "$CASE" 1
+KUBECTL_APPLY_FAIL=1 expect_failure "refused cluster call" run_agent_apply "$CASE"
+assert_eq "refusal reason reaches the journal" "$(grep -c 'exceeded quota: abastevo-temp-quota' "$CASE/stderr.log" || true)" "1"
+assert_eq "no password reaches the journal" "$(grep -c 'fixture-password' "$CASE/stderr.log" || true)" "0"
 
 echo "== apply: broken rollout is undone =="
 CASE="$(new_case apply-rollout-fail)"
