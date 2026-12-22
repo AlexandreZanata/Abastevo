@@ -1,5 +1,6 @@
 package com.anpfuel.data.remote.roadcost
 
+import com.anpfuel.data.roadcost.ShippedRoadCosts
 import com.anpfuel.domain.energy.EnergyFlag
 import com.anpfuel.domain.vehicleeconomy.ModelFuel
 import com.anpfuel.domain.vehicleeconomy.ModelPropulsion
@@ -67,7 +68,7 @@ class VehicleReferenceJsonTest {
 
     @Test
     fun `the copy shipped with the app follows the contract`() {
-        val shipped = JSONObject(File("src/main/assets/road-costs/vehicles.json").readText())
+        val shipped = JSONObject(File("src/main/assets/${ShippedRoadCosts.asset("vehicles")}").readText())
         val catalog = VehicleReferenceJson.vehicles(shipped)
 
         assertTrue(catalog.edition.isNotBlank())

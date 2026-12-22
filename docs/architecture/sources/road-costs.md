@@ -39,7 +39,9 @@ from the concession's road, and OpenStreetMap tolls whose every charge is zero.
    and `manifest.json` with the digest of every input and output.
 4. Compare the printed counts and reference distances with the last edition,
    copy the directory to `backend/internal/modules/roadcost/snapshot/`, copy
-   the app seeds and run the module tests.
+   `tolls`, `operators` and `vehicles` as compact JSON to
+   `data/src/main/assets/road-costs/*.seed` and run the module tests. The
+   `.seed` extension keeps them compressed in the APK.
 
 The server refuses to start when a file does not match the manifest.
 

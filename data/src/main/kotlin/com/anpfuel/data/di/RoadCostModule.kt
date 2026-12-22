@@ -13,6 +13,7 @@ import com.anpfuel.data.remote.OkHttpClientFactory
 import com.anpfuel.data.roadcost.HttpRoadCostRepository
 import com.anpfuel.data.roadcost.RoadCostHttpClient
 import com.anpfuel.data.roadcost.RoadCostStore
+import com.anpfuel.data.roadcost.ShippedRoadCosts
 import com.anpfuel.domain.roadcost.RoadCostRepository
 import dagger.Module
 import dagger.Provides
@@ -39,7 +40,7 @@ object RoadCostModule {
         store = RoadCostStore(File(context.noBackupFilesDir, "road-costs")),
         seed = { name ->
             try {
-                context.assets.open("road-costs/$name").bufferedReader().use { it.readText() }
+                ShippedRoadCosts.read(context, name)
             } catch (_: IOException) {
                 null
             }

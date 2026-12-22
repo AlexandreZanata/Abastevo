@@ -43,7 +43,7 @@ class HttpRoadCostRepositoryTest {
     private fun repository(seedTolls: String? = seed("2026-12-01")) = HttpRoadCostRepository(
         client = RoadCostHttpClient(OkHttpClient(), server.url("/").toString()),
         store = RoadCostStore(directory),
-        seed = { name -> if (name == "tolls.json") seedTolls else RoadCostFixtures.OPERATORS },
+        seed = { name -> if (name == "tolls") seedTolls else RoadCostFixtures.OPERATORS },
         now = { now },
     )
 

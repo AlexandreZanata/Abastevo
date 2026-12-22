@@ -8,6 +8,7 @@ import com.anpfuel.data.remote.OkHttpClientFactory
 import com.anpfuel.data.remote.roadcost.VehicleReferenceHttpClient
 import com.anpfuel.data.remote.roadcost.VehicleReferenceJson
 import com.anpfuel.data.remote.roadcost.WeatherAlertsHttpClient
+import com.anpfuel.data.roadcost.ShippedRoadCosts
 import com.anpfuel.data.worker.WeatherAlertSwitchStore
 import com.anpfuel.domain.energy.HomeEnergyChoiceStore
 import com.anpfuel.domain.energy.HomeEnergyReference
@@ -45,7 +46,7 @@ object VehicleReferenceModule {
         cacheFile = context.cacheFile("vehicles"),
         budgetBytes = 4L * 1024 * 1024,
         parse = VehicleReferenceJson::vehicles,
-        bundled = { context.assets.open(SHIPPED_VEHICLES).bufferedReader().use { it.readText() } },
+        bundled = { ShippedRoadCosts.read(context, "vehicles") },
         edition = { it.edition },
     )
 
@@ -98,6 +99,4 @@ object VehicleReferenceModule {
         CheckWeatherAlertsUseCase(switch, preferences, municipalities, gateway, inbox, poster)
 
     private fun Context.cacheFile(name: String) = File(filesDir, "road-costs/$name.cache")
-
-    private const val SHIPPED_VEHICLES = "road-costs/vehicles.json"
 }

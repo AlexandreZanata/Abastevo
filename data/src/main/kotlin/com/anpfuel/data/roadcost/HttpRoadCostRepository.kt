@@ -72,7 +72,7 @@ internal class HttpRoadCostRepository(
 
     /** Newest usable copy already on the device. */
     private fun <T> local(name: String, parse: (String) -> T, empty: T): T {
-        val shipped = seed("$name.json")
+        val shipped = seed(name)
         val saved = store.load(name)?.body
         return listOfNotNull(saved, shipped)
             .sortedByDescending { RoadCostJson.generatedOn(it)?.toEpochDay() ?: Long.MIN_VALUE }
