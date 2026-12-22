@@ -248,6 +248,64 @@ class EnterpriseTripFlowTest {
         assertEquals(6, f.server.delivered.distinct().size)
     }
 
+    @Test fun `B-BR-EMP-782 a returned trip takes a note at its finish and goes back only after the note was received`() = runTest {
+        val f = TripFlowFixture()
+        var decision = TripReviewState.RETURNED
+        val flow = f.flow(TripAuthorReviewGateway { _, id -> EnterpriseAccessResult.Ok(TripAuthorReview(id, decision, 1, 3,
+            if (decision == TripReviewState.RETURNED) "Informe por que ficou parado" else "", Instant.EPOCH)) })
+        f.recordWholeTrip(flow)
+        val id = flow.state.value.trips.single().trip.tripId
+        fun version() = flow.state.value.generation
+        flow.openTrip(id, f.fence.epoch, version())
+        flow.sendNow(f.fence.epoch, version())
+        flow.note(id, "Sem decisão", f.fence.epoch, version())
+        assertEquals(5, f.entries().size, "no note without the company's return")
+        decision = TripReviewState.IN_REVIEW
+        flow.review(id, null, f.fence.epoch, version())
+        flow.note(id, "Em conferência", f.fence.epoch, version())
+        assertEquals(5, f.entries().size)
+        decision = TripReviewState.RETURNED
+        flow.openTrip(null, f.fence.epoch, version()); flow.openTrip(id, f.fence.epoch, version())
+        flow.review(id, null, f.fence.epoch, version())
+        f.later(600)
+        flow.note(id, "   ", f.fence.epoch, version())
+        assertEquals(5, f.entries().size)
+        flow.note(id, "Fila na doca", f.fence.epoch, version())
+        assertEquals(6, f.entries().size)
+        val view = flow.state.value.openTrip!!
+        val note = view.events.single { (it.fact as TripOperationFact.Event).text == "Fila na doca" }
+        assertEquals(view.finish!!.fact.declared, note.fact.declared, "declared at the finish, not at the time of writing")
+        assertEquals(EnterpriseSyncStatus.SAVED_ON_DEVICE, note.sync)
+        assertEquals(TripReviewState.RETURNED, flow.state.value.authorReview?.state, "the decision stays on the screen")
+        flow.review(id, 1L, f.fence.epoch, version())
+        assertEquals(TripLocalFailure.ENTRY_NOT_RECEIVED, flow.state.value.refusal)
+        assertEquals(6, f.entries().size, "the trip does not overtake its note")
+        flow.sendNow(f.fence.epoch, version())
+        flow.review(id, null, f.fence.epoch, version())
+        flow.review(id, 1L, f.fence.epoch, version())
+        assertEquals(7, f.entries().size)
+        assertEquals(EnterpriseSyncStatus.SAVED_ON_DEVICE, flow.state.value.openTrip!!.submission!!.sync)
+        // The trip went back: the earlier return admits no more notes.
+        flow.note(id, "Tarde demais", f.fence.epoch, version())
+        assertEquals(7, f.entries().size)
+    }
+
+    @Test fun `B-BR-EMP-782 a company that offers no new work or another company takes no note`() = runTest {
+        val f = TripFlowFixture()
+        val flow = f.flow(TripAuthorReviewGateway { _, id -> EnterpriseAccessResult.Ok(TripAuthorReview(id, TripReviewState.RETURNED, 1, 3, "Conferir", Instant.EPOCH)) })
+        f.recordWholeTrip(flow)
+        val id = flow.state.value.trips.single().trip.tripId
+        flow.sendNow(f.fence.epoch, flow.state.value.generation)
+        flow.openTrip(id, f.fence.epoch, flow.state.value.generation)
+        flow.review(id, null, f.fence.epoch, flow.state.value.generation)
+        val old = flow.state.value.generation
+        flow.open(f.b, f.fence.epoch)
+        flow.note(id, "Outra empresa", f.fence.epoch, old)
+        flow.note(id, "Outra empresa", f.fence.epoch, flow.state.value.generation)
+        assertEquals(5, f.entries().size)
+        assertTrue(f.entries(f.b.partition).isEmpty())
+    }
+
     @Test fun `a changed decision or a context switch during a review cannot queue a new operation or expose the old reason`() = runTest {
         val f = TripFlowFixture()
         lateinit var flow: TripFlow
