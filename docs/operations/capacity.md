@@ -2,30 +2,42 @@
 
 What one shared VPS (4 vCPUs, 16 GB, other projects beside it) serves, which
 settings make it so, and what to change first when it is not enough. Figures
-come from the production host with a copy of the production data, inside the
-production limits: API 1 CPU / 1 GiB, database 1 CPU / 1 GiB.
+come from the production host with a restored copy of the production data and
+the production limits: API 2 CPU / 1 GiB, database 1 CPU / 1 GiB. The load tool
+runs on the same host and takes part of the same processors.
 
 ## Measured
 
-Requests per second that the origin answers, one route at a time, before any
-edge cache:
+24 public routes of the site and the app in one realistic mix, no edge cache,
+the load starting right after a restart of the API:
 
-| Read | Before | Now |
-|---|---|---|
-| Station list | 827 | 6 404 |
-| Station search | 31 | 4 317 |
-| Station detail | 3 329 | 9 554 |
-| Station prices | 904 | 8 777 |
-| Official prices | 1 115 | 8 657 |
-| Community feed | 432 | 2 282 |
-| Drivers' ranking | 366 | 929 |
-| Stations nearby | 249 | 580 |
+| Requests per second | Before, slowest 5 % | Now, slowest 5 % | Now, refused |
+|---|---|---|---|
+| 1 500 | 229 to 366 ms | 6 ms | 0 |
+| 2 000 | 5 535 ms, 28 % not sent in time | 8 ms | 0 |
+| 3 000 | 4 447 ms, half not sent in time | 31 to 388 ms | 0 |
+| 4 000 | 4 447 ms, more than half not sent in time | 49 to 160 ms | 0 |
+| 5 000 | not reached | 71 to 1 334 ms | 0, 0 and 317 in three runs |
 
-The slowest 5 % of station lists fell from 41 ms to 6 ms and of searches from
-704 ms to 6 ms. Repeated reads come from the
-[in-process cache](edge-cache.md#in-process-shared-cache). "Nearby" is never
-cached, because it carries the reader's position: it is the first limit that a
-growing community meets.
+- **Long run.** 700 requests per second for five minutes, 210 000 requests: none
+  failed, and the API stayed at 171 MiB. The slowest 5 % took 6 ms instead of
+  167 ms, the slowest 1 % 62 ms instead of 1 780 ms.
+- **Breaking point.** About 5 000 requests per second. The first limit is the
+  processor of the host, not the database.
+- **Stolen processor time.** The provider takes 10 % of the processors in the
+  median second and up to 71 % in the worst. In one jump from 200 to 4 000
+  requests per second this coincided with 2 236 refusals; the next stage was
+  clean again. No setting of ours removes it.
+- **After an overload** the old release refused or lost most requests of the
+  following stage. The present one answers normally within seconds, because a
+  full room answers 503 at once instead of letting work pile up.
+- **People.** A person who is browsing causes roughly one request every 5 to 10
+  seconds; that is an estimate from the screens, not a measurement. 3 000
+  requests per second are then 15 000 to 30 000 people at the same moment.
+
+"Nearby" is never cached, because it carries the reader's position. It is
+answered from an index in memory. Repeated reads come from the
+[in-process cache](edge-cache.md#in-process-shared-cache).
 
 ## Database settings
 
@@ -54,9 +66,9 @@ disk, because the page cache counts against the limit. It has 1 GiB and
 `GOMEMLIMIT=640MiB` since 2026-12-22.
 
 The deploy agent changes images only: apply a new limit with `kubectl patch`.
-The namespace quota (6 CPU, 8 GiB of limits) must hold the old and the new API
-pod together. When it does not, the new pod waits for the old one to end, and a
-release that stops the API for about 8 seconds stops it for about 16.
+The namespace quota (8 CPU, 8 GiB of limits) must hold the old and the new API
+pod together, 2 CPU and 1 GiB each. When it does not, the agent refuses the
+release and the serving pod stays.
 
 ## Technology choices
 
@@ -73,7 +85,8 @@ release that stops the API for about 8 seconds stops it for about 16.
 
 1. Turn on the edge cache rule for the routes in [edge cache](edge-cache.md):
    repeated public reads stop reaching the host.
-2. Raise the API and database CPU limits; both stop at 1 CPU today.
+2. Move the other projects off the host, or take a host with dedicated
+   processors. The API already uses 2 of the 4; more than that starves the rest.
 3. Move the database, then the photo storage, to their own host.
 4. Run a second API process. It needs the shared cache and rate limits outside
    the process first. The photo storage already runs outside the API pod.

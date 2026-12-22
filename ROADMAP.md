@@ -35,6 +35,11 @@ owner-signed AAB, the Console declarations and the CoMaps legal sign-off.
 - **Community-safety live evidence.** Guarded read/abuse performance runs and the consent-purge soak SLO on the current VPS. (CS07B, CS13)
 - **CPF-name projection (owner).** Decide whether the stored Directory projection must also be minimized (public reads already strip CPF-shaped tokens); if yes, add the rule, migration and PostGIS tests.
 
+- **Withdrawal with a damaged fallback (owner).** When the fallback portal release is damaged, a revoked source stays public until somebody withdraws it without a fallback. Decide whether the portal should then go offline by itself.
+- **Price alerts are saved and never evaluated.** `/v1/alerts` stores rules, but no job runs them; `alerts-dispatch` has no handler. Build the evaluation or stop offering the rule.
+- **Unlink Google with a key account (owner).** An account that signs in with a key and has linked Google cannot unlink it, because the key does not count as a login. Decide whether that is intended.
+- **Mapped coordinates in the paid API (owner).** 66 points come only from OpenStreetMap. Confirm the ODbL offer or leave them out.
+
 ## Android app
 
 - **ANP attribution capture refresh.** Recreate the affected app tutorial images on the frozen emulator fixture before the next landing publication. Home now opens with the savings card, so the Home steps that `tutorial_contract.py stale` lists need it too. The ANP link belongs next to the official observations and their dates. Verify official-registry and quality surfaces separately for the same source treatment.
@@ -123,8 +128,15 @@ The organic growth and multilingual items follow
 - **Hand-managed pieces into signed releases.** Web Caddy config, worker environment (forum, portal URLs and indexing; branch `forum-enable-staging` holds an unmerged manifest change), registry-sync tool releases, charging review timers. (EVC-08)
 - **National overlay automation.** Rebuild when a new data generation or ANP week lands (today a manual `mapoverlay` run), switch atomically, keep the previous release; document the national location pipeline rerun cadence with byte-identical reruns.
 - **Admin suite live checks.** After the owner sets the admin key hash, origin and allowed CIDRs: the 16-step admin script, the panel walkthrough and the app/landing contributors checks, synthetic accounts only. (A5b, B3, C4)
-- **Capacity decisions (owner).** CPU quota or replicas for the nearby-stations API; optional batching of the registry publish step (164 s/day).
+- **Registry publish step (optional).** Publish in batches, or skip stations whose facts did not change: every edition rewrites all 45 800 rows and takes about 164 s. Capacity itself: [capacity](docs/operations/capacity.md).
 - **Station-prep performance (optional).** 24/48-hour soak and the final decision; streaming parse, COPY loading, durable reaping/retention, HTTP budget, per-state partitioning only as a matched trial. (RST-20, RST-21)
+
+- **Cache rules at the CDN (owner).** The edge marks the public reads with a lifetime, and nothing uses it until the dashboard has the rules of [edge cache](docs/operations/edge-cache.md). Until then every repeated read reaches the host.
+- **Direct requests to the host.** The refusal of requests that skip the CDN is written and off. First compare the address list with the published one on a schedule: one missing range refuses real visitors.
+- **Replace the photo storage server.** It is an archived MinIO build with unpatched advisories. The API shields it from the internet; choose a maintained S3 server, move the files and rotate the key.
+- **Own dispatcher for photo checks.** They share the serial dispatcher of the worker, so one long job delays every photo. Measure the speed with real photos first.
+- **Alert for refused readers.** The API counts refused requests, and no alert reads the counter yet.
+- **Restart policy of the host Caddy (owner).** The unit does not restart after a crash, and the versioned global options are not installed, because both touch every site of the shared host.
 
 ## Store/release
 
