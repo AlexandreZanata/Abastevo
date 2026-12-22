@@ -1045,7 +1045,7 @@
     <string name="capture_retake">Take another photo</string>
     <string name="capture_saving">Saving reviewed prices…</string>
     <string name="capture_retry_guidance">Check the photo, station and account; take another photo if needed.</string>
-    <string name="fuel_product_gasoline_premium_grade">Premium gasoline</string>
+    <string name="fuel_product_gasoline_premium_grade">Podium gasoline</string>
 
     <string name="privacy_training_heading">Privacy · Improve price recognition</string>
     <string name="privacy_training_unavailable">Training image collection is disabled. This choice records a preference; activating collection will require new terms and fresh consent.</string>

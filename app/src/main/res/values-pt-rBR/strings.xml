@@ -1011,7 +1011,7 @@
     <string name="capture_retake">Tirar outra foto</string>
     <string name="capture_saving">Salvando os preços revisados…</string>
     <string name="capture_retry_guidance">Confira a foto, o posto e sua conta; se necessário, tire outra foto.</string>
-    <string name="fuel_product_gasoline_premium_grade">Gasolina premium</string>
+    <string name="fuel_product_gasoline_premium_grade">Gasolina Podium</string>
 
     <!-- Community helpfulness and optional training consent -->
     <string name="community_helpful_counts">%1$d útil · %2$d não útil</string>
