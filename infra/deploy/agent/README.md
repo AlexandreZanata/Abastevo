@@ -214,7 +214,27 @@ unit fails), every 4 hours while it keeps firing, and once when it resolves.
 | `api_errors` | warning, critical from 50% | at least 20 API answers and 5% of all since the last run are 5xx (health probes left out); names the worst route. Read from the pod's private metrics through a port-forward |
 | `edge_down` | critical | the host's `caddy.service` is not active |
 | `public_site_down` | critical | `https://abastevo.com.br/` or its `/health/ready` gives no 200 in three attempts 20 s apart, through DNS and Cloudflare |
+| `peer_down` | critical on the follower, warning on the primary | the other server gives no 200 at `HOST_CHECK_PEER_URL` in three attempts |
+| `replica_missing` | critical | primary: the follower stopped copying the database for 10 min, is that late, lost its slot, or this database is a standby |
+| `standby_lag` | warning over 1 min, critical over 10 min | follower: age of the last transaction that its database applied; also critical when that database is not a standby |
+| `sync_stale` | warning | follower: the last good run in `/var/lib/abastevo-sync/state.json` is older than 30 min, or there is none |
+| `release_behind` | warning | follower: it does not run the release that the primary installed over 30 min ago |
 | `check_failed` | critical | a check could not run (named in the notice); it is unknown, never green |
+
+### With two servers
+
+Both servers run the check and watch each other, because a server that died
+tells nobody. The role is the `ABASTEVO_ROLE` line of the agent's `agent.env`,
+so a promotion changes it once for both programs. A follower leaves out the
+CronJob and backup rules: its schedules are suspended. Three settings, none of
+them set on a server alone, go into a drop-in of the service and stay the same
+when the roles change:
+
+- `HOST_CHECK_SERVER`: short label in the title of every notice, never the host
+  name or an address;
+- `HOST_CHECK_PEER_URL`: `/health/ready` of the other server through the link;
+- `HOST_CHECK_REPLICA_SLOT`: replication slot of the other server, used while
+  this one is the primary.
 
 Thresholds are `HOST_CHECK_*` variables in `host-check.py` (set them in a
 service drop-in). The unit fails only when a notice could not be sent or the
