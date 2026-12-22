@@ -27,7 +27,7 @@ object DirectoryModule {
         @Named("apiOrigin") environment: ApiEnvironment,
     ): DirectoryStationHttpClient =
         DirectoryStationHttpClient(
-            client = OkHttpClientFactory.create(),
+            client = OkHttpClientFactory.createForApiReads(),
             baseUrl = environment.origin,
         )
     @Provides

@@ -197,7 +197,13 @@ dependencies {
 - `SyncWorker` (Hilt-injected) implements UC-001
 - Constraints: `NetworkType.UNMETERED` when `autoSyncOnWifi` (BR-014)
 - Periodic sync: weekly (ANP publishes weekly)
-- OkHttp: download XLSX with progress, connection timeouts, retry interceptor
+- OkHttp: download XLSX with progress and connection timeouts
+- `RetryInterceptor` repeats only GET and HEAD, always after an exponential wait
+  with a random part plus the server's `Retry-After` (more than 5 s ends the
+  attempts). The ANP site gets three more attempts. The Abastevo API gets one
+  (`OkHttpClientFactory.createForApiReads`), after 502, 503, 504 or a lost
+  connection, and none after 429 or 500; the other API clients repeat nothing. A
+  phone without network fails at once, so stored data shows without delay
 - Jsoup: parse ANP listing page for `arquivos-lpc/` URLs
 
 ### Parser — Streaming XLSX (custom)
