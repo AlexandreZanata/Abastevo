@@ -40739,12 +40739,30 @@ components:
       - IMPLAUSIBLE_RATE
       - FUTURE_INSTANT
       - POSSIBLE_ROLLOVER
+    EnterpriseMeterNeighbour:
+      type: object
+      additionalProperties: false
+      description: The closest valid reading on one side of another, in base units of the meter.
+      properties:
+        id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        value:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+          maxLength: 19
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - value
+      - occurred_at
     EnterpriseMeterHistoryItem:
       type: object
       additionalProperties: false
       description: One reading of the open segment. state is the current state (latest history revision, else the
-        recorded classification); recorded_state is the immutable intake classification. Previous and next valid
-        neighbours appear in the suspect list only.
+        recorded classification); recorded_state is the immutable intake classification. previous_valid and next_valid
+        are the closest valid readings before and after it; the suspect list also repeats their ids.
       properties:
         id:
           $ref: '#/components/schemas/EnterpriseUUID'
@@ -40787,6 +40805,14 @@ components:
           - string
           - 'null'
           maxLength: 1120
+        previous_valid:
+          oneOf:
+          - $ref: '#/components/schemas/EnterpriseMeterNeighbour'
+          - type: 'null'
+        next_valid:
+          oneOf:
+          - $ref: '#/components/schemas/EnterpriseMeterNeighbour'
+          - type: 'null'
         previous_reading_id:
           oneOf:
           - $ref: '#/components/schemas/EnterpriseUUID'
@@ -40857,6 +40883,8 @@ components:
       - superseded_by
       - supersedes
       - reason
+      - previous_valid
+      - next_valid
       - occurred_at
       - entry_zone
       - device_offset_seconds
@@ -40903,6 +40931,11 @@ components:
           superseded_by: null
           supersedes: null
           reason: null
+          previous_valid:
+            id: 7b0e2a54-0000-4000-8000-000000008403
+            value: '148200000'
+            occurred_at: '2026-11-13T00:00:00Z'
+          next_valid: null
           previous_reading_id: 7b0e2a54-0000-4000-8000-000000008403
           next_reading_id: null
           occurred_at: '2026-11-14T00:00:00.123456789Z'

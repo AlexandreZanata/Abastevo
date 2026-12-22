@@ -57,8 +57,14 @@ export function parseReading(raw: unknown, kind: Kind, queue = false) {
   const v = record(raw);
   check(known(STATES, v.recorded_state) && typeof v.retroactive === 'boolean' && (v.reason === null || validReason(v.reason)) &&
     (v.superseded_by === null || isUuid(v.superseded_by)) && (v.supersedes === null || isUuid(v.supersedes)));
-  const previous = queue ? v.previous_reading_id : null, next = queue ? v.next_reading_id : null;
-  check((previous === null || isUuid(previous)) && (next === null || isUuid(next)));
+  const near = (raw: unknown) => {
+    if (raw === null) return null;
+    const n = record(raw);
+    check(isUuid(n.id) && n.id !== v.id && count(n.value, max[kind]) && instant(n.occurred_at));
+    return { id: n.id, value: n.value, at: n.occurred_at };
+  };
+  const previous = near(v.previous_valid), next = near(v.next_valid);
+  check(!queue || v.previous_reading_id === (previous?.id ?? null) && v.next_reading_id === (next?.id ?? null));
   return { ...source(v, kind), ...status(v), original: v.recorded_state, reason: v.reason, retroactive: v.retroactive,
     replacement: v.superseded_by, replaces: v.supersedes, previous, next };
 }
@@ -74,6 +80,19 @@ function latest(raw: Json, asset: string, meter: Meter) {
     anchor: raw.opening_reading_id, segments: raw.segments, modulus: raw.modulus, current: current ? source(current, raw.kind) : null };
 }
 type Row = ReturnType<typeof parseReading>;
+// What a decision does to the use between the neighbours, in the meter's own
+// unit. A value that does not fit between them says so before it is sent.
+export function effect(item: Row, meter: Latest, decision: Decision | '', text: string): string {
+  const { previous, next } = item, use = (a: string, b: string) => formatMeter(meter.kind, String(Number(b) - Number(a)));
+  if (!decision) return '';
+  if (decision === 'CONFIRM_ROLLOVER') return 'O medidor voltou a zero depois da leitura anterior.';
+  let value = item.value;
+  if (decision === 'VOID') return previous && next ? 'Sem esta leitura, o uso entre a anterior e a seguinte é ' + use(previous.value, next.value) + '.' : 'Sem esta leitura, este trecho fica sem uso calculado.';
+  if (decision === 'SUPERSEDE') try { value = baseValue(meter.kind, text); } catch { return text.trim() ? 'Confira o valor da leitura.' : ''; }
+  if (previous && Number(value) < Number(previous.value)) return 'Este valor fica abaixo da leitura anterior e continuará suspeito.';
+  if (next && Number(value) > Number(next.value)) return 'Este valor fica acima da leitura seguinte e continuará suspeito.';
+  return ['Uso calculado', previous && use(previous.value, value) + ' desde a anterior', next && use(value, next.value) + ' até a seguinte'].filter(Boolean).join(' · ') + '.';
+}
 type Latest = ReturnType<typeof latest>;
 export function choices(item: Row, meter: Latest): Decision[] {
   if (meter.removed || item.id === meter.anchor || item.state === 'VOIDED' || item.replacement ||
@@ -88,6 +107,8 @@ export function choices(item: Row, meter: Latest): Decision[] {
 
 interface Session {
   phase: 'closed' | 'idle' | 'loading' | 'ready' | 'failed'; authority: Authority | null; message: string;
+  // The last command was refused because the record had changed.
+  changed?: boolean;
 }
 type Work = (org: string, signal: AbortSignal) => Promise<void>;
 // A retry owns the captured operation and its original scope. A completed
@@ -134,6 +155,7 @@ export class MeterSession<S extends Session> {
   }
   protected async write(path: string, input: Json, verify: (ack: Json, operation: string) => string, reload: (message: string) => Promise<void>) {
     const body = { schema_version: 1, operation_id: crypto.randomUUID(), ...input };
+    this.state = { ...this.state, changed: false };
     await this.run(async (org, signal) => {
       let message = '';
       try {
@@ -143,6 +165,7 @@ export class MeterSession<S extends Session> {
       } catch (error) {
         if (!(error instanceof ApiError) || error.kind !== 'conflict' || error.code === 'AMENDMENT_REQUIRED' || error.code === 'SELF_APPROVAL') throw error;
         message = 'O registro mudou. Confira os dados atuais antes de decidir novamente.';
+        this.state = { ...this.state, changed: true };
       }
       if (signal.aborted) return;
       this.#writing = false; this.state = { ...this.state, phase: 'idle' };

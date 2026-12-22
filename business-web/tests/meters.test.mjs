@@ -4,7 +4,7 @@ import { compile, deferred, uuid } from './support.mjs';
 const { load, cleanup } = compile();
 process.on('exit', cleanup);
 const { ApiError, CompanyApi } = await load('api');
-const { Meters, parseReading, choices, formatMeter, baseValue } = await load('meters');
+const { effect, Meters, parseReading, choices, formatMeter, baseValue } = await load('meters');
 
 const org = uuid(1), asset = { id: uuid(2), name: 'Caminhão sintético' };
 const meter = { id: uuid(3), label: 'Painel', kind: 'ODOMETER' }, at = '2026-11-26T09:15:00Z';
@@ -16,9 +16,9 @@ const anchor = { id: uuid(8), value: '53000000', state: 'VALID', occurred_at: at
   device_offset_seconds: 0, origin: 'METER_INSTALLATION', author_membership_id: uuid(9), operation_id: uuid(10),
   method: 'TYPED', capture: { kind: 'WEB_SESSION', id: uuid(11) } };
 const latest = { ...data, ...meter, unit: 'm', asset_id: asset.id, installed_at: at, segments: 1, opening_reading_id: anchor.id, segment_id: uuid(12), latest: anchor };
-const history = { ...anchor, revision: 0, recorded_state: 'VALID', flags: [], retroactive: false, supersedes: null, superseded_by: null, reason: null };
+const history = { ...anchor, revision: 0, recorded_state: 'VALID', flags: [], retroactive: false, supersedes: null, superseded_by: null, reason: null, previous_valid: null, next_valid: null };
 const suspect = { ...history, id: uuid(13), value: '50000000', state: 'SUSPECT', recorded_state: 'SUSPECT', revision: 1,
-  origin: 'FUELING', flags: ['READING_BELOW_PREVIOUS'], previous_reading_id: anchor.id, next_reading_id: null };
+  origin: 'FUELING', flags: ['READING_BELOW_PREVIOUS'], previous_valid: { id: anchor.id, value: anchor.value, occurred_at: at }, previous_reading_id: anchor.id, next_reading_id: null };
 const valid = { ...suspect, state: 'VALID', revision: 2, flags: [], reason: 'Conferido' };
 const page = (items = [history, suspect], next_cursor = '') => ({ ...data, items, next_cursor, evaluated_at: at });
 const reason = 'Valor conferido';
@@ -45,7 +45,7 @@ test('Meter inputs preserve metres and seconds without rounding, exponential syn
 });
 
 test('Meter history rejects malformed values, flags, cross-asset latest readings and repeated cursors', async () => {
-  for (const patch of [{ value: 123 }, { revision: -1 }, { flags: ['UNKNOWN'] }, { flags: [] }, { recorded_state: 'REJECTED' }, { capture: {} }]) {
+  for (const patch of [{ value: 123 }, { revision: -1 }, { flags: ['UNKNOWN'] }, { flags: [] }, { recorded_state: 'REJECTED' }, { capture: {} }, { previous_valid: undefined }, { next_valid: { id: suspect.id, value: '1', occurred_at: at } }, { next_valid: { id: uuid(44), value: '-1', occurred_at: at } }]) {
     assert.throws(() => parseReading({ ...suspect, ...patch }, meter.kind));
   }
   for (const patch of [{ asset_id: uuid(30) }, { id: uuid(31) }, { unit: 's' }, { segments: 0 }, { opening_reading_id: '' }, { kind: 'HOUR_METER' }]) {
@@ -90,7 +90,7 @@ test('Supersession pins the reason, exact base units and revision, retries the s
     if (tail.endsWith('/decide') && once) { once = false; throw new ApiError('unavailable'); }
   });
   await c.list(meter.id, 'QUEUE');
-  assert.equal(c.state.items[0].previous, anchor.id);
+  assert.equal(c.state.items[0].previous.id, anchor.id);
   await c.decide(suspect.id, 'SUPERSEDE', reason, '53100,005');
   assert.equal(c.retryable, true);
   await c.decide(suspect.id, 'VOID', 'alterado'); await c.retry();
@@ -147,4 +147,21 @@ test('Rollover needs the observed flag and modulus and reports the server-calcul
   await c.list(meter.id, 'QUEUE'); await c.decide(suspect.id, 'CONFIRM_ROLLOVER', reason);
   assert.equal(calls[2].body.decision, 'CONFIRM_ROLLOVER'); assert.equal(c.state.latest.segments, 2);
   assert.match(c.state.message, /170 km/);
+});
+
+test('B-BR-EMP-699: the effect of a decision is stated between the valid neighbours before it is sent', () => {
+  const own = { kind: 'ODOMETER' }, near = (id, value) => ({ id: uuid(id), value, at });
+  const both = { value: '50000000', previous: near(8, '53000000'), next: near(9, '54000000') };
+  assert.equal(effect(both, own, 'SUPERSEDE', '53400'), 'Uso calculado · 400 km desde a anterior · 600 km até a seguinte.');
+  assert.match(effect(both, own, 'SUPERSEDE', '52999'), /abaixo da leitura anterior/); assert.match(effect(both, own, 'SUPERSEDE', '54001'), /acima da leitura seguinte/);
+  assert.match(effect(both, own, 'SUPERSEDE', '1e3'), /Confira o valor/); assert.equal(effect(both, own, 'SUPERSEDE', ''), ''); assert.equal(effect(both, own, '', '1'), '');
+  assert.match(effect(both, own, 'VOID', ''), /entre a anterior e a seguinte é 1\.000 km/); assert.match(effect({ ...both, next: null }, own, 'VOID', ''), /sem uso calculado/);
+  assert.match(effect(both, own, 'CONFIRM', ''), /abaixo da leitura anterior/); assert.match(effect({ ...both, next: null }, own, 'CONFIRM_ROLLOVER', ''), /voltou a zero/);
+});
+test('a decision refused because the row changed reloads it and says so once', async () => {
+  let refused = false;
+  const { c } = client(tail => { if (tail.endsWith('decide') && !refused) { refused = true; throw new ApiError('conflict', 'READING_ALREADY_SUPERSEDED'); } });
+  await c.list(meter.id); await c.decide(suspect.id, 'VOID', reason);
+  assert.equal(c.state.phase, 'ready'); assert.equal(c.state.changed, true); assert.match(c.state.message, /mudou/); assert.equal(c.state.items.length, 2);
+  await c.decide(suspect.id, 'VOID', reason); assert.equal(c.state.changed, false); assert.match(c.state.message, /Decisão registrada/);
 });
