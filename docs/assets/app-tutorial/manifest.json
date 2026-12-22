@@ -514,6 +514,7 @@
             "city": "sao-paulo-sp"
           },
           "sha256": "196cc4aa53f8cb70b4f93013643d8a7e781ab564ce6d26a85fea2659c13e0f03",
+          "capturedOn": "2026-12-22",
           "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         },
         {
@@ -1116,6 +1117,7 @@
             "city": "sorriso-mt"
           },
           "sha256": "6416d7401add894dcaceed9160828d3f1be05c123abeea6ec0ac9cd566bf3e49",
+          "capturedOn": "2026-12-22",
           "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         },
         {
@@ -2086,6 +2088,7 @@
             "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
           "sha256": "ccfaf265dfd2d0d8f1e7e5e77bc604031bbab73f647fb895a8a5c1d6df83c0bc",
+          "capturedOn": "2026-12-22",
           "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         },
         {
@@ -2109,6 +2112,7 @@
             "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
           "sha256": "2d90b5a59d10c0931c00e8af7125bea85cd0ce1fcc6fbfde7ab05193614471f3",
+          "capturedOn": "2026-12-21",
           "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
         },
         {
@@ -2133,6 +2137,7 @@
             "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
           "sha256": "57290811244572e9479fd0f1086f23b27d6a20549b4448356812f58614602b4c",
+          "capturedOn": "2026-12-21",
           "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
         },
         {
@@ -2158,6 +2163,7 @@
             "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
           "sha256": "01770befb44f52e7a1f4b9f931579ca04f932b7cac08bdb0a6e54edb3cfe274e",
+          "capturedOn": "2026-12-21",
           "appSourceCommit": "dbdae8d0ca9e55e31d8ee7e26d24ccb3393ce098"
         },
         {
