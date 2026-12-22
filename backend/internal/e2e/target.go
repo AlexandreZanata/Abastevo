@@ -61,6 +61,7 @@ func Journeys() []Journey {
 		{"rewarded ads", rewardedAds},
 		{"Play subscription", playPremium},
 		{"Google account", googleAccount},
+		{"notices", notices},
 	}
 }
 
