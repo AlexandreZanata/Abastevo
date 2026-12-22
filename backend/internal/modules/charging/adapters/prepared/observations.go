@@ -223,7 +223,7 @@ func (s ObservationStore) command(ctx context.Context, kind, owner, operationID 
 		}
 		return 0, observationDBError(err)
 	}
-	if err = s.queueNote(ctx, tx, kind, o, existing); err != nil {
+	if err = s.queueNote(ctx, tx, kind, hexUUID(target), o.Note, existing); err != nil {
 		return 0, err
 	}
 	if operation.Valid {
@@ -237,10 +237,11 @@ func (s ObservationStore) command(ctx context.Context, kind, owner, operationID 
 // queueNote keeps the moderation queue equal to the text. A new or changed
 // note opens its own case and closes the one of the earlier text, so that a
 // decision always concerns what the operator read. The row is locked here and
-// by every decision, so the two never cross.
-func (s ObservationStore) queueNote(ctx context.Context, tx pgx.Tx, kind string, o chargingdomain.Observation, existing charging.ChargingObservation) error {
-	written := kind != "WITHDRAW" && strings.TrimSpace(o.Note) != ""
-	if (kind == "SUBMIT" && !written) || (kind == "CORRECT" && o.Note == existing.Note) {
+// by every decision, so the two never cross. id is the canonical UUID, never
+// the spelling of the client: another spelling would name another case.
+func (s ObservationStore) queueNote(ctx context.Context, tx pgx.Tx, kind, id, note string, existing charging.ChargingObservation) error {
+	written := kind != "WITHDRAW" && strings.TrimSpace(note) != ""
+	if (kind == "SUBMIT" && !written) || (kind == "CORRECT" && note == existing.Note) {
 		return nil
 	}
 	if s.Cases == nil {
@@ -254,14 +255,14 @@ func (s ObservationStore) queueNote(ctx context.Context, tx pgx.Tx, kind string,
 		}
 	}
 	if kind != "SUBMIT" {
-		if err := s.Cases.Supersede(ctx, tx, o.ID); err != nil {
+		if err := s.Cases.Supersede(ctx, tx, id); err != nil {
 			return err
 		}
 	}
 	if !written || existing.HiddenAt.Valid {
 		return nil
 	}
-	return s.Cases.Open(ctx, tx, o.ID, chargingdomain.ReasonNoteReview)
+	return s.Cases.Open(ctx, tx, id, chargingdomain.ReasonNoteReview)
 }
 
 func observationCommandDigest(kind string, o chargingdomain.Observation, expected int64) (string, error) {

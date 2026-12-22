@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -269,5 +270,33 @@ func TestADecisionNeverPublishesTextThatNobodyRead(t *testing.T) {
 		wait.Go(func() { e.correct(id, "written meanwhile", 1890, 1) })
 		wait.Wait()
 		e.want(id, "", "P3 NOTE_REVIEW")
+	}
+}
+
+// One observation has one case, however a client spells its UUID. Otherwise a
+// correction under another spelling leaves the case of the earlier text open,
+// and deciding that case publishes the text that replaced it.
+func TestOneObservationHasOneCaseForEverySpellingOfItsID(t *testing.T) {
+	e := newNoteEnv(t)
+	const id = "cccccccc-1111-4111-8111-0000000000ab"
+	spelled := strings.ToUpper(id)
+	cases := func() (last string, open int) {
+		t.Helper()
+		if err := e.pool.QueryRow(context.Background(), `SELECT COALESCE(max(id::text),''),count(*) FROM moderation_cases
+			WHERE lower(target_id)=$1 AND status='OPEN'`, id).Scan(&last, &open); err != nil {
+			t.Fatal(err)
+		}
+		return last, open
+	}
+	e.submit(spelled, "read by the operator")
+	read, _ := cases()
+	e.correct(id, "written meanwhile", 1890, 1)
+	err := e.decide(read, moderationdomain.ActionDismiss)
+	if note, _ := e.public(id); note != "" || err == nil {
+		t.Errorf("the decision on the earlier text = %v, public note %q", err, note)
+	}
+	e.send(201, noteOther, "POST", "/v1/charging/observations/"+spelled+"/report", map[string]any{"reason": "SPAM"})
+	if _, open := cases(); open != 1 {
+		t.Errorf("%d open cases for one observation", open)
 	}
 }

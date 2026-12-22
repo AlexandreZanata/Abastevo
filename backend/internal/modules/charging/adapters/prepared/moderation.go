@@ -113,7 +113,7 @@ func (s ObservationStore) Report(ctx context.Context, accountID, observationID, 
 		if err != nil {
 			return err
 		}
-		return s.Cases.Open(ctx, tx, observationID, reason)
+		return s.Cases.Open(ctx, tx, hexUUID(observationUUID), reason)
 	})
 }
 
