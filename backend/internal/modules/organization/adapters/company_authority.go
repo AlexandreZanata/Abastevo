@@ -65,11 +65,13 @@ type companyAuthority struct {
 	// permission admits it and the owner proves which one is passed.
 	OwnRoles bool
 	// Later asks, with Reach, whether the member may give an approval after
-	// the first one of a cost (B-BR-EMP-747).
+	// the first one of a cost (B-BR-EMP-747), or one above a budget line
+	// (B-BR-EMP-792).
 	Later *laterApproval
 }
 
-// laterApproval is one cost and the people behind its approvals so far.
+// laterApproval is one cost and the people behind its approvals so far, or
+// with any other part in it.
 type laterApproval struct {
 	Record  string
 	People  []string

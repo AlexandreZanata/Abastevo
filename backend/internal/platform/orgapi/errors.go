@@ -247,6 +247,27 @@ func ReservationWindowConflict(from time.Time, to *time.Time) error {
 	return failure
 }
 
+type budgetFailure struct{ detail httpapi.Detail }
+
+func (budgetFailure) Error() string { return string(BudgetExceeded) }
+func (budgetFailure) Unwrap() error { return BudgetExceeded }
+
+// BudgetOverrun says who can pass the budget (B-BR-EMP-795). Only the first
+// two states carry the lines, for a person who may decide.
+func BudgetOverrun(state string, facts *httpapi.BudgetOverrun) error {
+	switch state {
+	case "AVAILABLE", "ABOVE_MAXIMUM":
+		if facts == nil || facts.PolicyRevision < 1 || len(facts.Lines) == 0 {
+			return BudgetExceeded
+		}
+	case "OTHER_PERSON":
+		facts = nil
+	default:
+		return BudgetExceeded
+	}
+	return budgetFailure{httpapi.Detail{Field: "budget_exception", Code: state, Budget: facts}}
+}
+
 // EmployeeRegistrationDuplicate has no caller-selected field or private value.
 func EmployeeRegistrationDuplicate() error { return fieldFailure{"registration_number", "DUPLICATE"} }
 
@@ -383,6 +404,10 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		if window.to != "" {
 			details = append(details, httpapi.Detail{Field: "conflict_window", Code: "ENDS_AT", Instant: window.to})
 		}
+	}
+	var budget budgetFailure
+	if code == BudgetExceeded && errors.As(err, &budget) {
+		details = []httpapi.Detail{budget.detail}
 	}
 	var structure structureFailure
 	if code == StructureInUse && errors.As(err, &structure) {
