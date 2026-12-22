@@ -21,6 +21,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -353,7 +354,7 @@ func TestExportMigrationPopulatedUpgradeFailureAndRecovery(t *testing.T) {
 	}
 	current[exportMigration] = &fstest.MapFile{Data: raw}
 	broken := fstest.MapFS{exportMigration: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); err == nil {
 		t.Fatal("broken export migration succeeded")
 	}
 	var clean bool
@@ -364,7 +365,7 @@ func TestExportMigrationPopulatedUpgradeFailureAndRecovery(t *testing.T) {
 	if snapshot() != before {
 		t.Fatal("failed migration changed populated rows")
 	}
-	applied, err := migrate.Apply(ctx, f.AdminDSN, current)
+	applied, err := migratetest.Apply(ctx, f.AdminDSN, current)
 	if err != nil || len(applied) != 1 || applied[0] != exportVersion {
 		t.Fatalf("export migration retry: %v %v", applied, err)
 	}
@@ -374,7 +375,7 @@ func TestExportMigrationPopulatedUpgradeFailureAndRecovery(t *testing.T) {
 	if err := migrate.Check(ctx, f.Admin, current); err != nil {
 		t.Fatal(err)
 	}
-	if again, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || len(again) != 0 {
+	if again, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(again) != 0 {
 		t.Fatal("export migration repeated work", again, err)
 	}
 	if snapshot() != before {

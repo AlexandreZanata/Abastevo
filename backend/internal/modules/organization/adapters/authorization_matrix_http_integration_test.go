@@ -88,6 +88,7 @@ var matrixRepresentatives = []matrixRoute{
 	{"agree.authorization.issue", "/fueling-authorizations/list", false, false},
 	{"data.key.manage", "/data/keys/list", true, false},
 	{"data.usage.read", "/data/usage/read", false, false},
+	{"fuel.fueling.amend", "/fuelings/{fueling_id}/void", true, true},
 	{"fuel.fueling.read", "/fuelings/{fueling_id}/mine/read", false, false},
 	{"fuel.fueling.review", "/fuelings/{fueling_id}/review/read", false, false},
 	{"import.batch.run", "/integrations/connections/{connection_id}/fuel-card/preview", true, true},
@@ -490,6 +491,8 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 					return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "starts_at": start.Format(time.RFC3339Nano), "ends_at": start.Add(time.Hour).Format(time.RFC3339Nano), "purpose": "Synthetic matrix reservation"}
 				case "doc.document.attach":
 					return matrixDocumentDeclaration(t)
+				case "fuel.fueling.amend":
+					return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1, "reason": "Synthetic matrix void", "fuel_entered_tank": false}
 				case "subs.plan.manage":
 					return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 2, "subscription_id": onboardingID(t), "keep_active": []string{matrixAsset}}
 				case "import.batch.run":
@@ -537,6 +540,10 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 				}
 				if (entry.permission == "exp.expense.record" || entry.permission == "fuel.fueling.read") && want == 200 {
 					want, code = 404, "NOT_FOUND"
+				}
+				if entry.permission == "fuel.fueling.amend" && want == 200 {
+					// An authorized member reaches a fueling nobody approved yet.
+					want, code = 409, "CONFLICT"
 				}
 				if entry.permission == "subs.plan.manage" && want == 200 {
 					// No paid term is provisioned in this permission matrix. The
@@ -658,12 +665,15 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 							// ownership response and own documents are refused. The
 							// recorded track is of a trip whose stored unit is the
 							// scoped one, so an O cell covers it (EMP-GPS-012).
-							if !((entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live" || entry.permission == "fuel.fueling.review") && want == 200) {
+							if !((entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live" || entry.permission == "fuel.fueling.review" || entry.permission == "fuel.fueling.amend") && want == 200) {
 								want, code, key = 403, "FORBIDDEN", entry.permission
 							}
 						}
 						if (entry.permission == "exp.expense.record" || entry.permission == "fuel.fueling.read") && want == 200 {
 							want, code = 404, "NOT_FOUND"
+						}
+						if entry.permission == "fuel.fueling.amend" && want == 200 {
+							want, code = 409, "CONFLICT"
 						}
 						if entry.permission == "subs.plan.manage" && want == 200 {
 							want, code = 404, "NOT_FOUND"
@@ -741,10 +751,10 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 			}
 		})
 	}
-	if exercised != 600 || allowed != 238 || denied != 362 {
+	if exercised != 610 || allowed != 242 || denied != 368 {
 		t.Fatal("runtime matrix coverage drift", exercised, allowed, denied)
 	}
-	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 25 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant covers no organization-level representative nor another unit's asset", exercised, allowed, denied)
+	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 23 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant covers no organization-level representative nor another unit's asset", exercised, allowed, denied)
 }
 
 func matrixCardPreviewSource(t *testing.T, fx deviceFixtureState, router chi.Router, owner matrixPerson, base string) (string, string) {

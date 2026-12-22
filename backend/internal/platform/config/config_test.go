@@ -317,6 +317,25 @@ func TestMEX29RankingSwitchAndCacheBounds(t *testing.T) {
 	}
 }
 
+func TestPublicReadBoundsDefaultOffAndStayBounded(t *testing.T) {
+	cfg, err := load(envFunc(nil))
+	if err != nil || cfg.PublicCacheMegabytes != 0 || cfg.PublicReadsPerSecond != 0 {
+		t.Fatal("public read defaults", err)
+	}
+	cfg, err = load(envFunc(map[string]string{keyPublicCacheMegabytes: "32", keyPublicReadsPerSecond: "20"}))
+	if err != nil || cfg.PublicCacheMegabytes != 32 || cfg.PublicReadsPerSecond != 20 {
+		t.Fatal("public read overrides", err)
+	}
+	for _, env := range []map[string]string{
+		{keyPublicCacheMegabytes: "-1"}, {keyPublicCacheMegabytes: "257"}, {keyPublicCacheMegabytes: "x"},
+		{keyPublicReadsPerSecond: "-1"}, {keyPublicReadsPerSecond: "10001"},
+	} {
+		if _, err := load(envFunc(env)); err == nil {
+			t.Fatalf("invalid public read bound admitted: %v", env)
+		}
+	}
+}
+
 func TestLoadMapDistributionRequiresPair(t *testing.T) {
 	if _, err := load(envFunc(map[string]string{keyMapDistributionDir: "/tmp/maps"})); err == nil {
 		t.Fatal("directory without keys accepted")

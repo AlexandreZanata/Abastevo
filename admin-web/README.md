@@ -2,7 +2,7 @@
 
 Static owner/staff panel for the backend admin API (`/v1/admin/*`): login,
 accounts, grants and staff roles, contributors, station lookup, forum, audit,
-the daily usage funnel and the company-approved support counts. It is served at `/admin/` from the
+the daily usage funnel, the companies waiting for the pilot and the company-approved support counts. It is served at `/admin/` from the
 signed landing bundle, on its own host (staging: `admin.abastevo.com.br`, whose edge also proxies `/v1`), and
 calls only same-origin relative `/v1/...` paths (`/v1/admin/*` plus public
 station lookups). It is not the company app
@@ -13,6 +13,8 @@ station lookups). It is not the company app
 | Path | Contents |
 |------|----------|
 | `src/api.ts` | Admin API client (DOM-free, unit-tested). |
+| `src/pilots.ts` | Companies waiting for the pilot and their approval, cleared when the view closes. |
+| `src/stations.ts` | Directory facts of one station. |
 | `src/support.ts` | Support request and read state: one reference at a time, cleared when the view closes or the consent ends. |
 | `src/validators.ts` | Form validation (DOM-free, unit-tested). |
 | `src/usage.ts` | Usage funnel view: window choice, daily rows and the live paid count. |

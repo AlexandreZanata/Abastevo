@@ -26,7 +26,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func freshJobsDB(t *testing.T) *pgxpool.Pool {
@@ -64,7 +64,7 @@ func freshJobsDB(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	u.Path = "/" + name
-	applied, err := migrate.Apply(ctx, u.String(), dbmigrations.Files)
+	applied, err := migratetest.Apply(ctx, u.String(), dbmigrations.Files)
 	if err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

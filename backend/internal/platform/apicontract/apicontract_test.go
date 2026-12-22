@@ -30,12 +30,12 @@ type specValidationKey struct {
 }
 
 type specValidationResult struct {
-	documentJSON []byte
-	message      string
+	document *openapi3.T
+	message  string
 }
 
-// Cache the validated document as immutable bytes. Every caller gets its own
-// parsed document and references, including tests that deliberately mutate it.
+// Cache the validated document, which nobody changes. Every caller gets its own
+// copy with its own references, including tests that deliberately mutate it.
 type specValidationCache struct {
 	mu             sync.Mutex
 	results        map[specValidationKey]specValidationResult
@@ -53,11 +53,7 @@ func (cache *specValidationCache) load(raw []byte, location *url.URL) (*openapi3
 		if result.message != "" {
 			return nil, fmt.Errorf("spec self-validation: %s", result.message)
 		}
-		document, err := openapi3.NewLoader().LoadFromDataWithPath(result.documentJSON, &source)
-		if err != nil {
-			return nil, fmt.Errorf("load cached spec: %w", err)
-		}
-		return document, nil
+		return cloneDocument(result.document), nil
 	}
 	defer cache.mu.Unlock()
 
@@ -74,12 +70,8 @@ func (cache *specValidationCache) load(raw []byte, location *url.URL) (*openapi3
 		cache.results[key] = specValidationResult{message: err.Error()}
 		return nil, fmt.Errorf("spec self-validation: %s", err)
 	}
-	encoded, err := json.Marshal(document)
-	if err != nil {
-		return nil, fmt.Errorf("snapshot validated spec: %w", err)
-	}
-	cache.results[key] = specValidationResult{documentJSON: encoded}
-	return document, nil
+	cache.results[key] = specValidationResult{document: document}
+	return cloneDocument(document), nil
 }
 
 var canonicalSpecValidation specValidationCache

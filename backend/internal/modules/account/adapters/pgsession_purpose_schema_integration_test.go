@@ -10,7 +10,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 // Standard sessions keep working on both sides of migration 000304, a
@@ -67,7 +67,7 @@ func TestPGSessionsAcrossSessionPurposeExpansion(t *testing.T) {
 	}
 	dsn := store.pool.Config().ConnString()
 	previous[purposeMigration] = &fstest.MapFile{Data: append(append([]byte(nil), migration...), []byte("\nSELECT 1 / 0;\n")...)}
-	if _, err := migrate.Apply(ctx, dsn, previous); err == nil {
+	if _, err := migratetest.Apply(ctx, dsn, previous); err == nil {
 		t.Fatal("fault injected at the end of migration must roll back")
 	}
 	var clean bool
@@ -77,7 +77,7 @@ func TestPGSessionsAcrossSessionPurposeExpansion(t *testing.T) {
 		t.Fatalf("migration failure left partial state: clean=%v err=%v", clean, err)
 	}
 	previous[purposeMigration] = &fstest.MapFile{Data: migration}
-	applied, err := migrate.Apply(ctx, dsn, previous)
+	applied, err := migratetest.Apply(ctx, dsn, previous)
 	if err != nil || len(applied) != 1 || applied[0] != "000304" {
 		t.Fatalf("retry did not solely apply 000304: %v, %v", applied, err)
 	}

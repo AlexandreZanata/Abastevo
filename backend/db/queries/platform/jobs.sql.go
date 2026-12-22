@@ -236,24 +236,26 @@ func (q *Queries) GetJobByDedupe(ctx context.Context, dedupeKey pgtype.Text) (Ge
 
 const jobBacklog = `-- name: JobBacklog :one
 
-SELECT COUNT(*) FILTER (WHERE j.status = 'queued') AS queued,
-    COUNT(*) FILTER (WHERE j.status = 'dead' AND NOT EXISTS (
+SELECT (SELECT COUNT(*) FROM job_queue WHERE status = 'queued')::bigint AS queued,
+    (SELECT COUNT(*) FROM job_queue AS j
+     WHERE j.status = 'dead' AND NOT EXISTS (
         SELECT 1 FROM job_dead_acknowledgements AS a
-        WHERE a.job_id = j.id AND a.lease_token = j.lease_token)) AS dead,
-    MIN(j.created_at) FILTER (WHERE j.status = 'queued') AS oldest_queued
-FROM job_queue AS j
+        WHERE a.job_id = j.id AND a.lease_token = j.lease_token))::bigint AS dead,
+    (SELECT MIN(created_at) FROM job_queue WHERE status = 'queued')::timestamptz AS oldest_queued
 `
 
 type JobBacklogRow struct {
-	Queued       int64       `json:"queued"`
-	Dead         int64       `json:"dead"`
-	OldestQueued interface{} `json:"oldest_queued"`
+	Queued       int64              `json:"queued"`
+	Dead         int64              `json:"dead"`
+	OldestQueued pgtype.Timestamptz `json:"oldest_queued"`
 }
 
 // Monitoring (P08-T05): queue depth, dead-letter count and oldest
 // queued job for backlog alerts. No payload reads. A dead job counts until
 // an operator acknowledges its current death (lease token); a replayed job
 // that dies again counts again.
+// Each figure reads only its own status through the claim index: finished
+// jobs outnumber waiting ones by far and never count here.
 func (q *Queries) JobBacklog(ctx context.Context) (JobBacklogRow, error) {
 	row := q.db.QueryRow(ctx, jobBacklog)
 	var i JobBacklogRow
@@ -333,6 +335,32 @@ func (q *Queries) ListUnacknowledgedDeadJobs(ctx context.Context, rowLimit int32
 		return nil, err
 	}
 	return items, nil
+}
+
+const purgeFinishedSchedules = `-- name: PurgeFinishedSchedules :execrows
+DELETE FROM job_queue
+WHERE id IN (
+    SELECT j.id FROM job_queue AS j
+    WHERE j.status = 'done' AND starts_with(j.dedupe_key, 'schedule:') AND j.created_at < $1
+    ORDER BY j.created_at
+    LIMIT $2
+    FOR UPDATE SKIP LOCKED
+)
+`
+
+type PurgeFinishedSchedulesParams struct {
+	FinishedBefore pgtype.Timestamptz `json:"finished_before"`
+	Batch          int32              `json:"batch"`
+}
+
+// Bounded retention of finished scheduled runs. Their period has passed, so
+// the scheduler can never enqueue the same key again.
+func (q *Queries) PurgeFinishedSchedules(ctx context.Context, arg PurgeFinishedSchedulesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeFinishedSchedules, arg.FinishedBefore, arg.Batch)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const replayDeadJob = `-- name: ReplayDeadJob :execrows

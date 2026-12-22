@@ -6,6 +6,10 @@
 # Unclassified paths, missing tools and secrets in working tree or committed
 # PR diff all fail. Compile-only `go test -run '^$'` is never claimed here
 # as behavioral evidence.
+#
+# PART selects one part for a CI runner: repository, go, web or rust. Without
+# it every part runs, which is the local gate. Classification and the secret
+# scan of the diff run in every part.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,11 +25,22 @@ require_tool() {
     fi
 }
 
+PART="${PART:-all}"
+case "$PART" in
+    all|repository|go|web|rust) ;;
+    *) echo "ERROR: unknown part $PART" >&2; exit 1 ;;
+esac
+runs() { [[ "$PART" == "all" || "$PART" == "$1" ]]; }
+
+if runs go; then
 require_tool go "toolchain go1.27.5 via backend/go.mod"
 require_tool sqlc "go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1"
 require_tool staticcheck "GOTOOLCHAIN=go1.27.1 go install honnef.co/go/tools/cmd/staticcheck@v0.8.1"
 require_tool vacuum "go install github.com/daveshanley/vacuum@v0.30.6"
 require_tool govulncheck "GOTOOLCHAIN=go1.27.1 go install golang.org/x/vuln/cmd/govulncheck@v1.8.0"
+fi
+
+if runs repository; then
 
 if [[ ! -f "$MANIFEST" ]]; then
     echo "ERROR: missing check manifest at scripts/check-manifest.txt" >&2
@@ -90,6 +105,13 @@ python3 "$ROOT/infra/k8s/staging/test-manifests.py"
 # registry; its tests take under a second and fail when either drifts.
 echo "== search report script =="
 make -C "$ROOT" test-seo
+
+echo "== CI, release and source tooling =="
+for suite in test-merge-checks test-ci-cadence test-ci-verified-tree test-backend-integration-shard test-api-parity \
+    test-anp-source-census test-anp-source-canary test-enforcement-privacy; do
+    python3 "$ROOT/scripts/tests/$suite.py"
+done
+fi
 
 # Collect changed files from working tree (tracked + untracked) and, when
 # available, the committed PR diff against origin/main. CI checkouts are clean,
@@ -176,14 +198,18 @@ if [[ -n "$SCAN_LIST" ]]; then
 fi
 
 if [[ "$SELECTION" == "docs-only" ]]; then
-    echo "== docs-only subset: contract reference integrity =="
-    (cd backend && go test -count=1 ./internal/platform/apicontract/...)
-    vacuum lint -r contracts/openapi/vacuum-rules.yaml contracts/openapi/v1.yaml --no-update-check
+    if runs go; then
+        echo "== docs-only subset: contract reference integrity =="
+        (cd backend && go test -count=1 ./internal/platform/apicontract/...)
+        vacuum lint -r contracts/openapi/vacuum-rules.yaml contracts/openapi/v1.yaml --no-update-check
+    fi
 else
-    echo "== full quick: existing fast gate =="
-    bash scripts/check-backend-fast.sh
-    echo "== vulnerability scan =="
-    (cd backend && govulncheck ./...)
+    if runs go; then
+        echo "== full quick: existing fast gate =="
+        bash scripts/check-backend-fast.sh
+        echo "== vulnerability scan =="
+        (cd backend && govulncheck ./...)
+    fi
     # Bounded KMP/iOS selection (P12-T05): mobile-area changes additionally
     # run the hermetic mobile static guards (no JDK/Xcode needed). Full
     # Gradle/Swift suites stay at task level and phase exit; Quick
@@ -198,7 +224,7 @@ else
                 ;;
         esac
     done <<< "$CHANGED_ALL"
-    if [[ "$MOBILE_CHANGED" == "1" ]]; then
+    if [[ "$MOBILE_CHANGED" == "1" ]] && runs repository; then
         echo "== mobile static selection =="
         bash scripts/check-mobile.sh --static-only
     fi
@@ -214,7 +240,7 @@ else
                 ;;
         esac
     done <<< "$CHANGED_ALL"
-    if [[ "$LANDING_CHANGED" == "1" ]]; then
+    if [[ "$LANDING_CHANGED" == "1" ]] && runs web; then
         echo "== landing static & ts selection =="
         if [[ ! -d "landing/node_modules" ]]; then
             npm --prefix landing ci
@@ -238,7 +264,7 @@ else
                 ;;
         esac
     done <<< "$CHANGED_ALL"
-    if [[ "$ADMIN_WEB_CHANGED" == "1" ]]; then
+    if [[ "$ADMIN_WEB_CHANGED" == "1" ]] && runs web; then
         echo "== admin web static & ts selection =="
         if [[ ! -d "admin-web/node_modules" ]]; then
             npm --prefix admin-web ci
@@ -260,7 +286,7 @@ else
                 ;;
         esac
     done <<< "$CHANGED_ALL"
-    if [[ "$BUSINESS_WEB_CHANGED" == "1" ]]; then
+    if [[ "$BUSINESS_WEB_CHANGED" == "1" ]] && runs web; then
         echo "== company web static & ts selection =="
         if [[ ! -d "business-web/node_modules" ]]; then
             npm --prefix business-web ci
@@ -292,7 +318,7 @@ else
                 ;;
         esac
     done <<< "$CHANGED_ALL"
-    if [[ "$RUST_CHANGED" == "1" ]]; then
+    if [[ "$RUST_CHANGED" == "1" ]] && runs rust; then
         echo "== rust static & test selection =="
         bash scripts/check-rust-fast.sh
     fi
@@ -308,7 +334,7 @@ else
                 ;;
         esac
     done <<< "$CHANGED_ALL"
-    if [[ "$DEVELOPER_WEB_CHANGED" == "1" ]]; then
+    if [[ "$DEVELOPER_WEB_CHANGED" == "1" ]] && runs web; then
         echo "== developer web build & test selection =="
         npm --prefix developer-web run build
         npm --prefix developer-web test
@@ -323,4 +349,4 @@ if [[ "$DURATION" -gt 300 ]]; then
 fi
 
 HEAD_SHA="$(git rev-parse HEAD)"
-echo "quick-verify: ok (selection=$SELECTION head=$HEAD_SHA)"
+echo "quick-verify: ok (part=$PART selection=$SELECTION head=$HEAD_SHA)"

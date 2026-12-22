@@ -9,6 +9,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -46,7 +47,7 @@ func TestAuditMigrationUpgradeFailureRecoveryAndPreviousCompatibility(t *testing
 	}
 	current[name] = &fstest.MapFile{Data: raw}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); err == nil {
 		t.Fatal("broken audit migration succeeded")
 	}
 	var clean bool
@@ -54,7 +55,7 @@ func TestAuditMigrationUpgradeFailureRecoveryAndPreviousCompatibility(t *testing
 		AND NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version='000165')`).Scan(&clean); err != nil || !clean {
 		t.Fatal("failed audit migration left schema or ledger state")
 	}
-	applied, err := migrate.Apply(ctx, f.AdminDSN, current)
+	applied, err := migratetest.Apply(ctx, f.AdminDSN, current)
 	if err != nil || len(applied) != 1 || applied[0] != "000165" {
 		t.Fatalf("audit migration retry failed: %v, %v", applied, err)
 	}
@@ -64,7 +65,7 @@ func TestAuditMigrationUpgradeFailureRecoveryAndPreviousCompatibility(t *testing
 	if err := migrate.Check(ctx, f.Admin, current); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
 		t.Fatalf("audit migration repeated work: %v, %v", applied, err)
 	}
 	var label string

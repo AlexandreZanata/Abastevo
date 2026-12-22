@@ -9917,3 +9917,84 @@ operator path; it does not enable anything by itself.
   and B, and B suspends his access. He opens the company list on the phone: A
   still opens and B appears with "Seu acesso a esta empresa está suspenso" and
   no action. When B returns the access, the notice disappears and B opens again.
+- **B-BR-EMP-645 — A public deployment creates only pilot companies.** Outside
+  local development, creation accepts only the pilot declaration; the
+  demonstration one is refused as a terms error and creates nothing.
+  Organizations that already exist keep their declaration and keep working. The
+  operator command shows the declaration before a capability changes.
+- **B-BR-EMP-646 — A pilot never receives excluded data.** The pilot declaration
+  excludes contact data, plates and serial numbers, personal and insurance
+  documents, driving-licence facts, a natural person's registration, photos and
+  location. A write that fills any of them is refused before it reaches its
+  module, online and in an offline batch. Internal identifiers stay allowed.
+  Every field a company write accepts is classified as open or excluded, and an
+  unclassified field fails the route gate.
+- **BUC-EMP-354 — Keep licence facts out of a pilot.** A pilot manager opens
+  driver compliance and sends the licence category. The server refuses the
+  request and stores nothing. The same reminder without licence facts is saved.
+- **B-BR-EMP-647 — Show the operator which companies wait.** The administration
+  panel and `ops enterprise pending` list the oldest 50 companies that accepted
+  the pilot terms, are still being set up and are not approved. Each entry has
+  the reference the company sees, its declared name and the request date, and
+  nothing else about the company. A company with the demonstration terms never
+  appears. Monitoring reports the number of requests made in the last 14 days
+  when it changes, and repeats it once a day while any of them waits.
+- **B-BR-EMP-648 — Approve one waiting pilot.** A platform operator with a sign-in
+  under 15 minutes old approves one company at a time, with a reason. The switch,
+  the company's audit entry and the platform's audit entry commit together. A
+  company that is not waiting for the pilot, a stale revision and a reused
+  operation change nothing; an exact retry returns the first result. Approval
+  never activates the company: its owner still concludes the setup.
+- **B-BR-EMP-649 — Discard expired positions of every company.** Each hour the
+  server deletes the raw positions whose retention ended, company by company. A
+  failure in one company does not stop the others.
+- **B-BR-EMP-650 — A legal hold keeps the data until it is released.** An active
+  hold on trips, tracking or location keeps the positions of its trip or
+  vehicle, or of the whole company when it names no target. It also stops a
+  deletion request and the company's final erasure. Releasing that same hold
+  ends its effect, and the next run deletes what has expired.
+- **BUC-EMP-355 — Approve a company the same day.** Carla asks for the pilot and
+  sees the reference and the time of her request. The operator receives one
+  notice, opens "Empresas" in the administration panel, confirms the company and
+  approves it with a reason. Carla returns to the page, sees that the company was
+  released and concludes the setup.
+- **BUC-EMP-356 — Keep the positions of an accident.** A company places a hold on
+  one trip. The positions of its other trips are deleted on time and those of the
+  held trip stay. When the company releases the hold, the next run deletes them.
+- **B-BR-EMP-651 — Decide on similar fuelings (BR-FUEL-020).** The review of a
+  fueling lists up to 20 similar ones of the same asset and product, undecided
+  first, with time, quantity, amount and state. A reviewer who covers both
+  records, wrote neither and drove neither keeps both with a reason. The decision
+  covers the two versions compared, so a correction of either one raises the
+  suspicion again. It approves nothing: each fueling keeps its own review.
+  Returning, rejecting or cancelling one of them also ends the suspicion.
+- **BUC-EMP-357 — Approve two real fuelings of one day.** Ana fuels the same truck
+  twice in one day with the same quantity and amount. The manager opens the first
+  one, sees the second beside it, records why both are real and approves each.
+- **B-BR-EMP-652 — One excluded operation never stops a batch.** In a pilot, an
+  offline operation with location, an attachment or a private field ends alone as
+  `REJECTED` / `MALFORMED`, with a final receipt. The owning module proves
+  authority but does not read, apply or hold its content, also when the member's
+  access already ended. The other operations of the batch keep their own results.
+- **BUC-EMP-358 — Deliver the day's work past one refused record.** Bruno's phone
+  sends two fuelings and one record with a photo. The company is a pilot: both
+  fuelings are accepted, the photo record shows as refused, and the queue goes on.
+- **B-BR-EMP-653 — Void an approved fueling (BR-AMD-003).** A member with
+  `fuel.fueling.amend` who neither wrote nor drove the fueling voids it with a
+  reason and states whether the fuel entered the tank. The reporting day must be
+  in an open period. The void is one more entry of the same history: costs,
+  budgets, exports, indicators and similar-fueling checks stop counting the record
+  and nothing is deleted. A voided fueling takes no other decision, correction or
+  cancellation. Its author's app shows it as refused with the reason, a state that
+  published apps already know. The meter reading of the fueling is flagged for a
+  check. Changing an approved fueling in place stays outside this rule.
+- **BUC-EMP-359 — Correct an approval on the wrong vehicle.** Ana's fueling was
+  approved on truck 12 and belongs to truck 21. The manager voids it, says that the
+  fuel did not enter that tank, and Ana records it again on truck 21. The month
+  counts one fueling.
+- **B-BR-EMP-654 — Maintain the structure from the panel (UC-ORG-03).** A member
+  with `org.structure.manage` creates, edits, archives and restores units, cost
+  centres and teams, and adds or removes team members. Every change names the
+  revision on screen. An edit returns the stored fields that the form does not
+  show. A refused value, the last unit and a record in use keep the form and the
+  list and say what to do; any other refusal clears the records on screen.

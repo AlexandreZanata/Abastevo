@@ -13,6 +13,7 @@ import (
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -92,7 +93,7 @@ func TestLegalPopulatedUpgradeRecoversConstraintsAndOrdinaryOwnership(t *testing
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("did not reach injected failure", err)
 	}
 	var clean bool
@@ -107,7 +108,7 @@ func TestLegalPopulatedUpgradeRecoversConstraintsAndOrdinaryOwnership(t *testing
 		current[path] = data
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000173" {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000173" {
 		t.Fatal("migration recovery", applied, err)
 	}
 	if snapshot() != before {
@@ -119,7 +120,7 @@ func TestLegalPopulatedUpgradeRecoversConstraintsAndOrdinaryOwnership(t *testing
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
 		t.Fatal("previous image incompatible", err)
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("upgrade replay", applied, err)
 	}
 	if err := f.Admin.QueryRow(t.Context(), `SELECT NOT rolsuper AND NOT rolbypassrls AND NOT rolcanlogin AND (SELECT count(*)=3 AND bool_and(relrowsecurity AND relforcerowsecurity AND relowner=(SELECT oid FROM pg_roles WHERE rolname=$1)) FROM pg_class WHERE oid IN ('org_legal_entities'::regclass,'org_establishments'::regclass,'org_legal_commands'::regclass)) FROM pg_roles WHERE rolname=$1`, migrator).Scan(&clean); err != nil || !clean {

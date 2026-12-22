@@ -21,6 +21,7 @@ var ErrHubFull = errors.New("forum stream: subscriber limit reached")
 // Subscriber is one open conversation stream.
 type Subscriber struct {
 	postID string
+	client string
 	events chan Event
 	resync chan struct{}
 	once   sync.Once
@@ -38,36 +39,45 @@ func (s *Subscriber) markResync() { s.once.Do(func() { close(s.resync) }) }
 type Hub struct {
 	mu         sync.RWMutex
 	posts      map[string]map[*Subscriber]struct{}
+	clients    map[string]int
 	total      int
 	maxTotal   int
 	maxPerPost int
-	buffer     int
+	// maxPerClient keeps one address from taking every slot of a post.
+	maxPerClient int
+	buffer       int
 }
 
-// NewHub bounds the open streams per process and per post and the buffered
-// events per stream.
-func NewHub(maxTotal, maxPerPost, buffer int) *Hub {
+// NewHub bounds the open streams per process, per post and per client and the
+// buffered events per stream.
+func NewHub(maxTotal, maxPerPost, maxPerClient, buffer int) *Hub {
 	return &Hub{
-		posts:      make(map[string]map[*Subscriber]struct{}),
-		maxTotal:   maxTotal,
-		maxPerPost: maxPerPost,
-		buffer:     buffer,
+		posts:        make(map[string]map[*Subscriber]struct{}),
+		clients:      make(map[string]int),
+		maxTotal:     maxTotal,
+		maxPerPost:   maxPerPost,
+		maxPerClient: maxPerClient,
+		buffer:       buffer,
 	}
 }
 
-// Subscribe opens a stream for postID or reports ErrHubFull.
-func (h *Hub) Subscribe(postID string) (*Subscriber, error) {
+// Subscribe opens a stream for postID or reports ErrHubFull. An empty client
+// is not counted per client.
+func (h *Hub) Subscribe(postID, client string) (*Subscriber, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	subs := h.posts[postID]
-	if h.total >= h.maxTotal || len(subs) >= h.maxPerPost {
+	if h.total >= h.maxTotal || len(subs) >= h.maxPerPost || (client != "" && h.clients[client] >= h.maxPerClient) {
 		return nil, ErrHubFull
 	}
 	if subs == nil {
 		subs = make(map[*Subscriber]struct{})
 		h.posts[postID] = subs
 	}
-	s := &Subscriber{postID: postID, events: make(chan Event, h.buffer), resync: make(chan struct{})}
+	if client != "" {
+		h.clients[client]++
+	}
+	s := &Subscriber{postID: postID, client: client, events: make(chan Event, h.buffer), resync: make(chan struct{})}
 	subs[s] = struct{}{}
 	h.total++
 	return s, nil
@@ -83,6 +93,11 @@ func (h *Hub) Unsubscribe(s *Subscriber) {
 	}
 	delete(subs, s)
 	h.total--
+	if s.client != "" {
+		if h.clients[s.client]--; h.clients[s.client] <= 0 {
+			delete(h.clients, s.client)
+		}
+	}
 	if len(subs) == 0 {
 		delete(h.posts, s.postID)
 	}

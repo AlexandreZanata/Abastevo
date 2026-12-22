@@ -3,6 +3,8 @@ package adapters
 import (
 	"context"
 	"errors"
+	"sync"
+
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
@@ -324,14 +326,32 @@ func (s *AccountContextStore) ReadAccountContext(ctx context.Context, actor app.
 
 // PilotLookup reads only the immutable declaration within the current RLS scope.
 // It conveys no permission or capability. Authentication still belongs to each endpoint.
+// An accepted pilot declaration never changes, so a confirmed one is remembered
+// and every later request of that company saves a transaction.
 func PilotLookup(pool *pgxpool.Pool) func(context.Context, kernel.OrgScope) (bool, error) {
+	const remembered = 4096
+	var mu sync.Mutex
+	known := map[kernel.OrgID]struct{}{}
 	return func(ctx context.Context, scope kernel.OrgScope) (bool, error) {
-		var pilot bool
+		mu.Lock()
+		_, pilot := known[scope.OrgID()]
+		mu.Unlock()
+		if pilot {
+			return true, nil
+		}
 		err := database.WithOrgTx(ctx, pool, scope, func(tx pgx.Tx) error {
 			var err error
 			pilot, err = q.New(tx).IsPilot(ctx, scope.OrgID().String())
 			return err
 		})
+		if err == nil && pilot {
+			mu.Lock()
+			if len(known) >= remembered {
+				clear(known)
+			}
+			known[scope.OrgID()] = struct{}{}
+			mu.Unlock()
+		}
 		return pilot, err
 	}
 }

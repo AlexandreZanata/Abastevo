@@ -17,7 +17,7 @@ import (
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	contributorq "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/contributor"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func freshDB(t *testing.T) *pgxpool.Pool {
@@ -47,7 +47,7 @@ func freshDB(t *testing.T) *pgxpool.Pool {
 		}
 	})
 	u.Path = "/" + name
-	if _, err = migrate.Apply(ctx, u.String(), migrations.Files); err != nil {
+	if _, err = migratetest.Apply(ctx, u.String(), migrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(ctx, u.String())

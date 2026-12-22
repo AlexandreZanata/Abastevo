@@ -18,7 +18,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 // TestEditorialExportProjectsOnlyPublishedVisibleAbastevoEditorials proves
@@ -257,7 +257,7 @@ func TestForumPostLandingRouteMigrationAndConstraints(t *testing.T) {
 		}
 		beforeLandingRoute[entry.Name()] = &fstest.MapFile{Data: raw}
 	}
-	if _, err := migrate.Apply(ctx, dsn, beforeLandingRoute); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, beforeLandingRoute); err != nil {
 		t.Fatalf("pre-landing-route migrate: %v", err)
 	}
 
@@ -277,7 +277,7 @@ func TestForumPostLandingRouteMigrationAndConstraints(t *testing.T) {
 	}
 
 	// Adding the forum migration preserves existing rows with NULL landing_route.
-	applied, err := migrate.Apply(ctx, dsn, dbmigrations.Files)
+	applied, err := migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil {
 		t.Fatalf("upgrade landing route: %v", err)
 	}

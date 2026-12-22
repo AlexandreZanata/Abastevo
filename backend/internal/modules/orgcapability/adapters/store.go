@@ -82,24 +82,7 @@ func (store *Store) Set(ctx context.Context, scope kernel.OrgScope, actor domain
 		ReasonCode: "operator.request", RequestHash: digest,
 	}
 	replay, err := store.audit.RecordChange(ctx, scope, event, func(ctx context.Context, tx pgx.Tx) error {
-		queries := qcap.New(tx)
-		if err := queries.LockEntitlementWrite(ctx, scope.OrgID().String()); err != nil {
-			return domain.ErrUnavailable
-		}
-		var rows int64
-		var err error
-		if change.ExpectedRevision == 0 {
-			rows, err = queries.CreateState(ctx, qcap.CreateStateParams{OrgID: scope.OrgID().String(), Capability: change.Capability, Enabled: change.Enabled})
-		} else {
-			rows, err = queries.AdvanceState(ctx, qcap.AdvanceStateParams{OrgID: scope.OrgID().String(), Capability: change.Capability, Enabled: change.Enabled, ExpectedRevision: change.ExpectedRevision})
-		}
-		if err != nil {
-			return domain.ErrUnavailable
-		}
-		if rows != 1 {
-			return domain.ErrConflict
-		}
-		return nil
+		return applyChange(ctx, tx, scope, change)
 	})
 	if errors.Is(err, audit.ErrReused) {
 		return false, domain.ErrReused
@@ -108,6 +91,72 @@ func (store *Store) Set(ctx context.Context, scope kernel.OrgScope, actor domain
 		return false, domain.ErrUnavailable
 	}
 	return replay, err
+}
+
+func applyChange(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, change domain.Change) error {
+	queries := qcap.New(tx)
+	if err := queries.LockEntitlementWrite(ctx, scope.OrgID().String()); err != nil {
+		return domain.ErrUnavailable
+	}
+	var rows int64
+	var err error
+	if change.ExpectedRevision == 0 {
+		rows, err = queries.CreateState(ctx, qcap.CreateStateParams{OrgID: scope.OrgID().String(), Capability: change.Capability, Enabled: change.Enabled})
+	} else {
+		rows, err = queries.AdvanceState(ctx, qcap.AdvanceStateParams{OrgID: scope.OrgID().String(), Capability: change.Capability, Enabled: change.Enabled, ExpectedRevision: change.ExpectedRevision})
+	}
+	if err != nil {
+		return domain.ErrUnavailable
+	}
+	if rows != 1 {
+		return domain.ErrConflict
+	}
+	return nil
+}
+
+// EnableTx turns one capability on inside an operator's scoped transaction.
+// The caller proves the operator and records the platform side; the company
+// audit event commits with the switch. The entitlement lock comes before the
+// organization root, as in every other path, so admit runs between them.
+func (store *Store) EnableTx(ctx context.Context, tx pgx.Tx, runner auditapp.TransactionRunner, scope kernel.OrgScope, actor domain.Actor, operationID, code string, admit func(context.Context) error) (int64, error) {
+	if err := store.validate(scope, code); err != nil {
+		return 0, err
+	}
+	if tx == nil || runner == nil || admit == nil {
+		return 0, domain.ErrUnavailable
+	}
+	if err := qcap.New(tx).LockEntitlementWrite(ctx, scope.OrgID().String()); err != nil {
+		return 0, domain.ErrUnavailable
+	}
+	if err := admit(ctx); err != nil {
+		return 0, err
+	}
+	current, err := store.StateTx(ctx, tx, scope, code)
+	if err != nil {
+		return 0, err
+	}
+	if current.Enabled {
+		return 0, domain.ErrConflict
+	}
+	change := domain.Change{OperationID: operationID, Capability: code, Enabled: true, ExpectedRevision: current.Revision}
+	if err := errors.Join(actor.Validate(), change.Validate(store.catalog)); err != nil {
+		return 0, domain.ErrInvalid
+	}
+	digest, err := change.Digest(scope)
+	if err != nil {
+		return 0, err
+	}
+	replay, err := runner.RecordChangeTx(ctx, tx, scope, audit.Event{
+		OperationID: operationID, ActorID: actor.AccountID, Action: "capability.enabled", TargetType: "organization",
+		TargetID: scope.OrgID().String(), ReasonCode: "operator.request", RequestHash: digest,
+	}, func(ctx context.Context, tx pgx.Tx) error { return applyChange(ctx, tx, scope, change) })
+	if errors.Is(err, domain.ErrConflict) || errors.Is(err, audit.ErrReused) || replay {
+		return 0, domain.ErrConflict
+	}
+	if err != nil {
+		return 0, domain.ErrUnavailable
+	}
+	return current.Revision + 1, nil
 }
 
 func (store *Store) State(ctx context.Context, scope kernel.OrgScope, code string) (domain.State, error) {

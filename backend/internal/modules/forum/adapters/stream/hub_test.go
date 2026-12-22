@@ -8,9 +8,9 @@ import (
 )
 
 func TestHubRoutesEventsOnlyToThePost(t *testing.T) {
-	h := NewHub(10, 10, 4)
-	a, _ := h.Subscribe("post-a")
-	b, _ := h.Subscribe("post-b")
+	h := NewHub(10, 10, 10, 4)
+	a, _ := h.Subscribe("post-a", "")
+	b, _ := h.Subscribe("post-b", "")
 	h.Publish("post-a", Event{Type: "comment", Data: []byte(`{"id":1}`)})
 	select {
 	case ev := <-a.Events():
@@ -28,18 +28,18 @@ func TestHubRoutesEventsOnlyToThePost(t *testing.T) {
 }
 
 func TestHubLimitsAndUnsubscribe(t *testing.T) {
-	h := NewHub(3, 2, 1)
-	s1, _ := h.Subscribe("p")
-	if _, err := h.Subscribe("p"); err != nil {
+	h := NewHub(3, 2, 2, 1)
+	s1, _ := h.Subscribe("p", "")
+	if _, err := h.Subscribe("p", ""); err != nil {
 		t.Fatalf("second subscriber: %v", err)
 	}
-	if _, err := h.Subscribe("p"); !errors.Is(err, ErrHubFull) {
+	if _, err := h.Subscribe("p", ""); !errors.Is(err, ErrHubFull) {
 		t.Fatalf("per-post limit error = %v", err)
 	}
-	if _, err := h.Subscribe("q"); err != nil {
+	if _, err := h.Subscribe("q", ""); err != nil {
 		t.Fatalf("other post: %v", err)
 	}
-	if _, err := h.Subscribe("r"); !errors.Is(err, ErrHubFull) {
+	if _, err := h.Subscribe("r", ""); !errors.Is(err, ErrHubFull) {
 		t.Fatalf("process limit error = %v", err)
 	}
 	h.Unsubscribe(s1)
@@ -47,14 +47,14 @@ func TestHubLimitsAndUnsubscribe(t *testing.T) {
 	if h.Count() != 2 {
 		t.Fatalf("count = %d after double unsubscribe; want 2", h.Count())
 	}
-	if _, err := h.Subscribe("r"); err != nil {
+	if _, err := h.Subscribe("r", ""); err != nil {
 		t.Fatalf("slot not released: %v", err)
 	}
 }
 
 func TestHubSlowReaderIsToldToResyncWithoutBlocking(t *testing.T) {
-	h := NewHub(10, 10, 2)
-	slow, _ := h.Subscribe("p")
+	h := NewHub(10, 10, 10, 2)
+	slow, _ := h.Subscribe("p", "")
 	for i := 0; i < 5; i++ {
 		h.Publish("p", Event{Type: "comment_reactions"})
 	}
@@ -69,14 +69,14 @@ func TestHubSlowReaderIsToldToResyncWithoutBlocking(t *testing.T) {
 }
 
 func TestHubResyncAllAndConcurrentUse(t *testing.T) {
-	h := NewHub(1000, 1000, 8)
+	h := NewHub(1000, 1000, 1000, 8)
 	var wg sync.WaitGroup
 	subs := make(chan *Subscriber, 100)
 	for i := 0; i < 100; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			s, err := h.Subscribe("p")
+			s, err := h.Subscribe("p", "")
 			if err != nil {
 				t.Error(err)
 				return
@@ -102,7 +102,7 @@ func TestHubResyncAllAndConcurrentUse(t *testing.T) {
 }
 
 func TestListenerDispatchSkipsUnwatchedPostsAndResyncsOnResolveError(t *testing.T) {
-	h := NewHub(10, 10, 4)
+	h := NewHub(10, 10, 10, 4)
 	resolved := 0
 	l := &Listener{Hub: h, Resolve: func(_ context.Context, n Notification) (Event, bool, error) {
 		resolved++
@@ -115,7 +115,7 @@ func TestListenerDispatchSkipsUnwatchedPostsAndResyncsOnResolveError(t *testing.
 	if resolved != 0 {
 		t.Fatal("resolved an event nobody listens to")
 	}
-	s, _ := h.Subscribe("p")
+	s, _ := h.Subscribe("p", "")
 	l.dispatch(context.Background(), `not json`)
 	l.dispatch(context.Background(), `{"type":"comment","post":"p"}`)
 	l.dispatch(context.Background(), `{"type":"broken","post":"p"}`)
@@ -124,5 +124,27 @@ func TestListenerDispatchSkipsUnwatchedPostsAndResyncsOnResolveError(t *testing.
 	}
 	if got := (<-s.Events()).Type; got != "resync" {
 		t.Fatalf("resolve failure event = %q; want resync", got)
+	}
+}
+
+func TestOneClientCannotTakeEverySlot(t *testing.T) {
+	h := NewHub(100, 100, 2, 1)
+	first, _ := h.Subscribe("p", "client-a")
+	if _, err := h.Subscribe("q", "client-a"); err != nil {
+		t.Fatalf("second stream: %v", err)
+	}
+	if _, err := h.Subscribe("r", "client-a"); !errors.Is(err, ErrHubFull) {
+		t.Fatalf("per-client limit error = %v", err)
+	}
+	if _, err := h.Subscribe("p", "client-b"); err != nil {
+		t.Fatalf("another client was refused: %v", err)
+	}
+	h.Unsubscribe(first)
+	h.Unsubscribe(first)
+	if _, err := h.Subscribe("p", "client-a"); err != nil {
+		t.Fatalf("slot not released: %v", err)
+	}
+	if _, err := h.Subscribe("p", "client-a"); !errors.Is(err, ErrHubFull) {
+		t.Fatalf("double unsubscribe freed two slots: %v", err)
 	}
 }

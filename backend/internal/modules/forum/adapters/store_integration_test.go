@@ -20,7 +20,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func testDSN(t *testing.T) string {
@@ -77,7 +77,7 @@ func freshForumStore(t *testing.T) (*Store, *pgxpool.Pool, string) {
 	u.Path = "/" + name
 	dsn := u.String()
 
-	if _, err := migrate.Apply(ctx, dsn, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatalf("migrate apply: %v", err)
 	}
 
@@ -149,7 +149,7 @@ func TestForumMigration_AppliedAndIdempotent(t *testing.T) {
 	}
 
 	// 5. Test migration idempotency (re-applying migrate should succeed cleanly)
-	if _, err := migrate.Apply(ctx, dsn, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatalf("re-applying migrations failed: %v", err)
 	}
 }

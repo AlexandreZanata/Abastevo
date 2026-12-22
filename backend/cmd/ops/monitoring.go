@@ -9,8 +9,10 @@ import (
 	"strings"
 	"time"
 
+	qorg "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/organization"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/alerts"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // Monitoring thresholds (INFRASTRUCTURE_PLAN budgets): oldest queued
@@ -22,6 +24,9 @@ const (
 	backupFreshHours  = 26
 	defaultRepeat     = 4 * time.Hour
 	evalFailedRule    = "eval_failed"
+	// A request nobody answered in two weeks stops reminding; it stays in the
+	// administrative queue (B-BR-EMP-647).
+	pilotReminderWindow = 14 * 24 * time.Hour
 )
 
 // errDBDown stops the database-backed checks once db_down fired in the
@@ -150,6 +155,16 @@ func monitoringEval(m monitoringArgs) error {
 			}
 			return stuckRule(queued, oldest, time.Now())
 		}),
+	}, alerts.Rule{
+		Name: "pilots_waiting", Severity: alerts.SeverityWarning, Cooldown: 24 * time.Hour, RenotifyOnChange: true,
+		Check: dbCheck(func(ctx context.Context) (bool, string, error) {
+			since := pgtype.Timestamptz{Time: time.Now().Add(-pilotReminderWindow), Valid: true}
+			waiting, err := qorg.New(pool.Underlying()).CountWaitingPilots(ctx, since)
+			if err != nil {
+				return false, "", err
+			}
+			return waiting > 0, fmt.Sprintf("waiting=%d", waiting), nil
+		}),
 	})
 
 	notices, firing, evalErr := runChecks(ctx, rules, notifier, ledger, m.repeat, time.Now)
@@ -182,7 +197,7 @@ func monitoringEval(m monitoringArgs) error {
 func runChecks(ctx context.Context, rules []alerts.Rule, notifier alerts.Notifier,
 	ledger *alerts.Ledger, repeat time.Duration, clock func() time.Time) ([]alerts.Alert, bool, error) {
 	for i := range rules {
-		rules[i].Cooldown = repeat
+		rules[i].Cooldown = max(rules[i].Cooldown, repeat)
 	}
 	ev := &alerts.Evaluator{Rules: rules, Notifier: notifier, Ledger: ledger, Clock: clock}
 	notices, evalErr := ev.Eval(ctx)

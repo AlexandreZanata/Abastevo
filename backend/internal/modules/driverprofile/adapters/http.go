@@ -21,10 +21,14 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 )
 
 type Handler struct {
-	Store        Store
+	Store Store
+	// Uploads bounds how often one account may send a photo: each one is
+	// decoded, stored and replaces the last. Nil sets no bound.
+	Uploads      *readlimit.Allowance[string]
 	Authenticate func(*http.Request, string, string) (Owner, error)
 }
 
@@ -193,6 +197,12 @@ func (h Handler) owner(publish, remove bool) http.HandlerFunc {
 			if decodeErr != nil {
 				failure(w, r, errInvalid)
 				return
+			}
+			if h.Uploads != nil {
+				if wait := h.Uploads.Spend(owner.ID); wait > 0 {
+					failure(w, r, &QuotaError{RetryAfterSeconds: int(wait/time.Second) + 1})
+					return
+				}
 			}
 			row, err = h.Store.Publish(r.Context(), owner, photo)
 		} else {

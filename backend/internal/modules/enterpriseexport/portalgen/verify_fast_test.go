@@ -10,6 +10,7 @@ import (
 // The fast scanners must agree exactly with the regular expressions they
 // replace on the hot verification path; the expressions stay as oracles.
 func TestContainsCPFShapedMatchesRegexOracle(t *testing.T) {
+	t.Parallel()
 	cases := []string{
 		"", "12345678909", "a12345678909", "12345678909b", " 12345678909 ", "x 123.456.789-09.",
 		"1.123.456.789-09", "123.456.789-091", "1234567890", "123456789012", "é12345678909é",
@@ -34,6 +35,7 @@ func TestContainsCPFShapedMatchesRegexOracle(t *testing.T) {
 }
 
 func TestCheckHTMLPrivacyPrefilterKeepsVerdicts(t *testing.T) {
+	t.Parallel()
 	cases := []string{
 		`<p>ok</p>`,
 		`<script type="module" src="/assets/portal.0123abcd.js" defer>`,
@@ -70,6 +72,7 @@ func checkHTMLPrivacyRegex(body []byte) error {
 var errUnsafeForTest = bytes.ErrTooLarge
 
 func TestGzipSizerMatchesFreshWriter(t *testing.T) {
+	t.Parallel()
 	sizer := newGzipSizer()
 	for _, body := range [][]byte{nil, []byte("a"), bytes.Repeat([]byte("<p>posto</p>"), 5000), []byte("\x00\xff\x10")} {
 		var buf bytes.Buffer

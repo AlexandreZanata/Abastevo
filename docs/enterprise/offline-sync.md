@@ -237,6 +237,7 @@ BUC-EMP-56/57 and OFFL-002 evidence.
 | Identical resend | stored acknowledgement | — |
 | Same identifier, different digest | `REJECTED` | `OPERATION_ID_REUSED` |
 | Unknown schema or malformed payload | `REJECTED` | `MALFORMED` |
+| Pilot company; location, attachment or private field (B-BR-EMP-652) | `REJECTED` | `MALFORMED` |
 | Device unknown or revoked as lost | `REJECTED` | `DEVICE_REVOKED` |
 | Dependency not yet accepted | `RETRY` | `DEPENDENCY_PENDING` |
 | Soft reference to refused or missing target | `ACCEPTED_FOR_REVIEW` | `ORPHAN_REFERENCE` |

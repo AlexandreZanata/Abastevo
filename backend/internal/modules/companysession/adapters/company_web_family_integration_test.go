@@ -15,7 +15,7 @@ import (
 	accdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/companysession/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -284,7 +284,7 @@ func TestCompanyLoginAcrossSessionPurposeExpansion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(t.Context(), f.db.AdminDSN, fstest.MapFS{name: &fstest.MapFile{Data: raw}}); err != nil || len(applied) != 1 {
+	if applied, err := migratetest.Apply(t.Context(), f.db.AdminDSN, fstest.MapFS{name: &fstest.MapFile{Data: raw}}); err != nil || len(applied) != 1 {
 		t.Fatal("purpose migration", applied, err)
 	}
 	if _, err := f.service.Authenticate(t.Context(), android.Token, android.CSRF, false); err != nil {

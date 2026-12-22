@@ -57,6 +57,15 @@ func trackingGrants(t *testing.T, fx legalFixtureState) {
  GRANT USAGE ON SEQUENCE org_tracking_live_revision_seq TO `+role); err != nil {
 		t.Fatal(err)
 	}
+	var hasIndex bool
+	if err := fx.f.Admin.QueryRow(t.Context(), `SELECT to_regclass('org_platform_index') IS NOT NULL`).Scan(&hasIndex); err != nil {
+		t.Fatal(err)
+	}
+	if hasIndex {
+		if _, err := fx.f.Admin.Exec(t.Context(), `GRANT SELECT ON org_platform_index,org_retention_and_holds TO `+role); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func trackingIntakeConfig(fx syncFixtureState) syncpg.Config {

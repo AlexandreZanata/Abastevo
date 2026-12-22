@@ -55,6 +55,34 @@
                 "value": "768MiB"
               },
               {
+                "name": "ANPFUEL_PUBLIC_CACHE_MB",
+                "value": "32"
+              },
+              {
+                "name": "ANPFUEL_PUBLIC_READS_PER_SECOND",
+                "value": "20"
+              },
+              {
+                "name": "DATABASE_USER",
+                "value": ""
+              },
+              {
+                "name": "DATABASE_PASSWORD",
+                "value": ""
+              },
+              {
+                "name": "DATABASE_NAME",
+                "value": ""
+              },
+              {
+                "name": "MINIO_ROOT_USER",
+                "value": ""
+              },
+              {
+                "name": "MINIO_ROOT_PASSWORD",
+                "value": ""
+              },
+              {
                 "name": "ANPFUEL_TRAINING_TERMS_DIGEST",
                 "value": "4a9763192620d267311f49fd43c9f4502144fa3bf78edc04b4112982e87bf8ce"
               },
@@ -226,6 +254,11 @@
                 "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_SCALE_LINK_URL", "optional": true } }
               }
             ],
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": { "drop": ["ALL"] },
+              "runAsNonRoot": true
+            },
             "envFrom": [
               {
                 "secretRef": {
@@ -311,6 +344,26 @@
                 "value": "384MiB"
               },
               {
+                "name": "DATABASE_USER",
+                "value": ""
+              },
+              {
+                "name": "DATABASE_PASSWORD",
+                "value": ""
+              },
+              {
+                "name": "DATABASE_NAME",
+                "value": ""
+              },
+              {
+                "name": "MINIO_ROOT_USER",
+                "value": ""
+              },
+              {
+                "name": "MINIO_ROOT_PASSWORD",
+                "value": ""
+              },
+              {
                 "name": "ANPFUEL_TRAINING_TERMS_DIGEST",
                 "value": "4a9763192620d267311f49fd43c9f4502144fa3bf78edc04b4112982e87bf8ce"
               },
@@ -368,6 +421,11 @@
                 "value": "true"
               }
             ],
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": { "drop": ["ALL"] },
+              "runAsNonRoot": true
+            },
             "envFrom": [
               {
                 "secretRef": {
@@ -408,6 +466,7 @@
             ]
           }
         ],
+        "automountServiceAccountToken": false,
         "dnsPolicy": "ClusterFirst",
         "restartPolicy": "Always",
         "schedulerName": "default-scheduler",

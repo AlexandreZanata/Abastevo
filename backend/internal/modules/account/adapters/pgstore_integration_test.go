@@ -19,7 +19,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 type integClock struct {
@@ -101,7 +101,7 @@ func freshServiceSchema(t *testing.T, schema fs.FS) (*application.Service, *inte
 	}
 	u.Path = "/" + name
 	dsn := u.String()
-	applied, err := migrate.Apply(ctx, dsn, schema)
+	applied, err := migratetest.Apply(ctx, dsn, schema)
 	if err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

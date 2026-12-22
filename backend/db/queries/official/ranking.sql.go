@@ -125,6 +125,84 @@ func (q *Queries) RankingMunicipalityAggregates(ctx context.Context, arg Ranking
 	return items, nil
 }
 
+const rankingMunicipalityAggregatesIn = `-- name: RankingMunicipalityAggregatesIn :many
+SELECT d.state AS state,
+    d.municipality_code AS municipality_code,
+    SUM(l.amount_milli_brl)::bigint AS sum_milli_brl,
+    COUNT(*)::bigint AS observation_count,
+    MIN(l.amount_milli_brl)::bigint AS min_milli_brl,
+    MAX(l.amount_milli_brl)::bigint AS max_milli_brl
+FROM directory_stations AS d
+CROSS JOIN LATERAL (
+    SELECT p.amount_milli_brl
+    FROM official_station_prices AS p
+    WHERE p.revision_id = $1::uuid
+        AND p.fuel_product = $2::text
+        AND p.unit = $3::text
+        AND p.station_id = d.id
+    ORDER BY p.collected_on DESC, p.id
+    LIMIT 1
+) AS l
+WHERE d.municipality_code = $4::text
+    AND d.state IS NOT NULL
+    AND ($5::text = '' OR d.state = $5)
+GROUP BY d.state, d.municipality_code
+ORDER BY d.state ASC, d.municipality_code ASC
+`
+
+type RankingMunicipalityAggregatesInParams struct {
+	RevisionID       pgtype.UUID `json:"revision_id"`
+	FuelProduct      string      `json:"fuel_product"`
+	Unit             string      `json:"unit"`
+	MunicipalityCode string      `json:"municipality_code"`
+	Uf               string      `json:"uf"`
+}
+
+type RankingMunicipalityAggregatesInRow struct {
+	State            pgtype.Text `json:"state"`
+	MunicipalityCode pgtype.Text `json:"municipality_code"`
+	SumMilliBrl      int64       `json:"sum_milli_brl"`
+	ObservationCount int64       `json:"observation_count"`
+	MinMilliBrl      int64       `json:"min_milli_brl"`
+	MaxMilliBrl      int64       `json:"max_milli_brl"`
+}
+
+// One municipality: start from its few stations instead of reading the whole
+// national revision. Each query returns exactly what its national counterpart
+// above returns for the same municipality.
+func (q *Queries) RankingMunicipalityAggregatesIn(ctx context.Context, arg RankingMunicipalityAggregatesInParams) ([]RankingMunicipalityAggregatesInRow, error) {
+	rows, err := q.db.Query(ctx, rankingMunicipalityAggregatesIn,
+		arg.RevisionID,
+		arg.FuelProduct,
+		arg.Unit,
+		arg.MunicipalityCode,
+		arg.Uf,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RankingMunicipalityAggregatesInRow
+	for rows.Next() {
+		var i RankingMunicipalityAggregatesInRow
+		if err := rows.Scan(
+			&i.State,
+			&i.MunicipalityCode,
+			&i.SumMilliBrl,
+			&i.ObservationCount,
+			&i.MinMilliBrl,
+			&i.MaxMilliBrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rankingSourceObservations = `-- name: RankingSourceObservations :one
 SELECT COUNT(*)::bigint AS source_observations
 FROM official_station_prices AS p
@@ -158,6 +236,38 @@ func (q *Queries) RankingSourceObservations(ctx context.Context, arg RankingSour
 	return source_observations, err
 }
 
+const rankingSourceObservationsIn = `-- name: RankingSourceObservationsIn :one
+SELECT COUNT(*)::bigint AS source_observations
+FROM directory_stations AS d
+JOIN official_station_prices AS p ON p.station_id = d.id
+WHERE d.municipality_code = $1::text
+    AND ($2::text = '' OR d.state = $2)
+    AND p.revision_id = $3::uuid
+    AND p.fuel_product = $4::text
+    AND p.unit = $5::text
+`
+
+type RankingSourceObservationsInParams struct {
+	MunicipalityCode string      `json:"municipality_code"`
+	Uf               string      `json:"uf"`
+	RevisionID       pgtype.UUID `json:"revision_id"`
+	FuelProduct      string      `json:"fuel_product"`
+	Unit             string      `json:"unit"`
+}
+
+func (q *Queries) RankingSourceObservationsIn(ctx context.Context, arg RankingSourceObservationsInParams) (int64, error) {
+	row := q.db.QueryRow(ctx, rankingSourceObservationsIn,
+		arg.MunicipalityCode,
+		arg.Uf,
+		arg.RevisionID,
+		arg.FuelProduct,
+		arg.Unit,
+	)
+	var source_observations int64
+	err := row.Scan(&source_observations)
+	return source_observations, err
+}
+
 const rankingSourceStations = `-- name: RankingSourceStations :one
 SELECT COUNT(DISTINCT p.station_id)::bigint AS source_stations
 FROM official_station_prices AS p
@@ -177,6 +287,30 @@ type RankingSourceStationsParams struct {
 // independent of the requested product (coverage denominator).
 func (q *Queries) RankingSourceStations(ctx context.Context, arg RankingSourceStationsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, rankingSourceStations, arg.RevisionID, arg.Uf, arg.MunicipalityCode)
+	var source_stations int64
+	err := row.Scan(&source_stations)
+	return source_stations, err
+}
+
+const rankingSourceStationsIn = `-- name: RankingSourceStationsIn :one
+SELECT COUNT(*)::bigint AS source_stations
+FROM directory_stations AS d
+WHERE d.municipality_code = $1::text
+    AND ($2::text = '' OR d.state = $2)
+    AND EXISTS (
+        SELECT 1 FROM official_station_prices AS p
+        WHERE p.revision_id = $3::uuid AND p.station_id = d.id
+    )
+`
+
+type RankingSourceStationsInParams struct {
+	MunicipalityCode string      `json:"municipality_code"`
+	Uf               string      `json:"uf"`
+	RevisionID       pgtype.UUID `json:"revision_id"`
+}
+
+func (q *Queries) RankingSourceStationsIn(ctx context.Context, arg RankingSourceStationsInParams) (int64, error) {
+	row := q.db.QueryRow(ctx, rankingSourceStationsIn, arg.MunicipalityCode, arg.Uf, arg.RevisionID)
 	var source_stations int64
 	err := row.Scan(&source_stations)
 	return source_stations, err
@@ -252,6 +386,92 @@ func (q *Queries) RankingStationObservations(ctx context.Context, arg RankingSta
 	var items []RankingStationObservationsRow
 	for rows.Next() {
 		var i RankingStationObservationsRow
+		if err := rows.Scan(
+			&i.StationID,
+			&i.AmountMilliBrl,
+			&i.CollectedOn,
+			&i.State,
+			&i.MunicipalityCode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rankingStationObservationsIn = `-- name: RankingStationObservationsIn :many
+SELECT d.id AS station_id, l.amount_milli_brl, l.collected_on,
+    d.state AS state, d.municipality_code AS municipality_code
+FROM directory_stations AS d
+CROSS JOIN LATERAL (
+    SELECT p.amount_milli_brl, p.collected_on
+    FROM official_station_prices AS p
+    WHERE p.revision_id = $1::uuid
+        AND p.fuel_product = $2::text
+        AND p.unit = $3::text
+        AND p.station_id = d.id
+    ORDER BY p.collected_on DESC, p.id
+    LIMIT 1
+) AS l
+WHERE d.municipality_code = $4::text
+    AND ($5::text = '' OR d.state = $5)
+    AND ($6::boolean = FALSE OR
+        (CASE WHEN $7::boolean
+              THEN (l.amount_milli_brl, d.id) > ($8::bigint, $9::uuid)
+              ELSE (l.amount_milli_brl < $8::bigint OR
+                    (l.amount_milli_brl = $8::bigint AND d.id > $9::uuid))
+         END))
+ORDER BY
+    CASE WHEN $7::boolean THEN l.amount_milli_brl ELSE -l.amount_milli_brl END ASC,
+    d.id ASC
+LIMIT $10::int
+`
+
+type RankingStationObservationsInParams struct {
+	RevisionID       pgtype.UUID `json:"revision_id"`
+	FuelProduct      string      `json:"fuel_product"`
+	Unit             string      `json:"unit"`
+	MunicipalityCode string      `json:"municipality_code"`
+	Uf               string      `json:"uf"`
+	HasAfter         bool        `json:"has_after"`
+	SortAsc          bool        `json:"sort_asc"`
+	AfterAmount      int64       `json:"after_amount"`
+	AfterID          pgtype.UUID `json:"after_id"`
+	LimitPlusOne     int32       `json:"limit_plus_one"`
+}
+
+type RankingStationObservationsInRow struct {
+	StationID        pgtype.UUID `json:"station_id"`
+	AmountMilliBrl   int64       `json:"amount_milli_brl"`
+	CollectedOn      pgtype.Date `json:"collected_on"`
+	State            pgtype.Text `json:"state"`
+	MunicipalityCode pgtype.Text `json:"municipality_code"`
+}
+
+func (q *Queries) RankingStationObservationsIn(ctx context.Context, arg RankingStationObservationsInParams) ([]RankingStationObservationsInRow, error) {
+	rows, err := q.db.Query(ctx, rankingStationObservationsIn,
+		arg.RevisionID,
+		arg.FuelProduct,
+		arg.Unit,
+		arg.MunicipalityCode,
+		arg.Uf,
+		arg.HasAfter,
+		arg.SortAsc,
+		arg.AfterAmount,
+		arg.AfterID,
+		arg.LimitPlusOne,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RankingStationObservationsInRow
+	for rows.Next() {
+		var i RankingStationObservationsInRow
 		if err := rows.Scan(
 			&i.StationID,
 			&i.AmountMilliBrl,

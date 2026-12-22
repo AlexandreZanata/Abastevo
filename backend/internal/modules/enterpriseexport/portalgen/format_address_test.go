@@ -3,6 +3,7 @@ package portalgen
 import "testing"
 
 func TestStationAddressLine(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name    string
 		address map[string]string

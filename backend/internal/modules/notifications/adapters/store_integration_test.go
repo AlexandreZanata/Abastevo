@@ -18,7 +18,7 @@ import (
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/notifications/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/notifications/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func freshDB(t *testing.T) *pgxpool.Pool {
@@ -53,7 +53,7 @@ func freshDB(t *testing.T) *pgxpool.Pool {
 		_, _ = admin.Exec(ctx, "DROP DATABASE "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
 	})
 	u.Path = "/" + name
-	if _, err = migrate.Apply(ctx, u.String(), migrations.Files); err != nil {
+	if _, err = migratetest.Apply(ctx, u.String(), migrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := pgxpool.ParseConfig(u.String())

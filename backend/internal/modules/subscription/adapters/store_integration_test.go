@@ -15,7 +15,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"io/fs"
@@ -66,7 +66,7 @@ func freshFS(t *testing.T, files fs.FS) *pgxpool.Pool {
 		}
 	})
 	u.Path = "/" + name
-	if _, err = migrate.Apply(ctx, u.String(), files); err != nil {
+	if _, err = migratetest.Apply(ctx, u.String(), files); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(ctx, u.String())
@@ -312,7 +312,7 @@ func TestSubscriptionUpgradeReplayAndIndexedStatus(t *testing.T) {
 	pool := freshFS(t, old)
 	p := seedOwner(t, pool)
 	dsn := pool.Config().ConnString()
-	got, err := migrate.Apply(context.Background(), dsn, migrations.Files)
+	got, err := migratetest.Apply(context.Background(), dsn, migrations.Files)
 	expected := []string{}
 	for _, entry := range entries {
 		if strings.HasSuffix(entry.Name(), ".sql") && entry.Name() >= "000075" {
@@ -322,7 +322,7 @@ func TestSubscriptionUpgradeReplayAndIndexedStatus(t *testing.T) {
 	if err != nil || strings.Join(got, ",") != strings.Join(expected, ",") {
 		t.Fatal("upgrade", got, err)
 	}
-	if got, err = migrate.Apply(context.Background(), dsn, migrations.Files); err != nil || len(got) != 0 {
+	if got, err = migratetest.Apply(context.Background(), dsn, migrations.Files); err != nil || len(got) != 0 {
 		t.Fatal("replay", got, err)
 	}
 	store := NewStore(pool)

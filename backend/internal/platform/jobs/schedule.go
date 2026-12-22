@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	platform "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/platform"
 )
 
 // Schedule is one recurring enqueue rule. Period buckets the cadence
@@ -22,6 +25,22 @@ type Schedule struct {
 	Enabled  bool
 	Reason   string
 	Build    func(period string) map[string]any
+}
+
+const (
+	// finishedScheduleRetention outlives the longest schedule interval, so a
+	// purged key can never be enqueued again.
+	finishedScheduleRetention = 7 * 24 * time.Hour
+	finishedScheduleBatch     = 2000
+)
+
+// PurgeFinished removes one bounded batch of finished scheduled runs. Queued,
+// failed and dead runs stay, and so does every business job.
+func (s *Scheduler) PurgeFinished(ctx context.Context) (int64, error) {
+	return platform.New(s.pool).PurgeFinishedSchedules(ctx, platform.PurgeFinishedSchedulesParams{
+		FinishedBefore: pgtype.Timestamptz{Time: s.now().Add(-finishedScheduleRetention), Valid: true},
+		Batch:          finishedScheduleBatch,
+	})
 }
 
 // Scheduler ticks schedules into the queue.
@@ -63,6 +82,9 @@ func (s *Scheduler) Tick(ctx context.Context) (int, error) {
 	for _, sch := range s.schedules {
 		if !sch.Enabled {
 			continue
+		}
+		if sch.Interval >= finishedScheduleRetention {
+			return handled, fmt.Errorf("jobs: schedule %s outlives the retention of finished runs", sch.Name)
 		}
 		if sch.Interval <= 0 || sch.Build == nil {
 			continue

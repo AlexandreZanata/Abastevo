@@ -16,6 +16,7 @@ func bullets(items ...string) forumBlock { return forumBlock{Kind: blockBullets,
 // (Char.isWhitespace), lines() on \r too, the 80 UTF-16-unit heading bound
 // and the .:;,!?… final-character exclusion.
 func TestParseForumBodyMatchesAndroid(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		body string
@@ -68,12 +69,14 @@ func TestParseForumBodyMatchesAndroid(t *testing.T) {
 }
 
 func TestForumParagraphLinesSplitOnNewlines(t *testing.T) {
+	t.Parallel()
 	if got := paragraph("Linha um\nlinha dois").Lines(); !reflect.DeepEqual(got, []string{"Linha um", "linha dois"}) {
 		t.Fatalf("lines = %#v", got)
 	}
 }
 
 func TestForumPlainTextFlattensBlocks(t *testing.T) {
+	t.Parallel()
 	blocks := parseForumBody("Introdução.\n\nRegra\n\n- um\n- dois\n\nFim\ncom quebra.")
 	if got := forumPlainText(blocks); got != "Introdução. Regra. um dois Fim com quebra." {
 		t.Fatalf("plain text = %q", got)

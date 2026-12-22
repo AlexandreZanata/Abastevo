@@ -18,7 +18,7 @@ import (
 	evidence "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/evidence"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func recordHealthySweep(t *testing.T, s *Store) {
@@ -231,7 +231,7 @@ func TestIntakeCapacityBoundedPlanAndUpgrade(t *testing.T) {
 	if _, _, err := trusted.ClaimUpload(ctx, sess.ID, "upgrade-transfer", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 1 || applied[0] != "000073" {
+	if applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 1 || applied[0] != "000073" {
 		t.Fatal(applied, err)
 	}
 	s := NewIntakeStore(pool, 4)
@@ -241,7 +241,7 @@ func TestIntakeCapacityBoundedPlanAndUpgrade(t *testing.T) {
 	if err := trusted.FinishUpload(ctx, sess.ID, "upgrade-transfer", true, 9); err != nil {
 		t.Fatal("upgrade lost transfer authority", err)
 	}
-	if applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
 		t.Fatal(applied, err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO evidence_final_outputs(final_key,session_id,sanitized_sha256,state,deadline_at,purged_at)

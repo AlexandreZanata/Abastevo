@@ -33,7 +33,7 @@ import (
 	cap "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/runtimegrants"
 )
 
@@ -272,7 +272,7 @@ func TestRuntimeRoleServesProductionProcessAndEnterprise(t *testing.T) {
 	}
 	parsed.Path = "/" + dbName
 	ownerDSN := parsed.String()
-	if _, err := migrate.Apply(ctx, ownerDSN, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, ownerDSN, dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	owner, err := pgx.Connect(ctx, ownerDSN)

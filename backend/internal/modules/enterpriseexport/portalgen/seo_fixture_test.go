@@ -188,6 +188,7 @@ func writeSEOFixtureWithoutForum(t *testing.T) string {
 // official slice) for a local `go run ./cmd/portalgen` sample build:
 // ANPFUEL_TEST_SEO_SNAPSHOT_OUT=/tmp/seo-snapshot go test -run TestWriteSEOFixtureSnapshot.
 func TestWriteSEOFixtureSnapshot(t *testing.T) {
+	t.Parallel()
 	target := os.Getenv("ANPFUEL_TEST_SEO_SNAPSHOT_OUT")
 	if target == "" {
 		t.Skip("ANPFUEL_TEST_SEO_SNAPSHOT_OUT is not set")

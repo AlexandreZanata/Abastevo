@@ -127,6 +127,8 @@ import (
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/metrics"
 	"github.com/go-chi/chi/v5"
@@ -232,9 +234,23 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	router.Use(organizationTelemetry)
+	// SEC02-B: bill the proxy-observed forwarding address only from
+	// explicitly trusted immediate proxies (ANPFUEL_TRUSTED_PROXIES);
+	// validated at startup, empty trusts nothing (peer-only billing).
+	trustedProxies, err := identityhttp.ParseTrustedProxies(cfg.TrustedProxies)
+	if err != nil {
+		return err
+	}
+	clientIP := identityhttp.Resolver{TrustedProxies: trustedProxies}.ClientIP
+	// The cache answers first: only reads that reach storage spend the
+	// client's allowance.
+	router.Use(
+		publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil).Middleware,
+		readlimit.New(cfg.PublicReadsPerSecond, clientIP, costlyPublicRead, nil).Middleware,
+	)
 	// Lazy pool: the process boots (live, not ready) while PostgreSQL is
 	// down. Closed after the server drains, at shutdown.
-	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.DefaultOptions())
+	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.RequestOptions())
 	if err != nil {
 		return err
 	}
@@ -479,13 +495,6 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	identityRegistrar := identityadapters.NewRegistrar(pool.Underlying())
 	identityRunner := identityadapters.NewRunner(pool.Underlying())
 	identityLimiter := identityadapters.NewLimiter(pool.Underlying(), identitydomain.DefaultQuotaPolicy())
-	// SEC02-B: bill the proxy-observed forwarding address only from
-	// explicitly trusted immediate proxies (ANPFUEL_TRUSTED_PROXIES);
-	// validated at startup, empty trusts nothing (peer-only billing).
-	trustedProxies, err := identityhttp.ParseTrustedProxies(cfg.TrustedProxies)
-	if err != nil {
-		return err
-	}
 	// SEC02-C: deliberate global ceilings, separate from per-client/key
 	// fairness; zero disables an operation (no global cap).
 	globalBreaker := identityhttp.NewGlobalBreaker(cfg.GlobalQuotaChallenge, cfg.GlobalQuotaRegister, cfg.GlobalQuotaWrite)
@@ -610,7 +619,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		defer accountingKeys.Close()
 	}
-	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, BillingEnabled: cfg.EnterpriseBillingEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
+	if err := enterprisesuite.Register(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, PilotOnly: cfg.Env != config.EnvDevelopment, BillingEnabled: cfg.EnterpriseBillingEnabled, Origin: "https://" + cfg.CanonicalHost, CursorSecret: cfg.CursorSecret, Pool: pool.Underlying(), Accounts: accountService, DeviceLimit: cfg.EnterpriseDeviceLimit, ExportStorage: exportStorage, AccountingKeys: accountingKeys, MeterPlausibilityOff: !cfg.EnterpriseMeterPlausibility, TrustedProxies: trustedProxies}); err != nil {
 		return err
 	}
 	// Station/fuel feedback (P14-T03). Same closure rule: session
@@ -1083,7 +1092,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 
 	// B-BR-FOR-18 live conversations: one LISTEN connection per process feeds
 	// the open SSE streams; no websocket, broker or polling (B-BR-FOR-16).
-	forumHub := forumstream.NewHub(5000, 1000, 32)
+	forumHub := forumstream.NewHub(5000, 1000, 50, 32)
 	forumStreamsCtx, stopForumStreams := context.WithCancel(context.Background())
 	defer stopForumStreams()
 	if forumCfg.ReadsAllowed() {
@@ -1110,6 +1119,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Hub:          forumHub,
 		Posts:        forumadapters.PublicPosts{Store: forumStore},
 		Config:       &forumCfg,
+		Client:       clientSubject(clientIP),
 		Done:         forumStreamsCtx.Done(),
 		Heartbeat:    20 * time.Second,
 		MaxLifetime:  5 * time.Minute,
@@ -1774,6 +1784,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		ShutdownDrainDelay: cfg.ShutdownDrainDelay,
 		MaxBodyBytes:       cfg.MaxBodyBytes,
 		BodyLimit:          requestBodyLimit(cfg),
+		RequestTimeout:     httpserver.DefaultRequestTimeout,
+		LongLived:          isConversationStream,
 		Logger:             logger,
 	}, router)
 	if err != nil {

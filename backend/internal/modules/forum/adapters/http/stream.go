@@ -34,6 +34,9 @@ type ConversationStream struct {
 	Hub    *stream.Hub
 	Posts  PublicPostReader
 	Config *domain.Config
+	// Client groups a request's address for the per-client limit; empty means
+	// the address could not be resolved. Nothing about it is stored or logged.
+	Client func(*http.Request) string
 	// Done ends every open stream, for example when the server drains.
 	Done <-chan struct{}
 	// Heartbeat keeps proxies from closing an idle stream.
@@ -71,7 +74,11 @@ func (s *ConversationStream) Stream(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, r, http.StatusServiceUnavailable, "forum.service-unavailable", "service unavailable", nil)
 		return
 	}
-	sub, err := s.Hub.Subscribe(postID)
+	client := ""
+	if s.Client != nil {
+		client = s.Client(r)
+	}
+	sub, err := s.Hub.Subscribe(postID, client)
 	if err != nil {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Retry-After", "30")

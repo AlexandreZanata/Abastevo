@@ -1150,6 +1150,67 @@ def budget_checks(page, context, origin, headers, dsn, org, foreign, asset):
     print("PASS: authorized budget choices, exact decimal limit, exclusive boundary, one replay and foreign-asset denial")
 
 
+def structure_checks(page, dsn, org):
+    """EMP-ORG-015: edit, team links, a refused archive and a restore on the actual API."""
+    root = "/v1/orgs/" + org + "/"
+    status, detail, saved = page.locator("#structure-status"), page.locator("#structure-detail"), "Alterações salvas."
+    page.locator("#structure-load").click()
+    expect(page.locator("#structure-list")).to_contain_text("Unidade")
+    page.locator("#structure-new summary").click()
+    page.locator("#structure-new-name").fill("Filial norte")
+    page.locator("#structure-new-code").fill("FN-1")
+    unit = capture_panel_response(page, root + "units/create", lambda: page.locator("#structure-create-save").click(), 201)["unit_id"]
+    expect(status).to_have_text("Unidade: cadastro salvo.")
+    # The same code again: the server names the field and the typed text stays.
+    page.locator("#structure-new summary").click()
+    page.locator("#structure-new-name").fill("Outra filial")
+    page.locator("#structure-new-code").fill("fn-1")
+    page.locator("#structure-create-save").click()
+    expect(status).to_have_text("Este código já está em uso ou foi usado por outro cadastro.")
+    expect(page.locator("#structure-new-name")).to_have_value("Outra filial")
+    page.get_by_role("button", name="Abrir Filial norte").click()
+    expect(page.locator("#structure-heading")).to_be_focused()
+    page.locator("#structure-edit-name").fill("Filial centro-norte")
+    page.locator("#structure-edit-save").click()
+    expect(status).to_have_text(saved)
+    page.locator("#structure-kind").select_option("teams")
+    expect(status).to_have_text("Nenhum registro nesta consulta.")
+    page.locator("#structure-new summary").click()
+    page.locator("#structure-new-name").fill("Turno da noite")
+    page.locator("#structure-new-unit").select_option(unit)
+    team = capture_panel_response(page, root + "teams/create", lambda: page.locator("#structure-create-save").click(), 201)["team_id"]
+    page.get_by_role("button", name="Abrir Turno da noite").click()
+    expect(page.locator("#structure-members")).to_have_text("Nenhum integrante nesta equipe.")
+    page.locator("#structure-find").click()
+    person = page.locator("#structure-person option", has_text="Pessoa sintética").first
+    who, name = person.get_attribute("value"), person.inner_text().split(" · ")[0]
+    page.locator("#structure-person").select_option(who)
+    page.locator("#structure-join-save").click()
+    expect(page.locator("#structure-members")).to_contain_text(name)
+    page.locator("#structure-move").click()
+    expect(status).to_contain_text("ainda está em uso")
+    expect(detail).to_be_visible()
+    page.get_by_role("button", name="Retirar " + name + " da equipe").click()
+    expect(page.locator("#structure-members")).to_have_text("Nenhum integrante nesta equipe.")
+    page.locator("#structure-move").click()
+    expect(status).to_have_text("Cadastro arquivado. O histórico foi mantido.")
+    page.locator("#structure-filter").select_option("ARCHIVED")
+    page.get_by_role("button", name="Abrir Turno da noite").click()
+    page.locator("#structure-move").click()
+    expect(status).to_have_text("Cadastro restaurado.")
+    page.locator("#structure-kind").select_option("cost-centres")
+    page.locator("#structure-filter").select_option("ACTIVE")
+    page.locator("#structure-new summary").click()
+    page.locator("#structure-new-name").fill("Entregas urbanas")
+    page.locator("#structure-new-code").fill("CC-10")
+    capture_panel_response(page, root + "cost-centres/create", lambda: page.locator("#structure-create-save").click(), 201)
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT name,code FROM org_units WHERE org_id=%s AND id=%s", (org, unit)).fetchone() == ("Filial centro-norte", "FN-1")
+        assert db.execute("SELECT state,(SELECT count(*) FROM org_team_links m WHERE (m.org_id,m.team_id)=(t.org_id,t.id)) FROM org_teams t WHERE org_id=%s AND id=%s", (org, team)).fetchone() == ("ACTIVE", 1)
+    print("PASS: unit, team, member links and cost centre created, changed, archived and restored from the panel, with refusals explained")
+
+
 def maintenance_checks(page, context, origin, headers, dsn, org, asset, approver):
     """Use ordinary sessions for a requester and a different, admitted reviewer."""
     def field(key, current=page):
@@ -1852,6 +1913,7 @@ def employee_checks(browser, origin, dsn):
         approver.locator("#organization-open").click()
         expect(approver.locator("#maintenance-review")).to_be_visible()
         expect(approver.locator("#budgets-panel")).to_be_hidden()
+        structure_checks(page, dsn, other_org)
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver)
         budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
     finally:

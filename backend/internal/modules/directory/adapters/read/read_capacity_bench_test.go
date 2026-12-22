@@ -38,7 +38,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 // capacityPoolMax is the identical pool ceiling in every cell so pool
@@ -84,7 +84,7 @@ func capacityFreshDB(b *testing.B) (*pgxpool.Pool, string) {
 	}
 	u.Path = "/" + name
 	dsn := u.String()
-	if _, err := migrate.Apply(ctx, dsn, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		b.Fatalf("migrate: %v", err)
 	}
 	config, err := pgxpool.ParseConfig(dsn)

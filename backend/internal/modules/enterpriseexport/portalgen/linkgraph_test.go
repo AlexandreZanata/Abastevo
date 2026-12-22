@@ -8,6 +8,7 @@ import (
 )
 
 func TestLinkGraphOfTheGeneratedPortal(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	if _, err := Verify(out, VerifyOptions{SiteURL: seoSite}); err != nil {
 		t.Fatal(err)
@@ -36,6 +37,7 @@ func TestLinkGraphOfTheGeneratedPortal(t *testing.T) {
 }
 
 func TestConsultationHeaderIncludesToolsOnDesktopAndMobile(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	page := readPortal(t, out, "consultar/index.html")
 	header, _, _ := strings.Cut(page, "</header>")
@@ -52,6 +54,7 @@ func TestConsultationHeaderIncludesToolsOnDesktopAndMobile(t *testing.T) {
 }
 
 func TestDealerLinkInSearchHeaders(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	for route, label := range map[string]string{
 		"consultar": "Revendas", "en/search": "Dealers <small>(in Portuguese)</small>", "es/buscar": "Concesionarios <small>(en portugués)</small>",
@@ -68,6 +71,7 @@ func TestDealerLinkInSearchHeaders(t *testing.T) {
 }
 
 func TestLinkingModulesOnCityAndStationPages(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	city := readPortal(t, out, "precos/mt/cuiaba/index.html")
 	for _, want := range []string{
@@ -125,6 +129,7 @@ func TestLinkingModulesOnCityAndStationPages(t *testing.T) {
 }
 
 func TestLinkGraphRejectsBrokenGraphs(t *testing.T) {
+	t.Parallel()
 	rewriteAll := func(t *testing.T, out, old, new string) {
 		t.Helper()
 		for path, body := range portalPages(t, out) {

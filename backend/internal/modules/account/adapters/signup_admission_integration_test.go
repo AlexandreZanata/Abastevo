@@ -15,7 +15,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func TestSignupDeletionCannotRefundAdmissionOnSQL(t *testing.T) {
@@ -89,14 +89,14 @@ func TestSignupAdmissionUpgradeIncludesErasedAuditOnSQL(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	applied, err := migrate.Apply(ctx, store.pool.Config().ConnString(), target)
+	applied, err := migratetest.Apply(ctx, store.pool.Config().ConnString(), target)
 	if err != nil || len(applied) != 1 || applied[0] != "000062" {
 		t.Fatalf("upgrade=%v %v", applied, err)
 	}
 	if n, err := store.CountKeyAccountsSince(ctx, time.Now().Unix()-3600); err != nil || n != 2 {
 		t.Fatalf("erased audit lost budget: %d %v", n, err)
 	}
-	if applied, err := migrate.Apply(ctx, store.pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, store.pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
 		t.Fatal("replay", applied, err)
 	}
 }

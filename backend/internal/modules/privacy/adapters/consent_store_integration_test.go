@@ -22,7 +22,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 // CS09B: training-consent persistence over real disposable PostGIS.
@@ -218,7 +218,7 @@ func TestConsentUpgradeAppliesOnly000056(t *testing.T) {
 		}
 	}
 	dsn := freshPre056DB(t, adminDSN)
-	if _, err := migrate.Apply(ctx, dsn, previous); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, previous); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pgx.Connect(ctx, dsn)
@@ -230,7 +230,7 @@ func TestConsentUpgradeAppliesOnly000056(t *testing.T) {
 	if _, err := conn.Exec(ctx, `INSERT INTO privacy_requests(id,contributor_id,contributor_ref,client_submission_id,type,status,requested_at,policy_version) VALUES ('e0000000-0000-4000-8000-000000000001','c1','tok-c1','export-1','EXPORT','REQUESTED',now(),'privacy-v1')`); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, dsn, target)
+	applied, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 1 || applied[0] != "000056" {
 		t.Fatalf("upgrade %v %v", applied, err)
 	}
@@ -242,7 +242,7 @@ func TestConsentUpgradeAppliesOnly000056(t *testing.T) {
 	if err := conn.QueryRow(ctx, `SELECT count(*) FROM privacy_requests WHERE client_submission_id='export-1'`).Scan(&kept); err != nil || kept != 1 {
 		t.Fatalf("history rows %d %v", kept, err)
 	}
-	again, err := migrate.Apply(ctx, dsn, target)
+	again, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(again) != 0 {
 		t.Fatalf("replay %v %v", again, err)
 	}
@@ -374,7 +374,7 @@ func TestFirstOFFUpgradeAppliesOnly000074AndPreservesConsent(t *testing.T) {
 		}
 	}
 	dsn := freshPre056DB(t, testDSN(t))
-	if _, err := migrate.Apply(ctx, dsn, previous); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, previous); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pgx.Connect(ctx, dsn)
@@ -390,7 +390,7 @@ func TestFirstOFFUpgradeAppliesOnly000074AndPreservesConsent(t *testing.T) {
 	if err := conn.QueryRow(ctx, snapshot).Scan(&before); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, dsn, target)
+	applied, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 1 || applied[0] != "000074" {
 		t.Fatalf("upgrade: %v %v", applied, err)
 	}
@@ -409,7 +409,7 @@ func TestFirstOFFUpgradeAppliesOnly000074AndPreservesConsent(t *testing.T) {
 			t.Fatalf("invalid empty terms accepted for %s", state)
 		}
 	}
-	again, err := migrate.Apply(ctx, dsn, target)
+	again, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(again) != 0 {
 		t.Fatalf("replay: %v %v", again, err)
 	}

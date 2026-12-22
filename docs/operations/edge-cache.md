@@ -46,6 +46,25 @@ at query time regardless of worker health (B-BR-008).
 4. CDN outage serves from origin, never from a disabled-security
    shortcut.
 
+## In-process shared cache
+
+The API keeps its own small shared cache for the same public reads, so hot
+stations and city lists stay cheap even when the edge does not cache.
+
+- `ANPFUEL_PUBLIC_CACHE_MB` is its byte budget (`0` disables it and is the
+  recovery). Entries live 15 s at most, never longer than the origin's
+  `max-age`, and replies carry `Age`.
+- Only `/v1/stations*` (never `nearby`), `/v1/quality/*` and `/v1/charging/*`
+  responses marked `public` with a positive `max-age` are kept.
+- A request with any header outside a neutral allowlist (signature, session,
+  `Origin`, `Range`, unknown names) or with `no-cache`/`max-age=0` always
+  reaches storage. Identical concurrent misses run once.
+
+`ANPFUEL_PUBLIC_READS_PER_SECOND` bounds the costly anonymous reads that miss
+the cache, per client address (`/64` for IPv6) with a six-second burst; `0`
+disables it. Refusals are `429` with `Retry-After`. It needs a correct
+`ANPFUEL_TRUSTED_PROXIES`, otherwise every reader shares one allowance.
+
 ## Purge procedure
 
 Moderation actions, dispute resolutions and projection rebuilds that

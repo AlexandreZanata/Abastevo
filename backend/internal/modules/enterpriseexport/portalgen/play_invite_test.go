@@ -9,6 +9,7 @@ import (
 )
 
 func TestPlayInviteRequiresPublicPriceOrStationOnSharedSite(t *testing.T) {
+	t.Parallel()
 	const site = "https://abastevo.com.br"
 	snapshot := writeSEOFixture(t)
 	writeOfficialFixture(t, snapshot)

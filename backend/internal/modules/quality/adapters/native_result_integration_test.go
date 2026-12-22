@@ -8,6 +8,7 @@ import (
 	quality "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/quality"
 	qualityread "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/read"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"io/fs"
 	"slices"
 	"strings"
@@ -61,11 +62,11 @@ func TestNativePMQCResultExpansionUpgradeReplayAndRollback(t *testing.T) {
 	if e = migrate.Check(ctx, p, dbmigrations.Files); e == nil {
 		t.Fatal("old chain marked compatible")
 	}
-	applied, e := migrate.Apply(ctx, dsn, dbmigrations.Files)
+	applied, e := migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if e != nil || !slices.Equal(applied, expected) {
 		t.Fatal(applied, e)
 	}
-	applied, e = migrate.Apply(ctx, dsn, dbmigrations.Files)
+	applied, e = migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if e != nil || len(applied) != 0 {
 		t.Fatal("migration replay", applied, e)
 	}

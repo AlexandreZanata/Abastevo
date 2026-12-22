@@ -13,6 +13,7 @@ import (
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -93,7 +94,7 @@ func TestTrackingPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T) {
 	}
 	version := strings.SplitN(trackingMigration, "_", 2)[0]
 	broken := fstest.MapFS{trackingMigration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected tracking migration failure not reached", err)
 	}
 	var clean bool
@@ -106,13 +107,13 @@ func TestTrackingPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T) {
 		current[path] = data
 	}
 	current[trackingMigration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
 		t.Fatal("ordinary tracking migration recovery", applied, err)
 	}
 	if before != snapshot() {
 		t.Fatal("tracking upgrade rewrote existing state")
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("tracking migration no-op replay", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
@@ -141,7 +142,7 @@ func TestTrackingPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T) {
 	batch := y.batchOp(t, d, session, 1, []int{1, 2, 3}, nil)
 	batchAck, err := y.process(t, d, batch)
 	y.accepted(t, batch, batchAck, err, 1, trackingCounts{segments: 1})
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 240 rehearsal", err)
 	}
 }

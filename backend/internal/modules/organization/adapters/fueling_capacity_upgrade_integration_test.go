@@ -10,6 +10,7 @@ import (
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -43,7 +44,7 @@ func TestFuelingCapacityUpgradeLeavesEarlierFuelingsUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{migration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, dsn, broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(ctx, dsn, broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatalf("forced failure did not occur after the migration: %v", err)
 	}
 	var proved bool
@@ -55,7 +56,7 @@ func TestFuelingCapacityUpgradeLeavesEarlierFuelingsUnchanged(t *testing.T) {
 	for name, file := range previous {
 		current[name] = file
 	}
-	if applied, err := migrate.Apply(ctx, dsn, current); err != nil || len(applied) != 1 || applied[0] != "000317" {
+	if applied, err := migratetest.Apply(ctx, dsn, current); err != nil || len(applied) != 1 || applied[0] != "000317" {
 		t.Fatalf("populated recovery failed: %v %v", applied, err)
 	}
 	if err := migrate.Check(ctx, f.Admin, previous); err != nil {

@@ -17,7 +17,7 @@ import (
 	subapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/application"
 	subdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/subscription/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"io/fs"
@@ -65,7 +65,7 @@ func freshFS(t *testing.T, files fs.FS) *pgxpool.Pool {
 		}
 	})
 	u.Path = "/" + name
-	if _, err = migrate.Apply(ctx, u.String(), files); err != nil {
+	if _, err = migratetest.Apply(ctx, u.String(), files); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(ctx, u.String())

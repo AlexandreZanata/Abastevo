@@ -17,16 +17,20 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/domain"
 	roadcost "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/roadcost/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 	"github.com/go-chi/chi/v5"
 )
 
 // DataHandler serves every endpoint defined in contracts/openapi/commercial-v1.yaml.
 type DataHandler struct {
-	Store         *adapters.Store
-	Reader        *adapters.DataReader
-	Limiter       *adapters.TokenBucket
-	CursorSecret  []byte
-	SandboxPerMin int
+	Store   *adapters.Store
+	Reader  *adapters.DataReader
+	Limiter *adapters.TokenBucket
+	// SandboxLimiter is separate so anonymous addresses never take the slots
+	// of paying keys.
+	SandboxLimiter *adapters.TokenBucket
+	CursorSecret   []byte
+	SandboxPerMin  int
 	// Roads serves the road-cost datasets; nil answers 503.
 	Roads    *roadcost.Service
 	ClientIP func(*http.Request) netip.Addr
@@ -110,9 +114,12 @@ func (h DataHandler) sandbox(next http.HandlerFunc) http.HandlerFunc {
 		key := "sandbox:unknown"
 		if ip.IsValid() {
 			key = "sandbox:" + ip.String()
+			if subject, ok := readlimit.Subject(ip.String()); ok {
+				key = "sandbox:" + subject.String()
+			}
 		}
-		if h.Limiter != nil {
-			dec := h.Limiter.Allow(key, limit, max(5, limit/3))
+		if h.SandboxLimiter != nil {
+			dec := h.SandboxLimiter.Allow(key, limit, max(5, limit/3))
 			setRateHeaders(w, dec)
 			if !dec.Allowed {
 				w.Header().Set("Retry-After", strconv.Itoa(dec.RetrySec))
@@ -343,7 +350,7 @@ func (h DataHandler) nearbyStations(w http.ResponseWriter, r *http.Request, _ ad
 		}
 		radiusM = v
 	}
-	if latErr != nil || lonErr != nil || lat < -90 || lat > 90 || lon < -180 || lon > 180 || radiusM < 100 || radiusM > 15000 {
+	if latErr != nil || lonErr != nil || !(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) || radiusM < 100 || radiusM > 15000 {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
 	limit, err := httpapi.ParseLimit(q.Get("limit"))

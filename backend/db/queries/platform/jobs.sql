@@ -63,12 +63,26 @@ SELECT id, status FROM job_queue WHERE dedupe_key = @dedupe_key;
 -- that dies again counts again.
 
 -- name: JobBacklog :one
-SELECT COUNT(*) FILTER (WHERE j.status = 'queued') AS queued,
-    COUNT(*) FILTER (WHERE j.status = 'dead' AND NOT EXISTS (
+-- Each figure reads only its own status through the claim index: finished
+-- jobs outnumber waiting ones by far and never count here.
+SELECT (SELECT COUNT(*) FROM job_queue WHERE status = 'queued')::bigint AS queued,
+    (SELECT COUNT(*) FROM job_queue AS j
+     WHERE j.status = 'dead' AND NOT EXISTS (
         SELECT 1 FROM job_dead_acknowledgements AS a
-        WHERE a.job_id = j.id AND a.lease_token = j.lease_token)) AS dead,
-    MIN(j.created_at) FILTER (WHERE j.status = 'queued') AS oldest_queued
-FROM job_queue AS j;
+        WHERE a.job_id = j.id AND a.lease_token = j.lease_token))::bigint AS dead,
+    (SELECT MIN(created_at) FROM job_queue WHERE status = 'queued')::timestamptz AS oldest_queued;
+
+-- name: PurgeFinishedSchedules :execrows
+-- Bounded retention of finished scheduled runs. Their period has passed, so
+-- the scheduler can never enqueue the same key again.
+DELETE FROM job_queue
+WHERE id IN (
+    SELECT j.id FROM job_queue AS j
+    WHERE j.status = 'done' AND starts_with(j.dedupe_key, 'schedule:') AND j.created_at < @finished_before
+    ORDER BY j.created_at
+    LIMIT @batch
+    FOR UPDATE SKIP LOCKED
+);
 
 -- name: ListUnacknowledgedDeadJobs :many
 SELECT j.id, j.kind, j.attempts, j.last_error, j.created_at
