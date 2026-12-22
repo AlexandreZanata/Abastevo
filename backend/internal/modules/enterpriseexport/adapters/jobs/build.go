@@ -157,9 +157,8 @@ func (b Build) Handle(ctx context.Context, job platformjobs.Job) error {
 		observedAt = payload.ObservedAt
 	}
 	state, hasState := LoadState(b.Root)
-	if err := CleanStale(b.Root, state.CandidateDir, staleCandidateAge, now); err != nil {
-		return err
-	}
+	// A folder that cannot be removed costs disk space, not the export.
+	_ = CleanStale(b.Root, state.CandidateDir, staleCandidateAge, now)
 
 	tx, err := b.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {

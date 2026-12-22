@@ -62,6 +62,9 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
 - A run deletes every other folder that the generator left in `candidates/`
   after it wrote its receipt, so do not keep anything there under a `portal-`
   name.
+- Each export build first cleans `candidates/` of the export root. It keeps the
+  export that `state.json` names, the newest three, and everything younger than
+  a day.
 - Once `current` has moved, a run always writes `state.json` before it stops.
 - A process killed between those two steps leaves them apart. The next run
   repairs that before anything else (`portalgen.Recover`): it rebuilds the
