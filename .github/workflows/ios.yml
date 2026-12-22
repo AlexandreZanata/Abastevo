@@ -6,8 +6,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'iosApp/**'
-      - 'contracts/**'
-      - 'data/samples/*.xlsx'
+      - 'app/src/main/assets/licenses/**'
+      - 'app/src/main/res/font/**'
+      - 'contracts/testdata/**'
+      - 'data/samples/**'
       - 'data/src/main/assets/ibge_municipalities.json'
       - 'scripts/ios_sync_xcodeproj.py'
       - 'scripts/ios-test-leg.py'
@@ -23,13 +25,16 @@ on:
       - 'scripts/tests/test_ios_association.py'
       - 'scripts/tests/test_ios_app_integrity.py'
       - 'scripts/tests/test_ios_localization.py'
+      - 'scripts/ci-verified-tree.py'
       - '.github/workflows/ios.yml'
   push:
     branches: [main]
     paths:
       - 'iosApp/**'
-      - 'contracts/**'
-      - 'data/samples/*.xlsx'
+      - 'app/src/main/assets/licenses/**'
+      - 'app/src/main/res/font/**'
+      - 'contracts/testdata/**'
+      - 'data/samples/**'
       - 'data/src/main/assets/ibge_municipalities.json'
       - 'scripts/ios_sync_xcodeproj.py'
       - 'scripts/ios-test-leg.py'
@@ -45,6 +50,7 @@ on:
       - 'scripts/tests/test_ios_association.py'
       - 'scripts/tests/test_ios_app_integrity.py'
       - 'scripts/tests/test_ios_localization.py'
+      - 'scripts/ci-verified-tree.py'
       - '.github/workflows/ios.yml'
 
 permissions:
@@ -55,8 +61,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  xcode:
+  scope:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    name: ios scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      verified: ${{ steps.tree.outputs.verified }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check project integrity and localization
+        run: python3 -m unittest -v scripts.tests.test_ios_app_integrity scripts.tests.test_ios_localization scripts.tests.test_ios_association scripts.tests.test_ios_flow_evidence scripts.tests.test_ios_store_screens
+      # The same iOS files may have passed already: in an earlier push of the pull request, or in it on main.
+      - id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci-verified-tree.py check --workflow ios
+
+  xcode:
+    needs: scope
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.scope.outputs.verified != 'true' }}
     name: Build and test on iOS Simulator (${{ matrix.leg }})
     runs-on: macos-26
     timeout-minutes: 45
@@ -64,32 +91,30 @@ jobs:
       fail-fast: false
       matrix:
         # scripts/ios-test-leg.py names what each leg runs; "rest" is everything else.
-        leg: [trips, costs, records, driving, rest]
+        leg: [company, inner, rest]
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Check project integrity and localization
-        if: ${{ matrix.leg == 'rest' }}
-        run: python3 -m unittest -v scripts.tests.test_ios_app_integrity scripts.tests.test_ios_localization scripts.tests.test_ios_association scripts.tests.test_ios_flow_evidence scripts.tests.test_ios_store_screens
       - name: Build the native app and start the simulator
         working-directory: iosApp
         run: |
           xcodebuild -version
-          # A fresh runner can answer before CoreSimulator lists any device.
-          for _ in 1 2 3 4 5 6; do
-            xcrun simctl list devices available | grep -q 'iPhone 17 Pro Max (' && break
-            sleep 10
-          done
-          device=$(xcrun simctl list devices available | awk '/^-- /{found = /iOS 26\.4/} found && /iPhone 17 Pro Max \(/' \
-            | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1 || true)
-          # A cold simulator needs minutes to start, so it does that while the app compiles. Its first map
-          # can block an app for a minute: let Apple's own app take that wait.
-          if [ -n "$device" ]; then
-            (xcrun simctl bootstatus "$device" -b > /dev/null && xcrun simctl launch "$device" com.apple.Maps) || true
-          fi &
+          # A cold simulator needs minutes to start. It does that while the app compiles for a generic simulator,
+          # because xcodebuild waits for a named one before it compiles anything.
+          (
+            # A fresh runner can answer before CoreSimulator lists any device.
+            for _ in 1 2 3 4 5 6; do
+              device=$(xcrun simctl list devices available | awk '/^-- /{found = /iOS 26\.4/} found && /iPhone 17 Pro Max \(/' \
+                | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1)
+              [ -n "$device" ] && break
+              sleep 10
+            done
+            # Its first map can block an app for a minute: let Apple's own app take that wait.
+            xcrun simctl bootstatus "$device" -b > /dev/null && xcrun simctl launch "$device" com.apple.Maps
+          ) || true &
           xcodebuild build-for-testing -project AnpFuel.xcodeproj -scheme AnpFuel \
-            -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1' \
+            -destination 'generic/platform=iOS Simulator' \
             ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
           wait
       - name: Run XCTest
@@ -113,11 +138,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  device-archive:
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+  archive:
+    needs: scope
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.scope.outputs.verified != 'true' }}
     name: Verify unsigned iOS Release archive
     runs-on: macos-26
-    timeout-minutes: 70
+    timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
     steps:
@@ -149,11 +175,45 @@ jobs:
             test "$(plutil -extract "$field" raw "$app/Info.plist")" = "$(plutil -extract "$field" raw App/Info.plist)"
           done
           xcrun lipo "$app/AnpFuel" -verify_arch arm64
-      - name: Verify iPad price flow and capture 13-inch screens
+      - name: Build the separate ad variant and test reward decisions with local fixtures
+        run: |
+          set -euo pipefail
+          python3 scripts/ios_ads.py --sample
+          cd iosApp
+          xcodebuild test -project AnpFuelRewards.xcodeproj -scheme AnpFuel \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1' \
+            -only-testing:AnpFuelCoreTests/AdRewardTests \
+            -derivedDataPath "$RUNNER_TEMP/ads-derived" \
+            -resultBundlePath "$RUNNER_TEMP/rewards.xcresult" CODE_SIGNING_ALLOWED=NO
+          app="$RUNNER_TEMP/ads-derived/Build/Products/Debug-iphonesimulator/AnpFuel.app"
+          test -x "$app/AnpFuel"
+          test "$(plutil -extract GADDelayAppMeasurementInit raw "$app/Info.plist")" = true
+          xcrun nm -j "$app/AnpFuel" > "$RUNNER_TEMP/reward-symbols"
+          if test -e "$app/AnpFuel.debug.dylib"; then
+            xcrun nm -j "$app/AnpFuel.debug.dylib" >> "$RUNNER_TEMP/reward-symbols"
+          fi
+          grep -q 'OBJC_CLASS_.*GADMobileAds' "$RUNNER_TEMP/reward-symbols"
+
+  devices:
+    needs: scope
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.scope.outputs.verified != 'true' }}
+    name: Check iPad and compact iPhone screens
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build the native app and start the iPad
         working-directory: iosApp
         run: |
           set -euo pipefail
-          xcrun simctl list devices available --json > "$RUNNER_TEMP/devices.json"
+          # A fresh runner can answer before CoreSimulator lists any device.
+          for _ in 1 2 3 4 5 6; do
+            xcrun simctl list devices available --json > "$RUNNER_TEMP/devices.json"
+            grep -q 'iPad' "$RUNNER_TEMP/devices.json" && break
+            sleep 10
+          done
           device=$(python3 - "$RUNNER_TEMP/devices.json" <<'PY'
           import json, sys
           devices = json.load(open(sys.argv[1]))["devices"]
@@ -164,11 +224,21 @@ jobs:
           print(matches[0])
           PY
           )
-          xcodebuild test -project AnpFuel.xcodeproj -scheme AnpFuel \
-            -destination "platform=iOS Simulator,id=$device" \
+          echo "IPAD=$device" >> "$GITHUB_ENV"
+          # As above: the iPad starts while the app compiles.
+          { xcrun simctl bootstatus "$device" -b > /dev/null || true; } &
+          xcodebuild build-for-testing -project AnpFuel.xcodeproj -scheme AnpFuel \
+            -destination 'generic/platform=iOS Simulator' \
+            ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
+          wait
+      - name: Verify iPad price flow and capture 13-inch screens
+        working-directory: iosApp
+        run: |
+          xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
+            -destination "platform=iOS Simulator,id=$IPAD" \
             -only-testing:AnpFuelUITests/FirstLaunchUITests/testStoreDeviceScreens \
             -only-testing:AnpFuelUITests/FirstLaunchUITests/testDriveControlsAndLiveManeuvers \
-            -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" CODE_SIGNING_ALLOWED=NO
+            -resultBundlePath "$RUNNER_TEMP/ipad.xcresult"
       - name: Check large text on a compact iPhone
         working-directory: iosApp
         run: |
@@ -190,7 +260,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$device" \
             -only-testing:AnpFuelUITests/FirstLaunchUITests/testSavingsWithAccessibilityType \
             -only-testing:AnpFuelUITests/FirstLaunchUITests/testDriveSignalLossWithAccessibilityText \
-            -resultBundlePath "$RUNNER_TEMP/compact.xcresult" CODE_SIGNING_ALLOWED=NO
+            -resultBundlePath "$RUNNER_TEMP/compact.xcresult"
       - name: Export the compact screenshots
         if: always()
         run: |
@@ -215,21 +285,19 @@ jobs:
           path: ${{ runner.temp }}/ipad-screens
           if-no-files-found: ignore
           retention-days: 7
-      - name: Build the separate ad variant and test reward decisions with local fixtures
-        run: |
-          set -euo pipefail
-          python3 scripts/ios_ads.py --sample
-          cd iosApp
-          xcodebuild test -project AnpFuelRewards.xcodeproj -scheme AnpFuel \
-            -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max,OS=26.4.1' \
-            -only-testing:AnpFuelCoreTests/AdRewardTests \
-            -derivedDataPath "$RUNNER_TEMP/ads-derived" \
-            -resultBundlePath "$RUNNER_TEMP/rewards.xcresult" CODE_SIGNING_ALLOWED=NO
-          app="$RUNNER_TEMP/ads-derived/Build/Products/Debug-iphonesimulator/AnpFuel.app"
-          test -x "$app/AnpFuel"
-          test "$(plutil -extract GADDelayAppMeasurementInit raw "$app/Info.plist")" = true
-          xcrun nm -j "$app/AnpFuel" > "$RUNNER_TEMP/reward-symbols"
-          if test -e "$app/AnpFuel.debug.dylib"; then
-            xcrun nm -j "$app/AnpFuel.debug.dylib" >> "$RUNNER_TEMP/reward-symbols"
-          fi
-          grep -q 'OBJC_CLASS_.*GADMobileAds' "$RUNNER_TEMP/reward-symbols"
+
+  record:
+    needs: [xcode, archive, devices]
+    name: ios record
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - id: tree
+        run: python3 scripts/ci-verified-tree.py record --workflow ios
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.tree.outputs.name }}
+          path: ${{ runner.temp }}/verified-tree.txt
+          retention-days: 14
+          overwrite: true

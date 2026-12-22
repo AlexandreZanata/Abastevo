@@ -15,7 +15,8 @@ REPOSITORY = 'owner/project'
 
 def tree(**changes):
     files = {'.github/workflows/quick.yml': 'a', '.github/workflows/ci.yml': 'b', '.github/workflows/backend.yml': 'c',
-             'backend/go.mod': 'd', 'docs/README.md': 'e', 'README.md': 'f', 'app/build.gradle.kts': 'g', 'contracts/openapi/v1.yaml': 'h'}
+             'backend/go.mod': 'd', 'docs/README.md': 'e', 'README.md': 'f', 'app/build.gradle.kts': 'g', 'contracts/openapi/v1.yaml': 'h',
+             '.github/workflows/ios.yml': 'i', 'iosApp/App/Info.plist': 'j', 'contracts/testdata/anp/a.json': 'k'}
     files.update({k: v for k, v in changes.pop('files', {}).items()})
     return b''.join(f'100644 blob {v}\t{k}\0'.encode() for k, v in files.items() if v)
 
@@ -59,6 +60,15 @@ class DigestTests(unittest.TestCase):
             for path in re.findall(r'(?:docs|infra|backend)/[^"\s]*', code):
                 self.assertTrue(path.startswith(read), f'{build}: {path}')
 
+    def test_ios_counts_only_the_files_that_its_build_and_tests_read(self):
+        for path in ('backend/go.mod', 'docs/README.md', 'app/build.gradle.kts', 'contracts/openapi/v1.yaml', 'scripts/ios_adsx.py', '.github/workflows/ci.yml'):
+            self.assertEqual(verified.digest('ios', tree()), verified.digest('ios', tree(files={path: 'changed'})), path)
+        for path in ('iosApp/App/Info.plist', 'iosApp/New.swift', 'contracts/testdata/anp/a.json', 'scripts/ios_ads.py', '.github/workflows/ios.yml', 'scripts/ci-verified-tree.py'):
+            self.assertNotEqual(verified.digest('ios', tree()), verified.digest('ios', tree(files={path: 'changed'})), path)
+        project = (ROOT / 'iosApp/AnpFuel.xcodeproj/project.pbxproj').read_text()
+        for path in set(re.findall(r'path = "?\.\./([^;"]+)', project)):
+            self.assertTrue(path.startswith(verified.ONLY['ios']), path)
+
     def test_a_tree_without_the_workflow_is_refused(self):
         with self.assertRaises(SystemExit):
             verified.digest('quick', tree(files={'.github/workflows/quick.yml': None}))
@@ -66,8 +76,8 @@ class DigestTests(unittest.TestCase):
     def test_the_real_tree_has_one_name_per_workflow(self):
         listing = subprocess.run(['git', 'ls-tree', '-r', '-z', 'HEAD'], cwd=ROOT, check=True, capture_output=True).stdout
         names = {verified.artifact_name(w, listing) for w in verified.WORKFLOWS}
-        self.assertEqual(len(names), 3)
-        self.assertTrue(all(re.fullmatch(r'verified-(quick|ci|backend)-[0-9a-f]{64}', n) for n in names))
+        self.assertEqual(len(names), 4)
+        self.assertTrue(all(re.fullmatch(r'verified-(quick|ci|backend|ios)-[0-9a-f]{64}', n) for n in names))
 
 
 class TrustTests(unittest.TestCase):

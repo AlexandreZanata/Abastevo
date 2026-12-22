@@ -134,7 +134,7 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(close.waitForExistence(timeout: 15))
         let near = app.textFields["detour.near"].firstMatch
         // Form instantiates rows as they scroll into view at large Dynamic Type sizes.
-        for _ in 0..<4 where !(near.exists && near.isHittable) { app.swipeUp(velocity: .slow) }
+        scroll(to: near, tries: 4) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(near.waitForExistence(timeout: 10))
         XCTAssertTrue(near.isHittable)
         capture(app, "preco")
@@ -740,7 +740,7 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[text("android.enterprise_sync_hidden")].waitForExistence(timeout: 10))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let history = app.buttons["enterprise-sync-mode-history"]
-        for _ in 0..<8 where !(history.exists && history.isHittable) { app.swipeDown() }
+        scroll(to: history, tries: 8) { app.swipeDown() }
         history.tap()
         captureWithScroll(app, "queue-history", parts: 2)
 
@@ -811,7 +811,9 @@ final class FirstLaunchUITests: XCTestCase {
     @MainActor
     private func returnToTabs(_ tab: String, in app: XCUIApplication) {
         // A page that covers the tab bar still leaves it in the tree, so it must also be free to tap.
-        for _ in 0..<8 where !(tabButton(tab, in: app).exists && tabButton(tab, in: app).isHittable) {
+        for _ in 0..<8 {
+            let button = tabButton(tab, in: app)
+            if button.exists, button.isHittable { return }
             let back = app.navigationBars.buttons.element(boundBy: 0)
             guard back.waitForExistence(timeout: 5) else { return }
             back.tap()
@@ -836,9 +838,9 @@ final class FirstLaunchUITests: XCTestCase {
             let title = inside ? String(key.dropFirst()) : key.contains(".") ? text(key) : key
             let button = app.buttons.matching(NSPredicate(format: inside ? "label CONTAINS %@" : "label BEGINSWITH %@", title)).firstMatch
             _ = button.waitForExistence(timeout: 5)
-            for _ in 0..<8 where !(button.exists && button.isHittable) { app.swipeUp() }
+            scroll(to: button, tries: 8) { app.swipeUp() }
             // A slow simulator draws the row after the page has scrolled past it.
-            for _ in 0..<8 where !(button.exists && button.isHittable) { app.swipeDown() }
+            scroll(to: button, tries: 8) { app.swipeDown() }
             guard button.exists, button.isHittable else {
                 XCTFail("\(name) does not show \(title)")
                 capture(app, "\(name)-missing")
@@ -1046,10 +1048,20 @@ final class FirstLaunchUITests: XCTestCase {
         }
     }
 
+    /// Every check reads the whole screen from the app, up to half a second on a full page, so it stops at the
+    /// first yes. `for … where` would go on asking until the last try.
+    @MainActor
+    private func scroll(to element: XCUIElement, tries: Int, swipe: () -> Void) {
+        for _ in 0..<tries {
+            if element.exists, element.isHittable { return }
+            swipe()
+        }
+    }
+
     @MainActor
     private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeDown() }
+        scroll(to: element, tries: 12) { app.swipeUp() }
+        scroll(to: element, tries: 12) { app.swipeDown() }
         XCTAssertTrue(element.isHittable, element.debugDescription)
     }
 

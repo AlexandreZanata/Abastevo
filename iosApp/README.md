@@ -31,7 +31,7 @@ xcodebuild test -project AnpFuel.xcodeproj -scheme AnpFuel \
   CODE_SIGNING_ALLOWED=NO
 ```
 
-The [iOS workflow](../.github/workflows/ios.yml) runs these checks for ready pull requests targeting `main` and pushes to `main` that affect iOS inputs. The project takes the Android municipality catalog and shared fixtures from their repository paths.
+The [iOS workflow](../.github/workflows/ios.yml) runs these checks for ready pull requests targeting `main` and pushes to `main` that affect iOS inputs. It skips them when a run already passed with the same iOS files, in an earlier push of the pull request or in it on `main`. Three test legs, the archive and the iPad and compact iPhone screens run at the same time. The project takes the Android municipality catalog and shared fixtures from their repository paths.
 
 `AnpFuelUITests` opens the app in Portuguese and in English with accessibility text and the dark theme, then visits the first run, the four tabs and a few inner screens. It also checks refusal and review in all eight languages, reading both Portuguese editions offline and rotating the price screen on iPad. CI keeps those screens for seven days in the `ios-screens-*` artifacts of the iOS run, one per leg (`scripts/ios-test-leg.py`). Look at them when a change affects a view.
 

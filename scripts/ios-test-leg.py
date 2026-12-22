@@ -3,21 +3,18 @@
 
 Every leg builds the app and runs its own part on its own simulator, because
 the walks over the pages take most of the time and none needs another's result.
+GitHub runs five macOS jobs at a time for this account: three legs and the two
+device jobs of ios.yml fill them, and a sixth would wait for the first to end.
 "rest" runs everything that no other leg names, so a new test is never left out.
 """
 import sys
 
 WALKS = "AnpFuelUITests/FirstLaunchUITests/"
 LEGS = {
-    "trips": ("testCompanyTripPagesForVisualReview", "testInnerMapPagesForVisualReview"),
-    "costs": ("testCompanyCostPagesForVisualReview", "testInnerProfilePagesForVisualReview"),
-    "records": ("testCompanyRecordPagesForVisualReview", "testInnerPagesForVisualReview"),
-    "driving": (
-        "testApprovedPilotKeepsManualEntryAndOmitsCompanyMediaAndTracking", "testDriveControlsAndLiveManeuvers",
-        "testDriveSignalLossWithAccessibilityText", "testDriverCostAndReminderOptIn",
-        "testElectricEstimateUsesThePersonalPreviewAndClearsAfterEditing", "testEveryLanguageCanDeclineAndReviewWithoutAccepting",
-        "testInterruptedGuidanceNeedsExplicitChoiceAndDiscardSurvivesRelaunch", "testNativeMapOffersSeparateStationAndChargerPanels",
-        "testSavingsWithAccessibilityType",
+    "company": ("testCompanyTripPagesForVisualReview", "testCompanyCostPagesForVisualReview", "testCompanyRecordPagesForVisualReview"),
+    "inner": (
+        "testInnerPagesForVisualReview", "testInnerProfilePagesForVisualReview", "testInnerMapPagesForVisualReview",
+        "testMainScreensWithPricesForVisualReview",
     ),
 }
 
