@@ -95,6 +95,7 @@ internal fun MapRouteOverlay(
     onCameraAction: (GuidanceCameraAction) -> Unit,
     onVoiceMuted: (Boolean) -> Unit,
     loadManeuvers: () -> List<RouteManeuver>,
+    tolls: @Composable () -> Unit = {},
 ) {
     val density = LocalDensity.current
     val safeInsets = WindowInsets.safeDrawing
@@ -267,6 +268,7 @@ internal fun MapRouteOverlay(
                             )
                         }
                         if (preview?.warnings == true) Text(stringResource(R.string.map22_warnings))
+                        if (preview != null && !guidance.starting) tolls()
                         if (preview != null && !guidance.starting && !route.tripPreview) {
                             Button(onClick = onStart, modifier = Modifier.fillMaxWidth().testTag("guidance-start")) {
                                 Text(stringResource(R.string.map23_start))
