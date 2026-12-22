@@ -126,9 +126,9 @@ portugués son reales, se tomaron el 17 de noviembre de 2026 y muestran la
 referencia de la ANP de la semana indicada, no el precio en el surtidor. Las capturas muestran la interfaz en portugués. Para
 verificar la fuente y la fecha de un precio dentro de la app:
 
-1. En la ficha de una estación en el mapa, "Fuente del precio"
-   muestra si el valor viene de la "ANP" o de la "Comunidad", con
-   la semana de encuesta y la fecha de recolección.
+1. En la ficha de una estación en el mapa, "Fuente de precios",
+   en "Detalles", muestra si el valor viene de la "ANP" o de la
+   "Comunidad", con la fecha de recolección.
 2. En "Perfil de la estación", "Precios de la comunidad (beta)" y "Precio de referencia ANP" están en tarjetas separadas.
 3. La tarjeta de la ANP siempre trae la fecha de recolección y la semana; la de
    la comunidad avisa cuando no hay un envío reciente.

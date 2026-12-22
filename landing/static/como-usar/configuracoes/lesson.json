@@ -9,19 +9,19 @@
       "stepId": "tu28-s1",
       "navTitlePtBr": "Abrir as configurações",
       "image": "/assets/app/settings-01-sync-and-preferences-720w.webp",
-      "imageSha256": "babdc35537e4e9208dfb7cb3a42c453e0a94e054ea499e31c2789e4c9cd87706",
+      "imageSha256": "ea23134c32888730e2e4649b49a8dde4d4d1c7d2b462de1e79e7182596d3ac00",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Sincronização e preferências",
       "prerequisite": "App aberto.",
       "instructionPtBr": "Toque em \"Configurações\", no atalho do fim da tela inicial. Você também chega por \"Perfil\", em \"Configurações do app\". \"Sincronizar agora\" busca os dados mais recentes e \"Alterar semana de pesquisa\" abre a lista de semanas.",
       "controlLabelPtBr": "Sincronizar agora",
-      "expectedPtBr": "Em \"Preferências\" ficam \"Sincronizar detalhe de postos em segundo plano\", \"Baixar automaticamente a semana mais recente\", \"Sincronização automática apenas no Wi‑Fi\" e \"Exibir histórico de preços\".",
+      "expectedPtBr": "Em \"Preferências\" ficam \"Sincronizar detalhe de postos em segundo plano\", \"Baixar automaticamente a semana mais recente\", \"Sincronização automática apenas no Wi‑Fi\", \"Baixar mapas com dados móveis\" e \"Exibir histórico de preços\".",
       "recoveryPtBr": "Com a opção de Wi-Fi ligada, a sincronização automática espera uma rede Wi-Fi.",
-      "altPtBr": "Tela “Configurações” com o botão “Sincronizar agora”, a entrada “Alterar semana de pesquisa” e quatro preferências de sincronização ativadas.",
+      "altPtBr": "Tela “Configurações” com o botão “Sincronizar agora”, a entrada “Alterar semana de pesquisa” e cinco preferências: quatro ativadas e “Baixar mapas com dados móveis” desativada.",
       "target": {
         "x": 74,
-        "y": 376,
+        "y": 282,
         "width": 930,
         "height": 144
       },
@@ -31,7 +31,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/settings/SettingsScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -39,7 +39,7 @@
       "stepId": "tu28-s2",
       "navTitlePtBr": "Idioma e distância",
       "image": "/assets/app/settings-02-language-and-search-distance-720w.webp",
-      "imageSha256": "7780e21091f599440abc7e1003c25dd51a484f2160c768c53db8061ab3fce6c1",
+      "imageSha256": "55f3502d75606b33b7a04244eb99dfb0c4da2acfdbf777099294bccbd8951c4d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Idioma e distância de busca",
@@ -51,7 +51,7 @@
       "altPtBr": "Configurações com a grade “Idioma” (português escolhido, além de inglês, espanhol, francês, chinês, russo, alemão e japonês) e a “Distância de busca do Mais barato perto de mim” em 3 km.",
       "target": {
         "x": 34,
-        "y": 448,
+        "y": 393,
         "width": 1012,
         "height": 556
       },
@@ -61,7 +61,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/settings/LanguageFlagGrid.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/settings/SettingsScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -69,7 +69,7 @@
       "stepId": "tu28-s3",
       "navTitlePtBr": "Guardar dados",
       "image": "/assets/app/settings-03-data-retention-and-city-directory-720w.webp",
-      "imageSha256": "4e431eea299b5151dcb5703861bc19f5eddb3bb6bb91929d1ce7157c2e8e3691",
+      "imageSha256": "be883192d9408c973e93aec3d9cd057c9e51aaaf9dd59489c6d3d6ffb18b00ed",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Retenção e diretório público",
@@ -81,7 +81,7 @@
       "altPtBr": "Configurações com a retenção em 12 semanas e o cartão “Diretório público da cidade”, com a opção “Manter diretório público atualizado” desligada e a entrada “Limpar diretório público”.",
       "target": {
         "x": 34,
-        "y": 724,
+        "y": 799,
         "width": 1012,
         "height": 596
       },
@@ -90,7 +90,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/settings/SettingsScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -98,7 +98,7 @@
       "stepId": "tu28-s4",
       "navTitlePtBr": "Conta e armazenamento",
       "image": "/assets/app/settings-04-storage-account-and-about-720w.webp",
-      "imageSha256": "528ba5d25ae1b80d042ab80b510a460c3af91b81d564a5002440616369421b96",
+      "imageSha256": "c7b06e768a0f04a9d798827027a36678b67cafd196c7d045860d1e98513dea9b",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Armazenamento, conta e sobre",
@@ -110,7 +110,7 @@
       "altPtBr": "Fim das configurações com “Limpar cache de postos”, “Limpar todos os dados importados”, a seção “Conta e privacidade” com “Conta” e “Privacidade” e a seção “Sobre o app” com “Compartilhar app” e “Abrir página oficial da ANP”.",
       "target": {
         "x": 34,
-        "y": 730,
+        "y": 766,
         "width": 1012,
         "height": 392
       },
@@ -119,7 +119,7 @@
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/settings/SettingsScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     }

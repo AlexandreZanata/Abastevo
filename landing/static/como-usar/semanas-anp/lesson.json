@@ -40,7 +40,7 @@
       "stepId": "tu06-s2",
       "navTitlePtBr": "Abrir o painel",
       "image": "/assets/app/survey-weeks-01-open-week-picker-720w.webp",
-      "imageSha256": "4a67f420f9f1b7ee7acaf18f8bc065573f60eb0af0ff4e62b1e53e34e5fd98ea",
+      "imageSha256": "8750e192984f4eec1a49f569f87345f7b4384476bd4270a5c36f812dcd5483b7",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Painel de semanas aberto sobre a tela inicial",
@@ -52,7 +52,7 @@
       "altPtBr": "Tela inicial em Sorriso, MT, com o painel “Semana de pesquisa” aberto, o botão “Usar semana mais recente” e o resumo “Cada semana inclui”.",
       "target": {
         "x": 610,
-        "y": 278,
+        "y": 228,
         "width": 424,
         "height": 124
       },
@@ -65,7 +65,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -103,7 +103,7 @@
       "stepId": "tu06-s4",
       "navTitlePtBr": "Aguardar o download",
       "image": "/assets/app/survey-weeks-03-downloading-week-720w.webp",
-      "imageSha256": "6f4f97da26013145b58871ec5b0f2223b2c243557b56f53386fb2320be8153de",
+      "imageSha256": "f0964dbc0e540bff86744828f1b1e380fb0dfab7a04db84611aa4441026fe8de",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Download em andamento",
@@ -112,12 +112,12 @@
       "controlLabelPtBr": "Baixando semana",
       "expectedPtBr": "Ao terminar, a semana aparece na lista com a marca \"Baixada\".",
       "recoveryPtBr": "Se cancelar, nada é guardado; toque em \"Baixar\" de novo quando quiser.",
-      "altPtBr": "Aviso “Baixando semana” com barra de progresso, o texto sobre os dados da ANP de 1 a 7 de nov. de 2026 e o link “Cancelar”.",
+      "altPtBr": "Aviso “Baixando semana” com barra de progresso, o texto sobre os dados da ANP de 1 a 7 de nov. de 2026 e o botão “Cancelar”.",
       "target": {
-        "x": 410,
-        "y": 1206,
-        "width": 260,
-        "height": 108
+        "x": 404,
+        "y": 1182,
+        "width": 272,
+        "height": 146
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -125,7 +125,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -133,21 +133,21 @@
       "stepId": "tu06-s5",
       "navTitlePtBr": "Conferir as baixadas",
       "image": "/assets/app/survey-weeks-04-week-downloaded-720w.webp",
-      "imageSha256": "1ca549a0c1d2546c4b645b0eb5418365d9ff3a3448f88fcf1719c3cad6c21ad0",
+      "imageSha256": "461f9ebeb79517dd8ad55b23c62a484ce869edd96477ad105bc1ccda1c4b6f71",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
-      "state": "Duas semanas baixadas",
+      "state": "Semanas baixadas",
       "prerequisite": "Download concluído.",
       "instructionPtBr": "Semanas guardadas no aparelho aparecem com a marca \"Baixada\" e podem ser consultadas sem internet.",
       "controlLabelPtBr": "Baixada",
-      "expectedPtBr": "No exemplo, as semanas 8–14 nov. 2026 e 1–7 nov. 2026 estão baixadas.",
+      "expectedPtBr": "No exemplo, as semanas 8–14 nov., 1–7 nov. e 18–24 out. 2026 estão baixadas.",
       "recoveryPtBr": "Para liberar espaço, as configurações têm a opção \"Limpar todos os dados importados\".",
-      "altPtBr": "Painel “Semana de pesquisa” com as semanas 8–14 nov. 2026 e 1–7 nov. 2026 marcadas como “Baixada” e a semana 18–24 out. 2026 com o botão “Baixar”.",
+      "altPtBr": "Painel “Semana de pesquisa” com as semanas 8–14 nov., 1–7 nov. e 18–24 out. 2026 marcadas como “Baixada” e as outras com o botão “Baixar”.",
       "target": {
         "x": 722,
-        "y": 1342,
+        "y": 1189,
         "width": 286,
-        "height": 108
+        "height": 106
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -155,7 +155,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -163,7 +163,7 @@
       "stepId": "tu06-s6",
       "navTitlePtBr": "Ativar a semana",
       "image": "/assets/app/survey-weeks-05-older-week-active-720w.webp",
-      "imageSha256": "fe40033b2554fd0c3b3a8b79787a003bf26db231ea8bf0745a299e9c385eabfc",
+      "imageSha256": "9d626cf8955db950fb3845f3016c7e7fd24c18d6367bab09e2f08865194fe9d7",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Semana anterior ativa",
@@ -174,9 +174,9 @@
       "recoveryPtBr": "Confira sempre a semana no topo antes de comparar valores.",
       "altPtBr": "Tela inicial em Sorriso, MT, com a semana de 4 a 10 de outubro de 2026 no cabeçalho e os cartões de preços da ANP.",
       "target": {
-        "x": 612,
-        "y": 232,
-        "width": 420,
+        "x": 610,
+        "y": 228,
+        "width": 424,
         "height": 124
       },
       "availability": "Disponível",
@@ -186,7 +186,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/components/SurveyWeekChip.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     }

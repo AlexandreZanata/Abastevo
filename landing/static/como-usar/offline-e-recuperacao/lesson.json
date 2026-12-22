@@ -150,7 +150,7 @@
       "stepId": "tu29-s6",
       "navTitlePtBr": "Consultar sem internet",
       "image": "/assets/app/survey-weeks-04-week-downloaded-720w.webp",
-      "imageSha256": "1ca549a0c1d2546c4b645b0eb5418365d9ff3a3448f88fcf1719c3cad6c21ad0",
+      "imageSha256": "461f9ebeb79517dd8ad55b23c62a484ce869edd96477ad105bc1ccda1c4b6f71",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Semanas baixadas",
@@ -159,12 +159,12 @@
       "controlLabelPtBr": "Baixada",
       "expectedPtBr": "Sem conexão, o app continua mostrando as semanas guardadas, sempre com a data da pesquisa.",
       "recoveryPtBr": "Semana sem a marca? Conecte-se e toque em \"Baixar\".",
-      "altPtBr": "Painel “Semana de pesquisa” com as semanas 8–14 nov. 2026 e 1–7 nov. 2026 marcadas como “Baixada”.",
+      "altPtBr": "Painel “Semana de pesquisa” com as semanas 8–14 nov., 1–7 nov. e 18–24 out. 2026 marcadas como “Baixada”.",
       "target": {
         "x": 722,
-        "y": 1342,
+        "y": 1189,
         "width": 286,
-        "height": 108
+        "height": 106
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -172,7 +172,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerBottomSheet.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/WeekPickerScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -185,7 +185,7 @@
       "nativeHeight": 1920,
       "state": "Prévia da rota",
       "prerequisite": "Pacote offline ativo e localização permitida.",
-      "instructionPtBr": "Na ficha de um posto, \"Rota e ir\" traça o caminho a partir da posição atual e mostra o tempo e a distância.",
+      "instructionPtBr": "Na ficha de um posto no mapa, \"Como chegar\" traça o caminho a partir da posição atual e mostra o tempo e a distância.",
       "controlLabelPtBr": "Iniciar navegação",
       "expectedPtBr": "No exemplo: \"8 min · 5,1 km\". \"Editar rota\" ajusta o trajeto e \"Iniciar navegação\" começa a orientação.",
       "recoveryPtBr": "Sem a permissão de localização não há ponto de partida; libere a localização nas configurações do Android.",

@@ -9,7 +9,7 @@
       "stepId": "tu33-s1",
       "navTitlePtBr": "Mostre os eletropostos",
       "image": "/assets/app/map-02-map-filters-720w.webp",
-      "imageSha256": "67d84638dcf909d534a82b48ea62c14c4fc1b30ac238110bdcbee0f8f9f39448",
+      "imageSha256": "17dfc4774a0bf36f17bef6d338a36d8f83de9ca6f966c1ac300fe02d20bbd090",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Mostre os eletropostos",
@@ -18,19 +18,19 @@
       "controlLabelPtBr": "Recarga",
       "expectedPtBr": "Os eletropostos aparecem com um ícone próprio, ao lado dos postos.",
       "recoveryPtBr": "Se quiser, filtre por conector. A cobertura vem de fontes abertas e é parcial.",
-      "altPtBr": "Painel “Filtros” com a fonte dos preços, o serviço de recarga e os conectores.",
+      "altPtBr": "Painel “Filtros” com a fonte dos preços, o serviço de recarga e os pedágios.",
       "target": {
-        "x": 460,
-        "y": 938,
-        "width": 296,
-        "height": 128
+        "x": 452,
+        "y": 929,
+        "width": 310,
+        "height": 146
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingCommunityScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -38,28 +38,28 @@
       "stepId": "tu33-s2",
       "navTitlePtBr": "Abra um eletroposto",
       "image": "/assets/app/map-08-ev-charger-sheet-720w.webp",
-      "imageSha256": "b38b885f5b181121e8f5380d07385f32511bafbc1c3807a14806583e6d3019f4",
+      "imageSha256": "083529d717c689583cf6a5cb7e2fd199ca5baea56149c8a39546fc87f9eab1de",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Abra um eletroposto",
       "prerequisite": "Cidade escolhida.",
-      "instructionPtBr": "Toque no ícone de recarga no mapa.",
+      "instructionPtBr": "Toque no ícone de recarga no mapa e depois em \"Detalhes\".",
       "controlLabelPtBr": "Colaborar",
-      "expectedPtBr": "A ficha avisa que \"A ANP não fornece tarifas elétricas.\" e oferece \"Rota e ir\", \"Ver perfil\" e \"Colaborar\".",
+      "expectedPtBr": "A ficha avisa: \"A ANP não fornece tarifas elétricas.\" Dela você abre \"Ver Comunidade\" e \"Como chegar\". O ícone de lápis serve para colaborar, e o de loja abre o perfil.",
       "recoveryPtBr": "Confirme tarifa e disponibilidade no local antes de contar com a recarga.",
-      "altPtBr": "Ficha de um eletroposto com o aviso sobre tarifas e os botões de rota, perfil e colaboração.",
+      "altPtBr": "Ficha de um eletroposto com o aviso sobre tarifas, o botão “Ver Comunidade”, os ícones de colaborar e de perfil e o botão “Como chegar”.",
       "target": {
-        "x": 548,
-        "y": 1560,
-        "width": 480,
-        "height": 130
+        "x": 34,
+        "y": 1506,
+        "width": 142,
+        "height": 142
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingCommunityScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

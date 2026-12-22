@@ -51,7 +51,7 @@
       "stepId": "tu21-s3",
       "navTitlePtBr": "Rever bloqueios",
       "image": "/assets/app/forum-08-blocked-users-720w.webp",
-      "imageSha256": "0f8b0d3c9b3bee9813eb345f1cf7b5d523e2add91459c133ebe39df1e60dee84",
+      "imageSha256": "cf09ff5299737f1b74bce6bb8eaeb0ab9af672839948b7e90e1809edee1eeef3",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de bloqueados vazia",
@@ -73,7 +73,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/safety/BlockedUsersScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

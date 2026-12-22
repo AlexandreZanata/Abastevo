@@ -54,7 +54,7 @@ test('both tutorial hubs and all steps are available in their languages without 
         assert.doesNotMatch(html, /<img\b[^>]+\/assets\/app\//, `no Portuguese app screenshots embedded in ${route}`);
         for (const [i, [, id, marker, markup]] of steps.entries()) {
           if (id === 'tu13-s3') {
-            assert.ok(markup.includes(code === 'en' ? 'Premium plan and benefits' : 'Plan y beneficios Premium'));
+            assert.ok(markup.includes('Abastevo Premium'));
             assert.ok(markup.includes(code === 'en' ? 'three vehicles on this device' : 'tres vehículos en este dispositivo'));
           }
           assert.match(markup, /<h2 tabindex="-1">[^<]+<\/h2>/);

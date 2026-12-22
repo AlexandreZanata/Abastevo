@@ -1,5 +1,5 @@
 {
-  "lastmod": "2026-12-21",
+  "lastmod": "2026-12-22",
   "common": {
     "reader": {
       "steps": "Pasos",
@@ -196,7 +196,7 @@
           "instruction": "La pantalla de inicio muestra arriba la ciudad y la semana activa. Toca el nombre para cambiar de ciudad más adelante.",
           "expected": "Los precios, las estaciones y el mapa usan la ciudad elegida. El ejemplo muestra São Paulo, SP, del 8 al 14 de noviembre de 2026.",
           "recovery": "La ciudad queda guardada en el dispositivo para la próxima vez que abras la app.",
-          "visual": "Inicio con SÃO PAULO, SP, del 8 al 14 de noviembre de 2026, el selector ANP y Comunidad y “Precios en tu ciudad”."
+          "visual": "Inicio con SÃO PAULO, SP, del 8 al 14 de noviembre de 2026, una diferencia de R$ 42,50 entre el menor precio y el promedio en 50 litros, y botones para ver estaciones y simular."
         }
       }
     },
@@ -399,14 +399,14 @@
           "instruction": "“Descargando semana” muestra el progreso mientras la app descarga e importa los datos de la ANP. Espera o toca “Cancelar”.",
           "expected": "Cuando termina, la semana queda marcada como “Descargada”.",
           "recovery": "Al cancelar no se guarda nada. Toca “Descargar” para volver a intentarlo.",
-          "visual": "Barra de progreso para los datos de la ANP del 1 al 7 de noviembre de 2026, con el enlace para cancelar."
+          "visual": "Barra de progreso para los datos de la ANP del 1 al 7 de noviembre de 2026, con el botón para cancelar."
         },
         "tu06-s5": {
           "title": "Descargada",
           "instruction": "Una semana marcada como “Descargada” está guardada en el dispositivo y se puede consultar sin conexión.",
-          "expected": "En el ejemplo están descargadas las semanas del 8 al 14 y del 1 al 7 de noviembre de 2026.",
+          "expected": "En el ejemplo están descargadas las semanas del 8 al 14 y del 1 al 7 de noviembre y la del 18 al 24 de octubre de 2026.",
           "recovery": "Para liberar espacio, busca la opción de borrar todos los datos importados en Ajustes.",
-          "visual": "Las dos semanas de noviembre están descargadas. Del 18 al 24 de octubre de 2026 todavía muestra un botón de descarga."
+          "visual": "Tres semanas están marcadas como descargadas. Las demás todavía muestran un botón de descarga."
         },
         "tu06-s6": {
           "title": "Semana activa en la parte superior",
@@ -434,7 +434,7 @@
           "instruction": "Abre “Historial de precios” desde el final de la pantalla de inicio o entra a “Historial de precios ANP” desde “Perfil”. El gráfico compara el promedio de la ciudad por semana descargada.",
           "expected": "La lista debajo muestra los promedios de la semana más reciente a la más antigua.",
           "recovery": "Si solo aparece una, descarga semanas anteriores en “Semana de encuesta”.",
-          "visual": "Cuatro barras de gasolina regular en Sorriso, MT, con R$ 6,71 del 8 al 14 de noviembre, R$ 6,59 del 1 al 7 de noviembre y R$ 6,75 del 18 al 24 de octubre de 2026."
+          "visual": "Cuatro barras de gasolina regular en Sorriso, MT, y la lista con R$ 6,71 del 8 al 14 y R$ 6,59 del 1 al 7 de noviembre de 2026."
         },
         "tu07-s2": {
           "title": "Combustible",
@@ -446,9 +446,9 @@
         "tu07-s3": {
           "title": "Diésel S10",
           "instruction": "Elige “Diésel S10”. El gráfico y la lista pasan a mostrar su promedio para las mismas semanas.",
-          "expected": "En el ejemplo, la referencia ANP es R$ 7,60 del 8 al 14 de noviembre, R$ 7,63 del 1 al 7 de noviembre y R$ 7,70 del 18 al 24 de octubre de 2026.",
+          "expected": "En el ejemplo, la referencia ANP es R$ 7,60 del 8 al 14 y R$ 7,63 del 1 al 7 de noviembre de 2026.",
           "recovery": "Si falta un valor, puede que ese combustible no se haya incluido en la encuesta de esa ciudad en ese período.",
-          "visual": "Gráfico de diésel S10 en Sorriso, MT, y lista semanal con los valores R$ 7,60, R$ 7,63 y R$ 7,70 para esas fechas."
+          "visual": "Gráfico de diésel S10 en Sorriso, MT, y lista semanal con R$ 7,60 y R$ 7,63 para esas fechas."
         },
         "tu07-s4": {
           "title": "Barra de la semana",
@@ -497,7 +497,7 @@
           "instruction": "Escribe parte del nombre en el campo de búsqueda para filtrar las estaciones.",
           "expected": "Solo quedan las coincidencias. En el ejemplo se busca jardim para gasolina regular.",
           "recovery": "Borra el texto para volver a ver todas las estaciones.",
-          "visual": "Búsqueda de jardim para gasolina regular en São Paulo, SP, con un resultado a R$ 5,49 relevado el 9 de noviembre de 2026."
+          "visual": "Búsqueda de jardim para gasolina regular en São Paulo, SP, con un resultado a R$ 5,49."
         },
         "tu08-s5": {
           "title": "Mapa",
@@ -508,17 +508,17 @@
         },
         "tu08-s6": {
           "title": "Filtros",
-          "instruction": "En “Filtros”, elige ciudad, “Fuente de precios” (“ANP” o “Comunidad”), “Servicio” (“Combustible” o “Recarga”) y “Producto de combustible”. Toca “Aplicar”.",
+          "instruction": "En “Filtros”, elige ciudad, “Fuente de precios” (“ANP” o “Comunidad”), “Servicio” (“Combustible” o “Recarga”) y “Producto de combustible”. En “Carretera”, “Peajes” muestra u oculta los peajes. Toca “Aplicar”.",
           "expected": "El mapa muestra solo los resultados de los filtros elegidos.",
           "recovery": "“Cancelar” cierra el panel sin cambios.",
-          "visual": "Filtros de Sorriso con fuente ANP, Combustible y Recarga, gasolina regular y los botones Cancelar y Aplicar."
+          "visual": "Filtros de Sorriso con fuente ANP, Combustible y Recarga, peajes, gasolina regular y los botones Cancelar y Aplicar."
         },
         "tu08-s7": {
-          "title": "Ruta e ir",
-          "instruction": "Toca una estación para ver el precio, “Fuente del precio”, semana de encuesta y fecha de recolección. “Ruta e ir” traza el camino. “Ver perfil” abre la página de la estación.",
-          "expected": "El ejemplo muestra gasolina regular a R$ 6,25 por litro del 8 al 14 de noviembre de 2026, relevada el 10 de noviembre. Es la referencia ANP de esa semana.",
-          "recovery": "La primera vez, “Ruta e ir” abre el diálogo de permisos de ubicación de Android.",
-          "visual": "Ficha en Sorriso, MT, con fuente ANP, R$ 6,25 por litro, semana y fecha, y acciones de ruta, perfil, informar precio y favoritos."
+          "title": "Cómo llegar",
+          "instruction": "Toca una estación para ver el precio y la fecha de recolección. “Detalles” muestra los otros combustibles, la ubicación y la fuente de los datos. “Cómo llegar” traza el camino y el icono de tienda abre el perfil de la estación.",
+          "expected": "El ejemplo muestra gasolina regular a R$ 6,25 por litro, con fecha del 10 de noviembre de 2026. “Estudio anterior” indica que el precio es de una semana que ya terminó.",
+          "recovery": "La primera vez, “Cómo llegar” abre el diálogo de permisos de ubicación de Android.",
+          "visual": "Ficha de Posto Dallas en Sorriso, MT, con R$ 6,25 por litro, 10 de noviembre de 2026, pestañas de precios, ubicación y fuente, la ANP como fuente y el botón “Cómo llegar”."
         }
       }
     },
@@ -536,7 +536,7 @@
       "steps": {
         "tu09-s1": {
           "title": "Perfil de la estación",
-          "instruction": "Toca la estación en la lista o “Ver perfil” en su ficha del mapa. El perfil muestra el nombre, la marca y la dirección pública.",
+          "instruction": "Toca la estación en la lista. En el mapa, abre “Detalles” en la ficha y toca el icono de tienda. El perfil muestra el nombre, la marca y la dirección pública.",
           "expected": "Debajo aparecen “Ruta e ir” y la opción de actualizar el precio. Desplázate para ver los precios.",
           "recovery": "La flecha de arriba te lleva a la lista o al mapa.",
           "visual": "Perfil con ilustración de Abastevo, nombre, marca VIBRA, dirección pública en São Paulo, SP, y acciones de ruta y actualización."
@@ -551,9 +551,9 @@
         "tu09-s3": {
           "title": "Precio de referencia ANP",
           "instruction": "La tarjeta “Precio de referencia ANP” muestra el valor oficial, la fecha de recolección y la semana.",
-          "expected": "El ejemplo muestra R$ 5,77 por litro, relevado el 10 de noviembre de 2026 para la semana del 8 al 14 de noviembre de 2026.",
+          "expected": "El ejemplo muestra R$ 5,77 por litro, relevado el 10 de noviembre de 2026 para la semana del 8 al 14 de noviembre de 2026. Como ya hay una encuesta más nueva, la tarjeta avisa: “Encuesta antigua · verifica el precio del surtidor.”",
           "recovery": "Confirma el precio actual del surtidor antes de cargar.",
-          "visual": "Tarjeta ANP a R$ 5,77 por litro con fecha y semana, seguida de la opción para consultar análisis de calidad."
+          "visual": "Tarjeta ANP a R$ 5,77 por litro con fecha, semana y aviso de encuesta antigua, seguida de la opción para consultar análisis de calidad."
         },
         "tu09-s4": {
           "title": "Comunidad",
@@ -588,7 +588,7 @@
           "instruction": "En “Precios de la comunidad”, elige el orden, como “Más recientes”, y el combustible.",
           "expected": "Si no hay precios recientes, la aplicación lo indica e invita a aportar. Las reglas de verificación comunitaria explican cómo se comprueban.",
           "recovery": "Prueba otro combustible o consulta la referencia de la ANP en “Explorar”.",
-          "visual": "Filtros de más recientes y gasolina regular, aviso de que no hay precios recientes, botón de aporte y enlace a las reglas."
+          "visual": "Filtros de más recientes y gasolina regular, aviso de que no hay precios recientes, botón de aporte y botón de las reglas."
         },
         "tu10-s3": {
           "title": "Foro Abastevo",
@@ -769,10 +769,10 @@
         },
         "tu13-s3": {
           "title": "Iniciar sesión o crear cuenta gratuita",
-          "instruction": "Puedes consultar precios sin cuenta. En “Perfil”, toca “Entrar o crear una cuenta gratuita” para calificar, comentar y votar. También puedes abrir “Plan y beneficios Premium” para ver el límite de vehículos antes de iniciar sesión.",
+          "instruction": "Puedes consultar precios sin cuenta. En “Perfil”, toca “Entrar o crear una cuenta gratuita” para calificar, comentar y votar. También puedes abrir “Abastevo Premium” para ver el límite de vehículos antes de iniciar sesión.",
           "expected": "El botón abre “Cuenta gratuita”.",
           "recovery": "Si ya tienes una cuenta, usa el mismo método de acceso que antes. Si vinculaste Google, toca “Continuar con Google” y elige la misma cuenta.",
-          "visual": "Perfil en modo invitado con el botón “Entrar o crear una cuenta gratuita”. Debajo, la tarjeta “Plan y beneficios Premium” muestra el límite de tres vehículos en este dispositivo."
+          "visual": "Perfil en modo invitado con el botón “Entrar o crear una cuenta gratuita”. Debajo, la tarjeta “Abastevo Premium” muestra el límite de tres vehículos en este dispositivo."
         },
         "tu13-s4": {
           "title": "Crear cuenta",
@@ -790,10 +790,10 @@
         },
         "tu13-s6": {
           "title": "Privacidad",
-          "instruction": "En “Perfil”, abre “Privacidad”. La pantalla resume las reglas, enlaza a la política completa y a la eliminación de cuenta en el sitio, e indica cuándo aceptaste los términos en este dispositivo.",
-          "expected": "El resumen dice que el GPS preciso no se publica y que las fotos son evidencia temporal de verificación.",
+          "instruction": "En “Perfil”, abre “Privacidad”. “En la comunidad” resume las reglas. “Documentos y aceptación” reúne la “Política de privacidad”, los “Términos de uso” y la fecha en que los aceptaste en este dispositivo. En “Cuenta y datos” están “Sus derechos de privacidad” y la eliminación de la cuenta en el sitio web.",
+          "expected": "El resumen dice que tu ubicación exacta no se publica y que las fotos de verificación son temporales.",
           "recovery": "Los documentos también están en el sitio, en Privacidad y Términos.",
-          "visual": "Resumen de Privacidad y participación con enlaces a la política completa, eliminación de cuenta y fecha de aceptación."
+          "visual": "Pantalla de privacidad con las reglas de la comunidad, los dos documentos con la fecha de aceptación, tus derechos y la eliminación de cuenta en el sitio web."
         },
         "tu13-s7": {
           "title": "Eliminar mi cuenta",
@@ -1247,10 +1247,10 @@
         },
         "tu26-s3": {
           "title": "Avisar cuando baje el precio",
-          "instruction": "Elige el tipo de combustible y la “Referencia de precio”, “Estación más barata” o “Estación específica”. Activa “Avisar cuando baje el precio” si quieres un aviso.",
+          "instruction": "Elige el tipo de combustible. Si lo sabes, completa “Consumo (opcional)” o toca “Buscar mi modelo”. En “Referencia de precio”, marca “Estación más barata” o “Estación específica”. Activa “Avisar cuando baje el precio” si quieres un aviso.",
           "expected": "La app puede mostrar una notificación local tras la importación semanal si baja el precio seguido.",
           "recovery": "Sincroniza los datos semanales para que la app pueda comprobar si bajó el precio.",
-          "visual": "Formulario con gasolina regular, “Estación más barata” y alerta de baja de precio activada."
+          "visual": "Formulario con los campos de consumo, “Estación más barata” y la alerta de baja de precio activada."
         },
         "tu26-s4": {
           "title": "Vehículo guardado",
@@ -1304,9 +1304,9 @@
         "tu27-s1": {
           "title": "Abre las notificaciones",
           "instruction": "Pulsa la campana arriba en “Explorar”.",
-          "expected": "Se abre la pantalla de notificaciones con la tarjeta de avisos de precio.",
+          "expected": "Se abre la pantalla de notificaciones con las tarjetas “Alertas del tiempo” y de avisos de precio. Las alertas del tiempo vienen del INMET, valen para la ciudad elegida y no usan tu ubicación.",
           "recovery": "Los avisos quedan ahí aunque no des el permiso.",
-          "visual": "Pantalla de notificaciones con la tarjeta de avisos y el botón de activar."
+          "visual": "Pantalla de notificaciones con el interruptor de alertas del tiempo, la tarjeta de avisos de precio y el botón de activar."
         },
         "tu27-s2": {
           "title": "Permite los avisos",
@@ -1320,7 +1320,7 @@
           "instruction": "En “Perfil”, abre tus vehículos, añade uno, elige el combustible y activa “Avisar cuando baje el precio”.",
           "expected": "La alerta sigue la estación más barata o una concreta.",
           "recovery": "Los coches totalmente eléctricos no tienen este interruptor.",
-          "visual": "Formulario del vehículo con combustible, referencia de precio y alerta activada."
+          "visual": "Formulario del vehículo con los campos de consumo, la referencia de precio y la alerta activada."
         },
         "tu27-s4": {
           "title": "Crea recordatorios",
@@ -1353,9 +1353,9 @@
         "tu28-s1": {
           "title": "Sincronizar ahora",
           "instruction": "Abre “Ajustes” desde el acceso de inicio o desde los ajustes de la aplicación en “Perfil”. “Sincronizar ahora” busca los datos más recientes. “Cambiar semana de encuesta” abre la lista.",
-          "expected": "En Preferencias puedes sincronizar detalles en segundo plano, “Descargar automáticamente la semana más reciente”, elegir “Sincronización automática solo con Wi‑Fi” y “Mostrar historial de precios”.",
+          "expected": "En Preferencias puedes sincronizar detalles en segundo plano, “Descargar automáticamente la semana más reciente”, elegir “Sincronización automática solo con Wi‑Fi”, “Permitir descargas de mapas con datos móviles” y “Mostrar historial de precios”.",
           "recovery": "Si activas solo Wi‑Fi, la sincronización automática espera esa conexión.",
-          "visual": "Ajustes con sincronización inmediata, cambio de semana y cuatro preferencias activadas."
+          "visual": "Ajustes con sincronización inmediata, cambio de semana y cinco preferencias: cuatro activadas y la descarga de mapas con datos móviles desactivada."
         },
         "tu28-s2": {
           "title": "Idioma",
@@ -1432,11 +1432,11 @@
           "instruction": "Las semanas marcadas como “Descargada” se pueden consultar sin internet, con promedios, estaciones encuestadas e historial.",
           "expected": "Las semanas guardadas siguen visibles sin conexión, con su fecha de encuesta.",
           "recovery": "Si la semana no está descargada, conéctate y toca “Descargar”.",
-          "visual": "Panel con las semanas del 8 al 14 y del 1 al 7 de noviembre de 2026 marcadas como descargadas."
+          "visual": "Panel con las semanas del 8 al 14 y del 1 al 7 de noviembre y del 18 al 24 de octubre de 2026 marcadas como descargadas."
         },
         "tu29-s7": {
           "title": "Iniciar navegación",
-          "instruction": "En la ficha de una estación, “Ruta e ir” traza el camino desde tu ubicación y muestra tiempo y distancia.",
+          "instruction": "En la ficha de una estación en el mapa, “Cómo llegar” traza el camino desde tu ubicación y muestra tiempo y distancia.",
           "expected": "El ejemplo muestra 8 min · 5,1 km. Edita la ruta para ajustarla o inicia la navegación para recibir indicaciones.",
           "recovery": "Si falta el punto de partida, concede el permiso de ubicación en los ajustes de Android.",
           "visual": "Ruta azul en Sorriso, MT, con 8 min · 5,1 km y acciones para iniciar navegación, editar la ruta o ver maniobras."
@@ -1563,7 +1563,7 @@
         "tu32-s1": {
           "title": "Abre la central",
           "instruction": "Pulsa “Perfil” y luego la central del conductor.",
-          "expected": "Aparecen el vehículo en uso, las entradas rápidas y el control del trabajo.",
+          "expected": "Aparecen el vehículo en uso, las entradas rápidas, el control del trabajo y la “Calculadora de viaje”, que forma parte de Premium.",
           "recovery": "Sin vehículo, pide añadir uno primero.",
           "visual": "Central del conductor con el vehículo en uso y los accesos rápidos."
         },
@@ -1614,14 +1614,14 @@
           "instruction": "En la pestaña “Mapa”, abre los filtros, deja marcada la recarga y aplica.",
           "expected": "Los puntos aparecen con su propio icono.",
           "recovery": "Puedes filtrar por conector. La cobertura viene de fuentes abiertas y es parcial.",
-          "visual": "Panel de filtros con fuente, servicio de recarga y conectores."
+          "visual": "Panel de filtros con fuente, servicio de recarga y peajes."
         },
         "tu33-s2": {
           "title": "Abre un punto",
-          "instruction": "Pulsa el icono de recarga en el mapa.",
-          "expected": "La ficha avisa de que la ANP no publica tarifas eléctricas y ofrece ruta, perfil y colaborar.",
+          "instruction": "Pulsa el icono de recarga en el mapa y después “Detalles”.",
+          "expected": "La ficha avisa de que la ANP no suministra tarifas eléctricas. Desde ella puedes abrir “Ver Comunidad” y “Cómo llegar”. El icono de lápiz sirve para colaborar y el de tienda abre el perfil.",
           "recovery": "Confirma la tarifa y la disponibilidad en el lugar.",
-          "visual": "Ficha de un punto de recarga con el aviso y los botones."
+          "visual": "Ficha de un punto de recarga con el aviso de tarifas, “Ver Comunidad”, los iconos de colaborar y de perfil y el botón “Cómo llegar”."
         },
         "tu33-s3": {
           "title": "Colabora y planifica",

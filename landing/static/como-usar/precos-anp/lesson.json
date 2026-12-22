@@ -40,7 +40,7 @@
       "stepId": "tu05-s2",
       "navTitlePtBr": "Ver os combustíveis",
       "image": "/assets/app/fuel-prices-02-more-fuels-720w.webp",
-      "imageSha256": "7e9903eb7134fbdace9d0dbb3a1b0d7f0da0260cd50d99e81e8b7c65a3e821f6",
+      "imageSha256": "4f4cd168bd7a79f906e7767d3ccbd6fd0da3fffa18f502fd8c936c048c27d92e",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de combustíveis rolada",
@@ -52,7 +52,7 @@
       "altPtBr": "Cartões de Diesel S500, Diesel S10, GNV e GLP (13 kg) com valor de referência, número de postos pesquisados e selo ANP.",
       "target": {
         "x": 36,
-        "y": 828,
+        "y": 763,
         "width": 1008,
         "height": 302
       },
@@ -62,7 +62,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelPriceCard.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -70,7 +70,7 @@
       "stepId": "tu05-s3",
       "navTitlePtBr": "Usar os atalhos",
       "image": "/assets/app/fuel-prices-03-home-shortcuts-720w.webp",
-      "imageSha256": "9c215c4204724f695a4a32df13b6f8495b2e6956006084a935badbe61dd91fb2",
+      "imageSha256": "90aa45aee302afc939da3b7a6ed112e2b98b42bfd542f18ba44ec038b136fa1e",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Atalhos no fim da lista",
@@ -92,7 +92,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeDiscoveryCards.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -100,7 +100,7 @@
       "stepId": "tu05-s4",
       "navTitlePtBr": "Abrir a ordenação",
       "image": "/assets/app/fuel-prices-04-sort-prices-720w.webp",
-      "imageSha256": "2637eb3a37075a606c8b29d0b83a1e0592c96e6336a9d3f0cc4c4f1814a38b62",
+      "imageSha256": "a17ea17d08e9b24a5a01981b886d09b0220a5bb45c37961593266dc8b79e05a9",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Diálogo de ordenação aberto",
@@ -112,7 +112,7 @@
       "altPtBr": "Diálogo “Ordenar preços” com as opções “Média de preço” (marcada), “Menor preço” e “Maior preço”.",
       "target": {
         "x": 100,
-        "y": 962,
+        "y": 964,
         "width": 460,
         "height": 116
       },
@@ -122,7 +122,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomePriceSortOrder.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

@@ -94,7 +94,7 @@ O aplicativo Android do abastevo está em desenvolvimento. As capturas abaixo s�
 
 ![Tela “Selecionar localização” com o botão “Usar localização atual”, o campo “Buscar cidade ou estado” e a lista de estados.](/assets/app/choose-city-01-state-list-720w.webp "Passo 1: lista de estados em “Selecionar localização”.")
 ![Campo “Buscar município” com o texto sao paulo e o resultado SÃO PAULO na lista.](/assets/app/choose-city-04-search-municipality-720w.webp "Passo 2: busca do município pelo nome.")
-![Tela inicial com SÃO PAULO, SP e a semana 8–14 nov. 2026 no topo e a seção “Preços na sua cidade”.](/assets/app/choose-city-05-home-with-city-720w.webp "Passo 3: São Paulo, SP, na semana de 8 a 14 de nov. de 2026.")
+![Tela inicial com SÃO PAULO, SP e a semana 8–14 nov. 2026 no topo e a diferença entre o menor preço e a média.](/assets/app/choose-city-05-home-with-city-720w.webp "Passo 3: São Paulo, SP, na semana de 8 a 14 de nov. de 2026.")
 ![Tela “Histórico” de gasolina comum em Sorriso, MT, com gráfico de barras de quatro semanas e a média de cada semana.](/assets/app/history-01-weekly-history-720w.webp "Passo 4: histórico da gasolina comum em Sorriso, MT.")
 
 O passo a passo completo está nos tutoriais [Escolher cidade](/como-usar/escolher-cidade/) e [Ler o histórico](/como-usar/historico/).

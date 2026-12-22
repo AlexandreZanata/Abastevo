@@ -9,7 +9,7 @@
       "stepId": "tu30-s1",
       "navTitlePtBr": "Conhecer o app",
       "image": "/assets/app/first-open-05-community-rules-720w.webp",
-      "imageSha256": "b1a06e1ee9c7a53508a25fb59349441e83326006b61699dc6a21585dfd4b1f7a",
+      "imageSha256": "2138393676125e3558016621a551a6d7940bcc08d209042bb76e2719a66130e6",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Boas-vindas: regras de contribuição",
@@ -21,16 +21,16 @@
       "altPtBr": "Tela de boas-vindas “Colabore com honestidade” com as regras de contribuição e os botões “Voltar” e “Avançar”.",
       "target": {
         "x": 31,
-        "y": 1010,
+        "y": 983,
         "width": 1018,
-        "height": 434
+        "height": 442
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
       "sourceFiles": [
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

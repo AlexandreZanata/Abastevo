@@ -9,7 +9,7 @@
       "stepId": "tu22-s1",
       "navTitlePtBr": "Abra a lista de postos",
       "image": "/assets/app/stations-01-stations-for-fuel-720w.webp",
-      "imageSha256": "b9c2a56d3e1ceb21fed8d5256744b5df0ac0a3c37302d8e022801a53b49f4966",
+      "imageSha256": "8c967aafdc5301a6319b7cb2ed222635e588a67e75e2b623a40a7597175abe78",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Abra a lista de postos",
@@ -31,7 +31,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/suggest/SuggestStationScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

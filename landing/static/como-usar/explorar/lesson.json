@@ -69,7 +69,7 @@
       "stepId": "tu03-s3",
       "navTitlePtBr": "Escolha a fonte",
       "image": "/assets/app/fuel-prices-06-community-prices-720w.webp",
-      "imageSha256": "2df48c755613f41f42fe1752095f4b909c06490257797b2b5a89124a90b283b9",
+      "imageSha256": "2a807986b86f0df63e08ddb000f04ae6d0ae54cb5c537095a82e46811432c1df",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Escolha a fonte",
@@ -81,9 +81,9 @@
       "altPtBr": "Explorar com o seletor em “Comunidade” e o aviso de que não há preços comunitários atuais.",
       "target": {
         "x": 528,
-        "y": 568,
-        "width": 518,
-        "height": 144
+        "y": 570,
+        "width": 522,
+        "height": 140
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -91,7 +91,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -99,7 +99,7 @@
       "stepId": "tu03-s4",
       "navTitlePtBr": "Ordene os cartões",
       "image": "/assets/app/fuel-prices-04-sort-prices-720w.webp",
-      "imageSha256": "2637eb3a37075a606c8b29d0b83a1e0592c96e6336a9d3f0cc4c4f1814a38b62",
+      "imageSha256": "a17ea17d08e9b24a5a01981b886d09b0220a5bb45c37961593266dc8b79e05a9",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Ordene os cartões",
@@ -111,7 +111,7 @@
       "altPtBr": "Painel “Ordenar preços” com as opções de média, menor e maior preço.",
       "target": {
         "x": 100,
-        "y": 962,
+        "y": 964,
         "width": 460,
         "height": 116
       },
@@ -121,7 +121,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -129,7 +129,7 @@
       "stepId": "tu03-s5",
       "navTitlePtBr": "Abra um combustível",
       "image": "/assets/app/fuel-prices-02-more-fuels-720w.webp",
-      "imageSha256": "7e9903eb7134fbdace9d0dbb3a1b0d7f0da0260cd50d99e81e8b7c65a3e821f6",
+      "imageSha256": "4f4cd168bd7a79f906e7767d3ccbd6fd0da3fffa18f502fd8c936c048c27d92e",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Abra um combustível",
@@ -141,7 +141,7 @@
       "altPtBr": "Cartões de diesel, GNV e GLP na tela Explorar.",
       "target": {
         "x": 36,
-        "y": 828,
+        "y": 763,
         "width": 1008,
         "height": 302
       },
@@ -151,7 +151,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -159,7 +159,7 @@
       "stepId": "tu03-s6",
       "navTitlePtBr": "Use os atalhos",
       "image": "/assets/app/fuel-prices-03-home-shortcuts-720w.webp",
-      "imageSha256": "9c215c4204724f695a4a32df13b6f8495b2e6956006084a935badbe61dd91fb2",
+      "imageSha256": "90aa45aee302afc939da3b7a6ed112e2b98b42bfd542f18ba44ec038b136fa1e",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Use os atalhos",
@@ -181,7 +181,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     }

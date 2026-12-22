@@ -9,7 +9,7 @@
       "stepId": "tu02-s1",
       "navTitlePtBr": "Escolher a localização",
       "image": "/assets/app/first-open-07-find-city-720w.webp",
-      "imageSha256": "2cdd1d0e7254b4143a5fba7258c2e7901c94489f2d00142f362468e7e7b17388",
+      "imageSha256": "1df12f1f09bdf3558855a1c2a7c514ee31d6acbf1fb7b27d574ea57e8d4ff074",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Escolha da cidade com a semana da ANP visível",
@@ -21,7 +21,7 @@
       "altPtBr": "Tela “Onde você abastece?” com os botões “Escolher minha cidade” e “Usar minha localização” e as datas da pesquisa mais recente da ANP.",
       "target": {
         "x": 34,
-        "y": 611,
+        "y": 565,
         "width": 1012,
         "height": 142
       },
@@ -32,7 +32,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/OnboardingSetup.kt"
       ],
-      "capturedAt": "2026-12-16",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -98,7 +98,7 @@
       "stepId": "tu02-s4",
       "navTitlePtBr": "Ver os municípios",
       "image": "/assets/app/choose-city-03-municipality-list-720w.webp",
-      "imageSha256": "5fd4e6a3edd53f25cd61c206b2094964b04306ba34974f80613ac7e1bd4988c8",
+      "imageSha256": "deee4c10049f51a5c49c68dc9415ba295d4f6b67dfad2b64a277646cd0ec6122",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Lista de municípios do estado",
@@ -110,9 +110,9 @@
       "altPtBr": "Lista “Municípios em São Paulo” em ordem alfabética, com o campo “Buscar município” no topo.",
       "target": {
         "x": 34,
-        "y": 290,
+        "y": 264,
         "width": 1012,
-        "height": 190
+        "height": 170
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -120,7 +120,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -128,7 +128,7 @@
       "stepId": "tu02-s5",
       "navTitlePtBr": "Escolher o município",
       "image": "/assets/app/choose-city-04-search-municipality-720w.webp",
-      "imageSha256": "b86a60812a9c875b3ee5ed4bb3afb1f88966af3ac7546c9a35741b1aff3116b2",
+      "imageSha256": "0c8d677cc6532c7518c0a66ea433b72212db2ecb9f8185222046c7bf7ae77ff2",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Busca de município com resultado",
@@ -140,7 +140,7 @@
       "altPtBr": "Campo “Buscar município” com o texto sao paulo e o resultado SÃO PAULO na lista.",
       "target": {
         "x": 24,
-        "y": 649,
+        "y": 603,
         "width": 1032,
         "height": 163
       },
@@ -150,7 +150,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -158,7 +158,7 @@
       "stepId": "tu02-s6",
       "navTitlePtBr": "Conferir a cidade",
       "image": "/assets/app/choose-city-05-home-with-city-720w.webp",
-      "imageSha256": "e78edbb6a897028d723f368a94dc017db86ddab12a3604562f4053869f0628a1",
+      "imageSha256": "a24ed601f1a0efb4a54a0b79afaf3aa4f7ffc3e99f4b225e6375fa99666879f9",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Tela inicial com a cidade escolhida",
@@ -167,7 +167,7 @@
       "controlLabelPtBr": "Cidade no topo da tela inicial",
       "expectedPtBr": "Preços, postos e mapa passam a usar a cidade escolhida; no exemplo, São Paulo, SP, na semana de 8 a 14 de nov. de 2026.",
       "recoveryPtBr": "A cidade fica salva no aparelho; não é preciso escolher de novo a cada abertura.",
-      "altPtBr": "Tela inicial do abastevo com SÃO PAULO, SP e a semana 8–14 nov. 2026 no topo, o seletor “ANP” e “Comunidade” e o título “Preços na sua cidade”.",
+      "altPtBr": "Tela inicial do abastevo com SÃO PAULO, SP e a semana 8–14 nov. 2026 no topo, a diferença de R$ 42,50 entre o menor preço e a média em 50 litros e os botões “Ver postos” e “Simular”.",
       "target": {
         "x": 44,
         "y": 232,
@@ -181,7 +181,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/header/AbastevoHeader.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeIntro.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     }

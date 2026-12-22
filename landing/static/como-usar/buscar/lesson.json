@@ -69,7 +69,7 @@
       "stepId": "tu04-s3",
       "navTitlePtBr": "Ou escolha pelo estado",
       "image": "/assets/app/choose-city-04-search-municipality-720w.webp",
-      "imageSha256": "b86a60812a9c875b3ee5ed4bb3afb1f88966af3ac7546c9a35741b1aff3116b2",
+      "imageSha256": "0c8d677cc6532c7518c0a66ea433b72212db2ecb9f8185222046c7bf7ae77ff2",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Ou escolha pelo estado",
@@ -81,7 +81,7 @@
       "altPtBr": "Lista de municípios de um estado com o campo “Buscar município”.",
       "target": {
         "x": 24,
-        "y": 649,
+        "y": 603,
         "width": 1032,
         "height": 163
       },
@@ -91,7 +91,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -99,7 +99,7 @@
       "stepId": "tu04-s4",
       "navTitlePtBr": "Abra a lista de postos",
       "image": "/assets/app/stations-01-stations-for-fuel-720w.webp",
-      "imageSha256": "b9c2a56d3e1ceb21fed8d5256744b5df0ac0a3c37302d8e022801a53b49f4966",
+      "imageSha256": "8c967aafdc5301a6319b7cb2ed222635e588a67e75e2b623a40a7597175abe78",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Abra a lista de postos",
@@ -121,7 +121,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -129,7 +129,7 @@
       "stepId": "tu04-s5",
       "navTitlePtBr": "Busque pelo nome",
       "image": "/assets/app/stations-04-search-by-name-720w.webp",
-      "imageSha256": "8c57fd7bf35c68b751908a11d6c7f507eb907b0dfb304233aec132ad5d05b82b",
+      "imageSha256": "15d9a3dc6569d9126c13a00820c98c4388473af8ce2105222e5c17b5005ddbd7",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Busque pelo nome",
@@ -151,7 +151,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/location/LocationPickerScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

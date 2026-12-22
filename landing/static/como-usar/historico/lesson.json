@@ -9,7 +9,7 @@
       "stepId": "tu07-s1",
       "navTitlePtBr": "Abrir o histórico",
       "image": "/assets/app/history-01-weekly-history-720w.webp",
-      "imageSha256": "becefe4c7b6aef0fd97c1148892f2d4a69d708bce1117ee73227250596400021",
+      "imageSha256": "79efb7ea3d6f2f37ab25bd739cbd0d1c9374cab7adf1c723c24723fe49f3ec27",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Gráfico e lista de semanas",
@@ -18,10 +18,10 @@
       "controlLabelPtBr": "Histórico",
       "expectedPtBr": "Abaixo do gráfico, a lista mostra a média de cada semana, da mais recente para a mais antiga.",
       "recoveryPtBr": "Aparece só uma semana? Baixe semanas anteriores em \"Semana de pesquisa\".",
-      "altPtBr": "Tela “Histórico” de gasolina comum em Sorriso, MT, com gráfico de barras de quatro semanas e a lista: 8–14 nov. 2026 R$ 6,71, 1–7 nov. 2026 R$ 6,59 e 18–24 out. 2026 R$ 6,75.",
+      "altPtBr": "Tela “Histórico” de gasolina comum em Sorriso, MT, com gráfico de barras de quatro semanas e a lista: 8–14 nov. 2026 R$ 6,71 e 1–7 nov. 2026 R$ 6,59.",
       "target": {
         "x": 36,
-        "y": 706,
+        "y": 887,
         "width": 1008,
         "height": 410
       },
@@ -33,7 +33,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeScreen.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/placeholder/PlaceholderScreens.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -75,16 +75,16 @@
       "stepId": "tu07-s3",
       "navTitlePtBr": "Ler as médias",
       "image": "/assets/app/history-03-diesel-s10-trend-720w.webp",
-      "imageSha256": "9f0e50eb6c11215e98ad108a81e6fcae3b0dc36199914f3f72343d515db4cad5",
+      "imageSha256": "224837627c6e3bbde589d33d729ed5d80958bb5ca243870ca26b40e7bb896daf",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Histórico do diesel S10",
       "prerequisite": "Combustível trocado no seletor.",
       "instructionPtBr": "Com \"Diesel S10\" escolhido, o gráfico e a lista passam a mostrar a média do diesel S10 nas mesmas semanas.",
       "controlLabelPtBr": "Diesel S10",
-      "expectedPtBr": "No exemplo: 8–14 nov. 2026 R$ 7,60, 1–7 nov. 2026 R$ 7,63 e 18–24 out. 2026 R$ 7,70, sempre como referência ANP da semana.",
+      "expectedPtBr": "No exemplo: 8–14 nov. 2026 R$ 7,60 e 1–7 nov. 2026 R$ 7,63, sempre como referência ANP da semana.",
       "recoveryPtBr": "Sem valor em alguma semana? O combustível pode não ter sido pesquisado na cidade naquele período.",
-      "altPtBr": "Tela “Histórico” de Diesel S10 em Sorriso, MT, com gráfico de barras e a lista: 8–14 nov. 2026 R$ 7,60, 1–7 nov. 2026 R$ 7,63 e 18–24 out. 2026 R$ 7,70.",
+      "altPtBr": "Tela “Histórico” de Diesel S10 em Sorriso, MT, com gráfico de barras e a lista: 8–14 nov. 2026 R$ 7,60 e 1–7 nov. 2026 R$ 7,63.",
       "target": {
         "x": 36,
         "y": 328,
@@ -97,7 +97,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/components/PriceHistoryComponents.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },

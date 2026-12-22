@@ -68,19 +68,19 @@
       "stepId": "tu13-s3",
       "navTitlePtBr": "Entrar ou criar conta",
       "image": "/assets/app/account-01-guest-profile-720w.webp",
-      "imageSha256": "8cf315987810b7c33643089f0e9587cd0a80baa07b405d8ac328603fe8ecb77d",
+      "imageSha256": "08ff617b09e1a1f780f9ab452d11f3b3d24a44ea4de2cac876aefb0e26e57c7d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Perfil em modo visitante",
       "prerequisite": "App em uso sem conta.",
-      "instructionPtBr": "Consultar preços não exige conta. Em \"Perfil\", toque em \"Entrar ou criar conta gratuita\" para avaliar, comentar e votar. Você também pode abrir \"Plano e benefícios Premium\" para conhecer o limite de veículos antes de entrar.",
+      "instructionPtBr": "Consultar preços não exige conta. Em \"Perfil\", toque em \"Entrar ou criar conta gratuita\" para avaliar, comentar e votar. Você também pode abrir \"Abastevo Premium\" para conhecer o limite de veículos antes de entrar.",
       "controlLabelPtBr": "Entrar ou criar conta gratuita",
       "expectedPtBr": "O botão abre a tela \"Conta gratuita\".",
       "recoveryPtBr": "Se você já tem uma conta, use a mesma forma de acesso de antes. Com o Google vinculado, toque em \"Continuar com o Google\" e escolha a mesma conta.",
-      "altPtBr": "Perfil em “Modo visitante” com o botão “Entrar ou criar conta gratuita” e o cartão “Plano e benefícios Premium” logo abaixo, com o limite de três veículos neste aparelho.",
+      "altPtBr": "Perfil em “Modo visitante” com o botão “Entrar ou criar conta gratuita” e o cartão “Abastevo Premium” logo abaixo, com o limite de três veículos neste aparelho.",
       "target": {
         "x": 74,
-        "y": 568,
+        "y": 527,
         "width": 930,
         "height": 144
       },
@@ -90,7 +90,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -141,21 +141,21 @@
       "stepId": "tu13-s6",
       "navTitlePtBr": "Ver a privacidade",
       "image": "/assets/app/help-and-privacy-02-privacy-and-terms-720w.webp",
-      "imageSha256": "d150e4de7aef68e5bac22a0b3d7ca9261a055c29482e16916e678fb3aee54d8b",
+      "imageSha256": "26ed72b82af928581dbbb4db4dff48418d56bc08a739b0e481ab9bfe82e6c7fb",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Tela Privacidade",
       "prerequisite": "Aba \"Perfil\" aberta.",
-      "instructionPtBr": "Em \"Perfil\", abra \"Privacidade\". A tela resume as regras, traz os links \"Ler a política de privacidade completa\" e \"Excluir conta e dados pelo site\" e mostra quando os termos foram aceitos neste aparelho.",
+      "instructionPtBr": "Em \"Perfil\", abra \"Privacidade\". A tela resume as regras em \"Na comunidade\". Em \"Documentos e aceite\" ficam a \"Política de Privacidade\", os \"Termos de Uso\" e a data em que você aceitou os termos neste aparelho. Em \"Conta e dados\" ficam \"Seus direitos de privacidade\" e \"Excluir conta e dados pelo site\".",
       "controlLabelPtBr": "Privacidade",
-      "expectedPtBr": "O resumo afirma: \"GPS preciso não é publicado. Fotos são evidências temporárias de verificação.\"",
+      "expectedPtBr": "O resumo afirma: \"Sua localização exata não é publicada.\" e \"As fotos de verificação são temporárias.\"",
       "recoveryPtBr": "Os mesmos documentos estão no site, em Privacidade e Termos.",
-      "altPtBr": "Tela “Privacidade” com o resumo “Privacidade e participação”, os links “Ler a política de privacidade completa” e “Excluir conta e dados pelo site” e a data de aceite dos termos neste aparelho.",
+      "altPtBr": "Tela “Privacidade” com as regras em “Na comunidade”, os documentos e a data do aceite em “Documentos e aceite” e, em “Conta e dados”, “Seus direitos de privacidade” e “Excluir conta e dados pelo site”.",
       "target": {
-        "x": 36,
-        "y": 748,
-        "width": 1008,
-        "height": 328
+        "x": 34,
+        "y": 828,
+        "width": 1012,
+        "height": 450
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -163,7 +163,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/privacy/PrivacyDocumentLinks.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/privacy/PrivacyScreen.kt"
       ],
-      "capturedAt": "2026-11-17",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     },
@@ -191,7 +191,7 @@
       "stepId": "tu13-s8",
       "navTitlePtBr": "Usar como visitante",
       "image": "/assets/app/account-03-after-account-deletion-720w.webp",
-      "imageSha256": "8cf315987810b7c33643089f0e9587cd0a80baa07b405d8ac328603fe8ecb77d",
+      "imageSha256": "08ff617b09e1a1f780f9ab452d11f3b3d24a44ea4de2cac876aefb0e26e57c7d",
       "nativeWidth": 1080,
       "nativeHeight": 1920,
       "state": "Perfil depois da exclusão",
@@ -203,9 +203,9 @@
       "altPtBr": "Aba “Perfil” de volta ao “Modo visitante” depois da exclusão da conta, com o botão “Entrar ou criar conta gratuita”.",
       "target": {
         "x": 36,
-        "y": 304,
+        "y": 264,
         "width": 1008,
-        "height": 456
+        "height": 446
       },
       "availability": "Disponível",
       "claimClass": "visible-state-only",
@@ -213,7 +213,7 @@
         "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
         "app/src/main/kotlin/com/anpfuel/app/ui/profile/ProfileScreen.kt"
       ],
-      "capturedAt": "2026-12-14",
+      "capturedAt": "2026-12-22",
       "privacyReviewed": true,
       "demoOnly": false
     }
