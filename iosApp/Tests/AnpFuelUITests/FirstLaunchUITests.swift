@@ -334,6 +334,8 @@ final class FirstLaunchUITests: XCTestCase {
             let button = app.buttons.matching(NSPredicate(format: inside ? "label CONTAINS %@" : "label BEGINSWITH %@", title)).firstMatch
             _ = button.waitForExistence(timeout: 5)
             for _ in 0..<8 where !(button.exists && button.isHittable) { app.swipeUp() }
+            // A slow simulator draws the row after the page has scrolled past it.
+            for _ in 0..<8 where !(button.exists && button.isHittable) { app.swipeDown() }
             guard button.exists, button.isHittable else {
                 XCTFail("\(name) does not show \(title)")
                 capture(app, "\(name)-missing")
