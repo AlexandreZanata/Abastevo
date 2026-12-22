@@ -165,7 +165,9 @@ schedule with dedupe/lease fencing; deployment remains storage/queue agnostic.
 The operator must configure `PORTAL_SEARCH_JS` to the stable search script
 through the landing `current` link and verify one scheduled refresh after a
 switch. This permits up to one schedule interval before portal regeneration;
-it does not claim immediate refreshed portal content. The existing source
+it does not claim immediate refreshed portal content. A release that changes
+only the design of the portal is published in the quiet hours of
+[portal releases](portal-releases.md). The existing source
 scheduler is evidence for the mechanism, not for the live path or refresh.
 Live path/refresh proof remains OWED to ZD-08. No RBAC, DB credential or
 additional env rollout is granted to the agent by this amendment.
