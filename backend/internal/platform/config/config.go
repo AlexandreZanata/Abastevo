@@ -87,6 +87,9 @@ const (
 	keyPriceRankingEnabled         = "ANPFUEL_PRICE_RANKING_ENABLED"
 	keyPriceRankingCacheEntries    = "ANPFUEL_PRICE_RANKING_CACHE_ENTRIES"
 	keyPriceRankingCacheTTLSeconds = "ANPFUEL_PRICE_RANKING_CACHE_TTL_SECONDS"
+	// In-process copy of the positioned stations that answers nearby searches;
+	// false sends every search to the database.
+	keyNearbyIndexEnabled = "ANPFUEL_NEARBY_INDEX_ENABLED"
 	// In-process shared cache of public reads and the per-client allowance for
 	// costly anonymous reads. Both default to zero, which disables them and is
 	// the documented recovery (docs/operations/edge-cache.md).
@@ -205,6 +208,9 @@ type Config struct {
 	// bounded; PriceRankingCacheEntries=0 runs the exact uncached query.
 	PriceRankingEnabled      bool
 	PriceRankingCacheEntries int
+	// NearbyIndexEnabled answers /v1/stations/nearby from memory. The answer is
+	// the same without it.
+	NearbyIndexEnabled bool
 	// PublicCacheMegabytes and PublicReadsPerSecond bound anonymous public
 	// reads; zero disables each one.
 	PublicCacheMegabytes        int
@@ -544,6 +550,14 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 			return Config{}, fmt.Errorf("ANPFUEL_PRICE_RANKING_ENABLED must be boolean")
 		}
 		cfg.PriceRankingEnabled = enabled
+	}
+	cfg.NearbyIndexEnabled = true
+	if raw, present := getenv(keyNearbyIndexEnabled); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s must be boolean", keyNearbyIndexEnabled)
+		}
+		cfg.NearbyIndexEnabled = enabled
 	}
 	cfg.PriceRankingCacheEntries = 128
 	if raw, present := getenv(keyPriceRankingCacheEntries); present {
