@@ -232,15 +232,17 @@ func (q *Queries) SupplierStationExists(ctx context.Context, stationID string) (
 
 const updateSupplier = `-- name: UpdateSupplier :execrows
 UPDATE org_suppliers SET revision=revision+1,kinds=$1::text[],name=$2::text,legal_name=$3::text,
- document_kind=$4::text,document=$5::text,municipality=$6::text,state=$7::text,
- contact=$8::text,station_id=NULLIF($9::text,'')::uuid
-WHERE org_id=$10::text::uuid AND id=$11::text::uuid AND revision=$12::bigint AND archived_at IS NULL
+ document_kind=CASE WHEN $4::boolean THEN document_kind ELSE $5::text END,
+ document=CASE WHEN $4::boolean THEN document ELSE $6::text END,municipality=$7::text,state=$8::text,
+ contact=$9::text,station_id=NULLIF($10::text,'')::uuid
+WHERE org_id=$11::text::uuid AND id=$12::text::uuid AND revision=$13::bigint AND archived_at IS NULL
 `
 
 type UpdateSupplierParams struct {
 	Kinds        []string `json:"kinds"`
 	Name         string   `json:"name"`
 	LegalName    string   `json:"legal_name"`
+	KeepDocument bool     `json:"keep_document"`
 	DocumentKind string   `json:"document_kind"`
 	Document     string   `json:"document"`
 	Municipality string   `json:"municipality"`
@@ -257,6 +259,7 @@ func (q *Queries) UpdateSupplier(ctx context.Context, arg UpdateSupplierParams) 
 		arg.Kinds,
 		arg.Name,
 		arg.LegalName,
+		arg.KeepDocument,
 		arg.DocumentKind,
 		arg.Document,
 		arg.Municipality,

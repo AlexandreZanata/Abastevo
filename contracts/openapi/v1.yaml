@@ -22862,6 +22862,362 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/suppliers/create:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetSupplierCreate
+      summary: Register a supplier of the organization
+      description: >-
+        EMP-FLEET-009. Private to the organization. The document is an optional CNPJ or CPF with valid check digits, held by one supplier in use, else SUPPLIER_DOCUMENT_TAKEN. A catalog station may be named only by a supplier of kind STATION, gives no right over it and changes nothing in the catalog. An identical retry returns the first result.
+        Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks the current organization-wide role in the same transaction. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.supplier.manage
+        write: true
+        fresh: true
+        require_revision: false
+        company_only: true
+        success: 201
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetSupplierSaveRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000009701
+              kinds:
+              - STATION
+              - WORKSHOP
+              name: Synthetic fuel and service
+              document: '11222333000181'
+              municipality: Sorriso
+              state: MT
+              contact: Synthetic counter
+              station_id: 7b0e2a54-0000-4000-8000-000000009709
+      responses:
+        '201':
+          description: Private committed acknowledgement. The supplier takes the operation identity.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetSupplierAcknowledgement'
+              example:
+                supplier_id: 7b0e2a54-0000-4000-8000-000000009701
+                replayed: false
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/suppliers/{supplier_id}/update:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetSupplierUpdate
+      summary: Replace the data of a supplier
+      description: >-
+        EMP-FLEET-009. Replaces the content at the revision that was read; a field left out is emptied, except the document, which stays as it is until it is sent, empty or new. A stale revision or an archived supplier is CONFLICT.
+        Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks the current organization-wide role in the same transaction. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.supplier.manage
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: supplier_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Canonical private supplier selector. Foreign or missing records remain hidden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetSupplierSaveRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000009702
+              revision: 1
+              kinds:
+              - STATION
+              - WORKSHOP
+              name: Synthetic fuel and service
+              document: '11222333000181'
+              municipality: Sorriso
+              state: MT
+              contact: Synthetic counter
+              station_id: 7b0e2a54-0000-4000-8000-000000009709
+      responses:
+        '200':
+          description: Private committed acknowledgement.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetSupplierAcknowledgement'
+              example:
+                supplier_id: 7b0e2a54-0000-4000-8000-000000009701
+                replayed: false
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/suppliers/{supplier_id}/archive:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetSupplierArchive
+      summary: Archive a supplier
+      description: >-
+        EMP-FLEET-009. An archived supplier is never deleted, stays on the records that name it, cannot be chosen again and frees its document.
+        Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks the current organization-wide role in the same transaction. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.supplier.manage
+        write: true
+        fresh: true
+        require_revision: true
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      - name: supplier_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        description: Canonical private supplier selector. Foreign or missing records remain hidden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetSupplierArchiveRequest'
+            example:
+              schema_version: 1
+              operation_id: 7b0e2a54-0000-4000-8000-000000009703
+              revision: 1
+      responses:
+        '200':
+          description: Private committed acknowledgement.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetSupplierAcknowledgement'
+              example:
+                supplier_id: 7b0e2a54-0000-4000-8000-000000009701
+                replayed: false
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/suppliers/list:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetSupplierList
+      summary: List suppliers with their documents and contacts
+      description: >-
+        EMP-FLEET-009. In name order, those in use or the archived ones. A CPF is personal data and only its check digits are returned. The text matches part of a name or one whole document. The cursor is bound to the filters.
+        Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks the current organization-wide role in the same transaction. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.supplier.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetSupplierListRequest'
+            example:
+              limit: 20
+              kind: STATION
+      responses:
+        '200':
+          description: Suppliers with a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetSupplierList'
+              example:
+                items:
+                - supplier_id: 7b0e2a54-0000-4000-8000-000000009701
+                  revision: 1
+                  kinds:
+                  - STATION
+                  - WORKSHOP
+                  name: Synthetic fuel and service
+                  document_kind: CNPJ
+                  document: '11222333000181'
+                  municipality: Sorriso
+                  state: MT
+                  contact: Synthetic counter
+                  station_id: 7b0e2a54-0000-4000-8000-000000009709
+                  station_name: Synthetic station
+                  updated_at: '2026-12-22T11:00:00Z'
+                next_cursor: ''
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/fleet/suppliers/names/list:
+    post:
+      tags:
+      - enterprise-fleet
+      operationId: enterpriseFleetSupplierNameList
+      summary: List supplier names and kinds
+      description: >-
+        EMP-FLEET-009. What a member who records against a supplier needs, with no document or contact. Archived suppliers are included and marked, so older records can still be named.
+        Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks the current organization-wide role in the same transaction. Responses are private no-store.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: fleet.asset.read
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnterpriseFleetAssetAllocationListRequest'
+            example:
+              limit: 100
+      responses:
+        '200':
+          description: Names with a bound continuation cursor.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnterpriseFleetSupplierNameList'
+              example:
+                items:
+                - supplier_id: 7b0e2a54-0000-4000-8000-000000009701
+                  name: Synthetic fuel and service
+                  kinds:
+                  - STATION
+                  - WORKSHOP
+                  archived: false
+                next_cursor: ''
+                data_mode: SYNTHETIC
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/create:
     post:
       tags:
@@ -42898,6 +43254,195 @@ components:
         next_cursor: ''
         evaluated_at: '2026-11-15T12:30:00.5Z'
       description: Keyset page of attachments; next_cursor is empty on the last page.
+    EnterpriseFleetSupplierKinds:
+      type: array
+      minItems: 1
+      maxItems: 6
+      uniqueItems: true
+      items:
+        type: string
+        enum: [STATION, WORKSHOP, LESSOR, PARTS, INSURER, OTHER]
+    EnterpriseFleetSupplierSaveRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, kinds, name]
+      properties:
+        schema_version:
+          type: integer
+          const: 1
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Required to update and refused to create.
+        kinds:
+          $ref: '#/components/schemas/EnterpriseFleetSupplierKinds'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        legal_name:
+          type: string
+          maxLength: 160
+        document:
+          type: string
+          maxLength: 18
+          description: CNPJ or CPF, punctuation accepted.
+        municipality:
+          type: string
+          maxLength: 120
+        state:
+          type: string
+          maxLength: 2
+          description: Two-letter federative unit.
+        contact:
+          type: string
+          maxLength: 160
+        station_id:
+          type: string
+          maxLength: 36
+          description: Catalog station, only for the kind STATION.
+    EnterpriseFleetSupplierArchiveRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, operation_id, revision]
+      properties:
+        schema_version:
+          type: integer
+          const: 1
+        operation_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+    EnterpriseFleetSupplierListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        cursor:
+          type: string
+          maxLength: 2048
+        archived:
+          type: boolean
+        kind:
+          type: string
+          enum: [STATION, WORKSHOP, LESSOR, PARTS, INSURER, OTHER]
+        text:
+          type: string
+          maxLength: 280
+    EnterpriseFleetSupplierAcknowledgement:
+      type: object
+      additionalProperties: false
+      required: [supplier_id, replayed, data_mode]
+      properties:
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        replayed:
+          type: boolean
+        data_mode:
+          type: string
+          const: SYNTHETIC
+    EnterpriseFleetSupplierList:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/EnterpriseFleetSupplier'
+        next_cursor:
+          type: string
+          maxLength: 8192
+        data_mode:
+          type: string
+          const: SYNTHETIC
+    EnterpriseFleetSupplier:
+      type: object
+      additionalProperties: false
+      required: [supplier_id, revision, kinds, name, updated_at]
+      properties:
+        supplier_id:
+          $ref: '#/components/schemas/EnterpriseUUID'
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+        kinds:
+          $ref: '#/components/schemas/EnterpriseFleetSupplierKinds'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        legal_name:
+          type: string
+          maxLength: 160
+        document:
+          type: string
+          maxLength: 18
+          description: Whole CNPJ, or a CPF as ***.***.***-DD.
+        municipality:
+          type: string
+          maxLength: 120
+        state:
+          type: string
+          maxLength: 2
+          description: Two-letter federative unit.
+        contact:
+          type: string
+          maxLength: 160
+        station_id:
+          type: string
+          maxLength: 36
+          description: Catalog station, only for the kind STATION.
+        document_kind:
+          type: string
+          enum: [CNPJ, CPF]
+        station_name:
+          type: string
+          description: Current public name of the catalog station.
+        updated_at:
+          type: string
+          format: date-time
+        archived_at:
+          type: string
+          format: date-time
+    EnterpriseFleetSupplierNameList:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, data_mode]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [supplier_id, name, kinds, archived]
+            properties:
+              supplier_id:
+                $ref: '#/components/schemas/EnterpriseUUID'
+              name:
+                type: string
+                maxLength: 120
+              kinds:
+                $ref: '#/components/schemas/EnterpriseFleetSupplierKinds'
+              archived:
+                type: boolean
+        next_cursor:
+          type: string
+          maxLength: 8192
+        data_mode:
+          type: string
+          const: SYNTHETIC
     EnterpriseFleetTransferRequest:
       type: object
       additionalProperties: false
@@ -47212,7 +47757,7 @@ components:
         permissions:
           type: array
           uniqueItems: true
-          maxItems: 55
+          maxItems: 56
           description: Current UI hints from the organization-wide assignment and session proof. Owning endpoints verify authority again.
           items:
             type: string
@@ -47265,6 +47810,7 @@ components:
             - integ.connection.manage
             - budg.budget.manage
             - fin.period.close
+            - fleet.supplier.manage
             - maint.workorder.review
             - back.support.approve
             - trip.trip.close_for_other
@@ -47390,7 +47936,7 @@ components:
               properties:
                 code:
                   type: string
-                  enum: [MALFORMED, UNAUTHENTICATED, NOT_FOUND, FORBIDDEN, MEMBERSHIP_SUSPENDED, MEMBERSHIP_ENDED, ORG_SUSPENDED, ORG_ARCHIVED, ORG_HAS_OPEN_OPERATIONS, ORG_SETUP_INCOMPLETE, FRESH_AUTH_REQUIRED, ENTITLEMENT_REQUIRED, LIMIT_REACHED, CONFLICT, OPERATION_ID_REUSED, VALIDATION_FAILED, SELF_APPROVAL, PERIOD_LOCKED, BUDGET_EXCEEDED, LAST_OWNER, MERGE_CONFLICT, DEVICE_REVOKED, OPEN_RESPONSIBILITIES, LAST_UNIT, STRUCTURE_IN_USE, ASSET_IDENTIFIER_TAKEN, ASSET_HAS_OPEN_OPERATIONS, ASSIGNMENT_OVERLAP, RESERVATION_CONFLICT, METER_ALREADY_IN_SERVICE, DUPLICATE_REVIEW_REQUIRED, OWNER_REQUIRES_PERSONAL_ACCOUNT, TRANSFER_PENDING, EMPLOYEE_HAS_ACCESS, TOKEN_INVALID, ALREADY_MEMBER, MANAGED_ACCOUNT_RESTRICTED, RATE_LIMITED, UNAVAILABLE, EXPORT_QUEUE_FULL, EXPORT_NOT_READY, EXPORT_EXPIRED, EXPORT_FORMAT_UNAVAILABLE, READING_ALREADY_SUPERSEDED, AMENDMENT_REQUIRED, ROUTE_POINT_LIMIT, GEOFENCE_INVALID_GEOMETRY]
+                  enum: [MALFORMED, UNAUTHENTICATED, NOT_FOUND, FORBIDDEN, MEMBERSHIP_SUSPENDED, MEMBERSHIP_ENDED, ORG_SUSPENDED, ORG_ARCHIVED, ORG_HAS_OPEN_OPERATIONS, ORG_SETUP_INCOMPLETE, FRESH_AUTH_REQUIRED, ENTITLEMENT_REQUIRED, LIMIT_REACHED, CONFLICT, OPERATION_ID_REUSED, VALIDATION_FAILED, SELF_APPROVAL, PERIOD_LOCKED, BUDGET_EXCEEDED, LAST_OWNER, MERGE_CONFLICT, DEVICE_REVOKED, OPEN_RESPONSIBILITIES, LAST_UNIT, STRUCTURE_IN_USE, ASSET_IDENTIFIER_TAKEN, SUPPLIER_DOCUMENT_TAKEN, ASSET_HAS_OPEN_OPERATIONS, ASSIGNMENT_OVERLAP, RESERVATION_CONFLICT, METER_ALREADY_IN_SERVICE, DUPLICATE_REVIEW_REQUIRED, OWNER_REQUIRES_PERSONAL_ACCOUNT, TRANSFER_PENDING, EMPLOYEE_HAS_ACCESS, TOKEN_INVALID, ALREADY_MEMBER, MANAGED_ACCOUNT_RESTRICTED, RATE_LIMITED, UNAVAILABLE, EXPORT_QUEUE_FULL, EXPORT_NOT_READY, EXPORT_EXPIRED, EXPORT_FORMAT_UNAVAILABLE, READING_ALREADY_SUPERSEDED, AMENDMENT_REQUIRED, ROUTE_POINT_LIMIT, GEOFENCE_INVALID_GEOMETRY]
     DriverCommandRequest:
       type: object
       additionalProperties: false

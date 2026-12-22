@@ -130,6 +130,7 @@ items
 job_title
 keep_active
 kind
+kinds
 label
 lead_days
 legal_name
@@ -150,6 +151,7 @@ method
 missing_reading_reason
 mode
 modulus
+municipality
 municipality_code
 name
 new_label

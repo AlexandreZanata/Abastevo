@@ -29,16 +29,20 @@ type SupplierSave struct {
 	operation, supplier string
 	expected            int64
 	content             fleet.Supplier
+	keepDocument        bool
 }
 
-func NewSupplierSave(operation, supplier string, expected int64, content fleet.Supplier) (SupplierSave, error) {
+// NewSupplierSave replaces the whole content. The list masks a CPF, so an edit
+// that does not send the document keeps the stored one.
+func NewSupplierSave(operation, supplier string, expected int64, content fleet.Supplier, keepDocument bool) (SupplierSave, error) {
 	normalized, err := fleet.NewSupplier(content)
-	if err != nil || !canonicalID(operation) || !optionalID(supplier) || supplier == operation || (supplier == "") != (expected == 0) || expected < 0 || !optionalID(normalized.StationID) {
+	if err != nil || !canonicalID(operation) || !optionalID(supplier) || supplier == operation || (supplier == "") != (expected == 0) || expected < 0 || !optionalID(normalized.StationID) || keepDocument && (supplier == "" || normalized.Document != "") {
 		return SupplierSave{}, fleet.ErrInvalid
 	}
-	return SupplierSave{operation: operation, supplier: supplier, expected: expected, content: normalized}, nil
+	return SupplierSave{operation: operation, supplier: supplier, expected: expected, content: normalized, keepDocument: keepDocument}, nil
 }
 
+func (c SupplierSave) KeepDocument() bool  { return c.keepDocument }
 func (c SupplierSave) Create() bool        { return c.supplier == "" }
 func (c SupplierSave) OperationID() string { return c.operation }
 func (c SupplierSave) Expected() int64     { return c.expected }
@@ -58,7 +62,7 @@ func (c SupplierSave) Digest(scope kernel.OrgScope) string {
 		return ""
 	}
 	v := c.content
-	return digest(1, "fleet.supplier.save", scope.OrgID().String(), c.operation, c.supplier, c.expected, v.Kinds, v.Name, v.LegalName, v.DocumentKind, v.Document, v.Municipality, v.State, v.Contact, v.StationID)
+	return digest(1, "fleet.supplier.save", scope.OrgID().String(), c.operation, c.supplier, c.expected, v.Kinds, v.Name, v.LegalName, v.DocumentKind, v.Document, v.Municipality, v.State, v.Contact, v.StationID, c.keepDocument)
 }
 
 type SupplierArchive struct {

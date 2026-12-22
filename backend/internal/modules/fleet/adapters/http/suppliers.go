@@ -42,12 +42,13 @@ func (supplierRecords) Check(_ context.Context, scope kernel.OrgScope, subject a
 	return nil
 }
 
-// supplierContent is replaced as a whole: a field left out is a field emptied.
+// supplierContent is replaced as a whole: a field left out is a field
+// emptied, except the document, which the list does not return in full.
 type supplierContent struct {
 	Kinds        []d.SupplierKind `json:"kinds"`
 	Name         string           `json:"name"`
 	LegalName    string           `json:"legal_name"`
-	Document     string           `json:"document"`
+	Document     *string          `json:"document"`
 	Municipality string           `json:"municipality"`
 	State        string           `json:"state"`
 	Contact      string           `json:"contact"`
@@ -55,7 +56,11 @@ type supplierContent struct {
 }
 
 func (v supplierContent) supplier() d.Supplier {
-	return d.Supplier{Kinds: v.Kinds, Name: v.Name, LegalName: v.LegalName, Document: v.Document, Municipality: v.Municipality, State: v.State, Contact: v.Contact, StationID: v.StationID}
+	document := ""
+	if v.Document != nil {
+		document = *v.Document
+	}
+	return d.Supplier{Kinds: v.Kinds, Name: v.Name, LegalName: v.LegalName, Document: document, Municipality: v.Municipality, State: v.State, Contact: v.Contact, StationID: v.StationID}
 }
 
 type supplierSaveRequest struct {
@@ -125,8 +130,12 @@ func supplierMapped(err error) error {
 }
 
 func supplierItem(v app.SupplierView) map[string]any {
+	document := v.Document
+	if v.DocumentKind == d.CPFDocument && len(document) == 11 {
+		document = "***.***.***-" + document[9:]
+	}
 	item := map[string]any{"supplier_id": v.ID, "revision": v.Revision, "kinds": v.Kinds, "name": v.Name, "updated_at": orgtime.FormatInstant(v.UpdatedAt)}
-	for key, value := range map[string]string{"legal_name": v.LegalName, "document_kind": v.DocumentKind, "document": v.Document, "municipality": v.Municipality, "state": v.State, "contact": v.Contact, "station_id": v.StationID, "station_name": v.StationName} {
+	for key, value := range map[string]string{"legal_name": v.LegalName, "document_kind": v.DocumentKind, "document": document, "municipality": v.Municipality, "state": v.State, "contact": v.Contact, "station_id": v.StationID, "station_name": v.StationName} {
 		if value != "" {
 			item[key] = value
 		}
@@ -164,7 +173,7 @@ func RegisterSuppliers(router chi.Router, service app.SupplierService, cookies c
 		if input.Revision != nil {
 			expected = *input.Revision
 		}
-		command, err := app.NewSupplierSave(input.OperationID, supplier, expected, input.supplier())
+		command, err := app.NewSupplierSave(input.OperationID, supplier, expected, input.supplier(), supplier != "" && input.Document == nil)
 		if err != nil {
 			return nil, supplierMapped(err)
 		}

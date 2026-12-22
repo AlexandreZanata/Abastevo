@@ -13,7 +13,8 @@ WHERE org_id=sqlc.arg(org_id)::text::uuid AND id=sqlc.arg(id)::text::uuid FOR UP
 
 -- name: UpdateSupplier :execrows
 UPDATE org_suppliers SET revision=revision+1,kinds=sqlc.arg(kinds)::text[],name=sqlc.arg(name)::text,legal_name=sqlc.arg(legal_name)::text,
- document_kind=sqlc.arg(document_kind)::text,document=sqlc.arg(document)::text,municipality=sqlc.arg(municipality)::text,state=sqlc.arg(state)::text,
+ document_kind=CASE WHEN sqlc.arg(keep_document)::boolean THEN document_kind ELSE sqlc.arg(document_kind)::text END,
+ document=CASE WHEN sqlc.arg(keep_document)::boolean THEN document ELSE sqlc.arg(document)::text END,municipality=sqlc.arg(municipality)::text,state=sqlc.arg(state)::text,
  contact=sqlc.arg(contact)::text,station_id=NULLIF(sqlc.arg(station_id)::text,'')::uuid
 WHERE org_id=sqlc.arg(org_id)::text::uuid AND id=sqlc.arg(id)::text::uuid AND revision=sqlc.arg(expected)::bigint AND archived_at IS NULL;
 

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "roles_version": "org-roles-v1",
- "permissions_version": "org-permissions-v8",
+ "permissions_version": "org-permissions-v9",
  "permissions": [
   {
    "permission": "agree.agreement.manage",
@@ -372,7 +372,8 @@
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/reservations/list",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/transfers/list",
     "POST /v1/orgs/{org_id}/fleet/assets/{asset_id}/unit-allocations/list",
-    "POST /v1/orgs/{org_id}/fleet/assignments/mine/list"
+    "POST /v1/orgs/{org_id}/fleet/assignments/mine/list",
+    "POST /v1/orgs/{org_id}/fleet/suppliers/names/list"
    ],
    "reason": ""
   },
@@ -391,10 +392,15 @@
   },
   {
    "permission": "fleet.supplier.manage",
-   "status": "NOT_YET_ROUTED",
-   "representative_route": "",
-   "routes": [],
-   "reason": "Fleet domain values exist; fleet storage and operation routes have not been delivered."
+   "status": "ROUTED",
+   "representative_route": "POST /v1/orgs/{org_id}/fleet/suppliers/list",
+   "routes": [
+    "POST /v1/orgs/{org_id}/fleet/suppliers/create",
+    "POST /v1/orgs/{org_id}/fleet/suppliers/list",
+    "POST /v1/orgs/{org_id}/fleet/suppliers/{supplier_id}/archive",
+    "POST /v1/orgs/{org_id}/fleet/suppliers/{supplier_id}/update"
+   ],
+   "reason": ""
   },
   {
    "permission": "fuel.fueling.amend",

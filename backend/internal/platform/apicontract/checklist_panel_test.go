@@ -89,6 +89,7 @@ func TestChecklistRunQueueAndContentHintContractsAreExact(t *testing.T) {
 		"fleet.asset.manage",
 		"fleet.asset.read",
 		"fleet.reservation.manage",
+		"fleet.supplier.manage",
 		"fuel.fueling.read",
 		"fuel.fueling.review",
 		"gps.geofence.manage",

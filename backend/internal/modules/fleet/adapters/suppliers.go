@@ -125,7 +125,7 @@ func (s SupplierStore) Save(ctx context.Context, scope kernel.OrgScope, actor ap
 				Municipality: v.Municipality, State: v.State, Contact: v.Contact, StationID: v.StationID, Member: member})
 		}
 		return queries.UpdateSupplier(ctx, q.UpdateSupplierParams{OrgID: org, ID: id, Kinds: kinds, Name: v.Name, LegalName: v.LegalName, DocumentKind: v.DocumentKind, Document: v.Document,
-			Municipality: v.Municipality, State: v.State, Contact: v.Contact, StationID: v.StationID, Expected: command.Expected()})
+			Municipality: v.Municipality, State: v.State, Contact: v.Contact, StationID: v.StationID, KeepDocument: command.KeepDocument(), Expected: command.Expected()})
 	})
 }
 
