@@ -76,7 +76,7 @@
               },
               {
                 "name": "ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS",
-                "value": "4"
+                "value": "100"
               },
               {
                 "name": "ANPFUEL_DEV_STORAGE_SERVICE",
@@ -513,7 +513,7 @@
               },
               {
                 "name": "ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS",
-                "value": "4"
+                "value": "100"
               },
               {
                 "name": "ANPFUEL_ANP_DISCOVERY_ENABLED",
