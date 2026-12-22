@@ -368,9 +368,9 @@ Landing pages: `/como-usar/envio-e-fila/`
 
 | Step | Image | Caption |
 |---|---|---|
-| 01 | [`photo-send/01-saved.png`](photo-send/01-saved.png) | After sending, the app confirms the prices were saved and queued. |
-| 02 | [`photo-send/02-sent.png`](photo-send/02-sent.png) | Received by the server, with validation still in progress. |
-| 03 | [`photo-send/03-partial.png`](photo-send/03-partial.png) | When some prices are refused, the app gives the count and the reason. |
+| 01 | [`photo-send/01-saved.png`](photo-send/01-saved.png) | After sending, the app confirms the prices were saved and queued. _(sorriso-mt; signed in)_ |
+| 02 | [`photo-send/02-sent.png`](photo-send/02-sent.png) | Received by the server, with validation still in progress. _(sorriso-mt; signed in)_ |
+| 03 | [`photo-send/03-partial.png`](photo-send/03-partial.png) | When some prices are refused, the app gives the count and says what to do next. _(sorriso-mt; signed in)_ |
 
 ### Rate, confirm and report
 

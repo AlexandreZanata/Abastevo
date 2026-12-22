@@ -495,13 +495,16 @@
           "caption": "Change the fuel from the selector at the top of the list.",
           "strings": [
             "map_filter_fuel",
-            "history_fuel_product_label"
+            "history_fuel_product_label",
+            "fuel_product_gasoline_premium_grade"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
@@ -510,7 +513,8 @@
           "context": {
             "city": "sao-paulo-sp"
           },
-          "sha256": "e7367745a8bfc334d03f306c3060db1050fd5edf28ef0a62cfb51d1397d58cb4"
+          "sha256": "196cc4aa53f8cb70b4f93013643d8a7e781ab564ce6d26a85fea2659c13e0f03",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         },
         {
           "file": "04-search-by-name.png",
@@ -1093,13 +1097,16 @@
           "caption": "Change the fuel from the selector.",
           "strings": [
             "map_filter_fuel",
-            "history_fuel_product_label"
+            "history_fuel_product_label",
+            "fuel_product_gasoline_premium_grade"
           ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/mapper/FuelProductI18n.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/components/FuelProductSelector.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/MyAssetsScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/history/HistoryScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapFiltersDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/map/MapScreen.kt",
@@ -1108,7 +1115,8 @@
           "context": {
             "city": "sorriso-mt"
           },
-          "sha256": "54889ecfd5e5b624723ec8f3223bf30ff2722aede4ddd893727f26058f6e14f5"
+          "sha256": "6416d7401add894dcaceed9160828d3f1be05c123abeea6ec0ac9cd566bf3e49",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         },
         {
           "file": "03-diesel-s10-trend.png",
@@ -2073,9 +2081,12 @@
           "context": {
             "city": "sorriso-mt",
             "account": "signed-in",
-            "system": true
+            "system": true,
+            "synthetic": true,
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "dd1923d2618796f04a6d13f90c1ba2a238ff7db8a7c60c912306cd07b53529c7"
+          "sha256": "ccfaf265dfd2d0d8f1e7e5e77bc604031bbab73f647fb895a8a5c1d6df83c0bc",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         },
         {
           "file": "05-phone-camera.png",
@@ -2450,7 +2461,13 @@
         {
           "file": "01-saved.png",
           "caption": "After sending, the app confirms the prices were saved and queued.",
-          "strings": [],
+          "strings": [
+            "capture_saved_title",
+            "capture_sent_count",
+            "capture_queue_background",
+            "capture_queue_retrying",
+            "capture_back_community"
+          ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
           ],
@@ -2458,17 +2475,24 @@
             "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
           ],
           "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
             "synthetic": true,
-            "notes": "Components of the app rendered by a temporary instrumented test on the tutorial emulator with a fictitious station and prices. Nothing was sent."
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "a7f277d84e464225d49c95ff82b79dde0976a7dd9e8625b3ae77f4be771b88f8",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
+          "sha256": "bb68cb349d47da6d4b34764a992ba70b1e1ff9b8b1e7aaa827b16013d8819c35",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         },
         {
           "file": "02-sent.png",
           "caption": "Received by the server, with validation still in progress.",
-          "strings": [],
+          "strings": [
+            "capture_sent_title",
+            "capture_sent",
+            "capture_sent_pending_validation",
+            "capture_back_community"
+          ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
           ],
@@ -2476,17 +2500,24 @@
             "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
           ],
           "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
             "synthetic": true,
-            "notes": "Components of the app rendered by a temporary instrumented test on the tutorial emulator with a fictitious station and prices. Nothing was sent."
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service."
           },
-          "sha256": "f055998254eab76b721b1f0273669254afe4cbd3800e5c7cc9bdcd1b0bc3a33a",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
+          "sha256": "e8b1d063b77229e8d39f5a2a03d9dd59a87896156e71838f8379e31924304740",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         },
         {
           "file": "03-partial.png",
-          "caption": "When some prices are refused, the app gives the count and the reason.",
-          "strings": [],
+          "caption": "When some prices are refused, the app gives the count and says what to do next.",
+          "strings": [
+            "capture_partial_title",
+            "capture_partial",
+            "capture_refused_check",
+            "capture_back_community"
+          ],
           "extraSources": [
             "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
           ],
@@ -2494,12 +2525,14 @@
             "app/src/main/kotlin/com/anpfuel/app/capture/PhotoSubmissionFeedback.kt"
           ],
           "context": {
+            "city": "sorriso-mt",
+            "account": "signed-in",
             "synthetic": true,
-            "notes": "Components of the app rendered by a temporary instrumented test on the tutorial emulator with a fictitious station and prices. Nothing was sent."
+            "notes": "Real app flow on the tutorial display against a local API with fictitious stations; the camera sees a drawn price board. Nothing reached the public service. The local service refused one price on purpose."
           },
-          "sha256": "c251e83c12a498e4f130d24f5d2add7fbc3c77d3ae2f9b286313ae3d98fa0d88",
-          "capturedOn": "2026-12-21",
-          "appSourceCommit": "e36472cd39cc58b677ed8ea15588a69fd5e71d31"
+          "sha256": "684c706efe3144d27273068f428ff649bd664b65e44ca2f62f80348c3cdc2514",
+          "capturedOn": "2026-12-22",
+          "appSourceCommit": "6a3cbe46619a3ae3d9ecce72a164a9d48948b034"
         }
       ]
     },

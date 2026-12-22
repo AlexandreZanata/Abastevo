@@ -44,8 +44,8 @@ enforces it.
 
 ### Steps that need a camera or a submission
 
-`contribute-price` 01–03 and 05–07 and `photo-review` show the real app against
-a local API, never the public service (C5). The manifest marks them
+`contribute-price` 01–07, `photo-review` and `photo-send` show the real app
+against a local API, never the public service (C5). The manifest marks them
 `"synthetic": true`. Conditions that differ from the table:
 
 - API: `cmd/api` and `cmd/worker` on loopback with an empty migrated database
@@ -57,6 +57,11 @@ a local API, never the public service (C5). The manifest marks them
 - Camera: `-camera-back imagefile:<board>` with a drawn board and
   `-camera-front emulated`. Without a front camera CameraX refuses to start and
   the app falls back to the system camera.
+- System language: this image has no root, so use
+  `adb shell settings put system system_locales pt-BR` and reboot. Run
+  `emulator.py setup` again after the boot, or the clock is not 10:00.
+- `photo-send/03-partial`: the local database holds one price back while the
+  local service refuses another one, then lets the first through.
 
 ## Recapture procedure
 
