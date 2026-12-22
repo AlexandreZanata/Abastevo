@@ -524,7 +524,7 @@ func TestCommunityFirstNominalSearchDisambiguatesAddressOnlyStations(t *testing.
 	}
 }
 
-// searchTracer records the station search statement Reader.Search sends.
+// searchTracer records the station list statement Reader.Search sends.
 type searchTracer struct {
 	mu   sync.Mutex
 	sql  string
@@ -532,7 +532,7 @@ type searchTracer struct {
 }
 
 func (s *searchTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
-	if strings.Contains(data.SQL, "FROM directory_stations") && strings.Contains(data.SQL, "LIMIT") && strings.Contains(data.SQL, "ILIKE") {
+	if strings.Contains(data.SQL, "name: ListStations ") {
 		s.mu.Lock()
 		s.sql, s.args = data.SQL, data.Args
 		s.mu.Unlock()

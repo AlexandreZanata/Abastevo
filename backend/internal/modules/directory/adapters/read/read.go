@@ -172,16 +172,38 @@ func stationView(id pgtype.UUID, display string, legalName, addressSource, muni,
 	return st, nil
 }
 
+// plannedPerValue runs a query with a plan made for its actual arguments.
+type plannedPerValue struct{ directory.DBTX }
+
+func (p plannedPerValue) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	return p.DBTX.Query(ctx, sql, append([]any{pgx.QueryExecModeCacheDescribe}, args...)...)
+}
+
+func (r *Reader) searchRows(ctx context.Context, f application.SearchFilter) ([]directory.ListStationsRow, error) {
+	if f.Q == "" {
+		return directory.New(r.pool).ListStations(ctx, directory.ListStationsParams{
+			State: f.State, Municipality: f.Municipality, AfterID: f.AfterID, LimitPlusOne: int32(f.Limit + 1),
+		})
+	}
+	// A rare name needs the trigram index and a common one the primary key;
+	// a cached generic plan would pick one of them for every text.
+	found, err := directory.New(plannedPerValue{r.pool}).SearchStations(ctx, directory.SearchStationsParams{
+		Q: escapeLike(f.Q), State: f.State, Municipality: f.Municipality, AfterID: f.AfterID, LimitPlusOne: int32(f.Limit + 1),
+	})
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]directory.ListStationsRow, len(found))
+	for i, row := range found {
+		rows[i] = directory.ListStationsRow(row)
+	}
+	return rows, nil
+}
+
 // Search walks stations in ID order with keyset pagination.
 func (r *Reader) Search(ctx context.Context, f application.SearchFilter) ([]application.Station, string, error) {
 	q := directory.New(r.pool)
-	rows, err := q.SearchStations(ctx, directory.SearchStationsParams{
-		State:        f.State,
-		Municipality: f.Municipality,
-		Q:            escapeLike(f.Q),
-		AfterID:      f.AfterID,
-		LimitPlusOne: int32(f.Limit + 1),
-	})
+	rows, err := r.searchRows(ctx, f)
 	if err != nil {
 		return nil, "", err
 	}
