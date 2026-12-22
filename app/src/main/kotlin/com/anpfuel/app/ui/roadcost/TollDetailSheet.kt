@@ -88,12 +88,14 @@ internal fun TollDetail(selection: MapTollSelection, onDismiss: () -> Unit) {
                 Icon(Icons.Default.Close, stringResource(R.string.action_dismiss))
             }
         }
-        RoadCard {
-            listOfNotNull(toll.road, toll.uf).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
-                Text(it, style = MaterialTheme.typography.titleMedium)
-            }
-            (selection.operator?.name ?: toll.operator)?.let {
-                Text(stringResource(R.string.road_operator, it), style = MaterialTheme.typography.bodyMedium)
+        val road = listOfNotNull(toll.road, toll.uf).joinToString(" · ").takeIf { it.isNotEmpty() }
+        val operator = selection.operator?.name ?: toll.operator
+        if (road != null || operator != null) {
+            RoadCard {
+                road?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+                operator?.let {
+                    Text(stringResource(R.string.road_operator, it), style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
         RoadCard {

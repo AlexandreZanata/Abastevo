@@ -653,7 +653,10 @@ fun MapScreen(
     }
     val guiding = guidanceUi.active || guidanceUi.starting
     LaunchedEffect(guiding, discUi?.selectedToll) {
-        if (guiding && discUi?.selectedToll != null) discovery.clearSelection()
+        if (guiding) {
+            showTolls = false
+            if (discUi?.selectedToll != null) discovery.clearSelection()
+        }
     }
     if (showTolls && !guiding) RouteTollsSheet(tollUi, tollActions, onDismiss = { showTolls = false })
     // B-BR-MAP-TOLL-01: nothing covers the map while the person drives.

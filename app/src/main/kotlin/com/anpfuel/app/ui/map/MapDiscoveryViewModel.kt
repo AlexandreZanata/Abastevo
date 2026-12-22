@@ -168,6 +168,7 @@ class MapDiscoveryViewModel @Inject constructor(
     private var overlayLabels: MapOverlayLabels = MapOverlayLabels()
     private var lastPreferredMunicipalityCode: String? = null
     private var tollJob: Job? = null
+    private var tollRefresh: Job? = null
     private var tollsNearby: List<Toll> = emptyList()
     private var tollsOnRoute: List<Toll> = emptyList()
     private var tollsByUuid: Map<String, Toll> = emptyMap()
@@ -634,16 +635,20 @@ class MapDiscoveryViewModel @Inject constructor(
         val source = roadCosts ?: return
         if (!_ui.value.showTolls) return
         tollJob?.cancel()
-        tollJob = viewModelScope.launch {
-            try {
-                showTollsInView(source.tolls().tolls)
-                if (source.refreshIfDue()) showTollsInView(source.tolls().tolls)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // The toll layer is an extra; the stations stay as they are.
-            }
+        tollJob = viewModelScope.launch { quietly { showTollsInView(source.tolls().tolls) } }
+        // Moving the map again must not restart a download that is already on its way.
+        if (tollRefresh?.isActive == true) return
+        tollRefresh = viewModelScope.launch {
+            quietly { if (source.refreshIfDue()) showTollsInView(source.tolls().tolls) }
         }
+    }
+
+    /** The toll layer is an extra; when it fails the stations stay as they are. */
+    private suspend fun quietly(block: suspend () -> Unit) = try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
     }
 
     private fun showTollsInView(tolls: List<Toll>) {
