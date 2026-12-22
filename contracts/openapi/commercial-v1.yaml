@@ -9,59 +9,73 @@ info:
   title: Abastevo Data API
   version: 1.0.0
   summary: Managed infrastructure for Brazilian fuel station and official price data
-  description: |
-    Programmatic access to normalized Brazilian fuel stations, current official
+  description: 'Programmatic access to normalized Brazilian fuel stations, current official
+
     ANP prices, organized historical series, incremental change feeds and regional
+
     benchmarks. Public data on abastevo.com.br stays free; paid plans fund managed
+
     infrastructure, processing, organized history, availability and support.
 
+
     **Attribution requirement:** every data response carries `Fonte: ANP`, the
+
     official source URL, survey dates and artifact checksum. Consumers must keep
+
     attribution visible wherever prices or derived summaries are displayed.
 
+
     **Units:** prices are exact integers in milli-BRL (`amount_milli_brl`), where
+
     `5899` represents `R$ 5.899`. Units are `L`, `M3` or `KG_13`.
 
+
     **Quota counting:** only `200 OK` billable calls consume 1 unit. `304 Not
+
     Modified`, `4xx`, `429`, `5xx`, `/v1/data/usage` and `/v1/data/sandbox/*`
+
     never consume monthly quota.
+
+    '
   contact:
     name: Abastevo API
-    url: https://abastevo.com.br/developers/
+    url: https://developers.abastevo.com.br/developers/
   license:
     name: Commercial API Terms (with attributed ANP open data)
-    url: https://abastevo.com.br/developers/terms/
+    url: https://developers.abastevo.com.br/developers/terms/
 servers:
-  - url: https://api.abastevo.com.br
-    description: Production API origin
-  - url: https://abastevo.com.br
-    description: Same-origin staging / official portal host
+- url: https://api.abastevo.com.br
+  description: Production API origin
+- url: https://abastevo.com.br
+  description: Same-origin staging / official portal host
 tags:
-  - name: Metadata
-    description: Dataset catalog, published ANP survey revisions and rights state.
-  - name: Stations
-    description: Station search, lookup by CNPJ or UUID, nearby search and delta sync.
-  - name: Prices
-    description: Current official ANP prices and plan-bounded historical series.
-  - name: Benchmarks
-    description: Regional aggregates with a minimum five-station cohort floor.
-  - name: Account
-    description: Self-service usage and quota inspection for the caller key.
-  - name: Sandbox
-    description: Frozen synthetic fixtures requiring no API key for quick testing.
+- name: Metadata
+  description: Dataset catalog, published ANP survey revisions and rights state.
+- name: Stations
+  description: Station search, lookup by CNPJ or UUID, nearby search and delta sync.
+- name: Prices
+  description: Current official ANP prices and plan-bounded historical series.
+- name: Benchmarks
+  description: Regional aggregates with a minimum five-station cohort floor.
+- name: Account
+  description: Self-service usage and quota inspection for the caller key.
+- name: Sandbox
+  description: Frozen synthetic fixtures requiring no API key for quick testing.
 security:
-  - bearerApiKey: []
+- bearerApiKey: []
 paths:
   /v1/data/datasets:
     get:
-      tags: [Metadata]
+      tags:
+      - Metadata
       operationId: listCommercialDatasets
       summary: List admitted commercial datasets
-      description: "Returns available datasets, current rights review status and source attribution rules. Requires `stations.read`, `prices.read`, `history.read` or `regional.read`."
+      description: Returns available datasets, current rights review status and source attribution rules. Requires `stations.read`,
+        `prices.read`, `history.read` or `regional.read`.
       parameters:
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Admitted dataset catalog
           headers:
             ETag:
@@ -80,29 +94,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DatasetListResponse'
-        '304':
+              example:
+                items:
+                - key: anp-official-prices
+                  display_name: Preços Oficiais Semanais ANP
+                  rights_status: RIGHTS_PENDING
+                  attribution: 'Fonte: ANP'
+                  source_codes:
+                  - S-ESP-02
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/revisions:
     get:
-      tags: [Metadata]
+      tags:
+      - Metadata
       operationId: listSurveyRevisions
       summary: List published official ANP survey revisions
-      description: Returns current published weekly ANP revisions with exact survey windows, publication timestamps, source URLs and SHA-256 checksums.
+      description: Returns current published weekly ANP revisions with exact survey windows, publication timestamps, source
+        URLs and SHA-256 checksums.
       parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Published survey revisions page
           headers:
             ETag:
@@ -121,50 +146,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RevisionListResponse'
-        '304':
+              example:
+                items:
+                - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  survey_week_start: "2026-12-13"
+                  survey_week_end: "2026-12-19"
+                  published_at: "2026-12-20T00:05:00Z"
+                  source_url: https://www.gov.br/anp/example.xlsx
+                  source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+                  parser_version: anp-lpc-v1
+                  station_count: 19390
+                next_cursor: ''
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations:
     get:
-      tags: [Stations]
+      tags:
+      - Stations
       operationId: searchCommercialStations
       summary: Search stations
       description: Filtered station search paginated with an opaque cursor bound to the active filter set. Requires `stations.read`.
       parameters:
-        - name: state
-          in: query
-          description: Two-letter Brazilian state code (UF), e.g. `SP`.
-          schema:
-            type: string
-            pattern: '^[A-Z]{2}$'
-        - name: municipality_code
-          in: query
-          description: IBGE municipality code (7 digits).
-          schema:
-            type: string
-            pattern: '^[0-9]{7}$'
-        - name: q
-          in: query
-          description: Case-insensitive name search (2 to 100 characters).
-          schema:
-            type: string
-            minLength: 2
-            maxLength: 100
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - name: state
+        in: query
+        description: Two-letter Brazilian state code (UF), e.g. `SP`.
+        schema:
+          type: string
+          pattern: ^[A-Z]{2}$
+      - name: municipality_code
+        in: query
+        description: IBGE municipality code (7 digits).
+        schema:
+          type: string
+          pattern: ^[0-9]{7}$
+      - name: q
+        in: query
+        description: Case-insensitive name search (2 to 100 characters).
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 100
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Station page
           headers:
             ETag:
@@ -183,53 +221,80 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationListResponse'
-        '304':
+              example:
+                items:
+                - station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                next_cursor: ''
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/nearby:
     get:
-      tags: [Stations]
+      tags:
+      - Stations
       operationId: findNearbyCommercialStations
       summary: Find stations near a coordinate
-      description: |
-        PostGIS distance search around `(lat, lon)` within `radius_m` (100 to 15,000 m).
+      description: 'PostGIS distance search around `(lat, lon)` within `radius_m` (100 to 15,000 m).
+
         Request coordinates are never logged, cached or persisted. Requires `stations.read`.
+
+        '
       parameters:
-        - name: lat
-          in: query
-          required: true
-          schema:
-            type: number
-            minimum: -90
-            maximum: 90
-        - name: lon
-          in: query
-          required: true
-          schema:
-            type: number
-            minimum: -180
-            maximum: 180
-        - name: radius_m
-          in: query
-          schema:
-            type: integer
-            minimum: 100
-            maximum: 15000
-            default: 3000
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+      - name: lat
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+        description: Search center latitude in decimal degrees (WGS 84, -90 to 90).
+      - name: lon
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+        description: Search center longitude in decimal degrees (WGS 84, -180 to 180).
+      - name: radius_m
+        in: query
+        schema:
+          type: integer
+          minimum: 100
+          maximum: 15000
+          default: 3000
+        description: Search radius in meters (100 to 15,000; defaults to 3,000).
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
       responses:
-        '200':
+        "200":
           description: Nearby stations ordered by distance ascending
           headers:
             RateLimit-Limit:
@@ -246,43 +311,68 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NearbyStationListResponse'
-        '400':
+              example:
+                items:
+                - station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                  distance_m: 412.5
+                next_cursor: ''
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/changes:
     get:
-      tags: [Stations]
+      tags:
+      - Stations
       operationId: listStationChanges
       summary: Incremental station catalog changes
-      description: |
-        Delta sync feed ordered by `(created_at, station_id)` for ERPs, fleets and
+      description: 'Delta sync feed ordered by `(created_at, station_id)` for ERPs, fleets and
+
         logistics systems to mirror the catalog without full crawls. Requires `stations.read`.
+
+        '
       parameters:
-        - name: since
-          in: query
-          description: Inclusive RFC 3339 UTC timestamp lower bound. Defaults to 30 days ago.
-          schema:
-            type: string
-            format: date-time
-        - name: state
-          in: query
-          description: Optional two-letter Brazilian state code (UF).
-          schema:
-            type: string
-            pattern: '^[A-Z]{2}$'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - name: since
+        in: query
+        description: Inclusive RFC 3339 UTC timestamp lower bound. Defaults to 30 days ago.
+        schema:
+          type: string
+          format: date-time
+      - name: state
+        in: query
+        description: Optional two-letter Brazilian state code (UF).
+        schema:
+          type: string
+          pattern: ^[A-Z]{2}$
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Changed stations page
           headers:
             ETag:
@@ -301,35 +391,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationChangesResponse'
-        '304':
+              example:
+                items:
+                - station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                  created_at: "2026-12-20T00:00:00Z"
+                next_cursor: ''
+                since: "2026-11-21T12:00:00Z"
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/by-cnpj/{cnpj}:
     get:
-      tags: [Stations]
+      tags:
+      - Stations
       operationId: getCommercialStationByCNPJ
       summary: Look up a station by CNPJ
       description: Accepts a 14-digit normalized CNPJ (punctuation optional). Requires `stations.read`.
       parameters:
-        - name: cnpj
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '^[0-9]{14}$'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - name: cnpj
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{14}$
+        description: Normalized 14-digit CNPJ without punctuation.
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Station record
           headers:
             ETag:
@@ -348,33 +463,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationResponse'
-        '304':
+              example:
+                station:
+                  station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/{station_id}:
     get:
-      tags: [Stations]
+      tags:
+      - Stations
       operationId: getCommercialStation
       summary: Get station details
       description: Returns canonical station metadata, active CNPJ and coordinate provenance. Requires `stations.read`.
       parameters:
-        - $ref: '#/components/parameters/StationID'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/StationID'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
-          description: Station record
+        "200":
+          description: Station record retrieved by canonical UUID
           headers:
             ETag:
               $ref: '#/components/headers/ETag'
@@ -392,36 +528,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationResponse'
-        '304':
+              example:
+                station:
+                  station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/{station_id}/prices:
     get:
-      tags: [Prices]
+      tags:
+      - Prices
       operationId: getCommercialStationPrices
       summary: Get latest official ANP prices for a station
-      description: Returns the latest published official ANP survey values in exact integer milli-BRL. Community data is excluded from MVP v1. Requires `prices.read`.
+      description: Returns the latest published official ANP survey values in exact integer milli-BRL. Community data is excluded
+        from MVP v1. Requires `prices.read`.
       parameters:
-        - $ref: '#/components/parameters/StationID'
-        - name: fuel_product
-          in: query
-          schema:
-            $ref: '#/components/schemas/FuelProduct'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/StationID'
+      - $ref: '#/components/parameters/FuelProductQuery'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Official station prices
           headers:
             ETag:
@@ -440,53 +595,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationPricesResponse'
-        '304':
+              example:
+                station_id: "00000000-0000-4000-8000-000000000101"
+                items:
+                - fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  condition:
+                    kind: STANDARD
+                    qualifier_id: null
+                  official:
+                    source: ANP
+                    amount_milli_brl: 5990
+                    currency: BRL
+                    collected_on: "2026-12-17"
+                    survey_week_start: "2026-12-13"
+                    survey_week_end: "2026-12-19"
+                    revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                    source_url: https://www.gov.br/anp/example.xlsx
+                    source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+                    raw_price_text: 5,99
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/stations/{station_id}/prices/history:
     get:
-      tags: [Prices]
+      tags:
+      - Prices
       operationId: getCommercialStationPriceHistory
       summary: Get organized historical official prices for a station
-      description: |
-        Revision-aware official price series ordered newest first. Readable depth
+      description: 'Revision-aware official price series ordered newest first. Readable depth
+
         depends on the active plan (`developer`: 4 weeks, `starter`: 6 months,
+
         `business`: 24 months, `scale`: full available history). Requires `history.read`.
+
+        '
       parameters:
-        - $ref: '#/components/parameters/StationID'
-        - name: fuel_product
-          in: query
-          schema:
-            $ref: '#/components/schemas/FuelProduct'
-        - name: from
-          in: query
-          description: Inclusive `YYYY-MM-DD` start date filter (clipped to plan depth).
-          schema:
-            type: string
-            format: date
-        - name: to
-          in: query
-          description: Inclusive `YYYY-MM-DD` end date filter.
-          schema:
-            type: string
-            format: date
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/StationID'
+      - $ref: '#/components/parameters/FuelProductQuery'
+      - name: from
+        in: query
+        description: Inclusive `YYYY-MM-DD` start date filter (clipped to plan depth).
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        description: Inclusive `YYYY-MM-DD` end date filter.
+        schema:
+          type: string
+          format: date
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Official price history page
           headers:
             ETag:
@@ -505,50 +681,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PriceHistoryResponse'
-        '304':
+              example:
+                station_id: "00000000-0000-4000-8000-000000000101"
+                history_floor_date: "2026-06-21"
+                items:
+                - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  survey_week_start: "2026-12-13"
+                  survey_week_end: "2026-12-19"
+                  collected_on: "2026-12-17"
+                  fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  amount_milli_brl: 5990
+                  currency: BRL
+                  source_url: https://www.gov.br/anp/example.xlsx
+                  source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+                  raw_price_text: 5,99
+                next_cursor: ''
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/benchmarks/states/{uf}:
     get:
-      tags: [Benchmarks]
+      tags:
+      - Benchmarks
       operationId: getStateBenchmark
       summary: State fuel price benchmark
-      description: |
-        Abastevo-derived summary over the latest (or requested) published ANP
+      description: 'Abastevo-derived summary over the latest (or requested) published ANP
+
         survey revision for a Brazilian state. Requires at least 5 priced
+
         stations per fuel; smaller cohorts return `INSUFFICIENT_SAMPLE`.
+
         Requires `prices.read` or `regional.read`.
+
+        '
       parameters:
-        - name: uf
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '^[A-Z]{2}$'
-        - name: fuel_product
-          in: query
-          schema:
-            $ref: '#/components/schemas/FuelProduct'
-        - name: revision_id
-          in: query
-          schema:
-            type: string
-            format: uuid
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/StatePathUF'
+      - $ref: '#/components/parameters/FuelProductQuery'
+      - $ref: '#/components/parameters/RevisionIDQuery'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: State benchmark summary
           headers:
             ETag:
@@ -567,50 +753,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BenchmarkResponse'
-        '304':
+              example:
+                level: state
+                code: SP
+                revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                survey_week_start: "2026-12-13"
+                survey_week_end: "2026-12-19"
+                minimum_stations: 5
+                method_version: abastevo-metrics-v1
+                attribution: 'Fonte: ANP'
+                items:
+                - fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  readiness: AVAILABLE
+                  station_count: 1186
+                  observation_count: 1186
+                  minimum_stations: 5
+                  mean_milli_brl: 6380
+                  min_milli_brl: 5290
+                  max_milli_brl: 8970
+                  spread_milli_brl: 3680
+                  sum_milli_brl: 7567150
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/benchmarks/municipalities/{ibge_code}:
     get:
-      tags: [Benchmarks]
+      tags:
+      - Benchmarks
       operationId: getMunicipalityBenchmark
       summary: Municipality fuel price benchmark
-      description: |
-        Abastevo-derived summary over the latest (or requested) published ANP
+      description: 'Abastevo-derived summary over the latest (or requested) published ANP
+
         survey revision for a 7-digit IBGE municipality code. Requires at least
+
         5 priced stations per fuel; smaller cohorts return `INSUFFICIENT_SAMPLE`.
+
         Requires `prices.read` or `regional.read`.
+
+        '
       parameters:
-        - name: ibge_code
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '^[0-9]{7}$'
-        - name: fuel_product
-          in: query
-          schema:
-            $ref: '#/components/schemas/FuelProduct'
-        - name: revision_id
-          in: query
-          schema:
-            type: string
-            format: uuid
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - name: ibge_code
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{7}$
+        description: Seven-digit IBGE municipality code, e.g. `3550308`.
+      - $ref: '#/components/parameters/FuelProductQuery'
+      - $ref: '#/components/parameters/RevisionIDQuery'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Municipality benchmark summary
           headers:
             ETag:
@@ -629,47 +835,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BenchmarkResponse'
-        '304':
+              example:
+                level: state
+                code: SP
+                revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                survey_week_start: "2026-12-13"
+                survey_week_end: "2026-12-19"
+                minimum_stations: 5
+                method_version: abastevo-metrics-v1
+                attribution: 'Fonte: ANP'
+                items:
+                - fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  readiness: AVAILABLE
+                  station_count: 1186
+                  observation_count: 1186
+                  minimum_stations: 5
+                  mean_milli_brl: 6380
+                  min_milli_brl: 5290
+                  max_milli_brl: 8970
+                  spread_milli_brl: 3680
+                  sum_milli_brl: 7567150
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/benchmarks/ranking:
     get:
-      tags: [Benchmarks]
+      tags:
+      - Benchmarks
       operationId: getCommercialPriceRanking
       summary: Lowest official prices ranking by geography and fuel
-      description: Ranks stations or municipalities in the latest published ANP survey revision. Requires `prices.read` or `regional.read`.
+      description: Ranks stations or municipalities in the latest published ANP survey revision. Requires `prices.read` or
+        `regional.read`.
       parameters:
-        - name: fuel_product
-          in: query
-          required: true
-          schema:
-            $ref: '#/components/schemas/FuelProduct'
-        - name: state
-          in: query
-          schema:
-            type: string
-            pattern: '^[A-Z]{2}$'
-        - name: municipality_code
-          in: query
-          schema:
-            type: string
-            pattern: '^[0-9]{7}$'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/IfNoneMatch'
+      - name: fuel_product
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/FuelProduct'
+        description: Fuel product to rank across stations in the selected geography.
+      - name: state
+        in: query
+        schema:
+          type: string
+          pattern: ^[A-Z]{2}$
+        description: Optional two-letter Brazilian state code (UF), e.g. `SP`.
+      - name: municipality_code
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9]{7}$
+        description: Optional seven-digit IBGE municipality code.
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/IfNoneMatch'
       responses:
-        '200':
+        "200":
           description: Ranked stations summary
           headers:
             ETag:
@@ -688,27 +920,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RankingResponse'
-        '304':
+              example:
+                fuel_product: GASOLINE_REGULAR
+                revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                survey_week_start: "2026-12-13"
+                survey_week_end: "2026-12-19"
+                items:
+                - station_id: "00000000-0000-4000-8000-000000000101"
+                  display_name: Posto Exemplo
+                  municipality_code: "3550308"
+                  state: SP
+                  amount_milli_brl: 5290
+                  currency: BRL
+                  unit: L
+                  collected_on: "2026-12-17"
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+        "304":
           $ref: '#/components/responses/NotModified'
-        '400':
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/usage:
     get:
-      tags: [Account]
+      tags:
+      - Account
       operationId: getCommercialUsage
       summary: Inspect current plan quota and usage
-      description: Returns current workspace plan, monthly quota usage, rate limits and recent daily breakdown. Never consumes monthly quota. Requires `usage.read`.
+      description: Returns current workspace plan, monthly quota usage, rate limits and recent daily breakdown. Never consumes
+        monthly quota. Requires `usage.read`.
       responses:
-        '200':
+        "200":
           description: Current usage summary
           headers:
             RateLimit-Limit:
@@ -723,24 +972,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UsageResponse'
-        '401':
+              example:
+                workspace_id: "00000000-0000-4000-8000-000000000001"
+                plan: starter
+                term_start: "2026-12-01T00:00:00Z"
+                term_end: "2027-01-01T00:00:00Z"
+                calls_used: 412
+                calls_limit: 25000
+                rate_limit_per_min: 60
+                burst: 15
+                history_months: 6
+                max_active_keys: 5
+                daily:
+                - day: "2026-12-21"
+                  endpoint_group: stations
+                  status_class: 2xx
+                  calls: 42
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-        '503':
+        "503":
           $ref: '#/components/responses/Unavailable'
-
   /v1/data/sandbox/stations:
     get:
-      tags: [Sandbox]
+      tags:
+      - Sandbox
       operationId: listSandboxStations
       summary: List synthetic demo stations (no API key required)
-      description: "Frozen synthetic dataset for the developer playground. Clearly marked `sandbox: true` and strictly IP rate-limited."
+      description: 'Frozen synthetic dataset for the developer playground. Clearly marked `sandbox: true` and strictly IP
+        rate-limited.'
       security: []
       responses:
-        '200':
+        "200":
           description: Synthetic stations
           headers:
             X-Request-ID:
@@ -749,19 +1015,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationListResponse'
-        '429':
+              example:
+                items:
+                - station_id: "00000000-0000-4000-8000-000000000101"
+                  cnpj_normalized: "00000000000191"
+                  display_name: Posto Exemplo
+                  legal_name: POSTO EXEMPLO LTDA
+                  address_source: ANP
+                  address:
+                    city: São Paulo
+                    state: SP
+                  municipality_code: "3550308"
+                  state: SP
+                  status: active
+                  location_quality: reviewed
+                  coordinates:
+                    lat: -23.5614
+                    lon: -46.6559
+                  current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  attribution: 'Fonte: ANP'
+                next_cursor: ''
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+                sandbox: true
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-
   /v1/data/sandbox/stations/{station_id}/prices:
     get:
-      tags: [Sandbox]
+      tags:
+      - Sandbox
       operationId: getSandboxStationPrices
       summary: Get synthetic demo prices (no API key required)
       security: []
       parameters:
-        - $ref: '#/components/parameters/StationID'
+      - $ref: '#/components/parameters/StationID'
       responses:
-        '200':
+        "200":
           description: Synthetic station prices
           headers:
             X-Request-ID:
@@ -770,26 +1059,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StationPricesResponse'
-        '404':
+              example:
+                station_id: "00000000-0000-4000-8000-000000000101"
+                items:
+                - fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  condition:
+                    kind: STANDARD
+                    qualifier_id: null
+                  official:
+                    source: ANP
+                    amount_milli_brl: 5990
+                    currency: BRL
+                    collected_on: "2026-12-17"
+                    survey_week_start: "2026-12-13"
+                    survey_week_end: "2026-12-19"
+                    revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                    source_url: https://www.gov.br/anp/example.xlsx
+                    source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+                    raw_price_text: 5,99
+                attribution: 'Fonte: ANP'
+                generated_at: "2026-12-21T12:00:00Z"
+                sandbox: true
+        "404":
           $ref: '#/components/responses/NotFound'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-
   /v1/data/sandbox/benchmarks/states/{uf}:
     get:
-      tags: [Sandbox]
+      tags:
+      - Sandbox
       operationId: getSandboxStateBenchmark
       summary: Get synthetic state benchmark (no API key required)
       security: []
       parameters:
-        - name: uf
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '^[A-Z]{2}$'
+      - $ref: '#/components/parameters/StatePathUF'
       responses:
-        '200':
+        "200":
           description: Synthetic state benchmark
           headers:
             X-Request-ID:
@@ -798,11 +1104,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BenchmarkResponse'
-        '400':
+              example:
+                level: state
+                code: SP
+                revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                survey_week_start: "2026-12-13"
+                survey_week_end: "2026-12-19"
+                minimum_stations: 5
+                method_version: abastevo-metrics-v1
+                attribution: 'Fonte: ANP'
+                items:
+                - fuel_product: GASOLINE_REGULAR
+                  unit: L
+                  readiness: AVAILABLE
+                  station_count: 1186
+                  observation_count: 1186
+                  minimum_stations: 5
+                  mean_milli_brl: 6380
+                  min_milli_brl: 5290
+                  max_milli_brl: 8970
+                  spread_milli_brl: 3680
+                  sum_milli_brl: 7567150
+                generated_at: "2026-12-21T12:00:00Z"
+                sandbox: true
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '429':
+        "429":
           $ref: '#/components/responses/RateOrQuotaLimited'
-
 components:
   securitySchemes:
     bearerApiKey:
@@ -810,7 +1138,6 @@ components:
       scheme: bearer
       bearerFormat: abv_data_<uuid>.<64-hex>
       description: Scoped Abastevo Data API key sent only in the `Authorization` header.
-
   parameters:
     StationID:
       name: station_id
@@ -842,7 +1169,27 @@ components:
       description: Previously returned `ETag` to revalidate without consuming monthly quota.
       schema:
         type: string
-
+    FuelProductQuery:
+      name: fuel_product
+      in: query
+      description: Optional fuel product filter (e.g. `GASOLINE_REGULAR`).
+      schema:
+        $ref: '#/components/schemas/FuelProduct'
+    RevisionIDQuery:
+      name: revision_id
+      in: query
+      description: Optional published ANP survey revision UUID.
+      schema:
+        type: string
+        format: uuid
+    StatePathUF:
+      name: uf
+      in: path
+      required: true
+      description: Target Brazilian federative unit code (2-letter uppercase UF) in the path.
+      schema:
+        type: string
+        pattern: ^[A-Z]{2}$
   headers:
     ETag:
       description: Entity tag representing the stable content hash.
@@ -865,14 +1212,13 @@ components:
       schema:
         type: integer
     SourceAttribution:
-      description: "Mandatory source attribution text (`Fonte: ANP`)."
+      description: 'Mandatory source attribution text (`Fonte: ANP`).'
       schema:
         type: string
     RequestID:
       description: Opaque request trace identifier.
       schema:
         type: string
-
   responses:
     NotModified:
       description: Cached representation matches `If-None-Match`. Does not consume monthly quota.
@@ -882,26 +1228,50 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: api.invalid_parameter
+              message: invalid request parameter
+              trace_id: "00000000000000000000000000000002"
+              details: []
     Unauthorized:
       description: Missing, invalid, expired or revoked API key.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: api.unauthorized
+              message: missing bearer API key
+              trace_id: "00000000000000000000000000000001"
+              details: []
     Forbidden:
       description: Key lacks required scope or source IP is outside allowlist.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: api.scope_denied
+              message: API key lacks required scope
+              trace_id: "00000000000000000000000000000003"
+              details: []
     NotFound:
       description: Requested resource was not found.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: api.not_found
+              message: resource not found
+              trace_id: "00000000000000000000000000000004"
+              details: []
     RateOrQuotaLimited:
-      description: "Per-minute rate limit (`api.rate_limited`) or monthly quota (`api.quota_exceeded`) exhausted."
+      description: Per-minute rate limit (`api.rate_limited`) or monthly quota (`api.quota_exceeded`) exhausted.
       headers:
         Retry-After:
           $ref: '#/components/headers/RetryAfter'
@@ -915,87 +1285,157 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+          example:
+            error:
+              code: api.rate_limited
+              message: rate limit exceeded
+              trace_id: "00000000000000000000000000000005"
+              details: []
     Unavailable:
       description: Dependency unavailable or source rights temporarily withdrawn.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
-
+          example:
+            error:
+              code: api.unavailable
+              message: service temporarily unavailable
+              trace_id: "00000000000000000000000000000006"
+              details: []
   schemas:
     FuelProduct:
       type: string
       enum:
-        - ETHANOL
-        - GASOLINE_REGULAR
-        - GASOLINE_ADDITIVED
-        - DIESEL_S500
-        - DIESEL_S10
-        - CNG
-        - LPG_P13
+      - ETHANOL
+      - GASOLINE_REGULAR
+      - GASOLINE_ADDITIVED
+      - DIESEL_S500
+      - DIESEL_S10
+      - CNG
+      - LPG_P13
+      description: Canonical fuel product identifier reported in official ANP surveys.
     Unit:
       type: string
       enum:
-        - L
-        - M3
-        - KG_13
+      - L
+      - M3
+      - KG_13
+      description: Measurement unit corresponding to the fuel product.
     Coordinates:
       type: object
-      required: [lat, lon]
+      required:
+      - lat
+      - lon
       properties:
         lat:
           type: number
+          example: -23.5614
         lon:
           type: number
+          example: -46.6559
+      description: WGS 84 geographic coordinates for a station location.
+      example:
+        lat: -23.5614
+        lon: -46.6559
     Station:
       type: object
-      required: [station_id, display_name, address, location_quality, attribution]
+      required:
+      - station_id
+      - display_name
+      - address
+      - location_quality
+      - attribution
       properties:
         station_id:
           type: string
           format: uuid
         cnpj_normalized:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         display_name:
           type: string
         legal_name:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         address_source:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         address:
           type: object
           additionalProperties: true
+          example:
+            city: São Paulo
+            state: SP
         municipality_code:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         state:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         status:
           type: string
         location_quality:
           type: string
-          enum: [unknown, city-centroid, reviewed]
+          enum:
+          - unknown
+          - city-centroid
+          - reviewed
         coordinates:
           oneOf:
-            - $ref: '#/components/schemas/Coordinates'
-            - type: 'null'
+          - $ref: '#/components/schemas/Coordinates'
+          - type: 'null'
         current_revision_id:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         created_at:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date-time
         attribution:
           type: string
+      description: Normalized fuel station record with CNPJ, address provenance and location quality.
+      example:
+        station_id: "00000000-0000-4000-8000-000000000101"
+        cnpj_normalized: "00000000000191"
+        display_name: Posto Exemplo
+        legal_name: POSTO EXEMPLO LTDA
+        address_source: ANP
+        address:
+          city: São Paulo
+          state: SP
+        municipality_code: "3550308"
+        state: SP
+        status: active
+        location_quality: reviewed
+        coordinates:
+          lat: -23.5614
+          lon: -46.6559
+        current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+        attribution: 'Fonte: ANP'
     NearbyStation:
       allOf:
-        - $ref: '#/components/schemas/Station'
-        - type: object
-          required: [distance_m]
-          properties:
-            distance_m:
-              type: number
+      - $ref: '#/components/schemas/Station'
+      - type: object
+        required:
+        - distance_m
+        properties:
+          distance_m:
+            type: number
+      description: Station record enriched with great-circle distance in meters from the search origin.
     StationResponse:
       type: object
-      required: [station, attribution, generated_at]
+      required:
+      - station
+      - attribution
+      - generated_at
       properties:
         sandbox:
           type: boolean
@@ -1006,9 +1446,35 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Single station lookup response envelope.
+      example:
+        station:
+          station_id: "00000000-0000-4000-8000-000000000101"
+          cnpj_normalized: "00000000000191"
+          display_name: Posto Exemplo
+          legal_name: POSTO EXEMPLO LTDA
+          address_source: ANP
+          address:
+            city: São Paulo
+            state: SP
+          municipality_code: "3550308"
+          state: SP
+          status: active
+          location_quality: reviewed
+          coordinates:
+            lat: -23.5614
+            lon: -46.6559
+          current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          attribution: 'Fonte: ANP'
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     StationListResponse:
       type: object
-      required: [items, next_cursor, attribution, generated_at]
+      required:
+      - items
+      - next_cursor
+      - attribution
+      - generated_at
       properties:
         sandbox:
           type: boolean
@@ -1023,9 +1489,36 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Paginated station listing response envelope.
+      example:
+        items:
+        - station_id: "00000000-0000-4000-8000-000000000101"
+          cnpj_normalized: "00000000000191"
+          display_name: Posto Exemplo
+          legal_name: POSTO EXEMPLO LTDA
+          address_source: ANP
+          address:
+            city: São Paulo
+            state: SP
+          municipality_code: "3550308"
+          state: SP
+          status: active
+          location_quality: reviewed
+          coordinates:
+            lat: -23.5614
+            lon: -46.6559
+          current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          attribution: 'Fonte: ANP'
+        next_cursor: ''
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     NearbyStationListResponse:
       type: object
-      required: [items, next_cursor, attribution, generated_at]
+      required:
+      - items
+      - next_cursor
+      - attribution
+      - generated_at
       properties:
         items:
           type: array
@@ -1038,9 +1531,38 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Paginated radius search response ordered by ascending distance.
+      example:
+        items:
+        - station_id: "00000000-0000-4000-8000-000000000101"
+          cnpj_normalized: "00000000000191"
+          display_name: Posto Exemplo
+          legal_name: POSTO EXEMPLO LTDA
+          address_source: ANP
+          address:
+            city: São Paulo
+            state: SP
+          municipality_code: "3550308"
+          state: SP
+          status: active
+          location_quality: reviewed
+          coordinates:
+            lat: -23.5614
+            lon: -46.6559
+          current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          attribution: 'Fonte: ANP'
+          distance_m: 412.5
+        next_cursor: ''
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     StationChangesResponse:
       type: object
-      required: [items, next_cursor, since, attribution, generated_at]
+      required:
+      - items
+      - next_cursor
+      - since
+      - attribution
+      - generated_at
       properties:
         items:
           type: array
@@ -1056,19 +1578,44 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Incremental station catalog delta feed response envelope.
+      example:
+        items:
+        - station_id: "00000000-0000-4000-8000-000000000101"
+          cnpj_normalized: "00000000000191"
+          display_name: Posto Exemplo
+          legal_name: POSTO EXEMPLO LTDA
+          address_source: ANP
+          address:
+            city: São Paulo
+            state: SP
+          municipality_code: "3550308"
+          state: SP
+          status: active
+          location_quality: reviewed
+          coordinates:
+            lat: -23.5614
+            lon: -46.6559
+          current_revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          attribution: 'Fonte: ANP'
+          created_at: "2026-12-20T00:00:00Z"
+        next_cursor: ''
+        since: "2026-11-21T12:00:00Z"
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     OfficialPrice:
       type: object
       required:
-        - source
-        - amount_milli_brl
-        - currency
-        - collected_on
-        - survey_week_start
-        - survey_week_end
-        - revision_id
-        - source_url
-        - source_checksum
-        - raw_price_text
+      - source
+      - amount_milli_brl
+      - currency
+      - collected_on
+      - survey_week_start
+      - survey_week_end
+      - revision_id
+      - source_url
+      - source_checksum
+      - raw_price_text
       properties:
         source:
           type: string
@@ -1098,9 +1645,14 @@ components:
           type: string
         raw_price_text:
           type: string
+      description: Exact integer milli-BRL price observation from a published ANP survey revision.
     PriceGroup:
       type: object
-      required: [fuel_product, unit, condition, official]
+      required:
+      - fuel_product
+      - unit
+      - condition
+      - official
       properties:
         fuel_product:
           $ref: '#/components/schemas/FuelProduct'
@@ -1108,18 +1660,27 @@ components:
           $ref: '#/components/schemas/Unit'
         condition:
           type: object
-          required: [kind, qualifier_id]
+          required:
+          - kind
+          - qualifier_id
           properties:
             kind:
               type: string
               const: STANDARD
             qualifier_id:
-              type: [string, 'null']
+              type:
+              - string
+              - 'null'
         official:
           $ref: '#/components/schemas/OfficialPrice'
+      description: Fuel product price group holding condition metadata and official ANP observation.
     StationPricesResponse:
       type: object
-      required: [station_id, items, attribution, generated_at]
+      required:
+      - station_id
+      - items
+      - attribution
+      - generated_at
       properties:
         sandbox:
           type: boolean
@@ -1135,20 +1696,42 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Latest official ANP prices response for one station.
+      example:
+        station_id: "00000000-0000-4000-8000-000000000101"
+        items:
+        - fuel_product: GASOLINE_REGULAR
+          unit: L
+          condition:
+            kind: STANDARD
+            qualifier_id: null
+          official:
+            source: ANP
+            amount_milli_brl: 5990
+            currency: BRL
+            collected_on: "2026-12-17"
+            survey_week_start: "2026-12-13"
+            survey_week_end: "2026-12-19"
+            revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+            source_url: https://www.gov.br/anp/example.xlsx
+            source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+            raw_price_text: 5,99
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     PriceHistoryItem:
       type: object
       required:
-        - revision_id
-        - survey_week_start
-        - survey_week_end
-        - collected_on
-        - fuel_product
-        - unit
-        - amount_milli_brl
-        - currency
-        - source_url
-        - source_checksum
-        - raw_price_text
+      - revision_id
+      - survey_week_start
+      - survey_week_end
+      - collected_on
+      - fuel_product
+      - unit
+      - amount_milli_brl
+      - currency
+      - source_url
+      - source_checksum
+      - raw_price_text
       properties:
         revision_id:
           type: string
@@ -1179,15 +1762,24 @@ components:
           type: string
         raw_price_text:
           type: string
+      description: Single historical official ANP price observation.
     PriceHistoryResponse:
       type: object
-      required: [station_id, history_floor_date, items, next_cursor, attribution, generated_at]
+      required:
+      - station_id
+      - history_floor_date
+      - items
+      - next_cursor
+      - attribution
+      - generated_at
       properties:
         station_id:
           type: string
           format: uuid
         history_floor_date:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date
         items:
           type: array
@@ -1200,9 +1792,33 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Paginated plan-bounded official price history response.
+      example:
+        station_id: "00000000-0000-4000-8000-000000000101"
+        history_floor_date: "2026-06-21"
+        items:
+        - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          survey_week_start: "2026-12-13"
+          survey_week_end: "2026-12-19"
+          collected_on: "2026-12-17"
+          fuel_product: GASOLINE_REGULAR
+          unit: L
+          amount_milli_brl: 5990
+          currency: BRL
+          source_url: https://www.gov.br/anp/example.xlsx
+          source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+          raw_price_text: 5,99
+        next_cursor: ''
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     DatasetSummary:
       type: object
-      required: [key, display_name, rights_status, attribution, source_codes]
+      required:
+      - key
+      - display_name
+      - rights_status
+      - attribution
+      - source_codes
       properties:
         key:
           type: string
@@ -1210,7 +1826,10 @@ components:
           type: string
         rights_status:
           type: string
-          enum: [APPROVED, RIGHTS_PENDING, WITHDRAWN]
+          enum:
+          - APPROVED
+          - RIGHTS_PENDING
+          - WITHDRAWN
         attribution:
           type: string
         source_codes:
@@ -1219,9 +1838,13 @@ components:
             type: string
         description:
           type: string
+      description: Metadata and rights review status for an admitted commercial dataset.
     DatasetListResponse:
       type: object
-      required: [items, attribution, generated_at]
+      required:
+      - items
+      - attribution
+      - generated_at
       properties:
         items:
           type: array
@@ -1232,15 +1855,26 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: List of datasets admitted under the commercial API contract.
+      example:
+        items:
+        - key: anp-official-prices
+          display_name: Preços Oficiais Semanais ANP
+          rights_status: RIGHTS_PENDING
+          attribution: 'Fonte: ANP'
+          source_codes:
+          - S-ESP-02
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     RevisionSummary:
       type: object
       required:
-        - revision_id
-        - survey_week_start
-        - survey_week_end
-        - source_url
-        - source_checksum
-        - parser_version
+      - revision_id
+      - survey_week_start
+      - survey_week_end
+      - source_url
+      - source_checksum
+      - parser_version
       properties:
         revision_id:
           type: string
@@ -1252,7 +1886,9 @@ components:
           type: string
           format: date
         published_at:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date-time
         source_url:
           type: string
@@ -1263,9 +1899,14 @@ components:
           type: string
         station_count:
           type: integer
+      description: Published official ANP weekly survey revision metadata and checksum.
     RevisionListResponse:
       type: object
-      required: [items, next_cursor, attribution, generated_at]
+      required:
+      - items
+      - next_cursor
+      - attribution
+      - generated_at
       properties:
         items:
           type: array
@@ -1278,9 +1919,29 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Paginated list of published official ANP survey revisions.
+      example:
+        items:
+        - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          survey_week_start: "2026-12-13"
+          survey_week_end: "2026-12-19"
+          published_at: "2026-12-20T00:05:00Z"
+          source_url: https://www.gov.br/anp/example.xlsx
+          source_checksum: sha256:0000000000000000000000000000000000000000000000000000000000000000
+          parser_version: anp-lpc-v1
+          station_count: 19390
+        next_cursor: ''
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     BenchmarkFuelSummary:
       type: object
-      required: [fuel_product, unit, readiness, station_count, observation_count, minimum_stations]
+      required:
+      - fuel_product
+      - unit
+      - readiness
+      - station_count
+      - observation_count
+      - minimum_stations
       properties:
         fuel_product:
           $ref: '#/components/schemas/FuelProduct'
@@ -1288,7 +1949,9 @@ components:
           $ref: '#/components/schemas/Unit'
         readiness:
           type: string
-          enum: [AVAILABLE, INSUFFICIENT_SAMPLE]
+          enum:
+          - AVAILABLE
+          - INSUFFICIENT_SAMPLE
         station_count:
           type: integer
         observation_count:
@@ -1296,46 +1959,69 @@ components:
         minimum_stations:
           type: integer
         mean_milli_brl:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
         min_milli_brl:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
         max_milli_brl:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
         spread_milli_brl:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
         sum_milli_brl:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
+      description: Aggregated integer milli-BRL statistics for one fuel product meeting cohort rules.
     BenchmarkResponse:
       type: object
       required:
-        - level
-        - code
-        - minimum_stations
-        - method_version
-        - attribution
-        - items
-        - generated_at
+      - level
+      - code
+      - minimum_stations
+      - method_version
+      - attribution
+      - items
+      - generated_at
       properties:
         sandbox:
           type: boolean
         level:
           type: string
-          enum: [state, municipality]
+          enum:
+          - state
+          - municipality
         code:
           type: string
         revision_id:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: uuid
         survey_week_start:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date
         survey_week_end:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date
         source_url:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         source_checksum:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         minimum_stations:
           type: integer
         method_version:
@@ -1349,9 +2035,38 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Regional benchmark response envelope for a Brazilian state or municipality.
+      example:
+        level: state
+        code: SP
+        revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+        survey_week_start: "2026-12-13"
+        survey_week_end: "2026-12-19"
+        minimum_stations: 5
+        method_version: abastevo-metrics-v1
+        attribution: 'Fonte: ANP'
+        items:
+        - fuel_product: GASOLINE_REGULAR
+          unit: L
+          readiness: AVAILABLE
+          station_count: 1186
+          observation_count: 1186
+          minimum_stations: 5
+          mean_milli_brl: 6380
+          min_milli_brl: 5290
+          max_milli_brl: 8970
+          spread_milli_brl: 3680
+          sum_milli_brl: 7567150
+        generated_at: "2026-12-21T12:00:00Z"
     RankingItem:
       type: object
-      required: [station_id, display_name, amount_milli_brl, currency, unit, collected_on]
+      required:
+      - station_id
+      - display_name
+      - amount_milli_brl
+      - currency
+      - unit
+      - collected_on
       properties:
         station_id:
           type: string
@@ -1359,9 +2074,13 @@ components:
         display_name:
           type: string
         municipality_code:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         state:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         amount_milli_brl:
           type: integer
           minimum: 1
@@ -1373,25 +2092,40 @@ components:
         collected_on:
           type: string
           format: date
+      description: Station entry ordered by lowest official price in the latest published revision.
     RankingResponse:
       type: object
-      required: [fuel_product, items, attribution, generated_at]
+      required:
+      - fuel_product
+      - items
+      - attribution
+      - generated_at
       properties:
         fuel_product:
           $ref: '#/components/schemas/FuelProduct'
         revision_id:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: uuid
         survey_week_start:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date
         survey_week_end:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
           format: date
         source_url:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         source_checksum:
-          type: [string, 'null']
+          type:
+          - string
+          - 'null'
         items:
           type: array
           items:
@@ -1401,9 +2135,30 @@ components:
         generated_at:
           type: string
           format: date-time
+      description: Ranked lowest-price station list for a fuel product and geography.
+      example:
+        fuel_product: GASOLINE_REGULAR
+        revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+        survey_week_start: "2026-12-13"
+        survey_week_end: "2026-12-19"
+        items:
+        - station_id: "00000000-0000-4000-8000-000000000101"
+          display_name: Posto Exemplo
+          municipality_code: "3550308"
+          state: SP
+          amount_milli_brl: 5290
+          currency: BRL
+          unit: L
+          collected_on: "2026-12-17"
+        attribution: 'Fonte: ANP'
+        generated_at: "2026-12-21T12:00:00Z"
     DailyUsagePoint:
       type: object
-      required: [day, endpoint_group, status_class, calls]
+      required:
+      - day
+      - endpoint_group
+      - status_class
+      - calls
       properties:
         day:
           type: string
@@ -1414,16 +2169,32 @@ components:
           type: string
         calls:
           type: integer
+      description: Daily call count bucket grouped by endpoint category and HTTP status class.
     UsageResponse:
       type: object
-      required: [workspace_id, plan, term_start, term_end, calls_used, calls_limit, rate_limit_per_min, burst, history_months, max_active_keys, daily]
+      required:
+      - workspace_id
+      - plan
+      - term_start
+      - term_end
+      - calls_used
+      - calls_limit
+      - rate_limit_per_min
+      - burst
+      - history_months
+      - max_active_keys
+      - daily
       properties:
         workspace_id:
           type: string
           format: uuid
         plan:
           type: string
-          enum: [developer, starter, business, scale]
+          enum:
+          - developer
+          - starter
+          - business
+          - scale
         term_start:
           type: string
           format: date-time
@@ -1439,20 +2210,44 @@ components:
         burst:
           type: integer
         history_months:
-          type: [integer, 'null']
+          type:
+          - integer
+          - 'null'
         max_active_keys:
           type: integer
         daily:
           type: array
           items:
             $ref: '#/components/schemas/DailyUsagePoint'
+      description: Workspace quota, rate limits and recent daily usage breakdown.
+      example:
+        workspace_id: "00000000-0000-4000-8000-000000000001"
+        plan: starter
+        term_start: "2026-12-01T00:00:00Z"
+        term_end: "2027-01-01T00:00:00Z"
+        calls_used: 412
+        calls_limit: 25000
+        rate_limit_per_min: 60
+        burst: 15
+        history_months: 6
+        max_active_keys: 5
+        daily:
+        - day: "2026-12-21"
+          endpoint_group: stations
+          status_class: 2xx
+          calls: 42
     ErrorEnvelope:
       type: object
-      required: [error]
+      required:
+      - error
       properties:
         error:
           type: object
-          required: [code, message, trace_id, details]
+          required:
+          - code
+          - message
+          - trace_id
+          - details
           properties:
             code:
               type: string
@@ -1464,9 +2259,18 @@ components:
               type: array
               items:
                 type: object
-                required: [field, code]
+                required:
+                - field
+                - code
                 properties:
                   field:
                     type: string
                   code:
                     type: string
+      description: Standardized error envelope with machine-readable code and request trace ID.
+      example:
+        error:
+          code: api.unauthorized
+          message: missing bearer API key
+          trace_id: "00000000000000000000000000000001"
+          details: []

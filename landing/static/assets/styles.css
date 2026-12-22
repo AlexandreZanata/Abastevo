@@ -1727,6 +1727,12 @@ html:is(:lang(en), :lang(es)) .landing-home .topnav a { padding-inline: 0.5rem; 
   .product:first-child { padding-right: 3.5rem; }
   .product + .product { margin: 0; padding: 0 0 0 3.5rem; border-top: 0; border-left: 1px solid var(--line); }
 }
+.landing-home .home-api { padding-block: clamp(2rem, 5vw, 3.5rem); border-bottom: 1px solid var(--line); }
+.home-api .shell { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 3rem; }
+.home-api .shell > div { flex: 1 1 28rem; min-width: 0; }
+.home-api h2 { font: 800 clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem)/1.15 var(--font-display); letter-spacing: -.035em; }
+.home-api .product-lead { max-width: 44rem; margin-bottom: 0; }
+.home-api .product-link { margin-top: 0; }
 
 /* The product divider already separates the state list. */
 .landing-home .home-states { padding-block: clamp(2.5rem, 4vw, 3.5rem) clamp(2.5rem, 5vw, 4.5rem); }

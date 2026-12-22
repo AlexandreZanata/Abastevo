@@ -48,6 +48,17 @@ test('a separate company pilot is visible before sign-in without indexing the wo
   assert.doesNotMatch(read('sitemap.xml'), /<loc>[^<]*\/empresas\/<\/loc>/);
 });
 
+test('the commercial API product is visible on home, navigation, footer and llms.txt across locales', () => {
+  for (const [prefix, hint] of [['', '1.000 consultas/mês'], ['en/', '1,000 calls/month'], ['es/', '1.000 consultas/mes']]) {
+    const home = read(prefix + 'index.html');
+    const section = home.match(/<section id="api"[\s\S]*?<\/section>/)?.[0] || '';
+    assert.ok(section.includes('Abastevo API') && section.includes(hint), prefix + ' api section');
+    assert.match(section, /href="https:\/\/developers\.abastevo\.com\.br\/developers\/"/);
+    assert.match(home, /<footer\b[\s\S]*?href="https:\/\/developers\.abastevo\.com\.br\/developers\/"/);
+  }
+  assert.ok(read('llms.txt').includes('https://developers.abastevo.com.br/developers/'));
+});
+
 test('free offer and seller terms are discoverable before any script or account', () => {
   const page = read('revendas/index.html');
   for (const phrase of ['R$ 79,90', 'R$ 352,00', 'Stripe', 'km/kWh', 'QR Code', 'PDF', 'PNG',

@@ -43,6 +43,10 @@
         "south": "Sur"
       }
     },
+    "api": {
+      "body": "API REST gestionada con estaciones normalizadas, precios oficiales de la ANP, historial organizado y benchmarks regionales. Plan gratuito con 1.000 consultas/mes y planes desde 99,90 BRL/mes.",
+      "action": "Abrir portal de la API"
+    },
     "empresas": {
       "lead": "Registra vehículos, invita conductores y sigue los viajes de tu flota.",
       "action": "Entrar al panel",
@@ -364,6 +368,7 @@
     "footerApp": "Aplicación",
     "revendas": "Concesionarios",
     "footerEmpresas": "Empresas y gestión de flotas (PT-BR)",
+    "footerApi": "Abastevo API (Desarrolladores)",
     "footerRevendas": "Comparador y plan para concesionarios",
     "footerAllTools": "Todas las herramientas",
     "footerAbout": "Sobre abastevo",

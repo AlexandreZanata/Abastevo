@@ -43,6 +43,10 @@
         "south": "Sul"
       }
     },
+    "api": {
+      "body": "API REST gerenciada com postos normalizados, preços oficiais da ANP, histórico organizado e benchmarks regionais. Plano gratuito com 1.000 consultas/mês e planos pagos a partir de R$ 99,90/mês.",
+      "action": "Acessar portal da API"
+    },
     "empresas": {
       "lead": "Cadastre veículos, convide motoristas e acompanhe as viagens da sua frota.",
       "action": "Acessar painel",
@@ -364,6 +368,7 @@
     "footerApp": "Aplicativo",
     "revendas": "Revendas",
     "footerEmpresas": "Empresas e gestão de frota",
+    "footerApi": "Abastevo API (Desenvolvedores)",
     "footerRevendas": "Comparar carros e plano Revendas",
     "footerAllTools": "Todas as ferramentas",
     "footerAbout": "Sobre o abastevo",

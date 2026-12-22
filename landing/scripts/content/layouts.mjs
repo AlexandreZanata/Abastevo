@@ -902,6 +902,7 @@ export function renderFooterColumns(site, locale) {
           ${link('/ferramentas/', 'footerAllTools')}
           ${link('/revendas/', 'footerRevendas')}
           <a href="/empresas/">${esc(chrome('footerEmpresas'))}</a>
+          <a href="https://developers.abastevo.com.br/developers/">${esc(chrome('footerApi'))}</a>
           ${tools}
         </nav>
         <nav aria-label="${esc(chrome('project'))}">

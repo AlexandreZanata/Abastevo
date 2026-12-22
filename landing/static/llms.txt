@@ -27,6 +27,7 @@ O abastevo é um projeto com código disponível sob licença de atribuição vi
 
 ## Guias, ferramentas e páginas do projeto
 - Comparador gratuito de gastos com combustível ou recarga e plano para lojas Abastevo Revendas: {{CANONICAL_ORIGIN}}/revendas/
+- Abastevo API comercial (documentação OpenAPI 3.1, sandbox sem chave e planos): https://developers.abastevo.com.br/developers/
 {{LLMS_CONTENT_LINKS}}
 
 ## Dados públicos (portal no mesmo domínio)
