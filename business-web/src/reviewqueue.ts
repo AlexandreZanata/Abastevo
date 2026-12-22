@@ -1,7 +1,7 @@
 import { dateTime } from './format.js';
 import { ApiError, type CompanyTransport, type ContentTransport } from './api.js';
 import { CheckPanelApi, type ContentFile } from './checks.js';
-import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, may, validOrganization } from './model.js';
 
 export const REVIEW = { DRAFT: 'Rascunho', SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovada', REJECTED: 'Rejeitada', RETURNED: 'Devolvida para correção' };
 export const RESULT = { OPEN: 'IN_REVIEW', APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
@@ -51,7 +51,7 @@ export async function labels(api: CompanyTransport, authority: Authority | null,
     }
   };
   const [vehicle, driver] = await Promise.all([
-    at.asset && authority?.permissions?.includes('fleet.asset.read') ? lookup(at.asset, 'fleet/assets') : '',
+    at.asset && may(authority, 'fleet.asset.read') ? lookup(at.asset, 'fleet/assets') : '',
     at.driver && authority?.permissions?.includes('idn.employee.read') ? lookup(at.driver, 'employees') : '',
   ]);
   return { vehicle, driver };
@@ -84,7 +84,7 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
   }
   select(authority?: Authority): void {
     this.clear();
-    if (authority && isUuid(authority.accountId) && validOrganization(authority.organization) && authority.permissions?.includes(this.permission)) {
+    if (authority && isUuid(authority.accountId) && validOrganization(authority.organization) && may(authority, this.permission)) {
       this.show({ authority, phase: 'idle' });
     }
   }

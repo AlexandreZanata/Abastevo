@@ -1,6 +1,6 @@
 import {ApiError} from './api.js';
 import {dateTime, money, quantity, product} from './format.js';
-import { isDataMode, isUuid, record } from './model.js';
+import { isDataMode, isUuid, may, record } from './model.js';
 import { KIND, supplierLabel, type SupplierName } from './suppliers.js';
 import type {IntelligenceSource, IntelligenceState, StockTankItem} from './intelligence.js';
 
@@ -253,7 +253,7 @@ export function mountStock(doc:Document, browser:Window, api:IntelligenceSource,
     company = auth.organization.id;
     companyName = auth.organization.name;
     loading = state.phase === 'loading';
-    allowed = auth.permissions.includes('fleet.asset.read');
+    allowed = may(auth, 'fleet.asset.read');
     kind.input.querySelector<HTMLOptionElement>('[value="DISPENSE"]')!.disabled = !allowed;
     if (state.failed.includes('tanks') || !state.loaded.includes('tanks')) {
       if (!pending) { clear(); return; }

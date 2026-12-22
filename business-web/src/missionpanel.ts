@@ -1,10 +1,10 @@
-import { type Authority } from './model.js';
+import { type Authority, partial } from './model.js';
+import { AVAILABILITY } from './format.js';
 import { type BoardState, type Mission, type MissionSource, type MissionState, type LoadKind, MissionBoardController, missionStateLabel } from './missions.js';
 
 // EMP-TRIP-022 DOM for the mission board (SCR-TRIP-03) and the vehicle agenda
 // list view (SCR-FLEET-06, EDR-306). Every label is fixed pt-BR copy over the
 // server's own vocabulary; unknown values are never echoed as status.
-const AVAILABILITY: Record<string, string> = { AVAILABLE: 'Disponível', RESERVED: 'Reservado', IN_USE: 'Em uso', IN_MAINTENANCE: 'Em manutenção', BLOCKED: 'Bloqueado', UNAVAILABLE: 'Indisponível' };
 const CAUSES: Record<string, string> = { LIFECYCLE: 'Situação do cadastro do ativo', ACTIVE_USE: 'Viagem em andamento', MAINTENANCE_HOLD: 'Manutenção', BLOCK: 'Bloqueio', RESERVATION: 'Reserva', CHECKLIST_RUN: 'Checklist bloqueante' };
 const MISSING: Record<string, string> = { ACTIVE_USE: 'viagens em andamento', MAINTENANCE_HOLD: 'manutenções', CHECKLIST_RUN: 'checklists bloqueantes' };
 const RESERVATIONS: Record<string, string> = { REQUESTED: 'Solicitada', CONFIRMED: 'Confirmada', FULFILLED: 'Utilizada', CANCELLED: 'Cancelada', NO_SHOW: 'Não utilizada', EXPIRED: 'Expirada' };
@@ -84,7 +84,7 @@ export function mountMissionBoard(doc: Document, browser: Window, source: Missio
       list.append(item);
     }
     el('missions-next').hidden = state.cursor === '';
-    el('mission-create').hidden = !state.listedAt || state.assets === null;
+    el('mission-create').hidden = !state.listedAt || state.assets === null || partial(state.authority, 'trip.mission.manage');
     el('mission-zone').textContent = `Informe os horários no fuso deste navegador (${zone}).`;
     const vehicles = select('mission-vehicle'), chosen = vehicles.value; vehicles.replaceChildren(option('', 'Selecione um veículo'));
     for (const a of state.assets ?? []) vehicles.append(option(a.id, assetLabel(state, a.id)));

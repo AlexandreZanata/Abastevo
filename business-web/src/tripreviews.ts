@@ -1,4 +1,4 @@
-import { isDataMode, type Authority, isUuid, record } from './model.js';
+import { isDataMode, type Authority, isUuid, record, may } from './model.js';
 import { check, day, instant, known, pending, positive, RESULT, REVIEW, ReviewQueue, STEP, validReason, type Decision } from './reviewqueue.js';
 
 export const OPERATION = { IN_PROGRESS: 'Em andamento', PAUSED: 'Pausada', COMPLETED: 'Concluída', CANCELLED: 'Cancelada' };
@@ -72,7 +72,7 @@ export function parseTrip(raw: unknown, id: string) {
 }
 export type Trip = ReturnType<typeof parseTrip>;
 export function canAmend(authority: Authority | null, trip: Trip): boolean {
-  return Boolean(authority?.permissions?.includes('meter.reading.correct') && trip.effective && !pending(trip.review));
+  return Boolean(may(authority, 'meter.reading.correct') && trip.effective && !pending(trip.review));
 }
 
 // The text field accepts kilometres or decimal hours. Parse whole and

@@ -106,3 +106,4 @@ export function instant(local: string): string {
   const at = new Date(local);
   return Number.isFinite(at.getTime()) ? at.toISOString() : '';
 }
+export const AVAILABILITY: Record<string, string> = { AVAILABLE: 'Disponível', RESERVED: 'Reservado', IN_USE: 'Em uso', IN_MAINTENANCE: 'Em manutenção', BLOCKED: 'Bloqueado', UNAVAILABLE: 'Indisponível' };

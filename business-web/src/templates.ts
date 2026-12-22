@@ -1,6 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { FleetApi } from './fleet.js';
-import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, may, validOrganization } from './model.js';
 import { check, instant, known, positive } from './reviewqueue.js';
 
 export const CONTEXTS = { DEPARTURE: 'Saída', RETURN: 'Retorno', AD_HOC: 'Avulso' };
@@ -86,7 +86,7 @@ export class Templates {
   #writing = false;
   constructor(private readonly api: CompanyTransport, private readonly draw: () => void, private readonly lost: (message: string) => void) {}
   get manage() { return this.state.authority?.permissions?.includes('check.template.manage') === true; }
-  get readFleet() { return this.state.authority?.permissions?.includes('fleet.asset.read') === true; }
+  get readFleet() { return may(this.state.authority, 'fleet.asset.read'); }
   get locked() { return !this.state.authority || this.state.phase === 'loading' || this.#writing; }
   get retryable() { return this.#retry !== null; }
   get editable() {
@@ -101,7 +101,7 @@ export class Templates {
   select(authority?: Authority) {
     this.clear();
     if (authority && validOrganization(authority.organization) && isUuid(authority.accountId) &&
-        authority.permissions?.some(p => p === 'fleet.asset.read' || p === 'check.template.manage')) this.#show({ authority, phase: 'idle' });
+        ['fleet.asset.read', 'check.template.manage'].some(p => may(authority, p))) this.#show({ authority, phase: 'idle' });
   }
   async retry() { if (this.#retry && this.state.phase === 'failed') await this.#run(this.#retry, this.#writing); }
   async #run(work: Work, write = false) {

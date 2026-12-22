@@ -1,6 +1,6 @@
 import { type CompanyTransport } from './api.js';
 import { KINDS, MeterSession, readingData } from './meters.js';
-import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, may, validOrganization } from './model.js';
 import { check, instant, known, positive, validReason } from './reviewqueue.js';
 
 export const HELD = { OPEN: 'Aguardando decisão', EXPIRED_UNRESOLVED: 'Prazo vencido, sem decisão', RESOLVED_ACCEPTED: 'Aceita', RESOLVED_REFUSED: 'Recusada' };
@@ -45,7 +45,7 @@ export class HeldReadings extends MeterSession<View> {
   }
   select(authority?: Authority) {
     this.clear();
-    if (authority && isUuid(authority.accountId) && validOrganization(authority.organization) && authority.permissions?.includes('meter.reading.correct')) {
+    if (authority && isUuid(authority.accountId) && validOrganization(authority.organization) && may(authority, 'meter.reading.correct')) {
       this.show({ authority, phase: 'idle' });
     }
   }

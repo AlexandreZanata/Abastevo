@@ -2,7 +2,7 @@ import { CompanyApi, type SessionPort } from './api.js';
 import { CompanyController, unavailableMemberships, type MembershipSource, type Phase, type State } from './controller.js';
 import { CREATE, HOME, LOGIN, organizationPath, setupPath, route } from './model.js';
 import { mountOverview } from './overview.js';
-import { CurrentMemberships, orgNotice, suspendedNotice } from './company.js';
+import { CurrentMemberships, orgNotice, reachNotice, suspendedNotice } from './company.js';
 import { EmployeeAccessApi } from './employees.js';
 import { mountEmployeeAccess } from './panel.js';
 import { mountRolePanel } from './rolepanel.js';
@@ -306,7 +306,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     }
     const guidance = mode === 'PILOT' ? 'Piloto gratuito. Use apenas identificadores internos para a equipe e a frota. Não envie documentos pessoais, dados sensíveis, fotos ou localização.' :
       mode === 'SYNTHETIC' ? 'Demonstração. Use apenas dados fictícios.' : '';
-    const notice = state.selected ? [orgNotice(state.selected),guidance].filter(Boolean).join(' ') : '';
+    const notice = state.selected ? [orgNotice(state.selected),reachNotice(state.authority),guidance].filter(Boolean).join(' ') : '';
     el('scope-note').hidden = !notice;
     el('scope-note').textContent = notice;
     el('workspace-state-card').classList.toggle('active-overview',state.phase === 'ready');

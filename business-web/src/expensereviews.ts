@@ -1,4 +1,4 @@
-import { type Authority, isUuid, record } from './model.js';
+import { type Authority, isUuid, record, may } from './model.js';
 import { check, day, instant, known, parseReceipts, pending, positive, ReceiptQueue, RESULT, REVIEW, type Review, STEP, validReason } from './reviewqueue.js';
 
 export const CATEGORIES = { FINE: 'Multa', INSURANCE: 'Seguro', LEASE: 'Locação', MAINTENANCE: 'Manutenção', OTHER: 'Outra despesa', PARKING: 'Estacionamento', TOLL: 'Pedágio' };
@@ -62,7 +62,7 @@ export class ExpenseReviews extends ReceiptQueue<Item, Expense> {
   protected parseDetail = parseExpense;
   #mine = false;
   get mine() { return this.#mine; }
-  get canReview() { return this.state.authority?.permissions?.includes('exp.expense.review') === true; }
+  get canReview() { return may(this.state.authority, 'exp.expense.review'); }
   get canReadOwn() { return this.state.authority?.permissions?.includes('exp.expense.read') === true; }
   get canCorrect() { return this.mine && this.canReadOwn && this.state.authority?.permissions?.includes('exp.expense.record') === true &&
     this.state.detail?.review === 'RETURNED'; }
@@ -74,7 +74,7 @@ export class ExpenseReviews extends ReceiptQueue<Item, Expense> {
     return item;
   }
   select(authority?: Authority) {
-    this.#mine = !authority?.permissions?.includes('exp.expense.review') && authority?.permissions?.includes('exp.expense.read') === true;
+    this.#mine = !may(authority, 'exp.expense.review') && authority?.permissions?.includes('exp.expense.read') === true;
     super.select(authority);
   }
   async switchTo(mine: boolean, history: boolean) {

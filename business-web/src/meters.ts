@@ -1,6 +1,6 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { type Asset, type Meter } from './fleet.js';
-import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, may, validOrganization } from './model.js';
 import { check, instant, known, positive, validReason } from './reviewqueue.js';
 import { reading } from './tripreviews.js';
 
@@ -187,10 +187,10 @@ export class Meters extends MeterSession<View> {
   constructor(api: CompanyTransport, draw: () => void, lost: (message: string) => void, private readonly reloadVehicle?: (id: string, message: string) => Promise<void>) {
     super(api, draw, lost, () => ({ phase: 'closed', authority: null, asset: null, meters: [], items: [], latest: null, filter: '', evaluated: '', cursor: '', message: '' }));
   }
-  get canCorrect() { return this.state.authority?.permissions?.includes('meter.reading.correct') === true; }
+  get canCorrect() { return may(this.state.authority, 'meter.reading.correct'); }
   open(authority: Authority, asset: Target, meters: Meter[]) {
     this.clear();
-    if (!isUuid(authority.accountId) || !validOrganization(authority.organization) || !authority.permissions?.includes('fleet.asset.read') || !isUuid(asset.id) ||
+    if (!isUuid(authority.accountId) || !validOrganization(authority.organization) || !may(authority, 'fleet.asset.read') || !isUuid(asset.id) ||
       !meters.length || !meters.every(m => isUuid(m.id) && known(KINDS, m.kind)) || new Set(meters.map(m => m.id)).size !== meters.length) return;
     this.show({ phase: 'idle', authority, asset: { id: asset.id, name: asset.name }, meters: meters.map(m => ({ id: m.id, label: m.label, kind: m.kind, removed_at: m.removed_at })) });
   }

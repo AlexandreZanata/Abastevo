@@ -1353,6 +1353,65 @@ def vehicle_checks(page, dsn, org, vehicle):
     print("PASS: vehicle reserved, cancelled, blocked and released from the panel")
 
 
+def reach_checks(browser, page, origin, headers, dsn, org, vehicle, member_name, member_key):
+    """B-BR-EMP-700 and 701: a supervisor of one unit works in the panel on that part only."""
+    import uuid
+    from datetime import datetime, timedelta, timezone
+
+    def post(tail, status=200, **data):
+        reply = page.context.request.post(origin + "/v1/orgs/" + org + "/" + tail, headers=headers, data=data)
+        assert reply.status == status, "Reach fixture failed: " + tail
+        return reply.json()
+
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        unit, asset = db.execute("SELECT unit_id::text,id::text FROM org_assets WHERE org_id=%s AND name=%s", (org, vehicle)).fetchone()
+        member = db.execute("""SELECT m.id::text FROM org_memberships m JOIN org_employee_profiles p ON
+            (p.org_id,p.employee_id)=(m.org_id,m.employee_id) WHERE m.org_id=%s AND p.display_name=%s""", (org, member_name)).fetchone()[0]
+        away = db.execute("SELECT id::text FROM org_units WHERE org_id=%s AND id<>%s AND state='ACTIVE' LIMIT 1", (org, unit)).fetchone()
+    away = away[0] if away else post("units/create", 201, schema_version=1, operation_id=str(uuid.uuid4()), name="Filial de outro alcance", code="FOA-1")["unit_id"]
+    # Another branch's vehicle, which this supervisor must never see.
+    hidden = "Veículo de outra filial " + secrets.token_hex(2)
+    post("fleet/assets/create", 201, schema_version=1, operation_id=str(uuid.uuid4()), kind="VEHICLE", name=hidden, fleet_number="OUT-" + secrets.token_hex(2),
+         plate="", serial_number="", usage_basis="DISTANCE", unit_id=away, category={"new_label": "Outro"},
+         tanks=[{"role": "MAIN", "capacity_milli": "50000", "products": ["DIESEL_S10"]}], expected_consumption=[])
+    post("roles/assign", 201, schema_version=1, operation_id=str(uuid.uuid4()), membership_id=member, role="SUPERVISOR", scope="UNIT", target_id=unit,
+         valid_from=(datetime.now(timezone.utc) + timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%SZ"), reason="Supervisão da filial")
+    time.sleep(2)
+    context = browser.new_context(ignore_https_errors=True)
+    try:
+        person, errors = context.new_page(), []
+        person.on("pageerror", lambda error: errors.append(str(error)))
+        person.goto(origin + "/empresas/")
+        person.locator("#account-key").fill(member_key)
+        capture_panel_login(person, lambda: person.locator("#login-button").click())
+        if person.locator("#organization-open").is_enabled():
+            person.locator("#organization-select").select_option(org)
+            person.locator("#organization-open").click()
+        expect(person.locator("#scope-note")).to_contain_text("cobre uma parte da empresa")
+        for id in ("fleet-panel", "expenses-panel", "fuels-panel"):
+            expect(person.locator("#" + id)).to_be_visible()
+        for id in ("budgets-panel", "roles-panel"):
+            expect(person.locator("#" + id)).to_be_hidden()
+        person.locator("#fleet-load").click()
+        expect(person.locator("#fleet-list")).to_contain_text(vehicle)
+        expect(person.locator("#fleet-list")).not_to_contain_text(hidden)
+        expect(person.locator("#fleet-new")).to_be_hidden()
+        person.locator("#fleet-search").fill(hidden)
+        person.locator("#fleet-filter button").click()
+        expect(person.locator("#fleet-list")).to_have_text("Nenhum resultado nesta consulta.")
+        person.locator("#fleet-search").fill(vehicle.upper())
+        person.locator("#fleet-filter button").click()
+        person.locator("#fleet-list li", has_text=vehicle).get_by_role("button").click()
+        expect(person.locator("#fleet-heading")).to_have_text(vehicle)
+        expect(person.locator("#fleet-fields")).to_contain_text("Disponibilidade agora")
+        expect(person.locator("#fleet-mission")).to_be_hidden()
+        assert not errors, "Browser error for the branch supervisor: " + "; ".join(errors)
+    finally:
+        context.close()
+    print("PASS: a branch supervisor sees and searches only that branch, without creation")
+
+
 def implement_checks(page, dsn, org, vehicle):
     """B-BR-EMP-672..674: a machine counted in hours, and an implement attached to a vehicle and taken off again."""
     def register(kind, name, number):
@@ -2412,6 +2471,11 @@ def employee_checks(browser, origin, dsn):
         supplier = supplier_checks(page, dsn, other_org)
         tenure_checks(page, dsn, other_org, "Caminhão sintético")
         import_checks(page, dsn, other_org)
+        supervisor_name = add_employee("supervisor")
+        supervisor_invite = issue("DRIVER:SELF")
+        close_delivery()
+        supervisor_key = redeem(supervisor_invite, "ACTIVE")
+        reach_checks(browser, page, origin, headers, dsn, other_org, "Caminhão sintético", supervisor_name, supervisor_key)
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver, supplier)
         budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
         reimbursement_checks(page, dsn, other_org, asset)

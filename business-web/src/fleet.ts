@@ -92,8 +92,8 @@ export class FleetApi {
     });
     return {items, nextCursor:raw.next_cursor};
   }
-  async assets(org:string, state:string, cursor:string, signal?:AbortSignal, kind?:Asset['kind']) {
-    const page = await this.#page(org,'fleet/assets/list',cursor,state,parseAsset,signal,kind && {kind});
+  async assets(org:string, state:string, cursor:string, signal?:AbortSignal, kind?:Asset['kind'], search = '') {
+    const page = await this.#page(org,'fleet/assets/list',cursor,state,parseAsset,signal,{...(kind && {kind}), ...(search && {search})});
     requireValid(!kind || page.items.every(v => v.kind === kind));
     return page;
   }

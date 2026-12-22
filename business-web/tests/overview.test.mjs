@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {compile,uuid} from './support.mjs';
 const {load,cleanup}=compile();process.on('exit',cleanup);
-const {CurrentMemberships,orgNotice}=await load('company');
+const {CurrentMemberships,orgNotice,reachNotice}=await load('company');
 const {onboarding}=await load('overview');
 const company={id:uuid(1),membership_id:uuid(2),name:'Synthetic'};
 async function context(fields){
@@ -17,6 +17,27 @@ test('B-BR-EMP-171 marks read-only organizations with plain reasons and refuses 
  assert.equal(orgNotice(await context({state:'ACTIVE',suspension_reason:''})),'');
  for (const item of [{state:'CLOSED'},{state:'SUSPENDED'},{state:'UNKNOWN'},{state:'ACTIVE',suspension_reason:'SECURITY'},
    {state:'ARCHIVED',suspension_reason:'unknown'},{suspension_reason:'TERMS'}]) await assert.rejects(context(item));
+});
+test('B-BR-EMP-701 keeps partial permissions apart, opens lists with them and refuses a malformed answer',async()=>{
+ const {may,partial}=await load('model'),{ExpenseReviews}=await load('expensereviews'),{Vehicles}=await load('vehicles');
+ const read=async(fields,mode)=>{
+  const row={...company,...(mode?{data_mode:mode}:{})};
+  const source=new CurrentMemberships({privatePost:async p=>p.endsWith('contexts/read')?{account_id:uuid(3),organization:row,permissions:['fuel.fueling.review'],
+   invitation_grants:[],invitation_validity_days:7,...fields}:{account_id:uuid(3),organizations:[row],next_after_org_id:''}});
+  await source.list(uuid(3),new AbortController().signal);
+  return source.authorize(uuid(3),company.id,new AbortController().signal);
+ };
+ const whole=await read({}),some=await read({scoped_permissions:['fleet.asset.read','exp.expense.review','gps.trail.read']});
+ assert.equal('scoped' in whole,false); assert.equal(reachNotice(whole),''); assert.equal(may(whole,'fleet.asset.read'),false);
+ assert.equal(may(some,'fleet.asset.read'),true); assert.equal(partial(some,'fleet.asset.read'),true);
+ assert.equal(may(some,'fuel.fueling.review'),true); assert.equal(partial(some,'fuel.fueling.review'),false);
+ assert.equal(may(null,'fleet.asset.read'),false); assert.match(reachNotice(some),/uma parte da empresa/);
+ assert.deepEqual((await read({scoped_permissions:['fleet.asset.read','gps.trail.read']},'PILOT')).scoped,['fleet.asset.read']);
+ for (const bad of ['fleet.asset.read',[1],['Fleet'],['fleet.asset.read','fleet.asset.read'],null]) await assert.rejects(read({scoped_permissions:bad}));
+ const make=who=>{const c=new ExpenseReviews({privatePost:async()=>({})},()=>{},()=>{});c.select(who);return c;};
+ assert.equal(make(some).canReview,true); assert.equal(make(whole).state.authority,null);
+ const cars=new Vehicles({privatePost:async()=>({})},()=>{},()=>{}); cars.select(some);
+ assert.equal(cars.has('fleet.asset.read'),true); assert.equal(cars.whole('fleet.asset.read'),false);
 });
 test('JRN-01 suggests one next step using only confirmed records, never guesses from incomplete pages',()=>{
  const empty={items:[],nextCursor:''}, one=data=>({items:[data],nextCursor:''});

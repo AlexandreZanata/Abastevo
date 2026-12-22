@@ -281,12 +281,12 @@
             <legend class="sr-only">Gerenciar frota</legend>
             <p id="fleet-mode" class="field-help"></p>
             <form id="fleet-filter" class="inline-form">
+              <label for="fleet-search">Buscar na frota</label>
+              <input id="fleet-search" type="search" maxlength="80" autocomplete="off" placeholder="Nome, placa ou número de frota">
               <label for="fleet-state">Situação</label>
               <select id="fleet-state"><option value="">Todas</option><option value="DRAFT">Rascunhos</option><option value="ACTIVE">Ativos</option><option value="INACTIVE">Inativos</option><option value="DISPOSED">Baixados</option><option value="ARCHIVED">Arquivados</option></select>
               <button type="submit" class="button-quiet">Filtrar frota</button>
             </form>
-            <label for="fleet-search">Buscar entre os veículos carregados</label>
-            <input id="fleet-search" type="search" autocomplete="off" placeholder="Nome, placa ou número de frota">
             <ul id="fleet-list" class="record-list" aria-label="Frota"></ul>
             <button id="fleet-more" type="button" class="button-quiet" hidden>Carregar mais veículos</button>
             <div class="state-actions">

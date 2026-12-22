@@ -26,12 +26,12 @@ export class Imports extends CompanyPanel<State> {
     super(api, render, lost, Object.values(NEEDS), initial);
   }
   get pilot(): boolean { return this.state.authority?.organization.dataMode === 'PILOT'; }
-  get kinds(): Kind[] { return (Object.keys(KINDS) as Kind[]).filter(k => this.has(NEEDS[k])); }
+  get kinds(): Kind[] { return (Object.keys(KINDS) as Kind[]).filter(k => this.whole(NEEDS[k])); }
   get ready(): Entry[] { return this.state.rows.filter(v => v.body && (v.outcome === 'WAITING' || v.outcome === 'UNKNOWN')); }
   get mapped(): boolean { return FIELDS[this.state.kind].every(f => !f.required || this.state.mapping[f.key] >= 0); }
 
   async open(kind: string, content: Uint8Array | string): Promise<void> {
-    if (this.locked || !this.active || !known(KINDS, kind) || !this.has(NEEDS[kind])) return;
+    if (this.locked || !this.active || !known(KINDS, kind) || !this.whole(NEEDS[kind])) return;
     if (content.length > MAX_BYTES) { this.message('A planilha passa de 1 MB. Divida em partes menores.'); return; }
     let sheet: Sheet;
     try { sheet = parseSheet(typeof content === 'string' ? content : decode(content)); }
@@ -70,7 +70,7 @@ export class Imports extends CompanyPanel<State> {
 
   async apply(): Promise<void> {
     const { state } = this, rows = this.ready;
-    if (this.locked || !this.active || !rows.length || !this.has(NEEDS[state.kind])) return;
+    if (this.locked || !this.active || !rows.length || !this.whole(NEEDS[state.kind])) return;
     state.started = true; state.running = true; state.stopping = false;
     try {
       await this.run(async (base, signal) => {
