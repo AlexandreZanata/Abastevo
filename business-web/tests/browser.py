@@ -1471,6 +1471,34 @@ def reimbursement_checks(page, dsn, org, asset):
     print("PASS: reimbursement paid in two parts, one reversed with a reason, exact remaining amount")
 
 
+def finding_limit_checks(page, dsn, org):
+    """The limits in use are shown with their range and one change is saved over its revision."""
+    page.locator("#findinglimits-load").click()
+    expect(page.locator("#findinglimits-status")).to_have_text("A empresa usa os limites iniciais.")
+    window = page.locator("#findinglimits-duplicate_window_minutes")
+    expect(window).to_have_value("30")
+    expect(page.locator("#findinglimits-duplicate_window_minutes-range")).to_contain_text("De 5 a 1.440")
+    window.fill("4")
+    page.locator("#findinglimits-save").click()
+    expect(page.locator("#findinglimits-status")).to_have_text("A empresa usa os limites iniciais.")
+    window.fill("10")
+    page.locator("#findinglimits-FT-002").uncheck()
+    page.locator("#findinglimits-save").click()
+    expect(page.locator("#findinglimits-status")).to_contain_text("Limites salvos")
+    expect(window).to_have_value("10")
+    expect(page.locator("#findinglimits-FT-002")).not_to_be_checked()
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    page.locator("#findinglimits-from").fill(today)
+    page.locator("#findinglimits-to").fill(today)
+    page.locator("#findinglimits-run").click()
+    expect(page.locator("#findinglimits-status")).to_contain_text("Período conferido:")
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT revision,duplicate_window_minutes,max_speed_kmh,enabled_types_json FROM org_finding_settings WHERE org_id=%s", (org,)).fetchone() == \
+            (1, 10, 150, ["FT-001", "FT-003", "FT-004", "FT-005", "FT-006"])
+    print("PASS: finding limits read with their range, one changed and the hidden choices kept")
+
+
 def finding_checks(page, dsn, org, asset):
     finding = str(uuid.uuid4())
     with psycopg.connect(dsn) as db:
@@ -2116,6 +2144,7 @@ def employee_checks(browser, origin, dsn):
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver)
         budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
         reimbursement_checks(page, dsn, other_org, asset)
+        finding_limit_checks(page, dsn, other_org)
     finally:
         reviewer.close()
     for width, height, theme in [(360, 800, "dark"), (768, 1024, "light"), (1440, 1000, "light")]:
@@ -2136,6 +2165,7 @@ def employee_checks(browser, origin, dsn):
     expect(page.locator("#budgets-list")).to_be_empty()
     expect(page.locator("#reimbursements-list")).to_be_empty()
     expect(page.locator("#reimbursements-entries")).to_be_empty()
+    expect(page.locator("#findinglimits-duplicate_window_minutes")).to_have_value("")
     expect(page.locator("#budgets-target")).not_to_contain_text("SYN-01")
     expect(page.locator("#budgets-limit")).to_have_value("")
     expect(page.locator("#maintenance-list")).to_be_empty()

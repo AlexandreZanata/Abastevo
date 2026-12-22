@@ -30609,6 +30609,67 @@ paths:
           $ref: '#/components/responses/EnterprisePrivateError'
         '503':
           $ref: '#/components/responses/EnterprisePrivateError'
+  /v1/orgs/{org_id}/intelligence/settings/read:
+    post:
+      tags:
+      - enterprise-organizations
+      operationId: enterpriseIntelligenceSettingsRead
+      summary: Read the finding limits in use and their accepted ranges
+      description: Requires org.settings.manage. Revision 0 means that the company never changed the default limits.
+      security:
+      - CompanySessionCookie: []
+      x-abastevo-organization:
+        permission: org.settings.manage
+        write: false
+        fresh: false
+        require_revision: false
+        company_only: true
+        success: 200
+      parameters:
+      - $ref: '#/components/parameters/CompanySessionOrigin'
+      - $ref: '#/components/parameters/CompanySessionCSRF'
+      - $ref: '#/components/parameters/EnterpriseOrgID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: Limits in use, their accepted ranges and the enabled finding types.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/EnterpriseNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [settings, data_mode]
+                properties:
+                  settings:
+                    $ref: '#/components/schemas/EnterpriseFindingSettings'
+                  data_mode:
+                    type: string
+                    enum: [SYNTHETIC, PILOT]
+        '400':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '401':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '403':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '404':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '409':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '422':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '429':
+          $ref: '#/components/responses/EnterprisePrivateError'
+        '503':
+          $ref: '#/components/responses/EnterprisePrivateError'
   /v1/orgs/{org_id}/intelligence/settings/save:
     post:
       tags:
@@ -59335,6 +59396,42 @@ components:
         author_membership_id: {type: string}
         severity: {type: string}
         benchmark_synthetic_count: {type: integer}
+    EnterpriseFindingLimit:
+      type: object
+      additionalProperties: false
+      required: [min, max]
+      properties:
+        min: {type: integer}
+        max: {type: integer}
+    EnterpriseFindingSettings:
+      type: object
+      additionalProperties: false
+      required: [revision, reference_source, enabled_types, limits, duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents]
+      properties:
+        revision: {type: integer, format: int64, minimum: 0}
+        reference_source: {type: string, enum: [OFFICIAL, COMMUNITY, ANNOUNCED, NEGOTIATED]}
+        enabled_types: {type: array, uniqueItems: true, maxItems: 6, items: {type: string, enum: [FT-001, FT-002, FT-003, FT-004, FT-005, FT-006]}}
+        duplicate_window_minutes: {type: integer, minimum: 5, maximum: 1440}
+        max_speed_kmh: {type: integer, minimum: 80, maximum: 200}
+        tank_tolerance_percent: {type: integer, minimum: 0, maximum: 20}
+        outlier_threshold_percent: {type: integer, minimum: 10, maximum: 50}
+        doc_quantity_tolerance_percent: {type: integer, minimum: 0, maximum: 5}
+        doc_date_tolerance_days: {type: integer, minimum: 0, maximum: 7}
+        price_threshold_percent: {type: integer, minimum: 1, maximum: 30}
+        price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
+        limits:
+          type: object
+          additionalProperties: false
+          required: [duplicate_window_minutes, max_speed_kmh, tank_tolerance_percent, outlier_threshold_percent, doc_quantity_tolerance_percent, doc_date_tolerance_days, price_threshold_percent, price_min_diff_cents]
+          properties:
+            duplicate_window_minutes: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            max_speed_kmh: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            tank_tolerance_percent: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            outlier_threshold_percent: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            doc_quantity_tolerance_percent: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            doc_date_tolerance_days: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            price_threshold_percent: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
+            price_min_diff_cents: {$ref: '#/components/schemas/EnterpriseFindingLimit'}
     EnterpriseF6FindingSettingsSaveRequest:
       type: object
       additionalProperties: false
@@ -59342,17 +59439,17 @@ components:
       properties:
         schema_version: {type: integer, enum: [1]}
         operation_id: {$ref: '#/components/schemas/EnterpriseUUID'}
-        revision: {type: integer, minimum: 1}
-        duplicate_window_minutes: {type: integer}
-        max_speed_kmh: {type: integer}
-        tank_tolerance_percent: {type: integer}
-        outlier_threshold_percent: {type: integer}
-        doc_quantity_tolerance_percent: {type: integer}
-        doc_date_tolerance_days: {type: integer}
-        price_threshold_percent: {type: integer}
-        price_min_diff_cents: {type: integer}
-        reference_source: {type: string}
-        enabled_types: {type: array, items: {type: string}}
+        revision: {type: integer, minimum: 1, description: 'Revision that was read. A stale one returns 409 CONFLICT. Absent saves over any revision.'}
+        duplicate_window_minutes: {type: integer, minimum: 5, maximum: 1440}
+        max_speed_kmh: {type: integer, minimum: 80, maximum: 200}
+        tank_tolerance_percent: {type: integer, minimum: 0, maximum: 20}
+        outlier_threshold_percent: {type: integer, minimum: 10, maximum: 50}
+        doc_quantity_tolerance_percent: {type: integer, minimum: 0, maximum: 5}
+        doc_date_tolerance_days: {type: integer, minimum: 0, maximum: 7}
+        price_threshold_percent: {type: integer, minimum: 1, maximum: 30}
+        price_min_diff_cents: {type: integer, minimum: 0, maximum: 50000}
+        reference_source: {type: string, enum: [OFFICIAL, COMMUNITY, ANNOUNCED, NEGOTIATED]}
+        enabled_types: {type: array, uniqueItems: true, maxItems: 6, items: {type: string, enum: [FT-001, FT-002, FT-003, FT-004, FT-005, FT-006]}}
     EnterpriseF6AuditEventsListRequest:
       type: object
       additionalProperties: false

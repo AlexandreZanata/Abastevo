@@ -26,6 +26,7 @@ import { mountVehicles } from './vehiclespanel.js';
 import { mountSupport } from './supportpanel.js';
 import { mountBudgets } from './budgetpanel.js';
 import { mountReimbursements } from './reimbursementpanel.js';
+import { mountFindingLimits } from './findinglimitpanel.js';
 import { mountPeriods } from './periodpanel.js';
 import { mountConnections } from './connectionpanel.js';
 import { mountInbox } from './noticepanel.js';
@@ -87,7 +88,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
     const groups: Record<string,string[]> = {
       'Pessoas e frota': ['employees','people','roles','structure','fleet','vehicles','templates'],
       'Operação': ['missions','running','trips','heldtrips','fuels','expenses','heldcosts','checks','ops','gps','maintenance'],
-      'Gestão e finanças': ['intel','reimbursements','budgets','periods','exports','audit'],
+      'Gestão e finanças': ['intel','findinglimits','reimbursements','budgets','periods','exports','audit'],
       'Empresa': ['legal','ownership','notices','connections','support','subscription','data','agreements'],
     };
     if (ready) {
@@ -180,6 +181,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const support = api ? mountSupport(doc, browser, api, message => controller.reset(message)) : null;
   const budgets = api ? mountBudgets(doc, browser, api, message => controller.reset(message)) : null;
   const reimbursed = api ? mountReimbursements(doc, browser, api, message => controller.reset(message)) : null;
+  const limits = api ? mountFindingLimits(doc, browser, api, message => controller.reset(message)) : null;
   const periods = api ? mountPeriods(doc, browser, api, message => controller.reset(message)) : null;
   const connectors = api ? mountConnections(doc, browser, api, message => controller.reset(message)) : null;
   const inbox = api ? mountInbox(doc, browser, api, message => controller.reset(message)) : null;
@@ -191,7 +193,7 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   const agreements = api ? mountAgreementsPanel(doc, browser, new AgreementsApi(api), message => controller.reset(message)) : null;
   const billing = api ? mountPlanPanel(doc, new PlanOverviewApi(api), message => controller.reset(message)) : null;
   const data = api ? mountDataPanel(doc, browser, new DataApi(api), message => controller.reset(message)) : null;
-  const panels = [panel, people, roles, structure, legal, ownership, gps, fleet, vehicles, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, inbox, maintenance, periods, budgets, reimbursed, support, reports, connectors, agreements, billing, data];
+  const panels = [panel, people, roles, structure, legal, ownership, gps, fleet, vehicles, missions, running, trips, heldTrips, fuels, expenses, heldCosts, templates, checks, ops, intel, limits, inbox, maintenance, periods, budgets, reimbursed, support, reports, connectors, agreements, billing, data];
   const setup = api ? mountOrganizationSetup(doc, browser, new OrganizationSetupApi(api), message => controller.reset(message), id => {
     if (target.kind !== 'create' && target.kind !== 'setup') return;
     const path = setupPath(id);

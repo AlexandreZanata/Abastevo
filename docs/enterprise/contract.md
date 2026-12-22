@@ -10078,6 +10078,14 @@ operator path; it does not enable anything by itself.
   reimbursements, with no name of who paid. A payment or a reversal writes one
   audit event without the amount and sends one notice to the beneficiary's
   active membership, with neither amount nor means.
+- **B-BR-EMP-670 — The limits are visible before they are changed.** A member
+  with `org.settings.manage` reads the limits in use, the accepted range of each
+  one and the enabled types (BR-FIND-010); before any change they are the
+  documented defaults at revision 0. Saving names the revision that was read,
+  and a stale one conflicts. An unknown or repeated type is refused. The panel
+  offers only what a detector uses today (FT-001..FT-004) and keeps the other
+  stored values as they are. Who also holds `find.finding.resolve` checks a
+  period from the same screen (B-BR-EMP-664).
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10090,3 +10098,7 @@ operator path; it does not enable anything by itself.
   transfer of R$ 20,00 and later R$ 12,50. Bruno sees it settled. Carla notices
   that the second one went to another person, reverses it with a reason, and
   R$ 12,50 is open again. The cost of the toll stays R$ 32,50 throughout.
+- **BUC-EMP-364 — A noisy limit.** Ana receives a finding for every pair of
+  trucks filled in sequence. She opens the limits, sees 30 minutes in use and 5
+  as the smallest accepted, saves 10 and the next hourly run withdraws the open
+  questions that no longer apply.

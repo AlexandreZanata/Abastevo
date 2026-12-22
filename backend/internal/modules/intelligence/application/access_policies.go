@@ -123,6 +123,10 @@ func SettingsManagePolicy() access.Policy {
 	return access.Policy{Permission: permissions.Permission("org.settings.manage"), Capability: "organizations", Effect: access.ConfigurationWrite, Fresh: true}
 }
 
+func FindingSettingsReadPolicy() access.Policy {
+	return access.Policy{Permission: permissions.Permission("org.settings.manage"), Capability: "organizations", Effect: access.Read}
+}
+
 func AuditReadPolicy() access.Policy {
 	return access.Policy{Permission: permissions.Permission("audit.event.read"), Capability: "organizations", Effect: access.Read}
 }

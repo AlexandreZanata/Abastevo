@@ -78,6 +78,46 @@ func (q *Queries) FindingRules(ctx context.Context, orgID string) (FindingRulesR
 	return i, err
 }
 
+const FindingSettings = `-- name: FindingSettings :one
+SELECT duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,
+ doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,revision,
+ ARRAY(SELECT jsonb_array_elements_text(enabled_types_json))::text[] AS enabled
+FROM org_finding_settings WHERE org_id=$1::text::uuid
+`
+
+type FindingSettingsRow struct {
+	DuplicateWindowMinutes      int32    `json:"duplicate_window_minutes"`
+	MaxSpeedKmh                 int32    `json:"max_speed_kmh"`
+	TankTolerancePercent        int32    `json:"tank_tolerance_percent"`
+	OutlierThresholdPercent     int32    `json:"outlier_threshold_percent"`
+	DocQuantityTolerancePercent int32    `json:"doc_quantity_tolerance_percent"`
+	DocDateToleranceDays        int32    `json:"doc_date_tolerance_days"`
+	PriceThresholdPercent       int32    `json:"price_threshold_percent"`
+	PriceMinDiffCents           int64    `json:"price_min_diff_cents"`
+	ReferenceSource             string   `json:"reference_source"`
+	Revision                    int64    `json:"revision"`
+	Enabled                     []string `json:"enabled"`
+}
+
+func (q *Queries) FindingSettings(ctx context.Context, orgID string) (FindingSettingsRow, error) {
+	row := q.db.QueryRow(ctx, FindingSettings, orgID)
+	var i FindingSettingsRow
+	err := row.Scan(
+		&i.DuplicateWindowMinutes,
+		&i.MaxSpeedKmh,
+		&i.TankTolerancePercent,
+		&i.OutlierThresholdPercent,
+		&i.DocQuantityTolerancePercent,
+		&i.DocDateToleranceDays,
+		&i.PriceThresholdPercent,
+		&i.PriceMinDiffCents,
+		&i.ReferenceSource,
+		&i.Revision,
+		&i.Enabled,
+	)
+	return i, err
+}
+
 const FindingSourcesChanged = `-- name: FindingSourcesChanged :one
 SELECT (EXISTS(SELECT 1 FROM org_fueling_review_entries e WHERE e.org_id=$1::text::uuid AND e.recorded_at>=$2)
  OR EXISTS(SELECT 1 FROM org_meter_readings r WHERE r.org_id=$1::text::uuid AND r.received_at>=$2)

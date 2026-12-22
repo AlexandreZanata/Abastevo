@@ -222,6 +222,51 @@ func TestFindingDetectionReadsMetersAndConsumption(t *testing.T) {
 	}
 }
 
+// B-BR-EMP-670: the panel reads the limits in use, saves over the revision it
+// read, and never hides a type that has no input yet.
+func TestFindingSettingsAreReadAndSavedOverTheirRevision(t *testing.T) {
+	x := detectionFixture(t)
+	fx := x.deviceFixtureState
+	auditor := matrixNewPerson(t, fx, x.router)
+	matrixAssign(t, fx, auditor, "AUDITOR", "ORG", "ACTIVE")
+	matrixCall(t, fx, x.router, auditor, x.base+"/intelligence/settings/read", map[string]any{}, 403, "FORBIDDEN", "org.settings.manage", nil)
+	read := func() map[string]any {
+		t.Helper()
+		return x.post(t, "/intelligence/settings/read", map[string]any{}, 200, "")["settings"].(map[string]any)
+	}
+	first := read()
+	if first["revision"] != float64(0) || first["duplicate_window_minutes"] != float64(30) || first["outlier_threshold_percent"] != float64(20) || first["reference_source"] != "OFFICIAL" || len(first["enabled_types"].([]any)) != 6 {
+		t.Fatal("the limits in use before any change", first)
+	}
+	limits := first["limits"].(map[string]any)
+	if window := limits["duplicate_window_minutes"].(map[string]any); window["min"] != float64(5) || window["max"] != float64(1440) || len(limits) != 8 {
+		t.Fatal("accepted ranges", limits)
+	}
+	save := func(revision any, window int, types []string) map[string]any {
+		body := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "duplicate_window_minutes": window, "max_speed_kmh": 150, "tank_tolerance_percent": 5, "outlier_threshold_percent": 25,
+			"doc_quantity_tolerance_percent": 1, "doc_date_tolerance_days": 1, "price_threshold_percent": 5, "price_min_diff_cents": 1000, "enabled_types": types}
+		if revision != nil {
+			body["revision"] = revision
+		}
+		return body
+	}
+	x.post(t, "/intelligence/settings/save", save(nil, 4, []string{"FT-001"}), 422, "VALIDATION_FAILED")
+	x.post(t, "/intelligence/settings/save", save(nil, 60, []string{"FT-009"}), 422, "VALIDATION_FAILED")
+	x.post(t, "/intelligence/settings/save", save(nil, 60, []string{"FT-001", "FT-001"}), 422, "VALIDATION_FAILED")
+	x.post(t, "/intelligence/settings/save", save(nil, 60, []string{"FT-001", "FT-004"}), 200, "")
+	if got := read(); got["revision"] != float64(1) || got["duplicate_window_minutes"] != float64(60) || len(got["enabled_types"].([]any)) != 2 {
+		t.Fatal("saved limits", got)
+	}
+	x.post(t, "/intelligence/settings/save", save(2, 90, []string{"FT-001"}), 409, "CONFLICT")
+	x.post(t, "/intelligence/settings/save", save(1, 90, []string{"FT-001"}), 200, "")
+	x.post(t, "/intelligence/settings/save", save(1, 45, []string{"FT-001"}), 409, "CONFLICT")
+	// A client that names no revision keeps working as before.
+	x.post(t, "/intelligence/settings/save", save(nil, 45, []string{"FT-001"}), 200, "")
+	if got := read(); got["revision"] != float64(3) || got["duplicate_window_minutes"] != float64(45) {
+		t.Fatal("limits after the refused changes", got)
+	}
+}
+
 // Each company answers for its own records, a company that is not active is
 // not read, and a disabled type raises nothing.
 func TestFindingDetectionBoundaries(t *testing.T) {

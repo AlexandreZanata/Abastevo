@@ -692,6 +692,7 @@
    "status": "ROUTED",
    "representative_route": "POST /v1/orgs/{org_id}/settings/change",
    "routes": [
+    "POST /v1/orgs/{org_id}/intelligence/settings/read",
     "POST /v1/orgs/{org_id}/intelligence/settings/save",
     "POST /v1/orgs/{org_id}/organization/activate",
     "POST /v1/orgs/{org_id}/settings/change",

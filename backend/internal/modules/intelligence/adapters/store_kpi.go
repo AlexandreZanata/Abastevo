@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -428,6 +429,34 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 	return out, replayed, err
 }
 
+// ReadFindingSettings answers the limits in use, with the accepted range of
+// each one. Revision 0 means that the company never changed them.
+func (s *Store) ReadFindingSettings(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string) (map[string]any, error) {
+	org := scope.OrgID().String()
+	return withOrgReadTx(ctx, s, scope, actor, member, org, app.FindingSettingsReadPolicy(), false, func(tx pgx.Tx) (map[string]any, error) {
+		cfg := intel.DefaultFindingSettings()
+		stored := intelligence.FindingSettingsRow{ReferenceSource: "OFFICIAL"}
+		for _, kind := range intel.FindingTypes() {
+			stored.Enabled = append(stored.Enabled, string(kind))
+		}
+		if row, err := intelligence.New(tx).FindingSettings(ctx, org); err == nil {
+			stored = row
+			cfg = intel.FindingSettings{DuplicateWindowMinutes: int(row.DuplicateWindowMinutes), MaxSpeedKmh: int(row.MaxSpeedKmh), TankTolerancePercent: int(row.TankTolerancePercent),
+				OutlierThresholdPercent: int(row.OutlierThresholdPercent), DocQtyTolerancePercent: int(row.DocQuantityTolerancePercent), DocDateToleranceDays: int(row.DocDateToleranceDays),
+				PriceThresholdPercent: int(row.PriceThresholdPercent), PriceMinDiffCents: row.PriceMinDiffCents}
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		limits := map[string]any{}
+		out := map[string]any{"revision": stored.Revision, "reference_source": stored.ReferenceSource, "enabled_types": stored.Enabled, "limits": limits}
+		for _, limit := range cfg.Limits() {
+			out[limit.Name] = limit.Value
+			limits[limit.Name] = map[string]int64{"min": limit.Min, "max": limit.Max}
+		}
+		return out, nil
+	})
+}
+
 func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, in app.FindingSettingsInput) (map[string]any, bool, error) {
 	if !s.ready(true) {
 		return nil, false, app.ErrUnavailable
@@ -444,6 +473,14 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, false, app.ErrInvalid
+	}
+	enabled, err := intel.EnabledFindingTypes(in.EnabledTypes)
+	if err != nil {
+		return nil, false, app.ErrInvalid
+	}
+	typesJSON, err := json.Marshal(enabled)
+	if err != nil {
+		return nil, false, err
 	}
 	org := scope.OrgID().String()
 	reqHash, err := app.HashRequest(in)
@@ -462,10 +499,6 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 			replayed = true
 			return json.Unmarshal(raw, &out)
 		}
-		typesJSON, _ := json.Marshal(in.EnabledTypes)
-		if len(in.EnabledTypes) == 0 {
-			typesJSON = []byte(`["FT-001","FT-002","FT-003","FT-004","FT-005","FT-006"]`)
-		}
 		refSrc := "OFFICIAL"
 		if in.ReferenceSource != "" {
 			refSrc = in.ReferenceSource
@@ -481,9 +514,12 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 			 price_threshold_percent=EXCLUDED.price_threshold_percent, price_min_diff_cents=EXCLUDED.price_min_diff_cents,
 			 reference_source=EXCLUDED.reference_source, enabled_types_json=EXCLUDED.enabled_types_json,
 			 revision=org_finding_settings.revision+1, updated_at=clock_timestamp()
+			WHERE $12::bigint IS NULL OR org_finding_settings.revision=$12
 			RETURNING revision`,
 			org, cfg.DuplicateWindowMinutes, cfg.MaxSpeedKmh, cfg.TankTolerancePercent, cfg.OutlierThresholdPercent,
-			cfg.DocQtyTolerancePercent, cfg.DocDateToleranceDays, cfg.PriceThresholdPercent, cfg.PriceMinDiffCents, refSrc, typesJSON).Scan(&rev); err != nil {
+			cfg.DocQtyTolerancePercent, cfg.DocDateToleranceDays, cfg.PriceThresholdPercent, cfg.PriceMinDiffCents, refSrc, typesJSON, in.Revision).Scan(&rev); errors.Is(err, pgx.ErrNoRows) {
+			return app.ErrConflict
+		} else if err != nil {
 			return mapPGErr(err)
 		}
 		out = map[string]any{"revision": rev, "reference_source": refSrc}

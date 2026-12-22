@@ -3,6 +3,12 @@ SELECT duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_thr
  ARRAY(SELECT jsonb_array_elements_text(enabled_types_json))::text[] AS enabled
 FROM org_finding_settings WHERE org_id=sqlc.arg(org_id)::text::uuid;
 
+-- name: FindingSettings :one
+SELECT duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,
+ doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,revision,
+ ARRAY(SELECT jsonb_array_elements_text(enabled_types_json))::text[] AS enabled
+FROM org_finding_settings WHERE org_id=sqlc.arg(org_id)::text::uuid;
+
 -- name: LastFindingRun :one
 SELECT started_at FROM org_finding_runs WHERE org_id=sqlc.arg(org_id)::text::uuid AND state='COMPLETED' ORDER BY started_at DESC LIMIT 1;
 

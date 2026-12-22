@@ -382,6 +382,7 @@ type DecideFindingInput struct {
 
 type FindingSettingsInput struct {
 	OperationID             string   `json:"operation_id"`
+	Revision                *int64   `json:"revision,omitempty"`
 	DuplicateWindowMinutes  int      `json:"duplicate_window_minutes"`
 	MaxSpeedKmh             int      `json:"max_speed_kmh"`
 	TankTolerancePercent    int      `json:"tank_tolerance_percent"`
@@ -482,6 +483,7 @@ type ManagementRepository interface {
 	KPIOverview(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, q KPIOverviewQuery) (KPIOverviewView, error)
 	ListFindings(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, forReview bool) ([]FindingView, error)
 	DecideFinding(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in DecideFindingInput) (map[string]any, bool, error)
+	ReadFindingSettings(ctx context.Context, scope kernel.OrgScope, actor Actor, member string) (map[string]any, error)
 	SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in FindingSettingsInput) (map[string]any, bool, error)
 
 	ListAuditEvents(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, q AuditQuery) ([]AuditEventView, error)
@@ -587,6 +589,13 @@ func (s Service) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor
 		return nil, false, ErrUnavailable
 	}
 	return s.Repository.DecideFinding(ctx, scope, actor, member, in)
+}
+
+func (s Service) ReadFindingSettings(ctx context.Context, scope kernel.OrgScope, actor Actor, member string) (map[string]any, error) {
+	if !s.ready() {
+		return nil, ErrUnavailable
+	}
+	return s.Repository.ReadFindingSettings(ctx, scope, actor, member)
 }
 
 func (s Service) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, actor Actor, member string, in FindingSettingsInput) (map[string]any, bool, error) {

@@ -40,6 +40,7 @@ const (
 	IntelligenceFindingsListPath = "/v1/orgs/{org_id}/intelligence/findings/list"
 	IntelligenceFindingsRevPath  = "/v1/orgs/{org_id}/intelligence/findings/review/list"
 	IntelligenceFindingsDecide   = "/v1/orgs/{org_id}/intelligence/findings/decide"
+	IntelligenceSettingsReadPath = "/v1/orgs/{org_id}/intelligence/settings/read"
 	IntelligenceSettingsSavePath = "/v1/orgs/{org_id}/intelligence/settings/save"
 	AuditEventsListPath          = "/v1/orgs/{org_id}/audit/events/list"
 	ConsolidationGrantsListPath  = "/v1/orgs/{org_id}/consolidation/grants/list"
@@ -70,6 +71,7 @@ func (ManagementRecords) Check(_ context.Context, scope kernel.OrgScope, subject
 		app.FindingReadPolicy(),
 		app.FindingResolvePolicy(false), app.FindingResolvePolicy(true),
 		app.SettingsManagePolicy(),
+		app.FindingSettingsReadPolicy(),
 		app.AuditReadPolicy(),
 		app.GroupManagePolicy(false), app.GroupManagePolicy(true):
 		if !own {
@@ -919,13 +921,27 @@ func RegisterManagement(router chi.Router, service app.Service, cookies company.
 		return err
 	}
 
+	if err := guarded.Register(owned, IntelligenceSettingsReadPath, gateway, readRule(app.FindingSettingsReadPolicy()), authorization, app.FindingSettingsReadPolicy(), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, in emptyReadRequest) (any, error) {
+		actor, err := managementActor(ctx)
+		if err != nil {
+			return nil, mappedError(err)
+		}
+		res, err := service.ReadFindingSettings(ctx, p.Scope, actor, p.MembershipID)
+		if err != nil {
+			return nil, mappedError(err)
+		}
+		return map[string]any{"settings": res, "data_mode": "SYNTHETIC"}, nil
+	}); err != nil {
+		return err
+	}
+
 	if err := guarded.Register(owned, IntelligenceSettingsSavePath, gateway, writeRule(app.SettingsManagePolicy(), false), authorization, app.SettingsManagePolicy(), orgRootResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, in findingSettingsSaveRequest) (any, error) {
 		actor, err := managementActor(ctx)
 		if err != nil {
 			return nil, mappedError(err)
 		}
 		res, replayed, err := service.SaveFindingSettings(ctx, p.Scope, actor, p.MembershipID, app.FindingSettingsInput{
-			OperationID: in.OperationID, DuplicateWindowMinutes: in.DuplicateWindowMinutes, MaxSpeedKmh: in.MaxSpeedKmh,
+			OperationID: in.OperationID, Revision: in.Revision, DuplicateWindowMinutes: in.DuplicateWindowMinutes, MaxSpeedKmh: in.MaxSpeedKmh,
 			TankTolerancePercent: in.TankTolerancePercent, OutlierThresholdPercent: in.OutlierThresholdPercent,
 			DocQtyTolerancePercent: in.DocQtyTolerancePercent, DocDateToleranceDays: in.DocDateToleranceDays,
 			PriceThresholdPercent: in.PriceThresholdPercent, PriceMinDiffCents: in.PriceMinDiffCents,

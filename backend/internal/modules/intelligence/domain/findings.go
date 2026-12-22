@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"math/big"
+	"slices"
 	"strings"
 )
 
@@ -78,18 +79,57 @@ func DefaultFindingSettings() FindingSettings {
 	}
 }
 
+// FindingLimit is one threshold with the range the company may choose from
+// (BR-FIND-010).
+type FindingLimit struct {
+	Name            string
+	Value, Min, Max int64
+}
+
+// Limits lists every threshold under its contract name.
+func (s FindingSettings) Limits() []FindingLimit {
+	return []FindingLimit{
+		{"duplicate_window_minutes", int64(s.DuplicateWindowMinutes), 5, 1440},
+		{"max_speed_kmh", int64(s.MaxSpeedKmh), 80, 200},
+		{"tank_tolerance_percent", int64(s.TankTolerancePercent), 0, 20},
+		{"outlier_threshold_percent", int64(s.OutlierThresholdPercent), 10, 50},
+		{"doc_quantity_tolerance_percent", int64(s.DocQtyTolerancePercent), 0, 5},
+		{"doc_date_tolerance_days", int64(s.DocDateToleranceDays), 0, 7},
+		{"price_threshold_percent", int64(s.PriceThresholdPercent), 1, 30},
+		{"price_min_diff_cents", s.PriceMinDiffCents, 0, 50000},
+	}
+}
+
 func (s FindingSettings) Validate() error {
-	if s.DuplicateWindowMinutes < 5 || s.DuplicateWindowMinutes > 1440 ||
-		s.MaxSpeedKmh < 80 || s.MaxSpeedKmh > 200 ||
-		s.TankTolerancePercent < 0 || s.TankTolerancePercent > 20 ||
-		s.OutlierThresholdPercent < 10 || s.OutlierThresholdPercent > 50 ||
-		s.DocQtyTolerancePercent < 0 || s.DocQtyTolerancePercent > 5 ||
-		s.DocDateToleranceDays < 0 || s.DocDateToleranceDays > 7 ||
-		s.PriceThresholdPercent < 1 || s.PriceThresholdPercent > 30 ||
-		s.PriceMinDiffCents < 0 || s.PriceMinDiffCents > 50000 {
-		return ErrThresholdOutOfRange
+	for _, limit := range s.Limits() {
+		if limit.Value < limit.Min || limit.Value > limit.Max {
+			return ErrThresholdOutOfRange
+		}
 	}
 	return nil
+}
+
+// FindingTypes lists the catalogue in its stable order.
+func FindingTypes() []FindingType {
+	return []FindingType{FindingDuplicateFueling, FindingIncoherentReading, FindingTankOverCapacity,
+		FindingConsumptionOutlier, FindingDocumentDivergent, FindingPriceAboveReference}
+}
+
+// EnabledFindingTypes accepts known types once each; none means all.
+func EnabledFindingTypes(chosen []string) ([]FindingType, error) {
+	if len(chosen) == 0 {
+		return FindingTypes(), nil
+	}
+	out := []FindingType{}
+	for _, known := range FindingTypes() {
+		if slices.Contains(chosen, string(known)) {
+			out = append(out, known)
+		}
+	}
+	if len(out) != len(chosen) {
+		return nil, ErrThresholdOutOfRange
+	}
+	return out, nil
 }
 
 func EvaluateFT001Duplicate(deltaMinutes int, windowMinutes int, sameKeyOrHash bool) FindingSignal {
