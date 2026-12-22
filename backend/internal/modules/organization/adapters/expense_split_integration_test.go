@@ -644,7 +644,7 @@ func TestExpenseSplitUpgradeKeepsTheBudget(t *testing.T) {
 	x := expenseFixtureFrom(t, fuelingFixtureOn(t, selfIntakeFixtureOn(t, syncFixtureOn(t, devicesFixtureOn(t, legalFixtureFor(t, f, onboarding, actor, flags)))), nil))
 	role, org := pgx.Identifier{f.RuntimeRole}.Sanitize(), x.scope.OrgID().String()
 	if _, err := f.Admin.Exec(ctx, "GRANT SELECT,INSERT ON org_expense_review_entries,org_approval_steps,org_approval_policies,org_audit_events TO "+role+
-		";GRANT SELECT,INSERT,UPDATE ON org_budget_lines TO "+role+";GRANT SELECT ON org_finance_periods,org_budget_facts,org_settings_heads,org_settings_versions,org_delegations TO "+role+
+		";GRANT SELECT,INSERT,UPDATE ON org_budget_lines TO "+role+";GRANT SELECT ON org_finance_periods,org_budget_facts,org_budget_exceptions,org_settings_heads,org_settings_versions,org_delegations TO "+role+
 		";GRANT EXECUTE ON FUNCTION org_approval_levels(uuid,bigint),org_approval_giver(uuid,uuid),org_approval_people(uuid,text,uuid,bigint) TO "+role); err != nil {
 		t.Fatal(err)
 	}
