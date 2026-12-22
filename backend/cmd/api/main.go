@@ -271,13 +271,20 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	defer pool.Close()
+	// A full request pool is a slow page, not a lost database: health keeps
+	// its own connections, so readiness never waits behind readers.
+	probes, err := database.Open(context.Background(), cfg.DatabaseURL, database.ProbeOptions())
+	if err != nil {
+		return err
+	}
+	defer probes.Close()
 	// The embedded chain is hashed once here; readiness then only reads the
 	// ledger, and the handler shares one verdict per health.DefaultCacheTTL.
 	schemaChecker, err := migrate.NewChecker(dbmigrations.Files)
 	if err != nil {
 		return err
 	}
-	healthHandler, err := health.New(logger, 0, health.Check{Name: "db", Fn: pool.Ping}, health.Check{Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, pool.Underlying()) }})
+	healthHandler, err := health.New(logger, 0, health.Check{Name: "db", Fn: probes.Ping}, health.Check{Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, probes.Underlying()) }})
 	if err != nil {
 		return err
 	}
@@ -296,7 +303,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if _, err := metricsReg.GaugeFunc("db_up", "Database reachability: 1 up, 0 down.", func() float64 {
 		ctx, cancel := scrapeCtx()
 		defer cancel()
-		if err := pool.Ping(ctx); err != nil {
+		if err := probes.Ping(ctx); err != nil {
 			return 0
 		}
 		return 1
