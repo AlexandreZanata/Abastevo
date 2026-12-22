@@ -155,6 +155,8 @@ func TestFullProductionRouterEnterpriseContractAndDefaultOff(t *testing.T) {
 						"/v1/orgs/{org_id}/missions/{mission_id}/vehicle/change",
 						"/v1/orgs/{org_id}/missions/{mission_id}/assignees/list",
 						"/v1/orgs/{org_id}/missions/{mission_id}/reservations/request",
+						"/v1/orgs/{org_id}/expenses/{expense_id}/split/read",
+						"/v1/orgs/{org_id}/expenses/{expense_id}/split/save",
 						"/v1/orgs/{org_id}/approvals/policy/read",
 						"/v1/orgs/{org_id}/approvals/policy/save",
 						"/v1/orgs/{org_id}/finance/periods/list",

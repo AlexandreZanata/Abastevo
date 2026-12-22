@@ -140,3 +140,7 @@ authority or acceptance is claimed by the rows.
 (cd backend && go test -race -count=1 ./internal/modules/expense/application -run TestSharedExpenseSubmitVectors)
 ./gradlew :domain:test --tests 'com.anpfuel.domain.enterprise.expense.EnterpriseExpenseOperationVectorsTest'
 ```
+
+`split-equal-v1.json` holds the equal parts of an approved amount
+(B-BR-EMP-801): the centavos left over go to the first places, in the order on
+screen. The allocator of BR-MONEY-007 and the company panel read the same file.

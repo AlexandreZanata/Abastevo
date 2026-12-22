@@ -194,6 +194,7 @@ part_code
 part_delta_milli
 part_name
 part_unit
+parts
 payable_ids
 payer
 period_end
@@ -257,6 +258,7 @@ severity
 sha256
 source
 source_account_id
+split_version
 start_reading
 starts_at
 state

@@ -27,17 +27,22 @@ func (s expenseTotal) value(id, name string, includePending bool) app.KPIValueVi
 }
 
 // ReviewedCosts is the same sqlc statement used for the streamed CSV.
-// Aggregate directly in PostgreSQL and bound the response by category.
+// Aggregate directly in PostgreSQL and bound the response by category. A cost
+// divided among vehicles gives one row per part (B-BR-EMP-802): the parts add
+// up to the cost, and it is still counted once, by its first part or by the
+// only one of the vehicle asked for.
 const summarizedCosts = `SELECT COALESCE(category,'ALL'),
- COALESCE(SUM(company_centavos) FILTER(WHERE review_state='APPROVED' OR ($5::boolean AND review_state IN ('SUBMITTED','IN_REVIEW'))),0),
- COALESCE(SUM(company_centavos) FILTER(WHERE review_state IN ('SUBMITTED','IN_REVIEW')),0),
- COUNT(*) FILTER(WHERE review_state='APPROVED'),
- COUNT(*) FILTER(WHERE review_state IN ('SUBMITTED','IN_REVIEW')),
- COUNT(*) FILTER(WHERE review_state NOT IN ('APPROVED','SUBMITTED','IN_REVIEW')),
- COUNT(*) FILTER(WHERE origin_kind IN ('FUELING','DIRECT') AND review_state IN ('SUBMITTED','IN_REVIEW')),
- COALESCE(SUM(company_centavos) FILTER(WHERE review_state='APPROVED' AND d.asset IS NOT NULL),0),
- COALESCE(SUM(company_centavos) FILTER(WHERE review_state='APPROVED' AND h.asset IS NOT NULL),0)
- FROM (` + intelligence.ReviewedCosts + `) costs
+ COALESCE(SUM(amount) FILTER(WHERE review_state='APPROVED' OR ($5::boolean AND review_state IN ('SUBMITTED','IN_REVIEW'))),0),
+ COALESCE(SUM(amount) FILTER(WHERE review_state IN ('SUBMITTED','IN_REVIEW')),0),
+ COUNT(*) FILTER(WHERE counted AND review_state='APPROVED'),
+ COUNT(*) FILTER(WHERE counted AND review_state IN ('SUBMITTED','IN_REVIEW')),
+ COUNT(*) FILTER(WHERE counted AND review_state NOT IN ('APPROVED','SUBMITTED','IN_REVIEW')),
+ COUNT(*) FILTER(WHERE counted AND origin_kind IN ('FUELING','DIRECT') AND review_state IN ('SUBMITTED','IN_REVIEW')),
+ COALESCE(SUM(amount) FILTER(WHERE review_state='APPROVED' AND d.asset IS NOT NULL),0),
+ COALESCE(SUM(amount) FILTER(WHERE review_state='APPROVED' AND h.asset IS NOT NULL),0)
+ FROM (SELECT c.category,c.origin_kind,c.review_state,c.unit_id,c.occurred_at,c.occurred_submicro,
+   COALESCE(p.asset_id,c.asset_id) AS asset_id,COALESCE(p.company_centavos,c.company_centavos) AS amount,COALESCE(p.line,1)=1 OR $6::text<>'' AS counted
+  FROM (` + intelligence.ReviewedCosts + `) c LEFT JOIN (` + intelligence.CostParts + `) p ON c.origin_kind='DIRECT' AND p.id=c.id) costs
  LEFT JOIN jsonb_to_recordset(NULLIF($8::jsonb,'null'::jsonb)) AS d(asset text,first_at timestamptz,first_ns smallint,last_at timestamptz,last_ns smallint)
   ON d.asset=costs.asset_id AND (costs.occurred_at,costs.occurred_submicro)>=(d.first_at,d.first_ns)
   AND (costs.occurred_at,costs.occurred_submicro)<(d.last_at,d.last_ns)

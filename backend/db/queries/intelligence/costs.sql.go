@@ -61,6 +61,57 @@ func (q *Queries) ConsumptionVehicles(ctx context.Context, arg ConsumptionVehicl
 	return items, nil
 }
 
+const CostParts = `-- name: CostParts :many
+SELECT p.expense_id::text AS id,p.line,p.asset_id::text AS asset_id,p.company_centavos
+FROM (
+ SELECT DISTINCT ON (x.expense_id) x.org_id,x.expense_id,x.version,x.review_sequence,x.dimension FROM org_expense_splits x
+ WHERE x.org_id=$1::text::uuid AND x.recorded_at<=COALESCE($2::timestamptz,statement_timestamp())
+ ORDER BY x.expense_id,x.version DESC
+) s JOIN org_expense_split_parts p ON (p.org_id,p.expense_id,p.version)=(s.org_id,s.expense_id,s.version)
+WHERE s.dimension='ASSET' AND NOT EXISTS (
+ SELECT 1 FROM org_expense_review_entries h WHERE (h.org_id,h.expense_id)=(s.org_id,s.expense_id)
+ AND h.sequence>s.review_sequence AND h.recorded_at<=COALESCE($2::timestamptz,statement_timestamp()))
+`
+
+type CostPartsParams struct {
+	OrgID  string             `json:"org_id"`
+	Cutoff pgtype.Timestamptz `json:"cutoff"`
+}
+
+type CostPartsRow struct {
+	ID              string `json:"id"`
+	Line            int16  `json:"line"`
+	AssetID         string `json:"asset_id"`
+	CompanyCentavos int64  `json:"company_centavos"`
+}
+
+// B-BR-EMP-802: the parts by vehicle of the splits known at the cutoff. A split
+// counts only while the approval that it divided is the last review entry.
+func (q *Queries) CostParts(ctx context.Context, arg CostPartsParams) ([]CostPartsRow, error) {
+	rows, err := q.db.Query(ctx, CostParts, arg.OrgID, arg.Cutoff)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CostPartsRow
+	for rows.Next() {
+		var i CostPartsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Line,
+			&i.AssetID,
+			&i.CompanyCentavos,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const FuelMeasurements = `-- name: FuelMeasurements :many
 SELECT f.asset_id::text AS asset_id,f.id::text AS id,f.product,f.unit,COALESCE(h.corrected_quantity,f.quantity)::bigint AS quantity,
  COALESCE(h.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,

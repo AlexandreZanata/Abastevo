@@ -47,6 +47,18 @@ func (g ExpenseReviewAuthority) LaterExpenseApprovalTx(ctx context.Context, tx p
 	return later.Allowed, err
 }
 
+// CheckWholeExpenseReviewTx proves the review over the whole company. A grant of
+// one unit, team or vehicle is not enough, even over this expense
+// (B-BR-EMP-800, 808).
+func (g ExpenseReviewAuthority) CheckWholeExpenseReviewTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
+	actor organization.CompanyActor, member string, action expense.ReviewAction,
+) error {
+	if action.Own() {
+		return expense.ErrUnavailable
+	}
+	return g.check(ctx, tx, scope, actor, member, scope.OrgID().String(), action, nil, nil)
+}
+
 func (g ExpenseReviewAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
 	actor organization.CompanyActor, member, target string, action expense.ReviewAction, reach *permissions.Reach, later *laterApproval,
 ) error {
@@ -55,7 +67,12 @@ func (g ExpenseReviewAuthority) check(ctx context.Context, tx pgx.Tx, scope kern
 		legalIdentity(scope, member) != nil || legalIdentity(scope, target) != nil {
 		return expense.ErrUnavailable
 	}
-	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Structure: g.Structure, OwnTarget: action.Own(), Reach: reach, Later: later}
+	// Over the whole company there is no record to place in a unit or a team.
+	structure := g.Structure
+	if reach == nil && target == scope.OrgID().String() {
+		structure = nil
+	}
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Structure: structure, OwnTarget: action.Own(), Reach: reach, Later: later}
 	if err := guard.check(ctx, tx, scope, actor, member, target, expense.ReviewPolicy(action)); err != nil {
 		return err
 	}

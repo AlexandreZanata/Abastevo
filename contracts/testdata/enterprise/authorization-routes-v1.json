@@ -258,6 +258,8 @@
     "POST /v1/orgs/{org_id}/expenses/review/list",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/review/decide",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/review/read",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/split/read",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/split/save",
     "POST /v1/orgs/{org_id}/sync/reviews/expenses/list",
     "POST /v1/orgs/{org_id}/sync/reviews/expenses/{review_item_id}/read",
     "POST /v1/orgs/{org_id}/sync/reviews/expenses/{review_item_id}/resolve"
