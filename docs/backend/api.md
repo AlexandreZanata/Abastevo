@@ -157,6 +157,14 @@ restart.
 - **Usage counts** go to the database named by `ANPFUEL_USAGE_DATABASE_URL`
   through one connection of its own, opened with the first count. While that
   database is away they wait in memory, with one `usage.flush_failed` a minute.
+- **Writes** answer the 503 of their module, as in an outage. So do the
+  enforcement and sanction reads that lock their rows.
+- **Which reads it may answer** is in `backend/cmd/api/testdata/split_reads.json`,
+  the one list for the edge and the tests. `TestAnAPIBesideAStandby` asks a
+  primary and a real standby for every example and compares status, cache headers
+  and body; `TestEverySplitReadHasAnExample` fails when a new public read falls
+  under a split path without an example. The weather alerts have no comparison:
+  they come from an outside service and not from the database.
 
 ## Compatibility and cache safety
 
