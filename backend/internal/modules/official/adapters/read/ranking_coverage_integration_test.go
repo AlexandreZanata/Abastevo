@@ -156,6 +156,35 @@ func TestRankingPagesShareOneCoverageLoad(t *testing.T) {
 	}
 }
 
+// One reader serves every product and place, so none may answer for another.
+func TestRankingCoverageStaysWithItsProductAndPlace(t *testing.T) {
+	f := freshRankingFixture(t)
+	f.seedNationalWeek(t)
+	cached, plain := cachedRankingReader(f.pool), NewReader(f.pool)
+	ctx := context.Background()
+	for range 2 { // the second round answers from the cache
+		for _, fuel := range []string{"GASOLINE_REGULAR", "ETHANOL"} {
+			for _, geography := range []application.RankingGeography{
+				{Level: "COUNTRY", Country: "BR"}, {Level: "STATE", Country: "BR", UF: "SP"}, {Level: "STATE", Country: "BR", UF: "RJ"},
+			} {
+				q := rankingQuery("AREA_MEAN", "MUNICIPALITY", "ASC", geography, 100)
+				q.Product.Fuel = fuel
+				want, err := application.RankPrices(ctx, plain, q)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := application.RankPrices(ctx, cached, q)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(want, got) {
+					t.Fatalf("%s %s %s\nuncached %+v\ncached   %+v", fuel, geography.Level, geography.UF, want, got)
+				}
+			}
+		}
+	}
+}
+
 // A burst on a cold week costs one load, and the reader that started it may
 // leave without failing the others.
 func TestRankingCoverageLoadIsShared(t *testing.T) {
