@@ -76,6 +76,20 @@ export abstract class CompanyPanel<T extends object> {
   }
 }
 
+// One part of a record that another panel shows. Another record, another version
+// of it or another company drops what was typed.
+export abstract class RecordPanel<T extends object> extends CompanyPanel<T> {
+  protected id = '';
+  #key = '';
+  protected abstract follows(authority: Authority): boolean;
+  follow(shown: { id: string; revision: number } | null, authority: Authority | null): void {
+    const wanted = shown && authority && this.follows(authority) ? shown : null, key = wanted ? wanted.id + ':' + wanted.revision : '';
+    if (key === this.#key && (!key || authority === this.state.authority)) { if (key) this.message(this.state.message); return; }
+    this.#key = key; this.id = wanted?.id ?? '';
+    this.select(wanted ? authority! : undefined);
+  }
+}
+
 // Create only labelled, local controls. No named fields or native query
 // strings are needed in the private workspace.
 // A host holds the controls of one part of a record, under its title.

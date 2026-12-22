@@ -2,7 +2,7 @@ import { ApiError, type CompanyTransport } from './api.js';
 import { type Choice, destinations } from './budgets.js';
 import { cents, typed } from './expensereviews.js';
 import { type Authority, isUuid, record } from './model.js';
-import { CompanyPanel } from './privatepanel.js';
+import { RecordPanel } from './privatepanel.js';
 import { check, instant, known, positive, REVIEW, validReason } from './reviewqueue.js';
 
 export const PLACES = { COST_CENTRE: 'Centros de custo', ASSET: 'Veículos e equipamentos' };
@@ -53,19 +53,12 @@ type View = ReturnType<typeof parseSplit>;
 interface Part extends Choice { amount: string }
 interface State { view: View | null; dimension: Places | ''; choices: Choice[]; more: string; parts: Part[] }
 
-export class ExpenseSplits extends CompanyPanel<State> {
-  #id = '';
-  #key = '';
+export class ExpenseSplits extends RecordPanel<State> {
   constructor(api: CompanyTransport, render: (state: ExpenseSplits['state']) => void, lost: (message: string) => void) {
     super(api, render, lost, [RIGHT], () => ({ view: null, dimension: '', choices: [], more: '', parts: [] }));
   }
-  // One approved expense at a time. Another one, or another company, drops what was typed.
-  follow(expense: { id: string; revision: number } | null, authority: Authority | null) {
-    const wanted = expense && authority?.permissions?.includes(RIGHT) ? expense : null, key = wanted ? wanted.id + ':' + wanted.revision : '';
-    if (key === this.#key && (!key || authority === this.state.authority)) { if (key) this.message(this.state.message); return; }
-    this.#key = key; this.#id = wanted?.id ?? '';
-    this.select(wanted ? authority! : undefined);
-  }
+  // Only for who reviews the whole company.
+  protected follows(authority: Authority) { return !!authority.permissions?.includes(RIGHT); }
   protected refused(error: ApiError): string {
     if (error.code === 'BUDGET_EXCEEDED') return 'Um dos destinos que passam a receber mais ficaria acima do limite do orçamento dele. Ajuste as partes ou consulte o responsável financeiro.';
     if (error.kind === 'invalid') return 'A empresa recusou a divisão. Confira se todos os destinos ainda estão ativos e se as partes somam o valor aprovado.';
@@ -78,7 +71,7 @@ export class ExpenseSplits extends CompanyPanel<State> {
     return { view, dimension, choices, more, parts };
   }
   async #read(base: string, signal: AbortSignal) {
-    const view = parseSplit(await this.api.privatePost(base + 'expenses/' + this.#id + '/split/read', {}, signal), this.#id);
+    const view = parseSplit(await this.api.privatePost(base + 'expenses/' + this.id + '/split/read', {}, signal), this.id);
     const dimension: Places | '' = view.current && view.current.dimension !== 'NONE' ? view.current.dimension : '';
     return { view, dimension, choices: [], more: '', parts: (view.current?.parts ?? []).map(p => ({ ...p, amount: typed(p.amount) })) };
   }
@@ -161,7 +154,7 @@ export class ExpenseSplits extends CompanyPanel<State> {
     if (!isUuid(operation)) return;
     const body = { schema_version: 1, operation_id: operation, revision: sequence, split_version: version, dimension, parts, reason };
     await this.run(async (base, signal, received) => {
-      const ack = await this.api.privatePost(base + 'expenses/' + this.#id + '/split/save', body, signal);
+      const ack = await this.api.privatePost(base + 'expenses/' + this.id + '/split/save', body, signal);
       check(typeof ack.replayed === 'boolean' && ack.split_version === version + 1);
       received(); check(!signal.aborted);
       const next = await this.#read(base, signal);

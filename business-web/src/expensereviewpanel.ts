@@ -1,6 +1,7 @@
 import { type CompanyTransport, type ContentTransport } from './api.js';
 import { dateTime, money } from './format.js';
 import { type Decision, type Review, REVIEW, reviewElements, STEP } from './reviewqueue.js';
+import { mountExpenseCategory } from './expensecategorypanel.js';
 import { mountExpenseSplit } from './expensesplitpanel.js';
 import { CATEGORIES, ceiling, cents, ExpenseReviews, LISTED, PAYERS, typed } from './expensereviews.js';
 
@@ -36,6 +37,7 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
   let filtered = '';
   choices('category', CATEGORIES);
   choices('payer', PAYERS);
+  const company = mountExpenseCategory(doc, browser, api, sessionLost, el('detail'));
   // Where the approved amount counts, for who reviews the whole company (B-BR-EMP-800).
   const split = mountExpenseSplit(doc, browser, api, sessionLost, el('detail'));
   function draw() {
@@ -56,6 +58,7 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
     el('begin').hidden = mine || detail?.review !== 'SUBMITTED';
     el('decision').hidden = mine || detail?.review !== 'IN_REVIEW';
     el('correction').hidden = !controller.canCorrect;
+    company.follow(mine ? null : detail, controller.state.authority);
     split.follow(!mine && detail?.review === 'APPROVED' ? detail : null, controller.state.authority);
     if (changed) invalidAmount = false;
     if (!detail) { adjust(); return; }
