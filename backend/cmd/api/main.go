@@ -129,10 +129,10 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/health"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpserver"
 	platformjobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/loadshed"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgapi"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/telemetry/metrics"
 	"github.com/go-chi/chi/v5"
@@ -251,6 +251,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		}
 		return regions.Lookup(ip)
 	}}
+	router.Use(httpserver.WarnSlow(logger, time.Second, func(r *http.Request) bool {
+		return isConversationStream(r) || transferDeadline(cfg)(r) > 0
+	}))
 	router.Use(traffic.Measure)
 	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds, usageRecorder.Observe))
 	organizationTelemetry, err := orgapi.Observe(metricsReg)
@@ -258,12 +261,24 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	router.Use(organizationTelemetry)
+	cacheReads, err := metricsReg.Counter("public_cache_reads_total", "Cacheable reads by outcome.", "outcome")
+	if err != nil {
+		return err
+	}
+	refusals, err := metricsReg.Counter("http_refused_total", "Requests refused before any work, by cause and kind.", "cause", "kind")
+	if err != nil {
+		return err
+	}
+	refused := func(cause string) func(string) {
+		return func(kind string) { _ = refusals.Inc(metricsReg, map[string]string{"cause": cause, "kind": kind}) }
+	}
+	sharedReads := publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil)
+	sharedReads.Observe = func(outcome string) { _ = cacheReads.Inc(metricsReg, map[string]string{"outcome": outcome}) }
 	// The cache answers first: only reads that reach storage spend the
-	// client's allowance.
-	router.Use(
-		publiccache.New(cfg.PublicCacheMegabytes<<20, publicCacheTTL, sharedPublicRead, nil).Middleware,
-		readlimit.New(cfg.PublicReadsPerSecond, clientIP, costlyPublicRead, nil).Middleware,
-	)
+	// client's allowance and take a place in their room.
+	router.Use(httpserver.AnswerExpired, sharedReads.Middleware)
+	router.Use(clientAllowances(cfg.PublicReadsPerSecond, clientIP, refused("client"), nil)...)
+	router.Use(loadshed.New(readRooms, readRoomWait, readRoom, refused("busy")).Middleware)
 	// Lazy pool: the process boots (live, not ready) while PostgreSQL is
 	// down. Closed after the server drains, at shutdown.
 	pool, err := database.Open(context.Background(), cfg.DatabaseURL, database.RequestOptions())
@@ -271,13 +286,20 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	defer pool.Close()
+	// A full request pool is a slow page, not a lost database: health keeps
+	// its own connections, so readiness never waits behind readers.
+	probes, err := database.Open(context.Background(), cfg.DatabaseURL, database.ProbeOptions())
+	if err != nil {
+		return err
+	}
+	defer probes.Close()
 	// The embedded chain is hashed once here; readiness then only reads the
 	// ledger, and the handler shares one verdict per health.DefaultCacheTTL.
 	schemaChecker, err := migrate.NewChecker(dbmigrations.Files)
 	if err != nil {
 		return err
 	}
-	healthHandler, err := health.New(logger, 0, health.Check{Name: "db", Fn: pool.Ping}, health.Check{Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, pool.Underlying()) }})
+	healthHandler, err := health.New(logger, 0, health.Check{Name: "db", Fn: probes.Ping}, health.Check{Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, probes.Underlying()) }})
 	if err != nil {
 		return err
 	}
@@ -296,7 +318,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if _, err := metricsReg.GaugeFunc("db_up", "Database reachability: 1 up, 0 down.", func() float64 {
 		ctx, cancel := scrapeCtx()
 		defer cancel()
-		if err := pool.Ping(ctx); err != nil {
+		if err := probes.Ping(ctx); err != nil {
 			return 0
 		}
 		return 1
@@ -312,6 +334,23 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return float64(rawPool.Stat().IdleConns())
 	}); err != nil {
 		return err
+	}
+	if _, err := metricsReg.GaugeFunc("db_pool_max", "Most connections the request pool opens.", func() float64 {
+		return float64(rawPool.Stat().MaxConns())
+	}); err != nil {
+		return err
+	}
+	for name, total := range map[string]struct {
+		help string
+		read func(*pgxpool.Stat) float64
+	}{
+		"db_pool_waits_total":          {"Requests that found no idle connection.", func(s *pgxpool.Stat) float64 { return float64(s.EmptyAcquireCount()) }},
+		"db_pool_wait_seconds_total":   {"Seconds those requests waited for one.", func(s *pgxpool.Stat) float64 { return s.EmptyAcquireWaitTime().Seconds() }},
+		"db_pool_canceled_waits_total": {"Requests that gave up waiting for a connection.", func(s *pgxpool.Stat) float64 { return float64(s.CanceledAcquireCount()) }},
+	} {
+		if _, err := metricsReg.CounterFunc(name, total.help, func() float64 { return total.read(rawPool.Stat()) }); err != nil {
+			return err
+		}
 	}
 	if _, err := metricsReg.GaugeFunc("jobs_queued", "Queued jobs awaiting claim.", func() float64 {
 		ctx, cancel := scrapeCtx()
@@ -1838,6 +1877,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		BodyLimit:          requestBodyLimit(cfg),
 		RequestTimeout:     httpserver.DefaultRequestTimeout,
 		LongLived:          isConversationStream,
+		Deadline:           transferDeadline(cfg),
 		Logger:             logger,
 	}, router)
 	if err != nil {

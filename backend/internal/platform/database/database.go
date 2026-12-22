@@ -54,6 +54,17 @@ func RequestOptions() Options {
 	return opts
 }
 
+// ProbeOptions suits health checks, which must measure the database and not
+// the queue of a busy request pool: two connections of their own, one always
+// open, that give up before the readiness probe does.
+func ProbeOptions() Options {
+	opts := RequestOptions()
+	opts.MaxConns, opts.MinConns = 2, 1
+	opts.ConnectTimeout = time.Second
+	opts.StatementTimeout = 2 * time.Second
+	return opts
+}
+
 // Pool wraps the pgx pool with validated limits.
 type Pool struct {
 	pool *pgxpool.Pool
