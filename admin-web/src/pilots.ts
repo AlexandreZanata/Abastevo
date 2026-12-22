@@ -27,7 +27,12 @@ export class PilotsView {
   // An approval whose answer was lost repeats the same operation.
   private pending: { organizationId: string; reason: string; operationId: string } | null = null;
 
-  constructor(private readonly api: AdminApi, private readonly newId: () => string) {
+  constructor(
+    private readonly api: AdminApi,
+    private readonly newId: () => string,
+    private readonly allows: (permission: string) => boolean,
+    private readonly approved: () => void,
+  ) {
     node<HTMLButtonElement>('pilots-refresh').addEventListener('click', () => void this.load());
   }
 
@@ -73,7 +78,9 @@ export class PilotsView {
     try {
       await this.api.approvePilot(pilot.organization_id, pilot.revision, text, this.pending.operationId);
       this.pending = null;
-      if (ticket === this.generation) await this.load(`${pilot.name || 'Empresa'} liberada. O responsável já pode concluir a configuração.`);
+      if (ticket !== this.generation) return;
+      this.approved();
+      await this.load(`${pilot.name || 'Empresa'} liberada. O responsável já pode concluir a configuração.`);
     } catch (failure) {
       if (ticket !== this.generation) return;
       node('pilots-status').textContent = '';
@@ -97,6 +104,7 @@ export class PilotsView {
       const item = add(list, 'li', '');
       add(item, 'h3', pilot.name || 'Cadastro sem nome');
       add(item, 'p', `Pedido em ${new Date(pilot.requested_at).toLocaleString('pt-BR')}. Protocolo: ${pilot.organization_id}`);
+      if (!this.allows('companies.manage')) return;
       const form = add(item, 'form', '', { class: 'admin-form' });
       const id = `pilot-reason-${index}`;
       const label = add(form, 'label', 'Como você conferiu esta empresa', { class: 'admin-control', for: id });
