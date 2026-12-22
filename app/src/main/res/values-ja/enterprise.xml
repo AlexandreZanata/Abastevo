@@ -4,7 +4,7 @@
     <string name="enterprise_invitation_entry">企業に参加</string>
     <string name="enterprise_invitation_entry_hint">所属企業の確認、招待の利用、無料パイロットへの申し込みができます。</string>
     <string name="enterprise_invitation_title">Abastevo Empresas</string>
-    <string name="enterprise_invitation_intro">企業の担当者から受け取ったコードを入力してください。</string>
+    <string name="enterprise_invitation_intro">企業の担当者から受け取ったコードを入力するか、リンクを貼り付けてください。</string>
     <string name="enterprise_invitation_account_required">招待を確認して回答するには、個人のAbastevoアカウントにログインしてください。</string>
     <string name="enterprise_invitation_code_label">招待コード</string>
     <string name="enterprise_invitation_preview">招待を確認</string>

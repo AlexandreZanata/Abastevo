@@ -4,7 +4,7 @@
     <string name="enterprise_invitation_entry">Присоединиться к организации</string>
     <string name="enterprise_invitation_entry_hint">Список компаний, приглашения и заявка на бесплатный пилот.</string>
     <string name="enterprise_invitation_title">Abastevo Empresas</string>
-    <string name="enterprise_invitation_intro">Введите код, который вам отправил ответственный сотрудник организации.</string>
+    <string name="enterprise_invitation_intro">Введите код или вставьте ссылку, которую вам отправил ответственный сотрудник организации.</string>
     <string name="enterprise_invitation_account_required">Войдите в личный аккаунт Abastevo, чтобы просмотреть приглашение и ответить на него.</string>
     <string name="enterprise_invitation_code_label">Код приглашения</string>
     <string name="enterprise_invitation_preview">Просмотреть приглашение</string>

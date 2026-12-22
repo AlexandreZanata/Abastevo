@@ -61,7 +61,7 @@ class StorePurchaseHttpClient internal constructor(
         } catch (_: StoreSignInRequired) {
             return StoreVerification.SignInRequired
         } catch (limited: ContributionRateLimited) {
-            return StoreVerification.RetryLater(limited.retryAfterSeconds)
+            return StoreVerification.RetryLater(limited.retryAfterSeconds, newOperation = true)
         } catch (refused: PhotoOperationRefused) {
             return refusal(refused)
         } catch (failure: IOException) {
@@ -76,7 +76,11 @@ class StorePurchaseHttpClient internal constructor(
         400, 404 -> StoreVerification.Invalid
         401 -> StoreVerification.SignInRequired
         403 -> StoreVerification.Denied
-        409, 429 -> StoreVerification.RetryLater(refused.retryAfterSeconds)
+        // The purchase token, not the operation ID, keeps a purchase from counting twice.
+        409, 429 -> StoreVerification.RetryLater(
+            refused.retryAfterSeconds,
+            newOperation = refused.status == 429 || refused.code == "subscription.conflict",
+        )
         else -> StoreVerification.Unavailable
     }
 

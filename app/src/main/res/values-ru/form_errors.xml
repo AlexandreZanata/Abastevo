@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_error_email">Введите адрес почты полностью, например name@example.com.</string>
+    <string name="auth_error_key_format">В ключе 32 буквы и цифры, не считая дефисов. В нём не бывает i, l, o, 0 и 1.</string>
+    <string name="auth_error_code_used">Этот код уже использован. Запросите новый. Если аккаунт уже создан, войдите с ключом или восстановите его.</string>
+    <string name="auth_error_too_many">Слишком много запросов подряд. Подождите немного и попробуйте снова.</string>
+    <string name="auth_error_too_many_minutes">Слишком много запросов подряд. Попробуйте снова через %1$d мин.</string>
+    <string name="auth_error_signups_full">Сейчас создаётся очень много аккаунтов. Попробуйте позже.</string>
+    <string name="auth_error_device_limit">Ваш аккаунт открыт на слишком многих устройствах. Выйдите на одном из них и попробуйте снова.</string>
+    <string name="auth_error_server">Abastevo сейчас не отвечает. Это не ваша ошибка. Попробуйте снова чуть позже.</string>
+    <string name="auth_error_last_owner">Вы единственный владелец компании в Abastevo. Передайте её другому человеку, прежде чем удалять аккаунт.</string>
+    <string name="auth_error_google_no_account">На этом устройстве не найден аккаунт Google. Добавьте его в настройках Android или используйте почту.</string>
+    <string name="auth_error_other_account">Это данные другого аккаунта. Используйте тот же аккаунт, который уже открыт здесь.</string>
+    <string name="auth_code_destination">Введите 6-значный код, отправленный на %1$s.</string>
+    <string name="auth_code_help">Ничего не пришло? Проверьте папку «Спам» и адрес почты. Код действует 10 минут.</string>
+    <string name="auth_working">Подождите, это может занять несколько секунд…</string>
+    <string name="premium_restore_retry">Сейчас не удалось восстановить покупку. Она сохранена в Google Play. Попробуйте снова чуть позже.</string>
+    <string name="enterprise_invitation_code_incomplete">Код введён не полностью. Скопируйте код или ссылку приглашения ещё раз.</string>
+    <string name="enterprise_invitation_conflict">На это приглашение уже ответили, или оно изменилось. Попросите ответственного сотрудника выдать новое.</string>
+    <string name="enterprise_invitation_managed">Этим аккаунтом управляет компания, поэтому он не может присоединиться к другой. Используйте личный аккаунт.</string>
+</resources>

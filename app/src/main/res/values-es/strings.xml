@@ -1506,7 +1506,7 @@
     <string name="premium_purchase_pending">Tu pago está pendiente en Google Play. Premium empieza solo cuando el pago se confirme y se verifique.</string>
     <string name="premium_purchase_cancelled">Compra cancelada. No se compró nada.</string>
     <string name="premium_purchase_verified">Compra verificada con Google Play.</string>
-    <string name="premium_purchase_denied">No se pudo confirmar esta compra para esta cuenta, así que no se concedió acceso.</string>
+    <string name="premium_purchase_denied">No se pudo confirmar esta compra para esta cuenta, así que no se concedió acceso. Si la compraste con otra cuenta de Abastevo, entra en ella.</string>
     <string name="premium_purchase_retry">No se pudo confirmar la compra ahora. Sigue guardada en Google Play y se volverá a comprobar.</string>
     <string name="premium_purchase_store_error">Google Play no pudo completar la solicitud. Inténtalo más tarde.</string>
     <string name="premium_purchase_already_owned">Esta cuenta de Google ya tiene esta suscripción. Restáurala en esta cuenta.</string>
@@ -1522,7 +1522,6 @@
     <string name="auth_email_helper">Tu correo es privado y se usa para verificar y recuperar tu cuenta.</string>
     <string name="auth_send_code">Enviar código</string>
     <string name="auth_email_verification_title">Verifica tu correo</string>
-    <string name="auth_email_check_inbox">Busca en tu correo el código de 6 dígitos.</string>
     <string name="auth_verify_code">Verificar código</string>
     <string name="auth_resend_code">Reenviar código</string>
     <string name="auth_resend_after">Reenviar en %1$d s</string>

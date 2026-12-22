@@ -1504,7 +1504,7 @@
     <string name="premium_purchase_pending">您的付款在 Google Play 中待处理。付款确认并验证后 Premium 才会开始。</string>
     <string name="premium_purchase_cancelled">购买已取消，未购买任何内容。</string>
     <string name="premium_purchase_verified">已通过 Google Play 验证购买。</string>
-    <string name="premium_purchase_denied">无法为此账号确认这笔购买，因此未授予访问权限。</string>
+    <string name="premium_purchase_denied">无法为此账号确认这笔购买，因此未授予访问权限。如果您是用另一个 Abastevo 账户购买的，请登录该账户。</string>
     <string name="premium_purchase_retry">目前无法确认购买。它仍保存在 Google Play 中，稍后会再次检查。</string>
     <string name="premium_purchase_store_error">Google Play 无法完成请求，请稍后再试。</string>
     <string name="premium_purchase_already_owned">此 Google 账号已拥有该订阅。请将其恢复到此账号。</string>
@@ -1520,7 +1520,6 @@
     <string name="auth_email_helper">电子邮箱不会公开，仅用于验证和恢复账户。</string>
     <string name="auth_send_code">发送验证码</string>
     <string name="auth_email_verification_title">验证电子邮箱</string>
-    <string name="auth_email_check_inbox">请查看邮件中的 6 位验证码。</string>
     <string name="auth_verify_code">验证</string>
     <string name="auth_resend_code">重新发送验证码</string>
     <string name="auth_resend_after">%1$d 秒后可重新发送</string>

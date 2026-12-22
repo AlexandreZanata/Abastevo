@@ -4,7 +4,7 @@
     <string name="enterprise_invitation_entry">加入企业</string>
     <string name="enterprise_invitation_entry_hint">查看所属企业、使用邀请或申请免费试点。</string>
     <string name="enterprise_invitation_title">Abastevo Empresas</string>
-    <string name="enterprise_invitation_intro">请输入企业负责人发送给您的代码。</string>
+    <string name="enterprise_invitation_intro">请输入企业负责人发送给您的代码，或粘贴邀请链接。</string>
     <string name="enterprise_invitation_account_required">请登录您的Abastevo个人账户，以查看并回复邀请。</string>
     <string name="enterprise_invitation_code_label">邀请码</string>
     <string name="enterprise_invitation_preview">查看邀请</string>

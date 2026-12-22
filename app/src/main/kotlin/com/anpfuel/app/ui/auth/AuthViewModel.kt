@@ -12,6 +12,7 @@ import com.anpfuel.application.portable.GoogleSignInResult
 import com.anpfuel.data.repository.OwnerLocalErasure
 import com.anpfuel.domain.account.GoogleNonce
 import com.anpfuel.domain.account.PublicName
+import com.anpfuel.domain.portable.AccountInput
 import com.anpfuel.domain.portable.PortableAuth
 import com.anpfuel.domain.portable.PortableAuth.CodePurpose
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -72,6 +73,31 @@ sealed interface AuthUiError {
     data object ReauthenticationRequired : AuthUiError
     data object EmailLoginRetired : AuthUiError
     data object GoogleUnavailable : AuthUiError
+    data object GoogleNoAccount : AuthUiError
+    data object InvalidEmail : AuthUiError
+    data object InvalidKeyFormat : AuthUiError
+    data object UsedCode : AuthUiError
+    data class TooManyRequests(val minutes: Int?) : AuthUiError
+    data object SignupsFull : AuthUiError
+    data object DeviceLimit : AuthUiError
+    data object ServerUnavailable : AuthUiError
+    data object LastOwner : AuthUiError
+    data object OtherAccount : AuthUiError
+}
+
+/** The form fields an error message can sit under (B-BR-FORM-01). */
+enum class AuthField { NAME, EMAIL, CODE, KEY }
+
+/** The field of [step] this error is about, or null when it belongs to the whole form. */
+fun AuthUiError.fieldAt(step: AuthStep): AuthField? = when (this) {
+    AuthUiError.InvalidName -> AuthField.NAME.takeIf { step in setOf(AuthStep.SIGNUP_FORM, AuthStep.CONFIRM_NAME, AuthStep.EDIT_NAME) }
+    AuthUiError.InvalidEmail, AuthUiError.AddressLinked, AuthUiError.RecoveryNoAccount ->
+        AuthField.EMAIL.takeIf { step in setOf(AuthStep.SIGNUP_FORM, AuthStep.RECOVERY_FORM, AuthStep.ATTACH_EMAIL) }
+    AuthUiError.WrongCode, AuthUiError.ExpiredCode, AuthUiError.LockedCode, AuthUiError.UsedCode ->
+        AuthField.CODE.takeIf { step == AuthStep.CODE_SENT }
+    AuthUiError.WrongKey, AuthUiError.InvalidKeyFormat ->
+        AuthField.KEY.takeIf { step in setOf(AuthStep.KEY_ENTRY, AuthStep.REAUTHENTICATION) }
+    else -> null
 }
 
 data class AuthUiState(
@@ -245,6 +271,10 @@ class AuthViewModel @Inject constructor(
             _uiState.update { it.copy(error = AuthUiError.InvalidName) }
             return
         }
+        if (!AccountInput.isEmail(state.email)) {
+            _uiState.update { it.copy(error = AuthUiError.InvalidEmail) }
+            return
+        }
         beginBusy(state)
         viewModelScope.launch {
             when (val result = onIo { authFlow.requestCode(state.email, state.purpose, locale) }) {
@@ -252,7 +282,7 @@ class AuthViewModel @Inject constructor(
                     _uiState.value = state.copy(step = AuthStep.CODE_SENT, resendSeconds = 60, code = "", error = null)
                     startResend()
                 }
-                is AuthApiResult.Err -> _uiState.value = state.copy(error = mapError(result.verdict))
+                is AuthApiResult.Err -> _uiState.value = state.copy(error = mapError(result))
             }
         }
     }
@@ -296,7 +326,7 @@ class AuthViewModel @Inject constructor(
                         resetResend()
                         _uiState.value = onIo { signedInState(result.value) }
                     }
-                    is AuthApiResult.Err -> restoreOrReauthenticate(state, result.verdict)
+                    is AuthApiResult.Err -> restoreOrReauthenticate(state, result)
                 }
             } else {
                 val result = onIo {
@@ -317,7 +347,7 @@ class AuthViewModel @Inject constructor(
                             error = AuthUiError.SecureStorage.takeUnless { issued.sessionSaved },
                         )
                     }
-                    is AuthApiResult.Err -> restore(state, mapError(result.verdict))
+                    is AuthApiResult.Err -> restore(state, mapError(result))
                 }
             }
         }
@@ -326,6 +356,10 @@ class AuthViewModel @Inject constructor(
     fun onLoginWithKey() {
         val state = _uiState.value
         if (state.step !in setOf(AuthStep.KEY_ENTRY, AuthStep.KEY_ISSUED, AuthStep.REAUTHENTICATION)) return
+        if (state.step != AuthStep.KEY_ISSUED && !AccountInput.isAccountKey(state.accountKey)) {
+            _uiState.update { it.copy(error = AuthUiError.InvalidKeyFormat) }
+            return
+        }
         AccountKeyUnlockSession.grant.reset()
         beginBusy(state)
         viewModelScope.launch {
@@ -347,7 +381,11 @@ class AuthViewModel @Inject constructor(
             }
             when (result) {
                 is AuthApiResult.Ok -> finishSignIn(state)
-                is AuthApiResult.Err -> restore(state.copy(accountKey = ""), mapError(result.verdict))
+                is AuthApiResult.Err -> {
+                    // Typing 32 characters again because the connection failed is punishment, not safety.
+                    val error = mapError(result)
+                    restore(if (error.keepsTypedKey) state else state.copy(accountKey = ""), error)
+                }
             }
         }
     }
@@ -363,6 +401,7 @@ class AuthViewModel @Inject constructor(
             when (val credential = gateway.request(nonce.claim)) {
                 GoogleSignInResult.Cancelled -> restore(state, null)
                 GoogleSignInResult.Unavailable -> restore(state, AuthUiError.GoogleUnavailable)
+                GoogleSignInResult.NoAccount -> restore(state, AuthUiError.GoogleNoAccount)
                 is GoogleSignInResult.Selected -> {
                     if (state.step == AuthStep.LINK_GOOGLE) {
                         linkGoogle(state, credential.idToken, nonce.raw)
@@ -389,7 +428,7 @@ class AuthViewModel @Inject constructor(
             authFlow.loginWithGoogle(credential.idToken, rawNonce, expectedAccount)
         }
         when (result) {
-            is AuthApiResult.Err -> restore(state, mapError(result.verdict))
+            is AuthApiResult.Err -> restore(state, mapError(result))
             is AuthApiResult.Ok -> {
                 if (!result.value.profileComplete && resumeAfterFreshProof == null) {
                     _uiState.value = AuthUiState(
@@ -404,7 +443,7 @@ class AuthViewModel @Inject constructor(
     private suspend fun linkGoogle(state: AuthUiState, idToken: String, rawNonce: String) {
         when (val result = onIo { authFlow.linkGoogle(idToken, rawNonce) }) {
             is AuthApiResult.Ok -> _uiState.value = onIo { signedInState() }
-            is AuthApiResult.Err -> restoreOrReauthenticate(state, result.verdict)
+            is AuthApiResult.Err -> restoreOrReauthenticate(state, result)
         }
     }
 
@@ -463,8 +502,8 @@ class AuthViewModel @Inject constructor(
         _uiState.value = state.copy(step = AuthStep.REAUTHENTICATION, accountKey = "", error = error)
     }
 
-    private fun restoreOrReauthenticate(state: AuthUiState, verdict: String) {
-        val error = mapError(verdict)
+    private fun restoreOrReauthenticate(state: AuthUiState, refusal: AuthApiResult.Err) {
+        val error = mapError(refusal)
         if (error == AuthUiError.ReauthenticationRequired) {
             enterReauthentication(state.copy(resendSeconds = _uiState.value.resendSeconds), state.step, error)
         } else restore(state, error)
@@ -501,7 +540,7 @@ class AuthViewModel @Inject constructor(
                     _uiState.value = onIo { signedInState(result.value) }
                     if (state.step == AuthStep.CONFIRM_NAME) _navigation.emit(AuthNavigation.NavigateBack)
                 }
-                is AuthApiResult.Err -> restore(state, mapError(result.verdict))
+                is AuthApiResult.Err -> restore(state, mapError(result))
             }
         }
     }
@@ -643,10 +682,29 @@ class AuthViewModel @Inject constructor(
     companion object {
         private val codeFormSteps = setOf(AuthStep.SIGNUP_FORM, AuthStep.RECOVERY_FORM, AuthStep.ATTACH_EMAIL, AuthStep.CODE_SENT)
 
+        private val AuthUiError.keepsTypedKey: Boolean
+            get() = this == AuthUiError.Offline || this == AuthUiError.ServerUnavailable ||
+                this == AuthUiError.DeviceLimit || this is AuthUiError.TooManyRequests
+
+        fun mapError(refusal: AuthApiResult.Err): AuthUiError {
+            val error = mapError(refusal.verdict)
+            val wait = refusal.retryAfterSeconds
+            return if (error is AuthUiError.TooManyRequests && wait != null) {
+                AuthUiError.TooManyRequests(((wait + 59L) / 60L).toInt())
+            } else error
+        }
+
         fun mapError(verdict: String): AuthUiError = when (verdict) {
             AuthFlow.CLIENT_INVALID -> AuthUiError.InvalidInput
+            AuthFlow.OTHER_ACCOUNT -> AuthUiError.OtherAccount
             AuthFlow.SECURE_STORAGE_UNAVAILABLE -> AuthUiError.SecureStorage
-            PortableAuth.Verdict.CODE_UNKNOWN, PortableAuth.Verdict.CODE_CONSUMED -> AuthUiError.WrongCode
+            PortableAuth.Verdict.CODE_UNKNOWN -> AuthUiError.WrongCode
+            PortableAuth.Verdict.CODE_CONSUMED -> AuthUiError.UsedCode
+            PortableAuth.Verdict.CLIENT_RATE_LIMITED -> AuthUiError.TooManyRequests(null)
+            PortableAuth.Verdict.ADMISSION_EXHAUSTED -> AuthUiError.SignupsFull
+            PortableAuth.Verdict.SESSION_BUDGET_EXHAUSTED -> AuthUiError.DeviceLimit
+            PortableAuth.Verdict.LAST_OWNER -> AuthUiError.LastOwner
+            "email-invalid" -> AuthUiError.InvalidEmail
             "mail-delivery-unavailable" -> AuthUiError.MailDeliveryUnavailable
             "code-resend-cooldown" -> AuthUiError.CodeCooldown
             "key-invalid" -> AuthUiError.WrongKey
@@ -667,6 +725,7 @@ class AuthViewModel @Inject constructor(
             PortableAuth.Verdict.EMAIL_LOGIN_RETIRED -> AuthUiError.EmailLoginRetired
             PortableAuth.Verdict.PROVIDER_UNAVAILABLE, "oidc-unavailable" -> AuthUiError.GoogleUnavailable
             PortableAuth.UNAVAILABLE -> AuthUiError.Offline
+            PortableAuth.SERVER_UNAVAILABLE -> AuthUiError.ServerUnavailable
             else -> if (verdict.startsWith("oidc-") || verdict.startsWith("link-")) AuthUiError.ProviderDenied
                 else AuthUiError.Unknown
         }

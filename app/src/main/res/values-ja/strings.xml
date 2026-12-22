@@ -1504,7 +1504,7 @@
     <string name="premium_purchase_pending">Google Playでの支払いが保留中です。Premiumは支払いが承認・確認されてから開始されます。</string>
     <string name="premium_purchase_cancelled">購入はキャンセルされました。何も購入されていません。</string>
     <string name="premium_purchase_verified">Google Playで購入が確認されました。</string>
-    <string name="premium_purchase_denied">このアカウントでは購入を確認できなかったため、アクセスは付与されていません。</string>
+    <string name="premium_purchase_denied">このアカウントでは購入を確認できなかったため、アクセスは付与されていません。別のAbastevoアカウントで購入した場合は、そのアカウントでログインしてください。</string>
     <string name="premium_purchase_retry">現在購入を確認できません。購入はGoogle Playに保存されたままで、後で再確認されます。</string>
     <string name="premium_purchase_store_error">Google Playでリクエストを完了できませんでした。しばらくしてからもう一度お試しください。</string>
     <string name="premium_purchase_already_owned">このGoogleアカウントはすでにこのサブスクリプションを持っています。このアカウントに復元してください。</string>
@@ -1520,7 +1520,6 @@
     <string name="auth_email_helper">メールアドレスは非公開で、アカウントの確認と復旧に使用します。</string>
     <string name="auth_send_code">コードを送信</string>
     <string name="auth_email_verification_title">メールアドレスを確認</string>
-    <string name="auth_email_check_inbox">メールに届いた6桁のコードを確認してください。</string>
     <string name="auth_verify_code">コードを確認</string>
     <string name="auth_resend_code">コードを再送信</string>
     <string name="auth_resend_after">%1$d 秒後に再送信</string>

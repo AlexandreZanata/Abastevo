@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_error_email">Escribe un correo completo, como nombre@ejemplo.com.</string>
+    <string name="auth_error_key_format">La clave tiene 32 letras y números, sin contar los guiones. Nunca usa i, l, o, 0 ni 1.</string>
+    <string name="auth_error_code_used">Este código ya se usó. Pide otro. Si la cuenta ya se creó, entra con tu clave o recupérala.</string>
+    <string name="auth_error_too_many">Demasiadas solicitudes seguidas. Espera un poco e inténtalo de nuevo.</string>
+    <string name="auth_error_too_many_minutes">Demasiadas solicitudes seguidas. Inténtalo de nuevo en %1$d min.</string>
+    <string name="auth_error_signups_full">Se están creando muchas cuentas ahora. Inténtalo más tarde.</string>
+    <string name="auth_error_device_limit">Tu cuenta está abierta en demasiados dispositivos. Cierra la sesión en uno e inténtalo de nuevo.</string>
+    <string name="auth_error_server">Abastevo no responde en este momento. No es un error tuyo. Inténtalo de nuevo en unos instantes.</string>
+    <string name="auth_error_last_owner">Eres la única persona propietaria de una empresa en Abastevo. Transfiérela a otra persona antes de eliminar tu cuenta.</string>
+    <string name="auth_error_google_no_account">No se encontró ninguna cuenta de Google en este dispositivo. Añade una en los ajustes de Android o usa tu correo.</string>
+    <string name="auth_error_other_account">Este acceso es de otra cuenta. Usa la misma cuenta que ya está abierta aquí.</string>
+    <string name="auth_code_destination">Escribe el código de 6 dígitos enviado a %1$s.</string>
+    <string name="auth_code_help">¿No llegó? Mira en la carpeta de spam y comprueba que el correo sea correcto. El código vale 10 minutos.</string>
+    <string name="auth_working">Espera, esto puede tardar unos segundos…</string>
+    <string name="premium_restore_retry">No se pudo restaurar la compra ahora. Sigue guardada en Google Play. Inténtalo de nuevo en unos instantes.</string>
+    <string name="enterprise_invitation_code_incomplete">Este código no está completo. Copia de nuevo el código o el enlace de la invitación.</string>
+    <string name="enterprise_invitation_conflict">Esta invitación ya se respondió o cambió. Pide una nueva al responsable.</string>
+    <string name="enterprise_invitation_managed">Esta cuenta la administra una empresa y no puede unirse a otra. Usa tu cuenta personal.</string>
+</resources>

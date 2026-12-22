@@ -74,6 +74,7 @@ fun PremiumScreen(
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             viewModel.refresh()
+            viewModel.onReturnFromStore()
         }
     }
     // B-BR-ADS-01: the ad offer follows the verified status shown here.

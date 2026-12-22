@@ -34,6 +34,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -55,6 +56,7 @@ enum class PremiumNotice {
     PURCHASE_OWNER_CHANGED,
     RESTORE_DONE,
     RESTORE_NONE,
+    RESTORE_RETRY,
     RESTORE_OTHER_ACCOUNT,
 }
 
@@ -99,6 +101,7 @@ private val purchaseNotices = setOf(
     PremiumNotice.PURCHASE_OWNER_CHANGED,
     PremiumNotice.RESTORE_DONE,
     PremiumNotice.RESTORE_NONE,
+    PremiumNotice.RESTORE_RETRY,
     PremiumNotice.RESTORE_OTHER_ACCOUNT,
 )
 
@@ -342,6 +345,30 @@ class PremiumViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The person is back from the Play sheet. Play normally reports the result at once; when it
+     * does not, stop waiting so the page never stays on "waiting for Google Play".
+     */
+    fun onReturnFromStore() {
+        val sheet = launch ?: return
+        if (state.value.purchasePhase != PremiumPurchasePhase.LAUNCHING) return
+        viewModelScope.launch {
+            delay(STORE_RESULT_GRACE_MILLIS)
+            if (sheet !== launch || state.value.purchasePhase != PremiumPurchasePhase.LAUNCHING) return@launch
+            val owned = ownedSubscriptions().orEmpty().filter { sheet.offer.sells(it) && it.boundTo(sheet.offer.accountBinding) }
+            if (sheet !== launch || state.value.purchasePhase != PremiumPurchasePhase.LAUNCHING) return@launch
+            when {
+                !currentAttempt(sheet.owner, sheet.attempt) -> Unit
+                owned.any { it.state == StorePurchaseState.PENDING } -> markPending(sheet.offer)
+                else -> {
+                    // The sheet stays known, so a late result is still handled.
+                    state.value = state.value.copy(purchasePhase = PremiumPurchasePhase.IDLE)
+                    if (owned.any { it.state == StorePurchaseState.PURCHASED }) retryVerification()
+                }
+            }
+        }
+    }
+
     private fun PremiumUiState.offers(offer: StoreOffer, plan: StorePlan): Boolean =
         !loading && !storePending && eligibility == PurchaseEligibility.AVAILABLE &&
             status?.playOffer == offer && plan in plans
@@ -381,9 +408,14 @@ class PremiumViewModel @Inject constructor(
                 StoreRestoreResult.NothingToRestore -> reconcileIfPending(PremiumNotice.RESTORE_NONE)
                 StoreRestoreResult.OtherAccount -> finishPurchase(PremiumNotice.RESTORE_OTHER_ACCOUNT)
                 StoreRestoreResult.Pending -> markPending(offer)
-                StoreRestoreResult.InProgress -> applyOutcome(owner, StorePurchaseOutcome.InProgress)
+                StoreRestoreResult.InProgress -> finishPurchase(PremiumNotice.RESTORE_RETRY)
                 StoreRestoreResult.StoreUnavailable -> finishPurchase(PremiumNotice.PURCHASE_STORE_ERROR)
-                is StoreRestoreResult.NotRestored -> applyOutcome(owner, result.verification)
+                // Trying again must restore again: a restored purchase is already acknowledged,
+                // so the verification retry would find nothing to send.
+                is StoreRestoreResult.NotRestored -> when (result.verification) {
+                    StoreVerification.Unavailable, is StoreVerification.RetryLater -> finishPurchase(PremiumNotice.RESTORE_RETRY)
+                    else -> applyOutcome(owner, result.verification)
+                }
             }
         }
     }
@@ -623,6 +655,10 @@ class PremiumViewModel @Inject constructor(
         purchaseGeneration++
         launch = null
         pending = null
+    }
+
+    private companion object {
+        const val STORE_RESULT_GRACE_MILLIS = 5_000L
     }
 
     private fun noticeFor(error: Exception): PremiumNotice = when (error) {

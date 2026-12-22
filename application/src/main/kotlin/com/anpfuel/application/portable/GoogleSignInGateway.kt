@@ -9,4 +9,7 @@ sealed interface GoogleSignInResult {
     class Selected(val idToken: String, val displayName: String?) : GoogleSignInResult
     data object Cancelled : GoogleSignInResult
     data object Unavailable : GoogleSignInResult
+
+    /** The device has no Google account to offer. */
+    data object NoAccount : GoogleSignInResult
 }
