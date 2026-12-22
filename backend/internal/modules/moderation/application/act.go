@@ -33,7 +33,10 @@ type ActPorts struct {
 	// (B-BR-DRIVER-PHOTO-03). It fails when the owner already replaced or
 	// removed it, so the action never reaches a newer photo.
 	RemoveDriverPhoto func(ctx context.Context, tx pgx.Tx, photoID string) error
-	EnqueueJob        func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error
+	// SettleComment hides an invalidated station comment, or returns a
+	// flagged one to visible when the report was refused (B-BR-BO-22).
+	SettleComment func(ctx context.Context, tx pgx.Tx, commentID string, hide bool) error
+	EnqueueJob    func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error
 }
 
 // Caller carries the accountable operator identity. It arrives from
@@ -120,6 +123,10 @@ func Act(ctx context.Context, p ActPorts, caller Caller, dto ActDTO) (ActResult,
 	if removesPhoto && p.RemoveDriverPhoto == nil {
 		return ActResult{}, domain.ErrActionForbidden
 	}
+	settlesComment := c.TargetType == domain.TargetComment && (probe.Action == domain.ActionInvalidate || probe.Action == domain.ActionDismiss)
+	if settlesComment && p.SettleComment == nil {
+		return ActResult{}, domain.ErrActionForbidden
+	}
 	kind, payload := actionJob(c, probe)
 	storedID, err := p.Store.RecordAction(ctx, probe, toStatus, kind, payload, "moderation:"+c.ID+":"+probe.ID,
 		func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
@@ -145,6 +152,11 @@ func Act(ctx context.Context, p ActPorts, caller Caller, dto ActDTO) (ActResult,
 			}
 			if removesPhoto {
 				if err := p.RemoveDriverPhoto(ctx, tx, c.TargetID); err != nil {
+					return err
+				}
+			}
+			if settlesComment {
+				if err := p.SettleComment(ctx, tx, c.TargetID, probe.Action == domain.ActionInvalidate); err != nil {
 					return err
 				}
 			}

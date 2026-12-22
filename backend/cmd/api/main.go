@@ -21,6 +21,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/cmd/internal/claimdocuments"
+
 	"github.com/jackc/pgx/v5"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
@@ -118,6 +120,7 @@ import (
 	usageadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/adapters"
 	usagehttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/adapters/http"
 	usageapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/usage/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/backoffice"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/clientbudget"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
@@ -371,6 +374,12 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	profileadapters.Handler{
 		Store: profileadapters.Store{Q: dbstationprofile.New(pool.Underlying())},
 		Representation: func(ctx context.Context, stationID, cnpj string) (bool, error) {
+			// A company change in the official registry ends the badge at once.
+			if station, err := stations.Detail(ctx, stationID); err != nil {
+				return false, err
+			} else if station.CNPJNormalized != nil && *station.CNPJNormalized != cnpj {
+				return false, nil
+			}
 			return (profileadapters.ReviewDecisions{Pool: pool.Underlying()}).HasRepresentation(ctx, stationID, cnpj, func(ctx context.Context, accountID string) (bool, error) {
 				account, found, err := accountStore.GetAccount(ctx, accountID)
 				if err != nil || !found {
@@ -774,6 +783,14 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		Clock: time.Now,
 		NewID: newUUID,
 		OperatorOf: func(ctx context.Context, stationID string) (string, string, bool, error) {
+			// The official registry names the company of nearly every station.
+			station, err := stations.Detail(ctx, stationID)
+			if err != nil {
+				return "", "", false, err
+			}
+			if station.CNPJNormalized != nil && *station.CNPJNormalized != "" {
+				return *station.CNPJNormalized, "registry", true, nil
+			}
 			operator, found, err := profileStore.CurrentOperator(ctx, stationID)
 			if err != nil || !found {
 				return "", "", false, err
@@ -782,28 +799,34 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}
 	privateProfiles := router.With(privateProfileUnavailable)
-	profileadapters.ClaimHandler{
-		Ports: profileClaimPorts,
-		Sessions: func(ctx context.Context, familyID, accessToken string) (string, error) {
-			return accountService.ValidateAccess(ctx, familyID, accessToken)
-		},
-	}.RegisterRoutes(privateProfiles)
-	// Private proof intake (P30-T04). Object storage is unprovisioned:
-	// Bytes stays nil so intake refuses with 503 instead of any
-	// approval fallback. Wire it with the storage scope when that
-	// lands; nothing else changes.
+	// Requests and documents (B-BR-BO-37): closed unless the switch is on, and
+	// then every request needs the device's signature and the same account's
+	// session. Without the switch nothing reaches storage.
+	claimRoutes, claimBytes := privateProfiles, profileapplication.ProofBytes(nil)
+	if cfg.StationClaimsEnabled {
+		claimBytes = claimdocuments.Storage{Config: cfg.R2}
+		claimVerifier := &identityauth.Verifier{Pool: pool.Underlying(), Authority: cfg.CanonicalHost, MaxBody: maxProfileBody}
+		claimRoutes = router.With(documentSlots(4), requireSignedProfile(func(r *http.Request) (string, error) {
+			id, err := claimVerifier.Verify(r.Context(), r)
+			if err != nil {
+				return "", err
+			}
+			owner, _, err := accountStore.FindBindingOwner(r.Context(), id.ContributorID)
+			return owner, err
+		}))
+	}
+	claimSessions := signedProfileSession(func(ctx context.Context, familyID, accessToken string) (string, error) {
+		return accountService.ValidateAccess(ctx, familyID, accessToken)
+	})
+	profileadapters.ClaimHandler{Ports: profileClaimPorts, Sessions: claimSessions}.RegisterRoutes(claimRoutes)
 	profileadapters.ProofHandler{
 		Ports: profileapplication.ProofPorts{
 			Proofs: profileadapters.ProofStore{Q: dbstationprofile.New(pool.Underlying())},
 			Claims: profileadapters.ClaimStore{Q: dbstationprofile.New(pool.Underlying())},
-			Clock:  time.Now,
-			NewID:  newUUID,
-			Bytes:  nil,
+			Clock:  time.Now, NewID: newUUID, Bytes: claimBytes,
 		},
-		Sessions: func(ctx context.Context, familyID, accessToken string) (string, error) {
-			return accountService.ValidateAccess(ctx, familyID, accessToken)
-		},
-	}.RegisterRoutes(privateProfiles)
+		Sessions: claimSessions,
+	}.RegisterRoutes(claimRoutes)
 	// Scoped business management (P31-T04). Same composition rule:
 	// grant/operator checks, feedback reply submission and business
 	// attribution arrive as closures so modules never cross-read.
@@ -1125,7 +1148,13 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// Optional administrative surface (ADR-023). No configured key hash means
 	// no route is mounted and every /v1/admin/* path stays 404.
 	if adminSurface, ok := newAdminHandler(cfg, pool.Underlying(), trustedProxies); ok {
+		screens := backoffice.Suite{Pool: pool.Underlying(), Admin: adminSurface, CursorSecret: cfg.CursorSecret}
+		if cfg.R2 != nil {
+			screens.Documents = claimdocuments.Storage{Config: cfg.R2}
+		}
+		adminSurface.Pending = screens.Pending()
 		adminSurface.RegisterRoutes(router)
+		screens.RegisterRoutes(router)
 		if err := enterprisesuite.RegisterAdmin(router, enterprisesuite.Options{Enabled: cfg.EnterpriseEnabled, Pool: pool.Underlying()}, adminSurface); err != nil {
 			return err
 		}

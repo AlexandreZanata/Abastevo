@@ -54,6 +54,8 @@ func (f *fakeProofStore) ListExpiredProofs(_ context.Context, _ int) ([]applicat
 
 func (f *fakeProofStore) MarkProofExpired(_ context.Context, _ string) error { return nil }
 
+func (f *fakeProofStore) LiveProofs(context.Context, string) (int, error) { return 0, nil }
+
 func (f *fakeProofStore) MarkProofDeleted(_ context.Context, _ string) error { return nil }
 
 func (f *fakeProofStore) GetProof(_ context.Context, id string) (application.ProofRow, error) {

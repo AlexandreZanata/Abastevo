@@ -13,10 +13,39 @@ import org.junit.jupiter.api.Test
 class ProfileClaimHttpClientTest {
     private val id = "d6c74c23-63db-4c24-a2e5-408cb23bad26"
     private val session = PortableAuth.Session("family", "account", "access", "refresh", 2000, 5000)
-    private fun response() = MockResponse().setBody("""{"id":"$id","station_id":"$id","role":"manager","scopes":["profile.edit"],"state":"draft","declaration_id":"$id","declaration_state":"active","declaration":"exact","expires_at":"2026-10-05T12:30:00Z"}""")
+    private fun response() = MockResponse().setBody("""{"id":"$id","station_id":"$id","role":"manager","scopes":["profile.edit"],"state":"draft","declaration_id":"$id","declaration_state":"active","declaration":"exact","expires_at":"2026-10-05T12:30:00Z","review_message":"Envie o contrato social"}""")
+    private val signed = mutableListOf<Pair<String, String>>()
+    private val proof: suspend (String, ByteArray) -> Map<String, String> = { path, body ->
+        signed += path to body.toString(Charsets.UTF_8)
+        mapOf("Signature" to "signature-${signed.size}", "Signature-Nonce" to "nonce")
+    }
+    @Test fun `every request carries a signature over its exact path and bytes`() = runTest {
+        MockWebServer().use { server ->
+            val api = ProfileClaimHttpClient(OkHttpClient(), server.url("/").toString(), proof)
+            server.enqueue(response())
+            server.enqueue(MockResponse().setBody("""{"items":[]}"""))
+            val claim = api.status(session, id)
+            api.mine(session)
+            for ((index, path) in listOf("/v1/profile/claims/$id/status", "/v1/profile/claims/mine").withIndex()) {
+                val sent = server.takeRequest()
+                assertEquals(path, sent.path)
+                assertEquals("signature-${index + 1}", sent.getHeader("Signature"))
+                assertEquals("application/json", sent.getHeader("Content-Type"))
+                assertEquals(path to sent.body.readUtf8(), signed[index])
+            }
+            assertEquals("Envie o contrato social", claim.reviewMessage)
+        }
+    }
+    @Test fun `a device that cannot sign sends nothing`() = runTest {
+        MockWebServer().use { server ->
+            val api = ProfileClaimHttpClient(OkHttpClient(), server.url("/").toString()) { _, _ -> throw java.io.IOException("photo.identity-unavailable") }
+            assertThrows(java.io.IOException::class.java) { kotlinx.coroutines.runBlocking { api.cancel(session, id) } }
+            assertEquals(0, server.requestCount)
+        }
+    }
     @Test fun `open uses real scopes then proof sends original bytes and no-store owner auth`() = runTest {
         MockWebServer().use { server ->
-            val api = ProfileClaimHttpClient(OkHttpClient(), server.url("/").toString())
+            val api = ProfileClaimHttpClient(OkHttpClient(), server.url("/").toString(), proof)
             server.enqueue(response())
             val claim = api.open(session, id, "manager", setOf("profile.edit"), "key")
             val open = server.takeRequest()
@@ -38,7 +67,7 @@ class ProfileClaimHttpClientTest {
     }
     @Test fun `server refusal never becomes optimistic acknowledgment and details stay redacted`() = runTest {
         MockWebServer().use { server ->
-            val api = ProfileClaimHttpClient(OkHttpClient(), server.url("/").toString())
+            val api = ProfileClaimHttpClient(OkHttpClient(), server.url("/").toString(), proof)
             server.enqueue(MockResponse().setResponseCode(403).setBody("private document"))
             val error = assertThrows(ProfileHttpFailure::class.java) { kotlinx.coroutines.runBlocking { api.cancel(session, id) } }
             assertEquals(403, error.status)

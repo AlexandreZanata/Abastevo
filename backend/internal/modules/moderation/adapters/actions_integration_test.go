@@ -51,6 +51,7 @@ func TestDecisionWithoutRecomputeLeavesNoDeadJob(t *testing.T) {
 	worker := platformjobs.Dispatcher{Queue: platformjobs.NewQueue(pool), Handlers: handlers, WorkerID: "synthetic-worker"}
 	ports := application.ActPorts{
 		Clock: time.Now, NewID: platformjobs.NewUUIDv4, Store: s,
+		SettleComment: func(context.Context, pgx.Tx, string, bool) error { return nil },
 		EnqueueJob: func(ctx context.Context, tx pgx.Tx, kind string, payload []byte, dedupe string) error {
 			_, err := platformjobs.Enqueue(ctx, tx, kind, payload, dedupe, 5, time.Time{})
 			return err

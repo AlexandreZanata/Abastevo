@@ -29,6 +29,8 @@ type Claim struct {
 	Declaration      string
 	ExpiresAt        time.Time
 	Version          int
+	// ReviewMessage is the reason of the latest decision, for the owner.
+	ReviewMessage string
 }
 
 // ClaimStore persists claims and declarations.
@@ -44,6 +46,7 @@ type ClaimStore interface {
 	LatestDeclaration(ctx context.Context, claimID string) (DeclarationRow, error)
 	ActiveDeclaration(ctx context.Context, claimID string) (DeclarationRow, error)
 	GetDeclaration(ctx context.Context, id string) (DeclarationRow, error)
+	ReviewMessage(ctx context.Context, claimID string) (string, error)
 }
 
 // ClaimRow is the stored claim.
@@ -198,7 +201,9 @@ func ClaimStatus(ctx context.Context, store ClaimStore, accountID, claimID strin
 	if err != nil {
 		return Claim{}, err
 	}
-	return mapClaim(row, declaration), nil
+	claim := mapClaim(row, declaration)
+	claim.ReviewMessage, err = store.ReviewMessage(ctx, row.ID)
+	return claim, err
 }
 
 // CancelClaim closes an owner's open claim. Terminal records,

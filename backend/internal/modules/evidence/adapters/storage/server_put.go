@@ -14,13 +14,17 @@ import (
 // community quarantine and sanitized finals keep their own write paths.
 const ServerPrefix = "org/"
 
-var ErrServerNamespace = errors.New("storage: server transfers are limited to organization originals")
+// ClaimPrefix holds the private documents of station representation requests.
+const ClaimPrefix = "claims/"
+
+var ErrServerNamespace = errors.New("storage: server transfers are limited to organization originals and station documents")
 
 // PresignServerPUT reuses the SigV4 core for a server-only transfer. Unlike
-// community client intake, the caller owns type/size inspection inside ServerPrefix.
+// community client intake, the caller owns type/size inspection inside
+// ServerPrefix or ClaimPrefix.
 // The URL stays internal. MaxBytes is enforced by the caller, not by presigning.
 func PresignServerPUT(in PresignInput, cred Credentials) (PresignedPUT, error) {
-	if !strings.HasPrefix(in.Namespace, ServerPrefix) || len(in.Namespace) == len(ServerPrefix) {
+	if in.Namespace != ClaimPrefix && (!strings.HasPrefix(in.Namespace, ServerPrefix) || len(in.Namespace) == len(ServerPrefix)) {
 		return PresignedPUT{}, ErrServerNamespace
 	}
 	mediaType, params, err := mime.ParseMediaType(in.ContentType)

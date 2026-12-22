@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="description" content="Painel de administração: login, contas, contribuidores, postos, suporte e auditoria.">
+  <meta name="description" content="Painel de administração: moderação, postos, contas, equipe, suporte e auditoria.">
   <title>Administração · abastevo</title>
   <link rel="icon" href="/admin/assets/brand/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/admin/assets/styles.css">
@@ -19,14 +19,17 @@
         <img src="/admin/assets/brand/abastevo-wordmark.svg" alt="abastevo" class="brand-word" width="96" height="12">
       </div>
       <nav class="topnav admin-nav" aria-label="Seções do painel" id="main-nav" hidden>
+        <a href="/admin/overview/" data-route="/admin/overview/">Início</a>
+        <a href="/admin/moderation/" data-route="/admin/moderation/">Moderação</a>
+        <a href="/admin/stations/" data-route="/admin/stations/">Postos</a>
         <a href="/admin/accounts/" data-route="/admin/accounts/">Contas</a>
         <a href="/admin/contributors/" data-route="/admin/contributors/">Contribuidores</a>
         <a href="/admin/forum/" data-route="/admin/forum/">Fórum</a>
-        <a href="/admin/stations/" data-route="/admin/stations/">Postos</a>
         <a href="/admin/pilots/" data-route="/admin/pilots/">Empresas</a>
         <a href="/admin/support/" data-route="/admin/support/">Suporte</a>
         <a href="/admin/audit/" data-route="/admin/audit/">Auditoria</a>
         <a href="/admin/usage/" data-route="/admin/usage/">Uso</a>
+        <a href="/admin/team/" data-route="/admin/team/">Equipe</a>
       </nav>
       <div class="topbar-actions">
         <button class="pill-light" id="logout-button" type="button" hidden>Sair</button>
@@ -40,10 +43,10 @@
         <div class="admin-login-copy">
           <p class="kicker"><span class="dot" aria-hidden="true"></span>Acesso restrito</p>
           <h1 class="lp-title" id="login-title">Painel de administração</h1>
-          <p class="lp-lead" id="login-help">Use a chave de administração deste ambiente para entrar.</p>
+          <p class="lp-lead" id="login-help">Use a sua chave pessoal para entrar.</p>
           <form class="admin-form lp-search" id="login-form" method="post" action="#">
             <label class="admin-control" for="admin-key">
-              Chave de administração
+              Chave de acesso
               <span class="field">
                 <span class="field-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -56,6 +59,25 @@
             <p id="login-error" class="error" role="alert"></p>
             <button class="btn-dark" type="submit">Entrar</button>
           </form>
+          <details class="admin-invitation">
+            <summary>Recebi um convite para a equipe</summary>
+            <form class="admin-form" id="invitation-form" method="post" action="#">
+              <label class="admin-control" for="invitation">
+                Convite
+                <input id="invitation" type="password" autocomplete="off" maxlength="128" required>
+              </label>
+              <p id="invitation-error" class="error" role="alert"></p>
+              <button class="admin-secondary" type="submit">Criar a minha chave</button>
+            </form>
+            <div class="admin-form" id="invitation-result" role="status" hidden>
+              <p>Olá, <strong id="personal-key-name"></strong>. Guarde esta chave no seu gerenciador de senhas: ela aparece só agora e ninguém consegue recuperá-la.</p>
+              <label class="admin-control" for="personal-key">
+                Sua chave pessoal
+                <input id="personal-key" type="text" autocomplete="off" spellcheck="false" readonly>
+              </label>
+              <button class="btn-dark" id="personal-key-use" type="button">Já guardei. Usar para entrar</button>
+            </div>
+          </details>
         </div>
         <figure class="lp-hero-art" aria-hidden="true">
           <img src="/admin/assets/art/hero-mark.svg" width="900" height="1000" alt="">
@@ -95,7 +117,7 @@
         </dl>
         <p id="subscription-note">O status pode incluir testes e períodos gratuitos. Ele não comprova pagamento.</p>
       </section>
-      <section class="admin-card" aria-labelledby="grants-title">
+      <section class="admin-card" id="grant-section" aria-labelledby="grants-title">
         <h2 id="grants-title">Benefícios concedidos</h2>
         <p id="revoke-grant-error" class="error" role="alert"></p>
         <ul class="admin-list" id="grants"></ul>
@@ -122,7 +144,7 @@
           <button class="btn-dark" type="submit">Conceder</button>
         </form>
       </section>
-      <section class="admin-card" aria-labelledby="roles-title">
+      <section class="admin-card" id="roles-section" aria-labelledby="roles-title">
         <h2 id="roles-title">Papéis da equipe</h2>
         <p>Os papéis não concedem permissões por si sós. Eventos recentes aparecem abaixo.</p>
         <ul class="admin-list" id="role-events" aria-live="polite"></ul>
@@ -190,7 +212,7 @@
         <ul class="admin-list" id="claims-list"></ul>
         <button class="admin-secondary" id="claims-more" type="button" hidden>Carregar mais</button>
       </section>
-      <section class="admin-card" aria-labelledby="link-title">
+      <section class="admin-card" id="link-section" aria-labelledby="link-title">
         <h2 id="link-title">Vincular GitHub</h2>
         <form class="admin-form" id="link-form" method="post" action="#">
           <label class="admin-control" for="link-account">
@@ -210,7 +232,7 @@
           <button class="btn-dark" type="submit">Vincular</button>
         </form>
       </section>
-      <section class="admin-card" aria-labelledby="visibility-title">
+      <section class="admin-card" id="visibility-section" aria-labelledby="visibility-title">
         <h2 id="visibility-title">Visibilidade do perfil</h2>
         <form class="admin-form" id="visibility-form" method="post" action="#">
           <label class="admin-control" for="visibility-account">
@@ -268,7 +290,7 @@
         <ul class="admin-list" id="forum-posts" aria-live="polite"></ul>
         <button class="admin-secondary" id="forum-more" type="button" hidden>Carregar mais</button>
       </section>
-      <section class="admin-card" aria-labelledby="forum-create-title">
+      <section class="admin-card" id="forum-create-section" aria-labelledby="forum-create-title">
         <h2 id="forum-create-title">Novo rascunho editorial</h2>
         <form class="admin-form" id="forum-create-form" method="post" action="#">
           <label class="admin-control" for="forum-create-category">
@@ -385,12 +407,120 @@
         <ul class="admin-list" id="forum-sources-list" aria-live="polite"></ul>
       </section>
     </div>
-    <div class="shell admin-view" id="view-stations" hidden>
+    <div class="shell admin-view" id="view-overview" hidden>
+      <div class="admin-view-heading">
+        <p class="kicker"><span class="dot" aria-hidden="true"></span>Painel de administração</p>
+        <h1 class="lp-title">Início</h1>
+        <p class="lp-lead">O que aguarda uma decisão sua.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="overview-title">
+        <h2 id="overview-title">Pendências</h2>
+        <p id="overview-status" role="status"></p>
+        <p id="overview-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="overview-list"></ul>
+      </section>
+    </div>
+    <div class="shell admin-view admin-grid" id="view-moderation" hidden>
+      <div class="admin-view-heading">
+        <p class="kicker"><span class="dot" aria-hidden="true"></span>Painel de administração</p>
+        <h1 class="lp-title">Moderação</h1>
+        <p class="lp-lead">As denúncias mais urgentes e mais antigas aparecem primeiro. Quem denunciou nunca é mostrado.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="moderation-title">
+        <h2 id="moderation-title">Denúncias abertas</h2>
+        <div class="admin-form">
+          <label class="admin-control" for="moderation-type">
+            Tipo de conteúdo
+            <select id="moderation-type"><option value="">Todas</option></select>
+          </label>
+        </div>
+        <p id="moderation-status" role="status"></p>
+        <p id="moderation-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="moderation-list"></ul>
+        <button class="admin-secondary" id="moderation-more" type="button" hidden>Carregar mais</button>
+      </section>
+      <section class="admin-card" id="moderation-detail" aria-labelledby="moderation-detail-title" hidden>
+        <h2 id="moderation-detail-title">Denúncia</h2>
+        <div class="admin-case" id="moderation-case"></div>
+        <p id="moderation-detail-error" class="error" role="alert"></p>
+      </section>
+    </div>
+    <div class="shell admin-view admin-grid" id="view-team" hidden>
+      <div class="admin-view-heading">
+        <p class="kicker"><span class="dot" aria-hidden="true"></span>Painel de administração</p>
+        <h1 class="lp-title">Equipe</h1>
+        <p class="lp-lead">Cada pessoa usa a própria chave e faz só o que o cargo permite. Tudo fica na auditoria com o nome dela.</p>
+      </div>
+      <section class="admin-card" aria-labelledby="team-members-title">
+        <h2 id="team-members-title">Pessoas</h2>
+        <div class="admin-actions" id="team-actions"></div>
+        <p id="team-status" role="status"></p>
+        <p id="team-error" class="error" role="alert"></p>
+        <div class="admin-form" id="team-invited" role="status" hidden>
+          <p>Envie este convite só para a pessoa, por um canal privado. Ele aparece uma única vez e vale até <strong id="team-invitation-until"></strong>. Ela abre este painel e escolhe “Recebi um convite”.</p>
+          <label class="admin-control" for="team-invitation">
+            Convite
+            <input id="team-invitation" type="text" autocomplete="off" spellcheck="false" readonly>
+          </label>
+        </div>
+        <ul class="admin-list" id="team-members"></ul>
+      </section>
+      <section class="admin-card" id="team-editor" aria-labelledby="team-editor-title" hidden>
+        <h2 id="team-editor-title">Editar</h2>
+        <div class="admin-form" id="team-form"></div>
+        <p id="team-form-error" class="error" role="alert"></p>
+      </section>
+      <section class="admin-card" aria-labelledby="team-roles-title">
+        <h2 id="team-roles-title">Cargos</h2>
+        <p>Uma mudança no cargo vale no próximo clique de quem o tem.</p>
+        <ul class="admin-list" id="team-roles"></ul>
+      </section>
+    </div>
+    <div class="shell admin-view admin-grid" id="view-stations" hidden>
       <div class="admin-view-heading">
         <p class="kicker"><span class="dot" aria-hidden="true"></span>Painel de administração</p>
         <h1 class="lp-title">Postos</h1>
-        <p class="lp-lead">Consulte os dados públicos de um posto pelo seu identificador.</p>
+        <p class="lp-lead">Decida quem pode representar um posto e consulte dados públicos.</p>
       </div>
+      <section class="admin-card" id="claims-section" aria-labelledby="claims-queue-title">
+        <h2 id="claims-queue-title">Pedidos para representar um posto</h2>
+        <div class="admin-form">
+          <label class="admin-control" for="claims-queue-view">
+            Mostrar
+            <select id="claims-queue-view">
+              <option value="ready" selected>Com documento para ler</option>
+              <option value="open">Todos os abertos</option>
+              <option value="closed">Encerrados</option>
+            </select>
+          </label>
+        </div>
+        <p id="claims-queue-status" role="status"></p>
+        <p id="claims-queue-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="claims-queue-list"></ul>
+        <button class="admin-secondary" id="claims-queue-more" type="button" hidden>Carregar mais</button>
+      </section>
+      <section class="admin-card" id="claims-detail" aria-labelledby="claims-detail-title" hidden>
+        <h2 id="claims-detail-title">Pedido</h2>
+        <div class="admin-case" id="claims-case"></div>
+        <p id="claims-detail-error" class="error" role="alert"></p>
+      </section>
+      <section class="admin-card" id="representations-section" aria-labelledby="representations-title">
+        <h2 id="representations-title">Quem representa um posto</h2>
+        <div class="admin-form">
+          <label class="admin-control" for="representations-filter">
+            Situação
+            <select id="representations-filter">
+              <option value="active" selected>Ativas</option>
+              <option value="suspended">Suspensas</option>
+              <option value="revoked">Encerradas</option>
+            </select>
+          </label>
+        </div>
+        <p id="representations-status" role="status"></p>
+        <p id="representations-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="representations-list"></ul>
+        <button class="admin-secondary" id="representations-more" type="button" hidden>Carregar mais</button>
+      </section>
       <section class="admin-card" aria-labelledby="stations-title">
         <h2 id="stations-title">Consultar posto</h2>
         <form class="admin-form" id="station-lookup" method="get" action="#">
