@@ -1025,6 +1025,7 @@ sql:
       - db/migrations/000315_organization_fueling_author.sql
       - db/migrations/000338_organization_reimbursements.sql
       - db/migrations/000354_organization_expense_splits.sql
+      - db/migrations/000355_organization_expense_categories.sql
     gen:
       go:
         package: expense

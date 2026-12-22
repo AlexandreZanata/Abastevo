@@ -866,7 +866,7 @@ VALUES($1,$2,'DIRECT',$2,1,$3,$4,$5,$6,$7,$8,'TOLL',1250,1250,'EMPLOYEE',clock_t
 	}
 	// The 000312 link, the 000338 payments and the 000354 splits also reference org_expenses.
 	// This disposable role needs TRUNCATE on them to reach the retention guard.
-	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_trip_cost_links,org_reimbursement_entries,org_expense_splits,org_expense_split_parts TO "+role); err != nil {
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT TRUNCATE ON org_trip_cost_links,org_reimbursement_entries,org_expense_splits,org_expense_split_parts,org_expense_category_choices TO "+role); err != nil {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{`UPDATE org_expenses SET company_centavos=0`, `UPDATE org_expenses SET review_state='SUBMITTED'`, `DELETE FROM org_expenses`, `TRUNCATE org_expenses CASCADE`, `UPDATE org_expense_review_entries SET reason='changed'`, `DELETE FROM org_expense_review_entries`, `TRUNCATE org_expense_review_entries`} {

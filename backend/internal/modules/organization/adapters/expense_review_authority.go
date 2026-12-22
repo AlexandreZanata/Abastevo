@@ -59,6 +59,21 @@ func (g ExpenseReviewAuthority) CheckWholeExpenseReviewTx(ctx context.Context, t
 	return g.check(ctx, tx, scope, actor, member, scope.OrgID().String(), action, nil, nil)
 }
 
+// CheckExpenseCategoriesTx proves the right to the company settings, which is
+// where the categories of expenses are (B-BR-EMP-810).
+func (g ExpenseReviewAuthority) CheckExpenseCategoriesTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
+	actor organization.CompanyActor, member string, write bool,
+) error {
+	if tx == nil || g.Memberships == nil || g.Roles == nil || g.Capabilities == nil || actor.Validate() != nil || legalIdentity(scope, member) != nil {
+		return expense.ErrUnavailable
+	}
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities}
+	if err := guard.check(ctx, tx, scope, actor, member, scope.OrgID().String(), expense.CategoriesPolicy(write)); err != nil || !write {
+		return err
+	}
+	return activeCompany(ctx, tx, scope)
+}
+
 func (g ExpenseReviewAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
 	actor organization.CompanyActor, member, target string, action expense.ReviewAction, reach *permissions.Reach, later *laterApproval,
 ) error {
@@ -77,13 +92,7 @@ func (g ExpenseReviewAuthority) check(ctx context.Context, tx pgx.Tx, scope kern
 		return err
 	}
 	if action.Write() {
-		var state string
-		if err := tx.QueryRow(ctx, `SELECT state FROM organizations WHERE org_id=$1`, scope.OrgID().String()).Scan(&state); err != nil {
-			return err
-		}
-		if state != "ACTIVE" {
-			return access.ErrSetupIncomplete
-		}
+		return activeCompany(ctx, tx, scope)
 	}
 	return nil
 }

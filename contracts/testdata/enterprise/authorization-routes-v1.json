@@ -230,7 +230,7 @@
    "status": "NOT_YET_ROUTED",
    "representative_route": "",
    "routes": [],
-   "reason": "Expense and expense-category routes have not been delivered."
+   "reason": "The expense categories of a company are served under org.settings.manage (EDR-445): no role holds this key."
   },
   {
    "permission": "exp.expense.read",
@@ -256,6 +256,8 @@
    "representative_route": "POST /v1/orgs/{org_id}/expenses/review/list",
    "routes": [
     "POST /v1/orgs/{org_id}/expenses/review/list",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/category/read",
+    "POST /v1/orgs/{org_id}/expenses/{expense_id}/category/set",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/review/decide",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/review/read",
     "POST /v1/orgs/{org_id}/expenses/{expense_id}/split/read",
@@ -718,6 +720,8 @@
    "routes": [
     "POST /v1/orgs/{org_id}/approvals/policy/read",
     "POST /v1/orgs/{org_id}/approvals/policy/save",
+    "POST /v1/orgs/{org_id}/expense-categories/list",
+    "POST /v1/orgs/{org_id}/expense-categories/save",
     "POST /v1/orgs/{org_id}/intelligence/settings/read",
     "POST /v1/orgs/{org_id}/intelligence/settings/save",
     "POST /v1/orgs/{org_id}/organization/activate",

@@ -38,9 +38,12 @@ bytes
 cadence
 capacity_milli
 category
+category_id
+category_version
 center_lat_e7
 center_lon_e7
 change
+choice_revision
 claim_state
 closure_days
 cnpj

@@ -196,6 +196,7 @@ func Register(router chi.Router, o Options) error {
 	definitions = append(definitions, fuelpg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, expensepg.ReviewAuditDefinitions()...)
 	definitions = append(definitions, expensepg.SplitAuditDefinitions()...)
+	definitions = append(definitions, expensepg.CategoryAuditDefinitions()...)
 	definitions = append(definitions, expensepg.ReimbursementAuditDefinitions()...)
 	definitions = append(definitions, budgetpg.LineAudit)
 	definitions = append(definitions, fleetpg.SupplierAuditDefinitions()...)
@@ -641,6 +642,10 @@ func Register(router chi.Router, o Options) error {
 	}
 	// EMP-EXP-006 one expense divided among cost centres or vehicles.
 	if err := expenseweb.RegisterSplit(router, expenseReviews, cookies, gateway, budgetAuthorization); err != nil {
+		return err
+	}
+	// EMP-EXP-003 the categories of the company and the one of each expense.
+	if err := expenseweb.RegisterCategories(router, expenseReviews, cookies, gateway, budgetAuthorization, expenseAuthorization); err != nil {
 		return err
 	}
 	fuelingStructure := &orgpg.ResourceStructure{Kind: orgpg.FuelingReviewStructure, Pool: o.Pool}

@@ -51,6 +51,20 @@ CREATE TRIGGER org_expense_splits_immutable BEFORE UPDATE OR DELETE OR TRUNCATE 
 CREATE TRIGGER org_expense_split_parts_immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON org_expense_split_parts
  FOR EACH STATEMENT EXECUTE FUNCTION org_expense_keep_history();
 
+-- Whether an active member other than who recorded a direct expense, and not on
+-- behalf of them, changes it by this operation (BR-REV-003).
+CREATE FUNCTION org_expense_other_person(selected_org UUID,selected_expense UUID,selected_member UUID,selected_operation UUID) RETURNS BOOLEAN
+ LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ SELECT EXISTS(SELECT 1 FROM public.org_expenses e
+  JOIN public.org_sync_operations o ON(o.org_id,o.operation_id)=(e.org_id,e.operation_id)
+  JOIN public.org_memberships m ON(m.org_id,m.id)=(e.org_id,selected_member) AND m.state='ACTIVE' AND m.account_id IS NOT NULL
+  CROSS JOIN LATERAL(SELECT public.org_sync_review_employee_canonical(e.org_id,e.author_employee_id) AS employee) author
+  WHERE(e.org_id,e.id)=(selected_org,selected_expense) AND e.origin_kind='DIRECT' AND author.employee IS NOT NULL
+   AND m.id<>e.author_membership_id AND m.account_id<>o.owner_account_id
+   AND public.org_sync_review_employee_canonical(e.org_id,m.employee_id) IS DISTINCT FROM author.employee
+   AND public.org_approval_giver(e.org_id,selected_operation) IS DISTINCT FROM author.employee);
+$$;
+
 -- The same people, month and organization rules as the approval of the expense.
 -- The organization row serializes splits, approvals and archives.
 CREATE FUNCTION org_expense_split_source() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
@@ -58,8 +72,6 @@ DECLARE
  e public.org_expenses%ROWTYPE;
  head public.org_expense_review_entries%ROWTYPE;
  last public.org_expense_splits%ROWTYPE;
- actor public.org_memberships%ROWTYPE;
- author_employee UUID;author_account UUID;
 BEGIN
  IF NEW.org_id IS DISTINCT FROM NULLIF(current_setting('anpfuel.org_id',true),'')::uuid THEN RAISE EXCEPTION USING ERRCODE='42501',MESSAGE='organization scope denied';END IF;
  PERFORM 1 FROM public.organizations WHERE org_id=NEW.org_id AND has_snapshot AND state='ACTIVE' FOR UPDATE;
@@ -75,14 +87,9 @@ BEGIN
  IF NEW.version<>COALESCE(last.version,0)+1
   OR(NEW.dimension='NONE' AND(last.review_sequence IS DISTINCT FROM NEW.review_sequence OR last.dimension='NONE'))
  THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='the split does not follow the last one';END IF;
- SELECT * INTO actor FROM public.org_memberships WHERE(org_id,id)=(NEW.org_id,NEW.actor_membership_id) AND state='ACTIVE' AND account_id IS NOT NULL;
- SELECT owner_account_id INTO author_account FROM public.org_sync_operations WHERE(org_id,operation_id)=(NEW.org_id,e.operation_id);
- author_employee=public.org_sync_review_employee_canonical(NEW.org_id,e.author_employee_id);
- IF actor.id IS NULL OR author_account IS NULL OR author_employee IS NULL OR actor.id=e.author_membership_id OR actor.account_id=author_account
-  OR public.org_sync_review_employee_canonical(NEW.org_id,actor.employee_id) IS NOT DISTINCT FROM author_employee
-  OR public.org_approval_giver(NEW.org_id,NEW.operation_id)=author_employee
-  OR NOT EXISTS(SELECT 1 FROM public.org_audit_events a WHERE(a.org_id,a.operation_id,a.actor_id,a.target_id,a.target_type,a.action)=
-   (NEW.org_id,NEW.operation_id,actor.account_id,NEW.expense_id,'expense.split','expense.split.changed'))
+ IF NOT public.org_expense_other_person(NEW.org_id,NEW.expense_id,NEW.actor_membership_id,NEW.operation_id)
+  OR NOT EXISTS(SELECT 1 FROM public.org_audit_events a JOIN public.org_memberships m ON m.account_id=a.actor_id AND(m.org_id,m.id)=(NEW.org_id,NEW.actor_membership_id)
+   WHERE(a.org_id,a.operation_id,a.target_id,a.target_type,a.action)=(NEW.org_id,NEW.operation_id,NEW.expense_id,'expense.split','expense.split.changed'))
  THEN RAISE EXCEPTION USING ERRCODE='23514',MESSAGE='split actor or audit unavailable';END IF;
  NEW.recorded_at=clock_timestamp();
  RETURN NEW;
