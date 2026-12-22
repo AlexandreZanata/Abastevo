@@ -10639,17 +10639,21 @@ operator path; it does not enable anything by itself.
 - **B-BR-EMP-811 — Rename and retire.** Each change is one more version and names
   the version on screen; a change made in between answers a conflict. A retired
   category is not chosen or renamed again. Its name is free for another one,
-  which is a different category.
+  which is a different category. The panel reads the active ones and, up to 200
+  in all, the ones retired last.
 - **B-BR-EMP-812 — The reviewer sets the company category.** Whoever reviews an
   expense (`exp.expense.review` over the record) sets, corrects or removes its
   company category in the panel. It is an active one of the fixed category that
   the expense has. Who recorded the expense does not set it, alone or through a
   delegation. A locked month refuses it with `PERIOD_LOCKED`. Each change is kept
-  and names the revision on screen.
+  and names the review sequence, the last choice and the version of the category
+  on screen. If one moved on, the answer is a conflict, so nobody stores a name
+  that they did not see.
 - **B-BR-EMP-813 — An old record keeps its category.** The expense keeps the
   category and the name it had when it was chosen. Renaming or retiring changes
   no expense. When the author sends the expense again under another fixed
-  category, the company category no longer applies and stays in the history.
+  category, the company category no longer applies and stays in the history, also
+  if the first fixed category returns later.
 - **B-BR-EMP-814 — The fixed category is still the one that counts.** Budgets,
   figures and files group by the fixed category as before. The signed
   `expense.submit` carries only the fixed one, and no answer of the review or of

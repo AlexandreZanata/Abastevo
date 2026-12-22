@@ -119,6 +119,38 @@ back a failed migration transaction and retries the same file. On an
 application rollback close review admission and retain all decisions and
 audit events for the upgraded reader.
 
+### Divide the cost of an expense
+
+B-BR-EMP-800..808 and BUC-EMP-407..408. The split of an approved direct
+expense is a record of its own, `org_expense_splits` with one
+`org_expense_split_parts` row per place, append-only (migration 000354). It
+names the review entry that it divided, so a later entry ends it.
+
+- `/expenses/{expense_id}/split/read` and `/split/save` need
+  `exp.expense.review` over the whole company. The command names the review
+  sequence in `revision` and the last split in `split_version`, 0 at first.
+- Only `org_budget_facts` and the figures by vehicle read the parts. Totals,
+  reimbursements and files keep one line per expense with the recorded place.
+- The database checks the exact sum and the budget lines that receive more
+  when the transaction ends.
+- `split-equal-v1.json` holds the equal parts that the panel and the allocator
+  of the server share.
+
+### Categories of the company
+
+B-BR-EMP-810..814 and BUC-EMP-409..410. `org_expense_categories` keeps each
+version of a category and `org_expense_category_choices` each choice for an
+expense, both append-only (migration 000355). The fixed `category` of the
+expense and of its review does not change.
+
+- `/expense-categories/list` and `/expense-categories/save` need
+  `org.settings.manage`. The operation that creates a category also names it.
+- `/expenses/{expense_id}/category/read` and `/category/set` need
+  `exp.expense.review` over the record. The command names the review sequence,
+  the last choice and the version of the category on screen.
+- A choice points to the version chosen, which holds the name of that day. It
+  is in effect while every later review entry has the same fixed category.
+
 ## 6. States and transitions
 
 Expenses use BR-REV states plus void, preserving revisions. Approval steps use pending, approved, returned, rejected or explicitly skipped under their policy. Payables are open, partially settled, settled or cancelled. The payable state is derived from the exact obligation and its settlement entries; only an explicit, reasoned cancellation of an open payable sets cancelled (B-BR-EMP-196). Advances retain their requested, approved, paid and accounted stages. Holds are active, consumed, released or expired. Periods are open, locked or reopened. In F3 a period is the organization-wide calendar month of reporting days; record commands read it through the period gate at receipt (B-BR-EMP-211..214). The [state catalog](../state-model.md) is canonical. Every transition checks actor, scope, current revision and required reason. A locked-period correction uses authorized reopening or an open-period adjustment.
@@ -146,6 +178,8 @@ Money is integer centavos. An expense of 74 200 approved for 70 000 costs 70 000
 | SCR-EXP-01 | APP | Record a scoped expense | Permitted member | Amount, category, private attachment and send state | Durable offline save, exact input, five shared states |
 | SCR-APPR-02 | PANEL | See what waits for the member's decision | Member with any review permission | Count of each queue, link to its section (B-BR-EMP-709) | Only permitted queues, no invented total, a failed queue never shown as empty |
 | SCR-APPR-01 | PANEL | Review the current submission | Scoped reviewer | Revision, reasons, levels, approved amount and decision | No self-approval, stale conflict, accessible keyboard actions |
+| SCR-EXP-02 | PANEL | Divide an approved expense | Reviewer of the whole company | Places, exact or equal parts, reason, earlier versions | The parts add up to the approved amount, a refusal keeps what was typed |
+| SCR-EXP-03 | PANEL | Maintain and choose the company categories | Who changes the company settings, and the reviewer of the expense | Name under a fixed category, end, choice and history | A name in use is said at the field, a retired one is not offered |
 | SCR-FIN-01 | PANEL | Distinguish cost and settlement | Finance member | Payables, payments and exact remaining amount | No provider-success claim, current scope and explicit errors |
 | SCR-BUDG-01 | PANEL | Manage budget basis | Budget manager | Limit, held, consumed and remaining | Calculated balance cannot be edited, scope and period visible |
 
