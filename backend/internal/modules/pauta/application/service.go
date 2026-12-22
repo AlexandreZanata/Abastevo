@@ -33,44 +33,97 @@ type Service struct {
 	Sales      bool
 	Affiliates bool
 	Now        func() time.Time
-	mu         sync.Mutex
-	catalog    []domain.City
-	expires    time.Time
+
+	mu      sync.Mutex
+	catalog []domain.City
+	expires time.Time
+	loading chan struct{} // Closed when the query in flight ends.
+	failure error
+	retry   time.Time
 }
 
-// The weekly press routine allows at most two weeks of delay. Impose a
-// bounded cache only on public previews. Never use it to generate an edition.
+// The public preview keeps one reading of the survey for catalogLife. While a
+// new one is read, or for catalogGrace when that fails, readers get the last
+// good one. A failure is remembered for catalogRetry, so a database in trouble
+// gets one query, not one from each reader.
+const (
+	catalogLife  = time.Minute
+	catalogRetry = 5 * time.Second
+	catalogGrace = 5 * time.Minute
+)
+
+// The weekly press routine allows at most two weeks of delay.
 func (s *Service) current(c domain.City) bool {
 	end, err := time.Parse(time.DateOnly, c.End)
 	day := s.Now().UTC().Add(-3 * time.Hour).Truncate(24 * time.Hour)
 	return err == nil && c.Valid() && !day.After(end.AddDate(0, 0, 14)) && !day.Before(end.AddDate(0, 0, -6))
 }
+
+// Catalog serves public previews only. Never use it to generate an edition.
 func (s *Service) Catalog(ctx context.Context) ([]domain.City, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.Now().Before(s.expires) {
-		return s.catalog, nil
-	}
-	list := []domain.City{}
-	err := s.Store.InTransaction(ctx, func(tx pgx.Tx) error {
-		cities, err := s.Store.Samples(ctx, tx, "")
-		if err != nil {
-			return err
-		}
-		for _, c := range cities {
-			if s.current(c) {
-				list = append(list, c)
+	for {
+		s.mu.Lock()
+		now, cities, failure, loading := s.Now(), s.catalog, s.failure, s.loading
+		lastGood := now.Before(s.expires.Add(catalogGrace))
+		failed := now.Before(s.retry)
+		switch {
+		case now.Before(s.expires), lastGood && (failed || loading != nil):
+			s.mu.Unlock()
+			return s.offered(cities), nil
+		case failed:
+			s.mu.Unlock()
+			return nil, failure
+		case loading == nil:
+			s.loading = make(chan struct{})
+			s.mu.Unlock()
+			s.refresh(ctx)
+		default:
+			s.mu.Unlock()
+			select {
+			case <-loading:
+			case <-ctx.Done():
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 	}
-	s.catalog = list
-	s.expires = s.Now().Add(time.Minute)
-	return list, nil
 }
+
+// offered applies the two weeks on every call: a list kept over midnight, or
+// through a failure, must not offer an edition that is past them.
+func (s *Service) offered(cities []domain.City) []domain.City {
+	list := []domain.City{}
+	for _, c := range cities {
+		if s.current(c) {
+			list = append(list, c)
+		}
+	}
+	return list
+}
+
+func (s *Service) refresh(ctx context.Context) {
+	var cities []domain.City
+	err := ErrUnavailable // What a panic in the query leaves behind.
+	defer func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		close(s.loading)
+		s.loading = nil
+		switch {
+		case err == nil:
+			s.catalog, s.expires = cities, s.Now().Add(catalogLife)
+		case !errors.Is(ctx.Err(), context.Canceled): // A reader who left is no failure.
+			s.failure, s.retry = err, s.Now().Add(catalogRetry)
+		}
+	}()
+	err = s.Store.InTransaction(ctx, func(tx pgx.Tx) error {
+		var err error
+		cities, err = s.Store.Samples(ctx, tx, "")
+		return err
+	})
+}
+
 func (s *Service) Status(ctx context.Context, id string) (billing.Status, Selection, error) {
 	st := billing.Status{State: "none"}
 	sel := Selection{Cities: []string{}}

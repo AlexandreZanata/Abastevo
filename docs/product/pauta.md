@@ -15,6 +15,9 @@ exclusivity, savings guarantee or ad placement is part of the offer.
   IBGE identity and the portal's five-station threshold. Do not compare
   different samples or infer current prices. A missing or stale survey
   cannot sell access. Source, dates and attribution travel with the text.
+  The preview reads the survey at most once a minute. If a new reading fails,
+  the last good one stays for five minutes, always inside the two weeks that a
+  survey may be offered, and the database is asked again after five seconds.
   A correction invalidates an old selection. Links point to the updating
   public page. The editor sells formatting of facts already published for
   free. It does not publish raw ANP files, enterprise datasets or private
