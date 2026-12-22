@@ -71,8 +71,35 @@ jobs:
       - name: Run unit tests
         run: ./gradlew test --no-daemon --max-workers=4 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" -Pkotlin.daemon.jvmargs=-Xmx6g
 
+  # The release build alone runs R8 and the 80 MiB limit of the public APK. Both
+  # used to fail only after the merge, when the server was already updated. The
+  # build is unsigned, so this job reads no secret.
+  size:
+    needs: scope
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.scope.outputs.verified != 'true' }}
+    name: release build and size
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}
+          restore-keys: |
+            gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}-
+            gradle-
+      - name: Build the release APK and check its size
+        run: ./gradlew :app:assembleRelease :app:verifyReleaseApkSize --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8" -Pkotlin.daemon.jvmargs=-Xmx4g
+
   record:
-    needs: [test]
+    needs: [test, size]
     name: android record
     runs-on: ubuntu-latest
     timeout-minutes: 5
