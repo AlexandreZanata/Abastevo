@@ -1,5 +1,6 @@
 package com.anpfuel.app.ui.profile
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
+import com.anpfuel.app.capture.refusalAdvice
 import com.anpfuel.app.mapper.FuelProductI18n
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.AnpTopAppBar
@@ -250,14 +252,14 @@ internal fun ContributionLedgerRow(
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    statusLabel(item),
+                    stringResource(contributionStateLabel(item.state)),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             val reason = item.reason
             if (reason != null) {
-                Text(reason, style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(refusalAdvice(reason)), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -274,18 +276,18 @@ private fun statusIcon(item: OwnedContributionStatus): ImageVector =
 private fun shortCommandId(commandId: String): String =
     if (commandId.length <= 12) commandId else "…${commandId.takeLast(8)}"
 
-@Composable
-private fun statusLabel(item: OwnedContributionStatus): String =
-    when (val status = item.state) {
-        null -> stringResource(R.string.profile_contributions_state_cancelled)
-        is ContributionState.Queued -> if (status.retryable) {
-            stringResource(R.string.profile_contributions_state_retrying)
+/** The words the driver reads for an outcome; a class name is English and is minified in the release build. */
+@StringRes
+internal fun contributionStateLabel(state: ContributionState?): Int =
+    when (state) {
+        null -> R.string.profile_contributions_state_cancelled
+        is ContributionState.Queued -> if (state.retryable) {
+            R.string.profile_contributions_state_retrying
         } else {
-            stringResource(R.string.profile_contributions_state_queued)
+            R.string.profile_contributions_state_queued
         }
-        ContributionState.Pending,
-        ContributionState.Accepted,
-        ContributionState.Disputed,
-        ContributionState.Rejected,
-        -> status.javaClass.simpleName
+        ContributionState.Pending -> R.string.profile_contributions_state_pending
+        ContributionState.Accepted -> R.string.profile_contributions_state_accepted
+        ContributionState.Disputed -> R.string.profile_contributions_state_disputed
+        ContributionState.Rejected -> R.string.profile_contributions_state_rejected
     }

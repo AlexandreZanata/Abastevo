@@ -619,6 +619,10 @@
     <string name="profile_contributions_state_queued">アップロード待ち</string>
     <string name="profile_contributions_state_retrying">再送中</string>
     <string name="profile_contributions_state_cancelled">キャンセル済み・未送信</string>
+    <string name="profile_contributions_state_pending">確認中</string>
+    <string name="profile_contributions_state_accepted">コミュニティで確認済み</string>
+    <string name="profile_contributions_state_disputed">コミュニティで異議あり</string>
+    <string name="profile_contributions_state_rejected">承認されませんでした</string>
     <string name="profile_contributions_revision_attempts">版%1$d・%2$d回試行</string>
     <string name="profile_contributions_cancel">アップロードを取消</string>
     <string name="profile_expert_tools_section">詳細ツールと参考資料</string>

@@ -619,6 +619,10 @@
     <string name="profile_contributions_state_queued">En attente de téléversement</string>
     <string name="profile_contributions_state_retrying">Nouvel essai d’envoi</string>
     <string name="profile_contributions_state_cancelled">Annulé · jamais envoyé</string>
+    <string name="profile_contributions_state_pending">En cours de vérification</string>
+    <string name="profile_contributions_state_accepted">Confirmé par la communauté</string>
+    <string name="profile_contributions_state_disputed">Contesté par la communauté</string>
+    <string name="profile_contributions_state_rejected">Non accepté</string>
     <string name="profile_contributions_revision_attempts">rév. %1$d · %2$d tentatives</string>
     <string name="profile_contributions_cancel">Annuler le téléversement</string>
     <string name="profile_expert_tools_section">Outils avancés et références</string>

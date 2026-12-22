@@ -619,6 +619,10 @@
     <string name="profile_contributions_state_queued">等待上传</string>
     <string name="profile_contributions_state_retrying">重试发送中</string>
     <string name="profile_contributions_state_cancelled">已取消 · 从未发送</string>
+    <string name="profile_contributions_state_pending">审核中</string>
+    <string name="profile_contributions_state_accepted">已获社区确认</string>
+    <string name="profile_contributions_state_disputed">社区存在争议</string>
+    <string name="profile_contributions_state_rejected">未被接受</string>
     <string name="profile_contributions_revision_attempts">版本%1$d · 尝试%2$d次</string>
     <string name="profile_contributions_cancel">取消上传</string>
     <string name="profile_expert_tools_section">高级工具与参考资料</string>
