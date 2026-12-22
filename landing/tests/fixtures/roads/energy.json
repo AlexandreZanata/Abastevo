@@ -1,0 +1,30 @@
+{
+ "format": "abastevo.home-energy-v1",
+ "generated_on": "2026-12-21",
+ "source_url": "https://example.com/energia",
+ "flag": {
+  "name": "Verde",
+  "month": "2026-12",
+  "surcharge_e4": 0
+ },
+ "distributors": [
+  {
+   "id": "d-1",
+   "name": "Distribuidora Alfa",
+   "cnpj": "00000000000191",
+   "kwh_e4": 8123,
+   "valid_from": "2026-07-04",
+   "valid_to": "2027-07-03",
+   "act": "REH 1/2026"
+  },
+  {
+   "id": "d-2",
+   "name": "Distribuidora Beta",
+   "cnpj": "00000000000272",
+   "kwh_e4": 6540,
+   "valid_from": "2026-04-22",
+   "valid_to": null,
+   "act": "REH 2/2026"
+  }
+ ]
+}

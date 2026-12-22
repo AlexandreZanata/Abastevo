@@ -147,6 +147,8 @@ The organic growth and multilingual items follow
 
 ## Data sources
 
+- **Road-cost snapshot refresh.** Toll, freight, energy and consumption values change through the year and the snapshot is prepared by hand ([source register](docs/architecture/sources/road-costs.md)). Schedule the source check, alert when a table changed, and prepare the next edition when the diesel trigger publishes a new freight act.
+- **State toll tables.** São Paulo and the other state concessions have no current machine-readable tariff, so their prices depend on OpenStreetMap and may be unconfirmed. Ask ARTESP and the state regulators for a table; the `ARTESP` source value is reserved.
 - **National EV charger catalog.** Run the owner-authorized import and activation on the VPS and verify app and portal; also open: CNEFE dataset licence, 30 imagery candidates to review, 11 sites without a state. (SNA-07, EVC-10)
 - **Rights work before publishing derived map/EV data.** Per-asset font/style/symbol review and a reproducible regional map build; OSM ODbL derived-database offer; OSM/OCM eligibility and conflation; OCM per-provider attribution; community-data relicense review. (SRC-GEN)
 - **Live charging status and tariffs.** No source exists; the optional operator adapter needs real credentials. (EE-17)

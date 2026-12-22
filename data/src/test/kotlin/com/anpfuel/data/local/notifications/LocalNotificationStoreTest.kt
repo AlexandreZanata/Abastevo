@@ -8,6 +8,9 @@ import com.anpfuel.domain.notification.FuelDrop
 import com.anpfuel.domain.notification.NotificationFeedRule
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.SurveyWeek
+import com.anpfuel.domain.weather.WeatherAlert
+import com.anpfuel.domain.weather.WeatherSeverity
+import java.time.Instant
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -55,6 +58,15 @@ class LocalNotificationStoreTest {
     private fun local(id: String, at: Long = now, content: AppNotificationContent = AppNotificationContent.NewSurveyWeek("2026-11-22", "2026-11-28")) =
         AppNotification(id, AppNotificationSource.LOCAL, content, at, read = false)
 
+    private fun weather(sourceUrl: String?) = AppNotificationContent.WeatherWarning(
+        WeatherAlert(
+            id = "54321", event = "Tempestade", severity = WeatherSeverity.DANGER,
+            startsAt = Instant.ofEpochMilli(now - 1_000), endsAt = Instant.ofEpochMilli(now + 60_000),
+            risks = listOf("Queda de granizo"), instructions = listOf("Ligue 199"), sourceUrl = sourceUrl,
+        ),
+        "CURITIBA", "PR",
+    )
+
     @Test
     fun `every local kind survives a round trip`() = runTest {
         val kinds = listOf(
@@ -63,6 +75,8 @@ class LocalNotificationStoreTest {
             AppNotificationContent.NewSurveyWeek("2026-11-22", "2026-11-28"),
             AppNotificationContent.ForumReply("7b0e2a54-0000-4000-8000-000000000001", "Topic", "Ana"),
             AppNotificationContent.ContributionDecided("Posto Vaca", FuelProduct.ETHANOL, validated = false),
+            weather(sourceUrl = "https://alertas2.inmet.gov.br/54321"),
+            weather(sourceUrl = null),
         )
         kinds.forEachIndexed { index, content -> store.add(local("n$index", now - index, content)) }
 

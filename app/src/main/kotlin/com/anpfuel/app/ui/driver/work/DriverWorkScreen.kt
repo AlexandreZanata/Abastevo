@@ -115,6 +115,7 @@ fun DriverWorkScreen(
                 CostCard(vehicleId, state, viewModel)
                 GoalCard(vehicleId, state, viewModel)
                 MaintenanceCard(vehicleId, state, viewModel)
+                MotorOilCard()
             }
         }
     }

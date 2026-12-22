@@ -1,0 +1,23 @@
+{
+  "source_type": "original hand-written SVG geometry, no traced or generated image",
+  "subject": "toll plaza with a booth and a barrier",
+  "category_ink": "#3F51B5",
+  "category_semantics": "where a toll is charged, not its price or operator",
+  "svg_size": [
+    128,
+    128
+  ],
+  "svg_paths": 9,
+  "svg_sha256": "6bce5aaeced678f11b3141d2eac19594584602c8e017d2e05bae69118c8b9f13",
+  "android_export_size": [
+    128,
+    128
+  ],
+  "android_sha256": "22083c534d7bccc4bdf47f220e05120012e9dfe5632f2f2c7e58898749bc36f3",
+  "android_vector": "maps/engine/src/main/res/drawable/ic_map_toll_plaza.xml",
+  "map_symbols": [
+    "abastevo-toll-plaza",
+    "abastevo-toll-plaza-selected"
+  ],
+  "attribution": "Original generic Abastevo artwork; no CoMaps, operator, road-sign or icon-set artwork was used. The repository MIT notice applies."
+}

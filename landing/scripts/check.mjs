@@ -280,13 +280,18 @@ export function checkDist(options = {}) {
       const attrs = script[1];
       if (/type="application\/ld\+json"/.test(attrs)) continue;
       if (/type="application\/json"/.test(attrs)) {
-        if (!/\bid="tool-i18n"/.test(attrs)) {
+        const id = attrs.match(/\bid="(tool-i18n|road-i18n)"/)?.[1];
+        if (!id) {
           errors.push(`${rel} has an unexpected inline JSON block`);
         } else {
           try {
             JSON.parse(script[2]);
           } catch (err) {
-            errors.push(`${rel} has malformed tool-i18n JSON: ${err.message}`);
+            errors.push(`${rel} has malformed ${id} JSON: ${err.message}`);
+          }
+          // Lists the page scripts load by name must be published with it.
+          for (const [list] of script[2].matchAll(/\/assets\/[a-z0-9.-]+\.json/g)) {
+            if (!fs.existsSync(path.join(distDir, list))) errors.push(`${rel} names a missing data list: ${list}`);
           }
         }
         continue;
@@ -312,6 +317,10 @@ export function checkDist(options = {}) {
     if (toolsRef) toolsFile = toolsRef[1];
     if (/data-tool="/.test(content) && !toolsRef) {
       errors.push(`${rel} has a calculator form but does not load the fingerprinted tools module`);
+    }
+
+    if (/data-road-(?:trip|freight|car|search)/.test(content) && !/src="\/assets\/road-(?:tools|pages)\.[a-f0-9]{8}\.js"/.test(content)) {
+      errors.push(`${rel} has a road-cost form but does not load its module`);
     }
 
     // In-page anchors resolve.
@@ -579,6 +588,26 @@ export function checkDist(options = {}) {
     if (gzippedTools.length > toolsBudget) {
       errors.push(`Calculators JS gzipped size (${gzippedTools.length} bytes) exceeds budget of ${toolsBudget} bytes`);
     }
+  }
+
+  // Road-cost pages: their own stylesheet, modules and on-demand lists.
+  const roadBudgets = [
+    [/^roads\.[a-f0-9]{8}\.css$/, 6], [/^road-lib\.[a-f0-9]{8}\.js$/, 4], [/^road-pages\.[a-f0-9]{8}\.js$/, 4],
+    [/^road-tools\.[a-f0-9]{8}\.js$/, 8], [/^road-(?:tolls|vehicles|oils|freight)\.[a-f0-9]{8}\.json$/, 120],
+  ];
+  const assetNames = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir) : [];
+  for (const [pattern, kib] of roadBudgets) {
+    const names = assetNames.filter((name) => pattern.test(name));
+    if (names.length === 0) errors.push(`Missing road-cost asset ${pattern}`);
+    for (const name of names) {
+      const size = zlib.gzipSync(fs.readFileSync(path.join(assetsDir, name))).length;
+      if (size > kib * 1024) errors.push(`${name} gzipped size (${size} bytes) exceeds budget of ${kib * 1024} bytes`);
+    }
+  }
+  // The open toll base ships with its licence and attribution.
+  const tollLicense = path.join(distDir, 'pedagios', 'dados', 'LICENCA.txt');
+  if (!fs.existsSync(tollLicense) || !/ODbL/.test(fs.readFileSync(tollLicense, 'utf8')) || !/OpenStreetMap contributors/.test(fs.readFileSync(tollLicense, 'utf8'))) {
+    errors.push('pedagios/dados/LICENCA.txt must carry the ODbL licence and the attribution');
   }
 
   // Self-hosted font payload (LR29: measured 128,916 bytes on 2026-10-11).

@@ -86,3 +86,19 @@ unchanged. It checks full opaque teal at the repaired interior.
 The corrected normalized PNG and Android PNG are re-exported from this SVG;
 the unchanged generated PNG and pre-repair normalization remain in sources/.
 The provenance separates original tracing IoU from the intentional final repair.
+
+## Toll pictograms
+
+- `ic_map_toll_plaza.svg`: booth with a window, a coin and a striped barrier.
+- `ic_map_toll_free_flow.svg`: gantry with two sensors over a car, no barrier.
+
+Both are original geometry written by hand on a 128 x 128 canvas with the same
+language as the station pictograms: one flat category ink (indigo `#3F51B5`),
+white interior details, rounded slab and base, no gradient, shadow or lettering.
+They say where a charge happens, never its price, and always come with text.
+
+The SVG files are the authority. `scripts/assets/export-map-toll-icons.py`
+writes the vector drawables (`maps/engine/src/main/res/drawable/`), the PNG
+exports, the map pins in `maps/style/symbols/`, the provenance records and
+`preview-toll.png`. After changing a master, run it and then
+`scripts/maps/build-focus-symbols.py` and `scripts/maps/build-abastevo-symbols.sh`.
