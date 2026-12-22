@@ -12,6 +12,8 @@ package publiccache
 import (
 	"bytes"
 	"container/list"
+	"context"
+	"encoding/json"
 	"math"
 	"net/http"
 	"strconv"
@@ -37,7 +39,7 @@ type Cache struct {
 	mu       sync.Mutex
 	entries  map[string]*list.Element
 	order    *list.List
-	inflight map[string]chan struct{}
+	inflight map[string]*flight
 	bytes    int
 	maxBytes int
 	maxTTL   time.Duration
@@ -56,6 +58,26 @@ type entry struct {
 
 func (e *entry) size() int { return len(e.body) + len(e.key) + entryOverhead }
 
+// flight is one running miss and the readers who wait for it. Its context
+// ends with the first reader's deadline, or when nobody wants the answer.
+type flight struct {
+	ctx     context.Context
+	cancel  context.CancelFunc
+	done    chan struct{}
+	readers int
+	// One of these is set before done closes; none after a panic.
+	entry   *entry
+	failure *failure
+	private bool // the answer may not be shared
+}
+
+type failure struct {
+	status     int
+	code       string
+	message    string
+	retryAfter string
+}
+
 // New bounds the cache. maxBytes <= 0 disables it. maxTTL caps the origin's
 // max-age and allow selects the paths that may be shared.
 func New(maxBytes int, maxTTL time.Duration, allow func(path string) bool, now func() time.Time) *Cache {
@@ -63,7 +85,7 @@ func New(maxBytes int, maxTTL time.Duration, allow func(path string) bool, now f
 		now = time.Now
 	}
 	return &Cache{
-		entries: map[string]*list.Element{}, order: list.New(), inflight: map[string]chan struct{}{},
+		entries: map[string]*list.Element{}, order: list.New(), inflight: map[string]*flight{},
 		maxBytes: maxBytes, maxTTL: maxTTL, allow: allow, now: now,
 	}
 }
@@ -80,58 +102,88 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		if refresh(r.Header) {
-			c.fill(w, r, next, key)
+			c.fill(w, r, next, key, nil)
 			return
 		}
-		hit, wait, lead := c.lookup(key)
-		if hit != nil {
-			c.replay(w, r, hit)
-			return
+		for {
+			hit, shared, lead := c.lookup(r, key)
+			if hit != nil {
+				c.replay(w, r, hit)
+				return
+			}
+			if lead {
+				c.lead(w, r, next, key, shared)
+				return
+			}
+			select {
+			case <-shared.done:
+			case <-r.Context().Done():
+				c.leave(shared)
+				return
+			}
+			switch {
+			case shared.entry != nil:
+				c.replay(w, r, shared.entry)
+				return
+			case shared.failure != nil:
+				if shared.failure.retryAfter != "" {
+					w.Header().Set("Retry-After", shared.failure.retryAfter)
+				}
+				httpapi.WriteError(w, r, shared.failure.status, shared.failure.code, shared.failure.message, nil)
+				return
+			case shared.private:
+				next.ServeHTTP(w, r)
+				return
+			}
+			// The reader who ran it crashed: one of those left takes over.
 		}
-		if lead {
-			defer c.release(key)
-			c.fill(w, r, next, key)
-			return
-		}
-		select {
-		case <-wait:
-		case <-r.Context().Done():
-			return
-		}
-		// The leader finished. Its response may have been unshareable, so
-		// a follower without a fresh entry runs the handler itself.
-		if hit = c.get(key); hit != nil {
-			c.replay(w, r, hit)
-			return
-		}
-		next.ServeHTTP(w, r)
 	})
 }
 
-func (c *Cache) lookup(key string) (hit *entry, wait chan struct{}, lead bool) {
+func (c *Cache) lookup(r *http.Request, key string) (hit *entry, shared *flight, lead bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if hit := c.fresh(key); hit != nil {
 		return hit, nil, false
 	}
-	if wait, running := c.inflight[key]; running {
-		return nil, wait, false
+	if running, ok := c.inflight[key]; ok && running.ctx.Err() == nil {
+		running.readers++
+		return nil, running, false
 	}
-	c.inflight[key] = make(chan struct{})
-	return nil, nil, true
+	shared = &flight{done: make(chan struct{}), readers: 1}
+	ctx := context.WithoutCancel(r.Context())
+	if deadline, ok := r.Context().Deadline(); ok {
+		shared.ctx, shared.cancel = context.WithDeadline(ctx, deadline)
+	} else {
+		shared.ctx, shared.cancel = context.WithCancel(ctx)
+	}
+	c.inflight[key] = shared
+	return nil, shared, true
 }
 
-func (c *Cache) release(key string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	close(c.inflight[key])
-	delete(c.inflight, key)
+// lead runs the handler for everybody who waits. The leading reader may leave
+// without ending it for the others.
+func (c *Cache) lead(w http.ResponseWriter, r *http.Request, next http.Handler, key string, shared *flight) {
+	stop := context.AfterFunc(r.Context(), func() { c.leave(shared) })
+	defer func() {
+		stop()
+		c.mu.Lock()
+		if c.inflight[key] == shared {
+			delete(c.inflight, key)
+		}
+		c.mu.Unlock()
+		close(shared.done)
+		shared.cancel()
+	}()
+	c.fill(w, r.WithContext(shared.ctx), next, key, shared)
 }
 
-func (c *Cache) get(key string) *entry {
+func (c *Cache) leave(shared *flight) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.fresh(key)
+	if shared.readers--; shared.readers == 0 {
+		shared.cancel()
+	}
 }
 
 func (c *Cache) fresh(key string) *entry {
@@ -172,17 +224,28 @@ func (c *Cache) remove(element *list.Element) {
 }
 
 // fill runs the handler for the complete representation, keeps it when the
-// origin shares it, and answers the caller's own condition.
-func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, key string) {
+// origin shares it, and answers the caller's own condition. shared, when not
+// nil, receives the outcome for the readers who wait.
+func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, key string, shared *flight) {
+	if shared == nil {
+		shared = &flight{}
+	}
 	started := c.now()
 	full := r.Clone(r.Context())
 	full.Header.Del("If-None-Match")
 	rec := &recorder{ResponseWriter: w, header: http.Header{}}
 	next.ServeHTTP(rec, full)
 	if rec.passthrough {
+		shared.private = true
 		return
 	}
 	if rec.status == 0 {
+		if r.Context().Err() != nil {
+			// The handler gave up in silence, so this is not an empty success.
+			shared.failure = &failure{status: http.StatusServiceUnavailable, code: "request.timeout",
+				message: "the server took too long, try again shortly", retryAfter: "5"}
+			return
+		}
 		rec.status = http.StatusOK
 	}
 	if ttl := sharedFor(rec.status, rec.header, c.maxTTL); ttl > 0 {
@@ -190,10 +253,13 @@ func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		if rctx := chi.RouteContext(r.Context()); rctx != nil {
 			pattern = rctx.RoutePattern()
 		}
-		c.put(&entry{
+		shared.entry = &entry{
 			key: key, pattern: pattern, header: rec.header.Clone(), body: bytes.Clone(rec.body.Bytes()),
 			stored: started, expires: started.Add(ttl),
-		})
+		}
+		c.put(shared.entry)
+	} else if shared.failure = failed(rec); shared.failure == nil {
+		shared.private = true
 	}
 	copyHeader(w.Header(), rec.header)
 	if rec.status == http.StatusOK && strings.HasPrefix(rec.header.Get("Cache-Control"), "public,") && matches(r, rec.header) {
@@ -202,6 +268,22 @@ func (c *Cache) fill(w http.ResponseWriter, r *http.Request, next http.Handler, 
 	}
 	w.WriteHeader(rec.status)
 	_, _ = w.Write(rec.body.Bytes())
+}
+
+// failed reads the error of an answer that every waiting reader would get too.
+// Refusals of one client (4xx) are not among them.
+func failed(rec *recorder) *failure {
+	if rec.status < http.StatusInternalServerError {
+		return nil
+	}
+	f := &failure{status: rec.status, code: "internal", message: "internal server error", retryAfter: rec.header.Get("Retry-After")}
+	var envelope struct {
+		Error struct{ Code, Message string }
+	}
+	if json.Unmarshal(rec.body.Bytes(), &envelope) == nil && envelope.Error.Code != "" {
+		f.code, f.message = envelope.Error.Code, envelope.Error.Message
+	}
+	return f
 }
 
 func (c *Cache) replay(w http.ResponseWriter, r *http.Request, e *entry) {

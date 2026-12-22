@@ -1,6 +1,7 @@
 package publiccache
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -224,3 +225,138 @@ func TestAFailedLeaderDoesNotStrandFollowers(t *testing.T) {
 		t.Fatal("follower never finished")
 	}
 }
+
+// TestALeavingLeaderKeepsTheSharedFill cancels the reader who runs the shared
+// miss while many others wait for it.
+func TestALeavingLeaderKeepsTheSharedFill(t *testing.T) {
+	c := New(1<<20, time.Minute, func(string) bool { return true }, nil)
+	var calls atomic.Int64
+	entered, answer := make(chan struct{}, 64), make(chan struct{})
+	handler := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		entered <- struct{}{}
+		select { // a query that ends with its request, like pgx
+		case <-r.Context().Done():
+			httpapi.WriteError(w, r, http.StatusInternalServerError, "internal", "cancelled", nil)
+		case <-answer:
+			httpapi.WriteJSON(w, r, http.StatusOK, "public, max-age=60", []byte(`{"ok":true}`))
+		}
+	}))
+	ctx, leave := context.WithCancel(context.Background())
+	go handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/a", nil))
+	<-entered
+	const followers = 50
+	codes := make(chan int, followers)
+	for range followers {
+		go func() {
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/v1/a", nil))
+			codes <- w.Code
+		}()
+	}
+	time.Sleep(20 * time.Millisecond)
+	leave()
+	time.Sleep(20 * time.Millisecond)
+	close(answer)
+	for range followers {
+		if code := <-codes; code != http.StatusOK {
+			t.Fatalf("a follower got %d", code)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("one answer cost %d origin calls", calls.Load())
+	}
+}
+
+func TestAFillNobodyWaitsForEndsWithItsReader(t *testing.T) {
+	c := New(1<<20, time.Minute, func(string) bool { return true }, nil)
+	entered, ended := make(chan struct{}, 2), make(chan struct{}, 2)
+	var calls atomic.Int64
+	handler := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) > 1 {
+			httpapi.WriteJSON(w, r, http.StatusOK, "public, max-age=60", []byte(`{}`))
+			return
+		}
+		entered <- struct{}{}
+		<-r.Context().Done()
+		ended <- struct{}{}
+		time.Sleep(50 * time.Millisecond) // still unwinding when the next reader comes
+	}))
+	ctx, leave := context.WithCancel(context.Background())
+	first := httptest.NewRecorder()
+	finished := make(chan struct{})
+	go func() {
+		handler.ServeHTTP(first, httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/a", nil))
+		close(finished)
+	}()
+	<-entered
+	leave()
+	select {
+	case <-ended:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the query of a reader who left ran on for nobody")
+	}
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/v1/a", nil))
+	if <-finished; w.Code != http.StatusOK || w.Body.String() != `{}` || calls.Load() != 2 {
+		t.Fatalf("next reader: %d %q after %d calls", w.Code, w.Body, calls.Load())
+	}
+}
+
+func TestFollowersShareAFailureInsteadOfRepeatingIt(t *testing.T) {
+	c := New(1<<20, time.Minute, func(string) bool { return true }, nil)
+	var calls atomic.Int64
+	entered, fail := make(chan struct{}, 64), make(chan struct{})
+	handler := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		entered <- struct{}{}
+		<-fail
+		w.Header().Set("Retry-After", "2")
+		httpapi.WriteError(w, r, http.StatusServiceUnavailable, "request.overloaded", "busy", nil)
+	}))
+	answers := make(chan *httptest.ResponseRecorder, 20)
+	read := func() {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/v1/a", nil))
+		answers <- w
+	}
+	go read()
+	<-entered
+	for range 19 {
+		go read()
+	}
+	time.Sleep(20 * time.Millisecond)
+	close(fail)
+	for range 20 {
+		w := <-answers
+		if w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") != "2" || w.Header().Get("Cache-Control") != "no-store" || !strings.Contains(w.Body.String(), "request.overloaded") {
+			t.Fatalf("%d %v %q", w.Code, w.Header(), w.Body)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("a failing read ran %d times", calls.Load())
+	}
+	if read(); (<-answers).Code != http.StatusServiceUnavailable || calls.Load() != 2 {
+		t.Fatal("a failure was kept after its readers")
+	}
+}
+
+func TestASilentTimeoutIsNotAnEmptySuccess(t *testing.T) {
+	c := New(1<<20, time.Minute, func(string) bool { return true }, nil)
+	handler := c.Middleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	written := false
+	handler.ServeHTTP(statusSpy{httptest.NewRecorder(), &written}, httptest.NewRequestWithContext(ctx, http.MethodGet, "/v1/a", nil))
+	if written {
+		t.Fatal("a read that ran out of time was answered as a success")
+	}
+}
+
+type statusSpy struct {
+	http.ResponseWriter
+	written *bool
+}
+
+func (s statusSpy) WriteHeader(code int)        { *s.written = true; s.ResponseWriter.WriteHeader(code) }
+func (s statusSpy) Write(b []byte) (int, error) { *s.written = true; return s.ResponseWriter.Write(b) }

@@ -58,7 +58,11 @@ stations and city lists stay cheap even when the edge does not cache.
   responses marked `public` with a positive `max-age` are kept.
 - A request with any header outside a neutral allowlist (signature, session,
   `Origin`, `Range`, unknown names) or with `no-cache`/`max-age=0` always
-  reaches storage. Identical concurrent misses run once.
+  reaches storage.
+- Identical concurrent misses run once. The reader who runs it may leave while
+  others wait; the query ends early only when nobody wants the answer. A
+  failure (`5xx`) goes to all who waited for it, so it is not repeated once per
+  reader; the next reader asks storage again.
 
 `ANPFUEL_PUBLIC_READS_PER_SECOND` bounds the costly anonymous reads that miss
 the cache, per client address (`/64` for IPv6) with a six-second burst; `0`
