@@ -12,6 +12,16 @@ export function clear(parent: HTMLElement): void {
   while (parent.firstChild !== null) parent.removeChild(parent.firstChild);
 }
 
+export function setAlert(id: string, message: string): void {
+  node(id).textContent = message;
+}
+
+export function text(tag: string, content: string): HTMLElement {
+  const created = document.createElement(tag);
+  created.textContent = content;
+  return created;
+}
+
 export function add<T extends HTMLElement = HTMLElement>(parent: HTMLElement, tag: string, text = '', attributes: Record<string, string> = {}): T {
   const child = document.createElement(tag);
   child.textContent = text;

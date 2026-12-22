@@ -2,7 +2,7 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "Equipe Editorial Abastevo",
-    "reviewedAt": "2026-11-18"
+    "reviewedAt": "2026-12-19"
   },
   "share": {
     "guide": "Compartilhar guia",
@@ -30,6 +30,12 @@
     }
   },
   "home": {
+    "pauta": {
+      "lead": "Mostre quanto variou o custo de 50 litros de gasolina na sua cidade.",
+      "action": "Testar prévia grátis",
+      "audience": "Para redações",
+      "note": "Gere uma arte, uma nota para o site e um roteiro para rádio."
+    },
     "states": {
       "search": "Buscar estado ou sigla",
       "regionsLabel": "Regiões",
@@ -44,8 +50,10 @@
       }
     },
     "api": {
-      "body": "API REST gerenciada com postos normalizados, preços oficiais da ANP, histórico organizado, benchmarks regionais, pedágios e cálculo de frete. Plano gratuito com 1.000 consultas/mês e planos pagos a partir de R$ 99,90/mês.",
-      "action": "Acessar portal da API"
+      "lead": "Integre preços da ANP, postos, pedágios e cálculo de frete ao seu sistema.",
+      "action": "Acessar portal da API",
+      "plan": "1.000 consultas grátis por mês",
+      "note": "Planos pagos a partir de R$ 99,90/mês."
     },
     "empresas": {
       "lead": "Cadastre veículos, convide motoristas e acompanhe as viagens da sua frota.",
@@ -376,6 +384,7 @@
     "footerApi": "Abastevo API (Desenvolvedores)",
     "footerRevendas": "Comparar carros e plano Revendas",
     "footerAllTools": "Todas as ferramentas",
+    "footerPauta": "Pauta para redações",
     "footerAbout": "Sobre o abastevo",
     "footerEditorial": "Política editorial",
     "footerContributors": "Contribuidores",

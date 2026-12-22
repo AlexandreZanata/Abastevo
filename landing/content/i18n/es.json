@@ -30,6 +30,12 @@
     }
   },
   "home": {
+    "pauta": {
+      "lead": "Muestra cuánto varió el costo de 50 litros de gasolina en tu ciudad.",
+      "action": "Probar la vista previa gratis",
+      "audience": "Para redacciones",
+      "note": "Genera una imagen, una nota web y un guion de radio en portugués."
+    },
     "states": {
       "search": "Buscar estado o sigla",
       "regionsLabel": "Regiones",
@@ -44,8 +50,10 @@
       }
     },
     "api": {
-      "body": "API REST gestionada con estaciones normalizadas, precios oficiales de la ANP, historial organizado, benchmarks regionales, peajes y cálculo de flete. Plan gratuito con 1.000 consultas/mes y planes desde 99,90 BRL/mes.",
-      "action": "Abrir portal de la API"
+      "lead": "Integra precios de la ANP, estaciones, peajes y cálculo de flete a tu sistema.",
+      "action": "Abrir portal de la API",
+      "plan": "1.000 consultas gratis al mes",
+      "note": "Planes de pago desde 99,90 BRL/mes."
     },
     "empresas": {
       "lead": "Registra vehículos, invita conductores y sigue los viajes de tu flota.",
@@ -376,6 +384,7 @@
     "footerApi": "Abastevo API (Desarrolladores)",
     "footerRevendas": "Comparador y plan para concesionarios",
     "footerAllTools": "Todas las herramientas",
+    "footerPauta": "Pauta para redacciones",
     "footerAbout": "Sobre abastevo",
     "footerEditorial": "Política editorial",
     "footerContributors": "Colaboradores",

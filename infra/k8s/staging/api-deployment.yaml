@@ -186,6 +186,76 @@
                 }
               },
               {
+                "name": "ANPFUEL_PAUTA_MODE",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_MODE",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_SALES",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_SALES",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_PRICE_ID",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_PRICE_ID",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_LINK_ID",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_LINK_ID",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_LINK_URL",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_LINK_URL",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_PORTAL_URL",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_PORTAL_URL",
+                    "optional": true
+                  }
+                }
+              },
+              {
+                "name": "ANPFUEL_PAUTA_WEBHOOK_SECRET",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-pauta",
+                    "key": "ANPFUEL_PAUTA_WEBHOOK_SECRET",
+                    "optional": true
+                  }
+                }
+              },
+              {
                 "name": "ANPFUEL_DATA_API_ENABLED",
                 "valueFrom": { "secretKeyRef": { "name": "abastevo-api-billing", "key": "ANPFUEL_DATA_API_ENABLED", "optional": true } }
               },
@@ -313,6 +383,11 @@
               {
                 "mountPath": "${RST_TOOLS_MOUNT}",
                 "name": "rst-compatible-binaries",
+                "readOnly": true
+              },
+              {
+                "name": "regions",
+                "mountPath": "/var/run/abastevo-regions",
                 "readOnly": true
               }
             ],
@@ -493,6 +568,13 @@
               "type": "Directory"
             },
             "name": "landing-web"
+          },
+          {
+            "name": "regions",
+            "configMap": {
+              "name": "abastevo-regions",
+              "optional": true
+            }
           }
         ]
       }

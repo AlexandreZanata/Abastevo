@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -194,4 +195,50 @@ test('the owner creates a role and an invitation that is shown once', async () =
   await settle();
   assert.equal(page.byId('team-invitation').value, '');
   assert.equal(page.byId('team-invited').hidden, true);
+});
+
+// BO-01: the owner report and the affiliate ledger belong to no role.
+const shell = readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8');
+
+test('an employee with every other permission neither sees nor loads the owner sections', async () => {
+  const permissions = ['accounts.read', 'accounts.benefits', 'usage.read', 'audit.read', 'companies.manage'];
+  for (const path of ['/admin/indicators/', '/admin/affiliates/']) {
+    const page = await open('/admin/overview/', () => assert.fail('no request expected'), { who: { owner: false, member_name: 'Caio', permissions } });
+    // The fake document starts empty: give it the links of the real page.
+    for (const [, target] of shell.matchAll(/<a [^>]*data-route="([^"]+)"/g)) {
+      const link = page.document.createElement('a');
+      link.setAttribute('data-route', target);
+      page.byId('main-nav').appendChild(link);
+    }
+    page.window.popTo(path);
+    await settle();
+    assert.equal(page.window.location.pathname, '/admin/overview/');
+    const links = page.byId('main-nav').querySelectorAll('a[data-route]');
+    assert.ok(links.some((link) => link.getAttribute('data-route') === path), `${path} is not in the navigation`);
+    const shown = links.filter((link) => !link.hidden).map((link) => link.getAttribute('data-route'));
+    assert.ok(shown.includes('/admin/accounts/') && !shown.includes(path), shown.join(' '));
+    assert.equal(page.byId('view-indicators').hidden, true);
+    assert.equal(page.byId('view-affiliates').hidden, true);
+  }
+});
+
+test('the account directory opens with accounts.read and keeps benefits and badges closed', async () => {
+  const account = { account_id: id(7), alias: 'motorista', status: 'active', granted: true, paid: false, created_at: '2026-12-16T12:00:00Z' };
+  const page = await open('/admin/accounts/', (input) => jsonResponse(200, input.endsWith(account.account_id)
+    ? { ...account, grants: [] } : { items: [account], next_cursor: '' }), { who: { owner: false, member_name: 'Dora', permissions: ['accounts.read'] } });
+  // An employee looks one person up; only the owner lists every account.
+  assert.equal(page.byId('account-all').hidden, true);
+  page.byId('search-form').dispatch('submit');
+  await settle();
+  assert.match(page.byId('search-error').textContent, /ao menos 3/);
+  assert.equal(buttons(page.byId('results')).length, 0);
+  page.byId('search-q').value = 'motorista';
+  page.byId('search-form').dispatch('submit');
+  await settle();
+  buttons(page.byId('results'))[0].click();
+  await settle();
+  assert.equal(page.byId('detail-alias').textContent, 'motorista');
+  assert.equal(page.byId('detail-facts').hidden, false);
+  assert.equal(page.byId('grant-section').hidden, true);
+  assert.equal(page.byId('roles-section').hidden, true);
 });

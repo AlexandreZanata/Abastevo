@@ -22,6 +22,8 @@ info:
     name: MIT
     url: https://opensource.org/license/mit
 tags:
+  - name: pauta
+    description: Free survey preview and subscription-backed newsroom editing.
   - name: enterprise-access
     description: Private organization role assignments and permissions management.
   - name: enterprise-organizations
@@ -9974,7 +9976,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
-          description: LAST_OWNER requires an ownership transfer. account.revendas_renewal requires cancelling the renewal in the Revendas portal before account deletion.
+          description: LAST_OWNER requires an ownership transfer. account.revendas_renewal and account.pauta_renewal require cancelling that renewal in the Revendas or Pauta portal before account deletion.
           content:
             application/json:
               schema:
@@ -12915,14 +12917,26 @@ paths:
     get:
       tags:
       - admin
-      summary: Search accounts (max 20)
-      description: Exact UUID, exact alias, alias prefix of at least 3 characters or exact e-mail hashed server-side. Parameters are never interpolated as wildcards.
+      summary: List accounts or search with a bound cursor
+      description: No query lists all accounts. Otherwise exact UUID, exact alias, alias prefix of at least 3 characters or exact e-mail hashed server-side. Parameters are never interpolated as wildcards.
       operationId: adminSearchAccounts
       parameters:
       - name: q
         in: query
-        required: true
-        schema: {type: string, minLength: 3, maxLength: 254}
+        required: false
+        schema: {type: string, maxLength: 254}
+      - name: status
+        in: query
+        schema: {type: string, enum: [active, suspended, deleted]}
+      - name: access
+        in: query
+        schema: {type: string, enum: [granted, paid, none]}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      - name: cursor
+        in: query
+        schema: {type: string}
       responses:
         '200':
           description: Bounded search result.
@@ -13108,6 +13122,427 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminOrganizationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/pauta/catalog:
+    get:
+      tags: [pauta]
+      summary: Preview weekly regular gasoline coverage and plan availability
+      operationId: pautaCatalog
+      security: []
+      responses:
+        '200':
+          description: Free public comparison with the current survey dates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sales, affiliates, amount_centavos, cities]
+                properties:
+                  sales: {type: boolean}
+                  affiliates: {type: boolean}
+                  amount_centavos: {type: integer, enum: [4990]}
+                  cities:
+                    type: array
+                    items: {$ref: '#/components/schemas/PautaCity'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/pauta/webhook:
+    post:
+      tags: [pauta]
+      summary: Receive Stripe signed snapshots for the dedicated Pauta link
+      operationId: pautaWebhook
+      parameters:
+      - name: Stripe-Signature
+        in: header
+        required: true
+        schema: {type: string, maxLength: 4096}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, description: Stripe event in the pinned endpoint version.}
+      responses:
+        '200': {description: Processed or safely ignored.}
+        '400': {description: 'Invalid signature, version or event.'}
+        '409': {description: Conflicting provider evidence.}
+        '413': {description: Event exceeds one MiB.}
+        '503': {description: Retryable intake failure.}
+  /v1/pauta/status:
+    post:
+      tags: [pauta]
+      summary: Read the current paid term and editorial selection
+      description: Same-origin account session proof in the JSON body. No-store.
+      operationId: pautaStatus
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string, minLength: 1, writeOnly: true}
+      responses:
+        '200':
+          description: Validated private response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PautaStatus'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {description: Request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/pauta/edition:
+    post:
+      tags: [pauta]
+      summary: Create a dated editorial kit and reserve its brand and city within the paid term
+      description: Same-origin account session proof in the JSON body. No-store.
+      operationId: pautaEdition
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token, brand, city, revision, liters]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string, minLength: 1, writeOnly: true}
+                city: {type: string, pattern: '^[0-9]{7}$'}
+                revision: {type: string, format: uuid}
+                brand: {type: string, minLength: 2, maxLength: 40}
+                liters: {type: integer, minimum: 10, maximum: 100}
+      responses:
+        '200':
+          description: Validated private response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PautaEdition'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: The requested selection or paid state has changed.}
+        '413': {description: Request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/pauta/checkout:
+    post:
+      tags: [pauta]
+      summary: Start or resume a monthly Stripe Payment Link checkout
+      description: Same-origin account session proof in the JSON body. No-store.
+      operationId: pautaCheckout
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string, minLength: 1, writeOnly: true}
+                code: {type: string, maxLength: 24, description: Optional explicit affiliate code when enabled.}
+      responses:
+        '200':
+          description: Validated private response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PautaLink'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: The requested selection or paid state has changed.}
+        '413': {description: Request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/pauta/portal:
+    post:
+      tags: [pauta]
+      summary: Obtain the hosted portal login for a bound subscription
+      description: Same-origin account session proof in the JSON body. No-store.
+      operationId: pautaPortal
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string, minLength: 1, writeOnly: true}
+      responses:
+        '200':
+          description: Validated private response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PautaLink'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: The requested selection or paid state has changed.}
+        '413': {description: Request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/pauta/logout:
+    post:
+      tags: [pauta]
+      summary: Revoke only the presented browser session family
+      description: Same-origin account session proof in the JSON body. No-store.
+      operationId: pautaLogout
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [family_id, access_token]
+              properties:
+                family_id: {type: string, format: uuid}
+                access_token: {type: string, minLength: 1, writeOnly: true}
+      responses:
+        '204': {description: Session revoked.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {description: Request exceeds four KiB.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/pauta/referral:
+    post:
+      summary: Save or clear a suggested Pauta referral on this browser
+      description: >
+        B-BR-PAF-03. Optional same-origin consent, unavailable when the
+        program is disabled. Only an explicit consent creates a cookie.
+        No buyer, subscription or partner is enrolled by this endpoint.
+      operationId: pautaReferralConsent
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [consent]
+              properties:
+                code:
+                  type: string
+                  description: Required when consent is true.
+                  pattern: '^[A-Za-z0-9][A-Za-z0-9-]{2,22}[A-Za-z0-9]$'
+                consent: {type: boolean}
+      responses:
+        '204':
+          description: Browser preference set or removed.
+          headers:
+            Set-Cookie:
+              description: Host-only __Host-abv_pauta_ref with HttpOnly, Secure, Path=/ and SameSite=Strict. Maximum age 30 days.
+              schema: {type: string}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Program disabled.
+        '413':
+          description: Request body exceeds 1 KiB.
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/pauta/affiliates:
+    get:
+      tags: [admin]
+      summary: List Pauta referral partners and net commission totals
+      operationId: adminPautaAffiliates
+      description: >
+        B-BR-PAF-06. Owner key only. At most 50 partners, sorted by immutable code.
+        Historical totals remain available when new referrals are disabled.
+        Money is in BRL centavos. The environment filter separates billing
+        results and never changes the shared partner registry.
+      security:
+      - AdminSessionCookie: []
+      parameters:
+      - name: after
+        in: query
+        schema: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{2,22}[A-Z0-9]$'}
+      - name: live
+        in: query
+        schema: {type: boolean, default: true}
+      responses:
+        '200':
+          description: Partner page with calculated accruals only.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [enabled, live, next, items]
+                properties:
+                  enabled: {type: boolean}
+                  live: {type: boolean}
+                  next: {type: string, description: 'Pass this code as after. Empty at the end.'}
+                  items:
+                    type: array
+                    maxItems: 50
+                    items:
+                      allOf:
+                      - $ref: '#/components/schemas/PautaPartner'
+                      - type: object
+                        required: [checkouts, via_code, via_cookie, invoices, gross, refunded, commission]
+                        properties:
+                          checkouts: {type: integer, minimum: 0}
+                          via_code: {type: integer, minimum: 0}
+                          via_cookie: {type: integer, minimum: 0}
+                          invoices: {type: integer, minimum: 0}
+                          gross: {type: integer, minimum: 0}
+                          refunded: {type: integer, minimum: 0}
+                          commission: {type: integer, minimum: 0}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      tags: [admin]
+      summary: Register a Pauta partner or change rate and active status
+      operationId: adminChangePautaAffiliate
+      description: >
+        B-BR-PAF-02. Requires the owner key and a session less than 15 minutes
+        old. A zero revision creates one immutable account/code pair. Send
+        the observed revision for changes. Cannot enable the program.
+      security:
+      - AdminSessionCookie: []
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema: {type: string, format: uri}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, partner_id, bps, active, revision, reason]
+              properties:
+                code: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9-]{2,22}[A-Za-z0-9]$'}
+                partner_id: {type: string, format: uuid}
+                bps: {type: integer, minimum: 1, maximum: 10000}
+                active: {type: boolean}
+                revision: {type: integer, minimum: 0}
+                reason: {type: string, minLength: 10, maxLength: 500}
+      responses:
+        '200':
+          description: Committed partner configuration or same-operation replay.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PautaPartner'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body exceeds the administrative 16 KiB cap.
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/usage/web:
+    post:
+      tags: [usage]
+      summary: Count one anonymous website action
+      operationId: recordWebUsage
+      description: B-BR-USAGE-06. First-party aggregate only. Requires the website origin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [page, event]
+              additionalProperties: false
+              properties:
+                page: {type: string, enum: [home, pauta, prices, guide, other]}
+                event: {type: string, enum: [visit, play_click]}
+      responses:
+        '204': {description: Accepted or opted out.}
+        '400': {description: Invalid category or payload.}
+        '403': {description: Invalid origin.}
+  /v1/admin/owner-overview:
+    get:
+      tags: [admin]
+      summary: Read aggregate traffic, subscriptions, installations and operational health
+      operationId: adminOwnerOverview
+      description: >-
+        B-BR-USAGE-06..08. Daily indicators and approximate regional totals. Only the owner key opens it
+        (B-BR-BO-01); an employee gets 403. `/v1/admin/overview` is the pending work of the team.
+      parameters:
+      - name: days
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 400, default: 30}
+      responses:
+        '200':
+          description: Owner overview. Missing Play days are null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminOwnerOverview'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -36271,6 +36706,47 @@ components:
       required: [url]
       properties:
         url: {type: string, format: uri, description: Hosted Stripe billing portal login URL.}
+    PautaCity:
+      type: object
+      required: [id, name, uf, url, start, end, count, revision, min_milli, max_milli]
+      properties:
+        id: {type: string, pattern: '^[0-9]{7}$'}
+        name: {type: string}
+        uf: {type: string, pattern: '^[A-Z]{2}$'}
+        url: {type: string, format: uri}
+        start: {type: string, format: date}
+        end: {type: string, format: date}
+        count: {type: integer, minimum: 5}
+        revision: {type: string, format: uuid}
+        min_milli: {type: integer, minimum: 1}
+        max_milli: {type: integer, minimum: 1}
+    PautaLink:
+      type: object
+      required: [url]
+      properties:
+        url: {type: string, format: uri}
+    PautaStatus:
+      type: object
+      required: [active, cancelling, can_manage, state, start, end, brand, cities]
+      properties:
+        active: {type: boolean}
+        cancelling: {type: boolean}
+        can_manage: {type: boolean}
+        state: {type: string}
+        start: {type: string, description: RFC3339 or empty without a paid term.}
+        end: {type: string, description: RFC3339 or empty without a paid term.}
+        brand: {type: string}
+        cities: {type: array, maxItems: 2, uniqueItems: true, items: {type: string}}
+    PautaEdition:
+      type: object
+      required: [city, brand, liters, article, caption, radio]
+      properties:
+        city: {$ref: '#/components/schemas/PautaCity'}
+        brand: {type: string}
+        liters: {type: integer, minimum: 10, maximum: 100}
+        article: {type: string}
+        caption: {type: string}
+        radio: {type: string}
     EnterpriseStandaloneMeterReadingPayload:
       type: object
       additionalProperties: false
@@ -54847,6 +55323,15 @@ components:
         expires_at:
           type: string
           format: date-time
+    PautaPartner:
+      type: object
+      required: [code, partner_id, bps, active, revision]
+      properties:
+        code: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{2,22}[A-Z0-9]$'}
+        partner_id: {type: string, format: uuid}
+        bps: {type: integer, minimum: 1, maximum: 10000}
+        active: {type: boolean}
+        revision: {type: integer, minimum: 1}
     AdminSessionResponse:
       type: object
       additionalProperties: false
@@ -55002,14 +55487,17 @@ components:
         display_name: {type: string}
         status: {type: string, enum: [active, suspended, deleted]}
         created_at: {type: string, format: date-time}
+        granted: {type: boolean}
+        paid: {type: boolean}
     AdminAccountList:
       type: object
       additionalProperties: false
-      required: [items]
+      required: [items, next_cursor]
       properties:
+        next_cursor: {type: string}
         items:
           type: array
-          maxItems: 20
+          maxItems: 100
           items:
             $ref: '#/components/schemas/AdminAccountSummary'
     AdminPaidSummary:
@@ -55068,6 +55556,15 @@ components:
           format: date-time
         reason: {type: string, minLength: 10, maxLength: 500}
         replace: {type: boolean, default: false}
+        days:
+          description: Whole days for PRO only, mutually exclusive with end_at.
+          type: integer
+          minimum: 1
+          maximum: 1825
+        replace_id:
+          description: Only replace this active grant. Requires replace to be true.
+          type: string
+          format: uuid
     AdminGrantResponse:
       type: object
       additionalProperties: false
@@ -55079,6 +55576,63 @@ components:
           oneOf:
           - $ref: '#/components/schemas/AdminGrant'
           - type: 'null'
+    AdminOwnerOverview:
+      type: object
+      additionalProperties: false
+      required: [generated_at, accounts_total, pauta_active, play_last_day, health, days, pages, regions]
+      properties:
+        generated_at: {type: string, format: date-time}
+        accounts_total: {type: integer, minimum: 0}
+        pauta_active: {type: integer, minimum: 0}
+        play_last_day: {type: string}
+        health:
+          type: object
+          additionalProperties: false
+          required: [database, schema, pool_total, pool_busy, survey_end, pending_jobs, failed_jobs]
+          properties:
+            database: {type: boolean}
+            schema: {type: boolean}
+            pool_total: {type: integer, minimum: 0}
+            pool_busy: {type: integer, minimum: 0}
+            survey_end: {type: string}
+            pending_jobs: {type: integer, minimum: 0}
+            failed_jobs: {type: integer, minimum: 0}
+        days:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [day, visits, play_clicks, play_installs, requests, errors_5xx, checkouts, editions]
+            properties:
+              day: {type: string}
+              visits: {type: integer, minimum: 0}
+              play_clicks: {type: integer, minimum: 0}
+              play_installs: {type: [integer, 'null'], minimum: 0}
+              requests: {type: integer, minimum: 0}
+              errors_5xx: {type: integer, minimum: 0}
+              checkouts: {type: integer, minimum: 0}
+              editions: {type: integer, minimum: 0}
+        pages:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [page, visits, play_clicks]
+            properties:
+              page: {type: string}
+              visits: {type: integer, minimum: 0}
+              play_clicks: {type: integer, minimum: 0}
+        regions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [region, visits, accounts, requests]
+            properties:
+              region: {type: string}
+              visits: {type: integer, minimum: 0}
+              accounts: {type: integer, minimum: 0}
+              requests: {type: integer, minimum: 0}
     AdminUsageReport:
       type: object
       additionalProperties: false

@@ -94,6 +94,9 @@ func (h Handler) signUp(w http.ResponseWriter, r *http.Request) {
 		failProfile(w, r, err)
 		return
 	}
+	if h.Created != nil {
+		h.Created(r)
+	}
 	write(w, r, http.StatusCreated, map[string]any{
 		"account": namedAccountJSON{AccountID: got.Account.ID, PublicName: got.Account.PublicName()},
 		"session": sessionJSONOf(got.Session), "account_key": got.Key, "created": true,

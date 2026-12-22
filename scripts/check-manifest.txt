@@ -151,6 +151,14 @@ backend/internal/modules/revendas/adapters
 backend/internal/modules/revendas/adapters/http
 backend/internal/modules/revendasbilling/domain
 backend/internal/modules/revendasbilling/adapters
+backend/internal/modules/pauta/domain
+backend/internal/modules/pauta/adapters/http
+backend/internal/modules/pautaaffiliate/domain
+backend/internal/modules/pautaaffiliate/application
+backend/internal/modules/pautaaffiliate/adapters
+backend/internal/modules/pautaaffiliate/adapters/http
+backend/internal/modules/pautabilling/domain
+backend/internal/modules/pautabilling/adapters
 
 [required-checks]
 gofmt

@@ -8,4 +8,5 @@
     <string name="auth_error_code_cooldown">しばらく待ってから、新しいコードをリクエストしてください。</string>
     <string name="auth_google_proof_unavailable">本人確認には、Google ログインに対応したバージョンのアプリをご利用ください。</string>
     <string name="auth_error_revendas_renewal">アカウントは有効なままです。Abastevo Revendas の店舗画面で「サブスクリプションの管理」を開き、「サブスクリプションを解約」を選択してください。解約の予約が確認できたら、もう一度アカウントを削除してください。</string>
+    <string name="auth_error_pauta_renewal">アカウントは有効なままです。Abastevo Pauta のページで「サブスクリプションの管理」を開き、「サブスクリプションを解約」を選択してください。解約の予約が確認できたら、もう一度アカウントを削除してください。</string>
 </resources>

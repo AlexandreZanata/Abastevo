@@ -3,15 +3,15 @@ title: "Política de Privacidad de Abastevo"
 description: "Consulta qué datos usa Abastevo en el sitio y la aplicación, cómo funcionan los permisos y la retención, y cómo pedir acceso, corrección o eliminación en privado."
 slug: privacidad
 datePublished: 2026-11-22
-dateModified: 2026-12-20
+dateModified: 2026-12-22
 translationOf: /privacidade/
-sourceRevision: 2026-12-20
+sourceRevision: 2026-12-22
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-12-20
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-22
 ---
 
-**Versión 1.2 · Actualizada el 20 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
+**Versión 1.3 · Actualizada el 22 de diciembre de 2026 · Aplicación Android:** `com.abastevo` (Play Store) / `com.anpfuel.app` (GitHub).
 
 Esta política explica qué datos se usan en el sitio y la aplicación, cuáles permanecen en tu dispositivo, cuándo se envía información al servicio y cómo ejercer tus derechos.
 
@@ -20,6 +20,7 @@ Esta política explica qué datos se usan en el sitio y la aplicación, cuáles 
 - Puedes consultar precios públicos sin cuenta y elegir tu ciudad manualmente.
 - La cuenta, la cámara y la ubicación se usan para las acciones que las necesitan. Rechazar un permiso no autoriza otro uso de tus datos.
 - Tus registros financieros y trayectos privados no se publican en la comunidad.
+- Solo se muestran anuncios al pedir ver un video a cambio de tiempo de Premium. Las funciones gratuitas no exigen anuncios.
 - Puedes pedir acceso, corrección o eliminación por un canal privado, sin publicar tus datos en GitHub.
 
 [Conoce tus derechos](#9-como-ejercer-tus-derechos) · [Elimina tu cuenta y tus datos](/es/eliminar-cuenta/)
@@ -40,6 +41,7 @@ El tratamiento depende de lo que hagas y de las funciones disponibles en tu vers
 - **Cuenta y autenticación.** Nombre de usuario, identificadores de cuenta o instalación, credenciales protegidas, sesiones y registros de seguridad para crear, acceder a la cuenta y protegerla. Si ofrecemos acceso por correo electrónico o proveedor, también usamos el correo y los identificadores necesarios para autenticarte. No recibimos la contraseña de tu cuenta de Google o Apple. Una identidad seudónima no convierte todos esos datos en anónimos.
 - **Participación en la comunidad.** Estación, combustible, precio, condiciones, fecha, correcciones, comentarios, confirmaciones, valoraciones y denuncias que envías, además de los datos necesarios para comprobar la autoría, prevenir abusos y resolver controversias. El contenido comunitario y los recuentos agregados pueden ser públicos. Los votos individuales, la identidad de denunciantes, las credenciales y las coordenadas precisas de quien colabora no se presentan como datos públicos.
 - **Vehículos y registros financieros.** Nombre y características del vehículo, foto elegida, odómetro, cargas de combustible y recargas, gastos, mantenimiento, turnos, ingresos, propinas y comisiones que ingreses. Estos datos sirven a tus cálculos y a tu historial privado. Se guardan en el dispositivo. Los registros aptos solo se envían al servicio de Abastevo cuando activas la sincronización privada correspondiente. Esa elección no sincroniza la foto local del vehículo ni los trayectos guardados. No ingreses datos de tarjetas, códigos de seguridad ni contraseñas bancarias en los campos de gastos.
+- **Abastevo Pauta.** La vista previa no requiere cuenta. Para preparar ediciones vinculamos la marca y las ciudades que elegiste a la cuenta suscrita. Stripe recibe una referencia de compra y los datos de contacto y pago que ingresas allí. No se crea automáticamente una cookie de recomendación. Si se ofrece esta opción, puedes ingresar un código al comprar o aceptar una cookie de recomendación de 30 días y borrarla en el panel. El socio puede recibir una comisión sin cambiar tu precio.
 - **Contrataciones, cuando estén disponibles.** Identificador de cuenta, oferta, pedido, importe, estado del pago, suscripción, cancelación y reembolso para ejecutar la contratación y cumplir obligaciones fiscales y de seguridad. Con Pix, el proveedor puede recibir nombre, CPF o CNPJ y correo electrónico. Con tarjeta, los datos de pago se entregan directamente al procesador. No incluyas números de tarjeta o códigos de seguridad en los aportes ni en mensajes de atención. El medio y el proveedor se informan antes de contratar. La consulta pública y la participación gratuita no dependen de contratar un plan.
 - **Piloto de Abastevo Empresas.** Registramos la aceptación del representante, la solicitud y las decisiones de aprobación. Al aceptar una invitación vinculas tu cuenta a esa empresa. La empresa ve tu alias público y, según los permisos, los registros del equipo, flota, viajes, cargas de combustible, gastos y acciones dentro de esa empresa. El vínculo no permite ver tu clave, tus vehículos personales ni otras empresas. Retirar el acceso conserva el historial operativo y de auditoría. Para corregir un registro, contacta con el responsable de la empresa o el equipo de privacidad.
 - **Abastevo Revendas.** Los cambios gratuitos se quedan en el navegador. La tienda usa la API de Abastevo para entrar, gestionar el plan y autorizar la publicación del nombre de la tienda, vehículos, kilometraje, período, rendimiento y precios. Se guarda el nombre para reutilizarlo en el período pagado. Cualquiera con el enlace o código QR puede ver la propuesta hasta 90 días, incluso después de que termine el plan. La tienda puede revocar el enlace antes, aunque ya no tenga suscripción. Eliminar la cuenta borra las propuestas. Los destinatarios conservan las copias externas de WhatsApp u otros canales. No incluyas datos personales, contactos ni matrículas. Stripe recibe datos de contacto y pago al contratar y una referencia de compra. Vinculamos la suscripción a tu cuenta y guardamos el estado, períodos, importes y comprobantes con resúmenes criptográficos de identificadores para conciliación, prevención de fraude y conservación de registros financieros.
@@ -94,7 +96,11 @@ La base depende de la operación. Puedes consultar la finalidad y la base legal 
 
 No vendemos datos personales. Los registros financieros privados, las fotos de comprobación, los documentos de representación, las coordenadas precisas de colaboradores y las identidades de denunciantes no se publican como conjuntos de datos del portal. Compartir lo necesario no permite que los proveedores reutilicen libremente los datos.
 
-El sitio no usa cookies publicitarias ni scripts de rastreo de terceros. La búsqueda pública usa páginas y archivos estáticos, sin API de búsqueda. Eso no impide el tratamiento de los datos de conexión que se describe aquí ni elimina la recolección de los SDK de la aplicación.
+El sitio no usa cookies publicitarias ni scripts de rastreo de terceros. El área del concesionario usa la API de Abastevo para autenticar la cuenta, gestionar la suscripción y publicar propuestas. El editor de Pauta contacta al servidor para autenticar la cuenta, verificar el acceso, iniciar el pago y preparar ediciones. La búsqueda pública usa páginas y archivos estáticos, sin API de búsqueda. Eso no impide el tratamiento de los datos de conexión que se describe aquí ni elimina la recolección de los SDK de la aplicación.
+
+**Medición del uso.** Para entender el uso del sitio, contamos las visitas a páginas públicas y los clics hacia Google Play. Tu navegador envía a Abastevo solo el tipo de evento y la categoría de la página, sin cookies, dirección de la página, términos de búsqueda ni identificadores de visitante. Si el navegador indica Do Not Track o Global Privacy Control, omitimos estos eventos.
+
+Cuando es posible, estimamos el estado brasileño mediante la IP de la conexión, incluso para contar las altas de cuentas y las operaciones de la API. Usamos una copia local de la base IP-to-City Lite de [DB-IP](https://db-ip.com/), reducida al nivel estatal bajo la licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). La estimación puede fallar. No usamos GPS para este cálculo ni enviamos datos a DB-IP. Conservamos los totales diarios durante un máximo de 400 días sin registrar la IP en estas métricas.
 
 ## 7. Alojamiento en Brasil y transferencias internacionales
 
@@ -109,6 +115,8 @@ Conservamos cada categoría el tiempo que exijan su finalidad, tus decisiones y 
 - **Cuenta, preferencias y registros privados.** Se guardan mientras sean necesarios para la cuenta o función elegida, o hasta su eliminación, con las excepciones legales. Los datos que solo están en el dispositivo dependen de controles locales. Eliminar una cuenta del servidor no borra archivos exportados a otro destino.
 - **Fotos temporales y exportaciones de acceso.** Las fotos quedan accesibles durante el plazo operativo de hasta 24 horas descrito. Los archivos que se generan para ejercer el derecho de acceso pueden descargarse hasta 24 horas desde que están disponibles. Estos plazos no garantizan el borrado remoto de un dispositivo apagado.
 - **Autorizaciones y poderes de representantes.** Tienen finalidad y plazo propios, distintos de las fotos de precios. La conservación estándar de autorizaciones es de hasta dos años. Las digitalizaciones clasificadas como evidencia temporal tienen 24 horas. Conservarlas por obligación legal o defensa de derechos se limita a lo necesario y debe justificarse en la atención.
+- **Abastevo Pauta.** Conservamos la marca y las ciudades hasta que elijas otras en un nuevo periodo o elimines la cuenta. No guardamos los textos ni las imágenes generados. Los registros financieros necesarios, incluidos los resúmenes criptográficos de los comprobantes de cobro, siguen los criterios de conservación para pagos que se detallan a continuación.
+- **Anuncios con recompensa.** Conservamos cada registro de anuncio al menos 30 días y lo borramos cuando la cuenta pide el primer anuncio tras ese plazo. La fecha de vencimiento del tiempo obtenido se conserva mientras exista la cuenta. La eliminación de la cuenta borra ambos registros en la misma operación. La política de Google rige los datos que recopila su SDK.
 - **Contrataciones y pagos.** Los datos necesarios para ejecutar, conciliar, cancelar o reembolsar una contratación y cumplir obligaciones fiscales o defender derechos siguen los plazos legales de cada registro. Eliminar la cuenta no elimina una obligación de conservación. Se informa el motivo y el plazo o criterio. Los procesadores pueden tener obligaciones propias en la política presentada al contratar.
 - **Historial público y moderación.** Pueden mantenerse precios, fuentes y estadísticas que no conserven un vínculo personal indebido. La eliminación abarca el vínculo con la cuenta y los datos personales del contenido. Los datos realmente anónimos y los hechos de fuentes públicas tienen otro tratamiento. Los datos de moderación y defensa de derechos quedan restringidos el tiempo necesario y después se eliminan o anonimizan.
 - **Seguridad y obligaciones legales.** Las credenciales y registros técnicos tienen sus propios ciclos de vencimiento y descarte. El artículo 15 del Marco Civil da Internet prevé conservar bajo confidencialidad los registros de acceso a la aplicación —IP, fecha y hora— por **seis meses**, cuando corresponda y con las salvedades legítimas de preservación. No ordena guardar fotos, conversaciones o trayectos durante ese período.

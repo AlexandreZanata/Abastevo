@@ -29,6 +29,8 @@
         <a href="/admin/support/" data-route="/admin/support/">Suporte</a>
         <a href="/admin/audit/" data-route="/admin/audit/">Auditoria</a>
         <a href="/admin/usage/" data-route="/admin/usage/">Uso</a>
+        <a href="/admin/indicators/" data-route="/admin/indicators/">Indicadores</a>
+        <a href="/admin/affiliates/" data-route="/admin/affiliates/">Afiliados</a>
         <a href="/admin/team/" data-route="/admin/team/">Equipe</a>
       </nav>
       <div class="topbar-actions">
@@ -88,63 +90,197 @@
       <span>Sessão <strong id="session-fingerprint">…</strong></span>
       <span>Expira em <time id="session-expiry">…</time></span>
     </div>
+    <div class="shell admin-view" id="view-indicators" hidden>
+      <div class="admin-view-heading indicators-heading">
+        <div>
+          <p class="kicker"><span class="dot" aria-hidden="true"></span>Desempenho</p>
+          <h1 class="lp-title">Indicadores</h1>
+          <p id="indicators-updated" role="status"></p>
+        </div>
+        <form id="indicators-form" class="admin-actions admin-form">
+          <label class="admin-control" for="indicators-days">Período
+            <select id="indicators-days">
+              <option value="7">Últimos 7 dias</option>
+              <option value="30" selected>Últimos 30 dias</option>
+              <option value="90">Últimos 90 dias</option>
+              <option value="400">Últimos 400 dias</option>
+            </select>
+          </label>
+          <button type="submit" class="btn-dark">Atualizar</button>
+        </form>
+      </div>
+      <p id="indicators-error" class="error" role="alert"></p>
+      <dl class="indicators-metrics">
+        <div><dt>Visitas ao site</dt><dd id="indicators-visits">—</dd><dd>Visualizações de páginas</dd></div>
+        <div><dt>Cliques na Play</dt><dd id="indicators-clicks">—</dd><dd>Saídas do site para a loja</dd></div>
+        <div><dt>Instalações</dt><dd id="indicators-installs">—</dd><dd id="indicators-coverage">—</dd></div>
+        <div><dt>Cadastros</dt><dd id="indicators-new">—</dd><dd>Contas criadas no período</dd></div>
+      </dl>
+      <div class="admin-grid">
+        <section class="admin-card indicators-span" aria-labelledby="indicators-chart-title">
+          <div class="indicators-heading">
+            <h2 id="indicators-chart-title">Atividade diária</h2>
+            <label class="indicators-control">Indicador
+              <select id="indicators-metric">
+                <option value="visits">Visitas ao site</option>
+                <option value="play_clicks">Cliques na Play</option>
+                <option value="play_installs">Instalações da Play</option>
+                <option value="accounts_created">Cadastros</option>
+                <option value="requests">Requisições da API</option>
+                <option value="errors_5xx">Erros 5xx</option>
+              </select>
+            </label>
+          </div>
+          <p id="indicators-range"></p>
+          <div class="indicators-chart" id="indicators-chart" aria-hidden="true"></div>
+          <div class="indicators-bounds"><span id="indicators-start"></span><span id="indicators-end"></span></div>
+          <p>Os números medem eventos. Uma pessoa pode visitar várias páginas ou clicar mais de uma vez. A primeira abertura do aplicativo não é medida.</p>
+        </section>
+        <section class="admin-card" aria-labelledby="indicators-pages-title">
+          <h2 id="indicators-pages-title">Desempenho por página</h2>
+          <div class="usage-table-wrap">
+            <table class="usage-table">
+              <thead><tr><th scope="col">Tipo</th><th scope="col">Visitas</th><th scope="col">Cliques na Play</th></tr></thead>
+              <tbody id="indicators-pages"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="admin-card" aria-labelledby="indicators-regions-title">
+          <h2 id="indicators-regions-title">Origem por estado</h2>
+          <div class="usage-table-wrap">
+            <table class="usage-table">
+              <thead><tr><th scope="col">UF</th><th scope="col">Visitas</th><th scope="col">Cadastros</th><th scope="col">Requisições</th></tr></thead>
+              <tbody id="indicators-regions"></tbody>
+            </table>
+          </div>
+          <p>A região da rede é aproximada. Em cada UF, valores de 0 a 4 aparecem como faixa. As ocorrências dessas faixas entram no total de outros estados. Estimativa por IP de <a href="https://db-ip.com/" rel="noreferrer">DB-IP</a> (dados adaptados, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>).</p>
+        </section>
+        <section class="admin-card" aria-labelledby="indicators-product-title">
+          <h2 id="indicators-product-title">Uso dos produtos</h2>
+          <dl class="admin-facts">
+            <div><dt>Contas no sistema</dt><dd id="indicators-total">—</dd></div>
+            <div><dt>Consultas de preços</dt><dd id="indicators-prices">—</dd></div>
+            <div><dt>Assinaturas ativas do app</dt><dd id="indicators-paid">—</dd></div>
+            <div><dt>Pauta ativa</dt><dd id="indicators-pauta">—</dd></div>
+            <div><dt>Compras iniciadas da Pauta</dt><dd id="indicators-checkouts">—</dd></div>
+            <div><dt>Edições geradas da Pauta</dt><dd id="indicators-editions">—</dd></div>
+          </dl>
+          <p>Contas e assinaturas mostram a situação atual. A loja inclui testes gratuitos. As demais contagens cobrem o período selecionado. Iniciar uma compra não confirma o pagamento.</p>
+        </section>
+        <section class="admin-card" aria-labelledby="indicators-health-title">
+          <h2 id="indicators-health-title">Saúde da aplicação</h2>
+          <dl class="admin-facts">
+            <div><dt>Banco de dados</dt><dd id="indicators-db">—</dd></div>
+            <div><dt>Estrutura do banco</dt><dd id="indicators-schema">—</dd></div>
+            <div><dt>Conexões em uso</dt><dd id="indicators-pool">—</dd></div>
+            <div><dt>Tarefas pendentes</dt><dd id="indicators-pending">—</dd></div>
+            <div><dt>Tarefas com falha</dt><dd id="indicators-failed">—</dd></div>
+            <div><dt>Última pesquisa ANP</dt><dd id="indicators-survey">—</dd></div>
+            <div><dt>Erros 5xx no período</dt><dd id="indicators-errors">—</dd></div>
+          </dl>
+        </section>
+        <section class="admin-card indicators-span" aria-labelledby="indicators-daily-title">
+          <h2 id="indicators-daily-title">Detalhamento diário</h2>
+          <p>Datas de Brasília, exceto instalações, que seguem o calendário da Play. O traço indica falta de medição ou de relatório.</p>
+          <div class="usage-table-wrap indicators-table" tabindex="0" role="region" aria-labelledby="indicators-daily-title">
+            <table class="usage-table">
+              <thead><tr><th scope="col">Dia</th><th scope="col">Visitas</th><th scope="col">Cliques na Play</th>
+                <th scope="col">Instalações</th><th scope="col">Cadastros</th><th scope="col">Requisições</th>
+                <th scope="col">Erros 5xx</th><th scope="col">Compras iniciadas</th><th scope="col">Edições</th></tr></thead>
+              <tbody id="indicators-daily"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
     <div class="shell admin-view admin-grid" id="view-accounts" hidden>
       <div class="admin-view-heading">
         <p class="kicker"><span class="dot" aria-hidden="true"></span>Painel de administração</p>
         <h1 class="lp-title">Contas</h1>
-        <p class="lp-lead">Busque contas e consulte seus benefícios e papéis na equipe.</p>
+        <p class="lp-lead">Consulte as contas, conceda Premium por prazo e revise o histórico de benefícios.</p>
       </div>
-      <section class="admin-card" aria-labelledby="search-title">
-        <h2 id="search-title">Buscar contas</h2>
+      <section class="admin-card account-directory" aria-labelledby="search-title">
+        <h2 id="search-title">Diretório de contas</h2>
         <form class="admin-form" id="search-form" method="get" action="#">
           <label class="admin-control" for="search-q">
             UUID, apelido ou e-mail
-            <input id="search-q" name="q" type="search" minlength="3" required>
+            <input id="search-q" name="q" type="search" minlength="3" placeholder="Opcional · mínimo de 3 caracteres" autocomplete="off">
           </label>
-          <button class="btn-dark" type="submit">Buscar</button>
+          <div class="account-filters">
+            <label class="admin-control">Estado
+              <select id="account-status"><option value="">Todos</option><option value="active">Ativas</option><option value="suspended">Suspensas</option><option value="deleted">Excluídas</option></select>
+            </label>
+            <label class="admin-control">Premium
+              <select id="account-access"><option value="">Todos</option><option value="granted">Concedido</option><option value="paid">Pela loja</option><option value="none">Sem acesso</option></select>
+            </label>
+          </div>
+          <div class="admin-actions">
+            <button class="btn-dark" type="submit" id="account-search">Buscar</button>
+            <button type="button" id="account-all" class="admin-secondary">Listar todas</button>
+          </div>
         </form>
         <p id="search-error" class="error" role="alert"></p>
+        <p id="account-count" role="status"></p>
         <ul class="admin-list" id="results" aria-live="polite"></ul>
+        <div class="admin-actions">
+          <button type="button" id="account-prev" class="admin-secondary" hidden>Anterior</button>
+          <button type="button" id="account-next" class="admin-secondary" hidden>Próxima</button>
+        </div>
       </section>
-      <section class="admin-card" aria-labelledby="detail-title">
+      <div class="account-panel">
+      <section class="admin-card" aria-labelledby="detail-title" id="detail-panel" tabindex="-1">
         <h2 id="detail-title">Detalhe da conta</h2>
+        <p id="detail-prompt" role="status">Selecione uma conta para consultar os dados e gerenciar seus benefícios.</p>
         <p id="detail-error" class="error" role="alert"></p>
-        <dl class="admin-facts">
+        <dl class="admin-facts" id="detail-facts" hidden>
+          <div><dt>Identificador</dt><dd id="detail-id">—</dd></div>
           <div><dt>Apelido</dt><dd id="detail-alias">—</dd></div>
           <div><dt>Estado</dt><dd id="detail-status">—</dd></div>
           <div><dt>Criada em</dt><dd id="detail-created">—</dd></div>
           <div><dt>Assinatura na loja</dt><dd id="detail-paid" aria-describedby="subscription-note">—</dd></div>
         </dl>
-        <p id="subscription-note">O status pode incluir testes e períodos gratuitos. Ele não comprova pagamento.</p>
+        <p id="subscription-note" hidden>O status pode incluir testes e períodos gratuitos. Ele não comprova pagamento.</p>
       </section>
-      <section class="admin-card" id="grant-section" aria-labelledby="grants-title">
-        <h2 id="grants-title">Benefícios concedidos</h2>
+      <div class="account-gate" id="grant-section">
+      <section class="admin-card" id="grant-panel" aria-labelledby="grants-title" hidden>
+        <h2 id="grants-title">Histórico de benefícios</h2>
         <p id="revoke-grant-error" class="error" role="alert"></p>
         <ul class="admin-list" id="grants"></ul>
-        <h3>Conceder benefício</h3>
+        <h3 id="grant-subtitle">Conceder benefício</h3>
+        <p>Uma concessão administrativa não gera cobrança. Revogá-la mantém a assinatura da loja.</p>
+        <p id="grant-success" role="status"></p>
         <form class="admin-form" id="grant-form" method="post" action="#">
           <label class="admin-control" for="grant-tier">
             Categoria
             <select id="grant-tier" name="tier">
-              <option value="PRO">PRO</option>
-              <option value="CONTRIBUTOR">CONTRIBUTOR</option>
-              <option value="ENTERPRISE">ENTERPRISE</option>
+              <option value="PRO">Premium (PRO)</option>
+              <option value="CONTRIBUTOR">Colaborador</option>
+              <option value="ENTERPRISE">Empresarial</option>
             </select>
           </label>
-          <label class="admin-control" for="grant-end">
-            Data final (opcional)
+          <label class="admin-control" id="grant-mode-label">Prazo
+            <select id="grant-mode"><option value="days">Por número de dias</option><option value="date">Por data final</option></select>
+          </label>
+          <label class="admin-control" id="grant-days-label">Dias de Premium (1 a 1.825)
+            <input id="grant-days" type="number" min="1" max="1825" step="1" value="30" required>
+          </label>
+          <label class="admin-control" for="grant-end" id="grant-end-label" hidden>
+            Data final (Brasília)
             <input id="grant-end" name="end" type="date">
           </label>
-          <label class="checkbox"><input id="grant-no-end" name="no-end" type="checkbox"> Sem data final</label>
+          <label class="checkbox" id="grant-no-end-label" hidden><input id="grant-no-end" name="no-end" type="checkbox"> Sem data final</label>
+          <label class="checkbox" id="grant-replace-label" hidden><input id="grant-replace" type="checkbox"> Substituir a concessão ativa desta categoria agora</label>
           <label class="admin-control" for="grant-reason">
             Motivo (10 a 500 caracteres)
             <textarea id="grant-reason" name="reason" rows="3" required></textarea>
           </label>
           <p id="grant-error" class="error" role="alert"></p>
-          <button class="btn-dark" type="submit">Conceder</button>
+          <button class="btn-dark" type="submit" id="grant-save">Conceder</button>
         </form>
       </section>
-      <section class="admin-card" id="roles-section" aria-labelledby="roles-title">
+      </div>
+      <div class="account-gate" id="roles-section">
+      <section class="admin-card" id="role-panel" aria-labelledby="roles-title" hidden>
         <h2 id="roles-title">Papéis da equipe</h2>
         <p>Os papéis não concedem permissões por si sós. Eventos recentes aparecem abaixo.</p>
         <ul class="admin-list" id="role-events" aria-live="polite"></ul>
@@ -172,6 +308,8 @@
           <button class="btn-dark" type="submit">Atribuir papel</button>
         </form>
       </section>
+      </div>
+      </div>
     </div>
     <div class="shell admin-view admin-grid" id="view-contributors" hidden>
       <div class="admin-view-heading">
@@ -646,7 +784,7 @@
       <div class="admin-view-heading">
         <p class="kicker"><span class="dot" aria-hidden="true"></span>Painel de administração</p>
         <h1 class="lp-title">Uso do app</h1>
-        <p class="lp-lead">Contagens diárias de pedidos que o servidor já atende, no horário de Brasília. São pedidos, não pessoas, e nada identifica quem pediu.</p>
+        <p class="lp-lead">Requisições diárias no horário de Brasília. Uma pessoa pode fazer várias consultas. Uma verificação de compra não comprova pagamento.</p>
       </div>
       <section class="admin-card" aria-labelledby="usage-title">
         <h2 id="usage-title">Funil por dia</h2>
@@ -662,7 +800,7 @@
           </label>
         </form>
         <dl class="admin-facts">
-          <div><dt>Assinantes pagos ativos agora</dt><dd id="usage-paid">—</dd></div>
+          <div><dt>Contas com assinatura ativa na loja, incluindo testes</dt><dd id="usage-paid">—</dd></div>
         </dl>
         <p id="usage-status" role="status"></p>
         <p id="usage-error" class="error" role="alert"></p>
@@ -674,13 +812,75 @@
                 <th scope="col">Consultas de preço</th>
                 <th scope="col">Telas do Premium</th>
                 <th scope="col">Planos vistos sem conta</th>
-                <th scope="col">Compras verificadas</th>
+                <th scope="col">Verificações de compra</th>
                 <th scope="col">Contas criadas</th>
               </tr>
             </thead>
             <tbody id="usage-rows"></tbody>
           </table>
         </div>
+      </section>
+    </div>
+    <div class="shell admin-view" id="view-affiliates" hidden>
+      <div class="admin-view-heading">
+        <p class="kicker"><span class="dot" aria-hidden="true"></span>Abastevo Pauta</p>
+        <h1 class="lp-title">Afiliados</h1>
+        <p class="lp-lead" id="affiliate-status" role="status"></p>
+      </div>
+      <section class="admin-card" aria-labelledby="affiliate-title">
+        <h2 id="affiliate-title">Indicações e comissões</h2>
+        <p>Cada compra guarda a taxa combinada na abertura do pedido. A comissão considera o saldo após estornos. Nenhum repasse é automático.</p>
+        <div class="admin-actions admin-form">
+          <label class="admin-control">Ambiente das faturas
+            <select id="affiliate-environment">
+              <option value="live">Cobranças reais</option>
+              <option value="test">Testes</option>
+            </select>
+          </label>
+          <button class="admin-secondary" type="button" id="affiliate-refresh">Atualizar</button>
+        </div>
+        <p id="affiliate-error" class="error" role="alert"></p>
+        <p id="affiliate-empty" hidden>Nenhum afiliado cadastrado.</p>
+        <div class="usage-table-wrap" id="affiliate-table" hidden>
+          <table class="usage-table" aria-label="Resultados por código">
+            <thead>
+              <tr><th scope="col">Código</th><th scope="col">Estado</th><th scope="col">Taxa atual</th>
+              <th scope="col">Pedidos por código</th><th scope="col">Pedidos por cookie</th>
+              <th scope="col">Faturas pagas</th><th scope="col">Bruto</th>
+              <th scope="col">Estornos</th><th scope="col">Comissão</th><th scope="col">Cadastro</th></tr>
+            </thead>
+            <tbody id="affiliate-rows"></tbody>
+          </table>
+        </div>
+        <div class="admin-actions">
+          <button class="admin-secondary" type="button" id="affiliate-next" hidden>Próxima página</button>
+          <button class="admin-secondary" type="button" id="affiliate-first" hidden>Voltar ao início</button>
+        </div>
+        <form class="admin-form" id="affiliate-form" method="post" action="#" hidden>
+          <h3 id="affiliate-heading">Novo afiliado</h3>
+          <p>O cadastro vale para os dois ambientes. O código e a conta ficam vinculados permanentemente. Alterações exigem login nos últimos 15 minutos.</p>
+          <label class="admin-control">ID da conta do afiliado
+            <input id="affiliate-owner" autocomplete="off" maxlength="36" required>
+          </label>
+          <label class="admin-control">Código de indicação
+            <input id="affiliate-code" minlength="4" maxlength="24" autocomplete="off" placeholder="Ex. RADIO-LOCAL" required>
+          </label>
+          <label class="admin-control" id="affiliate-share" hidden>Link para divulgação
+            <input id="affiliate-link" readonly>
+          </label>
+          <label class="admin-control">Comissão em porcentagem (0,01 a 100)
+            <input id="affiliate-rate" inputmode="decimal" maxlength="6" placeholder="Ex. 7,50" required>
+          </label>
+          <label class="checkbox"><input id="affiliate-active" type="checkbox"> Ativar indicações e novas comissões</label>
+          <label class="admin-control">Motivo para a auditoria
+            <textarea id="affiliate-reason" minlength="10" maxlength="500" required></textarea>
+          </label>
+          <p id="affiliate-form-error" class="error" role="alert"></p>
+          <div class="admin-actions">
+            <button class="btn-dark" type="submit" id="affiliate-save">Salvar cadastro</button>
+            <button class="admin-secondary" type="button" id="affiliate-clear">Limpar</button>
+          </div>
+        </form>
       </section>
     </div>
   </main>

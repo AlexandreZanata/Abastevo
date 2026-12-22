@@ -8,4 +8,5 @@
     <string name="auth_error_code_cooldown">Patientez un instant avant de demander un autre code.</string>
     <string name="auth_google_proof_unavailable">Pour confirmer votre identité, utilisez une version de l’application qui permet la connexion avec Google.</string>
     <string name="auth_error_revendas_renewal">Votre compte est toujours actif. Dans la boutique Abastevo Revendas, ouvrez Gérer l’abonnement et choisissez Annuler l’abonnement. Une fois la résiliation programmée confirmée, réessayez de supprimer votre compte.</string>
+    <string name="auth_error_pauta_renewal">Votre compte est toujours actif. Sur la page Abastevo Pauta, ouvrez Gérer l’abonnement et choisissez Annuler l’abonnement. Une fois la résiliation programmée confirmée, réessayez de supprimer votre compte.</string>
 </resources>

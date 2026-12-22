@@ -102,6 +102,7 @@ import (
 	auditpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	orgaudit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	orgexportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgexport/adapters"
+	pautaadmin "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/pautaaffiliate/adapters/http"
 	privacyadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters"
 	privacyhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters/http"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
@@ -231,12 +232,6 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	usageRecorder := &usageapp.Recorder{Now: time.Now, OnError: func(error) {
 		logger.Warn(context.Background(), "usage.flush_failed", "usage counts kept for the next write")
 	}}
-	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds, usageRecorder.Observe))
-	organizationTelemetry, err := orgapi.Observe(metricsReg)
-	if err != nil {
-		return err
-	}
-	router.Use(organizationTelemetry)
 	// SEC02-B: bill the proxy-observed forwarding address only from
 	// explicitly trusted immediate proxies (ANPFUEL_TRUSTED_PROXIES);
 	// validated at startup, empty trusts nothing (peer-only billing).
@@ -244,7 +239,25 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
+	regions, err := usageadapters.LoadRegions("/var/run/abastevo-regions/uf.gz")
+	if err != nil {
+		logger.Warn(context.Background(), "usage.regions_invalid", "regional attribution unavailable")
+	}
 	clientIP := identityhttp.Resolver{TrustedProxies: trustedProxies}.ClientIP
+	traffic := usagehttp.Traffic{Recorder: usageRecorder, Region: func(r *http.Request) string {
+		ip, err := clientIP(r)
+		if err != nil {
+			return "unknown"
+		}
+		return regions.Lookup(ip)
+	}}
+	router.Use(traffic.Measure)
+	router.Use(metrics.Observe(metricsReg, httpRequests, httpSeconds, usageRecorder.Observe))
+	organizationTelemetry, err := orgapi.Observe(metricsReg)
+	if err != nil {
+		return err
+	}
+	router.Use(organizationTelemetry)
 	// The cache answers first: only reads that reach storage spend the
 	// client's allowance.
 	router.Use(
@@ -275,6 +288,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	rawPool := pool.Underlying()
 	usageStore := usageadapters.Store{Pool: rawPool}
 	usageRecorder.Store = usageStore
+	router.Post("/v1/usage/web", traffic.Web)
 	jobQueue := platformjobs.NewQueue(rawPool)
 	scrapeCtx := func() (context.Context, context.CancelFunc) {
 		return context.WithTimeout(context.Background(), 2*time.Second)
@@ -580,6 +594,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err := registerRevendas(router, pool.Underlying(), cfg.Revendas, accountService); err != nil {
 		return err
 	}
+	if err := registerPauta(router, pool.Underlying(), cfg.Pauta, accountService); err != nil {
+		return err
+	}
 	if err := registerCommercialAPI(router, pool.Underlying(), cfg, accountService, trustedProxies, roadCosts); err != nil {
 		return err
 	}
@@ -610,7 +627,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		return err
 	}
 	accounthttp.Handler{
-		Service: accountService, Audience: "anpfuel-backend",
+		Created: traffic.AccountCreated, Service: accountService, Audience: "anpfuel-backend",
 		CreationBudget: accountCreationBudget.Spend, CodeBudget: accountCodeBudget.Spend,
 	}.RegisterRoutes(router)
 	// Export files use the existing private bucket when configured; without it
@@ -1186,7 +1203,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 
 		router.Group(func(g chi.Router) {
 			g.Use(adminSurface.AdminMiddleware()...)
+			pautaadmin.Admin{Guard: adminSurface, Enabled: cfg.Pauta.Affiliates}.RegisterRoutes(g)
 			usagehttp.AdminHandler{Service: &usageapp.Service{Store: usageStore, Now: time.Now}}.RegisterRoutes(g)
+			g.Get(usagehttp.OwnerOverviewPath, usagehttp.Overview(usageapp.Dashboard{Store: usageStore, Now: time.Now, Schema: func(ctx context.Context) bool { return schemaChecker.Check(ctx, rawPool) == nil }}))
 			contributorAdmin.RegisterRoutes(g)
 			staffAdmin.RegisterRoutes(g)
 			if cfg.ForumEnabled {
