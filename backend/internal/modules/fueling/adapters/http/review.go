@@ -109,7 +109,7 @@ func (r reviewRecords) Resolve(ctx context.Context, scope kernel.OrgScope, subje
 	if !audit.ValidID(id) {
 		return permissions.ResourceFacts{}, access.ErrNotFound
 	}
-	return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: id}, nil
+	return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: id, Collection: r.queue}, nil
 }
 
 func (r reviewRecords) Check(ctx context.Context, scope kernel.OrgScope, subject access.Subject, policy access.Policy, facts permissions.ResourceFacts, rules []permissions.Rule) error {

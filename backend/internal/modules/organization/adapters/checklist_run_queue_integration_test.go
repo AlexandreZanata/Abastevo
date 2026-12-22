@@ -90,6 +90,14 @@ func (x runState) queueState(t *testing.T) string {
 	return v
 }
 
+func queueRunIDs(page maintapp.RunQueuePage) []string {
+	ids := make([]string, 0, len(page.Items))
+	for _, item := range page.Items {
+		ids = append(ids, item.RunID)
+	}
+	return ids
+}
+
 func (x runState) queue(h incidentHandler, limit int, after *maintapp.RunQueueKey) (maintapp.RunQueuePage, error) {
 	return x.runs.ListRuns(context.Background(), x.scope, h.actor, h.member, maintapp.RunQueueFilter{After: after, Limit: limit})
 }
@@ -162,21 +170,25 @@ func TestChecklistRunQueueOrdersAttentionFirstAndIsOrganizationScoped(t *testing
 			t.Fatal("paged queue order", limit, got)
 		}
 	}
-	// Only an ORG grant covers the organization queue (EDR-328): structural,
-	// SELF, AUDITOR, FINANCE and DRIVER members are refused and see nothing.
+	// B-BR-EMP-700: a grant over one unit lists the runs of that unit; SELF,
+	// AUDITOR, FINANCE and DRIVER members are refused and see nothing.
 	second := onboardingID(t)
 	if err := unitSchemaExec(t, x.legalFixtureState, `INSERT INTO org_units(org_id,id,name,code,time_zone,state) VALUES($1,$2,'Synthetic queue unit','QUE2','UTC','ACTIVE')`, x.scope.OrgID().String(), second); err != nil {
 		t.Fatal(err)
 	}
+	if own, err := x.queue(x.handlerFor(t, "FLEET_MANAGER", "UNIT", x.unit), 100, nil); err != nil || !slices.Equal(queueRunIDs(own), queueRunIDs(page)) {
+		t.Fatal("the unit's manager does not see the unit's runs", err, len(own.Items))
+	}
+	if other, err := x.queue(x.handlerFor(t, "SUPERVISOR", "UNIT", second), 100, nil); err != nil || len(other.Items) != 0 || other.Next != nil {
+		t.Fatal("another unit's supervisor sees a run", err, len(other.Items))
+	}
 	for name, h := range map[string]incidentHandler{
-		"unit fleet manager": x.handlerFor(t, "FLEET_MANAGER", "UNIT", x.unit),
-		"unit supervisor":    x.handlerFor(t, "SUPERVISOR", "UNIT", second),
-		"auditor":            x.handlerFor(t, "AUDITOR", "ORG", ""),
-		"finance":            x.handlerFor(t, "FINANCE", "ORG", ""),
-		"driver":             x.handlerFor(t, "DRIVER", "SELF", ""),
+		"auditor": x.handlerFor(t, "AUDITOR", "ORG", ""),
+		"finance": x.handlerFor(t, "FINANCE", "ORG", ""),
+		"driver":  x.handlerFor(t, "DRIVER", "SELF", ""),
 	} {
 		if refused, err := x.queue(h, 100, nil); err == nil || len(refused.Items) != 0 {
-			t.Fatal("queue without an ORG check.incident.manage grant", name, err, len(refused.Items))
+			t.Fatal("queue without a check.incident.manage grant", name, err, len(refused.Items))
 		}
 	}
 	// A key past the end is an empty page; an invalid filter reaches nothing.

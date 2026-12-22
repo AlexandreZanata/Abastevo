@@ -2,13 +2,33 @@
 
 -- name: ListTripConflictIDs :many
 -- Held trip items in identifier order; the state uses the elapsed
--- review-expiry-v1 deadline (EDR-119) like the meter queue.
+-- review-expiry-v1 deadline (EDR-119) like the meter queue. Outside an
+-- organization-wide reach an item is listed by the same stored facts that
+-- decide its own read (B-BR-EMP-700): a held start by the asset it declared,
+-- the asset's allocation at that instant and the teams at the receipt; every
+-- other item by the trip it names.
 SELECT i.id::text AS id FROM org_sync_review_items i
 JOIN org_sync_acknowledgements a ON(a.org_id,a.operation_id,a.review_item_id,a.review_proof_version)=(i.org_id,i.operation_id,i.id,i.proof_version)
 LEFT JOIN org_sync_review_resolutions z ON(z.org_id,z.review_item_id)=(i.org_id,i.id)
 WHERE i.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND i.operation_schema=1 AND i.operation_type IN('trip.start','trip.finish','trip.event.record','trip.submit','trip.pause','trip.resume','trip.cancel')
 AND(sqlc.arg(after_id)::text='' OR i.id>CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid))
 AND(sqlc.arg(state)::text='' OR CASE WHEN z.outcome='ACCEPTED' THEN 'RESOLVED_ACCEPTED' WHEN z.outcome='REFUSED' THEN 'RESOLVED_REFUSED' WHEN a.received_at+make_interval(secs=>i.expiry_days::int*86400)<=sqlc.arg(at)::timestamptz THEN 'EXPIRED_UNRESOLVED' ELSE 'OPEN' END=sqlc.arg(state)::text)
+AND(sqlc.arg(reach_all)::boolean OR EXISTS(SELECT 1 FROM(
+  SELECT h.asset_id,u.unit_id,CASE WHEN u.unit_id IS NULL THEN NULL ELSE c.cost_centre_id END AS cost_centre_id,i.author_employee_id,h.driver_employee_id,a.received_at
+  FROM org_trip_held_starts h
+  LEFT JOIN org_asset_unit_periods u ON u.org_id=h.org_id AND u.asset_id=h.asset_id AND u.valid_from<=h.occurred_at AND(u.valid_to IS NULL OR h.occurred_at<u.valid_to)
+  LEFT JOIN org_asset_cost_centre_periods c ON c.org_id=h.org_id AND c.asset_id=h.asset_id AND c.valid_from<=h.occurred_at AND(c.valid_to IS NULL OR h.occurred_at<c.valid_to)
+  WHERE i.operation_type='trip.start' AND(h.org_id,h.review_item_id,h.operation_id)=(i.org_id,i.id,i.operation_id)
+  UNION ALL
+  SELECT t.asset_id,t.unit_id,t.cost_centre_id,t.author_employee_id,t.driver_employee_id,t.received_at
+  FROM org_trips t WHERE i.operation_type<>'trip.start' AND t.org_id=i.org_id
+   AND t.id=COALESCE((SELECT f.trip_id FROM org_trip_held_finishes f WHERE f.org_id=i.org_id AND f.review_item_id=i.id),
+    (SELECT e.trip_id FROM org_trip_held_events e WHERE e.org_id=i.org_id AND e.review_item_id=i.id),
+    (SELECT s.trip_id FROM org_trip_held_submissions s WHERE s.org_id=i.org_id AND s.review_item_id=i.id),
+    (SELECT p.trip_id FROM org_trip_held_transitions p WHERE p.org_id=i.org_id AND p.review_item_id=i.id))) x
+ WHERE x.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR x.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[]) OR x.asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[])
+   OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=i.org_id AND l.team_id=ANY(sqlc.arg(reach_teams)::text[]::uuid[]) AND l.employee_id IN(x.author_employee_id,x.driver_employee_id)
+    AND l.started_at<=x.received_at AND(l.ended_at IS NULL OR l.ended_at>x.received_at))))
 ORDER BY i.id LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ReadTripConflictItem :one

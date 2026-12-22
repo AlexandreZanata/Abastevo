@@ -311,20 +311,43 @@ WHERE i.org_id=$1::text::uuid AND i.operation_schema=1 AND i.operation_type=ANY(
 AND($3::text='' OR i.id>NULLIF($3::text,'')::uuid)
 AND($4::text='' OR CASE WHEN z.outcome='ACCEPTED' THEN 'RESOLVED_ACCEPTED' WHEN z.outcome='REFUSED' THEN 'RESOLVED_REFUSED'
  WHEN a.received_at+make_interval(secs=>i.expiry_days::int*86400)<=$5::timestamptz THEN 'EXPIRED_UNRESOLVED' ELSE 'OPEN' END=$4::text)
-ORDER BY i.id LIMIT $6::int
+AND($6::boolean OR EXISTS(SELECT 1 FROM(
+  SELECT h.asset_id,u.unit_id,CASE WHEN u.unit_id IS NULL THEN NULL ELSE c.cost_centre_id END AS cost_centre_id,i.author_employee_id,
+   (h.raw->'payload'->>'responsible_employee_id')::uuid AS responsible_employee_id
+  FROM(SELECT k.asset_id,convert_from(k.canonical_operation,'UTF8')::jsonb AS raw FROM org_held_cost(i.org_id,i.operation_id) k
+   WHERE i.operation_type IN('fueling.submit','expense.submit') AND k.review_item_id=i.id) h
+  LEFT JOIN org_asset_unit_periods u ON u.org_id=i.org_id AND u.asset_id=h.asset_id AND u.valid_from<=(h.raw->>'occurred_at')::timestamptz AND(u.valid_to IS NULL OR(h.raw->>'occurred_at')::timestamptz<u.valid_to)
+  LEFT JOIN org_asset_cost_centre_periods c ON c.org_id=i.org_id AND c.asset_id=h.asset_id AND c.valid_from<=(h.raw->>'occurred_at')::timestamptz AND(c.valid_to IS NULL OR(h.raw->>'occurred_at')::timestamptz<c.valid_to)
+  UNION ALL
+  SELECT f.asset_id,f.unit_id,f.cost_centre_id,f.author_employee_id,f.responsible_employee_id
+  FROM org_fueling_change_holds g JOIN org_fuelings f ON(f.org_id,f.id)=(g.org_id,g.fueling_id)
+  WHERE i.operation_type IN('fueling.correct','fueling.cancel') AND(g.org_id,g.review_item_id,g.operation_id)=(i.org_id,i.id,i.operation_id)) x
+ WHERE x.unit_id=ANY($7::text[]::uuid[]) OR x.cost_centre_id=ANY($8::text[]::uuid[]) OR x.asset_id=ANY($9::text[]::uuid[])
+   OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=i.org_id AND l.team_id=ANY($10::text[]::uuid[]) AND l.employee_id IN(x.author_employee_id,x.responsible_employee_id)
+    AND l.started_at<=a.received_at AND(l.ended_at IS NULL OR l.ended_at>a.received_at))))
+ORDER BY i.id LIMIT $11::int
 `
 
 type ListHeldCostIDsParams struct {
-	OrgID          string             `json:"org_id"`
-	OperationTypes []string           `json:"operation_types"`
-	AfterID        string             `json:"after_id"`
-	State          string             `json:"state"`
-	At             pgtype.Timestamptz `json:"at"`
-	RowLimit       int32              `json:"row_limit"`
+	OrgID            string             `json:"org_id"`
+	OperationTypes   []string           `json:"operation_types"`
+	AfterID          string             `json:"after_id"`
+	State            string             `json:"state"`
+	At               pgtype.Timestamptz `json:"at"`
+	ReachAll         bool               `json:"reach_all"`
+	ReachUnits       []string           `json:"reach_units"`
+	ReachCostCentres []string           `json:"reach_cost_centres"`
+	ReachAssets      []string           `json:"reach_assets"`
+	ReachTeams       []string           `json:"reach_teams"`
+	RowLimit         int32              `json:"row_limit"`
 }
 
 // The state uses the elapsed review-expiry-v1 deadline like every other
 // review queue. Only items with a retained signed operation are listed.
+// Outside an organization-wide reach an item is listed by the same stored
+// facts that decide its own read (B-BR-EMP-700): a held cost by its declared
+// asset, that asset's allocation then and the teams at the receipt; a held
+// correction or cancellation by the fueling it names.
 func (q *Queries) ListHeldCostIDs(ctx context.Context, arg ListHeldCostIDsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, listHeldCostIDs,
 		arg.OrgID,
@@ -332,6 +355,11 @@ func (q *Queries) ListHeldCostIDs(ctx context.Context, arg ListHeldCostIDsParams
 		arg.AfterID,
 		arg.State,
 		arg.At,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachCostCentres,
+		arg.ReachAssets,
+		arg.ReachTeams,
 		arg.RowLimit,
 	)
 	if err != nil {

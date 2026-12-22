@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	"github.com/jackc/pgx/v5/pgconn"
 	"strings"
 
@@ -40,6 +42,9 @@ func ReviewAuditDefinitions() []audit.Definition {
 
 type ReviewAuthority interface {
 	CheckExpenseReviewTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, string, app.ReviewAction) error
+	// ExpenseReviewReachTx proves the read of the queue and returns which
+	// direct costs the reviewer may see (B-BR-EMP-700).
+	ExpenseReviewReachTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string) (permissions.Reach, error)
 }
 
 type ReviewStore struct {
@@ -50,14 +55,21 @@ type ReviewStore struct {
 	Periods   reviewapp.PeriodGate
 }
 
-// Own endpoints first prove the member's own selector. The source query
-// also demands exact authorship, including before an idempotent replay.
-func (s ReviewStore) transaction(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, target string, action app.ReviewAction, run func(pgx.Tx, *q.Queries) error) error {
+func (s ReviewStore) ready(scope kernel.OrgScope, actor organization.CompanyActor, member, target string, action app.ReviewAction) error {
 	if s.Pool == nil || s.Authority == nil || s.Audit == nil || s.Periods == nil || app.ReviewPolicy(action).Permission == "" {
 		return app.ErrUnavailable
 	}
 	if scope.Validate() != nil || actor.Validate() != nil || !audit.ValidID(member) || !audit.ValidID(target) {
 		return app.ErrNotFound
+	}
+	return nil
+}
+
+// Own endpoints first prove the member's own selector. The source query
+// also demands exact authorship, including before an idempotent replay.
+func (s ReviewStore) transaction(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, target string, action app.ReviewAction, run func(pgx.Tx, *q.Queries) error) error {
+	if err := s.ready(scope, actor, member, target, action); err != nil {
+		return err
 	}
 	if action.Own() {
 		target = member
@@ -83,8 +95,9 @@ func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, act
 	}
 	org := scope.OrgID().String()
 	var page app.ReviewPage
-	err := s.transaction(ctx, scope, actor, member, org, action, func(_ pgx.Tx, queries *q.Queries) error {
-		rows, err := queries.ExpenseReviewQueue(ctx, q.ExpenseReviewQueueParams{OrgID: org, AfterID: filter.AfterID, Mine: action.Own(), Member: member, History: filter.History, RowLimit: int32(filter.Limit + 1)})
+	list := func(queries *q.Queries, reach permissions.Reach) error {
+		rows, err := queries.ExpenseReviewQueue(ctx, q.ExpenseReviewQueueParams{OrgID: org, AfterID: filter.AfterID, Mine: action.Own(), Member: member, History: filter.History,
+			ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, ReachTeams: reach.Teams, RowLimit: int32(filter.Limit + 1)})
 		if err != nil {
 			return err
 		}
@@ -105,7 +118,21 @@ func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, act
 			})
 		}
 		return nil
-	})
+	}
+	var err error
+	if action.Own() {
+		// The author's own costs: the exact authorship filter is the scope.
+		err = s.transaction(ctx, scope, actor, member, org, action, func(_ pgx.Tx, queries *q.Queries) error {
+			return list(queries, permissions.Reach{All: true})
+		})
+	} else if err = s.ready(scope, actor, member, org, action); err == nil {
+		err = database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
+			return access.WithinReach(func() (permissions.Reach, error) {
+				return s.Authority.ExpenseReviewReachTx(ctx, tx, scope, actor, member)
+			},
+				func(reach permissions.Reach) error { return list(q.New(tx), reach) })
+		})
+	}
 	if err != nil {
 		return app.ReviewPage{}, err
 	}

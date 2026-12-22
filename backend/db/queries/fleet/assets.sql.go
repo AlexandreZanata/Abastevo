@@ -599,23 +599,48 @@ func (q *Queries) InsertAssetTankProduct(ctx context.Context, arg InsertAssetTan
 }
 
 const listAssetIDs = `-- name: ListAssetIDs :many
-SELECT CAST(id AS text) AS id FROM org_assets WHERE org_id= CAST($1::text AS UUID) AND($2::text='' OR id>CAST(NULLIF($2::text, '') AS UUID)) AND(($3::text='' AND state<>'ARCHIVED') OR state= $3::text) AND($4::text='' OR kind= $4::text) ORDER BY id LIMIT $5::int
+SELECT a.id::text AS id FROM org_assets a
+LEFT JOIN org_asset_unit_periods u ON u.org_id=a.org_id AND u.asset_id=a.id AND u.valid_from<=statement_timestamp() AND(u.valid_to IS NULL OR statement_timestamp()<u.valid_to)
+LEFT JOIN org_asset_cost_centre_periods c ON c.org_id=a.org_id AND c.asset_id=a.id AND c.valid_from<=statement_timestamp() AND(c.valid_to IS NULL OR statement_timestamp()<c.valid_to)
+WHERE a.org_id=CAST($1::text AS uuid) AND($2::text='' OR a.id>CAST(NULLIF($2::text,'') AS uuid))
+ AND($3::text='' AND a.state<>'ARCHIVED' OR a.state=$3::text) AND($4::text='' OR a.kind=$4::text)
+ AND($5::boolean OR a.id=ANY($6::text[]::uuid[]) OR u.unit_id=ANY($7::text[]::uuid[]) OR u.unit_id IS NOT NULL AND c.cost_centre_id=ANY($8::text[]::uuid[]))
+ AND($9::text='' OR strpos(translate(lower(a.name),'áàâãäéèêëíìîïóòôõöúùûüçñ','aaaaaeeeeiiiiooooouuuucn'),$9::text)>0
+  OR strpos(lower(a.serial_number),$9::text)>0
+  OR $10::text<>'' AND(strpos(a.fleet_key,$10::text)>0 OR strpos(a.plate_key,$10::text)>0))
+ORDER BY a.id LIMIT $11::int
 `
 
 type ListAssetIDsParams struct {
-	OrgID    string `json:"org_id"`
-	AfterID  string `json:"after_id"`
-	State    string `json:"state"`
-	Kind     string `json:"kind"`
-	RowLimit int32  `json:"row_limit"`
+	OrgID            string   `json:"org_id"`
+	AfterID          string   `json:"after_id"`
+	State            string   `json:"state"`
+	Kind             string   `json:"kind"`
+	ReachAll         bool     `json:"reach_all"`
+	ReachAssets      []string `json:"reach_assets"`
+	ReachUnits       []string `json:"reach_units"`
+	ReachCostCentres []string `json:"reach_cost_centres"`
+	Search           string   `json:"search"`
+	SearchKey        string   `json:"search_key"`
+	RowLimit         int32    `json:"row_limit"`
 }
 
+// The reach (B-BR-EMP-700) repeats the facts that decide the read of one
+// asset: the asset itself and its unit and cost centre at this instant.
+// The search ignores case, accents and, in an identifier, the separators
+// (B-BR-EMP-702).
 func (q *Queries) ListAssetIDs(ctx context.Context, arg ListAssetIDsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, listAssetIDs,
 		arg.OrgID,
 		arg.AfterID,
 		arg.State,
 		arg.Kind,
+		arg.ReachAll,
+		arg.ReachAssets,
+		arg.ReachUnits,
+		arg.ReachCostCentres,
+		arg.Search,
+		arg.SearchKey,
 		arg.RowLimit,
 	)
 	if err != nil {

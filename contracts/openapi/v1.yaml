@@ -17058,7 +17058,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseExpenseReviewList
       summary: List direct expenses pending review
-      description: Requires organization-wide exp.expense.review. By default includes SUBMITTED and IN_REVIEW. Set history to true to include all direct expenses.
+      description: Requires exp.expense.review. Only the direct expenses inside the member's reach are listed (B-BR-EMP-700). By default includes SUBMITTED and IN_REVIEW. Set history to true to include all of them.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -17413,8 +17413,8 @@ paths:
       - enterprise-organizations
       operationId: enterpriseFuelingReviewList
       summary: List pending fuelings or browse review history
-      description: Requires organization-wide fuel.fueling.review. The default includes SUBMITTED and IN_REVIEW
-        records. Set history to true to include final decisions. The UUID keyset cursor is bound to the
+      description: Requires fuel.fueling.review. Only the fuelings inside the member's reach are listed
+        (B-BR-EMP-700). The default includes SUBMITTED and IN_REVIEW records. Set history to true to include final decisions. The UUID keyset cursor is bound to the
         organization, account, membership, route, filter and page size. No document content or location is returned.
       security:
       - CompanySessionCookie: []
@@ -20668,7 +20668,8 @@ paths:
       operationId: enterpriseFleetAssetList
       summary: List organization assets
       description: Dedicated company cookie, exact HTTPS Origin/Host and CSRF are required. The server rechecks current
-        fleet.asset.read and same-organization membership; SELF never covers the organization list.
+        fleet.asset.read and same-organization membership. Only the assets inside the member's reach are listed
+        (B-BR-EMP-700); SELF never opens the list.
         Configuration writes require fresh company proof and the existing organizations C1 capability. Requests never
         carry account/session authority. All responses are private no-store without ETag. ASSET_IDENTIFIER_TAKEN is
         a bounded409; activation checklist refusals contain only unit_id/tanks/meters REQUIRED fields. Powered activation
@@ -24161,7 +24162,8 @@ paths:
       - enterprise-sync
       operationId: enterpriseMeterReviewList
       summary: List actual held meter reviews
-      description: Current company cookie and exact Origin/CSRF. Fixed meter.reading.correct permission. Decisions
+      description: Current company cookie and exact Origin/CSRF. Fixed meter.reading.correct permission. Only the readings
+        inside the member's reach are listed (B-BR-EMP-700). Decisions
         require fresh current proof, ACTIVE organization and enabled capability, exact revision and no self-review
         across account, membership or canonical employee. Accept unchanged fact or refuse with reason; one immutable
         audited resolution. Reads retain private history with capability disabled. Expiry is default60days, visible
@@ -24425,8 +24427,8 @@ paths:
         PERMISSION_CHANGED, ORPHAN_REFERENCE), trip.finish (TRIP_ALREADY_CLOSED, ACCESS_ENDED_BEFORE_RECEIPT), trip.event.record (TRIP_ALREADY_CLOSED, STALE_REVISION),
         trip.submit (STALE_REVISION) and the EMP-TRIP-011 trip.pause, trip.resume and trip.cancel (TRIP_ALREADY_CLOSED,
         STALE_REVISION) items in item order, filtered by state (expiry is the elapsed 60-day
-        review-expiry-v1 period). Current company cookie and exact Origin/CSRF; trip.trip.review read; the queue is
-        organization-level, so only an ORG grant covers it. Each item carries its exact held fact and the trips it
+        review-expiry-v1 period). Current company cookie and exact Origin/CSRF; trip.trip.review read. Only the records inside the member's reach are listed (B-BR-EMP-700).
+        Each item carries its exact held fact and the trips it
         conflicts with. Responses are private no-store; synthetic construction does not authorize real data.
       security:
       - CompanySessionCookie: []
@@ -24718,7 +24720,8 @@ paths:
       summary: List held fuelings awaiting or after a company decision
       description: B-BR-EMP-637. The organization queue of held fueling.submit, fueling.correct and fueling.cancel items in
         item order, filtered by state (expiry is the elapsed 60-day review-expiry-v1 period). Current company
-        cookie and exact Origin/CSRF; fuel.fueling.review read; only an ORG grant covers the organization queue.
+        cookie and exact Origin/CSRF; fuel.fueling.review read.
+        Only the records inside the member's reach are listed (B-BR-EMP-700).
         Each item carries its signed cost, the vehicle, the author and why it can only be refused. A held cost
         is never a fueling, an expense, a reading or a budget use. Responses are private no-store.
       security:
@@ -25021,7 +25024,7 @@ paths:
       summary: List held expenses awaiting or after a company decision
       description: B-BR-EMP-637. The organization queue of held expense.submit items in item order, filtered by state
         (expiry is the elapsed 60-day review-expiry-v1 period). Current company cookie and exact Origin/CSRF;
-        exp.expense.review read; only an ORG grant covers the organization queue. Each item carries its signed
+        exp.expense.review read. Only the records inside the member's reach are listed (B-BR-EMP-700). Each item carries its signed
         cost, the vehicle, the author and why it can only be refused. A held cost is never a fueling, an
         expense, a reading or a budget use. Responses are private no-store.
       security:
@@ -25972,10 +25975,9 @@ paths:
       - enterprise-checklists
       operationId: enterpriseChecklistRunQueue
       summary: List the organization's checklist runs, blocking and held for review first
-      description: EMP-CHECK-004. Current company cookie and exact Origin/CSRF. Fixed check.incident.manage permission
-        on the whole organization, exactly as the incident queue (an ORG grant; structural holders open each run
-        through the run read of its asset); AUDITOR, DRIVER, FINANCE and APPROVER are FORBIDDEN. Pages every run of
-        the organization with the run read's projection (both outcomes, policy revisions, flags, issue positions,
+      description: EMP-CHECK-004. Current company cookie and exact Origin/CSRF. Fixed check.incident.manage permission,
+        exactly as the incident queue; AUDITOR, DRIVER, FINANCE and APPROVER are FORBIDDEN. Only the runs inside the
+        member's reach are listed (B-BR-EMP-700), each with the run read's projection (both outcomes, policy revisions, flags, issue positions,
         revision and release instant; never a note, a photo, the reason or the author's identity) in queue order - the
         current outcome BLOCKING first, then runs whose device and server outcomes differ (review_required), then the
         rest; the newest declared completion first inside each group, then the run identifier. Keyset cursor bound to
@@ -26034,9 +26036,8 @@ paths:
       - enterprise-incidents
       operationId: enterpriseIncidentReportList
       summary: List the organization's damage and incident reports
-      description: Current company cookie and exact Origin/CSRF. Fixed check.incident.manage permission on the whole
-        organization (an ORG grant; structural managers open each report through its read). Pages the reports by
-        identifier with their summary only (type, kind, asset, trip, reporter membership, blocking mark, handling
+      description: Current company cookie and exact Origin/CSRF. Fixed check.incident.manage permission.
+        Pages the reports inside the member's reach (B-BR-EMP-700) by identifier with their summary only (type, kind, asset, trip, reporter membership, blocking mark, handling
         state and revision, declared, received and updated instants); no description, location, note or document.
         Keyset cursor bound to the caller and the limit. Scoped filters and the panel are EMP-CHECK-004
         (EMP-CHECK-003, B-BR-EMP-374).
@@ -26285,11 +26286,10 @@ paths:
       - enterprise-trips
       operationId: enterpriseTripReviewList
       summary: List trips awaiting a review decision
-      description: Current company cookie and exact Origin/CSRF. Fixed trip.trip.review permission on the whole
-        organization (an ORG grant; structural reviewers open each trip through its read). Returns the trips whose
-        latest review entry is SUBMITTED or IN_REVIEW, in submission order, with only trip, asset, driver employee,
+      description: Current company cookie and exact Origin/CSRF. Fixed trip.trip.review permission.
+        Returns the trips inside the member's reach (B-BR-EMP-700) whose latest review entry is SUBMITTED or IN_REVIEW, in submission order, with only trip, asset, driver employee,
         start reporting day, review state, revision and submission instant; keyset cursor bound to the caller and the
-        limit. Lists filtered by structural scope and the panel are EMP-TRIP-006 (EMP-TRIP-004, B-BR-EMP-346).
+        limit (EMP-TRIP-004, B-BR-EMP-346).
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -27255,9 +27255,8 @@ paths:
       - enterprise-trips
       operationId: enterpriseTripOpenList
       summary: List the organization's trips in progress
-      description: Current company cookie and exact Origin/CSRF. Fixed trip.trip.close_for_other permission on the whole
-        organization (an ORG grant; structural supervisors close each trip through its path). Returns the open trips
-        (IN_PROGRESS or PAUSED), oldest start first, with only trip, asset, driver employee, author membership and its
+      description: Current company cookie and exact Origin/CSRF. Fixed trip.trip.close_for_other permission.
+        Returns the open trips inside the member's reach (B-BR-EMP-700) (IN_PROGRESS or PAUSED), oldest start first, with only trip, asset, driver employee, author membership and its
         state, start instant, start reporting day, operational state and revision; keyset cursor bound to the caller and the limit. No reading,
         run clock, coordinate or event (EMP-TRIP-014, B-BR-EMP-403).
       security:
@@ -27842,8 +27841,8 @@ paths:
       - enterprise-trips
       operationId: enterpriseMissionList
       summary: List the organization missions
-      description: Current company cookie and exact Origin/CSRF. Fixed trip.mission.manage permission on the whole organization (an
-        ORG grant; unit-scoped planners open each mission through its read). Returns the missions in identifier order
+      description: Current company cookie and exact Origin/CSRF. Fixed trip.mission.manage permission.
+        Returns the missions inside the member's reach (B-BR-EMP-700) in identifier order
         with their unit, optional asset, title, window, state, revision, current assignee employee and answer; keyset
         cursor bound to the caller, the route and the limit. Board views and filters are EMP-TRIP-022 (EMP-TRIP-008,
         B-BR-EMP-357).
@@ -41860,6 +41859,11 @@ components:
           - VEHICLE
           - MACHINE
           - IMPLEMENT
+        search:
+          type: string
+          maxLength: 80
+          description: Part of the name, serial number, fleet number or plate. Case and accents are ignored; separators
+            are ignored in a fleet number and a plate. It never enters a cursor or a log.
       required: []
       example:
         limit: 20
@@ -48075,6 +48079,7 @@ components:
       - organization
       - employee_id
       - permissions
+      - scoped_permissions
       - invitation_grants
       - invitation_validity_days
       properties:
@@ -48152,6 +48157,26 @@ components:
             - import.batch.run
             - fin.period.reopen
             - fin.payment.record
+        scoped_permissions:
+          type: array
+          uniqueItems: true
+          maxItems: 11
+          description: Current UI hints for permissions held only over a unit, cost centre, team or asset. The lists of
+            these permissions return only the records inside that reach; no value is also in permissions.
+          items:
+            type: string
+            enum:
+            - fleet.asset.read
+            - fleet.asset.manage
+            - fleet.asset.assign
+            - fleet.reservation.manage
+            - meter.reading.correct
+            - trip.mission.manage
+            - trip.trip.review
+            - trip.trip.close_for_other
+            - fuel.fueling.review
+            - exp.expense.review
+            - check.incident.manage
         invitation_grants:
           type: array
           uniqueItems: true
@@ -48169,6 +48194,8 @@ components:
         employee_id: 7b0e2a54-0000-4000-8000-000000000501
         permissions:
         - idn.employee.read
+        scoped_permissions:
+        - fleet.asset.read
         invitation_grants: []
         invitation_validity_days: 7
     EnterpriseUUID:

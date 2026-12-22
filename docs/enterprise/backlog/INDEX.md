@@ -9,7 +9,7 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 |---|---|
 | F0 | 7 |
 | F1 | 10 |
-| F2 | 7 |
+| F2 | 5 |
 | F3 | 34 |
 | F4 | 1 |
 | F5 | 0 |
@@ -24,7 +24,7 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 | EP02 — Organizations | [ep02-organizations.md](ep02-organizations.md) | 2 |
 | EP03 — Identity, employee accounts and authorization | [ep03-identity-access.md](ep03-identity-access.md) | 5 |
 | EP04 — Offline synchronization | [ep04-sync.md](ep04-sync.md) | 2 |
-| EP05 — Fleet, assets and meters | [ep05-fleet-meters.md](ep05-fleet-meters.md) | 2 |
+| EP05 — Fleet, assets and meters | [ep05-fleet-meters.md](ep05-fleet-meters.md) | 0 |
 | EP06 — Operations, trips and logbook | [ep06-trips.md](ep06-trips.md) | 1 |
 | EP07 — Tracking, routes and navigation | [ep07-gps-navigation.md](ep07-gps-navigation.md) | 0 |
 | EP08 — Fuelings and consumption | [ep08-fuelings.md](ep08-fuelings.md) | 7 |

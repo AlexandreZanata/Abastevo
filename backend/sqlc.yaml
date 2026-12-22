@@ -847,6 +847,7 @@ sql:
       - db/migrations/000165_org_audit_events.sql
       - db/migrations/000169_organization_roots.sql
       - db/migrations/000170_membership_periods.sql
+      - db/migrations/000177_organization_teams.sql
       - db/migrations/000172_organization_onboarding.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
@@ -922,6 +923,7 @@ sql:
       - db/migrations/000172_organization_onboarding.sql
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
+      - db/migrations/000177_organization_teams.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
@@ -961,6 +963,7 @@ sql:
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
       - db/migrations/000176_employee_profiles.sql
+      - db/migrations/000177_organization_teams.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
@@ -1075,12 +1078,14 @@ sql:
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
       - db/migrations/000176_employee_profiles.sql
+      - db/migrations/000177_organization_teams.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
       - db/migrations/000198_organization_meters.sql
       - db/migrations/000199_organization_meter_reviews.sql
       - db/migrations/000201_organization_asset_lifecycle.sql
+      - db/migrations/000206_organization_asset_allocation_history.sql
       - db/migrations/000220_organization_trips.sql
       - db/migrations/000225_organization_trip_events.sql
       - db/migrations/000210_organization_asset_assignments.sql
@@ -1111,11 +1116,13 @@ sql:
       - db/migrations/000174_operating_units.sql
       - db/migrations/000175_cost_centres.sql
       - db/migrations/000176_employee_profiles.sql
+      - db/migrations/000177_organization_teams.sql
       - db/migrations/000194_organization_devices.sql
       - db/migrations/000196_organization_sync_intake.sql
       - db/migrations/000197_organization_assets.sql
       - db/migrations/000198_organization_meters.sql
       - db/migrations/000199_organization_meter_reviews.sql
+      - db/migrations/000206_organization_asset_allocation_history.sql
       - db/migrations/000210_organization_asset_assignments.sql
       - db/migrations/000215_organization_fuelings.sql
       - db/migrations/000218_organization_late_intake.sql

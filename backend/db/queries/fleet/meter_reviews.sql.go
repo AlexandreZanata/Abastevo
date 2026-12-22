@@ -183,24 +183,36 @@ LEFT JOIN org_sync_review_resolutions z ON(z.org_id,z.review_item_id)=(i.org_id,
 WHERE i.org_id=CAST($1::text AS uuid) AND i.operation_type='meter.reading.record' AND i.operation_schema=1
 AND($2::text='' OR i.id>CAST(NULLIF($2::text,'') AS uuid))
 AND($3::text='' OR CASE WHEN z.outcome='ACCEPTED' THEN 'RESOLVED_ACCEPTED' WHEN z.outcome='REFUSED' THEN 'RESOLVED_REFUSED' WHEN a.received_at+make_interval(secs=>i.expiry_days::int*86400)<=$4::timestamptz THEN 'EXPIRED_UNRESOLVED' ELSE 'OPEN' END=$3::text)
-ORDER BY i.id LIMIT $5::int
+AND($5::boolean OR h.unit_id=ANY($6::text[]::uuid[]) OR h.asset_id=ANY($7::text[]::uuid[])
+  OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=i.org_id AND l.team_id=ANY($8::text[]::uuid[]) AND l.employee_id IN(i.author_employee_id)
+   AND l.started_at<=a.received_at AND(l.ended_at IS NULL OR l.ended_at>a.received_at)))
+ORDER BY i.id LIMIT $9::int
 `
 
 type ListMeterReviewIDsParams struct {
-	OrgID    string             `json:"org_id"`
-	AfterID  string             `json:"after_id"`
-	State    string             `json:"state"`
-	At       pgtype.Timestamptz `json:"at"`
-	RowLimit int32              `json:"row_limit"`
+	OrgID       string             `json:"org_id"`
+	AfterID     string             `json:"after_id"`
+	State       string             `json:"state"`
+	At          pgtype.Timestamptz `json:"at"`
+	ReachAll    bool               `json:"reach_all"`
+	ReachUnits  []string           `json:"reach_units"`
+	ReachAssets []string           `json:"reach_assets"`
+	ReachTeams  []string           `json:"reach_teams"`
+	RowLimit    int32              `json:"row_limit"`
 }
 
-// Uses the same elapsed review-expiry-v1 deadline as ReadMeterReview.
+// Uses the same elapsed review-expiry-v1 deadline as ReadMeterReview, within
+// the reviewer's reach over the stored held reading (B-BR-EMP-700).
 func (q *Queries) ListMeterReviewIDs(ctx context.Context, arg ListMeterReviewIDsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, listMeterReviewIDs,
 		arg.OrgID,
 		arg.AfterID,
 		arg.State,
 		arg.At,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachAssets,
+		arg.ReachTeams,
 		arg.RowLimit,
 	)
 	if err != nil {

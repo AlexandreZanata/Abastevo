@@ -11,6 +11,7 @@ import (
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
@@ -98,6 +99,9 @@ type MissionFacts struct {
 // (structure: its stored unit and asset); the own list targets the member.
 type MissionAuthority interface {
 	CheckMissionTx(context.Context, pgx.Tx, kernel.OrgScope, MissionActor, string, string, MissionAction) error
+	// MissionReachTx proves the read of the mission list and returns which
+	// missions the member may see (B-BR-EMP-700).
+	MissionReachTx(context.Context, pgx.Tx, kernel.OrgScope, MissionActor, string) (permissions.Reach, error)
 	// EligibleAssigneeTx answers whether the membership currently holds
 	// trip.trip.start covering the mission as its own record (B-BR-EMP-355).
 	EligibleAssigneeTx(context.Context, pgx.Tx, kernel.OrgScope, string, MissionFacts) (bool, error)

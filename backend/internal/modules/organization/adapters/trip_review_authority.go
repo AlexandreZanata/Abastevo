@@ -8,6 +8,7 @@ import (
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	memberdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/domain"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	capability "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
 	trippg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/adapters"
@@ -39,14 +40,34 @@ func (g *TripReviewAuthority) CheckTripReviewTx(ctx context.Context, tx pgx.Tx, 
 	if write {
 		policy = tripapp.ReviewPolicy(tripapp.ReviewDecideAction)
 	}
-	return g.check(ctx, tx, scope, actor, member, target, policy, write, TripStructure)
+	return g.check(ctx, tx, scope, actor, member, target, policy, write, TripStructure, nil)
+}
+
+// TripReviewReachTx proves trip.trip.review over the review queue and
+// returns which trips the reviewer may see (B-BR-EMP-700).
+func (g *TripReviewAuthority) TripReviewReachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.ReviewActor, member string) (permissions.Reach, error) {
+	return g.reach(ctx, tx, scope, actor, member, tripapp.ReviewPolicy(tripapp.ReviewReadAction), TripStructure)
+}
+
+// TripCloseReachTx is the same proof for the open trips and
+// trip.trip.close_for_other.
+func (g *TripReviewAuthority) TripCloseReachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.ReviewActor, member string) (permissions.Reach, error) {
+	return g.reach(ctx, tx, scope, actor, member, tripapp.ClosePolicy(tripapp.ClosureReadAction), TripStructure)
+}
+
+func (g *TripReviewAuthority) reach(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.ReviewActor, member string, policy access.Policy, kind StructureKind) (permissions.Reach, error) {
+	var reach permissions.Reach
+	if _, err := g.check(ctx, tx, scope, actor, member, scope.OrgID().String(), policy, false, kind, &reach); err != nil {
+		return permissions.Reach{}, err
+	}
+	return reach, nil
 }
 
 // CheckTripAmendTx proves meter.reading.correct over the stored trip with the
 // same company proof, ACTIVE organization and structure, and returns the
 // amendment's author (EMP-TRIP-015, EDR-236).
 func (g *TripReviewAuthority) CheckTripAmendTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.ReviewActor, member, target string) (tripapp.Reviewer, error) {
-	return g.check(ctx, tx, scope, actor, member, target, tripapp.AmendPolicy(), true, TripStructure)
+	return g.check(ctx, tx, scope, actor, member, target, tripapp.AmendPolicy(), true, TripStructure, nil)
 }
 
 // CheckTripCloseTx proves trip.trip.close_for_other over the stored trip (a
@@ -58,12 +79,13 @@ func (g *TripReviewAuthority) CheckTripCloseTx(ctx context.Context, tx pgx.Tx, s
 	if write {
 		policy = tripapp.ClosePolicy(tripapp.ClosureWriteAction)
 	}
-	return g.check(ctx, tx, scope, actor, member, target, policy, write, TripStructure)
+	return g.check(ctx, tx, scope, actor, member, target, policy, write, TripStructure, nil)
 }
 
 // check proves the policy with the structure kind the caller protects
-// (TripStructure, or HeldTripStructure for EMP-TRIP-007).
-func (g *TripReviewAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.ReviewActor, member, target string, policy access.Policy, write bool, kind StructureKind) (tripapp.Reviewer, error) {
+// (TripStructure, or HeldTripStructure for EMP-TRIP-007). A list passes the
+// reach it filters by.
+func (g *TripReviewAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.ReviewActor, member, target string, policy access.Policy, write bool, kind StructureKind, reach *permissions.Reach) (tripapp.Reviewer, error) {
 	if g == nil || meterMissing(tx) || meterMissing(g.Memberships) || meterMissing(g.Roles) || meterMissing(g.Capabilities) || g.Structure != nil && g.Structure.Kind != kind {
 		return tripapp.Reviewer{}, tripapp.ErrUnavailable
 	}
@@ -73,7 +95,7 @@ func (g *TripReviewAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 	if err := database.ValidateOrgDBTX(ctx, tx, scope); err != nil {
 		return tripapp.Reviewer{}, tripapp.ErrUnavailable
 	}
-	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Structure: g.Structure}
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Structure: g.Structure, Reach: reach}
 	proof := org.CompanyActor{AccountID: actor.AccountID, SessionID: actor.SessionID}
 	if err := guard.check(ctx, tx, scope, proof, member, target, policy); err != nil {
 		return tripapp.Reviewer{}, tripReviewAuthorityError(err)

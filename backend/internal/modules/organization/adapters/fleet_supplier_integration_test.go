@@ -275,7 +275,9 @@ func TestSupplierSchemaIsForcedRLSAndKeepsItsHistory(t *testing.T) {
 		}
 	}
 	refused("delete", "55000", `DELETE FROM org_suppliers WHERE id=$1`, id)
-	refused("truncate", "55000", `TRUNCATE org_suppliers`)
+	// A tenure may name a supplier (000342), so only a cascade reaches the guard.
+	refused("truncate", "0A000", `TRUNCATE org_suppliers`)
+	refused("truncate cascade", "55000", `TRUNCATE org_suppliers CASCADE`)
 	refused("stale revision", "55000", `UPDATE org_suppliers SET name='X' WHERE id=$1`, id)
 	refused("author", "55000", `UPDATE org_suppliers SET revision=2,created_at=created_at-interval '1 day' WHERE id=$1`, id)
 	refused("unknown kind", "23514", `UPDATE org_suppliers SET revision=2,kinds='{BANK}' WHERE id=$1`, id)

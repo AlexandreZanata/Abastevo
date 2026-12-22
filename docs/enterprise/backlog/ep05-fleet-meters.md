@@ -1,35 +1,3 @@
 # EP05 — Fleet, assets and meters
 
-This epic delivers the organization's asset register (vehicles, machines, implements, tanks, tenure, unit and cost-centre history), assignments, reservations, blocks, derived availability, the supplier registry and meter readings kept as append-only evidence with corrections, replacement, reset and rollover. The specification is [modules/fleet](../modules/fleet.md); rules are `BR-FLEET` and `BR-METER`. Tasks tagged cut C1 give the first operational cut an asset, an assignment and validated readings. Three panel screens of the specification have no task in [INDEX](INDEX.md) yet: SCR-FLEET-05 (lifecycle, tenure, transfer), SCR-FLEET-07 (suppliers) and the replacement dialog SCR-METER-04, which needs EMP-METER-005; they are named in the tasks that provide their commands.
-
-### EMP-FLEET-012 — Panel: fleet list, detail and assignments
-- **Meta:** module FLEET · phase F2 · cut C1 · priority P0 · type WEB · size M · state TODO
-- **Objective:** Give managers the screens to register assets, see the fleet and assign drivers, so that the first cut can be set up without direct database work.
-- **Rules and use cases:** UC-FLEET-01, UC-FLEET-05, BR-FLEET-003, BR-FLEET-004, BR-FLEET-020, BR-AUTH-013, SCR-FLEET-01, SCR-FLEET-02, SCR-FLEET-03, SCR-FLEET-04
-- **Depends on:** EMP-FLEET-002, EMP-FLEET-006, EMP-PLAT-008
-- **Read first:** [modules/fleet](../modules/fleet.md) §11 and §10.1; [09-architecture](../architecture.md) §2 (web) and §4; [07-permissions](../permissions.md) §11 (denial pattern).
-- **Scope:** in: fleet list with filters and search, asset detail with tanks, meters and assignments, the register and edit form with activation, the assignment editor with single, bulk, end and replace-primary actions, the five shared screen states · out: lifecycle, tenure and transfer actions, reservations, suppliers, meter history and corrections (EMP-METER-007).
-- **Areas:** existing: `admin-web/` (pattern only, not edited) · new (proposed): `business-web/src/fleet/`
-- **Steps:** 1) List and detail on the asset routes with keyset pagination. 2) Form with field-level errors mapped from the error codes. 3) Assignment editor. 4) State tests for loading, empty, error, unavailable and forbidden. 5) Keyboard and screen-reader checks.
-- **Deliverable:** Three working panel areas reachable from the navigation when the capability is on.
-- **Acceptance:** AC1 a manager registers and activates an asset and assigns a driver without leaving the panel; AC2 `ASSET_IDENTIFIER_TAKEN` and missing minimum data appear beside the field; AC3 `ASSIGNMENT_OVERLAP` offers replacement from the new start; AC4 availability and lifecycle are conveyed by text, not colour alone; AC5 a member without `fleet.asset.read` sees the shared forbidden pattern with no asset data.
-- **Negative cases:** stale revision on save shows the conflict and loses no typed data; a member scoped to one unit sees only that unit's assets; session expired mid-edit; another organization's asset identifier typed in the address returns not-found.
-- **Validation:** V-WEB · migration: none · rollback: capability flag off hides the area
-- **Risks and assumptions:** Follows the business-web decision (EMP-GOV-003); without a UI framework the form is the largest piece and may need its own shared field components.
-- **Done when:** The cut C1 setup steps for a vehicle and its driver can be completed in the panel, with state tests passing.
-
-### EMP-METER-007 — Panel: meter history and corrections
-- **Meta:** module METER · phase F2 · cut - · priority P1 · type WEB · size S · state TODO
-- **Objective:** Show managers what each meter said over time and let them decide suspect readings, so that corrections are made with the neighbours and the evidence in view.
-- **Rules and use cases:** UC-METER-03, UC-METER-04, UC-METER-07, BR-METER-026, BR-METER-012, SCR-METER-02, SCR-METER-03, SCR-METER-05
-- **Depends on:** EMP-METER-004, EMP-PLAT-008
-- **Read first:** [modules/fleet](../modules/fleet.md) §11 and §6.5; [09-architecture](../architecture.md) §4.
-- **Scope:** in: meter history with states, flags and supersession chains, the correct-or-void dialog showing neighbours and the figures that will be recalculated, the suspect readings list, the five shared screen states · out: opening photos without the document permission, the replacement, reset and rollover dialog SCR-METER-04 until EMP-METER-005 is done (INDEX lists no such dependency for this task).
-- **Areas:** existing: `admin-web/` (pattern only, not edited) · new (proposed): `business-web/src/fleet/meters/`
-- **Steps:** 1) History view on the read routes. 2) Dialog with reason field and conflict handling. 3) Suspect list with the three decisions. 4) State tests and keyboard and screen-reader checks.
-- **Deliverable:** Meter history, correction dialog and suspect list in the panel.
-- **Acceptance:** AC1 a voided reading is shown struck through with its reason and its replacement linked; AC2 the dialog shows both neighbours before saving; AC3 `READING_ALREADY_SUPERSEDED` reloads the row without losing the typed reason; AC4 the suspect list shows only readings in the member's scope; AC5 states and flags are text, not colour alone.
-- **Negative cases:** a member with `fleet.asset.read` but without `meter.reading.correct` sees history and no action; two reviewers acting on one reading; a photo link when the member lacks `doc.document.view_content`; an empty history before the opening reading.
-- **Validation:** V-WEB · migration: none · rollback: capability flag off hides the area
-- **Risks and assumptions:** If EMP-METER-005 lands first, its dialog is added here; otherwise it needs its own small task.
-- **Done when:** A supervisor can resolve example B of the specification entirely in the panel, with state tests passing.
+No open tasks. The asset register, assignments, reservations, blocks, derived availability, transfers, tenures, the supplier registry, meter readings with corrections, replacement, reset and rollover (`EMP-FLEET-001..013`, `EMP-METER-001..007`) and their panel screens are implemented in git history. The specification is [modules/fleet](../modules/fleet.md); rules are `BR-FLEET` and `BR-METER`.

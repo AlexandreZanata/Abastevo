@@ -7,6 +7,8 @@ import (
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/trip"
 	fleetapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
@@ -123,6 +125,9 @@ func (s *Store) InsertSubmitTx(ctx context.Context, db syncapp.DBTX, scope kerne
 // trip inside the owning transaction (EMP-AUTH-006 trip structure).
 type ReviewAuthority interface {
 	CheckTripReviewTx(context.Context, pgx.Tx, kernel.OrgScope, app.ReviewActor, string, string, bool) (app.Reviewer, error)
+	// TripReviewReachTx proves the read of the queue and returns which trips
+	// the reviewer may see (B-BR-EMP-700).
+	TripReviewReachTx(context.Context, pgx.Tx, kernel.OrgScope, app.ReviewActor, string) (permissions.Reach, error)
 }
 
 // ReviewStore is the company-session review owner (EDR-222). Periods is the
@@ -503,36 +508,27 @@ func (s *ReviewStore) ListTripReviews(ctx context.Context, scope kernel.OrgScope
 	org := scope.OrgID().String()
 	var page app.QueuePage
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		reviewer, err := s.Authority.CheckTripReviewTx(ctx, tx, scope, actor, member, org, false)
-		if err != nil {
-			return err
-		}
-		rows, err := q.New(tx).TripReviewQueue(ctx, q.TripReviewQueueParams{OrgID: org, AfterID: filter.AfterID, RowLimit: int32(filter.Limit + 1)})
-		if err != nil {
-			return err
-		}
-		page = app.QueuePage{Items: make([]app.QueueItem, 0, min(len(rows), filter.Limit))}
-		for i, row := range rows {
-			if i == filter.Limit {
-				page.NextID = page.Items[len(page.Items)-1].TripID
-				break
+		return access.WithinReach(func() (permissions.Reach, error) { return s.Authority.TripReviewReachTx(ctx, tx, scope, actor, member) }, func(reach permissions.Reach) error {
+			rows, err := q.New(tx).TripReviewQueue(ctx, q.TripReviewQueueParams{OrgID: org, AfterID: filter.AfterID, ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, ReachTeams: reach.Teams, RowLimit: int32(filter.Limit + 1)})
+			if err != nil {
+				return err
 			}
-			state, err := review.ParseState(row.State)
-			submitted, ok := exact(row.SubmittedAt, 0)
-			if err != nil || !ok {
-				return app.ErrUnavailable
+			page = app.QueuePage{Items: make([]app.QueueItem, 0, min(len(rows), filter.Limit))}
+			for i, row := range rows {
+				if i == filter.Limit {
+					page.NextID = page.Items[len(page.Items)-1].TripID
+					break
+				}
+				state, err := review.ParseState(row.State)
+				submitted, ok := exact(row.SubmittedAt, 0)
+				if err != nil || !ok {
+					return app.ErrUnavailable
+				}
+				page.Items = append(page.Items, app.QueueItem{TripID: row.ID, AssetID: row.AssetID, DriverEmployeeID: row.DriverEmployeeID, ReportingDay: row.ReportingDay,
+					Review: trip.ReviewState(state), Revision: row.Revision, SubmittedAt: submitted})
 			}
-			page.Items = append(page.Items, app.QueueItem{TripID: row.ID, AssetID: row.AssetID, DriverEmployeeID: row.DriverEmployeeID, ReportingDay: row.ReportingDay,
-				Review: trip.ReviewState(state), Revision: row.Revision, SubmittedAt: submitted})
-		}
-		again, err := s.Authority.CheckTripReviewTx(ctx, tx, scope, actor, member, org, false)
-		if err != nil {
-			return err
-		}
-		if again != reviewer {
-			return app.ErrUnavailable
-		}
-		return nil
+			return nil
+		})
 	})
 	if err != nil {
 		return app.QueuePage{}, reviewFailure(ctx, err)

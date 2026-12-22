@@ -81,3 +81,13 @@ func (g *RunCompanyAuthority) CheckRunCompanyTx(ctx context.Context, tx pgx.Tx, 
 	}
 	return checklists.Handler{}, checklists.ErrUnavailable
 }
+
+// RunReachTx proves check.incident.manage over the run queue and returns
+// which runs the member may see (B-BR-EMP-700).
+func (g *RunCompanyAuthority) RunReachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor checklists.IncidentActor, member string) (permission.Reach, error) {
+	if g == nil {
+		return permission.Reach{}, checklists.ErrUnavailable
+	}
+	inner := IncidentAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities}
+	return inner.reachTx(ctx, tx, scope, actor, member, checklists.RunCompanyPolicy(checklists.RunQueue))
+}

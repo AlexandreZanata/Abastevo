@@ -208,9 +208,18 @@ func TestStructuralScopesActualCompanyHTTPExampleThree(t *testing.T) {
 		review(t, teamASup, 200)
 		review(t, teamBSup, 403)
 	})
-	t.Run("organization-level resources carry no structure", func(t *testing.T) {
-		call(t, norteSup, base+"/sync/reviews/meter-readings/list", 403, "meter.reading.correct")
-		call(t, sulSup, base+"/fleet/assets/list", 403, "fleet.asset.read")
+	t.Run("lists follow the reach and other organization resources stay closed", func(t *testing.T) {
+		// B-BR-EMP-700: the March record stays with Norte, the vehicle is Sul's.
+		if items := call(t, norteSup, base+"/sync/reviews/meter-readings/list", 200, "")["items"].([]any); len(items) != 1 || items[0].(map[string]any)["review_item_id"] != held.ReviewItemID {
+			t.Fatal("Norte's held readings", items)
+		}
+		if items := call(t, sulSup, base+"/sync/reviews/meter-readings/list", 200, "")["items"].([]any); len(items) != 0 {
+			t.Fatal("Sul lists Norte's held reading", items)
+		}
+		if items := call(t, sulSup, base+"/fleet/assets/list", 200, "")["items"].([]any); len(items) != 1 || items[0].(map[string]any)["id"] != v {
+			t.Fatal("Sul's assets", items)
+		}
+		call(t, selfMember, base+"/fleet/assets/list", 403, "fleet.asset.read")
 		call(t, norteSup, base+"/sync/reviews/meter-readings/"+onboardingID(t)+"/read", 404, "")
 		call(t, sulSup, base+"/fleet/assets/"+onboardingID(t)+"/read", 404, "")
 		call(t, norteSup, base+"/fleet/assets/"+draft+"/read", 403, "fleet.asset.read")

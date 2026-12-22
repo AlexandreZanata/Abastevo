@@ -394,8 +394,10 @@ func TestTripMissionScopeIsolationAndAuditor(t *testing.T) {
 	start, end := m.window(t)
 	_, _, err = m.run(t, actor, manager.person.member, missionCommand(t, tripapp.MissionCommandInput{Kind: tripapp.MissionCreate, UnitID: m.unit, Title: "Fora do escopo", StartsAt: start, EndsAt: end}))
 	wantMissionError(t, err, permission.ErrPermissionDenied)
-	_, err = m.missions.ListMissions(t.Context(), m.scope, actor, manager.person.member, false, tripapp.MissionFilter{Limit: 10})
-	wantMissionError(t, err, permission.ErrPermissionDenied)
+	// B-BR-EMP-700: the list keeps the southern mission out.
+	if page, err := m.missions.ListMissions(t.Context(), m.scope, actor, manager.person.member, false, tripapp.MissionFilter{Limit: 10}); err != nil || len(page.Missions) != 1 || page.Missions[0].MissionID != north.MissionID {
+		t.Fatal("the unit manager's mission list", err, len(page.Missions))
+	}
 	if h := m.head(t, southern.MissionID); h.revision != 1 {
 		t.Fatal("an out-of-scope command changed the mission", h)
 	}

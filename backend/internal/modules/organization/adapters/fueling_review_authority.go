@@ -7,6 +7,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	organization "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	"github.com/jackc/pgx/v5"
 )
@@ -30,7 +31,19 @@ func (g FuelingReviewAuthority) CheckOwnFuelingTx(ctx context.Context, tx pgx.Tx
 func (g FuelingReviewAuthority) CheckFuelingReviewTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
 	actor organization.CompanyActor, member, target string, write bool,
 ) error {
-	return g.check(ctx, tx, scope, actor, member, target, fuel.ReviewPolicy(write))
+	return g.check(ctx, tx, scope, actor, member, target, fuel.ReviewPolicy(write), nil)
+}
+
+// FuelingReviewReachTx proves fuel.fueling.review over the queue and returns
+// which fuelings the reviewer may see (B-BR-EMP-700).
+func (g FuelingReviewAuthority) FuelingReviewReachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
+	actor organization.CompanyActor, member string,
+) (permissions.Reach, error) {
+	var reach permissions.Reach
+	if err := g.check(ctx, tx, scope, actor, member, scope.OrgID().String(), fuel.ReviewPolicy(false), &reach); err != nil {
+		return permissions.Reach{}, err
+	}
+	return reach, nil
 }
 
 // CheckFuelingVoidTx covers the same stored record under the amendment
@@ -38,18 +51,18 @@ func (g FuelingReviewAuthority) CheckFuelingReviewTx(ctx context.Context, tx pgx
 func (g FuelingReviewAuthority) CheckFuelingVoidTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
 	actor organization.CompanyActor, member, target string, write bool,
 ) error {
-	return g.check(ctx, tx, scope, actor, member, target, fuel.VoidPolicy(write))
+	return g.check(ctx, tx, scope, actor, member, target, fuel.VoidPolicy(write), nil)
 }
 
 func (g FuelingReviewAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope,
-	actor organization.CompanyActor, member, target string, policy access.Policy,
+	actor organization.CompanyActor, member, target string, policy access.Policy, reach *permissions.Reach,
 ) error {
 	if tx == nil || g.Memberships == nil || g.Roles == nil || g.Capabilities == nil ||
 		g.Structure == nil || g.Structure.Kind != FuelingReviewStructure || actor.Validate() != nil ||
 		legalIdentity(scope, member) != nil || legalIdentity(scope, target) != nil {
 		return fuel.ErrUnavailable
 	}
-	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Structure: g.Structure}
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Structure: g.Structure, Reach: reach}
 	if err := guard.check(ctx, tx, scope, actor, member, target, policy); err != nil {
 		return err
 	}

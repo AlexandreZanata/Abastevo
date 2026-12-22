@@ -264,7 +264,7 @@ func RegisterIncidents(router chi.Router, service app.IncidentService, cookies c
 			return map[string]any{"items": items, "next_cursor": next, "data_mode": "SYNTHETIC"}, nil
 		})
 	}
-	if err := list(IncidentQueuePath, "incidents.reports.v1", app.IncidentQueue, queue, templateRoot{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, actor app.IncidentActor, filter app.ReportFilter) ([]map[string]any, string, error) {
+	if err := list(IncidentQueuePath, "incidents.reports.v1", app.IncidentQueue, queue, access.CollectionResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, actor app.IncidentActor, filter app.ReportFilter) ([]map[string]any, string, error) {
 		result, err := service.List(ctx, p.Scope, actor, decision, filter)
 		if err != nil {
 			return nil, "", incidentMapped(err)

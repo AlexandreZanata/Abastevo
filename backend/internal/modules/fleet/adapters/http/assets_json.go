@@ -90,8 +90,9 @@ type assetReadRequest struct{ companyRequest }
 type assetListRequest struct {
 	companyRequest
 	orgapi.Page
-	State d.State `json:"state,omitempty"`
-	Kind  d.Kind  `json:"kind,omitempty"`
+	State  d.State `json:"state,omitempty"`
+	Kind   d.Kind  `json:"kind,omitempty"`
+	Search string  `json:"search,omitempty"`
 }
 
 // encoding/json otherwise replaces invalid UTF-8 or lone escaped surrogates.

@@ -23,7 +23,8 @@ FROM org_trip_closures WHERE org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND ope
 -- Open trips (IN_PROGRESS or PAUSED, EMP-TRIP-011) with their operational
 -- revision, oldest start first, after one trip (keyset).
 -- EMP-TRIP-018: the author's membership state shows trips left open by an
--- ended or suspended member.
+-- ended or suspended member. Only the trips within the member's reach over the
+-- stored trip are listed (B-BR-EMP-700).
 SELECT t.id::text AS id,t.asset_id::text AS asset_id,t.driver_employee_id::text AS driver_employee_id,t.author_membership_id::text AS author_membership_id,
  t.occurred_at,t.occurred_submicro,t.reporting_day::text AS reporting_day,m.state AS author_membership_state,
  t.state,org_trip_revision(t.org_id,t.id)::bigint AS revision,
@@ -35,6 +36,9 @@ JOIN org_assets a ON(a.org_id,a.id)=(t.org_id,t.asset_id)
 JOIN org_memberships r ON r.org_id=t.org_id AND r.id=org_trip_responsible_member(t.org_id,t.id)
 LEFT JOIN org_employee_profiles p ON(p.org_id,p.employee_id)=(r.org_id,r.employee_id)
 WHERE t.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND t.state IN('IN_PROGRESS','PAUSED')
+ AND(sqlc.arg(reach_all)::boolean OR t.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR t.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[])
+  OR t.asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=t.org_id AND l.team_id=ANY(sqlc.arg(reach_teams)::text[]::uuid[]) AND l.employee_id IN(t.author_employee_id,t.driver_employee_id)
+   AND l.started_at<=t.received_at AND(l.ended_at IS NULL OR l.ended_at>t.received_at)))
  AND(sqlc.arg(after_id)::text='' OR(t.occurred_at,t.occurred_submicro,t.id)>(SELECT a.occurred_at,a.occurred_submicro,a.id FROM org_trips a
   WHERE a.org_id=t.org_id AND a.id=CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid)))
 ORDER BY t.occurred_at,t.occurred_submicro,t.id

@@ -160,8 +160,8 @@ The context hint controls visibility only.
   membership and current canonical employee must match. An unrelated
   member, including an owner, cannot use this path to inspect someone
   else's work. A sync receipt alone does not mean approval.
-- `POST /v1/orgs/{org_id}/fuelings/review/list` requires organization-wide
-  coverage. Its default queue includes `SUBMITTED` and `IN_REVIEW` based on
+- `POST /v1/orgs/{org_id}/fuelings/review/list` lists the fuelings within the
+  reviewer's reach (B-BR-EMP-700). Its default queue includes `SUBMITTED` and `IN_REVIEW` based on
   the latest review entry. Set `history` to true to include decided records.
   Pages contain up to 100 records ordered by fueling UUID. The cursor binds
   the caller, organization, membership, route, history flag and page size.

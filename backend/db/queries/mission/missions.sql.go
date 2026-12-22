@@ -360,13 +360,17 @@ const listMissions = `-- name: ListMissions :many
 SELECT id::text,unit_id::text,COALESCE(asset_id::text,'')::text AS asset_id,title,starts_at,ends_at,state,revision,COALESCE(assignee_employee_id::text,'')::text AS assignee_employee_id,
  COALESCE(assignee_membership_id::text,'')::text AS assignee_membership_id,COALESCE(answer,'')::text AS answer,answer_reason,created_at,updated_at
 FROM org_trip_missions WHERE org_id=CAST($1::text AS uuid) AND($2::text='' OR id>CAST(NULLIF($2::text,'') AS uuid))
-ORDER BY id LIMIT $3::integer
+ AND($3::boolean OR unit_id=ANY($4::text[]::uuid[]) OR asset_id=ANY($5::text[]::uuid[]))
+ORDER BY id LIMIT $6::integer
 `
 
 type ListMissionsParams struct {
-	OrgID     string `json:"org_id"`
-	AfterID   string `json:"after_id"`
-	PageLimit int32  `json:"page_limit"`
+	OrgID       string   `json:"org_id"`
+	AfterID     string   `json:"after_id"`
+	ReachAll    bool     `json:"reach_all"`
+	ReachUnits  []string `json:"reach_units"`
+	ReachAssets []string `json:"reach_assets"`
+	PageLimit   int32    `json:"page_limit"`
 }
 
 type ListMissionsRow struct {
@@ -386,8 +390,17 @@ type ListMissionsRow struct {
 	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
 }
 
+// Only the missions within the member's reach, by the unit and the asset the
+// mission names (B-BR-EMP-700).
 func (q *Queries) ListMissions(ctx context.Context, arg ListMissionsParams) ([]ListMissionsRow, error) {
-	rows, err := q.db.Query(ctx, listMissions, arg.OrgID, arg.AfterID, arg.PageLimit)
+	rows, err := q.db.Query(ctx, listMissions,
+		arg.OrgID,
+		arg.AfterID,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachAssets,
+		arg.PageLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fueling"
@@ -50,6 +51,9 @@ func ReviewAuditDefinitions() []audit.Definition {
 type ReviewAuthority interface {
 	CheckOwnFuelingTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string) error
 	CheckFuelingReviewTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, string, bool) error
+	// FuelingReviewReachTx proves the read of the queue and returns which
+	// fuelings the reviewer may see (B-BR-EMP-700).
+	FuelingReviewReachTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string) (permissions.Reach, error)
 	CheckFuelingVoidTx(context.Context, pgx.Tx, kernel.OrgScope, organization.CompanyActor, string, string, bool) error
 }
 
@@ -71,8 +75,8 @@ func (s ReviewStore) validate(scope kernel.OrgScope, actor organization.CompanyA
 	return nil
 }
 
-// ListReviews proves organization-wide authority on the root, never on
-// an asset or unit picked by the caller. Detail reads keep their own scope.
+// ListReviews lists only what the reviewer's own grants reach, never an asset
+// or unit picked by the caller. Detail reads keep their own scope.
 func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member string, filter app.ReviewFilter) (app.ReviewPage, error) {
 	org := scope.OrgID().String()
 	if err := s.validate(scope, actor, member, org); err != nil {
@@ -83,32 +87,34 @@ func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, act
 	}
 	var page app.ReviewPage
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		if err := s.Authority.CheckFuelingReviewTx(ctx, tx, scope, actor, member, org, false); err != nil {
-			return err
-		}
-		rows, err := q.New(tx).FuelingReviewQueue(ctx, q.FuelingReviewQueueParams{
-			OrgID: org, AfterID: filter.AfterID, History: filter.History, RowLimit: int32(filter.Limit + 1),
-		})
-		if err != nil {
-			return err
-		}
-		page.Items = make([]app.ReviewItem, 0, min(len(rows), filter.Limit))
-		for i, row := range rows {
-			if i == filter.Limit {
-				page.NextID = page.Items[i-1].FuelingID
-				break
-			}
-			state, err := app.ParseState(row.State)
-			if err != nil {
-				return app.ErrUnavailable
-			}
-			page.Items = append(page.Items, app.ReviewItem{
-				ReviewStatus: app.ReviewStatus{Sequence: row.Sequence, State: state},
-				FuelingID:    row.FuelingID, AssetID: row.AssetID, ReportingDay: row.ReportingDay, Product: row.Product, Unit: row.Unit,
-				Quantity: row.Quantity, PaidCentavos: row.PaidCentavos,
+		return access.WithinReach(func() (permissions.Reach, error) {
+			return s.Authority.FuelingReviewReachTx(ctx, tx, scope, actor, member)
+		}, func(reach permissions.Reach) error {
+			rows, err := q.New(tx).FuelingReviewQueue(ctx, q.FuelingReviewQueueParams{
+				OrgID: org, AfterID: filter.AfterID, History: filter.History,
+				ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, ReachTeams: reach.Teams, RowLimit: int32(filter.Limit + 1),
 			})
-		}
-		return s.Authority.CheckFuelingReviewTx(ctx, tx, scope, actor, member, org, false)
+			if err != nil {
+				return err
+			}
+			page.Items = make([]app.ReviewItem, 0, min(len(rows), filter.Limit))
+			for i, row := range rows {
+				if i == filter.Limit {
+					page.NextID = page.Items[i-1].FuelingID
+					break
+				}
+				state, err := app.ParseState(row.State)
+				if err != nil {
+					return app.ErrUnavailable
+				}
+				page.Items = append(page.Items, app.ReviewItem{
+					ReviewStatus: app.ReviewStatus{Sequence: row.Sequence, State: state},
+					FuelingID:    row.FuelingID, AssetID: row.AssetID, ReportingDay: row.ReportingDay, Product: row.Product, Unit: row.Unit,
+					Quantity: row.Quantity, PaidCentavos: row.PaidCentavos,
+				})
+			}
+			return nil
+		})
 	})
 	if err != nil {
 		return app.ReviewPage{}, err

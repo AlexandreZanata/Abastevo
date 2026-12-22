@@ -121,16 +121,24 @@ WHERE e.org_id=$1::text::uuid AND e.origin_kind='DIRECT'
  AND (NOT $3::boolean OR e.author_membership_id=$4::text::uuid)
  AND ($5::boolean OR CASE WHEN $3::boolean
       THEN h.state='RETURNED' ELSE COALESCE(h.state,e.review_state) IN ('SUBMITTED','IN_REVIEW') END)
-ORDER BY e.id LIMIT $6::int
+ AND ($6::boolean OR e.unit_id=ANY($7::text[]::uuid[]) OR e.cost_centre_id=ANY($8::text[]::uuid[])
+  OR e.asset_id=ANY($9::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=e.org_id AND l.team_id=ANY($10::text[]::uuid[]) AND l.employee_id IN(e.author_employee_id)
+   AND l.started_at<=e.received_at AND(l.ended_at IS NULL OR l.ended_at>e.received_at)))
+ORDER BY e.id LIMIT $11::int
 `
 
 type ExpenseReviewQueueParams struct {
-	OrgID    string `json:"org_id"`
-	AfterID  string `json:"after_id"`
-	Mine     bool   `json:"mine"`
-	Member   string `json:"member"`
-	History  bool   `json:"history"`
-	RowLimit int32  `json:"row_limit"`
+	OrgID            string   `json:"org_id"`
+	AfterID          string   `json:"after_id"`
+	Mine             bool     `json:"mine"`
+	Member           string   `json:"member"`
+	History          bool     `json:"history"`
+	ReachAll         bool     `json:"reach_all"`
+	ReachUnits       []string `json:"reach_units"`
+	ReachCostCentres []string `json:"reach_cost_centres"`
+	ReachAssets      []string `json:"reach_assets"`
+	ReachTeams       []string `json:"reach_teams"`
+	RowLimit         int32    `json:"row_limit"`
 }
 
 type ExpenseReviewQueueRow struct {
@@ -147,7 +155,8 @@ type ExpenseReviewQueueRow struct {
 }
 
 // The first entry is the immutable signed DIRECT receipt. Never list
-// FUELING projections here, even in the author's history.
+// FUELING projections here, even in the author's history. The author reaches
+// every own cost; a reviewer only the reach (B-BR-EMP-700).
 func (q *Queries) ExpenseReviewQueue(ctx context.Context, arg ExpenseReviewQueueParams) ([]ExpenseReviewQueueRow, error) {
 	rows, err := q.db.Query(ctx, expenseReviewQueue,
 		arg.OrgID,
@@ -155,6 +164,11 @@ func (q *Queries) ExpenseReviewQueue(ctx context.Context, arg ExpenseReviewQueue
 		arg.Mine,
 		arg.Member,
 		arg.History,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachCostCentres,
+		arg.ReachAssets,
+		arg.ReachTeams,
 		arg.RowLimit,
 	)
 	if err != nil {

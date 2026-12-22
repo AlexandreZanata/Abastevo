@@ -265,10 +265,14 @@ func TestTripClosureRefusesSelfClosureForeignUncoveredAndDeniedRoles(t *testing.
 	denied("driver", x.reviewerFor(t, "DRIVER", "SELF", ""))
 	denied("supervisor of another unit", x.reviewerFor(t, "SUPERVISOR", "UNIT", sul))
 	denied("fleet manager of another asset", x.reviewerFor(t, "FLEET_MANAGER", "ASSET", x.installed.AssetID))
-	// The list is organization-level: a structural grant does not list it.
+	// B-BR-EMP-700: a grant over one unit lists the open trips of that unit.
 	norte := x.reviewerFor(t, "SUPERVISOR", "UNIT", x.unit)
-	if _, err := x.closures.ListOpenTrips(context.Background(), x.scope, norte.actor, norte.member, tripapp.QueueFilter{Limit: 5}); !errors.Is(err, permission.ErrPermissionDenied) {
-		t.Fatal("a UNIT grant listed the organization's open trips", err)
+	if page, err := x.closures.ListOpenTrips(context.Background(), x.scope, norte.actor, norte.member, tripapp.QueueFilter{Limit: 5}); err != nil || len(page.Items) == 0 {
+		t.Fatal("the unit's supervisor does not see its open trips", err, len(page.Items))
+	}
+	southern := x.reviewerFor(t, "SUPERVISOR", "UNIT", sul)
+	if page, err := x.closures.ListOpenTrips(context.Background(), x.scope, southern.actor, southern.member, tripapp.QueueFilter{Limit: 5}); err != nil || len(page.Items) != 0 {
+		t.Fatal("another unit's supervisor sees an open trip", err, len(page.Items))
 	}
 	auditor := x.reviewerFor(t, "AUDITOR", "ORG", "")
 	if _, err := x.closures.ListOpenTrips(context.Background(), x.scope, auditor.actor, auditor.member, tripapp.QueueFilter{Limit: 5}); !errors.Is(err, permission.ErrPermissionDenied) {

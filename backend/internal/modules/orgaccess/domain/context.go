@@ -12,6 +12,37 @@ type ContextGrant struct {
 	Scope ScopeType `json:"scope"`
 }
 
+// scopedHints are the permissions whose lists and records follow a structural
+// grant (B-BR-EMP-701); true marks a write control, shown with fresh proof only.
+var scopedHints = []struct {
+	permission Permission
+	write      bool
+}{
+	{"fleet.asset.read", false}, {"fleet.asset.manage", true}, {"fleet.asset.assign", true}, {"fleet.reservation.manage", true}, {"meter.reading.correct", true},
+	{"trip.mission.manage", false}, {"trip.trip.review", false}, {"trip.trip.close_for_other", false},
+	{"fuel.fueling.review", false}, {"exp.expense.review", false}, {"check.incident.manage", false},
+}
+
+// ScopedHints returns the permissions the member currently holds only over a
+// unit, cost centre, team or asset. A permission held organization-wide is in
+// ContextHints instead, never in both.
+func ScopedHints(scope kernel.OrgScope, member string, assignments []Assignment, now time.Time, fresh bool) ([]Permission, error) {
+	hints := make([]Permission, 0)
+	if scope.Validate() != nil || !canonicalID(member) || now.IsZero() {
+		return nil, ErrAssignmentInvalid
+	}
+	facts := ResourceFacts{OrgID: scope.OrgID(), ID: scope.OrgID().String(), Collection: true}
+	for _, hint := range scopedHints {
+		if hint.write && !fresh {
+			continue
+		}
+		if reach, err := CollectionReach(scope, member, assignments, hint.permission, facts, now); err == nil && !reach.All {
+			hints = append(hints, hint.permission)
+		}
+	}
+	return hints, nil
+}
+
 func ContextHints(scope kernel.OrgScope, member string, assignments []Assignment, now time.Time, fresh bool) ([]Permission, []ContextGrant, error) {
 	permissions := make([]Permission, 0, 4)
 	grants := make([]ContextGrant, 0)

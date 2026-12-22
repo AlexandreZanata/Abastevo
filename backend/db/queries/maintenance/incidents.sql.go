@@ -534,17 +534,32 @@ func (q *Queries) InsertIncidentTransition(ctx context.Context, arg InsertIncide
 const listIncidentReports = `-- name: ListIncidentReports :many
 SELECT id::text AS id FROM org_incident_reports
 WHERE org_id=CAST($1::text AS uuid) AND($2::text='' OR id>CAST(NULLIF($2::text,'') AS uuid))
-ORDER BY id LIMIT $3::int
+ AND($3::boolean OR unit_id=ANY($4::text[]::uuid[]) OR cost_centre_id=ANY($5::text[]::uuid[]) OR asset_id=ANY($6::text[]::uuid[]))
+ORDER BY id LIMIT $7::int
 `
 
 type ListIncidentReportsParams struct {
-	OrgID    string `json:"org_id"`
-	AfterID  string `json:"after_id"`
-	RowLimit int32  `json:"row_limit"`
+	OrgID            string   `json:"org_id"`
+	AfterID          string   `json:"after_id"`
+	ReachAll         bool     `json:"reach_all"`
+	ReachUnits       []string `json:"reach_units"`
+	ReachCostCentres []string `json:"reach_cost_centres"`
+	ReachAssets      []string `json:"reach_assets"`
+	RowLimit         int32    `json:"row_limit"`
 }
 
+// Only the reports within the member's reach over the stored report
+// (B-BR-EMP-700).
 func (q *Queries) ListIncidentReports(ctx context.Context, arg ListIncidentReportsParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, listIncidentReports, arg.OrgID, arg.AfterID, arg.RowLimit)
+	rows, err := q.db.Query(ctx, listIncidentReports,
+		arg.OrgID,
+		arg.AfterID,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachCostCentres,
+		arg.ReachAssets,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

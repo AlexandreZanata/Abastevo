@@ -70,8 +70,8 @@ Company endpoints are POST under `/v1/orgs/{org_id}/expenses`, with a
 company session, Origin and CSRF proof. The server checks the current
 organization, membership and scope on every request, including retries.
 
-- `/review/list` uses organization-wide `exp.expense.review` and returns
-  submitted and open records. `/{expense_id}/review/read` checks the
+- `/review/list` uses `exp.expense.review` and returns the submitted and
+  open records within the reviewer's reach (B-BR-EMP-700). `/{expense_id}/review/read` checks the
   stored asset, unit, cost centre and team as applicable. Detail includes
   the decision history, exact submitted amounts and document link metadata.
   Content requires separate authorization and audited access.

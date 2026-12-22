@@ -55,6 +55,10 @@ type companyAuthority struct {
 	// LiveTrip states that the target is either the organization live list or
 	// a stored trip whose live position is read (EMP-GPS-007).
 	LiveTrip bool
+	// Reach states that the target is an organization-level list whose owner
+	// filters every row (B-BR-EMP-700) and receives the member's reach; nil
+	// keeps the list closed to structural grants.
+	Reach *permissions.Reach
 }
 
 func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor app.CompanyActor, member, target string, policy access.Policy, requestedRole ...permissions.Role) error {
@@ -179,6 +183,12 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 	if len(requestedRole) == 1 {
 		facts.RequestedRole = requestedRole[0]
 	}
+	if guard.Reach != nil {
+		if target != scope.OrgID().String() || policy.Effect != access.Read {
+			return app.ErrUnavailable
+		}
+		*guard.Reach, facts.Collection = permissions.Reach{}, true
+	}
 	// EMP-GPS-012 (EDR-281): the stored trip's author, read under the retained
 	// locks, is the own record and the driver of a recorded-track read.
 	if guard.TrackedTrip || policy == trackingapp.TrackPolicy() {
@@ -227,7 +237,13 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 	if facts, err = guard.Assignee.assigneeTx(ctx, tx, scope, member, assignments, policy, facts, now.Time); err != nil {
 		return err
 	}
-	if _, err := permissions.CoveringRules(scope, member, assignments, policy.Permission, facts, now.Time); err != nil {
+	var reach permissions.Reach
+	if guard.Reach != nil {
+		reach, err = permissions.CollectionReach(scope, member, assignments, policy.Permission, facts, now.Time)
+	} else {
+		_, err = permissions.CoveringRules(scope, member, assignments, policy.Permission, facts, now.Time)
+	}
+	if err != nil {
 		return err
 	}
 	// The root/capability locks could have waited: recheck freshness immediately
@@ -237,6 +253,9 @@ func (guard companyAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel
 			return app.ErrUnauthenticated
 		}
 		return err
+	}
+	if guard.Reach != nil {
+		*guard.Reach = reach
 	}
 	return nil
 }

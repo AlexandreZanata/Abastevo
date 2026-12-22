@@ -29,6 +29,10 @@ WHERE (h.org_id,h.operation_id,o.membership_id,o.owner_account_id,o.enrollment_i
 -- name: ListHeldCostIDs :many
 -- The state uses the elapsed review-expiry-v1 deadline like every other
 -- review queue. Only items with a retained signed operation are listed.
+-- Outside an organization-wide reach an item is listed by the same stored
+-- facts that decide its own read (B-BR-EMP-700): a held cost by its declared
+-- asset, that asset's allocation then and the teams at the receipt; a held
+-- correction or cancellation by the fueling it names.
 SELECT i.id::text AS id FROM org_sync_review_items i
 JOIN org_sync_acknowledgements a ON(a.org_id,a.operation_id,a.review_item_id,a.review_proof_version)=(i.org_id,i.operation_id,i.id,i.proof_version)
 LEFT JOIN org_sync_review_resolutions z ON(z.org_id,z.review_item_id)=(i.org_id,i.id)
@@ -36,6 +40,20 @@ WHERE i.org_id=sqlc.arg(org_id)::text::uuid AND i.operation_schema=1 AND i.opera
 AND(sqlc.arg(after_id)::text='' OR i.id>NULLIF(sqlc.arg(after_id)::text,'')::uuid)
 AND(sqlc.arg(state)::text='' OR CASE WHEN z.outcome='ACCEPTED' THEN 'RESOLVED_ACCEPTED' WHEN z.outcome='REFUSED' THEN 'RESOLVED_REFUSED'
  WHEN a.received_at+make_interval(secs=>i.expiry_days::int*86400)<=sqlc.arg(at)::timestamptz THEN 'EXPIRED_UNRESOLVED' ELSE 'OPEN' END=sqlc.arg(state)::text)
+AND(sqlc.arg(reach_all)::boolean OR EXISTS(SELECT 1 FROM(
+  SELECT h.asset_id,u.unit_id,CASE WHEN u.unit_id IS NULL THEN NULL ELSE c.cost_centre_id END AS cost_centre_id,i.author_employee_id,
+   (h.raw->'payload'->>'responsible_employee_id')::uuid AS responsible_employee_id
+  FROM(SELECT k.asset_id,convert_from(k.canonical_operation,'UTF8')::jsonb AS raw FROM org_held_cost(i.org_id,i.operation_id) k
+   WHERE i.operation_type IN('fueling.submit','expense.submit') AND k.review_item_id=i.id) h
+  LEFT JOIN org_asset_unit_periods u ON u.org_id=i.org_id AND u.asset_id=h.asset_id AND u.valid_from<=(h.raw->>'occurred_at')::timestamptz AND(u.valid_to IS NULL OR(h.raw->>'occurred_at')::timestamptz<u.valid_to)
+  LEFT JOIN org_asset_cost_centre_periods c ON c.org_id=i.org_id AND c.asset_id=h.asset_id AND c.valid_from<=(h.raw->>'occurred_at')::timestamptz AND(c.valid_to IS NULL OR(h.raw->>'occurred_at')::timestamptz<c.valid_to)
+  UNION ALL
+  SELECT f.asset_id,f.unit_id,f.cost_centre_id,f.author_employee_id,f.responsible_employee_id
+  FROM org_fueling_change_holds g JOIN org_fuelings f ON(f.org_id,f.id)=(g.org_id,g.fueling_id)
+  WHERE i.operation_type IN('fueling.correct','fueling.cancel') AND(g.org_id,g.review_item_id,g.operation_id)=(i.org_id,i.id,i.operation_id)) x
+ WHERE x.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR x.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[]) OR x.asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[])
+   OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=i.org_id AND l.team_id=ANY(sqlc.arg(reach_teams)::text[]::uuid[]) AND l.employee_id IN(x.author_employee_id,x.responsible_employee_id)
+    AND l.started_at<=a.received_at AND(l.ended_at IS NULL OR l.ended_at>a.received_at))))
 ORDER BY i.id LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ReadHeldCost :one

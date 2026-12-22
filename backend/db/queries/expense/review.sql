@@ -1,6 +1,7 @@
 -- name: ExpenseReviewQueue :many
 -- The first entry is the immutable signed DIRECT receipt. Never list
--- FUELING projections here, even in the author's history.
+-- FUELING projections here, even in the author's history. The author reaches
+-- every own cost; a reviewer only the reach (B-BR-EMP-700).
 SELECT e.id::text AS expense_id,e.asset_id::text AS asset_id,e.reporting_day::text AS reporting_day,
  COALESCE(h.sequence,1)::bigint AS sequence,COALESCE(h.revision,e.revision)::bigint AS revision,
  COALESCE(h.state,e.review_state)::text AS state,COALESCE(h.category,e.category)::text AS category,
@@ -16,6 +17,9 @@ WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.origin_kind='DIRECT'
  AND (NOT sqlc.arg(mine)::boolean OR e.author_membership_id=sqlc.arg(member)::text::uuid)
  AND (sqlc.arg(history)::boolean OR CASE WHEN sqlc.arg(mine)::boolean
       THEN h.state='RETURNED' ELSE COALESCE(h.state,e.review_state) IN ('SUBMITTED','IN_REVIEW') END)
+ AND (sqlc.arg(reach_all)::boolean OR e.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR e.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[])
+  OR e.asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=e.org_id AND l.team_id=ANY(sqlc.arg(reach_teams)::text[]::uuid[]) AND l.employee_id IN(e.author_employee_id)
+   AND l.started_at<=e.received_at AND(l.ended_at IS NULL OR l.ended_at>e.received_at)))
 ORDER BY e.id LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ExpenseReviewSource :one

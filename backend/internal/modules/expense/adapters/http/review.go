@@ -49,6 +49,8 @@ func (r reviewRecords) Resolve(ctx context.Context, scope kernel.OrgScope, subje
 		if !audit.ValidID(facts.ID) {
 			return permissions.ResourceFacts{}, access.ErrNotFound
 		}
+	} else {
+		facts.Collection = true
 	}
 	return facts, nil
 }

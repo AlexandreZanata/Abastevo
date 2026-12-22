@@ -3966,8 +3966,9 @@ Evidence.
   re-resolves them under its locks with database time before reading.
   Alternatives: no matching snapshot → `FORBIDDEN` naming the permission and
   no record data; record of another organization → `NOT_FOUND`; an
-  organization-level list → `FORBIDDEN`. Result: the record is served only to
-  holders whose scope matches what the record stored.
+  organization-level list without a reach (B-BR-EMP-700) → `FORBIDDEN`.
+  Result: the record is served only to holders whose scope matches what the
+  record stored.
 
 ## Links between documents and operations (2026-11-14)
 
@@ -5721,11 +5722,11 @@ Evidence.
   reporting day, review state and revision, and the entry history (kind,
   revision, resulting state, reason, actor membership, recorded instant). No
   reading value, run clock, coordinate or document content. `POST
-  /v1/orgs/{org_id}/trips/review/list` (`trip.trip.review`, read, an
-  organization-level resource that only an `ORG` grant covers) pages the
+  /v1/orgs/{org_id}/trips/review/list` (`trip.trip.review`, read, within
+  the reviewer's reach, B-BR-EMP-700) pages the
   trips whose latest entry is `SUBMITTED` or `IN_REVIEW` in submission order
-  with the same minimal fields and the submission instant. Lists filtered by
-  structural scope, the timeline and the panel screens remain EMP-TRIP-006.
+  with the same minimal fields and the submission instant. The timeline and
+  the panel screens remain EMP-TRIP-006.
 - **B-BR-EMP-347 — What return and rejection mean now.** `RETURNED` records
   what to fix for the author and is not terminal; the correction loop — a
   new revision through events and amendments, then `RESUBMIT` — belongs to
@@ -5845,7 +5846,7 @@ Evidence.
   (BR-CHECK-018); the asset block and the release of a blocking checklist
   run (BR-CHECK-010/011) remain EMP-CHECK-002/004. `POST
   /v1/orgs/{org_id}/incidents/reports/list` (`check.incident.manage`, read,
-  an organization-level resource that only an `ORG` grant covers) pages the
+  within the member's reach, B-BR-EMP-700) pages the
   reports by identifier with their summary; `…/{report_id}/read` (same key,
   structural coverage over the stored asset, unit and cost centre) returns
   the report, its handling history and its linked documents' states; `POST
@@ -6020,9 +6021,10 @@ Evidence.
   `ACCEPTED` with the new mission revision. A response never starts a trip,
   reserves or blocks the asset, changes its availability, creates a trip or a
   review entry, or changes any review state (BR-REV-001).
-- **B-BR-EMP-357 — Authorization and scope.** Mission creation and the
-  organization mission list are organization-level actions under
-  `trip.mission.manage` (only `ORG` grants cover them, EDR-161); reading,
+- **B-BR-EMP-357 — Authorization and scope.** Mission creation is an
+  organization-level action under `trip.mission.manage` (only `ORG` grants
+  cover it, EDR-161); the mission list follows the member's reach by the stored
+  unit and asset (B-BR-EMP-700); reading,
   assigning and cancelling one mission need `trip.mission.manage` covering
   the mission's stored unit and asset (`UNIT` and `ASSET` grants by equality).
   Commands require fresh proof. The assignee's own mission list targets the
@@ -6804,9 +6806,8 @@ Evidence.
   late intake, B-BR-EMP-406), a held `trip.event.record` (`TRIP_ALREADY_CLOSED`,
   `STALE_REVISION`), a held `trip.submit` (`STALE_REVISION`) and, since
   EMP-TRIP-011, a held `trip.pause`, `trip.resume` or `trip.cancel`
-  (`TRIP_ALREADY_CLOSED`, `STALE_REVISION`). The queue is
-  an organization-level list (only an `ORG` grant covers it, as the trip
-  review queue) filtered by state (`OPEN`, `EXPIRED_UNRESOLVED` after the
+  (`TRIP_ALREADY_CLOSED`, `STALE_REVISION`). The queue
+  follows the reviewer's reach (B-BR-EMP-700) and is filtered by state (`OPEN`, `EXPIRED_UNRESOLVED` after the
   60-day review-expiry-v1 period, `RESOLVED_ACCEPTED`, `RESOLVED_REFUSED`) in
   item order; one item is read through a structural grant covering its
   structure: a held start the asset it declared, that asset's FLEET-005 unit
@@ -6956,8 +6957,8 @@ Evidence.
 - **B-BR-EMP-403 — Command, list, replay, audit and database guards.**
   `POST /v1/orgs/{org_id}/trips/{trip_id}/close` (fresh write, expected
   revision required) and the organization list of trips in progress
-  `POST /v1/orgs/{org_id}/trips/open/list` (read; an organization-level
-  resource that only `ORG` grants cover; open trips, `IN_PROGRESS` or
+  `POST /v1/orgs/{org_id}/trips/open/list` (read; within the member's
+  reach, B-BR-EMP-700; open trips, `IN_PROGRESS` or
   `PAUSED`, oldest start first; trip, asset, driver employee, author
   membership, start instant, start reporting day, operational state
   and revision, with the vehicle label and the member responsible now,
@@ -8066,11 +8067,10 @@ Evidence.
 
 - **B-BR-EMP-506 — The organization's checklist runs are a server queue.**
   `POST /v1/orgs/{org_id}/checklists/runs/list` lists, under current
-  `check.incident.manage` on the whole organization (read, not fresh; exactly
-  the incident queue's policy: an `ORG` grant covers it, a `UNIT`,
-  `COST_CENTRE`, `ASSET` or `SELF` grant does not, and `AUDITOR`, `DRIVER`,
-  `FINANCE` and `APPROVER` are `FORBIDDEN` naming the key), every run of the
-  organization with exactly the run read's projection (both outcomes, the
+  `check.incident.manage` (read, not fresh; exactly the incident queue's
+  policy: `AUDITOR`, `DRIVER`, `FINANCE` and `APPROVER` are `FORBIDDEN` naming
+  the key and a `SELF` grant opens nothing), every run within the member's
+  reach (B-BR-EMP-700) with exactly the run read's projection (both outcomes, the
   policy revisions, the flags, the issue and critical-issue positions, the
   revision and the release instant; never a note, a photo, the reason or the
   author's identity). Runs whose current outcome is `BLOCKING` come first,
@@ -10190,6 +10190,33 @@ operator path; it does not enable anything by itself.
   recorded. The correction file has the row number, the result and the reason,
   not the row. There is no batch undo: a draft is discarded and a record is
   closed in its own screen.
+- **B-BR-EMP-699 — A decision shows what it changes.** The meter history and the
+  suspect list give each reading its valid neighbours in the same segment
+  (B-BR-EMP-280) with value and instant, or none. Before a correction or a
+  cancellation the panel shows both neighbours and the use that results from the
+  typed value. A cancelled reading stays visible, struck through, with its reason
+  and the reading that replaced it. A refused stale decision shows the reading
+  again and keeps what the member typed. State and flags are always text.
+- **B-BR-EMP-700 — A list shows what the member can open.** The asset list, the
+  held readings, trips, fuelings and expenses, the trip, fueling and expense
+  reviews, the open trips, the missions, the reports and the checklist runs
+  open for a member whose grant covers one unit, cost centre, team or asset
+  (BR-AUTH-004). A record is listed exactly when the same grants open that one
+  record: the facts are the same stored ones (B-BR-EMP-236..240) and an empty
+  one never matches. An `ORG` grant lists everything; an own-records grant
+  opens none of these lists. The reach is proved in the transaction that reads
+  the rows, before and after them, and a reach that changed meanwhile publishes
+  nothing. Every other organization list and every creation still needs `ORG`.
+- **B-BR-EMP-701 — The panel knows a partial permission.** The company context
+  returns, apart from the organization-wide permissions, those the member holds
+  only over a part. The panel offers the lists and the actions on a record with
+  either, says that the list is partial, and offers creation and
+  organization-wide figures only with the first. They are hints: every request
+  is decided again (BR-AUTH-013).
+- **B-BR-EMP-702 — The fleet list can be searched.** The list accepts part of the
+  name, serial number, fleet number or plate, up to 80 characters, together
+  with the state and kind filters. Case and accents never matter and
+  separators do not matter in an identifier. The search never widens the reach.
 - **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
   She compares the two records, keeps the one with the active access and joins
   the other. João's trips and fuelings stay under one record.
@@ -10230,3 +10257,8 @@ operator path; it does not enable anything by itself.
   no vehicle appears twice. At the end 70 are active, six are drafts that wait
   for the odometer, one plate belonged to a vehicle already registered, and the
   correction file lists what is left.
+- **BUC-EMP-372 — The branch supervisor.** João supervises Norte only. He opens
+  the fleet and sees the 12 vehicles of Norte, searches "abc-1d23" and finds the
+  plate, and reviews the fuelings recorded in Norte. A truck that moved to Sul
+  last week left his fleet list, but the trip it made in Norte before that stays
+  in his review queue. Ana, who manages the company, sees both.
