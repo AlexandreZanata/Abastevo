@@ -9,6 +9,7 @@ import (
 	"time"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fueling"
+	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
@@ -36,6 +37,7 @@ const (
 // answers a replay.
 type amendmentCommand struct {
 	action    string
+	reason    string
 	request   any
 	authorize func(context.Context, pgx.Tx) error
 	apply     func(context.Context, pgx.Tx, *q.Queries, app.ReviewView, amend.Period) error
@@ -59,7 +61,7 @@ func (s ReviewStore) amendment(ctx context.Context, scope kernel.OrgScope, actor
 	}
 	hash := sha256.Sum256(request)
 	event := audit.Event{OperationID: operation, ActorID: actor.AccountID, Action: c.action,
-		TargetType: reviewTarget, TargetID: fueling, RequestHash: hex.EncodeToString(hash[:])}
+		TargetType: reviewTarget, TargetID: fueling, ReasonCode: c.reason, RequestHash: hex.EncodeToString(hash[:])}
 	var status app.AmendmentStatus
 	var replayed bool
 	err = database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
@@ -89,7 +91,7 @@ func (s ReviewStore) amendment(ctx context.Context, scope kernel.OrgScope, actor
 		return err
 	})
 	if err != nil {
-		return app.AmendmentStatus{}, false, budgetRefusal(err)
+		return app.AmendmentStatus{}, false, s.budgetRefusal(ctx, scope, actor, member, fueling, err)
 	}
 	return status, replayed, nil
 }
@@ -214,14 +216,22 @@ func (s ReviewStore) DecideAmendment(ctx context.Context, scope kernel.OrgScope,
 		return app.AmendmentStatus{}, false, review.ErrInvalid
 	}
 	org, approve := scope.OrgID().String(), input.Decision == app.ApproveAmendment
-	action, allowed := amendmentRefused, true
+	action, reason, allowed := amendmentRefused, "", true
+	var allowance budget.Allowance
 	if approve {
 		action = reviewAction(app.Amend)
+	}
+	exception := approve && input.Exception != nil
+	if exception {
+		if s.Budgets == nil {
+			return app.AmendmentStatus{}, false, app.ErrUnavailable
+		}
+		reason = budget.ExceptionReason
 	}
 	source := reviewapp.ApprovalSource{Kind: reviewapp.FuelingAmendmentApproval, ID: input.ID, Sequence: input.ExpectedSequence}
 	var people []string
 	return s.amendment(ctx, scope, actor, member, fueling, operation, amendmentCommand{
-		action: action, request: input,
+		action: action, reason: reason, request: input,
 		authorize: func(ctx context.Context, tx pgx.Tx) error {
 			if err := s.Authority.CheckFuelingReviewTx(ctx, tx, scope, actor, member, fueling, true); err != nil {
 				return err
@@ -238,7 +248,12 @@ func (s ReviewStore) DecideAmendment(ctx context.Context, scope kernel.OrgScope,
 				return permissions.DenyPermission(app.ReviewPolicy(true).Permission)
 			}
 			if s.Levels != nil && approve {
-				allowed, err = s.Levels.AllowedTx(ctx, tx, scope, source, s.later(ctx, tx, scope, actor, member, fueling, people...))
+				if allowed, err = s.Levels.AllowedTx(ctx, tx, scope, source, s.later(ctx, tx, scope, actor, member, fueling, people...)); err != nil {
+					return err
+				}
+			}
+			if exception {
+				allowance, err = s.Budgets.AllowTx(ctx, tx, scope, actor, member, fuelingCost(fueling))
 			}
 			return err
 		},
@@ -263,6 +278,14 @@ func (s ReviewStore) DecideAmendment(ctx context.Context, scope kernel.OrgScope,
 			source.Revision, source.Amount = view.Revision+1, open.PaidCentavos
 			if s.Levels != nil {
 				if last, err := s.Levels.ApproveTx(ctx, tx, scope, source, member, operation, input.Reason, notes, allowed); err != nil || !last {
+					if err == nil && exception {
+						return budget.ErrExceptionUnneeded
+					}
+					return err
+				}
+			}
+			if exception {
+				if err := s.Budgets.RecordTx(ctx, tx, scope, member, operation, allowance, fuelingCost(fueling), view.Sequence+1, *input.Exception); err != nil {
 					return err
 				}
 			}

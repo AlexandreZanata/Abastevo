@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 
+	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/domain"
 	expense "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
@@ -123,6 +124,8 @@ type ReviewInput struct {
 	// Approved is the company amount that an approval accepts. It leaves the
 	// request digest alone while empty, for a retry across an upgrade.
 	Approved string `json:",omitempty"`
+	// Exception passes the budget lines that it names (B-BR-EMP-791).
+	Exception *budget.Exception `json:",omitempty"`
 }
 
 type ReviewFilter struct {
@@ -174,7 +177,7 @@ func ReplayReview(entries []ReviewEntry) (review.Case, error) {
 // sequence, so an old approval cannot judge a later resubmission.
 func ApplyDecision(history []ReviewEntry, facts review.Facts, input ReviewInput) (ReviewEntry, error) {
 	if input.ExpectedSequence < 1 || (input.Decision != review.Resubmit && input.Decision.Role() != review.RoleReviewer) || (input.Decision == review.Resubmit) != (input.Correction != nil) ||
-		input.Approved != "" && input.Decision != review.Approve {
+		input.Decision != review.Approve && (input.Approved != "" || input.Exception != nil) || input.Exception != nil && input.Exception.Validate() != nil {
 		return ReviewEntry{}, review.ErrInvalid
 	}
 	current, err := ReplayReview(history)

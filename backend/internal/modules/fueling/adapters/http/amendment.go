@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	budgetweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters/http"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
@@ -34,6 +35,8 @@ type decideAmendmentRequest struct {
 	Decision     string            `json:"decision"`
 	Reason       string            `json:"reason,omitempty"`
 	WarningNotes map[string]string `json:"warning_notes,omitempty"`
+	// Exception passes budget lines (B-BR-EMP-791).
+	Exception budgetweb.ExceptionRequest `json:"budget_exception"`
 }
 
 type withdrawAmendmentRequest struct {
@@ -68,7 +71,7 @@ func registerAmendments(router chi.Router, service app.AmendmentService, gateway
 	return registerReview(router, DecideAmendmentPath, gateway, authorization, true,
 		func(ctx context.Context, p orgapi.Principal, actor orgapp.CompanyActor, id string, request decideAmendmentRequest) (any, error) {
 			status, replayed, err := service.DecideAmendment(ctx, p.Scope, actor, p.MembershipID, id, request.OperationID,
-				app.AmendmentDecision{ID: request.AmendmentID, ExpectedSequence: *request.Revision, Decision: request.Decision, Reason: request.Reason, WarningNotes: request.WarningNotes})
+				app.AmendmentDecision{ID: request.AmendmentID, ExpectedSequence: *request.Revision, Decision: request.Decision, Reason: request.Reason, WarningNotes: request.WarningNotes, Exception: request.Exception.Value()})
 			return amendmentResponse{AmendmentStatus: status, Replayed: replayed}, mapReviewError(err)
 		})
 }

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
+	budgetpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/adapters"
 	budget "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/budget/application"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	q "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/fueling"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/application"
@@ -41,12 +41,12 @@ func reviewAction(kind review.Kind) string { return reviewTarget + "." + strings
 func ReviewAuditDefinitions() []audit.Definition {
 	return []audit.Definition{
 		{Action: reviewAction(review.Open), TargetType: reviewTarget},
-		{Action: reviewAction(review.Approve), TargetType: reviewTarget},
+		{Action: reviewAction(review.Approve), TargetType: reviewTarget, Reasons: []string{budget.ExceptionReason}},
 		{Action: reviewAction(review.Return), TargetType: reviewTarget},
 		{Action: reviewAction(review.Reject), TargetType: reviewTarget},
 		{Action: bothValidAction, TargetType: reviewTarget},
 		{Action: reviewAction(app.Void), TargetType: reviewTarget},
-		{Action: reviewAction(app.Amend), TargetType: reviewTarget},
+		{Action: reviewAction(app.Amend), TargetType: reviewTarget, Reasons: []string{budget.ExceptionReason}},
 		{Action: amendmentProposed, TargetType: reviewTarget},
 		{Action: amendmentRefused, TargetType: reviewTarget},
 		{Action: amendmentWithdrawn, TargetType: reviewTarget},
@@ -74,6 +74,8 @@ type ReviewStore struct {
 	Audit     auditing.TransactionRunner
 	Periods   reviewapp.PeriodGate
 	Levels    reviewapp.ApprovalLevels
+	// Budgets passes a budget line by an exception. Without it none is passed.
+	Budgets budget.Exceptions
 }
 
 func (s ReviewStore) validate(scope kernel.OrgScope, actor organization.CompanyActor, member, fueling string) error {
@@ -269,6 +271,13 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 	hash := sha256.Sum256(request)
 	event := audit.Event{OperationID: operation, ActorID: actor.AccountID, Action: reviewAction(input.Kind),
 		TargetType: reviewTarget, TargetID: fueling, RequestHash: hex.EncodeToString(hash[:])}
+	exception := input.Exception != nil && input.Kind == review.Approve
+	if exception {
+		if s.Budgets == nil {
+			return app.ReviewStatus{}, false, app.ErrUnavailable
+		}
+		event.ReasonCode = budget.ExceptionReason
+	}
 	var status app.ReviewStatus
 	var replayed bool
 	err = database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
@@ -282,8 +291,14 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 				return err
 			}
 		}
+		var allowance budget.Allowance
+		if exception {
+			if allowance, err = s.Budgets.AllowTx(ctx, tx, scope, actor, member, fuelingCost(fueling)); err != nil {
+				return err
+			}
+		}
 		replayed, err = s.Audit.RecordChangeTx(ctx, tx, scope, event, func(ctx context.Context, tx pgx.Tx) error {
-			return s.applyFuelingReview(ctx, tx, scope, actor, member, fueling, operation, input, allowed)
+			return s.applyFuelingReview(ctx, tx, scope, actor, member, fueling, operation, input, allowed, allowance)
 		})
 		if err != nil {
 			return err
@@ -305,18 +320,22 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 		return nil
 	})
 	if err != nil {
-		return app.ReviewStatus{}, false, budgetRefusal(err)
+		return app.ReviewStatus{}, false, s.budgetRefusal(ctx, scope, actor, member, fueling, err)
 	}
 	return status, replayed, nil
 }
 
-// budgetRefusal names the refusal of the posting guard of the budget lines.
-func budgetRefusal(err error) error {
-	var dbErr *pgconn.PgError
-	if errors.As(err, &dbErr) && dbErr.Code == "23514" && dbErr.ConstraintName == "org_budget_limit" {
-		return budget.ErrExceeded
+func fuelingCost(id string) budget.Source {
+	return budget.Source{Kind: budget.FuelingSource, ID: id}
+}
+
+// budgetRefusal names the refusal of the posting guard of the budget lines,
+// and who can act.
+func (s ReviewStore) budgetRefusal(ctx context.Context, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling string, err error) error {
+	if err = budgetpg.Refused(err); s.Budgets == nil {
+		return err
 	}
-	return err
+	return s.Budgets.Explain(ctx, scope, actor, member, fuelingCost(fueling), err)
 }
 
 func reviewContext(ctx context.Context, queries *q.Queries, org, fueling string) ([]review.Entry, app.ReviewView, error) {
@@ -565,7 +584,7 @@ func (s ReviewStore) later(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope
 	}
 }
 
-func (s ReviewStore) applyFuelingReview(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling, operation string, input app.ReviewInput, allowed bool) error {
+func (s ReviewStore) applyFuelingReview(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor organization.CompanyActor, member, fueling, operation string, input app.ReviewInput, allowed bool, allowance budget.Allowance) error {
 	queries, org := q.New(tx), scope.OrgID().String()
 	facts, err := reviewFacts(ctx, queries, org, fueling, member, actor.AccountID)
 	if err != nil {
@@ -602,6 +621,14 @@ func (s ReviewStore) applyFuelingReview(ctx context.Context, tx pgx.Tx, scope ke
 	if entry.Kind == review.Approve && s.Levels != nil {
 		source := reviewapp.ApprovalSource{Kind: reviewapp.FuelingApproval, ID: fueling, Revision: entry.Revision, Sequence: view.Sequence, Amount: view.PaidCentavos}
 		if last, err := s.Levels.ApproveTx(ctx, tx, scope, source, member, operation, entry.Reason, notes, allowed); err != nil || !last {
+			if err == nil && input.Exception != nil {
+				return budget.ErrExceptionUnneeded
+			}
+			return err
+		}
+	}
+	if input.Exception != nil {
+		if err := s.Budgets.RecordTx(ctx, tx, scope, member, operation, allowance, fuelingCost(fueling), view.Sequence+1, *input.Exception); err != nil {
 			return err
 		}
 	}
