@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -47,6 +48,9 @@ type Station struct {
 	CurrentRevision  *string        `json:"current_revision_id"`
 	CreatedAt        *string        `json:"created_at,omitempty"`
 	Attribution      string         `json:"attribution"`
+	// createdAt keeps the microseconds that CreatedAt drops: a cursor needs
+	// them, because one import creates many stations in the same second.
+	createdAt time.Time
 }
 
 type Coords struct {
@@ -252,9 +256,18 @@ func (r *DataReader) Datasets(ctx context.Context) ([]DatasetSummary, error) {
 	}, nil
 }
 
-func (r *DataReader) Revisions(ctx context.Context, limit int, afterID string) ([]RevisionSummary, string, error) {
+// Revisions lists the current revision of each survey week, newest first. The
+// position after is "survey_end|survey_start|id", the whole sort key: revision
+// IDs are random, so an ID alone does not say where its week stands.
+func (r *DataReader) Revisions(ctx context.Context, limit int, after string) ([]RevisionSummary, string, error) {
 	if _, err := r.CheckSourceRights(ctx, "S-ESP-02"); err != nil {
 		return nil, "", err
+	}
+	position := []string{"", "", ""}
+	if after != "" {
+		if position = strings.Split(after, "|"); len(position) != 3 {
+			return nil, "", ErrBadInput
+		}
 	}
 	rows, err := r.Pool.Query(ctx, `
 		SELECT r.id, r.survey_start, r.survey_end, r.published_at,
@@ -264,10 +277,11 @@ func (r *DataReader) Revisions(ctx context.Context, limit int, afterID string) (
 		JOIN official_revisions r ON r.id = c.revision_id
 		JOIN official_import_runs run ON run.id = r.import_run_id
 		WHERE r.status = 'published'
-		  AND ($1 = '' OR r.id::text < $1)
+		  AND ($1 = '' OR (r.survey_end, r.survey_start, r.id) <
+		       (NULLIF($1, '')::date, NULLIF($2, '')::date, NULLIF($3, '')::uuid))
 		ORDER BY r.survey_end DESC, r.survey_start DESC, r.id DESC
-		LIMIT $2
-	`, afterID, limit+1)
+		LIMIT $4
+	`, position[0], position[1], position[2], limit+1)
 	if err != nil {
 		return nil, "", ErrUnavailable
 	}
@@ -296,7 +310,8 @@ func (r *DataReader) Revisions(ctx context.Context, limit int, afterID string) (
 	next := ""
 	if len(items) > limit {
 		items = items[:limit]
-		next = items[limit-1].ID
+		last := items[limit-1]
+		next = last.SurveyEnd + "|" + last.SurveyStart + "|" + last.ID
 	}
 	return items, next, nil
 }
@@ -356,7 +371,8 @@ func scanStation(row pgx.Row, includeCreated bool, extra ...any) (Station, error
 		}
 	}
 	if includeCreated && !created.IsZero() {
-		ts := created.UTC().Format(time.RFC3339)
+		st.createdAt = created.UTC()
+		ts := st.createdAt.Format(time.RFC3339)
 		st.CreatedAt = &ts
 	}
 	return st, nil
@@ -506,7 +522,8 @@ func (r *DataReader) NearbyStations(ctx context.Context, lat, lon float64, radiu
 	if len(items) > limit {
 		items = items[:limit]
 		last := items[limit-1]
-		next = fmt.Sprintf("%.6f:%s", last.DistanceM, last.ID)
+		// Every digit: a rounded distance repeats this row or skips its equals.
+		next = strconv.FormatFloat(last.DistanceM, 'f', -1, 64) + ":" + last.ID
 	}
 	return items, next, nil
 }
@@ -552,9 +569,7 @@ func (r *DataReader) StationChanges(ctx context.Context, since time.Time, state 
 	if len(items) > limit {
 		items = items[:limit]
 		last := items[limit-1]
-		if last.CreatedAt != nil {
-			next = *last.CreatedAt + "|" + last.ID
-		}
+		next = last.createdAt.Format(time.RFC3339Nano) + "|" + last.ID
 	}
 	return items, next, nil
 }

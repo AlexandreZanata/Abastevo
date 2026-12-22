@@ -54,12 +54,13 @@ Sell managed, versioned, reliable programmatic access to organized Brazilian fue
 - **BR-API-012 — History depth enforcement.** `/v1/data/stations/{station_id}/prices/history` clips readable survey weeks strictly to the active plan's depth (`developer`: 4 weeks, `starter`: 6 months, `business`: 24 months, `scale`: full available history).
 - **BR-API-013 — Immediate rights withdrawal.** If a source digest review transitions to `WITHDRAWN`, affected data stops serving immediately and cached entries for that digest are bypassed/invalidated.
 - **BR-API-014 — Honest SLA & kill switches.** While running on a single shared VPS, docs state a best-effort 99.5% operational target (not a penalized 99.99% contract). Independent env switches disable new signups, sales or the whole API without affecting existing public/Revendas/Empresas services.
+- **BR-API-015 — Complete pagination.** Following `next_cursor` to the end returns every row of the list once. A cursor carries the whole sort key of the last row at full precision, and every value the first page resolved from the clock (the default `since` of `/stations/changes`). It lasts 15 minutes; an expired cursor, one from another filter or one without the whole sort key answers `400 api.invalid_parameter`.
 
 ## 5. Use cases
 
 - **UC-API-01 — Self-service onboarding (Free Developer):** authenticated user views terms, accepts SHA-256-pinned terms, creates their single free workspace, issues first key (shown once), calls `GET /v1/data/stations` and receives `200 OK` with `RateLimit-*` and `Fonte: ANP`.
 - **UC-API-02 — Query station by CNPJ / nearby / prices / history:** integrator authenticates with `Bearer abv_data_...`, calls station/price/history endpoints, receives exact `milli_brl` + `ETag`, retries with `If-None-Match` and gets `304 Not Modified` with zero quota charge.
-- **UC-API-03 — Incremental sync (ERP/fleet):** integrator polls `GET /v1/data/stations/changes?since=<iso_or_cursor>` using opaque cursor pagination to keep its local catalog synchronized without scraping all stations.
+- **UC-API-03 — Incremental sync (ERP/fleet):** integrator polls `GET /v1/data/stations/changes?since=<timestamp>` using opaque cursor pagination to keep its local catalog synchronized without scraping all stations.
 - **UC-API-04 — Regional benchmark:** analyst queries state/municipality averages, min/max/spread and coverage; sparse municipalities return `INSUFFICIENT_SAMPLE`.
 - **UC-API-05 — Key rotation without downtime:** workspace owner rotates key with `overlap_until`; both keys pass requests until overlap ends, sharing the same `family_id` rate budget; old key is refused immediately afterward or on explicit revoke.
 - **UC-API-06 — Upgrade Free → Paid / Change tier:** owner starts authenticated Stripe Payment Link checkout with scoped `client_reference_id`, webhook confirms signed settlement, term ceiling upgrades atomically without breaking active keys.

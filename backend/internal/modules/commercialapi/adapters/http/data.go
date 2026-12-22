@@ -286,7 +286,7 @@ func (h DataHandler) revisions(w http.ResponseWriter, r *http.Request, _ adapter
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
-	filter := httpapi.FilterHash(fmt.Sprintf("revisions:%d", limit))
+	filter := httpapi.FilterHash(fmt.Sprintf("revisions-by-week:%d", limit))
 	after, err := httpapi.ParseCursor(h.CursorSecret, r.URL.Query().Get("cursor"), filter, h.now())
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
@@ -358,7 +358,7 @@ func (h DataHandler) nearbyStations(w http.ResponseWriter, r *http.Request, _ ad
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
 	// Never cache or echo request coordinates (BR-API-010).
-	filter := httpapi.FilterHash(fmt.Sprintf("nearby:%d:%d", radiusM, limit))
+	filter := httpapi.FilterHash(fmt.Sprintf("nearby-exact:%d:%d", radiusM, limit))
 	cursorVal, err := httpapi.ParseCursor(h.CursorSecret, q.Get("cursor"), filter, h.now())
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
@@ -389,9 +389,11 @@ func (h DataHandler) nearbyStations(w http.ResponseWriter, r *http.Request, _ ad
 
 func (h DataHandler) stationChanges(w http.ResponseWriter, r *http.Request, _ adapters.AuthEntry) (int, bool) {
 	q := r.URL.Query()
-	since := h.now().AddDate(0, 0, -30)
-	if raw := strings.TrimSpace(q.Get("since")); raw != "" {
-		t, err := time.Parse(time.RFC3339, raw)
+	// Whole seconds, so the bound is exactly the since that the answer states.
+	since := h.now().AddDate(0, 0, -30).Truncate(time.Second)
+	asked := strings.TrimSpace(q.Get("since"))
+	if asked != "" {
+		t, err := time.Parse(time.RFC3339, asked)
 		if err != nil {
 			return writeDataErr(w, r, adapters.ErrBadInput), false
 		}
@@ -402,7 +404,9 @@ func (h DataHandler) stationChanges(w http.ResponseWriter, r *http.Request, _ ad
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
-	filter := httpapi.FilterHash(fmt.Sprintf("changes:%s:%s:%d", since.Format(time.RFC3339), state, limit))
+	// The cursor carries since instead of being bound to it: the default moves
+	// with the clock, so the next request could never repeat it.
+	filter := httpapi.FilterHash(fmt.Sprintf("changes-since:%s:%d", state, limit))
 	cursorVal, err := httpapi.ParseCursor(h.CursorSecret, q.Get("cursor"), filter, h.now())
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
@@ -411,15 +415,19 @@ func (h DataHandler) stationChanges(w http.ResponseWriter, r *http.Request, _ ad
 	var afterAt time.Time
 	var afterID string
 	if cursorVal != "" {
-		tRaw, idRaw, ok := strings.Cut(cursorVal, "|")
-		t, err := time.Parse(time.RFC3339, tRaw)
-		if !ok || err != nil || idRaw == "" {
+		position := strings.Split(cursorVal, "|")
+		if len(position) != 3 || position[2] == "" {
 			return writeDataErr(w, r, adapters.ErrBadInput), false
 		}
-		hasCursor, afterAt, afterID = true, t.UTC(), idRaw
+		from, fromErr := time.Parse(time.RFC3339, position[0])
+		at, atErr := time.Parse(time.RFC3339, position[1])
+		if fromErr != nil || atErr != nil || (asked != "" && from.Unix() != since.Unix()) {
+			return writeDataErr(w, r, adapters.ErrBadInput), false
+		}
+		since, hasCursor, afterAt, afterID = from.UTC(), true, at.UTC(), position[2]
 	}
 	revKey, _ := h.Reader.LatestRevisionID(r.Context())
-	ck := cacheHash("chg", revKey, since.Format(time.RFC3339), state, strconv.Itoa(limit), cursorVal)
+	ck := cacheHash("chg", revKey, since.Format(time.RFC3339Nano), state, strconv.Itoa(limit), cursorVal)
 	return h.writeCached(w, r, ck, func() (any, error) {
 		items, nextRaw, err := h.Reader.StationChanges(r.Context(), since, state, limit, hasCursor, afterAt, afterID)
 		if err != nil {
@@ -427,7 +435,7 @@ func (h DataHandler) stationChanges(w http.ResponseWriter, r *http.Request, _ ad
 		}
 		next := ""
 		if nextRaw != "" {
-			next = httpapi.Seal(h.CursorSecret, filter, nextRaw, h.now())
+			next = httpapi.Seal(h.CursorSecret, filter, since.Format(time.RFC3339Nano)+"|"+nextRaw, h.now())
 		}
 		return map[string]any{"items": items, "next_cursor": next, "since": since.Format(time.RFC3339), "attribution": domain.ANPAttribution, "generated_at": h.now().Format(time.RFC3339)}, nil
 	})
@@ -494,7 +502,8 @@ func (h DataHandler) stationHistory(w http.ResponseWriter, r *http.Request, entr
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
 	planFloor := entry.Plan.HistoryFloor(h.now())
-	filter := httpapi.FilterHash(fmt.Sprintf("hist:%s:%s:%s:%s:%s:%d", id, fuel, fromDate, toDate, planFloor, limit))
+	// The plan, not its floor: the floor moves at midnight between two pages.
+	filter := httpapi.FilterHash(fmt.Sprintf("hist:%s:%s:%s:%s:%s:%d", id, fuel, fromDate, toDate, entry.Plan.Code, limit))
 	cursorVal, err := httpapi.ParseCursor(h.CursorSecret, q.Get("cursor"), filter, h.now())
 	if err != nil {
 		return writeDataErr(w, r, adapters.ErrBadInput), false

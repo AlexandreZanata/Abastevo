@@ -373,7 +373,8 @@ paths:
       parameters:
       - name: since
         in: query
-        description: Inclusive RFC 3339 UTC timestamp lower bound. Defaults to 30 days ago.
+        description: Inclusive RFC 3339 UTC timestamp lower bound. Defaults to 30 days ago. The first page fixes it for
+          the pages that follow its cursor.
         schema:
           type: string
           format: date-time
@@ -1755,7 +1756,8 @@ components:
     Cursor:
       name: cursor
       in: query
-      description: Opaque authenticated cursor from `next_cursor`.
+      description: Opaque authenticated cursor from `next_cursor`. It lasts 15 minutes and belongs to the same filters
+        and `limit`; any other use answers `400 api.invalid_parameter`, and the list starts again without a cursor.
       schema:
         type: string
         maxLength: 2048
