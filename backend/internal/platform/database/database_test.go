@@ -13,6 +13,8 @@ func TestOpenRejectsBadOptions(t *testing.T) {
 		"negative max":      func(o *Options) { o.MaxConns = -1 },
 		"negative min":      func(o *Options) { o.MinConns = -1 },
 		"min above max":     func(o *Options) { o.MinConns = o.MaxConns + 1 },
+		"negative min idle": func(o *Options) { o.MinIdleConns = -1 },
+		"idle above max":    func(o *Options) { o.MinIdleConns = o.MaxConns + 1 },
 		"zero connect":      func(o *Options) { o.ConnectTimeout = 0 },
 		"zero healthcheck":  func(o *Options) { o.HealthCheckPeriod = 0 },
 		"negative idle":     func(o *Options) { o.MaxConnIdleTime = -time.Second },

@@ -317,6 +317,21 @@ func TestMEX29RankingSwitchAndCacheBounds(t *testing.T) {
 	}
 }
 
+func TestNearbyIndexSwitch(t *testing.T) {
+	for raw, want := range map[string]bool{"": true, "true": true, "false": false} {
+		env := map[string]string{}
+		if raw != "" {
+			env[keyNearbyIndexEnabled] = raw
+		}
+		if cfg, err := load(envFunc(env)); err != nil || cfg.NearbyIndexEnabled != want {
+			t.Fatalf("%q gives %v, %v", raw, cfg.NearbyIndexEnabled, err)
+		}
+	}
+	if _, err := load(envFunc(map[string]string{keyNearbyIndexEnabled: "invalid"})); err == nil {
+		t.Fatal("invalid nearby index switch admitted")
+	}
+}
+
 func TestPublicReadBoundsDefaultOffAndStayBounded(t *testing.T) {
 	cfg, err := load(envFunc(nil))
 	if err != nil || cfg.PublicCacheMegabytes != 0 || cfg.PublicReadsPerSecond != 0 {

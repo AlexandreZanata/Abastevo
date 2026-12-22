@@ -74,6 +74,20 @@ WHERE p.revision_id = @revision_id::uuid
     AND (@uf::text = '' OR d.state = @uf)
     AND (@municipality_code::text = '' OR d.municipality_code = @municipality_code);
 
+-- The two counts above for the whole country. Every price belongs to a station,
+-- so nothing is joined.
+-- name: RankingSourceStationsAll :one
+SELECT COUNT(DISTINCT station_id)::bigint AS source_stations
+FROM official_station_prices
+WHERE revision_id = @revision_id::uuid;
+
+-- name: RankingSourceObservationsAll :one
+SELECT COUNT(*)::bigint AS source_observations
+FROM official_station_prices
+WHERE revision_id = @revision_id::uuid
+    AND fuel_product = @fuel_product::text
+    AND unit = @unit::text;
+
 -- Stable station ranking: amount asc/desc, station UUID tie-break.
 -- name: RankingStationObservations :many
 WITH latest AS (

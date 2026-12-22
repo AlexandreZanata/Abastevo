@@ -547,31 +547,124 @@ func (q *Queries) ListStations(ctx context.Context, arg ListStationsParams) ([]L
 	return items, nil
 }
 
+const nearbyIndexStations = `-- name: NearbyIndexStations :many
+SELECT s.id, s.display_name, s.legal_name, s.address_source, s.address, s.municipality_code, s.state,
+    ST_AsText(s.current_point) AS current_point_wkt, s.current_quality, s.current_revision_id,
+    ST_Y(s.current_point::geometry)::float8 AS lat, ST_X(s.current_point::geometry)::float8 AS lon,
+    COALESCE(i.normalized_value, '')::text AS cnpj
+FROM directory_stations AS s
+LEFT JOIN LATERAL (
+    SELECT normalized_value FROM directory_identifiers
+    WHERE station_id = s.id AND kind = 'CNPJ' AND valid_to IS NULL
+    LIMIT 1
+) AS i ON TRUE
+WHERE s.current_point IS NOT NULL AND s.id > $1::uuid
+ORDER BY s.id
+LIMIT $2::int
+`
+
+type NearbyIndexStationsParams struct {
+	AfterID  pgtype.UUID `json:"after_id"`
+	PageSize int32       `json:"page_size"`
+}
+
+type NearbyIndexStationsRow struct {
+	ID                pgtype.UUID `json:"id"`
+	DisplayName       string      `json:"display_name"`
+	LegalName         pgtype.Text `json:"legal_name"`
+	AddressSource     pgtype.Text `json:"address_source"`
+	Address           []byte      `json:"address"`
+	MunicipalityCode  pgtype.Text `json:"municipality_code"`
+	State             pgtype.Text `json:"state"`
+	CurrentPointWkt   interface{} `json:"current_point_wkt"`
+	CurrentQuality    pgtype.Text `json:"current_quality"`
+	CurrentRevisionID pgtype.UUID `json:"current_revision_id"`
+	Lat               float64     `json:"lat"`
+	Lon               float64     `json:"lon"`
+	Cnpj              string      `json:"cnpj"`
+}
+
+func (q *Queries) NearbyIndexStations(ctx context.Context, arg NearbyIndexStationsParams) ([]NearbyIndexStationsRow, error) {
+	rows, err := q.db.Query(ctx, nearbyIndexStations, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NearbyIndexStationsRow
+	for rows.Next() {
+		var i NearbyIndexStationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.LegalName,
+			&i.AddressSource,
+			&i.Address,
+			&i.MunicipalityCode,
+			&i.State,
+			&i.CurrentPointWkt,
+			&i.CurrentQuality,
+			&i.CurrentRevisionID,
+			&i.Lat,
+			&i.Lon,
+			&i.Cnpj,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nearbyIndexVersion = `-- name: NearbyIndexVersion :one
+
+SELECT concat_ws(' ',
+    (SELECT count(*) || ':' || COALESCE(sum(s.xmin::text::bigint), 0) FROM directory_stations AS s WHERE s.current_point IS NOT NULL),
+    (SELECT count(*) || ':' || COALESCE(sum(i.xmin::text::bigint), 0) FROM directory_identifiers AS i WHERE i.valid_to IS NULL),
+    (SELECT count(*) || ':' || COALESCE(sum(a.xmin::text::bigint + r.xmin::text::bigint), 0)
+     FROM registry_assertions AS a
+     JOIN registry_source_runs AS r ON r.id = a.run_id
+     WHERE a.source IN ('registry-csv', 'registry-api')))::text AS version
+`
+
+// The nearby index holds every positioned station in memory. These queries fill
+// it, and must return what NearbyStations and SearchPageReferences return.
+// Every write gives a row a new xmin, so the counts or the sums change with any
+// station, active identifier or official registry run.
+func (q *Queries) NearbyIndexVersion(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, nearbyIndexVersion)
+	var version string
+	err := row.Scan(&version)
+	return version, err
+}
+
 const nearbyStations = `-- name: NearbyStations :many
 
 WITH closest AS MATERIALIZED (
-    SELECT CASE WHEN COUNT(*) = $7::int THEN MAX(k.sphere_m) * 1.01 + 1 END AS reach_m
+    SELECT CASE WHEN COUNT(*) = $6::int THEN MAX(k.sphere_m) * 1.01 + 1 END AS reach_m
     FROM (
         SELECT s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography AS sphere_m
         FROM directory_stations AS s
-        WHERE s.current_point IS NOT NULL AND NOT $4::boolean
+        WHERE s.current_point IS NOT NULL AND (NOT $4::boolean
+            OR s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography > $5::float8 * 1.01 + 1)
         ORDER BY s.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography
-        LIMIT $7::int
+        LIMIT $6::int
     ) AS k
 )
 SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at,
+    ST_Y(current_point::geometry)::float8 AS lat, ST_X(current_point::geometry)::float8 AS lon,
     ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) AS distance_m
 FROM directory_stations
 WHERE current_point IS NOT NULL
     AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography,
         LEAST($3::int, (SELECT reach_m FROM closest)))
-    AND ($4::boolean = FALSE OR
-        (ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) > $5::float8) OR
-        (ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography) = $5::float8 AND id::text > $6::text))
+    AND (NOT $4::boolean
+        OR directory_stations.current_point <-> ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography >= $5::float8 * 0.99 - 1)
 ORDER BY distance_m ASC, id::text ASC
-LIMIT $7::int
 `
 
 type NearbyStationsParams struct {
@@ -580,7 +673,6 @@ type NearbyStationsParams struct {
 	RadiusM      int32   `json:"radius_m"`
 	HasCursor    bool    `json:"has_cursor"`
 	AfterDist    float64 `json:"after_dist"`
-	AfterID      string  `json:"after_id"`
 	LimitPlusOne int32   `json:"limit_plus_one"`
 }
 
@@ -597,12 +689,16 @@ type NearbyStationsRow struct {
 	CurrentQuality    pgtype.Text        `json:"current_quality"`
 	CurrentRevisionID pgtype.UUID        `json:"current_revision_id"`
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	Lat               float64            `json:"lat"`
+	Lon               float64            `json:"lon"`
 	DistanceM         interface{}        `json:"distance_m"`
 }
 
-// The first page never measures every station of the radius: the index hands
-// over the closest ones by the spherical distance, which differs from the exact
-// one by less than 1%, and that bounds how far the exact search must look.
+// A page never measures every station of the radius: the index hands over the
+// closest ones after the cursor by the spherical distance, which differs from
+// the exact one by less than 1%, and that bounds how far the exact search looks.
+// The rows are the candidates of a page: a few more than it holds, and those
+// just before the cursor. The reader measures, orders and cuts them.
 func (q *Queries) NearbyStations(ctx context.Context, arg NearbyStationsParams) ([]NearbyStationsRow, error) {
 	rows, err := q.db.Query(ctx, nearbyStations,
 		arg.Lon,
@@ -610,7 +706,6 @@ func (q *Queries) NearbyStations(ctx context.Context, arg NearbyStationsParams) 
 		arg.RadiusM,
 		arg.HasCursor,
 		arg.AfterDist,
-		arg.AfterID,
 		arg.LimitPlusOne,
 	)
 	if err != nil {
@@ -633,6 +728,8 @@ func (q *Queries) NearbyStations(ctx context.Context, arg NearbyStationsParams) 
 			&i.CurrentQuality,
 			&i.CurrentRevisionID,
 			&i.CreatedAt,
+			&i.Lat,
+			&i.Lon,
 			&i.DistanceM,
 		); err != nil {
 			return nil, err

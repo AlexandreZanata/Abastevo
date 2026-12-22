@@ -310,6 +310,18 @@ LEFT JOIN LATERAL (
     LIMIT 1
 ) AS a ON TRUE;
 
+-- The official source of every CNPJ at once, for the nearby index: the same row
+-- that SearchPageReferences finds for one.
+-- name: OfficialAnchors :many
+SELECT DISTINCT ON (a.source_key) a.source_key, a.source,
+    COALESCE(a.source_display_name,a.display_name)::text AS display_name, a.municipality_code, a.state,
+    r.finished_at AS run_finished_at
+FROM registry_assertions AS a
+JOIN registry_source_runs AS r ON r.id = a.run_id
+WHERE a.source IN ('registry-csv', 'registry-api')
+    AND r.state = 'complete'
+ORDER BY a.source_key, r.finished_at DESC NULLS LAST, r.started_at DESC;
+
 -- Community station corrections (MC-B2/B3, B-BR-COR-01..08). Owner-only
 -- reads and an audited append-only decision trail; official facts are never
 -- updated in place here.

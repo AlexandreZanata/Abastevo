@@ -17,7 +17,9 @@ replay; they never create or reassign a station.
 - `directory_location_revisions(id,station_id,point geography(Point,4326),quality,provider,source_reference,obtained_at,supersedes_id)`; append-only; current station location projection stores one reviewed point/quality and revision reference. GiST on current point, B-tree municipality/state; nullable/unverified location must remain explicit.
 - `directory_condition_qualifiers(id,kind,normalized_name,status)` for canonical APP/LOYALTY/OTHER restrictions. Unresolved client text is not an automatically trusted catalog entry.
 
-Geo nearby query uses `ST_DWithin` on geography (metres), indexed bounding prefilter then distance ordering and stable UUID tie-break. The first page asks the index for its closest stations first and shrinks the radius to them. No computed full-table distance sort without indexed radius restriction. Verify plans with realistic density and EXPLAIN ANALYZE. [PostGIS documentation](https://postgis.net/docs/ST_DWithin.html) defines units and index behavior.
+Geo nearby query uses `ST_DWithin` on geography (metres), indexed bounding prefilter then distance ordering and stable UUID tie-break. Every page asks the index for the closest stations after its cursor first and shrinks the radius to them, so a later page costs like the first one. The database returns the candidates of a page; the API measures the geodesic distance itself, at most 10 nanometres from `ST_Distance`, and orders and cuts the page. The same code cuts a page from the in-memory index of `directory/adapters/read`, which holds every positioned station as ready JSON in a 10 km grid (about 0.75 kB each) and replaces itself as a whole when the row versions of stations, active identifiers or official registry runs change. No computed full-table distance sort without indexed radius restriction. Verify plans with realistic density and EXPLAIN ANALYZE. [PostGIS documentation](https://postgis.net/docs/ST_DWithin.html) defines units and index behavior.
+
+The first distance of a database session loads PostGIS and its projection data (40–90 ms on the server). The API opens its sessions with that done and keeps two of them idle, so readers do not wait for it; a session whose preparation fails still works.
 
 ## Official ownership
 
@@ -56,7 +58,7 @@ Queries need a narrow current-state/trust/evidence snapshot through declared por
 - Moderation: `moderation_cases(id,target_type,target_id,status,priority,opened_at)`, `moderation_actions(id,case_id,actor_id,action,reason,occurred_at,request_id)`; index open priority/date; no arbitrary payload dump or unbounded GPS copy.
 - Platform: `jobs(id,type,payload_version,payload,status,dedupe_key,attempts,scheduled_at,lease_until,lease_token,started_at,finished_at,last_error_code)`; unique dedupe key; partial ready index `(scheduled_at,id)` where queued, lease index for expired running jobs. Payload includes IDs, no sensitive media/location.
 - Privacy: `privacy_requests(id,contributor_ref,type,status,created_at,completed_at)`, minimal `privacy_deletion_ledger` needed to reapply removals after restore; restricted access. Ledger itself has a documented retention bounded by backup horizon and legal need.
-- Migrations: ordered version/checksum ledger; dedicated migration role, advisory lock and checksum mismatch failure.
+- Migrations: ordered version/checksum ledger; dedicated migration role, advisory lock and checksum mismatch failure. A migration waits at most 3 seconds for a lock, because every reader of that table queues behind it, then lets them pass for 5 seconds and tries again. After two minutes of that the run fails with nothing applied from that file and the running release goes on; end the session that holds the table and run it again.
 
 ## Transaction boundaries and constraints
 
@@ -67,6 +69,8 @@ FK relationships enforce existence without handing ownership to callers. Optimis
 ## Retention, volume and evolution
 
 See SECURITY_PRIVACY for the authoritative proposed retention periods. Initial sizing assumptions: 20k station-price rows/week means ~1.04M/year before corrections; 1,000 observations/day means 365k/year plus votes/events; 10,000/day means 3.65M/year. These are workload scenarios, not actual current usage. Measure relation/index size and WAL amplification from seeded data.
+
+`official_station_prices` and `directory_stations` call autovacuum after a fixed number of rows, not a share of the table, so a weekly import refreshes the statistics and visibility map of the prices, and a registry sync leaves the stations vacuumed. Give a table that grows by regular batches the same settings.
 
 Do not partition v1. Reassess time partitions when retention deletion/vacuum, index size or p95 queries miss budgets after indexing/tuning. A future partition design must preserve natural uniqueness, FKs and idempotency across partitions; document it in an ADR before migration. Object storage growth depends on photo rate×average bytes×retention, not MAU alone.
 

@@ -16,12 +16,23 @@ import (
 
 // Reader implements application.PriceReader.
 type Reader struct {
-	pool *pgxpool.Pool
+	pool     *pgxpool.Pool
+	coverage *coverageCache // nil reads the coverage of every ranking again
 }
 
 // NewReader wires the owned generated queries to a pool.
 func NewReader(pool *pgxpool.Pool) *Reader {
 	return &Reader{pool: pool}
+}
+
+// CacheRankingCoverage returns a reader that keeps the coverage of the
+// maxEntries last read country and state rankings for ttl. maxEntries <= 0
+// keeps every read uncached.
+func (r *Reader) CacheRankingCoverage(maxEntries int, ttl time.Duration) *Reader {
+	if maxEntries <= 0 || ttl <= 0 {
+		return &Reader{pool: r.pool}
+	}
+	return &Reader{pool: r.pool, coverage: newCoverageCache(maxEntries, ttl, time.Now)}
 }
 
 func mustUUID(text string) (pgtype.UUID, error) {

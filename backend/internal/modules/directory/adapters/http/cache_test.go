@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -169,5 +170,50 @@ func TestByCNPJConditionalRead(t *testing.T) {
 	replay := serveDirectory(http.MethodGet, target, map[string]string{"If-None-Match": etag})
 	if replay.Code != http.StatusNotModified || replay.Body.Len() != 0 {
 		t.Fatal("conditional exact read must be bodiless 304")
+	}
+}
+
+type fakePages struct{ ready bool }
+
+func (p fakePages) NearbyPage(application.NearbyFilter) ([]byte, string, bool) {
+	return []byte(`[{"from":"memory"}]`), "12.5:d6c74c23-63db-4c24-a2e5-408cb23bad26", p.ready
+}
+
+// The envelope is the same whichever side wrote the items, and an index that is
+// not ready leaves the page to the reader.
+func TestNearbyEnvelope(t *testing.T) {
+	reader, _, _ := fakeStations{}.Nearby(t.Context(), application.NearbyFilter{})
+	fromReader, err := json.Marshal(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		pages application.NearbyPages
+		items string
+		next  bool
+	}{
+		{nil, string(fromReader), false},
+		{fakePages{ready: false}, string(fromReader), false},
+		{fakePages{ready: true}, `[{"from":"memory"}]`, true},
+	} {
+		r := chi.NewRouter()
+		Handler{Stations: fakeStations{}, Pages: c.pages, Secrets: []byte("test-secrets-32-bytes-long-value!")}.RegisterRoutes(r)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/v1/stations/nearby?lat=-23.55&lon=-46.63&radius_m=3000", nil))
+		var body struct {
+			GeneratedAt string          `json:"generated_at"`
+			Items       json.RawMessage `json:"items"`
+			NextCursor  *string         `json:"next_cursor"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); w.Code != http.StatusOK || err != nil {
+			t.Fatalf("status %d, %v: %s", w.Code, err, w.Body)
+		}
+		again, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(body.Items) != c.items || (body.NextCursor != nil) != c.next || w.Body.String() != string(again) {
+			t.Fatalf("unexpected envelope %s", w.Body)
+		}
 	}
 }
