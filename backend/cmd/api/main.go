@@ -521,7 +521,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	// SEC02-C: deliberate global ceilings, separate from per-client/key
 	// fairness; zero disables an operation (no global cap).
 	globalBreaker := identityhttp.NewGlobalBreaker(cfg.GlobalQuotaChallenge, cfg.GlobalQuotaRegister, cfg.GlobalQuotaWrite)
-	identityhttp.Handler{Registrar: identityRegistrar, Authority: cfg.CanonicalHost, QuotaSecret: cfg.CursorSecret, CheckQuota: identityLimiter.Check, TrustedProxies: trustedProxies, GlobalBreaker: globalBreaker}.RegisterRoutes(router)
+	addressLimiter := identityadapters.NewAddressLimiter(pool.Underlying(), identitydomain.AddressQuotaPolicy(), identitydomain.WideAddressQuotaPolicy())
+	identityhttp.Handler{Registrar: identityRegistrar, Authority: cfg.CanonicalHost, QuotaSecret: cfg.CursorSecret, CheckQuota: identityLimiter.Check, CheckAddress: addressLimiter.Check, KnownKey: identityRegistrar.KnownKey, TrustedProxies: trustedProxies, GlobalBreaker: globalBreaker}.RegisterRoutes(router)
 	// Production issues codes only with explicitly configured TLS delivery.
 	var accountMail accountdomain.MailSender
 	switch cfg.MailMode {
