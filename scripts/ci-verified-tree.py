@@ -24,9 +24,9 @@ from pathlib import Path
 import subprocess
 import sys
 
-# Paths that the Android build never reads; the same list as paths-ignore in
-# ci.yml, except contracts. The app embeds the legal texts of the backend. The
-# other workflows read the whole tree.
+# Paths that the Android build never reads; the same folders that `paths` of
+# ci.yml excludes, except contracts/openapi. The app embeds the legal texts of
+# the backend. The other workflows read the whole tree.
 UNREAD = {"ci": ("docs/", "infra/", "backend/")}
 READ = (b"backend/internal/platform/legalterms/text/",)
 # The only paths that the iOS build and tests read: `paths` of ios.yml.

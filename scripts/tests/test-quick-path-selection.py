@@ -21,7 +21,85 @@ def classify(path):
     )
 
 
+def pattern(glob):
+    """GitHub's path syntax: ** crosses directories, * does not."""
+    return re.compile(''.join('.*' if part == '**' else '[^/]*' if part == '*' else re.escape(part)
+                              for part in re.split(r'(\*\*|\*)', glob)) + r'\Z')
+
+
+def starts(workflow, path):
+    """Whether a pull request that changes only this path starts the workflow."""
+    text = (ROOT / f'.github/workflows/{workflow}.yml').read_text()
+    pull = re.search(r'(?ms)^  pull_request:\n(.*?)(?=^\S)', text).group(1)
+    entries = re.findall(r"(?m)^      - '?([^'\n]+?)'?$", pull.split('    paths:\n', 1)[1])
+    chosen = False
+    for entry in entries:
+        if pattern(entry.removeprefix('!')).match(path):
+            chosen = not entry.startswith('!')
+    return chosen
+
+
+class WorkflowPaths(unittest.TestCase):
+    """A shared file that a test reads must start that test before the merge."""
+
+    def check(self, workflow, yes, no):
+        for expected, paths in ((True, yes), (False, no)):
+            for path in paths:
+                with self.subTest(workflow=workflow, path=path):
+                    self.assertTrue(not expected or (ROOT / path).exists(), 'the example must exist')
+                    self.assertEqual(expected, starts(workflow, path))
+
+    def test_panels_start_for_the_header_styles_and_server_they_use(self):
+        self.check('panels', [
+            'business-web/src/app.ts', 'admin-web/scripts/build.mjs', 'backend/go.mod', 'infra/db/runtime-role.sql',
+            'contracts/i18n/locales.json', 'landing/scripts/site-chrome.mjs', 'landing/scripts/content/layouts.mjs',
+            'landing/static/index.html', 'landing/static/assets/styles.css', 'landing/static/assets/fonts/provenance.json',
+            'infra/caddy/staging-web.Caddyfile', '.github/actions/panel-browser/action.yml',
+            'docs/operations/enterprise-support.md'],
+            # A change of text alone does not start four browser jobs.
+            ['landing/static/termos/index.html', 'landing/tests/build.test.mjs', 'docs/README.md', 'app/build.gradle.kts'])
+        text = '\n'.join(p.read_text() for p in (ROOT / 'landing/content').rglob('*') if p.suffix == '.json')
+        self.assertTrue(text and starts('panels', 'landing/content/site.json'))
+
+    def test_android_starts_for_the_contracts_and_legal_texts_it_reads(self):
+        fixtures = [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / 'contracts/testdata').rglob('*.json'))[:3]]
+        legal = [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / 'backend/internal/platform/legalterms/text').rglob('*.*'))[:2]]
+        self.assertTrue(fixtures and legal)
+        self.check('ci', ['app/build.gradle.kts', 'contracts/i18n/locales.json', '.github/workflows/ci.yml', *fixtures, *legal],
+                   ['docs/README.md', 'infra/README.md', 'backend/go.mod', 'contracts/openapi/v1.yaml', 'README.md',
+                    '.github/workflows/backend.yml'])
+
+    def test_backend_starts_for_the_site_and_panel_files_it_reads(self):
+        self.check('backend', ['backend/go.mod', 'contracts/openapi/v1.yaml', 'landing/static/index.html',
+                               'business-web/tests/native_mission.py'],
+                   ['landing/scripts/build.mjs', 'business-web/src/app.ts', 'docs/README.md'])
+
+
 class QuickPathSelection(unittest.TestCase):
+    def selection(self, name, changed):
+        """The case list of one block of the gate, run by the shell itself."""
+        case = re.search(rf'    {name}=0\n.*?(        case "\$f" in\n.*?\n        esac)', SOURCE, re.S).group(1)
+        done = subprocess.run(['bash', '-c', f'set -euo pipefail\nf=$1\n{name}=0\nwhile :; do\n{case}\nbreak\ndone\n'
+                               f'printf "%s" "${name}"', 'selection-fixture', changed], capture_output=True, text=True)
+        self.assertEqual(0, done.returncode, done.stderr)
+        return done.stdout == '1'
+
+    def test_every_web_part_follows_its_shared_inputs(self):
+        for name, yes, no in (
+            ('LANDING_CHANGED', ['contracts/i18n/locales.json', 'backend/internal/modules/enterpriseexport/portalgen/assets/portal.css',
+                                 'infra/caddy/staging-web.Caddyfile', 'landing/static/index.html'],
+             ['backend/internal/modules/enterpriseexport/portalgen/render.go', 'contracts/openapi/v1.yaml']),
+            ('BUSINESS_WEB_CHANGED', ['contracts/i18n/locales.json', 'contracts/testdata/enterprise/expense/split-equal-v1.json'],
+             ['contracts/openapi/v1.yaml', 'infra/caddy/Caddyfile']),
+            ('DEVELOPER_WEB_CHANGED', ['contracts/i18n/locales.json'], ['contracts/openapi/v1.yaml']),
+            ('HOST_EDGE_CHANGED', ['infra/caddy/host/abastevo.caddy', 'infra/caddy/host/test_host_edge.py'],
+             ['infra/caddy/staging-web.Caddyfile', 'backend/go.mod']),
+        ):
+            for expected, paths in ((True, yes), (False, no)):
+                for path in paths:
+                    with self.subTest(part=name, path=path):
+                        self.assertEqual(expected, self.selection(name, path))
+
     def test_docker_build_filter_runs_full_gate(self):
         result = classify('.dockerignore')
         self.assertEqual(0, result.returncode, result.stderr)

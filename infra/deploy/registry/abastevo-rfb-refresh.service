@@ -19,6 +19,8 @@ CPUQuota=100%
 MemoryMax=7G
 MemorySwapMax=0
 TasksMax=64
+# When the host runs out of memory this batch job goes first, not the database.
+OOMScoreAdjust=1000
 # The build keeps one open file for each partition (over 1,100). At the default
 # soft limit of 1,024 the CLI stops forever without an error.
 LimitNOFILE=65536

@@ -17,6 +17,9 @@ on:
       - tools/station-prep/**
       - contracts/**
       - infra/**
+      # Read by tests of the portal generator and of the browser mission.
+      - landing/static/**
+      - business-web/tests/native_mission.py
       - scripts/backend-integration-shard.py
       - scripts/backend-integration-weights.json
       - scripts/ci-verified-tree.py

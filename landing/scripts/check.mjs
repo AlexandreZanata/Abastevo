@@ -12,7 +12,7 @@ const __dirname = path.dirname(__filename);
 
 // Portal data routes, feeds and sitemaps that llms.txt must name, one line each.
 export const LLMS_DATA_ROUTES = ['/precos/', '/consultar/', '/metodologia/', '/fiscalizacao/', '/dados/', '/curiosidades/',
-  '/forum/', '/portal-manifest.json', '/guias/feed.xml', '/forum/feed.xml', '/sitemap.xml', '/sitemap-portal.xml'];
+  '/forum/', '/guias/feed.xml', '/forum/feed.xml', '/sitemap.xml', '/sitemap-portal.xml'];
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 const HTML_PAGE_BUDGET = 200 * 1024;
 // Bundles copied into dist by the release workflow after this check runs.

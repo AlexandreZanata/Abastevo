@@ -5,18 +5,59 @@
 # All cluster mutation lives behind these functions. The dry-run path never
 # sources this file. Jobs carry ttlSecondsAfterFinished=86400 and backoffLimit=0.
 
+# The activation runbook sources this file alone.
+declare -F log >/dev/null || log() {
+    printf 'abastevo-deploy-agent: %s\n' "$*" >&2
+}
+
+# A failed call leaves its last lines in the journal: "job failed" alone does
+# not tell a quota from a lost permission. Credentials in an address are cut.
 runtime_kubectl() {
-    "${ABASTEVO_KUBECTL:-kubectl}" "$@" 2>/dev/null
+    local errors code=0
+    { errors="$("${ABASTEVO_KUBECTL:-kubectl}" "$@" 2>&1 >&3 3>&-)" || code=$?; } 3>&1
+    (( code == 0 )) || runtime_log_tail "kubectl" <<<"$errors"
+    return "$code"
+}
+
+runtime_log_tail() {
+    local source="$1" line
+    while IFS= read -r line; do
+        [[ -z "$line" ]] || log "$source: $line"
+    done < <(tail -n 3 | sed -E 's#://[^@/[:space:]]+@#://***@#g' | cut -c1-300)
 }
 
 runtime_apply_job() {
     runtime_kubectl apply -f - >/dev/null
 }
 
+# Waits for the end of a Job, good or bad: a Job that failed in two seconds must
+# not cost the whole timeout. A read that fails is not an answer about the Job.
 runtime_wait_job() {
-    local namespace="$1" job="$2" timeout="$3"
-    runtime_kubectl -n "$namespace" wait \
-        --for=condition=complete --timeout="${timeout}s" "job/$job" >/dev/null
+    local namespace="$1" job="$2" timeout="$3" state
+    local deadline=$((SECONDS + timeout))
+    while (( SECONDS < deadline )); do
+        state="$(runtime_kubectl -n "$namespace" get job "$job" -o json \
+            | jq -r '[.status.conditions[]? | select(.status == "True") | .type]
+                | if index("Complete") then "complete" elif index("Failed") then "failed" else "" end')" || state=""
+        case "$state" in
+            complete) return 0 ;;
+            failed)
+                log "job $job failed"
+                runtime_kubectl -n "$namespace" logs --pod-running-timeout=5s "job/$job" | runtime_log_tail "$job" || true
+                return 1
+                ;;
+        esac
+        sleep 2
+    done
+    log "job $job did not finish in ${timeout}s"
+    return 1
+}
+
+# The cluster ends a Job before the agent stops waiting for it. A migration that
+# went on alone would change the schema of a release already marked as refused.
+runtime_job_deadline() {
+    local timeout="$1"
+    printf '%d\n' $((timeout > 60 ? timeout - 15 : timeout))
 }
 
 # Informational only. The executor never uses this annotation as the gate.
@@ -40,6 +81,7 @@ metadata:
     abastevo.com/role: schema
 spec:
   backoffLimit: 0
+  activeDeadlineSeconds: $(runtime_job_deadline "$timeout")
   ttlSecondsAfterFinished: 86400
   template:
     metadata:
@@ -49,13 +91,24 @@ spec:
     spec:
       automountServiceAccountToken: false
       restartPolicy: Never
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: schema
           image: $image
           imagePullPolicy: IfNotPresent
-          envFrom:
-            - secretRef:
-                name: $secret
+          env:
+            - name: ANPFUEL_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: $secret
+                  key: ANPFUEL_DATABASE_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           command: ["sh", "-c", "psql \"\$ANPFUEL_DATABASE_URL\" -tAc 'SELECT max(version) FROM schema_migrations'"]
 YAML
     then
@@ -80,6 +133,7 @@ metadata:
     abastevo.com/role: backup
 spec:
   backoffLimit: 0
+  activeDeadlineSeconds: $(runtime_job_deadline "$timeout")
   ttlSecondsAfterFinished: 86400
   template:
     metadata:
@@ -89,13 +143,26 @@ spec:
     spec:
       automountServiceAccountToken: false
       restartPolicy: Never
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: backup
           image: $image
           imagePullPolicy: IfNotPresent
-          envFrom:
-            - secretRef:
-                name: $secret
+          env:
+            - name: ANPFUEL_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: $secret
+                  key: ANPFUEL_DATABASE_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              # The dump directory belongs to the agent's user, mode 700.
+              add: ["DAC_OVERRIDE"]
           command:
             - sh
             - -c
@@ -134,6 +201,7 @@ metadata:
     abastevo.com/role: migrate
 spec:
   backoffLimit: 0
+  activeDeadlineSeconds: $(runtime_job_deadline "$timeout")
   ttlSecondsAfterFinished: 86400
   template:
     metadata:
@@ -143,13 +211,24 @@ spec:
     spec:
       automountServiceAccountToken: false
       restartPolicy: Never
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: migrate
           image: $image
           imagePullPolicy: IfNotPresent
-          envFrom:
-            - secretRef:
-                name: $secret
+          env:
+            - name: ANPFUEL_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: $secret
+                  key: ANPFUEL_DATABASE_URL
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
 YAML
     then
         return 1

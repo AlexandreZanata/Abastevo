@@ -3,10 +3,14 @@
 Uses the Python standard library so the fast helper suite needs no package
 installation. Validate workflow YAML independently when its shape changes.
 """
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import textwrap
+import threading
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -154,6 +158,66 @@ class CadenceTests(unittest.TestCase):
             source = (ROOT / f'iosApp/Tests/{target}/{suite}.swift').read_text()
             self.assertIn(f'    func {test}() throws {{\n', source)
         self.assertIn('      fail-fast: false\n', workflow)
+
+
+class UptimeTests(unittest.TestCase):
+    WORKFLOW = ROOT / '.github/workflows/uptime.yml'
+
+    def probe(self, answers):
+        """Run the step of the workflow against a site that gives these answers in order."""
+        seen = []
+
+        class Site(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_GET(self):
+                seen.append((self.path, self.headers['User-Agent']))
+                queue = answers[self.path.split('?')[0]]
+                status, body = queue.pop(0) if len(queue) > 1 else queue[0]
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Site)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        script = textwrap.dedent(self.WORKFLOW.read_text().split('        run: |\n', 1)[1])
+        done = subprocess.run(['bash', '-eo', 'pipefail', '-c', script], capture_output=True, text=True, timeout=60,
+                              env={**os.environ, 'SITE': f'http://127.0.0.1:{server.server_port}', 'PAUSE': '0'})
+        return done, seen
+
+    HEALTHY = {'/health/ready': [(200, b'{"status":"ready"}')], '/': [(200, b'<title>Abastevo</title>')]}
+
+    def test_a_site_that_answers_costs_two_uncached_requests(self):
+        done, seen = self.probe(self.HEALTHY)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(len({path.split('?')[1] for path, _ in seen}), 2, 'every address is new to the edge')
+        self.assertEqual({agent for _, agent in seen}, {'abastevo-uptime/1'})
+
+    def test_one_bad_answer_is_not_an_outage(self):
+        done, seen = self.probe({**self.HEALTHY, '/health/ready': [(503, b''), (200, b'{"status":"ready"}')]})
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(len(seen), 3)
+
+    def test_an_outage_fails_the_run_and_names_the_address(self):
+        for path, bad in (('/health/ready', (503, b'{"status":"not_ready"}')), ('/', (502, b'')),
+                          ('/', (200, b'another site')), ('/health/ready', (200, b'<title>Abastevo</title>'))):
+            with self.subTest(path=path, answer=bad):
+                done, seen = self.probe({**self.HEALTHY, path: [bad]})
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(f'::error::{path} gave no healthy answer in 3 attempts (last status {bad[0]})', done.stdout)
+                self.assertEqual(len(seen), 4)
+
+    def test_it_runs_on_a_schedule_without_secrets_or_rights(self):
+        workflow = self.WORKFLOW.read_text()
+        self.assertEqual(len(re.search(r"cron: '([\d,]+) \* \* \* \*'", workflow).group(1).split(',')), 4)
+        self.assertIn('permissions: {}\n', workflow)
+        self.assertNotIn('uses:', workflow)
+        self.assertNotIn('secrets.', workflow)
+        self.assertNotIn('pull_request', workflow)
 
 
 if __name__ == '__main__':

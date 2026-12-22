@@ -40,6 +40,19 @@
 	}
 }
 
+# How long the CDN in front may answer alone; browsers never see this header.
+# Only a success carries it, and only the public landing and portal import it.
+# Pages need a cache rule at the CDN first. The CSV downloads do not: the CDN
+# stores that file type by itself, so the header can act on them at once.
+(edge_ttl) {
+	header {
+		Cloudflare-CDN-Cache-Control {args[0]}
+		match {
+			status 200 304
+		}
+	}
+}
+
 :8080 {
 	@companySecurity path /empresas/*
 	@ordinarySecurity not path /empresas/*
@@ -66,6 +79,7 @@
 		X-Robots-Tag "noindex, nofollow"
 		Referrer-Policy "no-referrer"
 		Cache-Control "private, no-store"
+		-Cloudflare-CDN-Cache-Control
 	}
 	header /empresas/* X-Robots-Tag "noindex, nofollow"
 	header /developers/console/* {
@@ -124,6 +138,8 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 	handle /sitemap-portal.xml {
 		rewrite * /sitemap.xml
 		root * /srv/portal/current
+		header Cache-Control "public, max-age=3600, must-revalidate"
+		import edge_ttl "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"
 		file_server
 	}
 
@@ -167,10 +183,55 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 		@pages not path /dados/busca/*
 		header @shards Cache-Control "public, max-age=31536000, immutable"
 		header @pages Cache-Control "public, max-age=0, must-revalidate"
-		file_server
+		# A moderated forum post has to leave quickly.
+		@forumPages path /forum/* /en/forum/* /es/foro/*
+		handle @forumPages {
+			import edge_ttl "public, max-age=60, stale-while-revalidate=60, stale-if-error=600"
+			file_server
+		}
+
+		# A page cached before the last portal release still asks for that
+		# release's search files and downloads: take them from the release the
+		# publisher keeps as rollback target. Pages never come back, nor do the
+		# official records (fiscalizacao.json and the unnamed parts/ beside it)
+		# that a source withdrawal removes.
+		@earlierFile {
+			path_regexp ^/dados/(?:[0-9a-f]{64}/(?:(?:estacoes|precos|resumos)\.csv|manifest\.json)|busca/[0-9a-f]{64}/(?:(?:[A-Z]{2}|sem-uf|indice)|(?:m|p|precos)/(?:parts/)?[A-Za-z0-9_-]+)\.json)$
+			not file {
+				root /srv/portal/current
+			}
+		}
+		handle @earlierFile {
+			# Only while a full portal is published.
+			@published file {
+				root /srv/portal/current
+				try_files /consultar/index.html
+			}
+			handle @published {
+				@kept file {
+					root /srv/portal
+					try_files /releases/[0-9a-f]*{path}
+				}
+				handle @kept {
+					root * /srv/portal
+					rewrite * {http.matchers.file.relative}
+					file_server
+				}
+			}
+			error 404
+		}
+		@otherPages not path /dados/busca/* /portal-manifest.json
+		handle @otherPages {
+			import edge_ttl "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"
+			file_server
+		}
+		handle {
+			file_server
+		}
 	}
 
-	# Content-hashed assets: landing first, then the portal's retained
+	# Content-hashed assets: landing first, then the hashed files the deploy
+	# agent retains from earlier landings, then the portal's retained
 	# generations (old cached pages keep loading), then the current release.
 	handle /assets/* {
 		header Cache-Control "public, max-age=31536000, immutable"
@@ -179,6 +240,13 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 		}
 		handle @landingAsset {
 			root * /srv/landing/current
+			file_server
+		}
+		@earlierLandingAsset file {
+			root /srv/landing/retained-assets
+		}
+		handle @earlierLandingAsset {
+			root * /srv/landing/retained-assets
 			file_server
 		}
 		@retainedAsset file {
@@ -254,6 +322,8 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 		}
 		@devAsset path /developers/assets/*
 		header @devAsset Cache-Control "public, max-age=3600, must-revalidate"
+		@devPage not path /developers/console/* /developers/assets/*
+		header @devPage Cache-Control "public, max-age=3600, must-revalidate"
 		file_server
 	}
 
@@ -265,6 +335,7 @@ Sitemap: https://abastevo.com.br/sitemap-portal.xml
 		}
 		header @appleAssociation Content-Type "application/json"
 		header Cache-Control "public, max-age=3600, must-revalidate"
+		import edge_ttl "public, max-age=300, stale-while-revalidate=600, stale-if-error=86400"
 		file_server
 	}
 

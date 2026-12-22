@@ -154,6 +154,9 @@ when the CronJob has no success for 30 hours, `units_failed` when
 `abastevo-rfb-refresh.service` fails, `sync_user_missing` without UID 1000 and
 `root_discard` / `io_pressure` for the disk condition below.
 
+The unit may use 7 GB of a shared host. `OOMScoreAdjust=1000` makes the kernel
+end this batch, which the next run repeats, before PostgreSQL.
+
 The guards' load1 also counts tasks waiting on the disk. When a run stops at
 "host load1 exceeds", read `/proc/pressure/io` and the `wa` column of
 `vmstat` before blaming CPU use.

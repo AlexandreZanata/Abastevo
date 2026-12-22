@@ -172,8 +172,7 @@ baseline_read_schema() {
 }
 
 baseline_check_checksums() {
-    local base="${ABASTEVO_SMOKE_BASE_URL%/}"
-    curl -fsS --max-time "$ABASTEVO_SMOKE_TIMEOUT" -o /dev/null "$base/health/ready" \
+    smoke_get /health/ready \
         || baseline_fail "checksum" "running schema compatibility check failed"
     BASELINE_CHECKSUM="running-readiness"
     baseline_log "running schema compatibility verified"

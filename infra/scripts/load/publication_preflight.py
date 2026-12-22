@@ -7,6 +7,7 @@ required.
 """
 import argparse
 import datetime as dt
+import hashlib
 import ipaddress
 import json
 import os
@@ -141,6 +142,13 @@ def sitemap_locations(path):
     return [node.text.strip() for node in root.iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc") if node.text]
 
 
+def page_is_published(manifest_path, route, body_path):
+    """Whether a downloaded page is the file its release manifest lists."""
+    listed = {item["path"]: item["sha256"] for item in load_json(manifest_path)["files"]}
+    want = listed.get(route.strip("/") + "/index.html", "").removeprefix("sha256:")
+    return want == hashlib.sha256(Path(body_path).read_bytes()).hexdigest()
+
+
 def verify_artifact(artifact, scope):
     failures = []
     checks = []
@@ -228,6 +236,10 @@ def verify_artifact(artifact, scope):
 
 
 def run(args):
+    if args.check_page:
+        if not page_is_published(*args.check_page):
+            raise ValueError("the page is not the one in the release manifest")
+        return 0
     if args.self_test:
         return self_test()
     if args.check_origin:
@@ -351,6 +363,14 @@ def self_test():
         assert sitemap_locations(good) == ["https://portal.abastevo.com.br/consultar/"]
         (root / "precos").mkdir()
         assert (root / "precos").is_dir()
+        page, manifest = root / "page.html", root / "portal-manifest.json"
+        page.write_bytes(b"page of the release")
+        digest = hashlib.sha256(page.read_bytes()).hexdigest()
+        manifest.write_text(json.dumps({"files": [{"path": "consultar/index.html", "sha256": digest}]}), encoding="utf-8")
+        assert page_is_published(manifest, "/consultar/", page)
+        assert not page_is_published(manifest, "/dados/", page), "unlisted page accepted"
+        page.write_bytes(b"page of an older release")
+        assert not page_is_published(manifest, "/consultar/", page), "page of another release accepted"
     print("publication preflight self-test ok")
     return 0
 
@@ -362,6 +382,7 @@ def main(argv):
     parser.add_argument("--out")
     parser.add_argument("--check-origin")
     parser.add_argument("--check-sitemap-origin", nargs=2, metavar=("ORIGIN", "SITEMAP"))
+    parser.add_argument("--check-page", nargs=3, metavar=("MANIFEST", "ROUTE", "BODY"))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
     try:

@@ -231,6 +231,8 @@ apply_preflight() {
         || fail "ABASTEVO_BACKUP_KEEP must be an integer"
     [[ "$ABASTEVO_LANDING_KEEP" =~ ^[0-9]+$ ]] \
         || fail "ABASTEVO_LANDING_KEEP must be an integer"
+    [[ "$ABASTEVO_ASSET_KEEP_DAYS" =~ ^[0-9]+$ ]] \
+        || fail "ABASTEVO_ASSET_KEEP_DAYS must be an integer"
     if [[ "$ABASTEVO_ALLOW_SURGE" == "1" ]]; then
         require_tool python3
         apply_wait_surge_capacity || apply_fail capacity "surge storage/capacity gate refused; operator review required"
@@ -399,18 +401,44 @@ apply_rollout() {
     apply_log "rollout completed (surge=$APPLY_SURGE, headroom=${headroom}m)"
 }
 
+# The search index is found through the page that uses it. The portal manifest
+# lists every file (tens of megabytes) and is not public.
 apply_smoke() {
-    local base="$ABASTEVO_SMOKE_BASE_URL" timeout="$ABASTEVO_SMOKE_TIMEOUT" shard
-    base="${base%/}"
-    curl -fsS --max-time "$timeout" -o /dev/null "$base/health/ready" || return 1
-    curl -fsS --max-time "$timeout" -o /dev/null "$base/" || return 1
-    curl -fsS --max-time "$timeout" -o /dev/null "$base/consultar/" || return 1
-    curl -fsS --max-time "$timeout" -o /dev/null "$base/v1/stations?limit=1" || return 1
-    curl -fsS --max-time "$timeout" -o "$workdir/portal-manifest.json" \
-        "$base/portal-manifest.json" || return 1
-    shard="$(jq -r '[.files[]?.path | select(startswith("dados/busca/") and endswith(".json"))][0] // empty' "$workdir/portal-manifest.json")"
-    [[ -n "$shard" ]] || return 1
-    curl -fsS --max-time "$timeout" -o /dev/null "$base/$shard" || return 1
+    local page="$workdir/smoke-consultar.html" index="$workdir/smoke-indice.json" data_release
+    smoke_get /health/ready || return 1
+    smoke_get / || return 1
+    smoke_get /consultar/ "$page" || return 1
+    smoke_get "/v1/stations?limit=1" || return 1
+    data_release="$(grep -oE 'data-release="[0-9a-f]{64}"' "$page" | head -n 1 | cut -d'"' -f2)" || return 1
+    [[ -n "$data_release" ]] || return 1
+    smoke_get "/dados/busca/$data_release/indice.json" "$index" || return 1
+    [[ "$(jq -r '.release // empty' "$index" 2>/dev/null)" == "$data_release" ]] || return 1
+}
+
+# Pages cached by a browser or an edge keep naming the hashed files of the
+# release they came from, so those files outlive it in a tree that the web tier
+# reads after the current landing. Copies, not links: a link shares the build
+# time of the archive, and the age here counts from the last release that used
+# the file. Only fingerprinted names qualify, pictures and fonts included;
+# their content never changes.
+apply_retain_assets() {
+    local kept="$ABASTEVO_LANDING_ROOT/retained-assets/assets" from name folder
+    install -d -m 0755 "$ABASTEVO_LANDING_ROOT/retained-assets" "$kept" || return 1
+    for from in "$@"; do
+        [[ -d "$from/assets" ]] || continue
+        while IFS= read -r name; do
+            [[ "$name" =~ ^([A-Za-z0-9_-]+/)?[A-Za-z0-9_-]+\.[0-9a-f]{8}\.(js|css|json|webp|svg|png|woff2)$ ]] || continue
+            if [[ -f "$kept/$name" ]]; then
+                touch "$kept/$name" || return 1
+                continue
+            fi
+            folder="$kept/$(dirname "$name")"
+            [[ -d "$folder" ]] || install -d -m 0755 "$folder" || return 1
+            install -m 0644 "$from/assets/$name" "$folder/.partial" || return 1
+            mv -f "$folder/.partial" "$kept/$name" || return 1
+        done < <(find "$from/assets/" -mindepth 1 -maxdepth 2 -type f -printf '%P\n')
+    done
+    find "$kept" -mindepth 1 -maxdepth 2 -type f -mtime "+$ABASTEVO_ASSET_KEEP_DAYS" -delete
 }
 
 apply_landing() {
@@ -431,6 +459,10 @@ apply_landing() {
     fi
     rm -rf "$release_dir"
     mv "$staged" "$release_dir"
+    # Before the switch, so no moment lacks them. Old pages losing a script is
+    # not worth refusing a good release.
+    apply_retain_assets "$landing_root/current" "$release_dir" \
+        || apply_log "assets of earlier releases were not retained"
     ln -sfn "releases/$release_sha" "$landing_root/.current.$$"
     mv -Tf "$landing_root/.current.$$" "$landing_root/current" \
         || apply_fail "landing" "landing switch failed"

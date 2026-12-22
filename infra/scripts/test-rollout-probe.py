@@ -12,7 +12,7 @@ import unittest
 PROBE = Path(__file__).with_name("rollout-probe.py")
 
 class Probe(unittest.TestCase):
-    def campaign(self, *, status=200, unavailable=0, change=True, http_only=False, workers=128):
+    def campaign(self, *, status=200, unavailable=0, change=True, http_only=False, workers=128, surge=(), settles=True):
         observed_agents = []
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *_): pass
@@ -37,15 +37,21 @@ class Probe(unittest.TestCase):
             watcher.write_text('''#!/usr/bin/env python3
 import json, time, sys
 assert sys.argv[1:5] == ['-n','abastevo-temp','get','deployment']
-def event(generation,image,unavailable):
+def event(generation,image,unavailable,replicas=1,updated=1,available=None):
     return {"type":"MODIFIED","object":{"metadata":{"name":"abastevo-temp-api","namespace":"abastevo-temp","generation":generation},
       "spec":{"replicas":1,"template":{"spec":{"containers":[{"name":"api","image":image}]}}},
-      "status":{"observedGeneration":generation,"updatedReplicas":1,"availableReplicas":1-unavailable,"unavailableReplicas":unavailable}}}
+      "status":{"observedGeneration":generation,"replicas":replicas,"updatedReplicas":updated,
+      "availableReplicas":1-unavailable if available is None else available,"unavailableReplicas":unavailable}}}
 print(json.dumps(event(1,'old',0)),flush=True)
 time.sleep(.1)
-print(json.dumps(event(2,IMAGE,UNAVAILABLE)),flush=True)
+for step in SURGE:
+    print(json.dumps(event(2,IMAGE,**step)),flush=True)
+    time.sleep(.05)
+if SETTLES:
+    print(json.dumps(event(2,IMAGE,UNAVAILABLE)),flush=True)
 time.sleep(30)
-'''.replace("IMAGE",repr("new" if change else "old")).replace("UNAVAILABLE",str(unavailable)))
+'''.replace("IMAGE",repr("new" if change else "old")).replace("UNAVAILABLE",str(unavailable))
+                .replace("SURGE",repr(list(surge))).replace("SETTLES",repr(settles)))
             watcher.chmod(0o700)
             output = root/"events.jsonl"
             args=["python3",str(PROBE),"--base-url",f"http://127.0.0.1:{server.server_port}",
@@ -71,6 +77,27 @@ time.sleep(30)
 
     def test_unavailable_replica_fails_even_with_green_http(self):
         code,summary=self.campaign(unavailable=1)
+        self.assertEqual(code,1)
+        self.assertFalse(summary["acceptance_passed"])
+
+    # maxSurge 1: the new pod exists and is not ready, then both serve, then the
+    # old one leaves. unavailableReplicas counts the new pod, not a gap.
+    STARTING = {"unavailable": 1, "replicas": 2, "updated": 1, "available": 1}
+    BOTH_SERVE = {"unavailable": 0, "replicas": 2, "updated": 1, "available": 2}
+
+    def test_a_surge_rollout_passes_once_it_settled(self):
+        code,summary=self.campaign(surge=(self.STARTING,self.BOTH_SERVE))
+        self.assertEqual(code,0,summary)
+        self.assertTrue(summary["availability_ok"] and summary["image_rollout_observed"])
+
+    def test_a_rollout_that_did_not_settle_is_incomplete(self):
+        for last in (self.STARTING,self.BOTH_SERVE):
+            code,summary=self.campaign(surge=(last,),settles=False)
+            self.assertEqual(code,2,summary)
+            self.assertFalse(summary["image_rollout_observed"])
+
+    def test_a_gap_during_a_surge_fails(self):
+        code,summary=self.campaign(surge=({"unavailable":2,"replicas":2,"updated":1,"available":0},))
         self.assertEqual(code,1)
         self.assertFalse(summary["acceptance_passed"])
 

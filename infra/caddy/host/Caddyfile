@@ -1,0 +1,29 @@
+# Global options of the host Caddy. The live /etc/caddy/Caddyfile also imports
+# the sites of other projects below this block; they are not in this repository,
+# so never copy this file over the live one: carry changes of the block over.
+{
+	servers {
+		import cloudflare-ranges.caddy trusted_proxies static
+		trusted_proxies_strict
+		client_ip_headers CF-Connecting-IP
+	}
+
+	# A failed proxy request is logged with its address, client IP and headers,
+	# and a nearby search has the position in its address. These two loggers
+	# write such lines for every site of the host; the line keeps the error, the
+	# upstream and the status, and loses the request.
+	log {
+		exclude http.handlers.reverse_proxy http.log.error
+	}
+	log proxy_errors {
+		include http.handlers.reverse_proxy http.log.error
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
+import /etc/caddy/abastevo.caddy

@@ -37,7 +37,7 @@ spec:
         - name: GOMEMLIMIT
           value: 200MiB
         image: ${CADDY_IMAGE}
-        imagePullPolicy: Never
+        imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3
           httpGet:

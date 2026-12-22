@@ -7,6 +7,11 @@
 # mode; --pages overrides). --topology dedicated|shared is required: a
 # dedicated static host must serve no API/health paths, while a shared host
 # must preserve the existing API health endpoint. There is no generic mode.
+#
+# --manifest is the portal-manifest.json of the published release, copied from
+# the server. It lists every file (tens of megabytes), so the shared host does
+# not publish it. The first page must be the one this manifest lists: the hash
+# alone would only describe the operator's own copy.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -33,11 +38,14 @@ if [[ "${1:-}" == "--self-test" ]]; then
     if bash "$0" --mode full --origin https://portal.abastevo.com.br --expected-sha sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa >/dev/null 2>&1; then
         fail "missing topology accepted"
     fi
+    if ! (bash "$0" --mode full --topology shared --origin https://portal.abastevo.com.br --expected-sha sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2>&1 || true) | grep -q 'needs --manifest'; then
+        fail "shared topology without a release manifest accepted"
+    fi
     echo "public smoke self-test ok"
     exit 0
 fi
 
-ORIGIN=""; EXPECTED=""; PAGES=""; MODE="full"; TOPOLOGY=""; OUT=""
+ORIGIN=""; EXPECTED=""; PAGES=""; MODE="full"; TOPOLOGY=""; OUT=""; MANIFEST=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --origin) ORIGIN="${2:-}"; shift 2 ;;
@@ -46,12 +54,15 @@ while [[ $# -gt 0 ]]; do
         --mode) MODE="${2:-}"; shift 2 ;;
         --topology) TOPOLOGY="${2:-}"; shift 2 ;;
         --out) OUT="${2:-}"; shift 2 ;;
+        --manifest) MANIFEST="${2:-}"; shift 2 ;;
         *) refuse "unknown flag $1" ;;
     esac
 done
 [[ -n "$ORIGIN" && -n "$EXPECTED" ]] || refuse "--origin and --expected-sha are required"
 [[ "$MODE" == "full" || "$MODE" == "official-only" ]] || refuse "--mode must be full or official-only"
 [[ "$TOPOLOGY" == "dedicated" || "$TOPOLOGY" == "shared" ]] || refuse "--topology must be dedicated or shared"
+[[ "$TOPOLOGY" == "dedicated" || -n "$MANIFEST" ]] || refuse "the shared topology needs --manifest"
+[[ -z "$MANIFEST" || -f "$MANIFEST" ]] || refuse "release manifest not found"
 if [[ -z "$PAGES" ]]; then
     if [[ "$MODE" == "official-only" ]]; then
         PAGES="/fiscalizacao/,/metodologia/"
@@ -68,7 +79,11 @@ if [[ -n "$OUT" ]]; then
 fi
 log "smoke target $ORIGIN expected=$EXPECTED mode=$MODE topology=$TOPOLOGY"
 
-curl -fsS --max-time 15 "$ORIGIN/portal-manifest.json" -o "$TMP/portal-manifest.json" || fail "portal manifest unavailable"
+if [[ -n "$MANIFEST" ]]; then
+    cp "$MANIFEST" "$TMP/portal-manifest.json"
+else
+    curl -fsS --max-time 15 "$ORIGIN/portal-manifest.json" -o "$TMP/portal-manifest.json" || fail "portal manifest unavailable"
+fi
 CONTENT="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("content_sha256",""))' "$TMP/portal-manifest.json")"
 [[ "$CONTENT" == "$EXPECTED" ]] || fail "portal manifest content hash $CONTENT != $EXPECTED"
 OFFICIAL_ONLY="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("official_only",False))' "$TMP/portal-manifest.json")"
@@ -88,6 +103,9 @@ grep -qi '^strict-transport-security:' "$TMP/first.headers" || fail "HSTS missin
 grep -qi '^x-content-type-options: nosniff' "$TMP/first.headers" || fail "nosniff missing"
 grep -qi '^cache-control: public, max-age=0, must-revalidate' "$TMP/first.headers" || fail "document revalidation missing"
 grep -qi '^content-encoding: gzip' "$TMP/first.headers" || fail "HTML gzip missing"
+curl -fsS --max-time 15 -o "$TMP/first.body" "$ORIGIN$FIRST_PAGE?smoke=$(date +%s)" || fail "first page unavailable"
+python3 "$PREFLIGHT" --check-page "$TMP/portal-manifest.json" "$FIRST_PAGE" "$TMP/first.body" \
+    || fail "$FIRST_PAGE is not the page of the expected release"
 if grep -qi '^x-robots-tag:.*noindex' "$TMP/first.headers"; then
     fail "public page still sends X-Robots-Tag noindex"
 fi
@@ -114,6 +132,7 @@ if [[ "$TOPOLOGY" == "dedicated" ]]; then
     [[ "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$ORIGIN/health/live")" == "404" ]] || fail "health path served on dedicated static host"
 else
     [[ "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$ORIGIN/health/live")" == "200" ]] || fail "shared host lost the existing API health endpoint"
+    [[ "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$ORIGIN/portal-manifest.json")" == "404" ]] || fail "portal manifest is public"
 fi
 
 cat > "$TMP/summary.txt" <<SUMMARY

@@ -17,7 +17,9 @@
   Abastevo site file and serves `abastevo.com.br` (landing, portal, forum),
   `www.` (redirect), `api.` (`/v1`, `/health`) and `admin.` (the admin panel
   under `/admin/` plus its same-origin `/v1`). `/v1/admin/*` answers only on
-  `admin.`; the other hosts return `404` for it.
+  `admin.`; the other hosts return `404` for it. Sources:
+  [`infra/caddy/host`](edge-cache.md#host-edge) and
+  `infra/caddy/staging-web.Caddyfile`.
 - **Data:** PostgreSQL + PostGIS StatefulSet and a private S3-compatible
   storage deployment, both inside the namespace.
 - **Releases:** merge to `main` → CI → `release-staging` publishes a signed
@@ -31,9 +33,10 @@
   Job, rolls out images, switches the landing and smoke-tests, writing a receipt.
   Code: [`infra/deploy/agent`](../../infra/deploy/agent/), manifests:
   [`infra/k8s/staging`](../../infra/k8s/staging/).
-- **Not managed by the agent:** worker environment variables set by hand, the
-  web Caddy ConfigMap (`infra/k8s/staging/web-caddy-configmap.yaml`, applied
-  manually) and the registry-sync tool releases on the host.
+- **Not managed by the agent:** a merge changes only the repository copy of the
+  host Caddy files, the manifests in `infra/k8s/staging` (the web Caddy ConfigMap
+  included), the agent and its systemd units, and the registry-sync tool
+  releases. An operator installs each of them by hand.
 - **Android:** `android-release` builds, signs and publishes GitHub
   prereleases from `main`.
 
@@ -43,7 +46,7 @@
 |-------|---------|
 | Backups | [backup.md](backup.md) |
 | Restore and recovery | [recovery.md](recovery.md) |
-| Monitoring | [monitoring.md](monitoring.md) |
+| Monitoring, host check and outside check | [monitoring.md](monitoring.md) |
 | Edge cache | [edge-cache.md](edge-cache.md) |
 | Capacity, database settings and scaling order | [capacity.md](capacity.md) |
 | Operator access | [operator-access.md](operator-access.md) |
