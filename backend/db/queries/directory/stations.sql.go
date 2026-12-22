@@ -547,6 +547,99 @@ func (q *Queries) ListStations(ctx context.Context, arg ListStationsParams) ([]L
 	return items, nil
 }
 
+const nearbyIndexStations = `-- name: NearbyIndexStations :many
+SELECT s.id, s.display_name, s.legal_name, s.address_source, s.address, s.municipality_code, s.state,
+    ST_AsText(s.current_point) AS current_point_wkt, s.current_quality, s.current_revision_id,
+    ST_Y(s.current_point::geometry)::float8 AS lat, ST_X(s.current_point::geometry)::float8 AS lon,
+    COALESCE(i.normalized_value, '')::text AS cnpj
+FROM directory_stations AS s
+LEFT JOIN LATERAL (
+    SELECT normalized_value FROM directory_identifiers
+    WHERE station_id = s.id AND kind = 'CNPJ' AND valid_to IS NULL
+    LIMIT 1
+) AS i ON TRUE
+WHERE s.current_point IS NOT NULL AND s.id > $1::uuid
+ORDER BY s.id
+LIMIT $2::int
+`
+
+type NearbyIndexStationsParams struct {
+	AfterID  pgtype.UUID `json:"after_id"`
+	PageSize int32       `json:"page_size"`
+}
+
+type NearbyIndexStationsRow struct {
+	ID                pgtype.UUID `json:"id"`
+	DisplayName       string      `json:"display_name"`
+	LegalName         pgtype.Text `json:"legal_name"`
+	AddressSource     pgtype.Text `json:"address_source"`
+	Address           []byte      `json:"address"`
+	MunicipalityCode  pgtype.Text `json:"municipality_code"`
+	State             pgtype.Text `json:"state"`
+	CurrentPointWkt   interface{} `json:"current_point_wkt"`
+	CurrentQuality    pgtype.Text `json:"current_quality"`
+	CurrentRevisionID pgtype.UUID `json:"current_revision_id"`
+	Lat               float64     `json:"lat"`
+	Lon               float64     `json:"lon"`
+	Cnpj              string      `json:"cnpj"`
+}
+
+func (q *Queries) NearbyIndexStations(ctx context.Context, arg NearbyIndexStationsParams) ([]NearbyIndexStationsRow, error) {
+	rows, err := q.db.Query(ctx, nearbyIndexStations, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NearbyIndexStationsRow
+	for rows.Next() {
+		var i NearbyIndexStationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.LegalName,
+			&i.AddressSource,
+			&i.Address,
+			&i.MunicipalityCode,
+			&i.State,
+			&i.CurrentPointWkt,
+			&i.CurrentQuality,
+			&i.CurrentRevisionID,
+			&i.Lat,
+			&i.Lon,
+			&i.Cnpj,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nearbyIndexVersion = `-- name: NearbyIndexVersion :one
+
+SELECT concat_ws(' ',
+    (SELECT count(*) || ':' || COALESCE(sum(s.xmin::text::bigint), 0) FROM directory_stations AS s WHERE s.current_point IS NOT NULL),
+    (SELECT count(*) || ':' || COALESCE(sum(i.xmin::text::bigint), 0) FROM directory_identifiers AS i WHERE i.valid_to IS NULL),
+    (SELECT count(*) || ':' || COALESCE(sum(a.xmin::text::bigint + r.xmin::text::bigint), 0)
+     FROM registry_assertions AS a
+     JOIN registry_source_runs AS r ON r.id = a.run_id
+     WHERE a.source IN ('registry-csv', 'registry-api')))::text AS version
+`
+
+// The nearby index holds every positioned station in memory. These queries fill
+// it, and must return what NearbyStations and SearchPageReferences return.
+// Every write gives a row a new xmin, so the counts or the sums change with any
+// station, active identifier or official registry run.
+func (q *Queries) NearbyIndexVersion(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, nearbyIndexVersion)
+	var version string
+	err := row.Scan(&version)
+	return version, err
+}
+
 const nearbyStations = `-- name: NearbyStations :many
 
 WITH closest AS MATERIALIZED (

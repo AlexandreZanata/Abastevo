@@ -10,7 +10,9 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -44,6 +46,14 @@ func testDSN(t *testing.T) string {
 }
 
 func freshRouter(t *testing.T) (chi.Router, map[string]string) {
+	t.Helper()
+	pool, ids := freshDirectory(t, nil)
+	r := chi.NewRouter()
+	Handler{Stations: directoryread.NewReader(pool), Secrets: testSecrets}.RegisterRoutes(r)
+	return r, ids
+}
+
+func freshDirectory(t *testing.T, tracer pgx.QueryTracer) (*pgxpool.Pool, map[string]string) {
 	t.Helper()
 	adminDSN := testDSN(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -79,7 +89,12 @@ func freshRouter(t *testing.T) (chi.Router, map[string]string) {
 	if _, err := migratetest.Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
-	pool, err := pgxpool.New(ctx, dsn)
+	poolConfig, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatalf("pool: %v", err)
+	}
+	poolConfig.ConnConfig.Tracer = tracer
+	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
 	if err != nil {
 		t.Fatalf("pool: %v", err)
 	}
@@ -108,9 +123,7 @@ func freshRouter(t *testing.T) (chi.Router, map[string]string) {
 		"beta": mk("11222333000181", "Posto Beta", "POINT(-46.640 -23.555)"),
 		"gama": mk("12ABC34501DE35", "Posto Gama", ""),
 	}
-	r := chi.NewRouter()
-	Handler{Stations: directoryread.NewReader(pool), Secrets: testSecrets}.RegisterRoutes(r)
-	return r, ids
+	return pool, ids
 }
 
 func get(t *testing.T, r chi.Router, target string, headers map[string]string) *httptest.ResponseRecorder {
@@ -217,6 +230,64 @@ func TestNearbyHonesty(t *testing.T) {
 	w3 := get(t, r, "/v1/stations/nearby?lat=-23.55&lon=-46.63&radius_m=50", nil)
 	if w3.Code != http.StatusBadRequest {
 		t.Fatalf("small radius = %d", w3.Code)
+	}
+}
+
+type queryCount struct{ atomic.Int64 }
+
+func (c *queryCount) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	c.Add(1)
+	return ctx
+}
+
+func (*queryCount) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// The map asks for this page on every move and no cache may keep it, so it must
+// not cost the database anything while the index is fresh, and a phone must not
+// be able to tell which of the two ways answered.
+func TestNearbyAnswersWithoutTheDatabase(t *testing.T) {
+	var queries queryCount
+	pool, _ := freshDirectory(t, &queries)
+	index := directoryread.NewNearbyIndex(pool)
+	stations := directoryread.NewReader(pool)
+	fromDatabase, fromMemory := chi.NewRouter(), chi.NewRouter()
+	Handler{Stations: stations, Secrets: testSecrets}.RegisterRoutes(fromDatabase)
+	Handler{Stations: stations, Pages: index, Secrets: testSecrets}.RegisterRoutes(fromMemory)
+
+	const first = "/v1/stations/nearby?lat=-23.551&lon=-46.634&radius_m=3000&limit=1"
+	queries.Store(0)
+	if w := get(t, fromMemory, first, nil); w.Code != http.StatusOK || queries.Load() != 2 {
+		t.Fatalf("before the first load: status %d after %d queries, want the database to answer", w.Code, queries.Load())
+	}
+	if err := index.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	clock := regexp.MustCompile(`"generated_at":"[^"]+"`)
+	for target, pages := first, 1; ; pages++ {
+		queries.Store(0)
+		w := get(t, fromMemory, target, nil)
+		if ran := queries.Load(); ran != 0 {
+			t.Fatalf("page %d ran %d database queries, want 0", pages, ran)
+		}
+		want := get(t, fromDatabase, target, nil)
+		if w.Code != want.Code || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Content-Type") != want.Header().Get("Content-Type") {
+			t.Fatalf("page %d: status %d, headers %v, want %d, %v", pages, w.Code, w.Header(), want.Code, want.Header())
+		}
+		next := regexp.MustCompile(`"next_cursor":"[^"]+"`)
+		shape := func(w *httptest.ResponseRecorder) string {
+			return next.ReplaceAllString(clock.ReplaceAllString(w.Body.String(), "clock"), "sealed")
+		}
+		if shape(w) != shape(want) {
+			t.Fatalf("page %d\ndatabase %s\nmemory   %s", pages, want.Body, w.Body)
+		}
+		cursor, _ := decodeBody(t, w)["next_cursor"].(string)
+		if cursor == "" {
+			if pages != 2 {
+				t.Fatalf("%d pages, want 2", pages)
+			}
+			return
+		}
+		target = first + "&cursor=" + url.QueryEscape(cursor)
 	}
 }
 

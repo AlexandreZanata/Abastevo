@@ -1267,6 +1267,55 @@ func (q *Queries) ListRegistryAssertions(ctx context.Context, runID pgtype.UUID)
 	return items, nil
 }
 
+const officialAnchors = `-- name: OfficialAnchors :many
+SELECT DISTINCT ON (a.source_key) a.source_key, a.source,
+    COALESCE(a.source_display_name,a.display_name)::text AS display_name, a.municipality_code, a.state,
+    r.finished_at AS run_finished_at
+FROM registry_assertions AS a
+JOIN registry_source_runs AS r ON r.id = a.run_id
+WHERE a.source IN ('registry-csv', 'registry-api')
+    AND r.state = 'complete'
+ORDER BY a.source_key, r.finished_at DESC NULLS LAST, r.started_at DESC
+`
+
+type OfficialAnchorsRow struct {
+	SourceKey        string             `json:"source_key"`
+	Source           string             `json:"source"`
+	DisplayName      string             `json:"display_name"`
+	MunicipalityCode pgtype.Text        `json:"municipality_code"`
+	State            pgtype.Text        `json:"state"`
+	RunFinishedAt    pgtype.Timestamptz `json:"run_finished_at"`
+}
+
+// The official source of every CNPJ at once, for the nearby index: the same row
+// that SearchPageReferences finds for one.
+func (q *Queries) OfficialAnchors(ctx context.Context) ([]OfficialAnchorsRow, error) {
+	rows, err := q.db.Query(ctx, officialAnchors)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OfficialAnchorsRow
+	for rows.Next() {
+		var i OfficialAnchorsRow
+		if err := rows.Scan(
+			&i.SourceKey,
+			&i.Source,
+			&i.DisplayName,
+			&i.MunicipalityCode,
+			&i.State,
+			&i.RunFinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const preparedDanglingSupersedes = `-- name: PreparedDanglingSupersedes :one
 SELECT count(*) FROM registry_run_assertions m
 JOIN registry_assertions older ON older.id = m.assertion_id

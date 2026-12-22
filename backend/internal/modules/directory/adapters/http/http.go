@@ -18,7 +18,10 @@ import (
 // Handler serves anonymous directory reads.
 type Handler struct {
 	Stations application.StationReader
-	Secrets  []byte
+	// Pages answers nearby searches without the database when it can. It is
+	// optional.
+	Pages   application.NearbyPages
+	Secrets []byte
 }
 
 // RegisterRoutes mounts the directory reads under /v1.
@@ -130,20 +133,39 @@ func (h Handler) nearby(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	stations, nextKey, err := h.Stations.Nearby(r.Context(), filter)
+	items, nextKey, err := h.nearbyPage(r, filter)
 	if err != nil {
 		httpapi.WriteError(w, r, http.StatusInternalServerError, "station.unavailable", "try again later", nil)
 		return
 	}
-	var next *string
+	next := []byte("null")
 	if nextKey != "" {
-		sealed := httpapi.Seal(h.Secrets, fh, nextKey, time.Now())
-		next = &sealed
+		next, _ = json.Marshal(httpapi.Seal(h.Secrets, fh, nextKey, time.Now()))
 	}
-	body, _ := json.Marshal(map[string]any{
-		"items": stations, "next_cursor": next, "generated_at": generatedNow(),
-	})
+	body := make([]byte, 0, len(items)+len(next)+100)
+	body = append(body, `{"generated_at":"`...)
+	body = append(body, generatedNow()...)
+	body = append(body, `","items":`...)
+	body = append(body, items...)
+	body = append(body, `,"next_cursor":`...)
+	body = append(body, next...)
+	body = append(body, '}')
 	httpapi.WriteJSON(w, r, http.StatusOK, "no-store", body)
+}
+
+// nearbyPage returns the items of a page as JSON.
+func (h Handler) nearbyPage(r *http.Request, filter application.NearbyFilter) ([]byte, string, error) {
+	if h.Pages != nil {
+		if items, nextKey, ok := h.Pages.NearbyPage(filter); ok {
+			return items, nextKey, nil
+		}
+	}
+	stations, nextKey, err := h.Stations.Nearby(r.Context(), filter)
+	if err != nil {
+		return nil, "", err
+	}
+	items, err := json.Marshal(stations)
+	return items, nextKey, err
 }
 
 func (h Handler) detail(w http.ResponseWriter, r *http.Request) {

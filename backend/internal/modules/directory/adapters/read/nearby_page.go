@@ -72,7 +72,8 @@ func compareRanked(a, b ranked) int {
 }
 
 // nearbyPage picks one page out of any set of candidates that holds all its
-// stations.
+// stations. The database and the index both answer through it, so their pages
+// cannot differ.
 type nearbyPage struct {
 	origin  surfacePoint
 	radiusM float64
@@ -128,4 +129,19 @@ func (p *nearbyPage) stations() ([]ranked, string) {
 	}
 	last := p.best[p.limit-1]
 	return p.best[:p.limit], strconv.FormatFloat(last.distanceM, 'g', -1, 64) + ":" + uuidString(pgtype.UUID{Bytes: last.id, Valid: true})
+}
+
+// appendJSONNumber writes a finite number the way encoding/json does.
+func appendJSONNumber(dst []byte, number float64) []byte {
+	if size := math.Abs(number); size != 0 && (size < 1e-6 || size >= 1e21) {
+		start := len(dst)
+		dst = strconv.AppendFloat(dst, number, 'e', -1, 64)
+		// 1e-08 is written 1e-8.
+		if n := len(dst); n-start >= 4 && dst[n-4] == 'e' && dst[n-2] == '0' {
+			dst[n-2] = dst[n-1]
+			dst = dst[:n-1]
+		}
+		return dst
+	}
+	return strconv.AppendFloat(dst, number, 'f', -1, 64)
 }

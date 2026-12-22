@@ -77,6 +77,13 @@ type StationReader interface {
 	ByCNPJ(ctx context.Context, cnpj string) (Station, error)
 }
 
+// NearbyPages answers a nearby page from memory: its items as JSON, exactly as
+// StationReader.Nearby would give them, and the key of the next page. ok is
+// false when it has no recent copy of the directory; the reader answers then.
+type NearbyPages interface {
+	NearbyPage(f NearbyFilter) (items []byte, nextKey string, ok bool)
+}
+
 // SearchFilter carries validated search input. AfterID is the opaque sort
 // position from a previous cursor ("" on first page).
 type SearchFilter struct {

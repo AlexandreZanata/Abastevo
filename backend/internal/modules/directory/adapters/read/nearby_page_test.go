@@ -1,6 +1,7 @@
 package read
 
 import (
+	"encoding/json"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -74,6 +75,23 @@ func TestNearbyPagesWalkEveryCandidateInOrder(t *testing.T) {
 		}
 		if !slices.Equal(got, want) {
 			t.Fatalf("limit %d: the pages differ from the whole order (%d of %d stations)", limit, len(got), len(want))
+		}
+	}
+}
+
+func TestJSONNumbersMatchTheEncoder(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 4))
+	numbers := []float64{0, 1e-8, 5.4e-7, 1e-6, 0.1, 1, 15000, 1e21, 1e-10, math.MaxFloat64}
+	for range 5000 {
+		numbers = append(numbers, math.Round(rng.Float64()*15000*1e8)/1e8, rng.Float64()*1e-6)
+	}
+	for _, number := range numbers {
+		want, err := json.Marshal(number)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(appendJSONNumber([]byte("5e-0"), number)); got != "5e-0"+string(want) {
+			t.Fatalf("%v written as %s, want %s", number, got[4:], want)
 		}
 	}
 }
