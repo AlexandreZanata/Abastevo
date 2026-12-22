@@ -5881,6 +5881,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiError'}
+        '429': {$ref: '#/components/responses/RateLimited'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /v1/community/drivers/me/photo/remove:
     post:
