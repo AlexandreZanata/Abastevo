@@ -125,7 +125,7 @@ func (s ReviewStore) ListReviews(ctx context.Context, scope kernel.OrgScope, act
 			page.Items = append(page.Items, app.ReviewItem{
 				ReviewStatus: app.ReviewStatus{Sequence: r.Sequence, Revision: r.Revision, State: state},
 				Amounts:      app.Amounts{Category: r.Category, Payer: r.Payer, Paid: r.PaidCentavos, Company: r.CompanyCentavos},
-				ExpenseID:    r.ExpenseID, AssetID: r.AssetID, ReportingDay: r.ReportingDay,
+				Approved:     r.ApprovedCentavos, ExpenseID: r.ExpenseID, AssetID: r.AssetID, ReportingDay: r.ReportingDay,
 			})
 		}
 		return nil
@@ -182,11 +182,17 @@ func reviewHistory(ctx context.Context, queries *q.Queries, org, id string, sour
 		if !r.RecordedAt.Valid || r.RecordedAt.InfinityModifier != pgtype.Finite {
 			return nil, app.ErrUnavailable
 		}
-		entries = append(entries, app.ReviewEntry{
+		entry := app.ReviewEntry{
 			ReviewStatus: app.ReviewStatus{Sequence: r.Sequence, Revision: r.Revision, State: review.State(r.State)},
 			Amounts:      app.Amounts{Category: r.Category, Payer: r.Payer, Paid: r.PaidCentavos, Company: r.CompanyCentavos},
 			Kind:         review.Kind(r.Kind), Reason: r.Reason, RecordedAt: orgtime.FormatInstant(r.RecordedAt.Time),
-		})
+		}
+		// The row of an approval stores what it accepted. The share that it
+		// judged is in the entry before it.
+		if submitted := entries[len(entries)-1].Company; entry.Kind == review.Approve && entry.Company != submitted {
+			entry.Approved, entry.Company = entry.Company, submitted
+		}
+		entries = append(entries, entry)
 	}
 	return entries, nil
 }
@@ -210,7 +216,7 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 			return err
 		}
 		head := history[len(history)-1]
-		view.ReviewItem = app.ReviewItem{ReviewStatus: head.ReviewStatus, Amounts: head.Amounts, ExpenseID: id, AssetID: source.AssetID, ReportingDay: source.ReportingDay}
+		view.ReviewItem = app.ReviewItem{ReviewStatus: head.ReviewStatus, Amounts: head.Amounts, Approved: head.Approved, ExpenseID: id, AssetID: source.AssetID, ReportingDay: source.ReportingDay}
 		view.History = history
 		if s.Trips != nil && !action.Own() {
 			view.LinkedToTrip, err = s.Trips.HasTripTx(ctx, tx, scope, "expense", id)
@@ -219,7 +225,7 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 			}
 		}
 		if s.Levels != nil && !action.Own() {
-			levels, err := approvalSource(id, head.ReviewStatus, head.Amounts)
+			levels, err := approvalSource(id, head)
 			if err != nil {
 				return err
 			}
@@ -244,14 +250,20 @@ func (s ReviewStore) ReadReview(ctx context.Context, scope kernel.OrgScope, acto
 	return view, nil
 }
 
-// approvalSource is the company amount of one version: what the company would
-// pay is what its limits judge.
-func approvalSource(id string, status app.ReviewStatus, amounts app.Amounts) (reviewapp.ApprovalSource, error) {
-	company, err := strconv.ParseInt(amounts.Company, 10, 64)
-	if err != nil {
-		return reviewapp.ApprovalSource{}, app.ErrUnavailable
+// approvalSource is one version of an expense: the company's limits judge the
+// share that its author submitted, whatever an approval accepts of it.
+func approvalSource(id string, entry app.ReviewEntry) (reviewapp.ApprovalSource, error) {
+	source := reviewapp.ApprovalSource{Kind: reviewapp.ExpenseApproval, ID: id, Revision: entry.Revision, Sequence: entry.Sequence}
+	var err error
+	if source.Amount, err = strconv.ParseInt(entry.Company, 10, 64); err != nil {
+		return source, app.ErrUnavailable
 	}
-	return reviewapp.ApprovalSource{Kind: reviewapp.ExpenseApproval, ID: id, Revision: status.Revision, Sequence: status.Sequence, Amount: company}, nil
+	if entry.Approved != "" {
+		if source.Approved, err = strconv.ParseInt(entry.Approved, 10, 64); err != nil {
+			return source, app.ErrUnavailable
+		}
+	}
+	return source, nil
 }
 
 // later proves the right to approve after somebody else (B-BR-EMP-747).
@@ -307,7 +319,7 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 				return app.ErrPeriodLocked
 			}
 			if entry.Kind == review.Approve && s.Levels != nil {
-				levels, err := approvalSource(id, entry.ReviewStatus, entry.Amounts)
+				levels, err := approvalSource(id, entry)
 				if err != nil {
 					return err
 				}
@@ -316,9 +328,15 @@ func (s ReviewStore) WriteReview(ctx context.Context, scope kernel.OrgScope, act
 					return err
 				}
 			}
+			// Every total reads the company amount of the last entry, so the
+			// approval stores the amount that it accepts (B-BR-EMP-751).
+			company := entry.Company
+			if entry.Approved != "" {
+				company = entry.Approved
+			}
 			return queries.InsertExpenseReview(ctx, q.InsertExpenseReviewParams{
 				OrgID: org, ExpenseID: id, ReviewSequence: entry.Sequence, Revision: entry.Revision, Kind: string(entry.Kind), State: string(entry.State), Reason: entry.Reason, Member: member, OperationID: operation,
-				Category: entry.Category, Payer: entry.Payer, PaidCentavos: entry.Paid, CompanyCentavos: entry.Company,
+				Category: entry.Category, Payer: entry.Payer, PaidCentavos: entry.Paid, CompanyCentavos: company,
 			})
 		})
 		if err != nil {

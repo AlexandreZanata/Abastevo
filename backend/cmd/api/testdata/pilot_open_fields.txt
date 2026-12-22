@@ -12,6 +12,7 @@ apply_adjustment
 approval_id
 approval_revision
 approved_cents
+approved_company_centavos
 archived
 asset_id
 asset_ids
