@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/publiccache"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 )
 
@@ -12,15 +14,44 @@ import (
 // or a new price reaches readers almost as fast as without the cache.
 const publicCacheTTL = 15 * time.Second
 
+// youngAnswer is the age that a reader who asks for a new representation still
+// takes. Installed apps ask for one every time they open these screens.
+const youngAnswer = 5 * time.Second
+
+// boardLifetime keeps the community boards. Their handlers read nothing but
+// the query, so the answer is the same for everybody; a change made outside
+// this process, such as one by the worker, shows after this time at most.
+const boardLifetime = 5 * time.Second
+
+// unseenWrite names the frequent requests that write and change no shared
+// answer: a counted page view, the challenge before a signed request and the
+// renewal of a session.
+func unseenWrite(path string) bool {
+	return path == "/v1/usage/web" || path == "/v1/identity/challenges" || path == "/v1/accounts/sessions/refresh"
+}
+
 // sharedPublicRead selects the anonymous reads of the edge cache allowlist.
 // A nearby request holds the reader's position, so not even its URL may be
-// kept in memory.
-func sharedPublicRead(path string) bool {
-	if path == "/v1/stations/nearby" {
-		return false
+// kept in memory. Young answers are for screens whose data comes from imports
+// or from a station owner; a price or a charging report that a person has just
+// sent stays out. The community boards say no-store to every client and are
+// kept only here.
+func sharedPublicRead(path string) publiccache.Rule {
+	switch {
+	case path == "/v1/stations/nearby":
+		return publiccache.Rule{}
+	case path == "/v1/community/feed", path == "/v1/community/summary", path == "/v1/community/drivers/ranking", path == "/v1/forum/categories":
+		return publiccache.Rule{Lifetime: boardLifetime}
+	case strings.HasPrefix(path, "/v1/quality/"):
+		return publiccache.Rule{Shared: true, Young: youngAnswer}
+	case strings.HasPrefix(path, "/v1/stations/"):
+		_, part, _ := strings.Cut(strings.TrimPrefix(path, "/v1/stations/"), "/")
+		if part == "" || part == "profile" {
+			return publiccache.Rule{Shared: true, Young: youngAnswer}
+		}
+		return publiccache.Rule{Shared: true}
 	}
-	return path == "/v1/stations" || strings.HasPrefix(path, "/v1/stations/") ||
-		strings.HasPrefix(path, "/v1/quality/") || strings.HasPrefix(path, "/v1/charging/")
+	return publiccache.Rule{Shared: path == "/v1/stations" || strings.HasPrefix(path, "/v1/charging/")}
 }
 
 // costlyPublicRead selects anonymous reads that scan, sort or measure many
@@ -34,6 +65,132 @@ func costlyPublicRead(r *http.Request) bool {
 		return true
 	}
 	return false
+}
+
+// clientAllowances bounds one client address per kind of work, each with its
+// own saving, so a busy route planner or forum never refuses the station
+// screens. perSecond is the configured allowance of the costly station reads;
+// zero turns every allowance off, which is the recovery when the client
+// address cannot be trusted. now may be nil.
+func clientAllowances(perSecond int, client func(*http.Request) (string, error), refused func(kind string), now func() time.Time) []func(http.Handler) http.Handler {
+	if perSecond <= 0 {
+		return nil
+	}
+	var chain []func(http.Handler) http.Handler
+	for kind, limiter := range map[string]*readlimit.Limiter{
+		"screens": readlimit.New(perSecond, client, costlyPublicRead, now),
+		// A new pair of cities costs up to 60 ms of the only processor.
+		"routes": readlimit.NewBurst(2, 20, client, routeCalculation, now),
+		// Carriers put many people behind one address: generous on purpose.
+		"boards":   readlimit.NewBurst(20, 200, client, sharedBoardRead, now),
+		"accounts": readlimit.NewBurst(10, 100, client, unprovenAccountRequest, now),
+	} {
+		if refused != nil {
+			limiter.Refused = func() { refused(kind) }
+		}
+		chain = append(chain, limiter.Middleware) // each request is of one kind, so the order is free
+	}
+	return chain
+}
+
+func routeCalculation(r *http.Request) bool { return readRoom(r) == roomRoutes }
+
+// sharedBoardRead selects the other anonymous reads that scan several rows and
+// that no person needs many times per second.
+func sharedBoardRead(r *http.Request) bool {
+	return !costlyPublicRead(r) && (readRoom(r) == roomCommunity || r.Method == http.MethodGet && r.URL.Path == "/v1/map/assertions")
+}
+
+// unprovenAccountRequest selects the account writes that reach the database
+// before the caller has proved anything.
+func unprovenAccountRequest(r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		return false
+	}
+	switch r.URL.Path {
+	case "/v1/accounts/recovery", "/v1/accounts/keys/login", "/v1/accounts/sessions/refresh", "/v1/accounts/providers/login", "/v1/accounts/email/codes":
+		return true
+	}
+	return false
+}
+
+// Anonymous reads share the request connections by room, so a slow or abused
+// part of the product never takes the station screens with it.
+const (
+	roomStations  = "stations"
+	roomNearby    = "nearby"
+	roomCommunity = "community"
+	roomReference = "reference"
+	roomRoutes    = "routes"
+	roomPhotos    = "photos"
+)
+
+// readRooms leaves two connections that no anonymous read can hold: signed,
+// account and company requests have no room and are never refused here. A
+// nearby search is answered from memory, but without that copy it costs the
+// database ten times a station screen, so it never shares their room. A place
+// is mostly spent waiting for the processor between two queries, not in the
+// database: four places for the station screens refused readers while the
+// database was half idle. Routes
+// are calculated in memory, and a driver photo waits for the storage with no
+// connection in hand, so these two are not counted.
+var readRooms = map[string]int{roomStations: 8, roomNearby: 2, roomCommunity: 3, roomReference: 3, roomRoutes: 2, roomPhotos: 16}
+
+// readRoomWait is how long a read queues before it is refused: longer than the
+// pause after a release or while the host is short of processor time, shorter
+// than a person or an installed app waits.
+const readRoomWait = 3 * time.Second
+
+// readRoom places an anonymous read. Answers held in memory, the
+// conversation streams (they have their own limits) and every read that needs
+// a proven identity stay outside.
+func readRoom(r *http.Request) string {
+	path := r.URL.Path
+	if r.Method != http.MethodGet || isConversationStream(r) {
+		return ""
+	}
+	switch path {
+	case "/v1/stations":
+		return roomStations
+	case "/v1/stations/nearby":
+		return roomNearby
+	case "/v1/contributors", "/v1/contributors/stats":
+		return roomCommunity
+	case "/v1/prices/ranking", "/v1/map/assertions", "/v1/pauta/catalog", "/v1/revendas/catalog":
+		return roomReference
+	case "/v1/road-costs/trip", "/v1/road-costs/freight":
+		return roomRoutes
+	}
+	switch {
+	case strings.HasPrefix(path, "/v1/stations/"):
+		return roomStations
+	case strings.HasPrefix(path, "/v1/community/drivers/") && strings.HasSuffix(path, "/photo"):
+		return roomPhotos
+	case strings.HasPrefix(path, "/v1/community/"), strings.HasPrefix(path, "/v1/forum/"), strings.HasPrefix(path, "/v1/feedback/"),
+		// Anybody may read this tally. A signature only adds the reader's own
+		// vote, and it is checked too late to decide about the room.
+		strings.HasPrefix(path, "/v1/observations/") && strings.HasSuffix(path, "/helpfulness"):
+		return roomCommunity
+	case strings.HasPrefix(path, "/v1/quality/"), strings.HasPrefix(path, "/v1/charging/"), strings.HasPrefix(path, "/v1/revendas/proposals/"):
+		return roomReference
+	}
+	return ""
+}
+
+// transferDeadline keeps the earlier 30 seconds for requests that carry a
+// file: the sender's connection, not the database, spends that time.
+func transferDeadline(cfg config.Config) func(*http.Request) time.Duration {
+	return func(r *http.Request) time.Duration {
+		path := r.URL.Path
+		if cfg.PrivateStorageRelay() && strings.HasPrefix(path, "/"+cfg.R2.Bucket+"/") ||
+			r.Method == http.MethodPut && strings.HasPrefix(path, "/v1/uploads/") ||
+			r.Method == http.MethodPost && (path == "/v1/community/drivers/me/photo" ||
+				strings.HasPrefix(path, "/v1/profile/claims/") && strings.HasSuffix(path, "/proof") ||
+				strings.HasPrefix(path, "/v1/orgs/") && strings.HasSuffix(path, "/content/upload")) {
+			return 30 * time.Second
+		}
+		return 0
+	}
 }
 
 // clientSubject groups a client the way the read limiter does.

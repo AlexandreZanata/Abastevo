@@ -23,6 +23,8 @@ func TestSignupDeletionCannotRefundAdmissionOnSQL(t *testing.T) {
 	ctx := context.Background()
 	svc.RequestErasure = func(context.Context, string, []string) error { return nil }
 	svc.RequestBillingExit = func(context.Context, string) error { return nil }
+	store := svc.Store.(*PGStore)
+	store.MaxAccountsPerHour = domain.MinKeyAccountsPerHour
 	var admitted atomic.Int32
 	var wg sync.WaitGroup
 	for i := 0; i < 115; i++ {
@@ -44,12 +46,11 @@ func TestSignupDeletionCannotRefundAdmissionOnSQL(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
-	if admitted.Load() != domain.MaxKeyAccountsPerHour {
+	if admitted.Load() != domain.MinKeyAccountsPerHour {
 		t.Fatalf("concurrent create/delete admissions=%d", admitted.Load())
 	}
-	store := svc.Store.(*PGStore)
 	restarted := NewPGStore(store.pool)
-	if n, err := restarted.CountKeyAccountsSince(ctx, clock.NowUnix()-3600); err != nil || n != domain.MaxKeyAccountsPerHour {
+	if n, err := restarted.CountKeyAccountsSince(ctx, clock.NowUnix()-3600); err != nil || n != domain.MinKeyAccountsPerHour {
 		t.Fatalf("durable budget=%d %v", n, err)
 	}
 	clock.advance(3601 * time.Second)

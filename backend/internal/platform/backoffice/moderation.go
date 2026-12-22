@@ -18,6 +18,7 @@ import (
 	adminhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/adapters/http"
 	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	admindomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	chargingdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/charging/domain"
 	communitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/domain"
 	driverpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driverprofile/adapters"
 	forumdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/domain"
@@ -34,6 +35,7 @@ var caseTypes = []string{
 	moderationdomain.TargetContributor, moderationdomain.TargetEvidence, moderationdomain.TargetComment,
 	moderationdomain.TargetStationClaim, moderationdomain.TargetQualityReport, moderationdomain.TargetForumPost,
 	moderationdomain.TargetForumComment, moderationdomain.TargetCommunityAccount, moderationdomain.TargetDriverPhoto,
+	moderationdomain.TargetChargingObservation,
 }
 
 type caseView struct {
@@ -289,7 +291,7 @@ func moderationRefusal(err error) (string, int) {
 	case errors.Is(err, moderationdomain.ErrActionForbidden):
 		return "moderation.action-refused", http.StatusConflict
 	case errors.Is(err, driverpg.ErrPhotoGone), errors.Is(err, communitydomain.ErrBadTransition), errors.Is(err, qualitydomain.ErrReportConflict),
-		errors.Is(err, forumdomain.ErrPostNotFound), errors.Is(err, forumdomain.ErrCommentNotFound):
+		errors.Is(err, forumdomain.ErrPostNotFound), errors.Is(err, forumdomain.ErrCommentNotFound), errors.Is(err, chargingdomain.ErrGone):
 		// The reported item does not accept this now; closing the case still works.
 		return "moderation.target-state", http.StatusConflict
 	case errors.Is(err, moderationdomain.ErrBadReason):

@@ -41,6 +41,14 @@ const (
 // this exact canonical host.
 const OwnedHost = "abastevo.com.br"
 
+// Photo intake bounds (docs/security/retention.md). The minimum keeps the
+// service open to everybody at no more than 6 GB of private copies; the maximum
+// is what the cleanup can still delete before the 24 h deadline.
+const (
+	MinEvidencePendingPhotos = 2000
+	MaxEvidencePendingPhotos = 3840
+)
+
 // Environment variable names.
 const (
 	keyEnv                = "ANPFUEL_ENV"
@@ -87,6 +95,9 @@ const (
 	keyPriceRankingEnabled         = "ANPFUEL_PRICE_RANKING_ENABLED"
 	keyPriceRankingCacheEntries    = "ANPFUEL_PRICE_RANKING_CACHE_ENTRIES"
 	keyPriceRankingCacheTTLSeconds = "ANPFUEL_PRICE_RANKING_CACHE_TTL_SECONDS"
+	// In-process copy of the positioned stations that answers nearby searches;
+	// false sends every search to the database.
+	keyNearbyIndexEnabled = "ANPFUEL_NEARBY_INDEX_ENABLED"
 	// In-process shared cache of public reads and the per-client allowance for
 	// costly anonymous reads. Both default to zero, which disables them and is
 	// the documented recovery (docs/operations/edge-cache.md).
@@ -205,6 +216,9 @@ type Config struct {
 	// bounded; PriceRankingCacheEntries=0 runs the exact uncached query.
 	PriceRankingEnabled      bool
 	PriceRankingCacheEntries int
+	// NearbyIndexEnabled answers /v1/stations/nearby from memory. The answer is
+	// the same without it.
+	NearbyIndexEnabled bool
 	// PublicCacheMegabytes and PublicReadsPerSecond bound anonymous public
 	// reads; zero disables each one.
 	PublicCacheMegabytes        int
@@ -218,6 +232,8 @@ type Config struct {
 	MailMode            string
 	MailMaxCodesPerHour int
 	SMTP                SMTPConfig
+	// MaxAccountsPerHour bounds account creation for the whole country.
+	MaxAccountsPerHour int
 	// TrustedProxies is the raw comma-separated CIDR allowlist for
 	// the identity quota resolver (see keyTrustedProxies). Empty
 	// trusts nothing. The value carries network ranges, never
@@ -229,7 +245,8 @@ type Config struct {
 	GlobalQuotaChallenge int
 	GlobalQuotaRegister  int
 	GlobalQuotaWrite     int
-	// Zero keeps photo intake closed pending a measured resource budget.
+	// EvidenceMaxPendingPhotos bounds the photos whose copies wait for their
+	// scheduled deletion. Zero keeps photo intake closed.
 	EvidenceMaxPendingPhotos int
 	// Enterprise export is a private, bounded candidate builder. It is off by
 	// default and requires an absolute private workspace root when enabled.
@@ -545,6 +562,14 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 		}
 		cfg.PriceRankingEnabled = enabled
 	}
+	cfg.NearbyIndexEnabled = true
+	if raw, present := getenv(keyNearbyIndexEnabled); present {
+		enabled, err := strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s must be boolean", keyNearbyIndexEnabled)
+		}
+		cfg.NearbyIndexEnabled = enabled
+	}
 	cfg.PriceRankingCacheEntries = 128
 	if raw, present := getenv(keyPriceRankingCacheEntries); present {
 		n, err := strconv.Atoi(raw)
@@ -815,8 +840,15 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	cfg.GoogleSignIn = google
 	if raw, _ := getenv(keyEvidenceMaxPending); raw != "" {
 		n, err := strconv.Atoi(raw)
-		if err != nil || n < 0 || n > 100 {
-			return Config{}, fmt.Errorf("%s must be 0..100 pending photos", keyEvidenceMaxPending)
+		if err != nil || n < 0 || n > MaxEvidencePendingPhotos {
+			return Config{}, fmt.Errorf("%s must be 0..%d pending photos", keyEvidenceMaxPending, MaxEvidencePendingPhotos)
+		}
+		// Zero closes intake. A smaller positive value counts as the minimum:
+		// a release never changes the environment of a running deployment,
+		// and older ones carry a value from before stored copies had their
+		// own bound.
+		if n > 0 {
+			n = max(n, MinEvidencePendingPhotos)
 		}
 		cfg.EvidenceMaxPendingPhotos = n
 	}

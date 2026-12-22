@@ -1,7 +1,7 @@
 # Feedback moderation runbook
 
-Scope: station/fuel ratings, comments, replies and votes, user reports and
-public driver photos. Reports, triage, visibility moves, abuse limits plus
+Scope: station/fuel ratings, comments, replies and votes, user reports,
+public driver photos and charging observations. Reports, triage, visibility moves, abuse limits plus
 account-footprint export/erasure (P14-T05B). Device evidence stays deferred to release.
 
 ## Report → triage → action
@@ -72,6 +72,27 @@ Production runs `ops` inside the API container:
 
 Write the reason about the content only, never about who reported or who owns
 the photo. BLOCK refuses this target: nothing here suspends the account.
+
+## Charging observations (B-BR-EV-13)
+
+A `CHARGING_OBSERVATION` case opens for two reasons: `NOTE_REVIEW` (P3) when a
+person writes or changes a note, and a report (P2: `INACCURATE`, `SPAM`,
+`PRIVATE_DATA`, `OTHER`). One observation has at most one open case, so the work
+is one decision per written or changed note. An observation without a note opens
+none. The price and the other fields are public without a review.
+
+| Action | Panel button | Result |
+|---|---|---|
+| `DISMISS` | Publicar o texto | The note becomes public |
+| `RESOLVE` | Manter o relato sem o texto | The price stays, the note does not appear |
+| `INVALIDATE` | Retirar o relato | The whole observation leaves public reads; its author still sees it |
+
+Refuse a note with a telephone, name, address, plate or link. Read the text in
+the panel: `ops moderation queue` shows identifiers only. When the author
+changes or withdraws the note first, that case closes by itself and the decision
+answers `moderation.closed`: open the new case. `moderation.target-state` means
+that the observation left with its account: close the case with `RESOLVE`. Public
+answers are cached for 60 seconds.
 
 ## Visibility semantics
 

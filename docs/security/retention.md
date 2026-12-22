@@ -20,6 +20,40 @@ jobs cap retries then park for audited replay. There is no manual
 purge procedure: ad-hoc SQL deletes outside these jobs are findings,
 not operations.
 
+## Photo intake limits
+
+Intake is bounded by three separate limits, so photos that only wait for their
+scheduled deletion never stop new ones:
+
+| Limit | Value | Counts |
+|---|---|---|
+| Stored photos | `ANPFUEL_EVIDENCE_MAX_PENDING_PHOTOS`: 0 closes intake, 1–2000 mean 2000, at most 3840 | Sessions whose original or sanitized copy may still exist (at most 3 MiB per copy, about 6 GB at 2000) |
+| Photos in progress | 256 | Transfers under way, received photos waiting for their completion (10 min) and their running verifications (1 h) |
+| One contributor | 20 places, never more than a quarter of the stored-photo limit | Open reservations plus stored photos; the daily allowance of 10 reservations also applies |
+
+A reservation takes no shared place until its first byte is admitted, and one
+that never starts a transfer closes without a storage call. The maximum of 3840
+is what 32 deletions a minute remove within the two hours before the deadline.
+Small configured values count as 2000 because a release never changes the
+environment of a running deployment.
+
+One API process reads 32 transfers at once (at most 96 MiB) and hashes and
+stores 4 of them at a time, so phones with a weak signal do not stop the others.
+An upload waits up to two seconds for a reading place before
+`503 evidence.overloaded`. A transfer ends within 20 s and its answer leaves
+within 25 s, before the 30 s lease lets a retry claim the same session.
+
+A received photo is verified in the background with five attempts over 45
+minutes (after 1, 4, 10 and 30 minutes), so a storage outage of half an hour
+does not lose it. A photo that no attempt could verify expires and is deleted
+like any other copy.
+
+Cleanup starts 22 h after reception and runs every minute. New photos stop
+(`503 evidence.enforcement-unhealthy`) when a copy is still there at 22 h
+15 min, when the last pass failed, or when no pass succeeded for three minutes.
+A running pass keeps the answer of the healthy pass before it. The 24 h promise
+and its audit do not depend on these limits.
+
 ## Powered-off devices (frozen limitation, M05)
 
 A powered-off device cannot run its cleanup job: transient copies

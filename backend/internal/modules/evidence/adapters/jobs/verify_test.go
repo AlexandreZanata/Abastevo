@@ -161,3 +161,30 @@ func TestHandleMapsRejectionAndTransient(t *testing.T) {
 		t.Errorf("transient = %v", err)
 	}
 }
+
+func TestVerifyRetriesOutliveAShortOutage(t *testing.T) {
+	var handler jobs.Handler = Verify{}
+	backoff, ok := handler.(jobs.Backoff)
+	if !ok {
+		t.Fatal("verification retries at the flat default of the dispatcher")
+	}
+	const attempts = 5 // as cmd/api enqueues the job
+	var span, previous time.Duration
+	for attempt := int32(1); attempt < attempts; attempt++ {
+		delay := backoff.RetryDelay(attempt)
+		if delay <= previous {
+			t.Errorf("attempt %d waits %s, not longer than %s", attempt, delay, previous)
+		}
+		previous = delay
+		span += delay
+	}
+	if span < 30*time.Minute || span >= time.Hour {
+		t.Errorf("attempts span %s, want 30 minutes to one hour", span)
+	}
+	// Replayed jobs may exceed the usual attempts.
+	for _, attempt := range []int32{-1, 0, 5, 1000} {
+		if delay := backoff.RetryDelay(attempt); delay < time.Minute || delay > 30*time.Minute {
+			t.Errorf("attempt %d waits %s", attempt, delay)
+		}
+	}
+}

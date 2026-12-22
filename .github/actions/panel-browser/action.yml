@@ -1,18 +1,28 @@
 name: panel-browser
-description: Builds the company panel and the backoffice and installs the pinned Chromium that tests them.
+description: Builds the web pages under test and installs the pinned Chromium that tests them.
+inputs:
+  pages:
+    description: Directories to build.
+    default: business-web admin-web
+  requirements:
+    description: Test tools, pinned by hash.
+    default: business-web/tests/requirements.txt
 runs:
   using: composite
   steps:
-    - name: Panels, Playwright and Chromium
+    - name: Pages, Playwright and Chromium
       shell: bash
+      env:
+        PAGES: ${{ inputs.pages }}
+        REQUIREMENTS: ${{ inputs.requirements }}
       run: |
         builds=()
-        for panel in business-web admin-web; do
-          (cd "$panel" && npm ci --no-audit --no-fund && npm run build) &
+        for page in $PAGES; do
+          (cd "$page" && { test ! -f package-lock.json || npm ci --no-audit --no-fund; } && npm run build) &
           builds+=("$!")
         done
         python3 -m venv "$RUNNER_TEMP/panel"
-        "$RUNNER_TEMP/panel/bin/pip" install --quiet --require-hashes --only-binary :all: -r business-web/tests/requirements.txt
+        "$RUNNER_TEMP/panel/bin/pip" install --quiet --require-hashes --only-binary :all: -r "$REQUIREMENTS"
         "$RUNNER_TEMP/panel/bin/playwright" install --with-deps --only-shell chromium
         for build in "${builds[@]}"; do wait "$build"; done
         echo "PANEL_PYTHON=$RUNNER_TEMP/panel/bin/python" >> "$GITHUB_ENV"

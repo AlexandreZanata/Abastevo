@@ -51,7 +51,7 @@ func generatedNow() string { return time.Now().UTC().Format(time.RFC3339) }
 func (h Handler) caller(w http.ResponseWriter, r *http.Request) (application.Caller, bool) {
 	caller, err := h.Authenticate(r)
 	if err != nil {
-		httpapi.WriteError(w, r, http.StatusUnauthorized, "community.auth-required", "authentication required", nil)
+		httpapi.WriteCallerError(w, r, "community", err)
 		return application.Caller{}, false
 	}
 	return caller, true

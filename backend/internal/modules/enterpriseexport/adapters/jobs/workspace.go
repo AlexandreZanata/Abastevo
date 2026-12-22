@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -187,8 +189,16 @@ func CandidateDir(root string, now time.Time) (string, error) {
 	return filepath.Join(dir, name), nil
 }
 
-// CleanStale removes old temp/orphan candidates while preserving the candidate
-// referenced by the current state.
+// keepExports covers the previous export and a refresh that still reads an
+// older one while two builds run back to back.
+const keepExports = 3
+
+var exportName = regexp.MustCompile(`^export-\d{8}T\d{6}Z-[0-9a-f]{8}$`)
+
+// CleanStale removes leftovers of interrupted builds and finished exports that
+// are older than the age. The export named by the current state and the newest
+// ones stay at any age. Names that the builder does not create stay too. It
+// goes on after a failure and reports all of them.
 func CleanStale(root, keep string, olderThan time.Duration, now time.Time) error {
 	dir := filepath.Join(root, "candidates")
 	entries, err := os.ReadDir(dir)
@@ -199,25 +209,30 @@ func CleanStale(root, keep string, olderThan time.Duration, now time.Time) error
 		return err
 	}
 	cutoff := now.Add(-olderThan)
-	for _, entry := range entries {
+	var failures []error
+	newest := keepExports
+	for _, entry := range slices.Backward(entries) { // The names sort by time.
+		name := entry.Name()
 		if !entry.IsDir() {
 			continue
 		}
-		name := entry.Name()
-		if !strings.HasPrefix(name, ".export-") {
+		if exportName.MatchString(name) {
+			if newest--; newest >= 0 {
+				continue
+			}
+		} else if !strings.HasPrefix(name, ".export-") {
 			continue
 		}
-		path := filepath.Join(dir, name)
-		if path == keep {
+		if keep != "" && name == filepath.Base(keep) {
 			continue
 		}
 		info, err := entry.Info()
 		if err != nil || info.ModTime().After(cutoff) {
 			continue
 		}
-		if err := os.RemoveAll(path); err != nil {
-			return err
+		if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {
+			failures = append(failures, err)
 		}
 	}
-	return nil
+	return errors.Join(failures...)
 }

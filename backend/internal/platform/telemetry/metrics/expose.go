@@ -72,7 +72,7 @@ func (r *Registry) Expose() string {
 		g.mu.Unlock()
 	}
 	for _, f := range funcs {
-		fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s gauge\n%s %v\n", f.name, f.help, f.name, f.name, f.fn())
+		fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s %s\n%s %v\n", f.name, f.help, f.name, f.kind, f.name, f.fn())
 	}
 	fmt.Fprintf(&b, "# HELP metrics_dropped_total Refused series past the cardinality cap.\n# TYPE metrics_dropped_total counter\nmetrics_dropped_total %d\n", dropped)
 	return b.String()

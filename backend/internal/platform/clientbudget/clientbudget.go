@@ -3,6 +3,7 @@
 // direct caller cannot pick another client's subject with forwarding headers.
 // Only an HMAC digest of the address under the cursor secret reaches the
 // identity rate windows, and each budget class has its own subject namespace.
+// An IPv6 client is its /64 network, with a second budget per /48.
 package clientbudget
 
 import (
@@ -25,6 +26,7 @@ import (
 const (
 	AccountCreationClass = "account-create.v1"
 	AccountCodeClass     = "account-code.v1"
+	AccountRecoveryClass = "account-recovery.v1"
 )
 
 var classPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,40}\.v[0-9]+$`)
@@ -35,7 +37,7 @@ var errPolicy = errors.New("clientbudget: invalid budget policy")
 // each fixed window. The identity limiter's capped upsert keeps parallel
 // requests from one client within the limit.
 type Budget struct {
-	limiter  *identitypg.Limiter
+	limiter  *identitypg.AddressLimiter
 	resolver identityhttp.Resolver
 	key      []byte
 	class    string
@@ -51,7 +53,7 @@ func New(pool *pgxpool.Pool, key []byte, trusted []netip.Prefix, class string, l
 		identity.OperationRegister: {Limit: limit, Window: window},
 	}}
 	return &Budget{
-		limiter:  identitypg.NewLimiter(pool, policy),
+		limiter:  identitypg.NewAddressLimiter(pool, policy, policy.Widened()),
 		resolver: identityhttp.Resolver{TrustedProxies: append([]netip.Prefix(nil), trusted...)},
 		key:      append([]byte(nil), key...),
 		class:    class,
@@ -72,6 +74,12 @@ func Account(pool *pgxpool.Pool, key []byte, trusted []netip.Prefix) (creation, 
 	return creation, codes, nil
 }
 
+// Recovery builds the allowance of email key recovery requests per client per
+// hour. Recovery accepts a six-digit code, so guesses must not be cheap.
+func Recovery(pool *pgxpool.Pool, key []byte, trusted []netip.Prefix) (*Budget, error) {
+	return New(pool, key, trusted, AccountRecoveryClass, accountdomain.MaxRecoveriesPerClientPerHour, time.Hour)
+}
+
 // Spend consumes one unit for r's client. It returns the time until the
 // client's window resets when the allowance is spent, an error when the
 // client or the store cannot be resolved, and zero otherwise. The unit
@@ -81,11 +89,7 @@ func (b *Budget) Spend(r *http.Request) (time.Duration, error) {
 	if err != nil {
 		return 0, err
 	}
-	subject, err := identity.HashIPSubject(b.class, b.key, client)
-	if err != nil {
-		return 0, err
-	}
-	retry, err := b.limiter.Check(r.Context(), subject, identity.OperationRegister)
+	retry, err := b.limiter.Check(r.Context(), b.class, b.key, client, identity.OperationRegister)
 	if errors.Is(err, identity.ErrQuotaExceeded) {
 		if retry <= 0 {
 			retry = time.Second

@@ -76,6 +76,40 @@ func (l *Limiter) check(ctx context.Context, db identity.DBTX, subject, operatio
 	return 0, nil
 }
 
+// AddressLimiter spends an allowance that belongs to a client address: per
+// IPv4 address or IPv6 /64, and for the operations of the wide policy also
+// per IPv6 /48.
+type AddressLimiter struct {
+	client, wide *Limiter
+}
+
+// NewAddressLimiter wires both budgets to a pool. An operation that is absent
+// from wide has no budget per /48.
+func NewAddressLimiter(pool *pgxpool.Pool, client, wide domain.QuotaPolicy) *AddressLimiter {
+	return &AddressLimiter{client: NewLimiter(pool, client), wide: NewLimiter(pool, wide)}
+}
+
+// Check consumes one unit for the client of ip. Only digests under keyID and
+// key reach storage. The narrow budget goes first, so one refused /64 cannot
+// use up the allowance of its neighbours.
+func (l *AddressLimiter) Check(ctx context.Context, keyID string, key []byte, ip, operation string) (time.Duration, error) {
+	subject, err := domain.HashIPSubject(keyID, key, ip)
+	if err != nil {
+		return 0, err
+	}
+	if wait, err := l.client.Check(ctx, subject, operation); err != nil {
+		return wait, err
+	}
+	if _, limited := l.wide.policy.Ops[operation]; !limited {
+		return 0, nil
+	}
+	wide, err := domain.HashWideIPSubject(keyID, key, ip)
+	if err != nil || wide == "" {
+		return 0, err
+	}
+	return l.wide.Check(ctx, wide, operation)
+}
+
 // Cleanup removes expired windows. Evidence retention follows the
 // documented inventory; this table keeps no history beyond live windows.
 func (l *Limiter) Cleanup(ctx context.Context) (int64, error) {

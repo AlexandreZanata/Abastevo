@@ -37,7 +37,7 @@ func (h Handler) RegisterRoutes(r chi.Router) {
 func (h Handler) caller(w http.ResponseWriter, r *http.Request) (application.Caller, bool) {
 	caller, err := h.Authenticate(r)
 	if err != nil {
-		httpapi.WriteError(w, r, http.StatusUnauthorized, "evidence.auth-required", "authentication required", nil)
+		httpapi.WriteCallerError(w, r, "evidence", err)
 		return application.Caller{}, false
 	}
 	return caller, true

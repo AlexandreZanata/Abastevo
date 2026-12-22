@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/charging/adapters/prepared"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/moderationsuite"
 	"github.com/go-chi/chi/v5"
 	"net/http/httptest"
 	"os"
@@ -27,7 +28,7 @@ func TestOperationalWireServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	router := chi.NewRouter()
-	CommandsHandler{Store: prepared.ObservationStore{Pool: p}, Sessions: func(_ context.Context, family, token string) (string, error) {
+	CommandsHandler{Store: prepared.ObservationStore{Pool: p, Cases: moderationsuite.ChargingCases(p)}, Sessions: func(_ context.Context, family, token string) (string, error) {
 		if family == "bbbbbbbb-1111-4111-8111-000000000001" && token == "synthetic-wire-proof" {
 			return "aaaaaaaa-1111-4111-8111-000000000001", nil
 		}

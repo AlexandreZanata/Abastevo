@@ -144,6 +144,44 @@ func TestUnknownKindAndVersionParkDead(t *testing.T) {
 	}
 }
 
+// During a release the leaving worker can claim a job that only the arriving one
+// knows, so that job waits for it instead of spending every attempt at once.
+func TestAJobOfTheNextReleaseWaitsForItsWorker(t *testing.T) {
+	var calls int
+	old, pool := freshDispatcher(t, map[string]Handler{"known": scriptHandler{kind: "known", version: 1, calls: &calls}})
+	ctx := context.Background()
+	for _, kind := range []string{"new-kind", "known"} {
+		if _, err := Enqueue(ctx, pool, kind, []byte(`{"version":2}`), kind, 5, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for old.RetryDelay = time.Minute; ; {
+		if found, err := old.RunOnce(ctx); err != nil {
+			t.Fatal(err)
+		} else if !found {
+			break
+		}
+	}
+	for _, kind := range []string{"new-kind", "known"} {
+		if status, attempts := jobStatus(t, pool, kind); status != "queued" || attempts != 1 {
+			t.Fatalf("%s after the old worker = %s with %d attempts, want one attempt and a wait", kind, status, attempts)
+		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE job_queue SET not_before = now()`); err != nil {
+		t.Fatal(err)
+	}
+	arriving := &Dispatcher{Queue: old.Queue, WorkerID: "next", Handlers: map[string]Handler{
+		"new-kind": scriptHandler{kind: "new-kind", version: 2, calls: &calls}, "known": scriptHandler{kind: "known", version: 2, calls: &calls}}}
+	for range 2 {
+		if _, err := arriving.RunOnce(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("the next worker handled %d of 2 jobs", calls)
+	}
+}
+
 func TestHandlerErrorRetriesThenParks(t *testing.T) {
 	var calls int
 	d, pool := freshDispatcher(t, map[string]Handler{

@@ -61,8 +61,10 @@ func TestIntakeObservationFencesStaleUnknownFailedAndLateAcks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CheckIntake(ctx); !errors.Is(err, application.ErrEnforcementUnhealthy) {
-		t.Fatal("running pass retained old healthy authorization", err)
+	// The healthy pass before it still answers while a pass runs; its limits
+	// are in TestRunningPassKeepsTheLastHealthyAnswer.
+	if err := s.CheckIntake(ctx); err != nil {
+		t.Fatal("running pass closed intake after a healthy one", err)
 	}
 	if err := s.FinishSweepObservation(ctx, running, true); err != nil {
 		t.Fatal(err)
@@ -131,16 +133,16 @@ func TestIntakeNearDeadlineRefusesEveryNamespace(t *testing.T) {
 			}
 			switch namespace {
 			case "original":
-				if _, err := pool.Exec(ctx, `UPDATE evidence_sessions SET created_at=now()-interval '22 hours'`); err != nil {
+				if _, err := pool.Exec(ctx, `UPDATE evidence_sessions SET created_at=now()-interval '22 hours 15 minutes'`); err != nil {
 					t.Fatal(err)
 				}
 			case "final":
-				if _, err := pool.Exec(ctx, `UPDATE evidence_objects SET received_at=now()-interval '22 hours'`); err != nil {
+				if _, err := pool.Exec(ctx, `UPDATE evidence_objects SET received_at=now()-interval '22 hours 15 minutes'`); err != nil {
 					t.Fatal(err)
 				}
 			case "unconfirmed":
 				if _, err := pool.Exec(ctx, `INSERT INTO evidence_final_outputs(final_key,session_id,sanitized_sha256,state,deadline_at)
- SELECT final_key,session_id,sanitized_sha256,'PENDING',now()+interval '2 hours'-interval '1 second' FROM evidence_objects WHERE id=$1`, obj.ID); err != nil {
+ SELECT final_key,session_id,sanitized_sha256,'PENDING',now()+interval '1 hour 45 minutes'-interval '1 second' FROM evidence_objects WHERE id=$1`, obj.ID); err != nil {
 					t.Fatal(err)
 				}
 				if err := trusted.MarkFinalDeleted(ctx, obj.ID); err != nil {
@@ -319,43 +321,73 @@ func TestIntakeUnknownAndDisabledCannotReserveOrStartUpload(t *testing.T) {
 	}
 }
 
+// The shared places are taken when bytes start to arrive, not by reservations.
 func TestIntakeGlobalCapacityAcrossOwnersIsAtomicAndReplaySafe(t *testing.T) {
-	_, pool := freshStore(t)
+	trusted, pool := freshStore(t)
 	ctx := context.Background()
 	s := NewIntakeStore(pool, 4)
 	recordHealthySweep(t, s)
-	var wg sync.WaitGroup
-	winners := make(chan domain.Session, 40)
+	var reserved []domain.Session
 	for i := 0; i < 40; i++ {
 		sess := testSession(newUUIDv4must(t), newUUIDv4must(t))
 		sess.ContributorRef = fmt.Sprint("capacity-owner-", i)
+		if _, replay, err := s.ReserveSession(ctx, sess, openBudget()); err != nil || replay {
+			t.Fatal("reservation without bytes took a shared place", replay, err)
+		}
+		reserved = append(reserved, sess)
+	}
+	var wg sync.WaitGroup
+	winners := make(chan domain.Session, len(reserved))
+	losers := make(chan domain.Session, len(reserved))
+	for _, sess := range reserved {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, replay, err := s.ReserveSession(ctx, sess, openBudget())
+			_, replay, err := s.ClaimUpload(ctx, sess.ID, "transfer", time.Now())
 			if err == nil && !replay {
 				winners <- sess
-			} else if !errors.Is(err, application.ErrEnforcementUnhealthy) {
+				return
+			}
+			if !errors.Is(err, application.ErrEnforcementUnhealthy) {
 				t.Error(err)
 			}
+			losers <- sess
 		}()
 	}
 	wg.Wait()
 	close(winners)
-	var admitted []domain.Session
-	for sess := range winners {
-		admitted = append(admitted, sess)
+	close(losers)
+	if len(winners) != 4 {
+		t.Fatal("global budget overshot", len(winners))
 	}
-	if len(admitted) != 4 {
-		t.Fatal("global budget overshot", len(admitted))
+	var charged int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM evidence_upload_transfers`).Scan(&charged); err != nil || charged != 4 {
+		t.Fatal("refused upload charged a transfer attempt", charged, err)
 	}
-	for _, sess := range admitted {
+	for _, sess := range reserved {
 		if got, replay, err := NewIntakeStore(pool, 4).ReserveSession(ctx, sess, openBudget()); err != nil || !replay || got.ID != sess.ID {
 			t.Fatal(got, replay, err)
 		}
 	}
-	if _, _, err := s.ClaimUpload(ctx, admitted[0].ID, "reserved-slot", time.Now()); err != nil {
-		t.Fatal("full budget blocked already reserved bytes", err)
+	admitted, refused := <-winners, <-losers
+	if err := s.FinishUpload(ctx, admitted.ID, "transfer", false, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.ClaimUpload(ctx, refused.ID, "early-retry", time.Now()); !errors.Is(err, application.ErrEnforcementUnhealthy) {
+		t.Fatal("a failed transfer refunded a copy that may exist", err)
+	}
+	// The failed transfer keeps its own place and may retry in a full store.
+	if _, _, err := s.ClaimUpload(ctx, admitted.ID, "retry", time.Now()); err != nil {
+		t.Fatal("full budget blocked bytes that already hold a place", err)
+	}
+	if err := trusted.MarkQuarantineDeleted(ctx, admitted.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.FinishUpload(ctx, admitted.ID, "retry", false, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.ClaimUpload(ctx, refused.ID, "later-retry", time.Now()); err != nil {
+		t.Fatal("confirmed deletion did not release the place", err)
 	}
 }
 

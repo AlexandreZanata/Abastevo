@@ -10,7 +10,13 @@ var (
 	ErrQuotaExceeded      = errors.New("charging: quota exceeded")
 	ErrNotOwner           = errors.New("charging: not owner")
 	ErrConflict           = errors.New("charging: revision conflict")
+	// ErrGone refuses a moderation decision on a report that left meanwhile.
+	ErrGone = errors.New("charging: observation withdrawn")
 )
+
+// ReasonNoteReview is why a case opens when nobody complained: the note is
+// new or changed and waits for its first reader (B-BR-EV-13).
+const ReasonNoteReview = "NOTE_REVIEW"
 
 // MaxObservationsPerAccount bounds community intake without silencing.
 // Quotas refuse with explicit errors, never silent drops.

@@ -1,0 +1,42 @@
+# The public site and the developer portal in a real Chromium: the purchase
+# pages of Pauta and Revendas, the page change and the API console. Every
+# request is simulated, so no secret is used and fork PRs run the same checks.
+# It runs on pull requests only: main receives what passed here.
+name: sites
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+    paths:
+      - landing/**
+      - developer-web/**
+      - business-web/tests/requirements.txt
+      - backend/internal/modules/roadcost/snapshot/**
+      - scripts/panel-browser-tests.py
+      - .github/actions/panel-browser/**
+      - .github/workflows/sites.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    if: ${{ github.event.pull_request.draft == false }}
+    name: sites
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/panel-browser
+        with:
+          pages: landing developer-web
+          requirements: landing/tests/requirements.txt
+      - name: PDF tools for the printed proposal
+        run: sudo apt-get install --yes --no-install-recommends poppler-utils
+      - name: Every page with synthetic data
+        run: '"$PANEL_PYTHON" scripts/panel-browser-tests.py sites'

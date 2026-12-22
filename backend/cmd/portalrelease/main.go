@@ -11,7 +11,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: portalrelease <promote|rollback|withdraw|retain|prune|verify> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: portalrelease <promote|rollback|withdraw|retain|prune|refresh|verify> [flags]")
 	os.Exit(2)
 }
 
@@ -30,6 +30,8 @@ func main() {
 		retain(os.Args[2:])
 	case "prune":
 		prune(os.Args[2:])
+	case "refresh":
+		refresh(os.Args[2:])
 	case "verify":
 		verify(os.Args[2:])
 	default:
@@ -98,6 +100,18 @@ func withdraw(args []string) {
 		fatal(err)
 	}
 	fmt.Printf("withdrawn current=%s previous=%s\n", state.Current, state.Previous)
+}
+
+// refresh asks the worker to publish a new design before the quiet hours.
+func refresh(args []string) {
+	fs := flag.NewFlagSet("refresh", flag.ExitOnError)
+	var root string
+	fs.StringVar(&root, "root", "", "private release root")
+	fs.Parse(args)
+	if err := portalgen.RequestRefresh(root); err != nil {
+		fatal(err)
+	}
+	fmt.Println("refresh requested: the next scheduled run publishes the current generator")
 }
 
 func verify(args []string) {

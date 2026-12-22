@@ -194,6 +194,7 @@ func TestActEnqueuesOnlyConsumedJobs(t *testing.T) {
 		domain.TargetObservation, domain.TargetDispute, domain.TargetContributor, domain.TargetEvidence,
 		domain.TargetComment, domain.TargetStationClaim, domain.TargetContribution, domain.TargetQualityReport,
 		domain.TargetForumPost, domain.TargetForumComment, domain.TargetCommunityAccount, domain.TargetDriverPhoto,
+		domain.TargetChargingObservation,
 	} {
 		for _, action := range []string{domain.ActionReview, domain.ActionInvalidate, domain.ActionBlock, domain.ActionResolve, domain.ActionDismiss} {
 			if !domain.AllowedForTarget(action, target) {
@@ -206,6 +207,7 @@ func TestActEnqueuesOnlyConsumedJobs(t *testing.T) {
 				ports := actPorts(store)
 				ports.RemoveDriverPhoto = func(context.Context, pgx.Tx, string) error { return nil }
 				ports.SettleComment = func(context.Context, pgx.Tx, string, bool) error { return nil }
+				ports.SettleChargingObservation = func(context.Context, pgx.Tx, string, string) error { return nil }
 				ports.ApplyQualityReport = func(context.Context, pgx.Tx, string, string, string, string, time.Time) error { return nil }
 				ports.InvalidateForumTarget = func(context.Context, pgx.Tx, string, string, string, string, time.Time) error { return nil }
 				res, err := Act(context.Background(), ports, Caller{OperatorID: "op-7"}, ActDTO{CaseID: c.ID, Action: action, Reason: "reviewed"})
@@ -266,6 +268,52 @@ func TestBlockRequiresAtomicTrustVerdict(t *testing.T) {
 		_, err := Act(context.Background(), ports, Caller{OperatorID: "operator"}, ActDTO{CaseID: c.ID, Action: domain.ActionBlock, Reason: "reviewed abuse"})
 		if !errors.Is(err, want) || len(store.actions) != 0 || len(store.jobs) != 0 || store.cases[c.ID].Status != domain.StatusOpen {
 			t.Fatalf("block without trust verdict changed audit/case (missing=%v): %v %+v", missing, err, store)
+		}
+	}
+}
+
+// B-BR-EV-13: every closing decision reaches the observation with the audit
+// record, and an unwired or refused effect records nothing.
+func TestChargingDecisionsReachTheObservation(t *testing.T) {
+	const observation = "b0000000-0000-4000-8000-000000000013"
+	down := errors.New("observation unavailable")
+	for _, tc := range []struct {
+		action  string
+		effects []string
+		fail    error
+		missing bool
+		want    error
+	}{
+		{action: domain.ActionReview},
+		{action: domain.ActionReview, missing: true},
+		{action: domain.ActionInvalidate, effects: []string{domain.ActionInvalidate}},
+		{action: domain.ActionResolve, effects: []string{domain.ActionResolve}},
+		{action: domain.ActionDismiss, effects: []string{domain.ActionDismiss}},
+		{action: domain.ActionDismiss, effects: []string{domain.ActionDismiss}, fail: down, want: down},
+		{action: domain.ActionDismiss, missing: true, want: domain.ErrActionForbidden},
+	} {
+		c := openTestCase(domain.StatusOpen, domain.TargetObservation, observation)
+		c.TargetType = domain.TargetChargingObservation
+		store := newFakeActStore(c)
+		ports := actPorts(store)
+		var effects []string
+		ports.SettleChargingObservation = func(_ context.Context, _ pgx.Tx, id, action string) error {
+			if id != observation {
+				t.Errorf("settled %s", id)
+			}
+			effects = append(effects, action)
+			return tc.fail
+		}
+		if tc.missing {
+			ports.SettleChargingObservation = nil
+		}
+		_, err := Act(context.Background(), ports, Caller{OperatorID: "op-7"}, ActDTO{CaseID: c.ID, Action: tc.action, Reason: "reviewed"})
+		recorded := 1
+		if tc.want != nil {
+			recorded = 0
+		}
+		if !errors.Is(err, tc.want) || !slices.Equal(effects, tc.effects) || len(store.actions) != recorded || len(store.jobs) != 0 {
+			t.Errorf("%+v: err %v, effects %v, audit %d, jobs %v", tc, err, effects, len(store.actions), store.jobs)
 		}
 	}
 }

@@ -228,3 +228,114 @@ fn names_cli_verifies_before_publication_and_preserves_untrimmed_legal() {
     assert!(!run("bad.json", "refused").status.success());
     assert!(!f.path().join("refused").exists());
 }
+
+/// One daily run: the given names in a file of their own month and snapshot.
+fn named_run(
+    edition: &str,
+    observed: &str,
+    names: &[(&str, &str)],
+) -> station_prep::registry::RegistryBatch {
+    let f = Fixture::new();
+    let rows = names
+        .iter()
+        .map(|(cnpj, name)| json!({"schema_version":"rfb-station-names-v1","cnpj":cnpj,"trade_name":name,"active":true,"observed_at":observed}))
+        .collect();
+    let mut pin = pin(f.path(), "rfb", "rfb-station-names-v1", rows);
+    pin["edition"] = json!(edition);
+    pin["reference"] = json!(format!("https://example.invalid/rfb#{edition}"));
+    let descriptor = f.path().join("names.json");
+    std::fs::write(
+        &descriptor,
+        json!({"format_version":"registry-name-inputs-v1","inputs":[pin]}).to_string(),
+    )
+    .unwrap();
+    // An older publication of one station is history that points at the
+    // checksum of the newer one.
+    let (csv, aliases) = input();
+    let csv = String::from_utf8(csv).unwrap();
+    let station = csv.lines().nth(2).unwrap(); // The first one is quarantined.
+    let mut fields: Vec<_> = station.split(';').collect();
+    fields[2] = "01/01/2001";
+    let csv = (csv.trim_end().to_string() + "\n" + &fields.join(";") + "\n").into_bytes();
+    let mut batch = station_prep::registry::parse_registry_named(
+        "synthetic.csv",
+        csv,
+        &Limits::default(),
+        &aliases,
+    )
+    .unwrap();
+    registry_names::enrich_registry_names(
+        &mut batch,
+        &registry_names::load_name_inputs(&descriptor).unwrap(),
+    )
+    .unwrap();
+    batch
+}
+
+/// The names file changes whenever any station enters or leaves the official
+/// list. A station whose own facts did not change keeps its checksum, so the
+/// loader stores no new copy of it.
+#[test]
+fn unchanged_station_keeps_its_checksum_when_another_one_enters() {
+    let mut ids: Vec<String> = named_run("2026-10", "2026-10-01", &[])
+        .accepted
+        .into_iter()
+        .map(|r| r.source_key)
+        .collect();
+    ids.dedup();
+    let (last, others) = ids.split_last().unwrap();
+    let mut names: Vec<_> = others
+        .iter()
+        .map(|id| (id.as_str(), "[TEST] Posto"))
+        .collect();
+    let first = named_run("2026-10", "2026-10-01", &names);
+    names.push((last, "[TEST] Posto novo"));
+    let second = named_run("2026-10 other snapshot", "2026-10-01", &names);
+    assert_ne!(first.name_inputs[0].sha256, second.name_inputs[0].sha256);
+
+    let checksums = |batch: &station_prep::registry::RegistryBatch| {
+        batch
+            .accepted
+            .iter()
+            .map(|r| (r.source_key.clone(), r.checksum.clone()))
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let known = checksums(&first);
+    let rewritten: Vec<_> = checksums(&second).difference(&known).cloned().collect();
+    assert!(
+        rewritten.iter().all(|(id, _)| id == last) && !rewritten.is_empty(),
+        "{} of {} rows rewritten for one new station",
+        rewritten.len(),
+        known.len()
+    );
+    // Each row still says which file it came from.
+    for (batch, edition) in [(&first, "2026-10"), (&second, "2026-10 other snapshot")] {
+        let row = batch
+            .accepted
+            .iter()
+            .find(|r| r.source_key == others[0])
+            .unwrap();
+        let provenance = row.trade_name_provenance.as_ref().unwrap();
+        assert_eq!(provenance.edition, edition);
+        assert_eq!(provenance.sha256, batch.name_inputs[0].sha256);
+    }
+    let hashes: std::collections::HashSet<_> = second
+        .accepted
+        .iter()
+        .map(|r| r.checksum.as_str())
+        .collect();
+    let links: Vec<_> = second
+        .accepted
+        .iter()
+        .filter_map(|r| r.supersedes.as_deref())
+        .collect();
+    assert!(!links.is_empty() && links.iter().all(|c| hashes.contains(c)));
+
+    // A station's own facts still decide.
+    names[0].1 = "[TEST] Outro nome";
+    let renamed = checksums(&named_run("2026-10", "2026-10-01", &names));
+    let changed: Vec<_> = renamed.difference(&checksums(&second)).cloned().collect();
+    assert!(!changed.is_empty() && changed.iter().all(|(id, _)| id == names[0].0));
+    let observed = checksums(&named_run("2026-10", "2026-11-01", &names));
+    assert!(observed.is_disjoint(&renamed));
+}

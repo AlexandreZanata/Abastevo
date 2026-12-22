@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 )
 
 type deviceKey struct {
@@ -184,5 +186,23 @@ func TestUnknownRevokedMalformedDenied(t *testing.T) {
 	p.Keys = nil
 	if _, err := p.VerifyKeyProof(context.Background(), provAccount, provContrib, proof); err == nil {
 		t.Error("missing source must fail closed")
+	}
+}
+
+// The phone answers a denied proof with a new registration, so a lookup that
+// failed must not look like one.
+func TestFailedLookupIsNotADenial(t *testing.T) {
+	key := mintKey(t, provContrib)
+	proof := key.sign(t, provAccount, provContrib, provNow+60)
+	for _, tc := range []struct{ lookup, want error }{
+		{fmt.Errorf("lookup: %w", domain.ErrKeyUnavailable), domain.ErrKeyUnavailable},
+		{errors.New("no such key"), domain.ErrKeyProofDenied},
+	} {
+		p := Prover{Now: func() time.Time { return time.Unix(provNow, 0) }, Keys: func(context.Context, string) (string, string, string, bool, error) {
+			return "", "", "", false, tc.lookup
+		}}
+		if _, err := p.VerifyKeyProof(context.Background(), provAccount, provContrib, proof); !errors.Is(err, tc.want) {
+			t.Errorf("lookup %v: got %v, want %v", tc.lookup, err, tc.want)
+		}
 	}
 }

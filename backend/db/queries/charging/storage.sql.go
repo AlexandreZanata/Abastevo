@@ -143,7 +143,7 @@ func (q *Queries) ChargingGroupsForPlace(ctx context.Context, placeID pgtype.UUI
 }
 
 const chargingObservationByID = `-- name: ChargingObservationByID :one
-SELECT id, account_id, place_id, connector_code, price_milli_brl_per_kwh, condition, observed_day, note, revision, deleted, updated_at, hidden_at, operational_event, operational_scope, operational_group_id, operational_observed_at FROM charging_observations WHERE id = $1::uuid FOR UPDATE
+SELECT id, account_id, place_id, connector_code, price_milli_brl_per_kwh, condition, observed_day, note, revision, deleted, updated_at, hidden_at, operational_event, operational_scope, operational_group_id, operational_observed_at, note_approved_revision FROM charging_observations WHERE id = $1::uuid FOR UPDATE
 `
 
 func (q *Queries) ChargingObservationByID(ctx context.Context, id pgtype.UUID) (ChargingObservation, error) {
@@ -166,8 +166,20 @@ func (q *Queries) ChargingObservationByID(ctx context.Context, id pgtype.UUID) (
 		&i.OperationalScope,
 		&i.OperationalGroupID,
 		&i.OperationalObservedAt,
+		&i.NoteApprovedRevision,
 	)
 	return i, err
+}
+
+const chargingObservationReported = `-- name: ChargingObservationReported :one
+SELECT EXISTS (SELECT 1 FROM charging_observation_reports WHERE observation_id = $1::uuid)
+`
+
+func (q *Queries) ChargingObservationReported(ctx context.Context, observationID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, chargingObservationReported, observationID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const chargingPlaceDetail = `-- name: ChargingPlaceDetail :one
@@ -277,7 +289,8 @@ func (q *Queries) ChargingPlacePage(ctx context.Context, arg ChargingPlacePagePa
 
 const correctChargingObservation = `-- name: CorrectChargingObservation :one
 UPDATE charging_observations SET connector_code = $1,price_milli_brl_per_kwh = $2::int,
- condition = $3,observed_day = $4::date,note = $5,operational_event=$6::text, operational_scope=$7::text, operational_group_id=$8::uuid, operational_observed_at=$9::timestamptz,revision=revision+1,updated_at=clock_timestamp()
+ note_approved_revision = CASE WHEN note = $3 AND note_approved_revision = revision THEN revision + 1 END,
+ condition = $4,observed_day = $5::date,note = $3,operational_event=$6::text, operational_scope=$7::text, operational_group_id=$8::uuid, operational_observed_at=$9::timestamptz,revision=revision+1,updated_at=clock_timestamp()
 WHERE account_id = $10::uuid AND id = $11::uuid AND NOT deleted AND revision = $12::bigint
 RETURNING revision
 `
@@ -285,9 +298,9 @@ RETURNING revision
 type CorrectChargingObservationParams struct {
 	ConnectorCode         string             `json:"connector_code"`
 	Price                 pgtype.Int4        `json:"price"`
+	Note                  string             `json:"note"`
 	Condition             string             `json:"condition"`
 	ObservedDay           pgtype.Date        `json:"observed_day"`
-	Note                  string             `json:"note"`
 	OperationalEvent      pgtype.Text        `json:"operational_event"`
 	OperationalScope      pgtype.Text        `json:"operational_scope"`
 	OperationalGroupID    pgtype.UUID        `json:"operational_group_id"`
@@ -297,13 +310,15 @@ type CorrectChargingObservationParams struct {
 	Expected              int64              `json:"expected"`
 }
 
+// An approval follows its text: it moves with a correction that keeps the
+// note and ends with one that changes it (B-BR-EV-13).
 func (q *Queries) CorrectChargingObservation(ctx context.Context, arg CorrectChargingObservationParams) (int64, error) {
 	row := q.db.QueryRow(ctx, correctChargingObservation,
 		arg.ConnectorCode,
 		arg.Price,
+		arg.Note,
 		arg.Condition,
 		arg.ObservedDay,
-		arg.Note,
 		arg.OperationalEvent,
 		arg.OperationalScope,
 		arg.OperationalGroupID,
@@ -435,13 +450,16 @@ func (q *Queries) HelpfulnessTally(ctx context.Context, observationID pgtype.UUI
 	return i, err
 }
 
-const hideObservation = `-- name: HideObservation :exec
-UPDATE charging_observations SET hidden_at = clock_timestamp() WHERE id = $1::uuid AND hidden_at IS NULL
+const hideObservation = `-- name: HideObservation :execrows
+UPDATE charging_observations SET hidden_at = COALESCE(hidden_at, clock_timestamp()) WHERE id = $1::uuid AND NOT deleted
 `
 
-func (q *Queries) HideObservation(ctx context.Context, id pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, hideObservation, id)
-	return err
+func (q *Queries) HideObservation(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, hideObservation, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const latestChargingBatch = `-- name: LatestChargingBatch :one
@@ -479,7 +497,9 @@ func (q *Queries) ObservationOwner(ctx context.Context, id pgtype.UUID) (Observa
 }
 
 const observationProjection = `-- name: ObservationProjection :many
-SELECT o.id,o.connector_code,o.price_milli_brl_per_kwh,o.condition,o.observed_day,o.note,o.operational_event,o.operational_scope,o.operational_group_id,o.operational_observed_at,
+
+SELECT o.id,o.connector_code,o.price_milli_brl_per_kwh,o.condition,o.observed_day,
+ (CASE WHEN o.note_approved_revision = o.revision THEN o.note ELSE '' END)::text AS note,o.operational_event,o.operational_scope,o.operational_group_id,o.operational_observed_at,
  (SELECT count(*) FROM charging_helpfulness_votes WHERE observation_id = o.id AND choice = 'HELPFUL' AND deleted_at IS NULL) AS helpful,
  (SELECT count(*) FROM charging_helpfulness_votes WHERE observation_id = o.id AND choice = 'NOT_HELPFUL' AND deleted_at IS NULL) AS not_helpful
 FROM charging_observations o
@@ -509,6 +529,7 @@ type ObservationProjectionRow struct {
 	NotHelpful            int64              `json:"not_helpful"`
 }
 
+// The text leaves the database only after its approval (B-BR-EV-13).
 func (q *Queries) ObservationProjection(ctx context.Context, arg ObservationProjectionParams) ([]ObservationProjectionRow, error) {
 	rows, err := q.db.Query(ctx, observationProjection, arg.PlaceID, arg.Since, arg.LimitPlusOne)
 	if err != nil {
@@ -714,6 +735,21 @@ func (q *Queries) ReportObservation(ctx context.Context, arg ReportObservationPa
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const reviewObservationNote = `-- name: ReviewObservationNote :exec
+UPDATE charging_observations SET note_approved_revision = CASE WHEN $1::bool THEN revision END
+WHERE id = $2::uuid AND NOT deleted
+`
+
+type ReviewObservationNoteParams struct {
+	Publish bool        `json:"publish"`
+	ID      pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) ReviewObservationNote(ctx context.Context, arg ReviewObservationNoteParams) error {
+	_, err := q.db.Exec(ctx, reviewObservationNote, arg.Publish, arg.ID)
+	return err
 }
 
 const stageChargingConnectionGroup = `-- name: StageChargingConnectionGroup :one

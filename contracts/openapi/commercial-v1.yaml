@@ -7,7 +7,7 @@
 openapi: 3.1.0
 info:
   title: Abastevo Data API
-  version: 1.1.0
+  version: 1.2.0
   summary: Managed infrastructure for Brazilian fuel station and official price data
   description: 'Programmatic access to normalized Brazilian fuel stations, current official
 
@@ -242,7 +242,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -332,7 +332,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -373,7 +373,8 @@ paths:
       parameters:
       - name: since
         in: query
-        description: Inclusive RFC 3339 UTC timestamp lower bound. Defaults to 30 days ago.
+        description: Inclusive RFC 3339 UTC timestamp lower bound. Defaults to 30 days ago. The first page fixes it for
+          the pages that follow its cursor.
         schema:
           type: string
           format: date-time
@@ -412,7 +413,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -484,7 +485,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -549,7 +550,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -657,6 +658,15 @@ paths:
 
         `business`: 24 months, `scale`: full available history). Requires `history.read`.
 
+
+        A corrected week keeps the rows of every published revision, so nothing
+
+        disappears from a series that was already copied. `current` is `true` on the rows of
+
+        the revision in force and `false` on the replaced ones: use the `current` rows for one
+
+        value per observation.
+
         '
       parameters:
       - $ref: '#/components/parameters/StationID'
@@ -701,6 +711,7 @@ paths:
                 history_floor_date: "2026-06-21"
                 items:
                 - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+                  current: true
                   survey_week_start: "2026-12-13"
                   survey_week_end: "2026-12-19"
                   collected_on: "2026-12-17"
@@ -1617,7 +1628,7 @@ paths:
                   cnpj_normalized: "00000000000191"
                   display_name: Posto Exemplo
                   legal_name: POSTO EXEMPLO LTDA
-                  address_source: ANP
+                  address_source: anp
                   address:
                     city: São Paulo
                     state: SP
@@ -1755,7 +1766,8 @@ components:
     Cursor:
       name: cursor
       in: query
-      description: Opaque authenticated cursor from `next_cursor`.
+      description: Opaque authenticated cursor from `next_cursor`. It lasts 15 minutes and belongs to the same filters
+        and `limit`; any other use answers `400 api.invalid_parameter`, and the list starts again without a cursor.
       schema:
         type: string
         maxLength: 2048
@@ -2222,6 +2234,7 @@ components:
           type:
           - string
           - 'null'
+          description: Lower-case code of the source that gave `address`, such as `anp`. Null when it is not recorded.
         address:
           type: object
           additionalProperties: true
@@ -2240,10 +2253,16 @@ components:
           type: string
         location_quality:
           type: string
+          description: 'Origin of `coordinates`: `reviewed` was checked by a person, `anp-reported` comes from the ANP
+            registry, `address-point` from the IBGE address census and `osm-mapped` from OpenStreetMap. `city-centroid`
+            and `unknown` come without coordinates.'
           enum:
           - unknown
           - city-centroid
           - reviewed
+          - osm-mapped
+          - anp-reported
+          - address-point
         coordinates:
           oneOf:
           - $ref: '#/components/schemas/Coordinates'
@@ -2265,7 +2284,7 @@ components:
         cnpj_normalized: "00000000000191"
         display_name: Posto Exemplo
         legal_name: POSTO EXEMPLO LTDA
-        address_source: ANP
+        address_source: anp
         address:
           city: São Paulo
           state: SP
@@ -2311,7 +2330,7 @@ components:
           cnpj_normalized: "00000000000191"
           display_name: Posto Exemplo
           legal_name: POSTO EXEMPLO LTDA
-          address_source: ANP
+          address_source: anp
           address:
             city: São Paulo
             state: SP
@@ -2354,7 +2373,7 @@ components:
           cnpj_normalized: "00000000000191"
           display_name: Posto Exemplo
           legal_name: POSTO EXEMPLO LTDA
-          address_source: ANP
+          address_source: anp
           address:
             city: São Paulo
             state: SP
@@ -2396,7 +2415,7 @@ components:
           cnpj_normalized: "00000000000191"
           display_name: Posto Exemplo
           legal_name: POSTO EXEMPLO LTDA
-          address_source: ANP
+          address_source: anp
           address:
             city: São Paulo
             state: SP
@@ -2443,7 +2462,7 @@ components:
           cnpj_normalized: "00000000000191"
           display_name: Posto Exemplo
           legal_name: POSTO EXEMPLO LTDA
-          address_source: ANP
+          address_source: anp
           address:
             city: São Paulo
             state: SP
@@ -2580,6 +2599,7 @@ components:
       type: object
       required:
       - revision_id
+      - current
       - survey_week_start
       - survey_week_end
       - collected_on
@@ -2594,6 +2614,10 @@ components:
         revision_id:
           type: string
           format: uuid
+        current:
+          type: boolean
+          description: True when `revision_id` is the revision in force for this survey week, false when a later correction
+            replaced it.
         survey_week_start:
           type: string
           format: date
@@ -2656,6 +2680,7 @@ components:
         history_floor_date: "2026-06-21"
         items:
         - revision_id: 526e9faa-f72c-4bf7-9815-cc4d6ca56e71
+          current: true
           survey_week_start: "2026-12-13"
           survey_week_end: "2026-12-19"
           collected_on: "2026-12-17"

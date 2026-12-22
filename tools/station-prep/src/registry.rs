@@ -161,6 +161,33 @@ impl RegistryRow {
     pub fn to_jsonl(&self) -> String {
         serde_json::to_string(self).expect("registry row must serialize")
     }
+
+    /// Checksum of what the row says about the station. The input files that
+    /// said it (their hash, edition, reference and rights policy) stay in the
+    /// row but not in the checksum: they change whenever any other station
+    /// does, and each new checksum is a new copy of the row in the database.
+    /// A row without sourced facts keeps the checksum it always had.
+    pub fn content_checksum(&self) -> String {
+        let mut row = self.clone();
+        row.checksum.clear();
+        row.supersedes = None;
+        if let Some(p) = &mut row.trade_name_provenance {
+            p.reference.clear();
+            p.edition.clear();
+            p.sha256.clear();
+        }
+        if let Some(p) = row
+            .address_facts
+            .as_mut()
+            .and_then(|f| f.provenance.as_mut())
+        {
+            p.reference.clear();
+            p.edition.clear();
+            p.input_sha256.clear();
+            p.rights_policy_sha256.clear();
+        }
+        sha256_hex(row.to_jsonl().as_bytes())
+    }
 }
 
 /// Parsed registry batch with reconciled counts.

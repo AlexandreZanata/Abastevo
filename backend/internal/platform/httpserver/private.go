@@ -20,8 +20,10 @@ func privateAccessLog(logger *telemetry.Logger) func(http.Handler) http.Handler 
 			r = r.WithContext(telemetry.ContextWithPrivateRequest(r.Context()))
 			rec := &statusRecorder{ResponseWriter: w, status: 200}
 			start := time.Now()
+			defer func() {
+				logger.Request(r.Context(), r.Method, routeTemplate(r), rec.status, time.Since(start))
+			}()
 			next.ServeHTTP(rec, r)
-			logger.Request(r.Context(), r.Method, routeTemplate(r), rec.status, time.Since(start))
 		})
 	}
 }

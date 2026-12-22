@@ -18,8 +18,11 @@ import (
 
 // Options bounds pool resources. Tune only with measured pressure (P08).
 type Options struct {
-	MaxConns          int32
-	MinConns          int32
+	MaxConns int32
+	MinConns int32
+	// MaxConnLifetime ends a connection, up to a sixth later at random:
+	// connections that a burst opened together must not all be opened again
+	// together, because each one costs the database tens of milliseconds.
 	MaxConnLifetime   time.Duration
 	MaxConnIdleTime   time.Duration
 	ConnectTimeout    time.Duration
@@ -46,11 +49,24 @@ func DefaultOptions() Options {
 
 // RequestOptions suits a request-serving process. The transport drops a
 // response after 15 seconds, so a statement that outlives it only holds a
-// connection other readers need.
+// connection other readers need. The API divides these connections among its
+// readers (readRooms in cmd/api), and two of them stay free for signed requests.
 func RequestOptions() Options {
 	opts := DefaultOptions()
+	opts.MaxConns, opts.MinConns = 18, 2
 	opts.StatementTimeout = 15 * time.Second
 	opts.IdleInTransactionTimeout = 30 * time.Second
+	return opts
+}
+
+// ProbeOptions suits health checks, which must measure the database and not
+// the queue of a busy request pool: two connections of their own, one always
+// open, that give up before the readiness probe does.
+func ProbeOptions() Options {
+	opts := RequestOptions()
+	opts.MaxConns, opts.MinConns = 2, 1
+	opts.ConnectTimeout = time.Second
+	opts.StatementTimeout = 2 * time.Second
 	return opts
 }
 
@@ -87,6 +103,7 @@ func Open(ctx context.Context, dsn string, opts Options) (*Pool, error) {
 	cfg.MaxConns = opts.MaxConns
 	cfg.MinConns = opts.MinConns
 	cfg.MaxConnLifetime = opts.MaxConnLifetime
+	cfg.MaxConnLifetimeJitter = opts.MaxConnLifetime / 6
 	cfg.MaxConnIdleTime = opts.MaxConnIdleTime
 	cfg.HealthCheckPeriod = opts.HealthCheckPeriod
 	cfg.ConnConfig.ConnectTimeout = opts.ConnectTimeout

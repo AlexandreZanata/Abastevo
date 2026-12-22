@@ -25,6 +25,11 @@ type Schedule struct {
 	Enabled  bool
 	Reason   string
 	Build    func(period string) map[string]any
+	// Coalesce skips a period while a job of this kind still waits or runs.
+	// Use it for long repeated work that reads the current state. A killed
+	// worker holds its lease for minutes, so the sweeps that must run every
+	// minute stay without it. Enqueue itself never coalesces.
+	Coalesce bool
 }
 
 const (
@@ -43,6 +48,10 @@ func (s *Scheduler) PurgeFinished(ctx context.Context) (int64, error) {
 	})
 }
 
+// scheduleKeyPrefix starts the dedupe key of every scheduled run. The purge
+// of finished runs matches it too.
+const scheduleKeyPrefix = "schedule:"
+
 // Scheduler ticks schedules into the queue.
 type Scheduler struct {
 	pool      *pgxpool.Pool
@@ -53,6 +62,18 @@ type Scheduler struct {
 // NewScheduler wires schedules to a pool.
 func NewScheduler(pool *pgxpool.Pool, schedules []Schedule) *Scheduler {
 	return &Scheduler{pool: pool, schedules: schedules, now: time.Now}
+}
+
+// Validate refuses a schedule set that can never run correctly. The worker
+// calls it once at start, so that a later Tick can fail only because the
+// database is away.
+func (s *Scheduler) Validate() error {
+	for _, sch := range s.schedules {
+		if sch.Enabled && sch.Interval >= finishedScheduleRetention {
+			return fmt.Errorf("jobs: schedule %s outlives the retention of finished runs", sch.Name)
+		}
+	}
+	return nil
 }
 
 // Period formats the bucket for an interval at a time.
@@ -89,6 +110,16 @@ func (s *Scheduler) Tick(ctx context.Context) (int, error) {
 		if sch.Interval <= 0 || sch.Build == nil {
 			continue
 		}
+		if sch.Coalesce {
+			live, err := platform.New(s.pool).HasLiveJob(ctx, sch.Kind)
+			if err != nil {
+				return handled, err
+			}
+			if live {
+				handled++
+				continue
+			}
+		}
 		period := Period(sch.Interval, now)
 		body := sch.Build(period)
 		body["version"] = sch.Version
@@ -96,7 +127,7 @@ func (s *Scheduler) Tick(ctx context.Context) (int, error) {
 		if err != nil {
 			return handled, err
 		}
-		dedupe := "schedule:" + sch.Name + ":" + period
+		dedupe := scheduleKeyPrefix + sch.Name + ":" + period
 		if _, err := Enqueue(ctx, s.pool, sch.Kind, raw, dedupe, 3, time.Time{}); err != nil {
 			return handled, err
 		}

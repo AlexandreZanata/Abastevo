@@ -159,13 +159,69 @@ stations and city lists stay cheap even when the edge does not cache.
 - Only `/v1/stations*` (never `nearby`), `/v1/quality/*` and `/v1/charging/*`
   responses marked `public` with a positive `max-age` are kept.
 - A request with any header outside a neutral allowlist (signature, session,
-  `Origin`, `Range`, unknown names) or with `no-cache`/`max-age=0` always
-  reaches storage. Identical concurrent misses run once.
+  `Origin`, `Range`, unknown names) always reaches storage.
+- A reader who asks for a new representation (`no-cache`, `no-store`,
+  `max-age=0`) reaches storage too, except on `/v1/stations/{id}`,
+  `/v1/stations/{id}/profile` and `/v1/quality/*`. Installed apps send that
+  header each time they open these screens, so there it joins the running read
+  or takes an answer of at most 5 s. Any write that this process accepts ends
+  those answers at once. Prices, promotions and charging reports stay out: a
+  person who has just sent one must see it.
+- `/v1/community/feed`, `/v1/community/summary`, `/v1/community/drivers/ranking`
+  and `/v1/forum/categories` say `no-store` to every client and still live here
+  for at most 5 s, because their answer depends on the query only. Any write
+  that this process accepts drops them all before its own answer leaves, except
+  a counted page view, a challenge and a renewed session (`unseenWrite`). So an
+  erased account, a hidden photo or the reader's own post is right in the next
+  read; a change by the worker shows within 5 s. Never add a path whose answer
+  depends on who asks. The bodies carry `generated_at` and no app keeps an
+  `ETag` for them, so they get no `304`.
+- Identical concurrent misses run once. The reader who runs it may leave while
+  others wait; the query ends early only when nobody wants the answer. A
+  failure (`5xx`) goes to all who waited for it, so it is not repeated once per
+  reader; the next reader asks storage again.
 
-`ANPFUEL_PUBLIC_READS_PER_SECOND` bounds the costly anonymous reads that miss
-the cache, per client address (`/64` for IPv6) with a six-second burst; `0`
-disables it. Refusals are `429` with `Retry-After`. It needs a correct
-`ANPFUEL_TRUSTED_PROXIES`, otherwise every reader shares one allowance.
+`ANPFUEL_PUBLIC_READS_PER_SECOND` bounds what one client address (`/64` for
+IPv6) may ask for when the cache has no answer. Each kind of work has its own
+allowance, so none of them refuses the station screens:
+
+| Kind | Per second | At once |
+|---|---:|---:|
+| Station lists, nearby, price ranking, enforcement list, feed, drivers' ranking | the setting | six seconds of it |
+| Trip and freight calculation | 2 | 20 |
+| City summary, map assertions, driver profile, forum, feedback, contributors, vote tally | 20 | 200 |
+| Account requests before any proof: recovery, key login, provider login, session refresh, email code | 10 | 100 |
+
+Station detail, prices and profile have none: carriers put many people behind
+one address. Refusals are `429` with `Retry-After`. `0` disables all of them.
+They need a correct `ANPFUEL_TRUSTED_PROXIES`, otherwise every reader shares
+one allowance.
+
+## Rooms for anonymous reads
+
+Anonymous reads share the request pool (18 connections) in rooms, so one kind
+never takes the place of another or of a signed request, which has no room. The
+vote tally of a price report is one anonymous read with or without a signature.
+
+| Room | At once | Reads |
+|---|---:|---|
+| stations | 8 | `/v1/stations*` except nearby |
+| nearby | 2 | `/v1/stations/nearby`; needs a connection only while the copy in memory is missing |
+| community | 3 | community, forum, feedback, contributors, vote tally of a price report |
+| reference | 3 | ranking, map assertions, quality, charging, public catalogs, shared vehicle proposals |
+| routes | 2 | trip and freight; processor only, no connection |
+| photos | 16 | driver photos; they wait for the storage without a connection |
+
+A read waits up to three seconds for its place, with at most 1,024 in the queue
+of a room. Then it gets `503`
+`request.overloaded` with `Retry-After`, `no-store` and no database work. The
+sizes live in `backend/cmd/api/public_reads.go`; a new anonymous route needs a
+room or a written reason there, and a test checks it.
+
+A request ends after 12 seconds, before the 15 seconds in which its answer can
+still be written: a handler that gives up in silence answers `503`
+`request.timeout`. Requests that carry a file keep 30 seconds and the forum
+stream has its own life.
 
 ## Purge procedure
 
@@ -175,6 +231,11 @@ now (a removal request, a published error), the account owner purges it in the
 dashboard: Caching → Configuration → Purge Cache → Custom Purge, by URL or by
 prefix (`abastevo.com.br/v1/stations/<station_id>/`). No API token for this
 exists on the host. Avoid "Purge Everything": every visit then reaches the VPS.
+
+The web tier also answers the search files and downloads of the release before
+the current one. A withdrawal deletes them on the host. A corrected release does
+not: for a removal request, first delete the folder `dados/` of the previous
+release under the portal root (`previous` in `state.json`), then purge.
 
 ## Signature through proxy
 

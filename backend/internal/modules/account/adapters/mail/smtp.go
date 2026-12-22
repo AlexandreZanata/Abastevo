@@ -168,6 +168,14 @@ func (s *SMTP) message(address, code string, purpose domain.CodePurpose, locale 
 
 func codeCopy(code string, purpose domain.CodePurpose, locale string) (string, string) {
 	language, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(locale)), "-")
+	if purpose == domain.CodePurposeExisting {
+		if language == "en" {
+			return "Abastevo — your verification code", fmt.Sprintf(
+				"This email already has an Abastevo account, and %s also replaces the key of that account. Do not show it to anybody. This code is valid for 10 minutes.\r\n\r\nTo get in, recover the account key in the app. If this wasn't you, ignore this email. We never ask for this code by phone or WhatsApp.\r\n", code)
+		}
+		return "Seu código de verificação do Abastevo", fmt.Sprintf(
+			"Este e-mail já tem uma conta no Abastevo, e %s também troca a chave dessa conta. Não mostre este código a ninguém. Ele é válido por 10 minutos.\r\n\r\nPara entrar, recupere a chave da conta no aplicativo. Se não foi você, ignore este e-mail. Nunca pedimos este código por telefone ou WhatsApp.\r\n", code)
+	}
 	if language == "en" {
 		action := "create your account"
 		switch purpose {

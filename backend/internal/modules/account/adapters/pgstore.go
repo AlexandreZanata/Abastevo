@@ -21,6 +21,25 @@ import (
 type PGStore struct {
 	pool            *pgxpool.Pool
 	maxCodesPerHour int
+	// MaxAccountsPerHour is the deployment's validated creation ceiling for
+	// the whole country. Zero means the policy default.
+	MaxAccountsPerHour int
+	// OnBudgetRefused hears every refusal by a budget that the whole country
+	// shares. Nobody can sign up or get a code by mail then, and the person
+	// only sees "try later", so the operator must hear it.
+	OnBudgetRefused func(ctx context.Context, budget string)
+}
+
+// Budgets that the whole country shares.
+const (
+	BudgetAccounts   = "accounts"
+	BudgetEmailCodes = "email_codes"
+)
+
+func (s *PGStore) budgetRefused(ctx context.Context, budget string) {
+	if s.OnBudgetRefused != nil {
+		s.OnBudgetRefused(ctx, budget)
+	}
 }
 
 // NewPGStore wires the owned generated queries to a pool.
@@ -194,14 +213,20 @@ func (s *PGStore) PurgeExpiredFamilies(ctx context.Context, beforeUnix int64) (i
 }
 
 // DeleteCode compensates one issued code by ID (SEC01-D quota
-// rollback). Unknown IDs converge no-op.
+// rollback). A code that took a guess stays as a dead row, so the guess
+// budget keeps the count. Unknown IDs converge no-op.
 func (s *PGStore) DeleteCode(ctx context.Context, id string) error {
 	uid, err := mustUUID(id)
 	if err != nil {
 		return nil
 	}
-	_, err = account.New(s.pool).DeleteCodeByID(ctx, uid)
-	return err
+	q := account.New(s.pool)
+	// Attempts only grow, and the delete waits for a guess in progress, so
+	// a row that survives it has a guess.
+	if deleted, err := q.DeleteCodeByID(ctx, uid); err != nil || deleted > 0 {
+		return err
+	}
+	return q.KillGuessedCode(ctx, uid)
 }
 
 // TryIssueCode atomically admits one code issuance (SEC01-C): global
@@ -209,57 +234,59 @@ func (s *PGStore) DeleteCode(ctx context.Context, id string) error {
 // aggregate ceiling, account usability and cooldown admit inside one
 // transaction. Refusals return admitted=false with no rows and no
 // oracle.
-func (s *PGStore) TryIssueCode(ctx context.Context, rec domain.EmailCode, nowUnix int64) (bool, error) {
+func (s *PGStore) TryIssueCode(ctx context.Context, rec domain.EmailCode, nowUnix int64) (admitted, hasAccount bool, err error) {
 	id, err := mustUUID(rec.ID)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(810001)`); err != nil {
-		return false, err
+		return false, false, err
 	}
 	q := account.New(tx)
 	if row, err := q.FindAccountByAddress(ctx, rec.AddressHash); err == nil {
 		if row.Status != domain.StatusActive {
-			return false, nil
+			return false, false, nil
 		}
+		hasAccount = true
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return false, err
+		return false, false, err
 	}
 	if n, err := q.CountCodesSince(ctx, account.CountCodesSinceParams{
 		AddressHash: rec.AddressHash, Since: stamp(nowUnix - 3600),
 	}); err != nil {
-		return false, err
+		return false, false, err
 	} else if int(n) >= domain.MaxCodesPerAddressPerHour {
-		return false, nil
+		return false, false, nil
 	}
 	if n, err := q.CountAllCodesSince(ctx, stamp(nowUnix-3600)); err != nil {
-		return false, err
+		return false, false, err
 	} else if int(n) >= s.maxCodesPerHour {
-		return false, nil
+		s.budgetRefused(ctx, BudgetEmailCodes)
+		return false, false, nil
 	}
 	if latest, err := q.LatestCode(ctx, rec.AddressHash); err == nil {
 		lr := toCode(latest)
 		if lr.ConsumedAt == 0 && !domain.CodeExpired(lr.IssuedAt, nowUnix) &&
 			!domain.ResendAllowed(lr.IssuedAt, nowUnix) {
-			return false, nil
+			return false, false, nil
 		}
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return false, err
+		return false, false, err
 	}
 	if err := q.InsertCode(ctx, account.InsertCodeParams{
 		ID: id, AddressHash: rec.AddressHash, Salt: rec.Salt, Hash: rec.Hash, IssuedAt: stamp(rec.IssuedAt),
 	}); err != nil {
-		return false, err
+		return false, false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return false, err
+		return false, false, err
 	}
-	return true, nil
+	return true, hasAccount, nil
 }
 
 // TryCreateKeyAccount atomically admits one key-account creation
@@ -276,7 +303,7 @@ func (s *PGStore) TryCreateKeyAccount(ctx context.Context, acc domain.Account, c
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := account.New(tx)
-	if err := admitKeyAccount(ctx, tx, q, nowUnix); err != nil {
+	if err := s.admitKeyAccount(ctx, tx, q, nowUnix); err != nil {
 		return err
 	}
 	if err := q.InsertAccount(ctx, account.InsertAccountParams{
@@ -371,11 +398,25 @@ func verifyAddressCode(ctx context.Context, q *account.Queries, addressHash, cod
 	if err != nil {
 		return account.AccountEmailCode{}, err
 	}
-	for _, row := range rows {
-		if !hasher.Equal(row.Hash, row.Salt, code) {
-			continue
+	// Every row is compared, whatever the outcome, so the time taken says
+	// nothing about a match or about the guess budget.
+	match, failed := -1, 0
+	for i, row := range rows {
+		if hasher.Equal(row.Hash, row.Salt, code) && match < 0 {
+			match = i
 		}
-		rec := toCode(row)
+		if unix(row.IssuedAt) >= nowUnix-domain.CodeGuessWindowSeconds {
+			failed += int(row.Attempts)
+		}
+	}
+	// With the budget spent a right code reads like a wrong one. Another
+	// answer would let somebody find the code now and use it when the window
+	// moves on. Nothing is counted, so guesses cannot prolong the wait.
+	if domain.CodeGuessBudgetSpent(failed) {
+		return account.AccountEmailCode{}, domain.ErrCodeUnknown
+	}
+	if match >= 0 {
+		rec := toCode(rows[match])
 		if rec.ConsumedAt != 0 {
 			return account.AccountEmailCode{}, domain.ErrCodeConsumed
 		}
@@ -385,23 +426,25 @@ func verifyAddressCode(ctx context.Context, q *account.Queries, addressHash, cod
 		if !domain.AttemptAllowed(rec.Attempts) {
 			return account.AccountEmailCode{}, domain.ErrCodeAttemptsExhausted
 		}
-		return row, nil
+		return rows[match], nil
 	}
 	// No match: wrong codes stay indistinguishable from unknown addresses.
-	// States surface only on hash match (proof of possession). Attempts burn
-	// on the newest live row when one exists.
-	for _, row := range rows {
-		rec := toCode(row)
-		if !rec.Live(nowUnix) {
-			continue
+	// States surface only on hash match (proof of possession). The guess was
+	// tried on every live row, so every live row loses an attempt.
+	if err := q.SpendLiveCodeAttempts(ctx, account.SpendLiveCodeAttemptsParams{
+		AddressHash: addressHash, LiveSince: stamp(nowUnix - domain.CodeTTLSeconds), MaxAttempts: domain.CodeMaxAttempts,
+	}); err != nil {
+		return account.AccountEmailCode{}, err
+	}
+	if legacyLockVerdict {
+		for _, row := range rows {
+			if rec := toCode(row); rec.Live(nowUnix) {
+				if !domain.AttemptAllowed(rec.Attempts + 1) {
+					return account.AccountEmailCode{}, domain.ErrCodeAttemptsExhausted
+				}
+				break
+			}
 		}
-		if err := q.BumpCodeAttempts(ctx, row.ID); err != nil {
-			return account.AccountEmailCode{}, err
-		}
-		if legacyLockVerdict && !domain.AttemptAllowed(rec.Attempts+1) {
-			return account.AccountEmailCode{}, domain.ErrCodeAttemptsExhausted
-		}
-		break
 	}
 	return account.AccountEmailCode{}, domain.ErrCodeUnknown
 }

@@ -4,6 +4,7 @@ package adapters
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -47,8 +48,8 @@ func TestFindDeviceKeyUnknownAndRevoked(t *testing.T) {
 	r := freshRegistrar(t)
 	ctx := context.Background()
 
-	if _, err := r.FindDeviceKey(ctx, "fp:missing"); err == nil {
-		t.Error("unknown fingerprint must fail")
+	if _, err := r.FindDeviceKey(ctx, "fp:missing"); err == nil || errors.Is(err, ErrKeySourceUnavailable) {
+		t.Errorf("an unknown fingerprint is an answer of the lookup, got %v", err)
 	}
 	if _, err := r.FindDeviceKey(ctx, "  "); err == nil {
 		t.Error("empty fingerprint must fail")

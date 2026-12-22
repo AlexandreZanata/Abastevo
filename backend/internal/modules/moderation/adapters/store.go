@@ -98,6 +98,31 @@ func (s *Store) OpenCaseTx(ctx context.Context, tx pgx.Tx, c domain.Case) (strin
 	return openCase(ctx, dbmoderation.New(tx), c)
 }
 
+// SupersedeTx closes the open case of a target because its author replaced or
+// withdrew the content that the case shows. The next text gets its own case,
+// so a decision never reaches words that the operator did not read. p names
+// the action identity, actor, reason and time; a target without an open case
+// changes nothing. It joins the transaction that changes the content.
+func (s *Store) SupersedeTx(ctx context.Context, tx pgx.Tx, targetType, targetID string, p domain.ActionParams) error {
+	if tx == nil {
+		return errors.New("moderation: content transaction required")
+	}
+	row, err := dbmoderation.New(tx).GetOpenCase(ctx, dbmoderation.GetOpenCaseParams{TargetType: targetType, TargetID: targetID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	p.CaseID, p.Action = uuidString(row.ID), domain.ActionResolve
+	action, _, err := domain.NewAction(p)
+	if err != nil {
+		return err
+	}
+	_, err = recordAction(ctx, tx, action, domain.StatusResolved, "", nil, "", nil)
+	return err
+}
+
 func openCase(ctx context.Context, queries *dbmoderation.Queries, c domain.Case) (string, bool, error) {
 	uid, err := mustUUID(c.ID)
 	if err != nil {

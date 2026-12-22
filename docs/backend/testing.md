@@ -164,3 +164,43 @@ synthetic runs. Local S3 and local HTTP/TLS results do not certify real R2/CDN,
 production infrastructure or a public release. Private/no-store responses and
 mutations must never become 304 through `If-None-Match`. Storage transports must
 refuse redirects and omit signed URLs and remote response bodies from errors.
+
+## Product journeys
+
+`backend/internal/e2e` uses each product from start to end over HTTP, through
+the real API and the real worker with the production database role. The
+providers are simulated: a proxy that both processes must use answers as Google,
+Play and FCM; a TLS service gives the AdMob keys and forwards the private storage; an
+SMTP server keeps the mail. The processes trust only the authority of the run,
+and a call to another host through the proxy fails the run. Clients with their
+own dialer, such as the ANP import and outgoing webhooks, do not use the proxy;
+the settings of the run leave them off.
+
+| Journey | What it proves beyond the status codes | Refused |
+|---|---|---|
+| commercial API | free account, key shown once, official prices, quota, checkout, signed payment, refund, contract of every read | another workspace, wrong signature, revoked key |
+| Revendas, Pauta | checkout, the paid product, events twice and out of order, refund | another buyer, wrong signature |
+| e-mail and key account | sign-up by code, recovery, session rotation, the binding ceremony of a phone, deletion | used code, old key, old session |
+| forum | moderation, the live stream, replay, the end of the stream when the API stops | another author, unsigned write |
+| rewarded ads, Play subscription | time earned once, purchase, acknowledgement, refund notice | another account, forged callback and notice |
+| Google account | first and second sign-in, link | used nonce, another audience, issuer and account |
+| Empresas export | pilot opened by the owner, vehicle, file and its digest | another company, missing CSRF token |
+| back office | benefit given and revoked with its audit, invited employee | missing CSRF token, other origin, network and role |
+| roads and map | a published pin, tolls and freight of one road that add up | another source, unknown city |
+| notices | verdict on a price, one push for each new ANP week | another account |
+
+Two runners share them:
+
+- `go test -tags=integration -run '^TestProductJourneys$' ./cmd/api` starts
+  everything and needs the disposable PostGIS and storage of the integration
+  suite. It is part of the `api process` leg.
+- `go run ./cmd/e2e` runs them against an API and a worker that you start, for
+  example the images of a release: it seeds a freshly migrated database, writes
+  the settings for both processes and waits for them. Without settings it lists
+  its `E2E_*` values. It refuses the production hosts, and an API that reads
+  another database.
+
+A new product adds a journey to `Journeys()`: compare values, include one
+refusal, use `.invalid` addresses and the synthetic network of `NewClient`.
+Uploading a photo has its own process test, `TestPublicProcessIdentityAndSignedWrites`.
+The browser side of the same products runs in `panels.yml` and `sites.yml`.

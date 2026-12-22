@@ -72,7 +72,14 @@ replaces or removes it, moderation removes it or the account is deleted. No
 storage lifecycle expires `driver-photos/` objects; only the cleanup pass of
 B-BR-DRIVER-PHOTO-01 deletes them. On the owned host the API always relays
 signed requests for the private bucket through its own HTTPS origin, to the
-storage beside it (loopback) or to the owned storage Service. The one-day
+storage beside it (loopback) or to the owned storage Service. The relay
+recomputes each signature with the configured key and refuses (403) every
+request that is not a valid, unexpired query-signed PUT, GET, HEAD or DELETE of
+one object: header signatures, `X-Amz-*` headers and extra query parameters
+never reach storage, and only the content type, length, `If-None-Match` and
+`Range` are passed on. API and worker must hold the same storage key. With
+`ANPFUEL_R2_INTERNAL_ENDPOINT` set, API and worker connect to the storage
+Service directly and leave the public path to operator tools. The one-day
 expiry of that bucket applies only to the evidence (`q/`, `f/`), organization
 (`org/`) and training (`training/`) namespaces.
 

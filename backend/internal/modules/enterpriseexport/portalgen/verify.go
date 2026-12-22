@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
@@ -19,6 +20,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -70,7 +72,6 @@ var (
 	unsafeAttribute       = regexp.MustCompile(`(?i)<[^>]*\sonerror\s*=`)
 	unsafeURL             = regexp.MustCompile(`(?i)(?:href|src)="\s*javascript:`)
 	assetRef              = regexp.MustCompile(`(?:href|src)="(/assets/[^"]+)"`)
-	htmlRef               = regexp.MustCompile(`(?:href|src)="([^"]+)"`)
 	metaRobots            = regexp.MustCompile(`<meta name="robots" content="([^"]+)">`)
 	canonicalLink         = regexp.MustCompile(`<link rel="canonical" href="([^"]+)">`)
 	shaPrefixName         = regexp.MustCompile(`^portal\.([0-9a-f]{8})\.(css|js)$`)
@@ -114,6 +115,8 @@ type VerifyOptions struct {
 	// metodologia and 404 only) and refuses any price, station, search,
 	// insight or download route.
 	OfficialOnly bool
+	// Context optionally ends the check between two files.
+	Context context.Context
 }
 
 type VerifyResult struct {
@@ -133,7 +136,7 @@ type VerifyResult struct {
 // allowlists, content-addressed assets, sitemap, compression/file/byte budgets
 // and optional second build. It never writes to the artifact.
 func Verify(dir string, opts VerifyOptions) (VerifyResult, error) {
-	first, firstManifest, err := verifyOne(dir, opts)
+	first, firstManifest, _, err := verifyOne(dir, opts)
 	if err != nil {
 		return VerifyResult{}, err
 	}
@@ -142,7 +145,7 @@ func Verify(dir string, opts VerifyOptions) (VerifyResult, error) {
 	}
 	compareOpts := opts
 	compareOpts.CompareDir = ""
-	second, secondManifest, err := verifyOne(opts.CompareDir, compareOpts)
+	second, secondManifest, _, err := verifyOne(opts.CompareDir, compareOpts)
 	if err != nil {
 		return VerifyResult{}, fmt.Errorf("portalcheck: compare artifact: %w", err)
 	}
@@ -155,88 +158,76 @@ func Verify(dir string, opts VerifyOptions) (VerifyResult, error) {
 	return first, nil
 }
 
-func verifyOne(dir string, opts VerifyOptions) (VerifyResult, Manifest, error) {
+// verifyOne reads every file once, in manifest order: the bytes that match the
+// digest are the bytes that every content check sees. The returned files say
+// what was read, so a promotion can recognise the same inodes afterwards.
+func verifyOne(dir string, opts VerifyOptions) (VerifyResult, Manifest, []artifactFile, error) {
 	info, err := os.Lstat(dir)
 	if err != nil || !info.IsDir() || info.Mode()&fs.ModeSymlink != 0 {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: artifact directory unavailable")
+		return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: artifact directory unavailable")
 	}
 	if info.Mode().Perm()&0o077 != 0 {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: artifact directory is not private")
+		return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: artifact directory is not private")
 	}
 	manifestPath := filepath.Join(dir, "portal-manifest.json")
 	manifestInfo, err := os.Lstat(manifestPath)
 	if err != nil || !manifestInfo.Mode().IsRegular() || manifestInfo.Mode().Perm()&0o077 != 0 {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: portal manifest unavailable")
+		return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: portal manifest unavailable")
 	}
 	rawManifest, err := os.ReadFile(manifestPath)
 	if err != nil {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: portal manifest unavailable")
+		return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: portal manifest unavailable")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(rawManifest))
 	decoder.DisallowUnknownFields()
 	var manifest Manifest
 	if err := decoder.Decode(&manifest); err != nil {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: invalid portal manifest")
+		return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: invalid portal manifest")
 	}
 	var extra any
 	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: trailing portal manifest data")
+		return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: trailing portal manifest data")
 	}
 	if manifest.SchemaVersion != SchemaVersion || manifest.InputContentSHA256 == "" ||
 		manifest.MetricsVersion != analytics.MetricsVersion || manifest.Pages <= 0 ||
 		len(manifest.Files) == 0 || !validSHA256Prefix(manifest.ContentSHA256) {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: invalid portal manifest fields")
+		return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: invalid portal manifest fields")
 	}
 	if opts.OfficialOnly != manifest.OfficialOnly {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: official-only mode mismatch")
+		return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: official-only mode mismatch")
 	}
 	if _, err := time.Parse(time.RFC3339, manifest.PublishedAt); err != nil {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: invalid publication time")
+		return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: invalid publication time")
 	}
 	if err := checkOfficialPin(manifest.OfficialRecords); err != nil {
-		return VerifyResult{}, Manifest{}, err
+		return VerifyResult{}, Manifest{}, nil, err
 	}
 	contentSHA256, err := manifestContentDigest(manifest)
 	if err != nil || contentSHA256 != manifest.ContentSHA256 {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: portal manifest digest mismatch")
+		return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: portal manifest digest mismatch")
 	}
 
 	files := make(map[string]FileDigest, len(manifest.Files))
 	previous := ""
-	var totalBytes int64
+	pageCount := 0
+	totalBytes := int64(len(rawManifest))
 	for _, digest := range manifest.Files {
 		if err := safeRelPath(digest.Path); err != nil || !allowedExtensions[strings.ToLower(filepath.Ext(digest.Path))] {
-			return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: invalid file path")
+			return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: invalid file path")
 		}
 		if digest.Path <= previous {
-			return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: manifest files are not sorted/unique")
+			return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: manifest files are not sorted/unique")
 		}
 		previous = digest.Path
 		if !validSHA256Prefix(digest.SHA256) || digest.Bytes < 0 {
-			return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: invalid file digest")
-		}
-		if _, exists := files[digest.Path]; exists {
-			return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: duplicate file digest")
-		}
-		fileInfo, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(digest.Path)))
-		if err != nil || !fileInfo.Mode().IsRegular() || fileInfo.Mode()&fs.ModeSymlink != 0 || fileInfo.Mode().Perm()&0o077 != 0 {
-			return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: missing/unsafe file %s", digest.Path)
-		}
-		if fileInfo.Size() != digest.Bytes {
-			return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: size mismatch %s", digest.Path)
-		}
-		body, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(digest.Path)))
-		if err != nil {
-			return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: unreadable file %s", digest.Path)
-		}
-		sum := sha256.Sum256(body)
-		if "sha256:"+hex.EncodeToString(sum[:]) != digest.SHA256 {
-			return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: hash mismatch %s", digest.Path)
+			return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: invalid file digest")
 		}
 		files[digest.Path] = digest
 		totalBytes += digest.Bytes
+		if strings.HasSuffix(digest.Path, ".html") {
+			pageCount++
+		}
 	}
-	totalBytes += int64(len(rawManifest))
 	maxFiles := opts.MaxFiles
 	if maxFiles <= 0 {
 		maxFiles = manifest.Pages + DefaultMaxFilesMargin
@@ -246,65 +237,79 @@ func verifyOne(dir string, opts VerifyOptions) (VerifyResult, Manifest, error) {
 		maxBytes = defaultMaxBytes
 	}
 	if manifest.Pages > defaultMaxPages || len(files)+1 > maxFiles || totalBytes > maxBytes {
-		return VerifyResult{}, Manifest{}, &BudgetError{Msg: "portalcheck: file/byte/page budget exceeded"}
-	}
-	onDisk, err := walkArtifact(dir)
-	if err != nil {
-		return VerifyResult{}, Manifest{}, err
-	}
-	if len(onDisk) != len(files)+1 {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: unexpected artifact files")
-	}
-	for _, rel := range onDisk {
-		if rel == "portal-manifest.json" {
-			continue
-		}
-		if _, ok := files[rel]; !ok {
-			return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: unlisted artifact file %s", rel)
-		}
-	}
-	if err := checkPrivacy(dir, files); err != nil {
-		return VerifyResult{}, Manifest{}, err
-	}
-	pageCount := 0
-	for path := range files {
-		if strings.HasSuffix(path, ".html") {
-			pageCount++
-		}
+		return VerifyResult{}, Manifest{}, nil, &BudgetError{Msg: "portalcheck: file/byte/page budget exceeded"}
 	}
 	if pageCount != manifest.Pages {
-		return VerifyResult{}, Manifest{}, fmt.Errorf("portalcheck: page count mismatch")
+		return VerifyResult{}, Manifest{}, nil, fmt.Errorf("portalcheck: page count mismatch")
+	}
+	onDisk, err := walkArtifact(opts.Context, dir)
+	if err != nil {
+		return VerifyResult{}, Manifest{}, nil, err
+	}
+	if err := checkFileCensus(onDisk, manifest.Files); err != nil {
+		return VerifyResult{}, Manifest{}, nil, err
+	}
+	scan, err := newContentScan(files, manifest, opts)
+	if err != nil {
+		return VerifyResult{}, Manifest{}, nil, err
+	}
+	buffer := make([]byte, 1<<20) // Larger files get their own.
+	for _, digest := range manifest.Files {
+		if err := stopped(opts.Context); err != nil {
+			return VerifyResult{}, Manifest{}, nil, err
+		}
+		body, err := readArtifactFile(filepath.Join(dir, filepath.FromSlash(digest.Path)), digest, buffer)
+		if err != nil {
+			return VerifyResult{}, Manifest{}, nil, err
+		}
+		if err := scan.check(digest, body); err != nil {
+			return VerifyResult{}, Manifest{}, nil, err
+		}
 	}
 	if opts.OfficialOnly {
 		if err := checkOfficialOnlyScope(files); err != nil {
-			return VerifyResult{}, Manifest{}, err
+			return VerifyResult{}, Manifest{}, nil, err
 		}
 	} else {
 		if err := checkSearchArtifacts(dir, files); err != nil {
-			return VerifyResult{}, Manifest{}, err
+			return VerifyResult{}, Manifest{}, nil, err
 		}
 		if err := checkDownloadArtifacts(dir, files); err != nil {
-			return VerifyResult{}, Manifest{}, err
+			return VerifyResult{}, Manifest{}, nil, err
 		}
 	}
-	result, err := checkBudgetsAndHTML(dir, files, manifest, opts)
+	result, err := scan.finish(dir)
 	if err != nil {
-		return VerifyResult{}, Manifest{}, err
+		return VerifyResult{}, Manifest{}, nil, err
 	}
-	if err := checkOfficialPages(dir, files, manifest.OfficialRecords, opts.OfficialOnly); err != nil {
-		return VerifyResult{}, Manifest{}, err
+	if err := checkOfficialCensus(files, manifest.OfficialRecords); err != nil {
+		return VerifyResult{}, Manifest{}, nil, err
 	}
 	result.Pages = manifest.Pages
 	result.Files = len(files) + 1
 	result.Bytes = totalBytes
 	result.ContentSHA256 = manifest.ContentSHA256
-	return result, manifest, nil
+	return result, manifest, onDisk, nil
 }
 
-func walkArtifact(dir string) ([]string, error) {
-	var out []string
+// artifactFile is one regular file found on disk.
+type artifactFile struct {
+	path  string
+	size  int64
+	mtime int64
+	// inode is empty where the platform does not report one.
+	inode fileInode
+}
+
+type fileInode struct{ device, number uint64 }
+
+func walkArtifact(ctx context.Context, dir string) ([]artifactFile, error) {
+	var out []artifactFile
 	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
+			return err
+		}
+		if err := stopped(ctx); err != nil {
 			return err
 		}
 		if path == dir {
@@ -332,13 +337,70 @@ func walkArtifact(dir string) ([]string, error) {
 			return err
 		}
 		if info.Mode().Perm()&0o077 != 0 {
-			return fmt.Errorf("portalcheck: artifact file is not private")
+			return fmt.Errorf("portalcheck: artifact file is not private: %s", rel)
 		}
-		out = append(out, rel)
+		file := artifactFile{path: rel, size: info.Size(), mtime: info.ModTime().UnixNano()}
+		if stat, ok := info.Sys().(*syscall.Stat_t); ok {
+			file.inode = fileInode{device: uint64(stat.Dev), number: uint64(stat.Ino)}
+		}
+		out = append(out, file)
 		return nil
 	})
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return out[i].path < out[j].path })
 	return out, err
+}
+
+// checkFileCensus requires the disk to hold the listed files, the manifest and
+// nothing else. Both lists are sorted by path.
+func checkFileCensus(onDisk []artifactFile, listed []FileDigest) error {
+	next := 0
+	for _, file := range onDisk {
+		if file.path == "portal-manifest.json" {
+			continue
+		}
+		if next == len(listed) || file.path < listed[next].Path {
+			return fmt.Errorf("portalcheck: unexpected artifact files: %s", file.path)
+		}
+		if file.path != listed[next].Path {
+			break
+		}
+		if file.size != listed[next].Bytes {
+			return fmt.Errorf("portalcheck: size mismatch %s", file.path)
+		}
+		next++
+	}
+	if next != len(listed) {
+		return fmt.Errorf("portalcheck: missing/unsafe file %s", listed[next].Path)
+	}
+	return nil
+}
+
+// readArtifactFile returns the file's bytes once they match the digest. They
+// may lie in buffer, so they are only valid until the next call.
+func readArtifactFile(path string, digest FileDigest, buffer []byte) ([]byte, error) {
+	// One spare byte shows a file that grew.
+	need := digest.Bytes + 1
+	if int64(len(buffer)) < need {
+		buffer = make([]byte, need)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("portalcheck: unreadable file %s", digest.Path)
+	}
+	defer file.Close()
+	n, err := io.ReadFull(file, buffer[:need])
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("portalcheck: unreadable file %s", digest.Path)
+	}
+	if int64(n) != digest.Bytes {
+		return nil, fmt.Errorf("portalcheck: size mismatch %s", digest.Path)
+	}
+	body := buffer[:n]
+	sum := sha256.Sum256(body)
+	if "sha256:"+hex.EncodeToString(sum[:]) != digest.SHA256 {
+		return nil, fmt.Errorf("portalcheck: hash mismatch %s", digest.Path)
+	}
+	return body, nil
 }
 
 // officialOnlyAllowed matches every file family the official-only slice may
@@ -407,25 +469,15 @@ func compareFileDigests(left, right []FileDigest) error {
 	return nil
 }
 
-func checkPrivacy(dir string, files map[string]FileDigest) error {
-	for path := range files {
-		body, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path)))
-		if err != nil {
-			return fmt.Errorf("portalcheck: unreadable text artifact")
-		}
-		if containsCPFShaped(body) {
-			return fmt.Errorf("portalcheck: CPF-shaped value in %s", path)
-		}
-		if strings.HasSuffix(path, ".html") {
-			if err := checkHTMLPrivacy(body); err != nil {
-				return err
-			}
-		}
-		if strings.HasSuffix(path, ".json") || strings.HasSuffix(path, ".jsonl") {
-			if err := checkJSONKeys(body, strings.HasSuffix(path, ".jsonl")); err != nil {
-				return err
-			}
-		}
+func checkPrivacy(path string, body []byte) error {
+	if containsCPFShaped(body) {
+		return fmt.Errorf("portalcheck: CPF-shaped value in %s", path)
+	}
+	switch {
+	case strings.HasSuffix(path, ".html"):
+		return checkHTMLPrivacy(body)
+	case strings.HasSuffix(path, ".json"), strings.HasSuffix(path, ".jsonl"):
+		return checkJSONKeys(body, strings.HasSuffix(path, ".jsonl"))
 	}
 	return nil
 }
@@ -774,127 +826,145 @@ func checkCSVHeader(dir, path, name string, digest FileDigest) error {
 	return nil
 }
 
-func checkBudgetsAndHTML(dir string, files map[string]FileDigest, manifest Manifest, opts VerifyOptions) (VerifyResult, error) {
-	result := VerifyResult{}
-	maxHTML := opts.MaxHTMLGzipBytes
-	if maxHTML <= 0 {
-		maxHTML = DefaultMaxHTMLGzip
+// contentScan applies the content rules to each file, given its verified
+// bytes, and collects what the rules across files need.
+type contentScan struct {
+	files         map[string]FileDigest
+	official      *officialPin
+	opts          VerifyOptions
+	locales       map[string]portalLocale
+	indexable     map[string]bool
+	canonicals    map[string]string
+	languagePages map[string]portalLanguagePage
+	sitemapSeen   bool
+	sizer         *gzipSizer
+	result        VerifyResult
+}
+
+func newContentScan(files map[string]FileDigest, manifest Manifest, opts VerifyOptions) (*contentScan, error) {
+	if opts.MaxHTMLGzipBytes <= 0 {
+		opts.MaxHTMLGzipBytes = DefaultMaxHTMLGzip
 	}
-	maxScript := opts.MaxScriptGzipBytes
-	if maxScript <= 0 {
-		maxScript = DefaultMaxScriptGzip
+	if opts.MaxScriptGzipBytes <= 0 {
+		opts.MaxScriptGzipBytes = DefaultMaxScriptGzip
 	}
-	maxShard := opts.MaxShardGzipBytes
-	if maxShard <= 0 {
-		maxShard = DefaultMaxShardGzip
+	if opts.MaxShardGzipBytes <= 0 {
+		opts.MaxShardGzipBytes = DefaultMaxShardGzip
 	}
 	locales, err := loadPortalLocales(localizationAssets)
 	if err != nil {
-		return VerifyResult{}, err
+		return nil, err
 	}
-	indexable := map[string]bool{}
-	canonicals := map[string]string{}
-	languagePages := map[string]portalLanguagePage{}
-	sitemapSeen := false
-	sizer := newGzipSizer()
-	for path := range files {
-		body, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path)))
-		if err != nil {
-			return VerifyResult{}, fmt.Errorf("portalcheck: unreadable artifact")
-		}
-		switch {
-		case strings.HasSuffix(path, ".html"):
-			compressed, err := sizer.size(body)
-			if err != nil {
-				return VerifyResult{}, err
-			}
-			if compressed > maxHTML {
-				return VerifyResult{}, &BudgetError{Msg: fmt.Sprintf("portalcheck: HTML gzip budget exceeded by %s", path)}
-			}
-			if compressed > result.LargestHTMLGzipBytes {
-				result.LargestHTMLGzipBytes = compressed
-			}
-			robots := metaRobots.FindSubmatch(body)
-			if len(robots) != 2 {
-				return VerifyResult{}, fmt.Errorf("portalcheck: page lacks robots meta")
-			}
-			switch string(robots[1]) {
-			case robotsIndexable:
-				indexable[path] = true
-			case "noindex,follow", "noindex,nofollow":
-			default:
-				return VerifyResult{}, fmt.Errorf("portalcheck: unexpected robots value")
-			}
-			if err := checkStructuredData(path, body); err != nil {
-				return VerifyResult{}, err
-			}
-			if canonical := canonicalLink.FindSubmatch(body); len(canonical) == 2 {
-				canonicals[path] = string(canonical[1])
-			}
-			route := "/" + strings.TrimSuffix(path, "index.html")
-			languagePage, err := collectPortalLanguagePage(route, canonicals[path], indexable[path], body, locales)
-			if err != nil {
-				return VerifyResult{}, err
-			}
-			// D-SEO-03 applies to record pages and pagination in every language.
-			if indexable[path] && (strings.HasPrefix(languagePage.identity, "/fiscalizacao/registro/") ||
-				strings.HasPrefix(languagePage.identity, "/fiscalizacao/pagina/")) {
-				return VerifyResult{}, fmt.Errorf("portalcheck: indexable official record or pagination %s", path)
-			}
-			if languagePage.identity != "" || len(languagePage.alternates) > 0 {
-				languagePages[route] = languagePage
-			}
-			if err := checkHTMLReferences(dir, files, path, body); err != nil {
-				return VerifyResult{}, err
-			}
-		case strings.HasSuffix(path, ".js"):
-			compressed, err := sizer.size(body)
-			if err != nil {
-				return VerifyResult{}, err
-			}
-			if compressed > maxScript {
-				return VerifyResult{}, &BudgetError{Msg: fmt.Sprintf("portalcheck: JavaScript gzip budget exceeded by %s", path)}
-			}
-			if compressed > result.LargestScriptGzipBytes {
-				result.LargestScriptGzipBytes = compressed
-			}
-		case strings.HasPrefix(path, "dados/busca/") && strings.HasSuffix(path, ".json"):
-			compressed, err := sizer.size(body)
-			if err != nil {
-				return VerifyResult{}, err
-			}
-			if compressed > maxShard {
-				return VerifyResult{}, &BudgetError{Msg: fmt.Sprintf("portalcheck: search shard gzip budget exceeded by %s", path)}
-			}
-			if compressed > result.LargestShardGzipBytes {
-				result.LargestShardGzipBytes = compressed
-			}
-		case strings.HasSuffix(path, ".css"):
-			compressed, err := sizer.size(body)
-			if err != nil {
-				return VerifyResult{}, err
-			}
-			if compressed > result.LargestCSSGzipBytes {
-				result.LargestCSSGzipBytes = compressed
-			}
-		case path == "sitemap.xml" || strings.HasPrefix(path, "sitemaps/"):
-			sitemapSeen = sitemapSeen || path == "sitemap.xml"
-			if int64(len(body)) > MaxSitemapBytes {
-				return VerifyResult{}, &BudgetError{Msg: "portalcheck: sitemap bytes budget exceeded"}
+	return &contentScan{
+		files: files, official: manifest.OfficialRecords, opts: opts, locales: locales,
+		indexable: map[string]bool{}, canonicals: map[string]string{},
+		languagePages: map[string]portalLanguagePage{}, sizer: newGzipSizer(),
+	}, nil
+}
+
+// check must not keep body: the next file reuses it.
+func (s *contentScan) check(digest FileDigest, body []byte) error {
+	path := digest.Path
+	if err := checkPrivacy(path, body); err != nil {
+		return err
+	}
+	if err := s.checkKind(path, body); err != nil {
+		return err
+	}
+	if strings.HasPrefix(path, "assets/") {
+		return checkAssetName(digest)
+	}
+	return nil
+}
+
+func (s *contentScan) checkKind(path string, body []byte) error {
+	switch {
+	case strings.HasSuffix(path, ".html"):
+		if s.official != nil && isOfficialRecordPage(path) {
+			if err := checkOfficialRecord(body, s.opts.OfficialOnly); err != nil {
+				return err
 			}
 		}
+		if err := s.budget(body, s.opts.MaxHTMLGzipBytes, &s.result.LargestHTMLGzipBytes, "HTML", path); err != nil {
+			return err
+		}
+		return s.checkPage(path, body)
+	case strings.HasSuffix(path, ".js"):
+		return s.budget(body, s.opts.MaxScriptGzipBytes, &s.result.LargestScriptGzipBytes, "JavaScript", path)
+	case strings.HasPrefix(path, "dados/busca/") && strings.HasSuffix(path, ".json"):
+		return s.budget(body, s.opts.MaxShardGzipBytes, &s.result.LargestShardGzipBytes, "search shard", path)
+	case strings.HasSuffix(path, ".css"):
+		return s.budget(body, 0, &s.result.LargestCSSGzipBytes, "CSS", path)
+	case path == "sitemap.xml" || strings.HasPrefix(path, "sitemaps/"):
+		s.sitemapSeen = s.sitemapSeen || path == "sitemap.xml"
+		if int64(len(body)) > MaxSitemapBytes {
+			return &BudgetError{Msg: "portalcheck: sitemap bytes budget exceeded"}
+		}
 	}
-	if err := checkPortalLanguagePages(languagePages, opts.SiteURL); err != nil {
+	return nil
+}
+
+// budget holds the compressed size to limit (0: none) and tracks the largest.
+func (s *contentScan) budget(body []byte, limit int64, largest *int64, kind, path string) error {
+	if gzipBound(len(body)) <= *largest {
+		return nil // Cannot exceed the largest one, which is within the limit.
+	}
+	compressed, err := s.sizer.size(body)
+	if err != nil {
+		return err
+	}
+	if limit > 0 && compressed > limit {
+		return &BudgetError{Msg: fmt.Sprintf("portalcheck: %s gzip budget exceeded by %s", kind, path)}
+	}
+	*largest = max(*largest, compressed)
+	return nil
+}
+
+func (s *contentScan) checkPage(path string, body []byte) error {
+	robots := metaRobots.FindSubmatch(body)
+	if len(robots) != 2 {
+		return fmt.Errorf("portalcheck: page lacks robots meta")
+	}
+	switch string(robots[1]) {
+	case robotsIndexable:
+		s.indexable[path] = true
+	case "noindex,follow", "noindex,nofollow":
+	default:
+		return fmt.Errorf("portalcheck: unexpected robots value")
+	}
+	if err := checkStructuredData(path, body); err != nil {
+		return err
+	}
+	if canonical := canonicalLink.FindSubmatch(body); len(canonical) == 2 {
+		s.canonicals[path] = string(canonical[1])
+	}
+	route := "/" + strings.TrimSuffix(path, "index.html")
+	languagePage, err := collectPortalLanguagePage(route, s.canonicals[path], s.indexable[path], body, s.locales)
+	if err != nil {
+		return err
+	}
+	// D-SEO-03 applies to record pages and pagination in every language.
+	if s.indexable[path] && (strings.HasPrefix(languagePage.identity, "/fiscalizacao/registro/") ||
+		strings.HasPrefix(languagePage.identity, "/fiscalizacao/pagina/")) {
+		return fmt.Errorf("portalcheck: indexable official record or pagination %s", path)
+	}
+	if languagePage.identity != "" || len(languagePage.alternates) > 0 {
+		s.languagePages[route] = languagePage
+	}
+	return checkHTMLReferences(s.files, path, body)
+}
+
+// finish checks the rules across files.
+func (s *contentScan) finish(dir string) (VerifyResult, error) {
+	result, files, opts, sizer := s.result, s.files, s.opts, s.sizer
+	if err := checkPortalLanguagePages(s.languagePages, opts.SiteURL); err != nil {
 		return VerifyResult{}, err
 	}
-	sitemapURLs, err := checkSitemap(dir, files, indexable, canonicals, sitemapSeen, opts.SiteURL, locales)
+	sitemapURLs, err := checkSitemap(dir, files, s.indexable, s.canonicals, s.sitemapSeen, opts.SiteURL, s.locales)
 	if err != nil {
 		return VerifyResult{}, err
 	}
 	result.SitemapURLs = sitemapURLs
-	if err := checkMixedVersionAssets(dir, files); err != nil {
-		return VerifyResult{}, err
-	}
 	initialPage := filepath.Join(dir, "consultar", "index.html")
 	initialMissing := "portalcheck: consultar page unavailable"
 	if opts.OfficialOnly {
@@ -960,6 +1030,10 @@ type gzipSizer struct {
 	writer *gzip.Writer
 }
 
+// gzipBound is more than gzip ever needs for n bytes: incompressible data is
+// stored in blocks of at least 16 KiB with 5 bytes each, plus the framing.
+func gzipBound(n int) int64 { return int64(n) + int64(n)/1000 + 64 }
+
 type byteCounter int64
 
 func (c *byteCounter) Write(p []byte) (int, error) {
@@ -989,9 +1063,38 @@ func (s *gzipSizer) size(body []byte) (int64, error) {
 	return int64(s.count), nil
 }
 
-func checkHTMLReferences(dir string, files map[string]FileDigest, path string, body []byte) error {
-	for _, match := range htmlRef.FindAllSubmatch(body, -1) {
-		ref := strings.TrimSpace(string(match[1]))
+// nextHTMLReference returns the next href="…" or src="…" value that is not
+// empty, and the text behind it. It finds what the expression
+// (?:href|src)="([^"]+)" finds, which took half of the whole verification.
+func nextHTMLReference(body []byte) (value, rest []byte, ok bool) {
+	for {
+		at := bytes.Index(body, []byte(`="`))
+		if at < 0 {
+			return nil, nil, false
+		}
+		name := body[:at]
+		body = body[at+2:]
+		if !bytes.HasSuffix(name, []byte("href")) && !bytes.HasSuffix(name, []byte("src")) {
+			continue
+		}
+		end := bytes.IndexByte(body, '"')
+		if end < 0 {
+			return nil, nil, false
+		}
+		if end > 0 {
+			return body[:end], body[end+1:], true
+		}
+	}
+}
+
+func checkHTMLReferences(files map[string]FileDigest, path string, body []byte) error {
+	for {
+		value, rest, ok := nextHTMLReference(body)
+		if !ok {
+			return nil
+		}
+		body = rest
+		ref := strings.TrimSpace(string(value))
 		if ref == "" || strings.HasPrefix(ref, "#") || strings.HasPrefix(ref, "mailto:") || strings.HasPrefix(ref, "tel:") || strings.HasPrefix(ref, "http://") || strings.HasPrefix(ref, "https://") {
 			continue
 		}
@@ -1008,27 +1111,16 @@ func checkHTMLReferences(dir string, files map[string]FileDigest, path string, b
 			return fmt.Errorf("portalcheck: broken link %s in %s", ref, path)
 		}
 	}
-	return nil
 }
 
-func checkMixedVersionAssets(dir string, files map[string]FileDigest) error {
-	for path := range files {
-		if !strings.HasPrefix(path, "assets/") {
-			continue
-		}
-		base := filepath.Base(path)
-		match := shaPrefixName.FindStringSubmatch(base)
-		if match == nil {
-			return fmt.Errorf("portalcheck: asset is not content-addressed: %s", path)
-		}
-		body, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path)))
-		if err != nil {
-			return fmt.Errorf("portalcheck: unreadable asset")
-		}
-		sum := sha256.Sum256(body)
-		if hex.EncodeToString(sum[:4]) != match[1] {
-			return fmt.Errorf("portalcheck: asset hash prefix mismatch: %s", path)
-		}
+// checkAssetName requires the start of the verified content hash in the name.
+func checkAssetName(digest FileDigest) error {
+	match := shaPrefixName.FindStringSubmatch(filepath.Base(digest.Path))
+	if match == nil {
+		return fmt.Errorf("portalcheck: asset is not content-addressed: %s", digest.Path)
+	}
+	if !strings.HasPrefix(digest.SHA256, "sha256:"+match[1]) {
+		return fmt.Errorf("portalcheck: asset hash prefix mismatch: %s", digest.Path)
 	}
 	return nil
 }
@@ -1200,11 +1292,15 @@ func checkOfficialPin(pin *officialPin) error {
 	return nil
 }
 
-func checkOfficialPages(dir string, files map[string]FileDigest, pin *officialPin, officialOnly bool) error {
+func isOfficialRecordPage(path string) bool {
+	return strings.HasPrefix(path, "fiscalizacao/registro/") && strings.HasSuffix(path, "/index.html")
+}
+
+func checkOfficialCensus(files map[string]FileDigest, pin *officialPin) error {
 	records := 0
 	indexes := 0
 	for path := range files {
-		if strings.HasPrefix(path, "fiscalizacao/registro/") && strings.HasSuffix(path, "/index.html") {
+		if isOfficialRecordPage(path) {
 			records++
 		}
 		if path == "fiscalizacao/index.html" || (strings.HasPrefix(path, "fiscalizacao/pagina/") && strings.HasSuffix(path, "/index.html")) {
@@ -1221,37 +1317,32 @@ func checkOfficialPages(dir string, files map[string]FileDigest, pin *officialPi
 	if records != pin.Rows || indexes != expectedIndexes {
 		return fmt.Errorf("portalcheck: official page census mismatch")
 	}
-	for path := range files {
-		if !strings.HasPrefix(path, "fiscalizacao/registro/") || !strings.HasSuffix(path, "/index.html") {
-			continue
+	return nil
+}
+
+func checkOfficialRecord(body []byte, officialOnly bool) error {
+	if !bytes.Contains(body, []byte("não é certidão negativa")) {
+		return fmt.Errorf("portalcheck: official page lacks negative-certificate limit")
+	}
+	linked := bytes.Contains(body, []byte("Vinculado a posto"))
+	unlinked := bytes.Contains(body, []byte("Sem vínculo de posto")) || bytes.Contains(body, []byte("Vínculo ambíguo"))
+	hasStationHref := bytes.Contains(body, []byte("href=\"/postos/"))
+	if officialOnly && hasStationHref {
+		return fmt.Errorf("portalcheck: official-only page links a station page")
+	}
+	switch {
+	case linked && unlinked:
+		return fmt.Errorf("portalcheck: contradictory official association")
+	case linked:
+		if !officialOnly && !hasStationHref {
+			return fmt.Errorf("portalcheck: linked official page lacks station link")
 		}
-		body, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path)))
-		if err != nil {
-			return fmt.Errorf("portalcheck: unreadable official page")
+	case unlinked:
+		if hasStationHref {
+			return fmt.Errorf("portalcheck: unlinked official page has station link")
 		}
-		if !bytes.Contains(body, []byte("não é certidão negativa")) {
-			return fmt.Errorf("portalcheck: official page lacks negative-certificate limit")
-		}
-		linked := bytes.Contains(body, []byte("Vinculado a posto"))
-		unlinked := bytes.Contains(body, []byte("Sem vínculo de posto")) || bytes.Contains(body, []byte("Vínculo ambíguo"))
-		hasStationHref := bytes.Contains(body, []byte("href=\"/postos/"))
-		if officialOnly && hasStationHref {
-			return fmt.Errorf("portalcheck: official-only page links a station page")
-		}
-		switch {
-		case linked && unlinked:
-			return fmt.Errorf("portalcheck: contradictory official association")
-		case linked:
-			if !officialOnly && !hasStationHref {
-				return fmt.Errorf("portalcheck: linked official page lacks station link")
-			}
-		case unlinked:
-			if hasStationHref {
-				return fmt.Errorf("portalcheck: unlinked official page has station link")
-			}
-		default:
-			return fmt.Errorf("portalcheck: official page lacks association state")
-		}
+	default:
+		return fmt.Errorf("portalcheck: official page lacks association state")
 	}
 	return nil
 }

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -124,5 +125,26 @@ func TestETagConditional(t *testing.T) {
 	}
 	if w2.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("cache header = %q", w2.Header().Get("Cache-Control"))
+	}
+}
+
+// Cloudflare turns a strong tag into a weak one when it compresses, so the tag
+// that comes back differs from the one the origin wrote.
+func TestIfNoneMatchComparesWeakly(t *testing.T) {
+	for _, tc := range []struct {
+		header, etag string
+		want         bool
+	}{
+		{`W/"abc"`, `"abc"`, true}, {`"abc"`, `W/"abc"`, true}, {`W/"abc"`, `W/"abc"`, true}, {`"abc"`, `"abc"`, true},
+		{`"x", W/"abc"`, `"abc"`, true}, {`*`, `"abc"`, true},
+		{`W/"abd"`, `"abc"`, false}, {`abc`, `"abc"`, false}, {``, `"abc"`, false}, {`W/`, `"abc"`, false},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		if tc.header != "" {
+			r.Header.Set("If-None-Match", tc.header)
+		}
+		if got := IfNoneMatch(r, tc.etag); got != tc.want {
+			t.Errorf("If-None-Match %s against %s: %v", tc.header, tc.etag, got)
+		}
 	}
 }

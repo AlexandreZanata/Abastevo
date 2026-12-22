@@ -47,7 +47,9 @@ its attribution and derived-database offer; preparation is not publication.
 `address_normalized` fields, and adds `address_facts` with one `source`, a whole
 `components` object and nullable `provenance`. External provenance binds input
 profile/reference/edition/hash, date, rights policy, license, attribution and
-match proof. ANP/municipality/unknown have no external provenance. The original
+match proof. ANP/municipality/unknown have no external provenance. The row
+checksum leaves out the input hash, reference, edition and rights-policy hash,
+as the [names](station-names-v3.md) do. The original
 station identity/authorization and absent coordinates remain unchanged. The Go
 loader adds canonical municipality identity metadata to the projection and
 retains the external proof in `registry_assertions.address_provenance`.

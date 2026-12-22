@@ -18,7 +18,11 @@ import (
 const (
 	SessionHardCap = 24 * time.Hour
 	// CleanupMargin reserves retry/queue time; it is not a capacity claim.
-	CleanupMargin         = 2 * time.Hour
+	CleanupMargin = 2 * time.Hour
+	// IntakeGrace is how long a due copy may wait for a pass before intake
+	// closes: cleanup starts at 22 h, new photos stop at 22 h 15 min, and the
+	// deletion promise stays 24 h.
+	IntakeGrace           = 15 * time.Minute
 	SweepTimeout          = 45 * time.Second
 	NamespaceSweepTimeout = 20 * time.Second
 	CopyDisposalTimeout   = 5 * time.Second
@@ -33,6 +37,8 @@ const (
 	// long transactions.
 	DefaultSweepBatch = 100
 	FinalCleanupBatch = 32
+	// UnusedReservationBatch bounds reservations closed without storage I/O.
+	UnusedReservationBatch = 1000
 )
 
 // SweepStore is the retention inventory port: batched selection plus
@@ -51,6 +57,9 @@ type SweepStore interface {
 	ReconcileFinalOutputs(context.Context, time.Time, int, func(context.Context, string) error) (FinalCleanupReport, error)
 	DeleteFinalCopy(context.Context, string, string, time.Time, func(context.Context, string) error) (bool, error)
 	CanDeleteQuarantine(context.Context, string) (bool, error)
+	// ReleaseUnusedReservations closes due reservations without any transfer:
+	// no byte was ever admitted for them, so nothing is deleted from storage.
+	ReleaseUnusedReservations(ctx context.Context, now time.Time, batch int) (int64, error)
 	ExpireIdleSessions(ctx context.Context, now time.Time, batch int) ([]domain.SessionRef, error)
 	ListStuckVerifying(ctx context.Context, cutoff time.Time, batch int) ([]domain.SessionRef, error)
 	ExpireStuckSession(ctx context.Context, id string, cutoff time.Time) error
@@ -98,8 +107,10 @@ type SweepDeps struct {
 // buckets plus the oldest incomplete reservation — counts, bytes
 // and one timestamp, never keys, hashes or payloads.
 type SweepReport struct {
-	ExpiredSessions    int
-	SkippedActive      int
+	ExpiredSessions int
+	SkippedActive   int
+	// QuarantinesDeleted counts closed originals, including reservations that
+	// never received a byte.
 	QuarantinesDeleted int
 	FinalsDeleted      int
 	ObjectsPurged      int64
@@ -234,6 +245,12 @@ func Sweep(ctx context.Context, deps SweepDeps) (SweepReport, error) {
 }
 
 func sweepOriginals(ctx context.Context, deps SweepDeps, now time.Time, rep *SweepReport) error {
+	released, err := deps.Store.ReleaseUnusedReservations(ctx, now, UnusedReservationBatch)
+	if err != nil {
+		return err
+	}
+	rep.ExpiredSessions += int(released)
+	rep.QuarantinesDeleted += int(released)
 	batch := min(deps.Batch, OriginalCleanupBatch)
 	expired, err := deps.Store.ExpireIdleSessions(ctx, now, batch)
 	if err != nil {

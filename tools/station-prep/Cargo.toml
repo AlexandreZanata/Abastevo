@@ -13,6 +13,10 @@ path = "src/lib.rs"
 
 [dependencies]
 csv = "1"
+# Known exception: pbf-craft 1.0.3 needs protobuf 2, which can crash on deeply
+# nested input (RUSTSEC-2024-0437, fixed in 3.7.2). Only extract_road_network,
+# prepare_ev_sites and prepare_osm use it, by hand on pinned OpenStreetMap
+# files; no server image has them. Remove this note when pbf-craft moves.
 pbf-craft = "1.0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }

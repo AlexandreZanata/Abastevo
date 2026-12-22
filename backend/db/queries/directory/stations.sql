@@ -103,9 +103,11 @@ WHERE public_search_name ILIKE '%' || @q::text || '%'
 ORDER BY id ASC
 LIMIT @limit_plus_one::int;
 
--- The first page never measures every station of the radius: the index hands
--- over the closest ones by the spherical distance, which differs from the exact
--- one by less than 1%, and that bounds how far the exact search must look.
+-- A page never measures every station of the radius: the index hands over the
+-- closest ones after the cursor by the spherical distance, which differs from
+-- the exact one by less than 1%, and that bounds how far the exact search looks.
+-- The rows are the candidates of a page: a few more than it holds, and those
+-- just before the cursor. The reader measures, orders and cuts them.
 
 -- name: NearbyStations :many
 WITH closest AS MATERIALIZED (
@@ -113,7 +115,8 @@ WITH closest AS MATERIALIZED (
     FROM (
         SELECT s.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography AS sphere_m
         FROM directory_stations AS s
-        WHERE s.current_point IS NOT NULL AND NOT @has_cursor::boolean
+        WHERE s.current_point IS NOT NULL AND (NOT @has_cursor::boolean
+            OR s.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography > sqlc.arg(after_dist)::float8 * 1.01 + 1)
         ORDER BY s.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography
         LIMIT @limit_plus_one::int
     ) AS k
@@ -121,16 +124,44 @@ WITH closest AS MATERIALIZED (
 SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at,
+    ST_Y(current_point::geometry)::float8 AS lat, ST_X(current_point::geometry)::float8 AS lon,
     ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) AS distance_m
 FROM directory_stations
 WHERE current_point IS NOT NULL
     AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography,
         LEAST(@radius_m::int, (SELECT reach_m FROM closest)))
-    AND (@has_cursor::boolean = FALSE OR
-        (ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) > @after_dist::float8) OR
-        (ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) = @after_dist::float8 AND id::text > @after_id::text))
-ORDER BY distance_m ASC, id::text ASC
-LIMIT @limit_plus_one::int;
+    AND (NOT @has_cursor::boolean
+        OR directory_stations.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography >= sqlc.arg(after_dist)::float8 * 0.99 - 1)
+ORDER BY distance_m ASC, id::text ASC;
+
+-- The nearby index holds every positioned station in memory. These queries fill
+-- it, and must return what NearbyStations and SearchPageReferences return.
+
+-- Every write gives a row a new xmin, so the counts or the sums change with any
+-- station, active identifier or official registry run.
+-- name: NearbyIndexVersion :one
+SELECT concat_ws(' ',
+    (SELECT count(*) || ':' || COALESCE(sum(s.xmin::text::bigint), 0) FROM directory_stations AS s WHERE s.current_point IS NOT NULL),
+    (SELECT count(*) || ':' || COALESCE(sum(i.xmin::text::bigint), 0) FROM directory_identifiers AS i WHERE i.valid_to IS NULL),
+    (SELECT count(*) || ':' || COALESCE(sum(a.xmin::text::bigint + r.xmin::text::bigint), 0)
+     FROM registry_assertions AS a
+     JOIN registry_source_runs AS r ON r.id = a.run_id
+     WHERE a.source IN ('registry-csv', 'registry-api')))::text AS version;
+
+-- name: NearbyIndexStations :many
+SELECT s.id, s.display_name, s.legal_name, s.address_source, s.address, s.municipality_code, s.state,
+    ST_AsText(s.current_point) AS current_point_wkt, s.current_quality, s.current_revision_id,
+    ST_Y(s.current_point::geometry)::float8 AS lat, ST_X(s.current_point::geometry)::float8 AS lon,
+    COALESCE(i.normalized_value, '')::text AS cnpj
+FROM directory_stations AS s
+LEFT JOIN LATERAL (
+    SELECT normalized_value FROM directory_identifiers
+    WHERE station_id = s.id AND kind = 'CNPJ' AND valid_to IS NULL
+    LIMIT 1
+) AS i ON TRUE
+WHERE s.current_point IS NOT NULL AND s.id > @after_id::uuid
+ORDER BY s.id
+LIMIT @page_size::int;
 
 -- name: StationCNPJ :one
 SELECT normalized_value FROM directory_identifiers

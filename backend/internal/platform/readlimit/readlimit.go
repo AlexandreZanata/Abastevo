@@ -1,5 +1,5 @@
-// Package readlimit bounds how fast one client address may run anonymous reads
-// that cost real database work. It is in-process and approximate on purpose:
+// Package readlimit bounds how fast one client address may run anonymous
+// requests that cost real work. It is in-process and approximate on purpose:
 // it protects the shared host from one busy client, it is not a quota. Mobile
 // carriers put many people behind one address, so the allowance is generous
 // and the table forgets idle clients.
@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	identity "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
 )
 
@@ -88,6 +89,8 @@ type Limiter struct {
 	*Allowance[netip.Prefix]
 	client func(*http.Request) (string, error)
 	costly func(*http.Request) bool
+	// Refused, when set before the first request, observes every refusal.
+	Refused func()
 }
 
 // New allows perSecond sustained reads per client. perSecond <= 0 disables the
@@ -96,7 +99,16 @@ func New(perSecond int, client func(*http.Request) (string, error), costly func(
 	if perSecond <= 0 {
 		return nil
 	}
-	return &Limiter{NewAllowance[netip.Prefix](perSecond*burstSeconds, time.Second/time.Duration(perSecond), now), client, costly}
+	return NewBurst(perSecond, perSecond*burstSeconds, client, costly, now)
+}
+
+// NewBurst is New with an explicit saving: how many requests an idle client
+// may send in one moment.
+func NewBurst(perSecond, burst int, client func(*http.Request) (string, error), costly func(*http.Request) bool, now func() time.Time) *Limiter {
+	if perSecond <= 0 || burst <= 0 {
+		return nil
+	}
+	return &Limiter{NewAllowance[netip.Prefix](burst, time.Second/time.Duration(perSecond), now), client, costly, nil}
 }
 
 // Middleware refuses a client that ran out of allowance with 429.
@@ -107,6 +119,9 @@ func (l *Limiter) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if l.costly(r) {
 			if wait := l.spend(r); wait > 0 {
+				if l.Refused != nil {
+					l.Refused()
+				}
 				w.Header().Set("Retry-After", RetryAfter(wait))
 				httpapi.WriteError(w, r, http.StatusTooManyRequests, "request.rate-limited", "too many requests, try again shortly", nil)
 				return
@@ -122,13 +137,7 @@ func Subject(address string) (netip.Prefix, bool) {
 	if err != nil {
 		return netip.Prefix{}, false
 	}
-	ip = ip.Unmap().WithZone("")
-	bits := 64
-	if ip.Is4() {
-		bits = 32
-	}
-	prefix, err := ip.Prefix(bits)
-	return prefix, err == nil
+	return identity.ClientNetwork(ip, identity.ClientIPv6Bits), true
 }
 
 func (l *Limiter) spend(r *http.Request) time.Duration {

@@ -46,62 +46,29 @@ func (r *Reader) ReadRankingAt(ctx context.Context, q application.RankingQuery, 
 	if err != nil {
 		return application.RankingData{}, application.ErrInvalidFilter
 	}
-	queries := official.New(r.pool)
+	scoped := rankingQueries{official.New(r.pool)}
 	uf, municipality := rankingGeographyFilters(q)
-	scoped := rankingQueries{queries}
-	aggregates, err := scoped.rankingMunicipalityAggregates(ctx, official.RankingMunicipalityAggregatesParams{
-		Uf:               uf,
-		MunicipalityCode: municipality,
-		RevisionID:       revUUID,
-		FuelProduct:      q.Product.Fuel,
-		Unit:             q.Product.Unit,
-	})
-	if err != nil {
-		return application.RankingData{}, err
+	read := func(ctx context.Context) (rankingCoverage, error) {
+		return scoped.coverage(ctx, q, revUUID)
 	}
-	sourceStations, err := scoped.rankingSourceStations(ctx, official.RankingSourceStationsParams{
-		RevisionID:       revUUID,
-		Uf:               uf,
-		MunicipalityCode: municipality,
-	})
-	if err != nil {
-		return application.RankingData{}, err
+	var coverage rankingCoverage
+	// One municipality is cheap to read; a state costs as much as the country.
+	if r.coverage != nil && municipality == "" {
+		coverage, err = r.coverage.get(ctx, rankingCoverageKey{
+			revision: revision.RevisionID, fuel: q.Product.Fuel, unit: q.Product.Unit, uf: uf,
+		}, read)
+	} else {
+		coverage, err = read(ctx)
 	}
-	sourceObservations, err := scoped.rankingSourceObservations(ctx, official.RankingSourceObservationsParams{
-		RevisionID:       revUUID,
-		FuelProduct:      q.Product.Fuel,
-		Unit:             q.Product.Unit,
-		Uf:               uf,
-		MunicipalityCode: municipality,
-	})
 	if err != nil {
 		return application.RankingData{}, err
 	}
 	data := application.RankingData{
-		Revision:           revision,
-		Municipalities:     make([]application.MunicipalityAggregate, 0, len(aggregates)),
-		SourceStations:     sourceStations,
-		SourceObservations: sourceObservations,
-	}
-	for _, row := range aggregates {
-		data.Municipalities = append(data.Municipalities, application.MunicipalityAggregate{
-			State:            row.State.String,
-			MunicipalityCode: row.MunicipalityCode.String,
-			SumMilliBrl:      row.SumMilliBrl,
-			ObservationCount: row.ObservationCount,
-			MinMilliBrl:      row.MinMilliBrl,
-			MaxMilliBrl:      row.MaxMilliBrl,
-		})
-	}
-	if q.Geography.Level == "COUNTRY" {
-		data.UnlocatedObservations, err = queries.RankingUnlocatedObservations(ctx, official.RankingUnlocatedObservationsParams{
-			RevisionID:  revUUID,
-			FuelProduct: q.Product.Fuel,
-			Unit:        q.Product.Unit,
-		})
-		if err != nil {
-			return application.RankingData{}, err
-		}
+		Revision:              revision,
+		Municipalities:        coverage.municipalities,
+		SourceStations:        coverage.sourceStations,
+		SourceObservations:    coverage.sourceObservations,
+		UnlocatedObservations: coverage.unlocatedObservations,
 	}
 	if q.Metric.Kind == "OBSERVATION_PRICE" {
 		hasAfter := q.After != nil
@@ -169,9 +136,64 @@ func optionalText(value pgtype.Text) *string {
 	return &text
 }
 
-// rankingQueries picks the municipality query when one is selected; both
-// forms return the same rows.
+// rankingQueries picks the cheapest query for the geography; every form
+// returns the same rows.
 type rankingQueries struct{ q *official.Queries }
+
+// coverage reads what a ranking says about its whole geography.
+func (s rankingQueries) coverage(ctx context.Context, q application.RankingQuery, revision pgtype.UUID) (rankingCoverage, error) {
+	uf, municipality := rankingGeographyFilters(q)
+	aggregates, err := s.rankingMunicipalityAggregates(ctx, official.RankingMunicipalityAggregatesParams{
+		Uf:               uf,
+		MunicipalityCode: municipality,
+		RevisionID:       revision,
+		FuelProduct:      q.Product.Fuel,
+		Unit:             q.Product.Unit,
+	})
+	if err != nil {
+		return rankingCoverage{}, err
+	}
+	out := rankingCoverage{municipalities: make([]application.MunicipalityAggregate, 0, len(aggregates))}
+	for _, row := range aggregates {
+		out.municipalities = append(out.municipalities, application.MunicipalityAggregate{
+			State:            row.State.String,
+			MunicipalityCode: row.MunicipalityCode.String,
+			SumMilliBrl:      row.SumMilliBrl,
+			ObservationCount: row.ObservationCount,
+			MinMilliBrl:      row.MinMilliBrl,
+			MaxMilliBrl:      row.MaxMilliBrl,
+		})
+	}
+	out.sourceStations, err = s.rankingSourceStations(ctx, official.RankingSourceStationsParams{
+		RevisionID:       revision,
+		Uf:               uf,
+		MunicipalityCode: municipality,
+	})
+	if err != nil {
+		return rankingCoverage{}, err
+	}
+	out.sourceObservations, err = s.rankingSourceObservations(ctx, official.RankingSourceObservationsParams{
+		RevisionID:       revision,
+		FuelProduct:      q.Product.Fuel,
+		Unit:             q.Product.Unit,
+		Uf:               uf,
+		MunicipalityCode: municipality,
+	})
+	if err != nil {
+		return rankingCoverage{}, err
+	}
+	if q.Geography.Level == "COUNTRY" {
+		out.unlocatedObservations, err = s.q.RankingUnlocatedObservations(ctx, official.RankingUnlocatedObservationsParams{
+			RevisionID:  revision,
+			FuelProduct: q.Product.Fuel,
+			Unit:        q.Product.Unit,
+		})
+		if err != nil {
+			return rankingCoverage{}, err
+		}
+	}
+	return out, nil
+}
 
 func (s rankingQueries) rankingMunicipalityAggregates(ctx context.Context, p official.RankingMunicipalityAggregatesParams) ([]official.RankingMunicipalityAggregatesRow, error) {
 	if p.MunicipalityCode == "" {
@@ -191,6 +213,9 @@ func (s rankingQueries) rankingMunicipalityAggregates(ctx context.Context, p off
 }
 
 func (s rankingQueries) rankingSourceStations(ctx context.Context, p official.RankingSourceStationsParams) (int64, error) {
+	if p.MunicipalityCode == "" && p.Uf == "" {
+		return s.q.RankingSourceStationsAll(ctx, p.RevisionID)
+	}
 	if p.MunicipalityCode == "" {
 		return s.q.RankingSourceStations(ctx, p)
 	}
@@ -200,6 +225,11 @@ func (s rankingQueries) rankingSourceStations(ctx context.Context, p official.Ra
 }
 
 func (s rankingQueries) rankingSourceObservations(ctx context.Context, p official.RankingSourceObservationsParams) (int64, error) {
+	if p.MunicipalityCode == "" && p.Uf == "" {
+		return s.q.RankingSourceObservationsAll(ctx, official.RankingSourceObservationsAllParams{
+			RevisionID: p.RevisionID, FuelProduct: p.FuelProduct, Unit: p.Unit,
+		})
+	}
 	if p.MunicipalityCode == "" {
 		return s.q.RankingSourceObservations(ctx, p)
 	}

@@ -33,6 +33,7 @@ type Store struct {
 	pool             *pgxpool.Pool
 	intakeConfigured bool
 	maxPendingPhotos int
+	maxInProgress    int
 }
 
 // NewStore wires the owned generated queries to a pool.
@@ -40,10 +41,11 @@ func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
 }
 
-// NewIntakeStore is mandatory for production admission. Zero keeps photos
-// closed until the deployment supplies a measured pending-photo budget.
+// NewIntakeStore is mandatory for production admission. maxPendingPhotos bounds
+// the sessions whose copies still wait for deletion; zero keeps photos closed.
 func NewIntakeStore(pool *pgxpool.Pool, maxPendingPhotos int) *Store {
-	return &Store{pool: pool, intakeConfigured: true, maxPendingPhotos: maxPendingPhotos}
+	return &Store{pool: pool, intakeConfigured: true, maxPendingPhotos: maxPendingPhotos,
+		maxInProgress: min(maxPendingPhotos, maxPhotosInProgress)}
 }
 
 // ObjectData carries one verified snapshot for atomic persistence.
@@ -172,8 +174,17 @@ func (s *Store) ReserveSession(ctx context.Context, sess domain.Session, budget 
 		if err := tq.LockIntakeAdmission(ctx); err != nil {
 			return domain.Session{}, false, err
 		}
+		// A reservation holds no shared place until its bytes start to
+		// arrive (ClaimUpload); a full store still refuses it early.
 		if err := s.requireIntake(ctx, tq, 1); err != nil {
 			return domain.Session{}, false, err
+		}
+		places, err := tq.CountContributorPhotoPlaces(ctx, sess.ContributorRef)
+		if err != nil {
+			return domain.Session{}, false, err
+		}
+		if places >= s.contributorPlaces() {
+			return domain.Session{}, false, domain.ErrQuotaDenied
 		}
 	}
 	inserted, err := tq.InsertSession(ctx, evidence.InsertSessionParams{
@@ -490,6 +501,33 @@ func (s *Store) ExpireIdleSessions(ctx context.Context, now time.Time, batch int
 		out = append(out, domain.SessionRef{ID: uuidString(row.ID), QuarantineKey: row.QuarantineKey})
 	}
 	return out, nil
+}
+
+// ReleaseUnusedReservations closes due reservations that never started a
+// transfer. They hold no bytes, so no storage call is needed. One that turns
+// out to have a transfer stays with the ordinary original cleanup.
+func (s *Store) ReleaseUnusedReservations(ctx context.Context, now time.Time, batch int) (int64, error) {
+	n, err := checkBatch(batch)
+	if err != nil {
+		return 0, err
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := evidence.New(tx)
+	ids, err := q.ExpireUnusedReservations(ctx, evidence.ExpireUnusedReservationsParams{
+		Now: pgTime(now), CleanupCutoff: pgTime(now.Add(-application.CopyRetention + application.CleanupMargin)), Batch: n,
+	})
+	if err != nil || len(ids) == 0 {
+		return 0, err
+	}
+	released, err := q.ConfirmUnusedReservations(ctx, ids)
+	if err != nil {
+		return 0, err
+	}
+	return released, tx.Commit(ctx)
 }
 
 // ListStuckVerifying lists VERIFYING sessions older than the cutoff: the

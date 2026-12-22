@@ -15,7 +15,13 @@ func TestDevelopmentStorageProxyRefusesAnonymousWrongBucketConsoleAndMethods(t *
 		{"GET", "/console/?X-Amz-Signature=fake", "abastevo-dev-photos"},
 	} {
 		w := httptest.NewRecorder()
-		DevelopmentStorageProxy(tc.bucket).ServeHTTP(w, httptest.NewRequest(tc.method, tc.path, nil))
+		// Even an accepted signature opens no other bucket, route or method;
+		// without a verifier nothing passes.
+		verify := func(*http.Request) error { return nil }
+		if tc.path == "/abastevo-dev-photos/private" {
+			verify = nil
+		}
+		DevelopmentStorageProxy(tc.bucket, verify).ServeHTTP(w, httptest.NewRequest(tc.method, tc.path, nil))
 		if w.Code != http.StatusForbidden {
 			t.Fatalf("%s=%d", tc.path, w.Code)
 		}

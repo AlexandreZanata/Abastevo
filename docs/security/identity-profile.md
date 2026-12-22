@@ -72,9 +72,22 @@ Production signs with `crypto/rand`; test-only determinism never ships.
 
 The identity endpoints use JSON objects of at most 64 KiB. Unknown or duplicate
 fields (including case aliases), trailing JSON/text and private JWK members are
-rejected. Anonymous challenge/registration quotas use a daily HMAC of the socket
-peer IP plus the fingerprint; untrusted forwarding headers never select an owner.
-Only public `EC`/`P-256` JWK coordinates are accepted.
+rejected. Only public `EC`/`P-256` JWK coordinates are accepted.
+
+These allowances per clock hour bound the three routes:
+
+| Allowance | Challenges | Registrations and rotations |
+|-----------|----------------|-----------------------------|
+| One key fingerprint | 60 | 10 |
+| One client: an IPv4 address or an IPv6 /64 | 1,200 | 100 new keys |
+| One IPv6 /48 | no limit | 400 new keys |
+
+The client allowance is larger because a mobile carrier or an office puts many
+people behind one address. A fingerprint that is already registered does not spend
+it: installed apps register again whenever they start, and that creates nothing.
+The key allowance always counts. Addresses are stored only as an HMAC digest that
+changes every day. Forwarding headers count only from a trusted proxy. A refusal
+is 429 `identity.quota-exceeded` with `Retry-After`.
 
 Registration signs the eight bodyless profile lines for the actual POST path,
 query and configured authority. Its challenge/nonce binds the independently
@@ -92,3 +105,7 @@ path, authority or query invalidates the proof. Challenge metadata and verificat
 time come from the server. Failure consumes neither challenge; successful rotation
 consumes both and revokes the old key atomically. This implements B-BR-004/005
 without password recovery or a tenant model.
+
+A 401 judges the proof. When the server cannot check it, for example because the
+database does not answer, the evidence, community, privacy and Premium routes and
+the key check of the account binding answer 503 instead, so a phone keeps its key.

@@ -16,8 +16,63 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
   retained-generations/gen-…/
   state.json                         enterprise-portal-release-v1, mode 0600
   .promote.lock                      flock shared by promote, rollback, withdraw, retain, prune
-  candidates/, portal-refresh-state.json, map/   owned by other tools
+  candidates/                        builds of the refresh job, not served
+  portal-refresh-state.json          receipt of the last refresh run
+  refresh-requested                  operator request, removed by the run that honours it
+  map/                               owned by the map tools
 ```
+
+## A refresh run
+
+- Only one refresh runs at a time (`.portal-refresh.lock`). A second one waits
+  up to 90 seconds, which covers the drain of an old worker, and then goes back
+  to the queue. The wait uses up no attempt.
+- The 15-minute schedule adds no job while one is queued or running. The
+  refresh that follows an export build is always queued.
+- A run that would change only the design of the pages (new templates, styles or
+  generator, same export and same official pin) waits for the quiet hours,
+  02:00-05:00 UTC, and writes `last_outcome: deferred` until then. Never
+  delayed: a new export, a correction, a withdrawal, a changed site option, and
+  a build that uses other hashed landing files (`serving_key` in `state.json`),
+  because a new landing no longer has the files that the live pages load.
+- To publish a new design at once, leave a request. The next run, at most 15
+  minutes later, honours it and removes it when it succeeds. "One-off cleanup"
+  below says how to read `ROOT`:
+
+  ```sh
+  kubectl -n abastevo-temp exec deploy/abastevo-temp-api -c worker -- /portalrelease refresh --root "$ROOT"
+  ```
+
+- A shutdown ends a run between two files. The live release and the refresh
+  receipt stay as they were, the job returns to the queue with its attempt, and
+  partial folders stay on disk for the next run.
+- `state.json` stores the inputs of each release: `generation_key`,
+  `export_content_sha256` and the official pin. A run whose inputs equal those
+  of the live release only writes its receipt (`last_outcome: noop`), whatever
+  an earlier receipt says.
+- A finished candidate has a record beside it, `candidates/<name>.json`. A run
+  that finds a record with its own inputs skips the generation and promotes
+  that candidate. The promotion verifies every file as usual; a damaged
+  candidate is deleted and built again in the same run.
+- The promotion reads each candidate file once and checks its hash, privacy
+  rules, links and size budgets on those same bytes. The release is then placed
+  by hard links, so the second check only compares the inode, size and
+  modification time of every file, and the hash of the manifest. If any file
+  had to be copied, everything is read again.
+- A run deletes every other folder that the generator left in `candidates/`
+  after it wrote its receipt, so do not keep anything there under a `portal-`
+  name.
+- Each export build first cleans `candidates/` of the export root. It keeps the
+  export that `state.json` names, the newest three, and everything younger than
+  a day.
+- Once `current` has moved, a run always writes `state.json` before it stops.
+- A process killed between those two steps leaves them apart. The next run
+  repairs that before anything else (`portalgen.Recover`): it rebuilds the
+  entry of the live release from its manifest, or finishes the withdrawal. It
+  refuses a release that is withdrawn, whose official identity is revoked, or
+  whose manifest does not match its hash.
+- A withdrawal writes its marks to `state.json` before the pointer moves, so a
+  kill never loses a revocation. A later pause does not soften one.
 
 ## B-BR-ESP-REL-01 — Release retention
 
@@ -137,4 +192,5 @@ The command refuses when:
 - there is no current release (after a withdrawal without fallback);
 - `current` and `state.json` disagree.
 
-Fix the pointer first; never edit `state.json` by hand.
+The next refresh repairs the second case; `portalrelease verify` shows when it
+is done. Never edit `state.json` by hand.

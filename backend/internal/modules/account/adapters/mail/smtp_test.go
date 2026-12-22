@@ -168,6 +168,8 @@ func TestSMTPDeliversSingleMIMECopyOverVerifiedTLS(t *testing.T) {
 		{"implicit", "pt-BR", domain.CodePurposeSignup, "criar sua conta", "Se não foi você"},
 		{"starttls", "en-US", domain.CodePurposeRecovery, "recover your account key", "If this wasn't you"},
 		{"implicit", "fr", domain.CodePurposeAttach, "adicionar ou alterar", "Se não foi você"},
+		{"implicit", "pt-BR", domain.CodePurposeExisting, "também troca a chave dessa conta", "Se não foi você"},
+		{"starttls", "en", domain.CodePurposeExisting, "also replaces the key of that account", "If this wasn't you"},
 	} {
 		t.Run(tt.tlsMode+"/"+tt.locale, func(t *testing.T) {
 			fixture := newSMTPFixture(t, tt.tlsMode == "implicit", true, false, "")

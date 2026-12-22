@@ -162,3 +162,28 @@ func TestNewRejectsNilLogger(t *testing.T) {
 		t.Error("expected error for nil logger, got nil")
 	}
 }
+
+// The orchestrator waits two seconds for the whole answer, so every check of
+// one round spends the same budget instead of starting its own.
+func TestChecksShareOneBudgetBelowTheProbeTimeout(t *testing.T) {
+	if DefaultTimeout >= 2*time.Second {
+		t.Fatalf("DefaultTimeout %v outlasts the probe", DefaultTimeout)
+	}
+	var logs bytes.Buffer
+	var deadlines []time.Time
+	check := Check{Name: "dependency", Fn: func(ctx context.Context) error {
+		deadline, _ := ctx.Deadline()
+		deadlines = append(deadlines, deadline)
+		return nil
+	}}
+	h, err := New(testLogger(t, &logs), 0, check, check)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readyStatus(t, h); got != http.StatusOK {
+		t.Fatalf("ready status = %d, want 200", got)
+	}
+	if len(deadlines) != 2 || deadlines[0].IsZero() || !deadlines[0].Equal(deadlines[1]) {
+		t.Fatalf("each check got its own budget: %v", deadlines)
+	}
+}

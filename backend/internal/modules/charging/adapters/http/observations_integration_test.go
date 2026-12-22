@@ -16,6 +16,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/charging/adapters/prepared"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/moderationsuite"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -73,7 +74,7 @@ func TestObservationCommandsAuthQuotaReplay(t *testing.T) {
 		}
 		return "", fmt.Errorf("forged")
 	}
-	CommandsHandler{Store: prepared.ObservationStore{Pool: pool}, Sessions: sessions}.RegisterRoutes(router)
+	CommandsHandler{Store: prepared.ObservationStore{Pool: pool, Cases: moderationsuite.ChargingCases(pool)}, Sessions: sessions}.RegisterRoutes(router)
 	post := func(body map[string]any) (int, map[string]any) {
 		t.Helper()
 		raw, _ := json.Marshal(body)
@@ -129,7 +130,7 @@ func TestObservationCommunityVoteReportAndOwnerReads(t *testing.T) {
 		}
 		return "", fmt.Errorf("forged")
 	}
-	CommandsHandler{Store: prepared.ObservationStore{Pool: pool}, Sessions: sessions}.RegisterRoutes(router)
+	CommandsHandler{Store: prepared.ObservationStore{Pool: pool, Cases: moderationsuite.ChargingCases(pool)}, Sessions: sessions}.RegisterRoutes(router)
 	call := func(method, target string, body map[string]any) (int, map[string]any) {
 		t.Helper()
 		raw, _ := json.Marshal(body)

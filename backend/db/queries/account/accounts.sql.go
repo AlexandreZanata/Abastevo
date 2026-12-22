@@ -35,15 +35,6 @@ func (q *Queries) ActiveQualityOwners(ctx context.Context, ids []pgtype.UUID) ([
 	return items, nil
 }
 
-const bumpCodeAttempts = `-- name: BumpCodeAttempts :exec
-UPDATE account_email_codes SET attempts = attempts + 1 WHERE id = $1
-`
-
-func (q *Queries) BumpCodeAttempts(ctx context.Context, id pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, bumpCodeAttempts, id)
-	return err
-}
-
 const consumeCode = `-- name: ConsumeCode :exec
 UPDATE account_email_codes SET consumed_at = $1 WHERE id = $2
 `
@@ -203,11 +194,13 @@ func (q *Queries) DeleteBinding(ctx context.Context, arg DeleteBindingParams) er
 const deleteCodeByID = `-- name: DeleteCodeByID :execrows
 
 DELETE FROM account_email_codes
-WHERE id = $1
+WHERE id = $1 AND attempts = 0
 `
 
 // SEC01-D quota rollback: compensate one issued code when downstream
-// delivery fails, so failed sends consume no budget rows.
+// delivery fails, so failed sends consume no budget rows. A code that took a
+// guess meanwhile stays as a dead row: the client can cause the failure by
+// hanging up, and the guess budget of the address must not forget it.
 func (q *Queries) DeleteCodeByID(ctx context.Context, id pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteCodeByID, id)
 	if err != nil {
@@ -775,6 +768,16 @@ func (q *Queries) InsertRefreshHistory(ctx context.Context, arg InsertRefreshHis
 	return err
 }
 
+const killGuessedCode = `-- name: KillGuessedCode :exec
+UPDATE account_email_codes SET consumed_at = COALESCE(consumed_at, issued_at)
+WHERE id = $1 AND attempts > 0
+`
+
+func (q *Queries) KillGuessedCode(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, killGuessedCode, id)
+	return err
+}
+
 const latestCode = `-- name: LatestCode :one
 SELECT id, address_hash, salt, hash, issued_at, attempts, consumed_at
 FROM account_email_codes
@@ -1304,6 +1307,26 @@ type SetAccountStatusParams struct {
 // row stays as an audit record.
 func (q *Queries) SetAccountStatus(ctx context.Context, arg SetAccountStatusParams) error {
 	_, err := q.db.Exec(ctx, setAccountStatus, arg.Status, arg.ID)
+	return err
+}
+
+const spendLiveCodeAttempts = `-- name: SpendLiveCodeAttempts :exec
+
+UPDATE account_email_codes SET attempts = attempts + 1
+WHERE address_hash = $1 AND consumed_at IS NULL
+  AND issued_at >= $2 AND attempts < $3::int
+`
+
+type SpendLiveCodeAttemptsParams struct {
+	AddressHash string             `json:"address_hash"`
+	LiveSince   pgtype.Timestamptz `json:"live_since"`
+	MaxAttempts int32              `json:"max_attempts"`
+}
+
+// A wrong guess was compared with every live code of the address, so each
+// one loses an attempt (domain.EmailCode.Live). The rows are already locked.
+func (q *Queries) SpendLiveCodeAttempts(ctx context.Context, arg SpendLiveCodeAttemptsParams) error {
+	_, err := q.db.Exec(ctx, spendLiveCodeAttempts, arg.AddressHash, arg.LiveSince, arg.MaxAttempts)
 	return err
 }
 

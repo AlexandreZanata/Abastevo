@@ -5,7 +5,7 @@ metadata:
   namespace: abastevo-temp
 spec:
   hard:
-    limits.cpu: '6'
+    limits.cpu: '8'
     limits.memory: 8Gi
     persistentvolumeclaims: '4'
     requests.cpu: '2'

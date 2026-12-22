@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport/analytics"
@@ -332,21 +331,17 @@ func TestRefreshRestartRecoveryAndOrphanCleanup(t *testing.T) {
 	if err := os.Remove(filepath.Join(portalRoot, refreshStateFile)); err != nil {
 		t.Fatal(err)
 	}
-	// The dot name is the generator's own temporary folder, left when the process stops in the middle of a build.
-	old := time.Now().Add(-48 * time.Hour)
-	aged := []string{"portal-orphan", ".portal-20261126T000000Z-0011223344556677.tmp-1234"}
-	recent := ".portal-20261222T000000Z-0011223344556677.tmp-5678"
-	for _, name := range append([]string{recent, "unrelated"}, aged...) {
-		dir := filepath.Join(portalRoot, refreshCandidates, name)
-		if err := os.MkdirAll(filepath.Join(dir, "page"), 0o700); err != nil {
+	// The dot name is the generator's own temporary folder, left when the
+	// process stops in the middle of a build. The refresh lock proves that
+	// nobody writes to any of them, so their age does not matter.
+	orphans := []string{"portal-orphan", ".portal-20261126T000000Z-0011223344556677.tmp-1234", ".portal-20261222T000000Z-0011223344556677.tmp-5678"}
+	for _, name := range append([]string{"unrelated"}, orphans...) {
+		if err := os.MkdirAll(filepath.Join(portalRoot, refreshCandidates, name, "page"), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if name == recent {
-			continue
-		}
-		if err := os.Chtimes(dir, old, old); err != nil {
-			t.Fatal(err)
-		}
+	}
+	if err := os.WriteFile(filepath.Join(portalRoot, refreshCandidates, "portal-orphan.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	if err := runRefresh(t, handler); err != nil {
 		t.Fatal(err)
@@ -358,15 +353,9 @@ func TestRefreshRestartRecoveryAndOrphanCleanup(t *testing.T) {
 	if len(state.Releases) != 1 {
 		t.Fatalf("restart created releases: %+v", state.Releases)
 	}
-	for _, name := range aged {
-		if _, err := os.Stat(filepath.Join(portalRoot, refreshCandidates, name)); !os.IsNotExist(err) {
-			t.Fatalf("orphan candidate %s retained", name)
-		}
-	}
-	for _, name := range []string{recent, "unrelated"} {
-		if _, err := os.Stat(filepath.Join(portalRoot, refreshCandidates, name)); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
+	entries, err := os.ReadDir(filepath.Join(portalRoot, refreshCandidates))
+	if err != nil || len(entries) != 1 || entries[0].Name() != "unrelated" {
+		t.Fatalf("candidates after the cleanup = %v %v, want only the unrelated folder", entries, err)
 	}
 	refresh, _ := loadRefreshState(portalRoot)
 	if refresh.LastOutcome != "noop" {
@@ -469,8 +458,12 @@ func TestRefreshLockIsExclusive(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer unlock()
-	if err := runRefresh(t, handler); !errors.Is(err, ErrRefreshBusy) {
+	err = runRefresh(t, handler)
+	if !errors.Is(err, ErrRefreshBusy) {
 		t.Fatal("busy refresh accepted", err)
+	}
+	if delay, ok := platformjobs.Postponed(err); !ok || delay <= 0 {
+		t.Fatalf("a busy lock would use up an attempt: %v %v", delay, ok)
 	}
 }
 

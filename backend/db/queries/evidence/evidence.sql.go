@@ -197,10 +197,46 @@ func (q *Queries) ClaimVerifying(ctx context.Context, id pgtype.UUID) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const confirmUnusedReservations = `-- name: ConfirmUnusedReservations :execrows
+UPDATE evidence_sessions AS s SET quarantine_deleted_at = now()
+WHERE s.id = ANY($1::uuid[]) AND s.status = 'EXPIRED' AND s.quarantine_deleted_at IS NULL
+ AND NOT EXISTS (SELECT 1 FROM evidence_upload_transfers t WHERE t.session_id = s.id)
+`
+
+func (q *Queries) ConfirmUnusedReservations(ctx context.Context, ids []pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, confirmUnusedReservations, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countContributorPhotoPlaces = `-- name: CountContributorPhotoPlaces :one
+SELECT count(*) FROM evidence_sessions s
+LEFT JOIN evidence_upload_transfers t ON t.session_id = s.id
+WHERE s.contributor_ref = $1 AND s.created_at > now()-interval '25 hours'
+ AND ((s.status = 'ISSUED' AND s.expires_at > now())
+  OR (s.quarantine_deleted_at IS NULL AND (s.status IN ('VERIFYING','READY','REJECTED') OR t.session_id IS NOT NULL))
+  OR EXISTS(SELECT 1 FROM evidence_final_outputs f WHERE f.session_id = s.id AND f.state != 'PURGED')
+  OR EXISTS(SELECT 1 FROM evidence_objects o WHERE o.session_id = s.id AND o.final_deleted_at IS NULL))
+`
+
+// One contributor's places: open reservations plus stored copies. Copies live
+// less than a day, so the owner index bounds this scan.
+func (q *Queries) CountContributorPhotoPlaces(ctx context.Context, contributorRef string) (int64, error) {
+	row := q.db.QueryRow(ctx, countContributorPhotoPlaces, contributorRef)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPendingPhotoSessions = `-- name: CountPendingPhotoSessions :one
 WITH originals AS MATERIALIZED (
- SELECT id FROM evidence_sessions WHERE quarantine_deleted_at IS NULL
- ORDER BY created_at,id LIMIT $1
+ SELECT s.id FROM evidence_sessions s
+ LEFT JOIN evidence_upload_transfers t ON t.session_id = s.id
+ WHERE s.quarantine_deleted_at IS NULL
+  AND (s.status IN ('VERIFYING','READY','REJECTED') OR t.session_id IS NOT NULL)
+ ORDER BY s.created_at,s.id LIMIT $1
 ), finals AS MATERIALIZED (
  SELECT DISTINCT session_id AS id FROM evidence_final_outputs WHERE state != 'PURGED'
  ORDER BY session_id LIMIT $1
@@ -213,10 +249,37 @@ SELECT count(DISTINCT pending.id) FROM (
 ) pending
 `
 
-// Each ordered distinct branch is capped before the cross-branch count;
+// Stored copies: sessions whose original or sanitized bytes may still exist.
+// A reservation that never started a transfer has none. Each ordered distinct
+// branch is capped before the cross-branch count;
 // duplicate keys/session never hide additional pending photo sessions.
 func (q *Queries) CountPendingPhotoSessions(ctx context.Context, scanLimit int32) (int64, error) {
 	row := q.db.QueryRow(ctx, countPendingPhotoSessions, scanLimit)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPhotosInProgress = `-- name: CountPhotosInProgress :one
+SELECT count(*) FROM (
+ SELECT s.id FROM evidence_sessions s
+ CROSS JOIN LATERAL (SELECT u.lease_until, u.received_at FROM evidence_upload_transfers u
+  WHERE u.session_id = s.id LIMIT 1) t
+ WHERE s.status IN ('ISSUED','VERIFYING') AND s.expires_at > now()
+  AND ((s.status = 'VERIFYING' AND t.received_at IS NOT NULL AND s.updated_at > now()-interval '1 hour')
+   OR (s.status = 'ISSUED' AND (t.lease_until > now() OR t.received_at > now()-interval '10 minutes')))
+ LIMIT $1
+) in_progress
+`
+
+// Photos in progress: a live transfer, a received photo whose completion is
+// still expected, or a verification whose job may still run. Older rows are no
+// longer work; they only count as stored copies. A session completed without a
+// received photo is no work either, or a few contributors could close intake
+// without sending a byte. LIMIT 1 keeps the lookup on the transfer key: a plain
+// join may start from the history of all transfers.
+func (q *Queries) CountPhotosInProgress(ctx context.Context, scanLimit int32) (int64, error) {
+	row := q.db.QueryRow(ctx, countPhotosInProgress, scanLimit)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -331,6 +394,50 @@ func (q *Queries) ExpireStuckSession(ctx context.Context, arg ExpireStuckSession
 	return result.RowsAffected(), nil
 }
 
+const expireUnusedReservations = `-- name: ExpireUnusedReservations :many
+UPDATE evidence_sessions AS s
+SET status = 'EXPIRED', updated_at = now()
+WHERE s.status = 'ISSUED' AND s.id IN (
+    SELECT inner_s.id FROM evidence_sessions AS inner_s
+    WHERE inner_s.status = 'ISSUED' AND inner_s.quarantine_deleted_at IS NULL
+      AND (inner_s.expires_at <= $1 OR inner_s.created_at <= $2)
+      AND NOT EXISTS (SELECT 1 FROM evidence_upload_transfers t WHERE t.session_id = inner_s.id)
+    ORDER BY inner_s.created_at ASC, inner_s.id ASC
+    LIMIT $3
+)
+RETURNING s.id
+`
+
+type ExpireUnusedReservationsParams struct {
+	Now           pgtype.Timestamptz `json:"now"`
+	CleanupCutoff pgtype.Timestamptz `json:"cleanup_cutoff"`
+	Batch         int32              `json:"batch"`
+}
+
+// A reservation that never started a transfer has no bytes: every byte path
+// records its transfer first (ClaimUploadTransfer) and needs an ISSUED row.
+// Expiry closes that admission; the confirmation below is a separate statement
+// so its fresh snapshot sees a transfer admitted just before the expiry.
+func (q *Queries) ExpireUnusedReservations(ctx context.Context, arg ExpireUnusedReservationsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, expireUnusedReservations, arg.Now, arg.CleanupCutoff, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const findByDHash = `-- name: FindByDHash :many
 SELECT id, session_id, final_key, dhash, created_at
 FROM evidence_objects
@@ -422,7 +529,7 @@ func (q *Queries) FinishFinalOutputWrite(ctx context.Context, arg FinishFinalOut
 const finishSweepObservation = `-- name: FinishSweepObservation :execrows
 UPDATE evidence_sweep_observation
 SET finished_at=now(),healthy= $1,
- last_success_at=CASE WHEN $1::boolean THEN now() ELSE last_success_at END
+ last_success_at=CASE WHEN $1::boolean THEN now() END
 WHERE singleton AND epoch= $2 AND finished_at IS NULL
  AND (NOT $1::boolean OR started_at > now()-interval '1 minute')
 `
@@ -432,6 +539,8 @@ type FinishSweepObservationParams struct {
 	Epoch   int64 `json:"epoch"`
 }
 
+// A failed pass clears last_success_at: it is the success that still authorizes
+// intake, not a history field.
 func (q *Queries) FinishSweepObservation(ctx context.Context, arg FinishSweepObservationParams) (int64, error) {
 	result, err := q.db.Exec(ctx, finishSweepObservation, arg.Healthy, arg.Epoch)
 	if err != nil {
@@ -944,14 +1053,17 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (p
 }
 
 const intakeObservationHealthy = `-- name: IntakeObservationHealthy :one
-SELECT healthy AND finished_at IS NOT NULL AND finished_at >= started_at
- AND last_success_at > now()-interval '3 minutes'
- AND last_success_at <= now() AND started_at <= now()
- AND started_at > now()-interval '3 minutes' AS healthy
+SELECT ((healthy AND finished_at >= started_at) OR finished_at IS NULL)
+ AND last_success_at > statement_timestamp()-interval '3 minutes'
+ AND last_success_at <= statement_timestamp() AND started_at <= statement_timestamp()
+ AND started_at > statement_timestamp()-interval '3 minutes' AS healthy
 FROM evidence_sweep_observation WHERE singleton
 `
 
-// Running, failed and missing attempts stay closed until a fenced success.
+// Failed and missing passes stay closed until a fenced success. While a pass
+// runs, the healthy pass before it still answers, for three minutes at most.
+// The caller may have waited for the admission lock, so its transaction time
+// can be older than the pass: compare with the time of this statement.
 func (q *Queries) IntakeObservationHealthy(ctx context.Context) (pgtype.Bool, error) {
 	row := q.db.QueryRow(ctx, intakeObservationHealthy)
 	var healthy pgtype.Bool
