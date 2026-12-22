@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-783..785: unsent company work before a sign out and in the choice of company -->
+<resources>
+    <string name="sign_out_trip_title">運行中の記録があります</string>
+    <string name="sign_out_trip_copy">ログアウトする前に、会社の画面で運行を一時停止または終了してください。今ログアウトすると、運行は開いたままになり、経路の記録は止まります。</string>
+    <string name="sign_out_leave_anyway">それでもログアウト</string>
+    <string name="sign_out_work_title">未送信の会社の記録</string>
+    <string name="sign_out_unchecked_title">すべてを確認できませんでした</string>
+    <string name="sign_out_records">記録: %1$d</string>
+    <string name="sign_out_photos">写真: %1$d</string>
+    <string name="sign_out_size">サイズ: %1$s</string>
+    <string name="sign_out_send">今すぐ送信</string>
+    <string name="sign_out_sending">送信中…</string>
+    <string name="sign_out_keep">端末に残してログアウト</string>
+    <string name="sign_out_keep_copy">残した場合、このアカウントで再びログインして会社を開いた後に送信されます。</string>
+    <string name="sign_out_loss_copy">アプリの削除、端末の初期化、または30日間オンラインで会社を開かない場合、記録は失われます。</string>
+    <string name="sign_out_offline">現在インターネットに接続していません。送信するには接続してください。</string>
+    <string name="sign_out_incomplete">すべては送信されませんでした。まだログインしたままです。</string>
+    <string name="sign_out_unchecked_copy">この端末には未送信の会社の記録が残っている可能性があります。確認するには、インターネットに接続して各会社を開いてください。</string>
+    <string name="enterprise_context_waiting">この端末からの未送信: %1$d</string>
+    <string name="enterprise_context_waiting_unchecked">すべての会社の未送信記録を確認できませんでした。会社を開いて確認してください。</string>
+</resources>

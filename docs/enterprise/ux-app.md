@@ -427,8 +427,16 @@ with its own delivery status. Accepted means received for review, never approved
 or the month closed first, the app keeps both versions, says that the record did not change and asks the
 author to check the current decision (B-BR-EMP-635, BUC-EMP-346).
 
-The trip action resubmits an existing record. The wider target below still covers editing trip fields,
-offline lookup and correction of expenses, notifications and the home list of returned items.
+**What the author can do on a returned trip.** “Adicionar nota” saves a note on the device with the time of the end of
+the trip. “Reenviar para revisão” waits until every logbook entry was received. Only the company corrects a reading, a
+time or the vehicle, and the screen says so (B-BR-EMP-782, BUC-EMP-402). Every decision of a trip, fueling or expense
+ends with one line that names who acts next (B-BR-EMP-781).
+
+**Own reimbursements.** “Reembolsos” on the home shows the open total and, for each cost paid out of pocket, the
+amount due, paid and still open. “Mostrar também as já pagas” adds the settled ones. The answer stays in memory with the
+time it was received and is cleared with the company, account or session (B-BR-EMP-780, BUC-EMP-401).
+
+The wider target below still covers the offline lookup of a decision, notifications and the home list of returned items.
 
 Screens: [expenses-finance](modules/expenses-finance.md) (my submissions), plus the record's module. Offline (BR-REV-005).
 **Steps.** 1) A notification, or "Returned to me" on the home, opens the record with the reviewer's reason at the top. 2) The author edits the fields or adds the missing receipt. 3) "Reenviar" saves a new version on the device; the review state stays `RETURNED` until the server accepts it. 4) If the record changed meanwhile, it shows "Precisa de revisão" and both versions are kept.
@@ -446,12 +454,13 @@ flowchart LR
 ### 4.17 Logging out with pending data
 
 Screens: SCR-OFFL-04 (UC-OFFL-06, BR-PRIV-017).
-**Steps.** 1) "Sair" is in the account block of the home. 2) With a trip in progress, the app first asks the driver to pause or finish it, so that tracking never runs without a session. 3) With pending sends, a dialog shows their count and size and offers "Enviar agora" (online), "Manter neste aparelho" and "Cancelar". 4) The dialog says that uninstalling the app or resetting the phone loses what was not sent (BR-OFFL-013, BR-OFFL-014). 5) Logging out removes the session and locks the organization's local data; the same account sends what was kept at its next login.
+**Steps.** 1) "Sair" is in the account block of the home. 2) With a trip in progress, the app first asks the driver to pause or finish it and says that leaving stops the track; "Sair mesmo assim" is still possible, because an archived company accepts neither command (B-BR-EMP-784). 3) With pending sends, a dialog shows their count and size and offers "Enviar agora" (online), "Manter neste aparelho" and "Cancelar". 4) The dialog says that uninstalling the app or resetting the phone loses what was not sent (BR-OFFL-013, BR-OFFL-014). 5) Logging out removes the session and locks the organization's local data; the same account sends what was kept after its next login, once it opens the company (EDR-439). 6) Company data that could not be read is announced as not checked, never as zero. The choice of company shows what waits in each one (B-BR-EMP-785).
 
 ```mermaid
 flowchart LR
   O[Log out] --> T{Trip in progress?}
   T -- yes --> Z[Pause or finish first]
+  Z -- leave anyway --> P
   T -- no --> P{Pending sends?}
   P -- no --> X[Session removed, local data locked]
   P -- yes --> D[Dialog: count and size]

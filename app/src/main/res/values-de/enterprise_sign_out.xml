@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-783..785: unsent company work before a sign out and in the choice of company -->
+<resources>
+    <string name="sign_out_trip_title">Eine Fahrt läuft noch</string>
+    <string name="sign_out_trip_copy">Pausiere oder beende die Fahrt in der Firma, bevor du dich abmeldest. Wenn du dich jetzt abmeldest, bleibt die Fahrt offen und die Strecke wird nicht mehr aufgezeichnet.</string>
+    <string name="sign_out_leave_anyway">Trotzdem abmelden</string>
+    <string name="sign_out_work_title">Firmeneinträge noch nicht gesendet</string>
+    <string name="sign_out_unchecked_title">Nicht alles konnte geprüft werden</string>
+    <string name="sign_out_records">Einträge: %1$d</string>
+    <string name="sign_out_photos">Fotos: %1$d</string>
+    <string name="sign_out_size">Größe: %1$s</string>
+    <string name="sign_out_send">Jetzt senden</string>
+    <string name="sign_out_sending">Wird gesendet…</string>
+    <string name="sign_out_keep">Auf dem Gerät behalten und abmelden</string>
+    <string name="sign_out_keep_copy">Wenn du sie behältst, werden sie erst gesendet, nachdem du dich mit diesem Konto wieder angemeldet und die Firma geöffnet hast.</string>
+    <string name="sign_out_loss_copy">Sie gehen verloren, wenn du die App deinstallierst, das Gerät zurücksetzt oder die Firma 30 Tage lang nicht online öffnest.</string>
+    <string name="sign_out_offline">Gerade kein Internet. Verbinde dich, um zu senden.</string>
+    <string name="sign_out_incomplete">Es wurde nicht alles gesendet. Du bist noch angemeldet.</string>
+    <string name="sign_out_unchecked_copy">Auf diesem Gerät können noch nicht gesendete Firmeneinträge liegen. Öffne zum Prüfen jede Firma mit Internet.</string>
+    <string name="enterprise_context_waiting">Von diesem Gerät noch nicht gesendet: %1$d</string>
+    <string name="enterprise_context_waiting_unchecked">Nicht bei jeder Firma konnte geprüft werden, was noch zu senden ist. Öffne eine Firma, um sie zu prüfen.</string>
+</resources>

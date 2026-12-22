@@ -90,6 +90,19 @@ class EnterpriseOperationTest {
         ).forEach { (old, new, scope) -> assertNotEquals(base.payloadDigest, EnterpriseOperation.seal(original.replace(old, new).toByteArray(), scope).payloadDigest) }
     }
 
+    // EMP-OFFL-007: a declaration without its instant, zone or offset is refused, never completed from the device or the server.
+    @Test fun `a missing or malformed time field is refused and a complete one keeps its exact text`() {
+        val complete = input()
+        for (field in listOf("\"occurred_at\":\"2026-11-13T12:00:00Z\",", "\"entry_zone\":\"America/Cuiaba\",", "\"device_offset_seconds\":-14400,")) {
+            assertTrue(complete.contains(field))
+            assertThrows(SyncProtocolException::class.java, { EnterpriseOperation.seal(complete.replace(field, "").toByteArray(), binding) }, field)
+        }
+        for (zone in listOf("null", "\"\"", "\"America/Nowhere\"", "\"-04:00\"", "\" America/Cuiaba\""))
+            assertThrows(SyncProtocolException::class.java, { EnterpriseOperation.seal(complete.replace("\"America/Cuiaba\"", zone).toByteArray(), binding) }, zone)
+        val sealed = String(EnterpriseOperation.seal(complete.toByteArray(), binding).canonicalBytes)
+        for (kept in listOf("2026-11-13T12:00:00Z", "America/Cuiaba", "-14400")) assertTrue(sealed.contains(kept), kept)
+    }
+
     internal fun input(payload: String = "{\"a\":1}"): String = """{"schema_version":1,"operation_id":"$operation","owner_account_id":"$account","api_origin":"https://example.test","org_id":"$org","membership_id":"7b0e2a54-0000-4000-8000-000000000004","enrollment_id":"7b0e2a54-0000-4000-8000-000000000005","type":"trip.start","operation_schema":1,"entity":{"type":"trip","id":"7b0e2a54-0000-4000-8000-000000000006","expected_revision":null},"occurred_at":"2026-11-13T12:00:00Z","entry_zone":"America/Cuiaba","device_offset_seconds":-14400,"depends_on":[],"soft_references":[],"attachments":[],"payload":$payload}"""
 
     private fun acknowledgement(digest: String): String = """{"schema_version":1,"operation_id":"$operation","payload_digest":"$digest","result":"ACCEPTED","code":null,"entity_revision":1,"received_at":"2026-11-13T12:00:01Z","review_item_id":null,"warnings":[]}"""

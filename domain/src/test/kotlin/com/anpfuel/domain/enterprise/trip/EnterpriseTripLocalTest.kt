@@ -72,6 +72,32 @@ class EnterpriseTripLocalTest {
         }
     }
 
+    @Test fun `B-BR-EMP-782 only a submitted trip takes a note, exactly at its finish, and older books still read it`() {
+        val id = f.id(10)
+        val end = f.at("2026-11-15T15:00:00Z")
+        val finished = book().withStart(f.local()).withEvent(id, f.id(200), f.at("2026-11-15T13:00:00Z")).withFinish(id, f.id(300), end)
+        refused(TripLocalFailure.TRIP_NOT_OPEN) { finished.withReturnedNote(id, f.id(201), end) }
+        val submitted = finished.withSubmission(id, f.id(400))
+        refused(TripLocalFailure.TRIP_NOT_OPEN) { submitted.withEvent(id, f.id(201), end) }
+        for (other in listOf("2026-11-15T14:59:59.999Z", "2026-11-15T15:00:00.001Z"))
+            refused(TripLocalFailure.TRIP_NOT_OPEN) { submitted.withReturnedNote(id, f.id(201), f.at(other)) }
+        refused(TripLocalFailure.UNKNOWN_TRIP) { submitted.withReturnedNote(f.id(11), f.id(201), end) }
+        refused(TripLocalFailure.DUPLICATE) { submitted.withReturnedNote(id, f.id(200), end) }
+        val noted = submitted.withReturnedNote(id, f.id(201), end)
+        assertEquals(listOf(f.id(200), f.id(201)), noted.trip(id)!!.eventOperationIds)
+        assertEquals(TripLocalState.FINISHED, noted.trip(id)!!.state)
+        assertArrayEquals(noted.canonicalBytes, TripBook.decode(noted.canonicalBytes).canonicalBytes)
+        // A second return takes another note after the first resubmission.
+        assertEquals(3, noted.withResubmission(id, f.id(401), 1).withReturnedNote(id, f.id(202), end).trip(id)!!.eventOperationIds.size)
+        val note = f.event(201, type = "NOTE", text = "Fila na doca", at = "2026-11-15T15:00:00Z")
+        val entries = f.saved(f.start(), f.event(200, at = "2026-11-15T13:00:00Z"), f.finish(), f.submit(), note)
+        assertTrue(TripPresentation.view(noted.trip(id)!!, entries).entriesUnconfirmed)
+        val held = f.ack(note, "ACCEPTED_FOR_REVIEW", "STALE_REVISION", null)
+        val received = entries + f.saved(note).mapValues { EnterpriseQueueEntry(it.value.operation, acknowledgement = held) } +
+            f.saved(f.event(200, at = "2026-11-15T13:00:00Z")).mapValues { EnterpriseQueueEntry(it.value.operation, acknowledgement = f.ack(it.value.operation)) }
+        assertFalse(TripPresentation.view(noted.trip(id)!!, received).entriesUnconfirmed, "a held entry has its final receipt")
+    }
+
     @Test fun `B-BR-EMP-377 one unfinished local trip per asset, freed by its finish or a refused start`() {
         val started = book().withStart(f.local())
         assertEquals(TripLocalState.IN_PROGRESS, started.trip(f.id(10))!!.state)

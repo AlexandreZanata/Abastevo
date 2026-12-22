@@ -37,10 +37,14 @@ class TripView(
     private val values = events.toList()
     /** Logbook events in occurrence order (B-BR-EMP-324). */
     val events: List<TripRecordView> get() = values.toList()
+    /** A logbook entry still waits for its final receipt, so the trip cannot be sent back yet (B-BR-EMP-782). */
+    val entriesUnconfirmed: Boolean get() = values.any { it.sync in TripPresentation.UNSENT }
     override fun toString(): String = "EnterpriseTripView(redacted)"
 }
 
 object TripPresentation {
+    internal val UNSENT = setOf(EnterpriseSyncStatus.SAVED_ON_DEVICE, EnterpriseSyncStatus.SENDING, EnterpriseSyncStatus.SENT)
+
     private fun record(entries: Map<String, EnterpriseQueueEntry>, operationId: String, trip: LocalTrip): TripRecordView {
         val entry = requireNotNull(entries[operationId]) { "Missing trip record" }
         require(entry.operation.operationId == operationId) { "Foreign trip record" }
@@ -76,8 +80,7 @@ object TripPresentation {
             EnterpriseSyncStatus.REJECTED -> TripReviewLine.SUBMISSION_REFUSED
             else -> TripReviewLine.READY_TO_SEND
         }
-        val unsent = setOf(EnterpriseSyncStatus.SAVED_ON_DEVICE, EnterpriseSyncStatus.SENDING, EnterpriseSyncStatus.SENT)
-        val waiting = start.sync == EnterpriseSyncStatus.NEEDS_REVIEW && (events + lifecycle + listOfNotNull(finish, submission)).any { it.sync in unsent }
+        val waiting = start.sync == EnterpriseSyncStatus.NEEDS_REVIEW && (events + lifecycle + listOfNotNull(finish, submission)).any { it.sync in UNSENT }
         return TripView(trip, start, events, finish, submission, review, waiting, lifecycle)
     }
 
