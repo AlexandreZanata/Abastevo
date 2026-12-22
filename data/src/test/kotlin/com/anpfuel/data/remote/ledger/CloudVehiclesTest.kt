@@ -26,6 +26,14 @@ class CloudVehiclesTest {
         assertThrows(Exception::class.java) { CloudCar.decode(car.id.value, wire.put("capacity_milli", 42501)) }
     }
 
+    // The server allowlist refuses unknown vehicle keys, so the consumption never travels (B-BR-ROAD-07).
+    @Test fun consumptionStaysOnTheDeviceAndOldPayloadsStillRead() {
+        val fuel = com.anpfuel.domain.vehicleeconomy.RoadEfficiency.of(99, 107)
+        val measured = car.withConsumption(com.anpfuel.domain.vehicleeconomy.VehicleConsumption(ethanol = fuel, gasoline = fuel))
+        assertEquals(CloudCar.encode(car).toString(), CloudCar.encode(measured).toString())
+        assertNull(CloudCar.decode(car.id.value, CloudCar.encode(measured)).consumption)
+    }
+
     @Test fun rejectWrongIdUnitDeletedArchivedAndUnboundedPages() {
         val id = car.id.value
         fun payload() = CloudCar.encode(car)
