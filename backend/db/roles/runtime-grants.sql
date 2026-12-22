@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000357.
+-- Schema version: 000365.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -426,6 +426,19 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_webhook_deliveries TO :"runtime
 GRANT SELECT ON TABLE public.org_webhook_endpoints TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_work_orders TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.organizations TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.pauta_affiliate_attributions TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.pauta_affiliate_credits TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.pauta_affiliate_reversals TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_affiliates TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_checkouts TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_contracts TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_intents TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_invoices TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.pauta_link_exceptions TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_paid_terms TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.pauta_reversals TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.pauta_selections TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.pauta_stripe_events TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.payment_attempts TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.payment_billing_exit_sources TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.payment_billing_exits TO :"runtime_role";
@@ -518,6 +531,7 @@ GRANT SELECT, INSERT ON TABLE public.suggestion_decisions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.trust_current TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.trust_decisions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.usage_daily_counts TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.usage_play_installs TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.account_key_admission_events_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.admin_audit_events_id_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.charging_catalog_activations_id_seq TO :"runtime_role";

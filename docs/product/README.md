@@ -14,7 +14,7 @@ code and its tests are the final word on what ships today.
 - [Notifications: in-app inbox, account events and local alerts](notifications.md) and the future push [notification content](notification-content.md).
 - [Device location: city follow and station pre-selection](device-location.md).
 - [Share links and App Links](share-links.md): canonical shared URLs, verified app opening and the station fallback page.
-- [Usage funnel from server requests](usage-funnel.md): daily counts the owner reads in the admin panel.
+- [Usage funnel and owner overview](usage-funnel.md), [accounts and grants](admin-accounts.md) and the [VPS commands](../operations/owner-overview.md).
 
 ## Stations and official data
 
@@ -39,9 +39,11 @@ code and its tests are the final word on what ships today.
 
 - [Individual driver suite](driver-suite/README.md) and its slices in [driver-suite/](driver-suite/).
 - [Premium](premium/README.md), [financial method](premium/financial-method.md), [source policy](premium/source-policy.md).
-- [Payments (Stripe/Asaas)](payments/README.md) and [offer policy](payments/offer-policy.md). Sales are disabled.
+- [Driver payments (Stripe/Asaas)](payments/README.md) and [offer policy](payments/offer-policy.md). Sales are disabled.
 
 ## Website
+
+- [Abastevo Pauta](pauta.md), [editor](pauta-editor.md), [subscription](pauta-billing.md), [referrals](pauta-affiliates.md) and [activation](../operations/pauta.md).
 
 - [Landing content](landing/content.md), [educational guides](landing/guides.md), the [organic growth and multilingual contract](landing/organic-growth-i18n-plan.md) and the proposed [organic traffic expansion plan](landing/organic-traffic-expansion-plan.md).
 

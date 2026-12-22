@@ -1,0 +1,62 @@
+/* Static pages remain readable throughout native navigation. */
+.ab-page-loading:empty { display: none; }
+.ab-page-loading {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 110;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: 2.6rem 1fr;
+  align-items: center;
+  gap: .8rem;
+  max-width: calc(100% - 2rem);
+  width: max-content;
+  padding: .85rem 1.25rem;
+  color: #0b1849;
+  background: #fff;
+  font: 700 1rem/1.25 var(--font-sans, system-ui, sans-serif);
+  border: 1px solid #ccd7e8;
+  box-shadow: 0 8px 24px #0b18491f;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.ab-page-loading::before {
+  content: "";
+  height: 1.8rem;
+  background:
+    linear-gradient(#0042c5 0 0) left top / 68% 5px,
+    linear-gradient(#b0c4e9 0 0) left center / 100% 5px,
+    linear-gradient(#b0c4e9 0 0) left bottom / 82% 5px;
+  background-repeat: no-repeat;
+}
+.ab-page-loading::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  width: 100%;
+  background: #0042c5;
+}
+.ab-media-loading { background-color: #e6edf8; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  main { animation: ab-arrive 160ms ease-out; }
+  .ab-page-loading::after { animation: ab-loading 1.25s ease-in-out infinite; }
+  .ab-media-loading, .ab-skeleton { animation: ab-pulse 1.5s ease-in-out infinite alternate; }
+}
+@keyframes ab-arrive {
+  from { opacity: .84; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ab-loading {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@keyframes ab-pulse {
+  from { background-color: #e1e9f7; }
+  to { background-color: #f2f6fc; }
+}

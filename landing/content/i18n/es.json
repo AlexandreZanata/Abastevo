@@ -30,6 +30,12 @@
     }
   },
   "home": {
+    "pauta": {
+      "label": "Abastevo Pauta · Para redacciones",
+      "title": "El precio semanal de la gasolina es noticia",
+      "intro": "Consulta cuánto varía el precio de 50 litros en tu ciudad. Prepara una imagen, una nota web y un guion de radio en portugués con la encuesta de la ANP.",
+      "action": "Probar la vista previa gratis en portugués"
+    },
     "states": {
       "search": "Buscar estado o sigla",
       "regionsLabel": "Regiones",
@@ -376,6 +382,7 @@
     "footerApi": "Abastevo API (Desarrolladores)",
     "footerRevendas": "Comparador y plan para concesionarios",
     "footerAllTools": "Todas las herramientas",
+    "footerPauta": "Pauta para redacciones",
     "footerAbout": "Sobre abastevo",
     "footerEditorial": "Política editorial",
     "footerContributors": "Colaboradores",

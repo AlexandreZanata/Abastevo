@@ -658,6 +658,7 @@ sql:
       - db/migrations/000020_accounts.sql
       - db/migrations/000075_subscription_ownership.sql
       - db/migrations/000140_admin_sessions_audit.sql
+      - db/migrations/000141_entitlement_grants.sql
       - db/migrations/000302_account_recovery_profile.sql
       - db/migrations/000335_backoffice_team.sql
     gen:
@@ -1283,11 +1284,15 @@ sql:
   - engine: postgresql
     queries: db/queries/usage
     schema:
+      - db/migrations/000003_official.sql
+      - db/migrations/000007_jobs.sql
       - db/migrations/000020_accounts.sql
       - db/migrations/000075_subscription_ownership.sql
       - db/migrations/000077_subscription_reconcile.sql
       - db/migrations/000300_subscription_store_provider.sql
       - db/migrations/000320_usage_daily_counts.sql
+      - db/migrations/000360_pauta_billing.sql
+      - db/migrations/000365_owner_overview.sql
     gen:
       go:
         package: usage
@@ -1305,6 +1310,44 @@ sql:
       go:
         package: revendasbilling
         out: db/queries/revendasbilling
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/pautabilling
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000360_pauta_billing.sql
+      - db/migrations/000363_pauta_link_exceptions.sql
+    gen:
+      go:
+        package: pautabilling
+        out: db/queries/pautabilling
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/pautaaffiliate
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000360_pauta_billing.sql
+      - db/migrations/000361_pauta_affiliates.sql
+    gen:
+      go:
+        package: pautaaffiliate
+        out: db/queries/pautaaffiliate
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
+    queries: db/queries/pauta
+    schema:
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000362_pauta_editor.sql
+    gen:
+      go:
+        package: pauta
+        out: db/queries/pauta
         sql_package: pgx/v5
         emit_json_tags: true
         omit_unused_structs: true

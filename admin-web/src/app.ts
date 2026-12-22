@@ -1,28 +1,21 @@
-// Page wiring for the admin panel. All data is rendered with textContent
-// and createElement only.
-//
-// Single shell across admin routes: the CSRF token lives in a module variable, so
-// in-app transitions use history.pushState and never reload the document.
-// Every full load starts unauthenticated: without the in-memory token the
-// only honest state is the login view.
+// Keep CSRF in memory across in-app navigation. Full page loads require login.
 
 import {
   AdminApi,
   ApiError,
   errorMessage,
   isUnauthorized,
-  type AccountDetail,
-  type AccountSummary,
   type AuditEvent,
   type ClaimView,
   type ForumCommentReview,
   type ForumPostDetail,
   type ForumPostSummary,
-  type GrantView,
   type SnapshotContributor,
-  type StaffAssignment,
   type Whoami,
 } from './api.js';
+import { bindAccounts } from './accounts.js';
+import { AFFILIATES_PATH, AffiliateView } from './affiliates.js';
+import { INDICATORS_PATH, IndicatorsView } from './indicators.js';
 import { USAGE_PATH, UsageView } from './usage.js';
 import { STATIONS_PATH, StationLookup } from './stations.js';
 import { CompaniesView, PILOTS_PATH } from './companies.js';
@@ -31,22 +24,16 @@ import { ClaimsView } from './claims.js';
 import { TEAM_PATH, TeamView } from './team.js';
 import { OVERVIEW_PATH, OverviewView } from './overview.js';
 import { SUPPORT_PATH, SupportView } from './supportview.js';
-import { clear as clearChildren, node as el } from './dom.js';
+import { clear as clearChildren, node as el, setAlert, text, when as formatDateTime } from './dom.js';
 import {
-  defaultEndDate,
-  endDateError,
   forumBodyError,
   forumExcerptError,
   forumLandingRouteError,
   forumTitleError,
   githubLoginError,
   isClaimState,
-  isRole,
-  isTier,
   isUuid,
   reasonError,
-  searchError,
-  toEndOfDayIso,
 } from './validators.js';
 
 const LOGOUT_REASON = 'admin logout via web panel';
@@ -64,8 +51,6 @@ let forumFilterCategory = '';
 // Arrow wrapper: the DOM fetch requires the window receiver.
 const sameOriginFetch = (input: string, init?: RequestInit): Promise<Response> => fetch(input, init);
 
-let selected: AccountDetail | null = null;
-
 const api = new AdminApi(sameOriginFetch, () => {
   goLogin();
 });
@@ -78,6 +63,9 @@ const moderationView = new ModerationView(api);
 const claimsView = new ClaimsView(api, allows);
 const teamView = new TeamView(api);
 const overviewView = new OverviewView(api, navigate);
+const indicatorsView = new IndicatorsView(api);
+const affiliateView = new AffiliateView(api);
+const clearAccounts = bindAccounts(api);
 
 // What the session may open. The server decides; the panel only hides what
 // would be refused. "owner" is not a permission of any role.
@@ -92,6 +80,8 @@ const ROUTE_NEEDS: Record<string, string> = {
   [AUDIT_PATH]: 'audit.read',
   [USAGE_PATH]: 'usage.read',
   [TEAM_PATH]: 'owner',
+  [INDICATORS_PATH]: 'owner',
+  [AFFILIATES_PATH]: 'owner',
 };
 const SECTION_NEEDS: Record<string, string> = {
   'grant-section': 'accounts.benefits',
@@ -116,29 +106,9 @@ const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
   [SUPPORT_PATH]: ['view-support'],
   [USAGE_PATH]: ['view-usage', () => void usageView.load()],
   [PILOTS_PATH]: ['view-pilots', () => companiesView.load()],
+  [INDICATORS_PATH]: ['view-indicators', () => void indicatorsView.load()],
+  [AFFILIATES_PATH]: ['view-affiliates', () => void affiliateView.load()],
 };
-
-function setAlert(id: string, message: string): void {
-  const node = el<HTMLParagraphElement>(id);
-  node.textContent = message;
-}
-
-function text(tag: string, content: string): HTMLElement {
-  const node = document.createElement(tag);
-  node.textContent = content;
-  return node;
-}
-
-function formatDateTime(raw: string | null): string {
-  if (raw === null || raw === '') {
-    return '—';
-  }
-  const date = new Date(raw);
-  if (Number.isNaN(date.getTime())) {
-    return raw;
-  }
-  return date.toLocaleString('pt-BR');
-}
 
 function navigate(path: string): void {
   window.history.pushState({}, '', path);
@@ -165,7 +135,7 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-team']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-team', 'view-indicators', 'view-affiliates']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -176,9 +146,7 @@ function showLogin(): void {
   el<HTMLElement>('main-nav').hidden = true;
   el<HTMLElement>('session-info').hidden = true;
   el<HTMLButtonElement>('logout-button').hidden = true;
-  selected = null;
   selectedForumPost = null;
-  resetRoleEvents();
 }
 
 function showAuthed(viewId: string): void {
@@ -204,7 +172,8 @@ function route(): void {
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
   stationLookup.leave();
-  for (const view of [supportView, companiesView, moderationView, claimsView, teamView, overviewView]) view.leave();
+  for (const view of [supportView, companiesView, moderationView, claimsView, teamView, overviewView, indicatorsView, affiliateView]) view.leave();
+  clearAccounts();
   if (api.hasSession() && !allows(ROUTE_NEEDS[window.location.pathname])) {
     window.history.replaceState({}, '', OVERVIEW_PATH);
   }
@@ -254,134 +223,6 @@ function renderHeader({ fingerprint, expiresAt, name }: Whoami): void {
   const expiry = el<HTMLTimeElement>('session-expiry');
   expiry.dateTime = expiresAt;
   expiry.textContent = formatDateTime(expiresAt);
-}
-
-function renderResults(items: AccountSummary[]): void {
-  const list = el<HTMLUListElement>('results');
-  clearChildren(list);
-  if (items.length === 0) {
-    const empty = document.createElement('li');
-    empty.textContent = 'Nenhuma conta encontrada.';
-    list.appendChild(empty);
-    return;
-  }
-  for (const item of items) {
-    const row = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    const name = item.display_name ? `${item.display_name} · ${item.alias}` : item.alias;
-    button.textContent = `${name} (${item.status})`;
-    button.addEventListener('click', () => {
-      if (!isUuid(item.account_id)) {
-        setAlert('detail-error', 'Identificador de conta inválido.');
-        return;
-      }
-      void loadDetail(item.account_id);
-    });
-    row.appendChild(button);
-    list.appendChild(row);
-  }
-}
-
-function storeSubscriptionLabel(summary: AccountDetail['paid']): string {
-  if (summary?.state === 'NONE') return 'Sem confirmação de assinatura ativa';
-  if (summary?.state !== 'ACTIVE') return 'Status indisponível';
-
-  const until = summary.valid_until;
-  const missingValidity = 'Ativa · validade não confirmada';
-  if (typeof until !== 'string' || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(until)) {
-    return missingValidity;
-  }
-  // Date.parse can silently roll an impossible date into the following month.
-  const day = until.slice(0, 10);
-  if (Number.isNaN(Date.parse(until)) || new Date(day).toISOString().slice(0, 10) !== day) {
-    return missingValidity;
-  }
-  return `Ativa até ${formatDateTime(until)}`;
-}
-
-function renderDetail(detail: AccountDetail): void {
-  // Role events belong to one account: their revoke buttons act on that
-  // account's assignments, so they must not survive a switch.
-  if (selected === null || selected.account_id !== detail.account_id) {
-    resetRoleEvents();
-  }
-  selected = detail;
-  el<HTMLElement>('detail-alias').textContent = detail.display_name
-    ? `${detail.display_name} · ${detail.alias}`
-    : detail.alias;
-  el<HTMLElement>('detail-status').textContent = detail.status;
-  el<HTMLElement>('detail-created').textContent = formatDateTime(detail.created_at);
-  el<HTMLElement>('detail-paid').textContent = storeSubscriptionLabel(detail.paid);
-  const grants = el<HTMLUListElement>('grants');
-  clearChildren(grants);
-  if (detail.grants.length === 0) {
-    const empty = document.createElement('li');
-    empty.textContent = 'Nenhum benefício concedido.';
-    grants.appendChild(empty);
-    return;
-  }
-  for (const grant of detail.grants) {
-    grants.appendChild(renderGrant(detail, grant));
-  }
-}
-
-function renderGrant(detail: AccountDetail, grant: GrantView): HTMLLIElement {
-  const row = document.createElement('li');
-  const duration = grant.end_at ? `válido até ${formatDateTime(grant.end_at)}` : 'sem data final';
-  row.appendChild(text('strong', `${grant.tier} · ${grant.state}`));
-  row.appendChild(text('span', ` · ${duration}`));
-  if (grant.state === 'ACTIVE') {
-    const revokeForm = document.createElement('form');
-    revokeForm.className = 'inline-form';
-    const reasonInput = document.createElement('input');
-    reasonInput.type = 'text';
-    reasonInput.name = 'revoke-reason';
-    reasonInput.placeholder = 'Motivo da revogação';
-    reasonInput.setAttribute('aria-label', 'Motivo da revogação');
-    const revokeButton = document.createElement('button');
-    revokeButton.type = 'submit';
-    revokeButton.textContent = 'Revogar';
-    revokeForm.appendChild(reasonInput);
-    revokeForm.appendChild(revokeButton);
-    revokeForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const reason = reasonInput.value;
-      const invalid = reasonError(reason);
-      if (invalid !== null) {
-        setAlert('revoke-grant-error', invalid);
-        return;
-      }
-      if (!window.confirm(`Revogar grant ${grant.tier} de ${detail.alias}?`)) {
-        return;
-      }
-      void (async () => {
-        try {
-          await api.revokeGrant(grant.id, reason.trim());
-          setAlert('revoke-grant-error', '');
-          await loadDetail(detail.account_id);
-        } catch (error) {
-          if (!isUnauthorized(error)) {
-            setAlert('revoke-grant-error', errorMessage(error));
-          }
-        }
-      })();
-    });
-    row.appendChild(revokeForm);
-  }
-  return row;
-}
-
-async function loadDetail(accountId: string): Promise<void> {
-  setAlert('detail-error', '');
-  setAlert('revoke-grant-error', '');
-  try {
-    renderDetail(await api.getAccount(accountId));
-  } catch (error) {
-    if (!isUnauthorized(error)) {
-      setAlert('detail-error', errorMessage(error));
-    }
-  }
 }
 
 function wireLogin(): void {
@@ -447,82 +288,8 @@ function wireInvitation(keyInput: HTMLInputElement): void {
   });
 }
 
-function wireAccounts(): void {
-  const searchForm = el<HTMLFormElement>('search-form');
-  const queryInput = el<HTMLInputElement>('search-q');
-  const logoutButton = el<HTMLButtonElement>('logout-button');
-
-  searchForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const invalid = searchError(queryInput.value);
-    if (invalid !== null) {
-      setAlert('search-error', invalid);
-      return;
-    }
-    setAlert('search-error', '');
-    void (async () => {
-      try {
-        renderResults(await api.searchAccounts(queryInput.value.trim()));
-      } catch (error) {
-        if (!isUnauthorized(error)) {
-          setAlert('search-error', errorMessage(error));
-        }
-      }
-    })();
-  });
-
-  const grantForm = el<HTMLFormElement>('grant-form');
-  const tierSelect = el<HTMLSelectElement>('grant-tier');
-  const endInput = el<HTMLInputElement>('grant-end');
-  const noEndCheckbox = el<HTMLInputElement>('grant-no-end');
-  endInput.value = defaultEndDate();
-  grantForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (selected === null) {
-      setAlert('grant-error', 'Selecione uma conta primeiro.');
-      return;
-    }
-    if (!isTier(tierSelect.value)) {
-      setAlert('grant-error', 'Tier inválido.');
-      return;
-    }
-    const endRaw = noEndCheckbox.checked ? '' : endInput.value;
-    const endInvalid = endDateError(endRaw);
-    if (endInvalid !== null) {
-      setAlert('grant-error', endInvalid);
-      return;
-    }
-    const reasonInput = el<HTMLTextAreaElement>('grant-reason');
-    const reasonInvalid = reasonError(reasonInput.value);
-    if (reasonInvalid !== null) {
-      setAlert('grant-error', reasonInvalid);
-      return;
-    }
-    const endLabel = endRaw === '' ? 'sem data final' : endRaw;
-    if (!window.confirm(`Conceder ${tierSelect.value} para ${selected.alias} até ${endLabel}?`)) {
-      return;
-    }
-    const accountId = selected.account_id;
-    void (async () => {
-      try {
-        await api.createGrant(accountId, {
-          tier: tierSelect.value,
-          endAt: endRaw === '' ? null : toEndOfDayIso(endRaw),
-          reason: reasonInput.value.trim(),
-          replace: false,
-        });
-        setAlert('grant-error', '');
-        reasonInput.value = '';
-        await loadDetail(accountId);
-      } catch (error) {
-        if (!isUnauthorized(error)) {
-          setAlert('grant-error', errorMessage(error));
-        }
-      }
-    })();
-  });
-
-  logoutButton.addEventListener('click', () => {
+function wireLogout(): void {
+  el<HTMLButtonElement>('logout-button').addEventListener('click', () => {
     void (async () => {
       try {
         await api.logout(LOGOUT_REASON);
@@ -536,10 +303,9 @@ function wireAccounts(): void {
 
 function boot(): void {
   wireLogin();
-  wireAccounts();
+  wireLogout();
   wireNav();
   wireContributors();
-  wireRoles();
   wireAudit();
   wireForum();
   window.addEventListener('popstate', route);
@@ -830,114 +596,6 @@ function wireContributors(): void {
     }
     event.preventDefault();
     setVisibility(button.getAttribute('value') === 'hide');
-  });
-}
-
-function renderAssignmentRow(assignment: StaffAssignment): HTMLLIElement {
-  const row = document.createElement('li');
-  const until = assignment.end_at === null || assignment.end_at === '' ? 'sem data final' : formatDateTime(assignment.end_at);
-  row.appendChild(text('strong', `${assignment.label} · ${assignment.state}`));
-  row.appendChild(text('span', ` válido até ${until}`));
-  if (assignment.state === 'ACTIVE') {
-    const revokeForm = document.createElement('form');
-    revokeForm.className = 'inline-form';
-    const reasonInput = document.createElement('input');
-    reasonInput.type = 'text';
-    reasonInput.name = 'role-revoke-reason';
-    reasonInput.placeholder = 'Motivo da revogação';
-    reasonInput.setAttribute('aria-label', 'Motivo da revogação');
-    const revokeButton = document.createElement('button');
-    revokeButton.type = 'submit';
-    revokeButton.textContent = 'Revogar papel';
-    revokeForm.appendChild(reasonInput);
-    revokeForm.appendChild(revokeButton);
-    revokeForm.addEventListener('submit', (submitEvent) => {
-      submitEvent.preventDefault();
-      const reason = reasonInput.value;
-      const invalid = reasonError(reason);
-      if (invalid !== null) {
-        setAlert('role-error', invalid);
-        return;
-      }
-      if (!window.confirm(`Revogar papel ${assignment.label}?`)) {
-        return;
-      }
-      void (async () => {
-        try {
-          const revoked = await api.revokeRole(assignment.id, reason.trim());
-          setAlert('role-error', '');
-          clearChildren(row);
-          row.appendChild(text('strong', `${revoked.label} · ${revoked.state}`));
-        } catch (error) {
-          if (!isUnauthorized(error)) {
-            setAlert('role-error', errorMessage(error));
-          }
-        }
-      })();
-    });
-    row.appendChild(revokeForm);
-  }
-  return row;
-}
-
-function resetRoleEvents(): void {
-  const list = el<HTMLUListElement>('role-events');
-  clearChildren(list);
-  const hint = document.createElement('li');
-  hint.textContent = 'Nenhum papel atribuído nesta sessão — atribua abaixo ou consulte a auditoria.';
-  list.appendChild(hint);
-}
-
-function wireRoles(): void {
-  const roleForm = el<HTMLFormElement>('role-form');
-  const roleSelect = el<HTMLSelectElement>('role-select');
-  const endInput = el<HTMLInputElement>('role-end');
-  const noEndCheckbox = el<HTMLInputElement>('role-no-end');
-  roleForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (selected === null) {
-      setAlert('role-error', 'Selecione uma conta primeiro.');
-      return;
-    }
-    if (!isRole(roleSelect.value)) {
-      setAlert('role-error', 'Papel inválido.');
-      return;
-    }
-    const endRaw = noEndCheckbox.checked ? '' : endInput.value;
-    const endInvalid = endDateError(endRaw);
-    if (endInvalid !== null) {
-      setAlert('role-error', endInvalid);
-      return;
-    }
-    const reasonInput = el<HTMLTextAreaElement>('role-reason');
-    const reasonInvalid = reasonError(reasonInput.value);
-    if (reasonInvalid !== null) {
-      setAlert('role-error', reasonInvalid);
-      return;
-    }
-    if (!window.confirm(`Atribuir papel ${roleSelect.value} para ${selected.alias}?`)) {
-      return;
-    }
-    const accountId = selected.account_id;
-    void (async () => {
-      try {
-        const assignment = await api.assignRole(accountId, roleSelect.value, endRaw === '' ? null : toEndOfDayIso(endRaw), reasonInput.value.trim());
-        setAlert('role-error', '');
-        reasonInput.value = '';
-        if (selected === null || selected.account_id !== accountId) {
-          // The admin opened another account while this request was in
-          // flight; its row would show (and revoke) on the wrong account.
-          return;
-        }
-        const list = el<HTMLUListElement>('role-events');
-        clearChildren(list);
-        list.appendChild(renderAssignmentRow(assignment));
-      } catch (error) {
-        if (!isUnauthorized(error)) {
-          setAlert('role-error', errorMessage(error));
-        }
-      }
-    })();
   });
 }
 

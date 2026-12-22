@@ -19,6 +19,7 @@ import (
 	accountdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/domain"
+	entdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/entitlement/domain"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -428,6 +429,38 @@ func (s *Store) SearchAccounts(ctx context.Context, query string) ([]app.Account
 	return out, nil
 }
 
+func (s *Store) ListAccounts(ctx context.Context, filter app.AccountFilter) ([]app.AccountRow, error) {
+	if s == nil || s.Pool == nil {
+		return nil, domain.ErrUnavailable
+	}
+	if filter.Limit < 1 || filter.Limit > 101 {
+		return nil, domain.ErrInvalid
+	}
+	params := qadmin.ListAccountsParams{
+		Query: filter.Query, Prefix: likePrefix(filter.Query), Status: filter.Status, Access: filter.Access,
+		BeforeCreated: stamp(filter.BeforeCreated), BeforeID: uid(filter.BeforeID),
+		PolicyVersion: entdomain.PolicyVersion, RowLimit: int32(filter.Limit),
+	}
+	if domain.ValidUUID(filter.Query) {
+		params.ID = uid(filter.Query)
+	}
+	if accountdomain.ValidEmail(filter.Query) {
+		params.AddressHash = accountdomain.AddressHash(filter.Query)
+	}
+	rows, err := qadmin.New(s.Pool).ListAccounts(ctx, params)
+	if err != nil {
+		return nil, domain.ErrUnavailable
+	}
+	out := make([]app.AccountRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, app.AccountRow{
+			Account: app.Account{ID: idstr(row.ID), Alias: row.Alias, DisplayName: row.DisplayName.String, Status: row.Status, CreatedAt: row.CreatedAt.Time},
+			Granted: row.Granted, Paid: row.Paid,
+		})
+	}
+	return out, nil
+}
+
 func (s *Store) GetAccountTx(ctx context.Context, tx pgx.Tx, accountID string) (app.Account, error) {
 	row, err := qadmin.New(tx).GetAccount(ctx, uid(accountID))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -531,7 +564,28 @@ func (s *Store) confirm(ctx context.Context, tx pgx.Tx, m app.Mutation, fresh bo
 			return err
 		}
 	}
-	return confirmActor(ctx, tx, m)
+	if err := confirmActor(ctx, tx, m); err != nil {
+		return err
+	}
+	if fresh || (m.Action != "admin.grant.create" && m.Action != "admin.grant.revoke") {
+		return nil
+	}
+	return lockGrantSession(ctx, tx, m.SessionID)
+}
+
+// lockGrantSession holds a live session until the grant commits, so logout and
+// global revocation win or wait (B-BR-ADM-14). A replay needs the same
+// authority as a new grant. The person's row is locked before, in the order a
+// removal uses, so the two cannot deadlock.
+func lockGrantSession(ctx context.Context, tx pgx.Tx, sessionID string) error {
+	_, err := qadmin.New(tx).LockGrantOperator(ctx, uid(sessionID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrUnauthorized
+	}
+	if err != nil {
+		return domain.ErrUnavailable
+	}
+	return nil
 }
 
 func (s *Store) mutateWithProof(ctx context.Context, m app.Mutation, fresh bool, fn func(context.Context, pgx.Tx) (app.MutationResult, []app.AuditEvent, error)) (app.MutationResult, error) {

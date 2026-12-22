@@ -3,15 +3,15 @@ title: "Terms of Use and Moderation"
 description: "Read Abastevo’s purpose, contribution and community standards, human moderation, reporting and blocking options, and software and trademark terms."
 slug: terms
 datePublished: 2026-11-22
-dateModified: 2026-12-20
+dateModified: 2026-12-22
 translationOf: /termos/
-sourceRevision: 2026-12-20
+sourceRevision: 2026-12-22
 translationStatus: reviewed
-reviewedBy: AI review (Codex)
-reviewedAt: 2026-12-20
+reviewedBy: AI review (Claude)
+reviewedAt: 2026-12-22
 ---
 
-**Version 1.2 · December 20, 2026**
+**Version 1.3 · December 22, 2026**
 
 ## 1. Purpose of the project
 
@@ -68,3 +68,13 @@ For discrepancies, duplicate charges, lost access, withdrawal or refunds, contac
 An authorized representative can apply through the Abastevo Empresas portal. An Abastevo administrator must approve the application. The pilot is free, may be suspended and never initiates billing.
 
 Use demonstration data only until approval. Then use internal codes for staff and fleet. Invite authorized people only, review permissions and withdraw access when someone leaves the team. Do not upload personal documents, sensitive information, photos or employee locations.
+
+## 7. Abastevo Pauta subscription
+
+Previewing the editor and looking up prices is free. By completing your Abastevo Pauta purchase on Stripe, you authorize a card charge of **BRL 49.90 at purchase and every month until cancellation**. Keep the key to the Abastevo account used to start the purchase. This subscription is separate from Premium in the app.
+
+Once payment is confirmed, prepare artwork, a news story, a caption and a radio script for one brand and up to two cities per monthly term. Your first edition sets your brand. Each confirmed city uses a slot for the rest of the term. You can create other versions for these cities. Before purchasing, check coverage. The weekly ANP sample changes and may omit a city. Review your work before publishing, keep the source, dates and credits, and only use brands you have permission to use.
+
+To cancel, sign in to Pauta and choose “Gerenciar assinatura”. Confirm cancellation in the Stripe portal. Cancellation stops the next renewal. You keep access until the end of the paid term. Cancellation and account deletion are separate. Turn off renewal and wait for Stripe to confirm before requesting account deletion.
+
+For billing questions, cancellations, refunds or rights requests, contact the operator, ZAFLAS INOVA SIMPLES (I.S.), at [+55 (66) 9631-4240](tel:+556696314240). Never share your key or card details. Your rights under applicable law remain in force.

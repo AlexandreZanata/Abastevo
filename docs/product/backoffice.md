@@ -14,7 +14,7 @@ these permissions that the owner creates and edits.
 
 | Permission | Opens |
 |---|---|
-| `accounts.read` | Account search and detail |
+| `accounts.read` | [Account directory](admin-accounts.md), search and detail |
 | `accounts.benefits` | Granting and revoking tiers |
 | `accounts.badges` | Public staff badges |
 | `contributors.read`, `contributors.manage` | Contributor queue; decisions, links and hiding |
@@ -26,7 +26,11 @@ these permissions that the owner creates and edits.
 | `audit.read` | Audit |
 
 Team management and ending every session belong to the owner and are not
-permissions, so nobody can raise their own access or someone else's.
+permissions, so nobody can raise their own access or someone else's. The
+[owner indicators](../operations/owner-overview.md) (site, store, regions,
+subscriptions and service health) and the
+[Pauta affiliates](pauta-affiliates.md) (commissions) are also the owner's
+only.
 
 ## 2. Rules
 

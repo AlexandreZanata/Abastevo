@@ -30,6 +30,12 @@
     }
   },
   "home": {
+    "pauta": {
+      "label": "Abastevo Pauta · For newsrooms",
+      "title": "Turn weekly gas prices into local news",
+      "intro": "See the price range for 50 liters in your city. Use the ANP survey to prepare a graphic, a web story and a radio script in Portuguese.",
+      "action": "Try the free preview in Portuguese"
+    },
     "states": {
       "search": "Search state or code",
       "regionsLabel": "Regions",
@@ -376,6 +382,7 @@
     "footerApi": "Abastevo API (Developers)",
     "footerRevendas": "Car comparison and dealer plan",
     "footerAllTools": "All tools",
+    "footerPauta": "Pauta for newsrooms",
     "footerAbout": "About abastevo",
     "footerEditorial": "Editorial policy",
     "footerContributors": "Contributors",

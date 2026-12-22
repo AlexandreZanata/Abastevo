@@ -2,12 +2,44 @@
 // Calls relative /v1/admin/... paths with same-origin credentials; the CSRF
 // token lives in a module-level variable only.
 
+export interface Affiliate {
+  partner_id: string;
+  code: string;
+  active: boolean;
+  bps: number;
+  revision: number;
+}
+
+export interface AffiliateRow extends Affiliate {
+  checkouts: number;
+  via_cookie: number;
+  via_code: number;
+  invoices: number;
+  gross: number;
+  refunded: number;
+  commission: number;
+}
+
+export interface AffiliatePage {
+  enabled: boolean;
+  live: boolean;
+  items: AffiliateRow[];
+  next: string;
+}
+
 export interface AccountSummary {
   account_id: string;
   alias: string;
   display_name?: string;
   status: string;
   created_at: string;
+  granted?: boolean;
+  paid?: boolean;
+}
+
+export interface AccountPage {
+  items: AccountSummary[];
+  next_cursor: string;
 }
 
 export interface GrantView {
@@ -51,12 +83,12 @@ export interface GrantResult {
   replaced: GrantView | null;
 }
 
-export interface CreateGrantInput {
+export type CreateGrantInput = {
   tier: string;
-  endAt: string | null;
   reason: string;
   replace: boolean;
-}
+  replaceId?: string;
+} & ({ days: number } | { endAt: string | null });
 
 export class ApiError extends Error {
   readonly status: number;
@@ -226,13 +258,25 @@ export class AdminApi {
     return body.items;
   }
 
+  async listAccounts(query: string, status: string, access: string, cursor: string): Promise<AccountPage> {
+    const params = new URLSearchParams({ q: query });
+    if (status) params.set('status', status);
+    if (access) params.set('access', access);
+    params.set('limit', '20');
+    if (cursor) params.set('cursor', cursor);
+    return this.request<AccountPage>('GET', '/v1/admin/accounts?' + params.toString());
+  }
+
   async getAccount(accountId: string): Promise<AccountDetail> {
     return this.request<AccountDetail>('GET', `/v1/admin/accounts/${encodeURIComponent(accountId)}`);
   }
 
   async createGrant(accountId: string, input: CreateGrantInput): Promise<GrantResult> {
     return this.request<GrantResult>('POST', `/v1/admin/accounts/${encodeURIComponent(accountId)}/grants`, {
-      body: { tier: input.tier, end_at: input.endAt, reason: input.reason, replace: input.replace },
+      body: {
+        tier: input.tier, ...('days' in input ? { days: input.days } : { end_at: input.endAt }),
+        reason: input.reason, replace: input.replace, replace_id: input.replaceId,
+      },
     });
   }
 
@@ -342,6 +386,20 @@ export class AdminApi {
       'GET',
       `/v1/admin/audit${query === '' ? '' : `?${query}`}`,
     );
+  }
+
+  async affiliates(live: boolean, after: string): Promise<AffiliatePage> {
+    const params = new URLSearchParams({ live: String(live) });
+    if (after !== '') params.set('after', after);
+    return this.request<AffiliatePage>('GET', '/v1/admin/pauta/affiliates?' + params.toString());
+  }
+
+  async saveAffiliate(body: Affiliate & { reason: string }, operationId: string): Promise<Affiliate> {
+    return this.request<Affiliate>('POST', '/v1/admin/pauta/affiliates', { body, operationId });
+  }
+
+  async ownerOverview(days: number): Promise<OwnerOverview> {
+    return this.request<OwnerOverview>('GET', `/v1/admin/owner-overview?days=${days}`);
   }
 
   async usage(days: number): Promise<UsageReport> {
@@ -671,6 +729,23 @@ export interface AuditEvent {
   after?: unknown;
   request_id: string;
   client_ip_hash: string;
+}
+
+export interface OwnerOverview {
+  generated_at: string;
+  accounts_total: number;
+  pauta_active: number;
+  play_last_day: string;
+  days: {
+    day: string; visits: number; play_clicks: number; play_installs: number | null;
+    requests: number; errors_5xx: number; checkouts: number; editions: number;
+  }[];
+  pages: { page: string; visits: number; play_clicks: number }[];
+  regions: { region: string; visits: number; accounts: number; requests: number }[];
+  health: {
+    database: boolean; schema: boolean; pool_total: number; pool_busy: number;
+    survey_end: string; pending_jobs: number; failed_jobs: number;
+  };
 }
 
 export interface UsageDay {

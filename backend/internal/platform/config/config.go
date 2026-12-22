@@ -267,6 +267,7 @@ type Config struct {
 	// (B-BR-ADS-11); every value is public.
 	RewardedAds   RewardedAdsConfig
 	Revendas      RevendasConfig
+	Pauta         PautaConfig
 	CommercialAPI CommercialAPIConfig
 	// Push holds the FCM sender key (ADR-029); LogValue shows only whether
 	// it is configured.
@@ -772,6 +773,10 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.Env != EnvDevelopment && cfg.Revendas.Mode == "test" {
 		return Config{}, fmt.Errorf("revendas test checkout requires an isolated development database")
+	}
+	cfg.Pauta, err = loadPauta(getenv)
+	if err != nil {
+		return Config{}, err
 	}
 	cfg.CommercialAPI, err = loadCommercialAPI(getenv, cfg.Env)
 	if err != nil {

@@ -2,7 +2,7 @@
   "_review": {
     "status": "reviewed",
     "reviewedBy": "Equipe Editorial Abastevo",
-    "reviewedAt": "2026-11-18"
+    "reviewedAt": "2026-12-19"
   },
   "share": {
     "guide": "Compartilhar guia",
@@ -30,6 +30,12 @@
     }
   },
   "home": {
+    "pauta": {
+      "label": "Abastevo Pauta · Para redações",
+      "title": "A gasolina da semana vira notícia",
+      "intro": "Veja quanto variam 50 litros na sua cidade. Prepare uma arte, uma nota para o site e um roteiro para rádio com a pesquisa da ANP.",
+      "action": "Testar a prévia grátis"
+    },
     "states": {
       "search": "Buscar estado ou sigla",
       "regionsLabel": "Regiões",
@@ -376,6 +382,7 @@
     "footerApi": "Abastevo API (Desenvolvedores)",
     "footerRevendas": "Comparar carros e plano Revendas",
     "footerAllTools": "Todas as ferramentas",
+    "footerPauta": "Pauta para redações",
     "footerAbout": "Sobre o abastevo",
     "footerEditorial": "Política editorial",
     "footerContributors": "Contribuidores",
