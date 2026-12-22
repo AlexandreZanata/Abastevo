@@ -166,6 +166,10 @@ mail for the whole country every hour, and send that mail to third parties.
   and adds to `account_budget_refusals_total{budget="accounts"|"email_codes"}`
   on the private metrics listener. The person reads only "try later", or the
   usual 202 for a code, so alert on any increase.
+- Sign-up, recovery and adding a recovery email go one after the other for one
+  address. A request waits up to 3 s without holding a database connection,
+  because the API has few and other people need them. Then it answers 503
+  `account.unavailable`; no attempt is counted and the code stays valid.
 - The client address comes from the trusted-proxy resolver used by the
   identity quotas: forwarding headers count only from peers listed in
   `ANPFUEL_TRUSTED_PROXIES`, and only the address the trusted proxy

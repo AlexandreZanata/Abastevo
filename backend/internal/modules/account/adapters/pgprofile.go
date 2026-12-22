@@ -20,11 +20,6 @@ func toNamedAccount(row account.Account) domain.Account {
 	}
 }
 
-func lockRecoveryAddress(ctx context.Context, tx pgx.Tx, addressHash string) error {
-	_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('recovery-email:' || $1, 0))", addressHash)
-	return err
-}
-
 func (s *PGStore) admitKeyAccount(ctx context.Context, tx pgx.Tx, q *account.Queries, now int64) error {
 	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(810002)"); err != nil {
 		return err
@@ -103,15 +98,12 @@ func (s *PGStore) SignUpWithCode(ctx context.Context, proof application.EmailPro
 	if err != nil {
 		return err
 	}
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.beginForAddress(ctx, proof.Address.Hash)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := account.New(tx)
-	if err := lockRecoveryAddress(ctx, tx, proof.Address.Hash); err != nil {
-		return err
-	}
 	if _, err := consumeAddressCode(ctx, q, proof.Address.Hash, proof.Code, hasher, proof.Now, false); err != nil {
 		return commitCodeVerdict(ctx, tx, err)
 	}
@@ -151,15 +143,12 @@ func (s *PGStore) RecoverWithCode(ctx context.Context, proof application.EmailPr
 	if err != nil {
 		return domain.Account{}, err
 	}
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.beginForAddress(ctx, proof.Address.Hash)
 	if err != nil {
 		return domain.Account{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := account.New(tx)
-	if err := lockRecoveryAddress(ctx, tx, proof.Address.Hash); err != nil {
-		return domain.Account{}, err
-	}
 	row, err := lockRecoveryOwner(ctx, q, proof.Address.Hash)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return domain.Account{}, err
@@ -356,15 +345,12 @@ func (s *PGStore) profileWithName(ctx context.Context, proof domain.SessionProof
 }
 
 func (s *PGStore) AttachRecoveryEmail(ctx context.Context, proof domain.SessionProof, email application.EmailProof, hasher domain.CodeHasher, auditID string) (domain.AccountProfile, error) {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.beginForAddress(ctx, email.Address.Hash)
 	if err != nil {
 		return domain.AccountProfile{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := account.New(tx)
-	if err := lockRecoveryAddress(ctx, tx, email.Address.Hash); err != nil {
-		return domain.AccountProfile{}, err
-	}
 	row, err := lockProfileAccess(ctx, q, proof, true)
 	if err != nil {
 		return domain.AccountProfile{}, err
