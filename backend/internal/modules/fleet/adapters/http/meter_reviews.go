@@ -79,19 +79,15 @@ func (MeterReviewRecords) Check(_ context.Context, scope kernel.OrgScope, subjec
 	return nil
 }
 
-type meterReviewResource struct{ root bool }
+type meterReviewResource struct{}
 
-func (r meterReviewResource) Resolve(ctx context.Context, scope kernel.OrgScope, _ access.Subject) (permissions.ResourceFacts, error) {
+func (meterReviewResource) Resolve(ctx context.Context, scope kernel.OrgScope, _ access.Subject) (permissions.ResourceFacts, error) {
 	if scope.Validate() != nil {
 		return permissions.ResourceFacts{}, access.ErrUnavailable
 	}
-	id := scope.OrgID().String()
-	if !r.root {
-		var e error
-		id, e = meterReviewPathID(ctx)
-		if e != nil {
-			return permissions.ResourceFacts{}, e
-		}
+	id, e := meterReviewPathID(ctx)
+	if e != nil {
+		return permissions.ResourceFacts{}, e
 	}
 	return permissions.ResourceFacts{OrgID: scope.OrgID(), ID: id}, nil
 }
@@ -124,7 +120,7 @@ func RegisterMeterReviews(router chi.Router, service app.MeterReviewService, coo
 	if e != nil {
 		return e
 	}
-	if e := guarded.Register(owned, MeterReviewListPath, gateway, meterReviewRule(false), authorization, app.MeterReviewPolicy(false), meterReviewResource{root: true}, func(ctx context.Context, p orgapi.Principal, d access.Decision, input meterReviewListRequest) (any, error) {
+	if e := guarded.Register(owned, MeterReviewListPath, gateway, meterReviewRule(false), authorization, app.MeterReviewPolicy(false), access.CollectionResource{}, func(ctx context.Context, p orgapi.Principal, d access.Decision, input meterReviewListRequest) (any, error) {
 		actor, e := currentActor(ctx)
 		if e != nil {
 			return nil, e

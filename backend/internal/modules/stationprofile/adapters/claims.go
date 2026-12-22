@@ -220,3 +220,16 @@ func (s ClaimStore) GetDeclaration(ctx context.Context, id string) (application.
 	}
 	return mapDeclarationRow(row), nil
 }
+
+// ReviewMessage gives the reason of the latest decision, or nothing.
+func (s ClaimStore) ReviewMessage(ctx context.Context, claimID string) (string, error) {
+	uid, err := mustUUID(claimID)
+	if err != nil {
+		return "", application.ErrClaimNotFound
+	}
+	message, err := s.Q.LatestReviewMessage(ctx, uid)
+	if isNoRows(err) {
+		return "", nil
+	}
+	return message, err
+}

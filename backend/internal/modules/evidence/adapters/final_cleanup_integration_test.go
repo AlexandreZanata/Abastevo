@@ -22,7 +22,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/adapters/storage"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 type finalStorageFixture struct {
@@ -445,7 +445,7 @@ func TestFinalCleanupUpgradePreservesPendingWriter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target)
+	applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target)
 	if err != nil || len(applied) != 1 || applied[0] != "000069" {
 		t.Fatal(applied, err)
 	}
@@ -453,7 +453,7 @@ func TestFinalCleanupUpgradePreservesPendingWriter(t *testing.T) {
 	if err != nil || uuidString(row.LeaseNonce) != authority.Nonce || row.State != "WRITING" {
 		t.Fatal(row, err)
 	}
-	if applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
 		t.Fatal(applied, err)
 	}
 }

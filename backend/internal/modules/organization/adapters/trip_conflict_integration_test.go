@@ -683,8 +683,13 @@ func TestTripConflictRefusesSelfReviewUncoveredScopesAndAuditors(t *testing.T) {
 		t.Fatalf("a refused resolution wrote state: %+v", c)
 	}
 	norte := x.reviewerFor(t, "SUPERVISOR", "UNIT", x.unit)
-	if _, err := x.conflicts.ListTripConflicts(context.Background(), x.scope, norte.actor, norte.member, tripapp.ConflictFilter{Limit: 5}); !errors.Is(err, permission.ErrPermissionDenied) {
-		t.Fatal("a UNIT grant listed the organization queue", err)
+	// B-BR-EMP-700: the unit's supervisor sees the held facts of that unit.
+	if page, err := x.conflicts.ListTripConflicts(context.Background(), x.scope, norte.actor, norte.member, tripapp.ConflictFilter{Limit: 5}); err != nil || len(page.Items) == 0 {
+		t.Fatal("the unit's held facts are not listed", err, len(page.Items))
+	}
+	southern := x.reviewerFor(t, "SUPERVISOR", "UNIT", sul)
+	if page, err := x.conflicts.ListTripConflicts(context.Background(), x.scope, southern.actor, southern.member, tripapp.ConflictFilter{Limit: 5}); err != nil || len(page.Items) != 0 {
+		t.Fatal("another unit's supervisor sees a held fact", err, len(page.Items))
 	}
 	auditor := x.reviewerFor(t, "AUDITOR", "ORG", "")
 	if _, err := x.conflicts.ListTripConflicts(context.Background(), x.scope, auditor.actor, auditor.member, tripapp.ConflictFilter{Limit: 5}); !errors.Is(err, permission.ErrPermissionDenied) {

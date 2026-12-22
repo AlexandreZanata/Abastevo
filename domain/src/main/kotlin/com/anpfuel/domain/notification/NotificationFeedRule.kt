@@ -1,5 +1,7 @@
 package com.anpfuel.domain.notification
 
+import java.time.Instant
+
 /**
  * B-BR-NOTIF-01/05 — how the Notifications screen orders and bounds items, and
  * when a weekly comparison becomes a local alert. Pure.
@@ -21,12 +23,15 @@ object NotificationFeedRule {
 
     fun unreadCount(items: List<AppNotification>): Int = items.count { !it.read }
 
-    /** Keeps the newest [LOCAL_MAX_ITEMS] local alerts younger than [LOCAL_MAX_AGE_MILLIS]. */
+    /** Keeps the newest [LOCAL_MAX_ITEMS] local alerts younger than [LOCAL_MAX_AGE_MILLIS], without weather alerts that are over. */
     fun boundLocal(items: List<AppNotification>, nowMillis: Long): List<AppNotification> =
         items
-            .filter { nowMillis - it.createdAtMillis in 0..LOCAL_MAX_AGE_MILLIS }
+            .filter { nowMillis - it.createdAtMillis in 0..LOCAL_MAX_AGE_MILLIS && !it.isPastWeather(nowMillis) }
             .sortedByDescending { it.createdAtMillis }
             .take(LOCAL_MAX_ITEMS)
+
+    private fun AppNotification.isPastWeather(nowMillis: Long): Boolean =
+        (content as? AppNotificationContent.WeatherWarning)?.alert?.isOver(Instant.ofEpochMilli(nowMillis)) == true
 
     /**
      * Fuels whose city average fell from [previous] to [current] (same fuel,

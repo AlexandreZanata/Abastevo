@@ -100,16 +100,24 @@ JOIN org_assets a ON(a.org_id,a.id)=(t.org_id,t.asset_id)
 JOIN org_memberships r ON r.org_id=t.org_id AND r.id=org_trip_responsible_member(t.org_id,t.id)
 LEFT JOIN org_employee_profiles p ON(p.org_id,p.employee_id)=(r.org_id,r.employee_id)
 WHERE t.org_id=CAST($1::text AS uuid) AND t.state IN('IN_PROGRESS','PAUSED')
- AND($2::text='' OR(t.occurred_at,t.occurred_submicro,t.id)>(SELECT a.occurred_at,a.occurred_submicro,a.id FROM org_trips a
-  WHERE a.org_id=t.org_id AND a.id=CAST(NULLIF($2::text,'') AS uuid)))
+ AND($2::boolean OR t.unit_id=ANY($3::text[]::uuid[]) OR t.cost_centre_id=ANY($4::text[]::uuid[])
+  OR t.asset_id=ANY($5::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=t.org_id AND l.team_id=ANY($6::text[]::uuid[]) AND l.employee_id IN(t.author_employee_id,t.driver_employee_id)
+   AND l.started_at<=t.received_at AND(l.ended_at IS NULL OR l.ended_at>t.received_at)))
+ AND($7::text='' OR(t.occurred_at,t.occurred_submicro,t.id)>(SELECT a.occurred_at,a.occurred_submicro,a.id FROM org_trips a
+  WHERE a.org_id=t.org_id AND a.id=CAST(NULLIF($7::text,'') AS uuid)))
 ORDER BY t.occurred_at,t.occurred_submicro,t.id
-LIMIT $3::integer
+LIMIT $8::integer
 `
 
 type OpenTripsParams struct {
-	OrgID    string `json:"org_id"`
-	AfterID  string `json:"after_id"`
-	RowLimit int32  `json:"row_limit"`
+	OrgID            string   `json:"org_id"`
+	ReachAll         bool     `json:"reach_all"`
+	ReachUnits       []string `json:"reach_units"`
+	ReachCostCentres []string `json:"reach_cost_centres"`
+	ReachAssets      []string `json:"reach_assets"`
+	ReachTeams       []string `json:"reach_teams"`
+	AfterID          string   `json:"after_id"`
+	RowLimit         int32    `json:"row_limit"`
 }
 
 type OpenTripsRow struct {
@@ -131,9 +139,19 @@ type OpenTripsRow struct {
 // Open trips (IN_PROGRESS or PAUSED, EMP-TRIP-011) with their operational
 // revision, oldest start first, after one trip (keyset).
 // EMP-TRIP-018: the author's membership state shows trips left open by an
-// ended or suspended member.
+// ended or suspended member. Only the trips within the member's reach over the
+// stored trip are listed (B-BR-EMP-700).
 func (q *Queries) OpenTrips(ctx context.Context, arg OpenTripsParams) ([]OpenTripsRow, error) {
-	rows, err := q.db.Query(ctx, openTrips, arg.OrgID, arg.AfterID, arg.RowLimit)
+	rows, err := q.db.Query(ctx, openTrips,
+		arg.OrgID,
+		arg.ReachAll,
+		arg.ReachUnits,
+		arg.ReachCostCentres,
+		arg.ReachAssets,
+		arg.ReachTeams,
+		arg.AfterID,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

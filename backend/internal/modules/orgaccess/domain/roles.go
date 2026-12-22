@@ -47,7 +47,9 @@ func CanAssignScopedRole(catalog Catalog, actorRoles []Role, requestedRole Role,
 
 // PermissionsWithin compares fixed permission descriptors independently from
 // permission to grant roles. It also serves OWNER self-reductions, where the
-// assignment being reduced need not itself contain auth.role.assign.
+// assignment being reduced need not itself contain auth.role.assign. A grantor
+// with an own-records descriptor contains the wider one only for the entry keys
+// (B-BR-EMP-740); for every other key the coverage must match.
 func PermissionsWithin(catalog Catalog, actorRoles []Role, requestedRole Role, ownRecordsOnly bool) bool {
 	requested, err := catalog.Rules(requestedRole)
 	if err != nil {
@@ -64,7 +66,7 @@ func PermissionsWithin(catalog Catalog, actorRoles []Role, requestedRole Role, o
 		covered := false
 		for _, role := range actorRoles {
 			held, err := catalog.Lookup(role, needed.Permission())
-			if err != nil || held.Coverage() == Denied || held.Coverage() == OwnRecords && coverage == AssignedScope {
+			if err != nil || held.Coverage() == Denied || held.Coverage() == OwnRecords && coverage == AssignedScope && !entryKey(needed.Permission()) {
 				continue
 			}
 			restrictionsFit := true
@@ -84,6 +86,12 @@ func PermissionsWithin(catalog Catalog, actorRoles []Role, requestedRole Role, o
 		}
 	}
 	return true
+}
+
+// entryKey names the keys that only add a request or a document: they read,
+// decide and change nothing of somebody else.
+func entryKey(permission Permission) bool {
+	return permission == "maint.request.create" || permission == "doc.document.attach"
 }
 
 // CanModifyAssignment evaluates BR-AUTH-007 on self-modification:

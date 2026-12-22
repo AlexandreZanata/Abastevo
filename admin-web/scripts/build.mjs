@@ -157,6 +157,10 @@ export function build(options = {}) {
       { srcRel: 'app/index.html', destRel: 'stations/index.html' },
       { srcRel: 'app/index.html', destRel: 'support/index.html' },
       { srcRel: 'app/index.html', destRel: 'usage/index.html' },
+      { srcRel: 'app/index.html', destRel: 'pilots/index.html' },
+      { srcRel: 'app/index.html', destRel: 'overview/index.html' },
+      { srcRel: 'app/index.html', destRel: 'moderation/index.html' },
+      { srcRel: 'app/index.html', destRel: 'team/index.html' },
       { srcRel: '404.html', destRel: '404.html' },
     ];
     for (const { srcRel, destRel } of htmlFiles) {

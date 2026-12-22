@@ -202,6 +202,11 @@ func (s *HandoverStore) HandOver(ctx context.Context, scope kernel.OrgScope, act
 		if samePerson(self, current) || receiver != nil && samePerson(self, *receiver) {
 			return app.ErrSelfHandover
 		}
+		if receiver != nil {
+			if err := settleDelegation(ctx, tx, scope, v.TripID, app.ErrSelfHandover, current, *receiver); err != nil {
+				return err
+			}
+		}
 		if receiver == nil || row.MembershipState != "ACTIVE" || row.EmployeeState != "ACTIVE" || !row.Unmerged || !canonicalID(row.CanonicalEmployeeID) || samePerson(*receiver, current) {
 			return app.ErrReceiverIneligible
 		}

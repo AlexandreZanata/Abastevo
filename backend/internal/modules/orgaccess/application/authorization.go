@@ -201,7 +201,9 @@ type binding struct {
 	policy  Policy
 	target  d.ResourceFacts
 	rules   []d.Rule
-	phase   atomic.Uint32
+	// delegations allowed what the member's own roles did not (EMP-AUTH-007).
+	delegations []d.DelegationOrigin
+	phase       atomic.Uint32
 }
 type Prepared struct {
 	privateAuthority
@@ -223,6 +225,24 @@ func (p Prepared) Policy() Policy {
 		return Policy{}
 	}
 	return p.binding.policy
+}
+
+// Delegations are the ones that allowed the request; none when the member's
+// own roles did. An owner that re-checks in its transaction notes them there.
+func (p Prepared) Delegations() []d.DelegationOrigin {
+	if p.binding == nil {
+		return nil
+	}
+	return slices.Clone(p.binding.delegations)
+}
+
+// DelegationID names the delegation a record of a sensitive read carries
+// (B-BR-EMP-726), empty when the member's own roles allowed it.
+func (d Decision) DelegationID() string {
+	if d.binding == nil || len(d.binding.delegations) == 0 {
+		return ""
+	}
+	return d.binding.delegations[0].ID
 }
 func (d Decision) Subject() Subject {
 	if d.binding == nil {
@@ -351,7 +371,7 @@ func (s Authorization) Prepare(ctx context.Context, scope kernel.OrgScope, actor
 		if !valid {
 			continue
 		}
-		rule, err := d.SystemCatalog().Lookup(v.Role, policy.Permission)
+		rule, err := assignment.Rule(policy.Permission)
 		if err != nil {
 			return Prepared{}, ErrUnavailable
 		}
@@ -425,10 +445,14 @@ func (s Authorization) Prepare(ctx context.Context, scope kernel.OrgScope, actor
 		}
 		return Prepared{}, ErrUnavailable
 	}
+	used, err := d.CoveringDelegations(scope, subject.member, current.Assignments, policy.Permission, target, now)
+	if err != nil {
+		return Prepared{}, ErrUnavailable
+	}
 	if liveLease(ctx) != lease {
 		return Prepared{}, ErrInvalidContext
 	}
-	return Prepared{binding: &binding{lease: lease, subject: subject, policy: policy, target: target, rules: rules}}, nil
+	return Prepared{binding: &binding{lease: lease, subject: subject, policy: policy, target: target, rules: rules, delegations: used}}, nil
 }
 
 // Complete is single-use and requires the entry's current proof confirmation.

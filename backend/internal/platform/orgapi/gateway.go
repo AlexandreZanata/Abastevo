@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"reflect"
 	"regexp"
 	"strings"
 	"time"
@@ -136,6 +137,16 @@ type endpoint[T Request] struct {
 }
 
 func (handler endpoint[T]) OrganizationRule() Rule { return handler.rule }
+
+// PilotDescriptor lets the route gate require the pilot restriction on every
+// guarded route and a classification of every field a write accepts.
+type PilotDescriptor interface {
+	RestrictsPilots() bool
+	RequestType() reflect.Type
+}
+
+func (handler endpoint[T]) RestrictsPilots() bool     { return handler.gateway.Pilot != nil }
+func (handler endpoint[T]) RequestType() reflect.Type { return reflect.TypeFor[T]() }
 
 // AuthorityCompletion lets the route gate require the AUTH completion step:
 // a resolver alone never applies current capability and record gates.

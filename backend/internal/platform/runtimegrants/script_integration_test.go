@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -18,7 +19,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/roles"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/runtimegrants"
 )
@@ -78,18 +81,20 @@ func headScript(t *testing.T, admin *pgxpool.Pool) (runtimegrants.Inventory, []b
 func TestRuntimeScriptMatchesHead(t *testing.T) {
 	f := orgtest.New(t)
 	inventory, rendered := headScript(t, f.Admin)
-	path := filepath.Join(repositoryRoot(t), runtimegrants.ScriptPath)
-	if os.Getenv("ANPFUEL_RUNTIME_GRANTS_WRITE") == "1" {
-		if err := os.WriteFile(path, rendered, 0o644); err != nil {
+	for name, want := range map[string][]byte{runtimegrants.ScriptPath: rendered, runtimegrants.GrantsPath: runtimegrants.Grants(rendered, inventory.SchemaVersion)} {
+		path := filepath.Join(repositoryRoot(t), name)
+		if os.Getenv("ANPFUEL_RUNTIME_GRANTS_WRITE") == "1" {
+			if err := os.WriteFile(path, want, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		current, err := os.ReadFile(path)
+		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	current, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(current, rendered) {
-		t.Fatalf("%s is stale for schema %s; regenerate it with ANPFUEL_RUNTIME_GRANTS_WRITE=1 (see the script header) and review the diff", runtimegrants.ScriptPath, inventory.SchemaVersion)
+		if !bytes.Equal(current, want) {
+			t.Fatalf("%s is stale for schema %s; regenerate it with ANPFUEL_RUNTIME_GRANTS_WRITE=1 (see the script header) and review the diff", name, inventory.SchemaVersion)
+		}
 	}
 	granted := 0
 	for _, table := range inventory.Tables {
@@ -234,6 +239,71 @@ func TestRuntimeScriptProvisionsOrdinaryRoleAndRefusesUnsafeUse(t *testing.T) {
 }
 
 // privileges is the effective privilege fingerprint of role over schema public.
+// B-BR-EMP-671: the migration job adds what the release needs and takes nothing
+// from the release that still serves.
+func TestMigrationJobAddsRuntimeGrants(t *testing.T) {
+	f := orgtest.New(t)
+	ctx := t.Context()
+	complete, _ := f.ProvisionScriptRole(t)
+	want := privileges(t, f.Admin, complete)
+	role := "emp_added_" + strings.TrimPrefix(complete, "emp_script_")
+	name := pgx.Identifier{role}.Sanitize()
+	dsn := f.Admin.Config().ConnString()
+	grant := func(script, role string) (bool, error) {
+		return migrate.GrantRuntime(ctx, dsn, script, role)
+	}
+	if granted, err := grant(roles.RuntimeGrants, role); granted || err != nil {
+		t.Fatal("a database without the login", granted, err)
+	}
+	var exists bool
+	if err := f.Admin.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=$1)`, role).Scan(&exists); err != nil || exists {
+		t.Fatal("the job created a login", err)
+	}
+	if _, err := f.Admin.Exec(ctx, "CREATE ROLE "+name+" LOGIN NOINHERIT; GRANT USAGE ON SCHEMA public TO "+name); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := f.Admin.Exec(context.Background(), "DROP OWNED BY "+name+"; DROP ROLE "+name); err != nil {
+			t.Error(err)
+		}
+	})
+	empty := privileges(t, f.Admin, role)
+	var owner string
+	if err := f.Admin.QueryRow(ctx, `SELECT current_user`).Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	if granted, err := grant(roles.RuntimeGrants, owner); granted || err != nil {
+		t.Fatal("the migration owner", granted, err)
+	}
+	// A failure in the middle, and grants of another schema, leave nothing.
+	broken := roles.RuntimeGrants + "GRANT SELECT ON TABLE public.no_such_relation TO :\"runtime_role\";\n"
+	older := regexp.MustCompile(`Schema version: [0-9]{6}`).ReplaceAllString(roles.RuntimeGrants, "Schema version: 000001")
+	for label, script := range map[string]string{"broken": broken, "older": older} {
+		if granted, err := grant(script, role); granted || err == nil || privileges(t, f.Admin, role) != empty {
+			t.Fatal(label, "grants were kept", err)
+		}
+	}
+	for range 2 {
+		if granted, err := grant(roles.RuntimeGrants, role); !granted || err != nil {
+			t.Fatal("grants were not added", err)
+		}
+	}
+	if got := privileges(t, f.Admin, role); got != want {
+		t.Fatal("the job and the complete script disagree")
+	}
+	// What the serving release still uses is never taken away.
+	if _, err := f.Admin.Exec(ctx, "GRANT DELETE ON org_audit_events TO "+name); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := grant(roles.RuntimeGrants, role); err != nil {
+		t.Fatal(err)
+	}
+	var kept bool
+	if err := f.Admin.QueryRow(ctx, `SELECT has_table_privilege($1,'org_audit_events','DELETE')`, role).Scan(&kept); err != nil || !kept {
+		t.Fatal("a privilege was revoked by the job", err)
+	}
+}
+
 func privileges(t *testing.T, admin *pgxpool.Pool, role string) string {
 	t.Helper()
 	var out string

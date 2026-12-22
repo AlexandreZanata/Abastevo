@@ -14,7 +14,7 @@ import (
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/application"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func TestPhotoCapturePostGISOwnershipReplayAndConcurrency(t *testing.T) {
@@ -82,7 +82,7 @@ func TestPhotoCapturePostGISOwnershipReplayAndConcurrency(t *testing.T) {
 		t.Fatal("community policy incorrectly blocked distant capture", err)
 	}
 	// The append-only migration is replay safe through the migration ledger.
-	if _, err = migrate.Apply(ctx, pool.Config().ConnConfig.ConnString(), migrations.Files); err != nil {
+	if _, err = migratetest.Apply(ctx, pool.Config().ConnConfig.ConnString(), migrations.Files); err != nil {
 		t.Fatalf("migration recovery: %v", err)
 	}
 }

@@ -110,12 +110,31 @@ go test -race -count=1 -tags=integration ./internal/modules/<module>/...   # or 
   `infra/compose.validation.yml` (unique project, `storage-init`) provides them.
 - The preparer binaries must not be group/world-writable (the trusted bridge
   refuses them), hence the `chmod`.
-- CI (`.github/workflows/backend.yml`) splits integration into parallel legs:
-  `organization/adapters` in 4 shards, `platform/apicontract` in 2, everything
-  else in one. Reproduce a leg with
+- `migratetest.Apply` gives a test its own migrated database by copying a
+  template that is built once per chain of migrations; it runs the real
+  migrator whenever the target is not an empty local database.
+- CI (`.github/workflows/backend.yml`) splits integration into nine parallel
+  legs: `organization/adapters` in 4 shards, `platform/apicontract` in 2 and
+  the other packages in 3, balanced by the seconds in
+  `scripts/backend-integration-weights.json`. Reproduce a leg with
   `python3 scripts/backend-integration-shard.py --package ./internal/modules/organization/adapters --shard 0 --shards 4`
-  or `--rest`. The matrix and `SHARDED` must agree
+  or `--rest --shard 0 --shards 3`. When the legs drift apart, download the
+  `integration-times-*` artifacts of a run into a directory and pass it to
+  `--record`. The matrix and `SHARDED` must agree
   (`python3 scripts/tests/test-backend-integration-shard.py`).
+- Unit tests, static checks and the vulnerability scan run once per commit, in
+  `quick.yml`; `make quick-verify PART=go` is that runner.
+- A push to main does not repeat a gate whose pull request passed on exactly
+  the same files (`scripts/ci-verified-tree.py`). `ci-cache.yml` fills the
+  build caches from main; it compiles and never stores a test result.
+- Two suites in `cmd/api` start the real process and guard the API as a whole:
+  `TestEveryContractOperationAnswersAsDocumented` calls every operation of the
+  contract without credentials, and `TestPublicReadsReturnTheExpectedValues`
+  compares the public reads of a known directory with reviewed answers
+  (`ANPFUEL_EXPECTED_READS_WRITE=1` rewrites them; review the difference).
+- Before a release, `python3 scripts/api-parity.py --reference URL --candidate URL`
+  compares every anonymous read of the live version with the new one, each on
+  its own copy of the same backup. Any difference fails.
 - Use `-count=1` after editing OpenAPI files or vectors: the Go test cache does
   not track them. `go test -run '^$'` only compiles and is never test evidence.
 - `ANPFUEL_TEST_RUNTIME_GRANTS=script` reruns the orgtest suites and the API
@@ -152,7 +171,8 @@ unsafe combinations; staging and production require an explicit DSN.
 - Admin API (`/v1/admin/*` mounts only with key hash and origin):
   `ANPFUEL_ADMIN_KEY_SHA256`, `ANPFUEL_ADMIN_KEY_SHA256_NEXT` (rotation),
   `ANPFUEL_ADMIN_ORIGIN`, `ANPFUEL_ADMIN_ALLOWED_CIDRS`.
-- Feature switches: `ANPFUEL_FORUM_ENABLED`, `ANPFUEL_DRIVER_ENABLED`,
+- Feature switches: `ANPFUEL_STATION_CLAIMS_ENABLED` (requests to represent a
+  station, needs R2), `ANPFUEL_FORUM_ENABLED`, `ANPFUEL_DRIVER_ENABLED`,
   `ANPFUEL_ANP_DISCOVERY_ENABLED`,
   `ANPFUEL_PRICE_RANKING_{ENABLED,CACHE_ENTRIES,CACHE_TTL_SECONDS}`,
   `ANPFUEL_CHARGING_{READS,IMPORTS}_ENABLED`,

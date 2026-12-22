@@ -24,7 +24,7 @@ import (
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters/registry"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func discoverTestDSN(t *testing.T) string {
@@ -76,7 +76,7 @@ func freshDiscoverDB(t *testing.T) (*pgxpool.Pool, *registry.PGStore, *jobs.Queu
 	}
 	parsed.Path = "/" + name
 	dsn := parsed.String()
-	if _, err := migrate.Apply(ctx, dsn, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	pool, err := pgxpool.New(ctx, dsn)

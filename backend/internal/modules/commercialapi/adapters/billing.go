@@ -102,7 +102,19 @@ func hashID(kind, id string) []byte {
 	return sum[:]
 }
 
+// rowQuerier is the pool or the caller's open transaction. A caller that holds
+// a transaction passes it: taking a second pooled connection while holding one
+// can stall the process once every connection is held the same way.
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// StatusByWorkspace returns the settled paid access of a workspace.
 func (b *BillingService) StatusByWorkspace(ctx context.Context, workspaceID string) (domain.AccessStatus, error) {
+	return b.statusByWorkspace(ctx, b.pool, workspaceID)
+}
+
+func (b *BillingService) statusByWorkspace(ctx context.Context, db rowQuerier, workspaceID string) (domain.AccessStatus, error) {
 	wsID, err := parseUUID(workspaceID)
 	if err != nil {
 		return domain.AccessStatus{}, err
@@ -110,7 +122,7 @@ func (b *BillingService) StatusByWorkspace(ctx context.Context, workspaceID stri
 	var cID pgtype.UUID
 	var subDigest, custDigest []byte
 	var planCode, priceID string
-	err = b.pool.QueryRow(ctx, `
+	err = db.QueryRow(ctx, `
 		SELECT id, plan_code, price_id, subscription_digest, customer_digest
 		FROM commercial_api_checkouts
 		WHERE workspace_id = $1 AND live = $2 AND NOT archived
@@ -124,33 +136,7 @@ func (b *BillingService) StatusByWorkspace(ctx context.Context, workspaceID stri
 	if len(subDigest) == 0 {
 		return domain.AccessStatus{PlanCode: domain.PlanDeveloper, State: "pending"}, nil
 	}
-	var state string
-	var cancelling bool
-	err = b.pool.QueryRow(ctx, `
-		SELECT state, cancelling
-		FROM commercial_api_contracts
-		WHERE subscription_digest = $1 AND customer_digest = $2 AND price_id = $3
-	`, subDigest, custDigest, priceID).Scan(&state, &cancelling)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.AccessStatus{PlanCode: domain.PlanDeveloper, State: "processing", CanManage: true}, nil
-	}
-	if err != nil {
-		return domain.AccessStatus{}, ErrUnavailable
-	}
-	var start, end pgtype.Timestamptz
-	var amount, refunded int64
-	err = b.pool.QueryRow(ctx, `
-		SELECT i.starts_at, i.ends_at, t.amount, t.refunded
-		FROM commercial_api_paid_terms t
-		JOIN commercial_api_invoices i ON i.invoice_digest = t.invoice_digest
-		WHERE t.checkout_id = $1
-		ORDER BY i.ends_at DESC
-		LIMIT 1
-	`, cID).Scan(&start, &end, &amount, &refunded)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return domain.AccessStatus{}, ErrUnavailable
-	}
-	return domain.SubscriptionAccess(state, planCode, true, cancelling, start.Time.UTC(), end.Time.UTC(), refunded, amount, b.now().UTC()), nil
+	return b.contractStatus(ctx, db, cID, planCode, priceID, subDigest, custDigest)
 }
 
 // Checkout reserves one scoped Stripe Payment Link URL for the workspace.
@@ -193,7 +179,7 @@ func (b *BillingService) Checkout(ctx context.Context, workspaceID, accountID, p
 			return offer.PaymentLinkURL + "?client_reference_id=" + checkoutPrefix + cID.String(), nil
 		}
 		if len(subDigest) > 0 {
-			st, sErr := b.statusFromTx(ctx, tx, cID, existingPlan, existingPrice, subDigest, custDigest)
+			st, sErr := b.contractStatus(ctx, tx, cID, existingPlan, existingPrice, subDigest, custDigest)
 			if sErr != nil {
 				return "", sErr
 			}
@@ -291,6 +277,14 @@ func (b *BillingService) Webhook(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
+// errBillingReview marks an in-scope payment whose terms are not the ones on
+// sale. Nothing is granted or recorded, so Stripe keeps retrying and shows the
+// failure to the operator.
+var errBillingReview = errors.New("commercialapi: stripe payment needs review")
+
+// ingestEvent records one signed fact and then settles the subscription it
+// belongs to. Stripe does not order deliveries, so every handler only stores
+// what it saw and settle derives the paid terms from all of it.
 func (b *BillingService) ingestEvent(ctx context.Context, event stripe.Event, raw []byte) error {
 	evDigest := hashID("event", event.ID)
 	payloadHash := sha256.Sum256(raw)
@@ -300,122 +294,222 @@ func (b *BillingService) ingestEvent(ctx context.Context, event stripe.Event, ra
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-
-	var storedPayload []byte
-	err = tx.QueryRow(ctx, `SELECT payload_digest FROM commercial_api_stripe_events WHERE event_digest = $1`, evDigest).Scan(&storedPayload)
-	if err == nil {
-		if !bytes.Equal(storedPayload, payloadHash[:]) {
-			return nil
-		}
-		return tx.Commit(ctx)
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	// Two facts of one subscription must not settle without seeing each other.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(782063247533)`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `
+	inserted, err := tx.Exec(ctx, `
 		INSERT INTO commercial_api_stripe_events (event_digest, payload_digest) VALUES ($1, $2)
-	`, evDigest, payloadHash[:]); err != nil {
+		ON CONFLICT (event_digest) DO NOTHING
+	`, evDigest, payloadHash[:])
+	if err != nil {
 		return err
 	}
+	if inserted.RowsAffected() == 0 {
+		return nil
+	}
 
+	var sub []byte
 	switch event.Type {
 	case "checkout.session.completed":
-		if err := b.handleCheckoutCompleted(ctx, tx, event, evDigest); err != nil {
-			return err
-		}
+		sub, err = b.handleCheckoutCompleted(ctx, tx, event, evDigest)
 	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted":
-		if err := b.handleSubscription(ctx, tx, event); err != nil {
-			return err
-		}
+		sub, err = b.handleSubscription(ctx, tx, event)
 	case "invoice.paid":
-		if err := b.handleInvoicePaid(ctx, tx, event); err != nil {
-			return err
-		}
+		sub, err = b.handleInvoicePaid(ctx, tx, event)
 	case "invoice_payment.paid":
-		if err := b.handleInvoicePaymentPaid(ctx, tx, event); err != nil {
-			return err
-		}
+		sub, err = b.handleInvoicePaymentPaid(ctx, tx, event)
 	case "charge.refunded":
-		if err := b.handleRefund(ctx, tx, event); err != nil {
-			return err
+		sub, err = b.handleRefund(ctx, tx, event)
+	case "charge.dispute.created", "charge.dispute.closed":
+		sub, err = b.handleDispute(ctx, tx, event)
+	}
+	if err != nil {
+		return err
+	}
+	workspace, err := b.settle(ctx, tx, sub)
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if workspace != "" {
+		b.authCache.InvalidateWorkspace(workspace)
+	}
+	return nil
+}
+
+// settle credits every paid invoice of a bound subscription once and applies
+// the latest refund or dispute state, whatever order the facts arrived in. It
+// returns the workspace whose access may have changed.
+func (b *BillingService) settle(ctx context.Context, tx pgx.Tx, sub []byte) (string, error) {
+	if len(sub) == 0 {
+		return "", nil
+	}
+	var checkout, workspace pgtype.UUID
+	err := tx.QueryRow(ctx, `
+		SELECT id, workspace_id FROM commercial_api_checkouts WHERE subscription_digest = $1 FOR UPDATE
+	`, sub).Scan(&checkout, &workspace)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT i.invoice_digest, i.price_id, p.intent_digest,
+		       COALESCE(r.refunded, 0), COALESCE(r.disputed, false)
+		FROM commercial_api_checkouts c
+		JOIN commercial_api_invoices i ON i.subscription_digest = c.subscription_digest
+		 AND i.customer_digest = c.customer_digest AND i.price_id = c.price_id
+		 AND (NOT i.initial OR i.invoice_digest = c.initial_invoice_digest)
+		LEFT JOIN commercial_api_intents p ON p.invoice_digest = i.invoice_digest
+		LEFT JOIN commercial_api_reversals r ON r.intent_digest = p.intent_digest
+		WHERE c.id = $1
+		ORDER BY i.starts_at
+	`, checkout)
+	if err != nil {
+		return "", err
+	}
+	type fact struct {
+		Invoice  []byte
+		Price    string
+		Intent   []byte
+		Refunded int64
+		Disputed bool
+	}
+	facts, err := pgx.CollectRows(rows, pgx.RowToStructByPos[fact])
+	if err != nil {
+		return "", err
+	}
+	for _, f := range facts {
+		offer, ok := b.offerByPrice(f.Price)
+		if !ok {
+			return "", errBillingReview
+		}
+		if f.Intent == nil {
+			// The payment intent travels in its own event. Until it arrives the
+			// invoice stands in for it; handleInvoicePaymentPaid swaps it.
+			f.Intent = syntheticIntent(f.Invoice)
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO commercial_api_intents (intent_digest, invoice_digest) VALUES ($1, $2)
+			`, f.Intent, f.Invoice); err != nil {
+				return "", err
+			}
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO commercial_api_paid_terms (invoice_digest, checkout_id, intent_digest, plan_code, amount)
+			VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (invoice_digest) DO NOTHING
+		`, f.Invoice, checkout, f.Intent, offer.PlanCode, offer.PriceCentavos); err != nil {
+			return "", err
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE commercial_api_paid_terms
+			SET refunded = CASE WHEN $2 THEN amount ELSE LEAST(amount, $3) END
+			WHERE invoice_digest = $1
+		`, f.Invoice, f.Disputed, f.Refunded); err != nil {
+			return "", err
 		}
 	}
-	return tx.Commit(ctx)
+	return workspace.String(), nil
+}
+
+func syntheticIntent(invoice []byte) []byte {
+	sum := sha256.Sum256(append([]byte("abastevo.commercial-api.invoice-intent:"), invoice...))
+	return sum[:]
+}
+
+// subscriptionByIntent resolves a payment fact to its subscription, or nothing
+// while the invoice is still unknown.
+func subscriptionByIntent(ctx context.Context, tx pgx.Tx, intent []byte) ([]byte, error) {
+	var sub []byte
+	err := tx.QueryRow(ctx, `
+		SELECT i.subscription_digest FROM commercial_api_invoices i
+		JOIN commercial_api_intents p ON p.invoice_digest = i.invoice_digest
+		WHERE p.intent_digest = $1
+	`, intent).Scan(&sub)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return sub, err
 }
 
 func isCommercialScope(meta map[string]string) bool {
 	return meta["app"] == "abastevo" && meta["abastevo_billing_scope"] == domain.BillingScope
 }
 
-func (b *BillingService) handleCheckoutCompleted(ctx context.Context, tx pgx.Tx, event stripe.Event, evDigest []byte) error {
+func (b *BillingService) handleCheckoutCompleted(ctx context.Context, tx pgx.Tx, event stripe.Event, evDigest []byte) ([]byte, error) {
 	var sess stripe.CheckoutSession
 	if err := jsonUnmarshal(event.Data.Raw, &sess); err != nil {
-		return nil
+		return nil, nil
 	}
-	if !isCommercialScope(sess.Metadata) {
-		return nil
-	}
-	if sess.Customer == nil || sess.Subscription == nil || sess.Invoice == nil {
-		return nil
+	if !isCommercialScope(sess.Metadata) || sess.Customer == nil || sess.Subscription == nil || sess.Invoice == nil {
+		return nil, nil
 	}
 	sessDig := hashID("session", sess.ID)
 	subDig := hashID("sub", sess.Subscription.ID)
 	custDig := hashID("customer", sess.Customer.ID)
 	invDig := hashID("invoice", sess.Invoice.ID)
-
-	rawRef, ok := strings.CutPrefix(sess.ClientReferenceID, checkoutPrefix)
-	if !ok {
+	// An exception keeps the purchase visible in the operator health report.
+	exception := func(reason string) ([]byte, error) {
 		_, err := tx.Exec(ctx, `
 			INSERT INTO commercial_api_link_exceptions (live, reason, session_digest, subscription_digest, customer_digest, invoice_digest, event_digest, occurred_at)
-			VALUES ($1, 'MISSING_REFERENCE', $2, $3, $4, $5, $6, $7)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 			ON CONFLICT DO NOTHING
-		`, b.cfg.Live, sessDig, subDig, custDig, invDig, evDigest, time.Unix(event.Created, 0).UTC())
-		return err
+		`, b.cfg.Live, reason, sessDig, subDig, custDig, invDig, evDigest, time.Unix(event.Created, 0).UTC())
+		return nil, err
+	}
+	rawRef, ok := strings.CutPrefix(sess.ClientReferenceID, checkoutPrefix)
+	if !ok {
+		return exception("MISSING_REFERENCE")
 	}
 	cID, err := parseUUID(rawRef)
 	if err != nil {
-		_, err := tx.Exec(ctx, `
-			INSERT INTO commercial_api_link_exceptions (live, reason, session_digest, subscription_digest, customer_digest, invoice_digest, event_digest, occurred_at)
-			VALUES ($1, 'UNBOUND_REFERENCE', $2, $3, $4, $5, $6, $7)
-			ON CONFLICT DO NOTHING
-		`, b.cfg.Live, sessDig, subDig, custDig, invDig, evDigest, time.Unix(event.Created, 0).UTC())
-		return err
+		return exception("UNBOUND_REFERENCE")
 	}
-	var wsID pgtype.UUID
-	tag, err := tx.Exec(ctx, `
+	var bound []byte
+	var archived bool
+	err = tx.QueryRow(ctx, `
+		SELECT session_digest, archived FROM commercial_api_checkouts WHERE id = $1 AND live = $2 FOR UPDATE
+	`, cID, b.cfg.Live).Scan(&bound, &archived)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return exception("UNBOUND_REFERENCE")
+	case err != nil:
+		return nil, err
+	case bytes.Equal(bound, sessDig):
+		return subDig, nil
+	case bound != nil:
+		return exception("DUPLICATE_PURCHASE")
+	case archived:
+		// The buyer paid an older link after choosing another plan. The
+		// payment never changes the current choice on its own.
+		return exception("UNBOUND_REFERENCE")
+	}
+	if _, err := tx.Exec(ctx, `
 		UPDATE commercial_api_checkouts
 		SET session_digest = $2, customer_digest = $3, subscription_digest = $4, initial_invoice_digest = $5
-		WHERE id = $1 AND live = $6 AND session_digest IS NULL AND NOT archived
-	`, cID, sessDig, custDig, subDig, invDig, b.cfg.Live)
-	if err != nil {
-		return err
+		WHERE id = $1
+	`, cID, sessDig, custDig, subDig, invDig); err != nil {
+		return nil, err
 	}
-	if tag.RowsAffected() == 0 {
-		_, err := tx.Exec(ctx, `
-			INSERT INTO commercial_api_link_exceptions (live, reason, session_digest, subscription_digest, customer_digest, invoice_digest, event_digest, occurred_at)
-			VALUES ($1, 'DUPLICATE_PURCHASE', $2, $3, $4, $5, $6, $7)
-			ON CONFLICT DO NOTHING
-		`, b.cfg.Live, sessDig, subDig, custDig, invDig, evDigest, time.Unix(event.Created, 0).UTC())
-		return err
-	}
-	if err := tx.QueryRow(ctx, `SELECT workspace_id FROM commercial_api_checkouts WHERE id = $1`, cID).Scan(&wsID); err == nil {
-		b.authCache.InvalidateWorkspace(wsID.String())
-	}
-	return nil
+	return subDig, nil
 }
 
-func (b *BillingService) handleSubscription(ctx context.Context, tx pgx.Tx, event stripe.Event) error {
+func (b *BillingService) handleSubscription(ctx context.Context, tx pgx.Tx, event stripe.Event) ([]byte, error) {
 	var sub stripe.Subscription
 	if err := jsonUnmarshal(event.Data.Raw, &sub); err != nil {
-		return nil
+		return nil, nil
 	}
 	if !isCommercialScope(sub.Metadata) || sub.Customer == nil || sub.Items == nil || len(sub.Items.Data) != 1 || sub.Items.Data[0].Price == nil {
-		return nil
+		return nil, nil
 	}
 	priceID := sub.Items.Data[0].Price.ID
 	offer, ok := b.offerByPrice(priceID)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	state := "processing"
 	prec := 1
@@ -443,114 +537,118 @@ func (b *BillingService) handleSubscription(ctx context.Context, tx pgx.Tx, even
 		    observed = EXCLUDED.observed,
 		    precedence = EXCLUDED.precedence
 		WHERE (EXCLUDED.observed, EXCLUDED.precedence) >= (commercial_api_contracts.observed, commercial_api_contracts.precedence)
-	`, subDig, custDig, priceID, offer.PlanCode, state, sub.CancelAtPeriodEnd, event.Created, prec); err != nil {
-		return err
+	`, subDig, custDig, priceID, offer.PlanCode, state, sub.CancelAtPeriodEnd || sub.CancelAt != 0, event.Created, prec); err != nil {
+		return nil, err
 	}
-	var wsID pgtype.UUID
-	if err := tx.QueryRow(ctx, `SELECT workspace_id FROM commercial_api_checkouts WHERE subscription_digest = $1`, subDig).Scan(&wsID); err == nil {
-		b.authCache.InvalidateWorkspace(wsID.String())
-	}
-	return nil
+	return subDig, nil
 }
 
-func (b *BillingService) handleInvoicePaid(ctx context.Context, tx pgx.Tx, event stripe.Event) error {
+func (b *BillingService) handleInvoicePaid(ctx context.Context, tx pgx.Tx, event stripe.Event) ([]byte, error) {
 	var inv stripe.Invoice
 	if err := jsonUnmarshal(event.Data.Raw, &inv); err != nil {
-		return nil
+		return nil, nil
 	}
-	if inv.Customer == nil || inv.Lines == nil || len(inv.Lines.Data) == 0 {
-		return nil
+	if inv.Parent == nil || inv.Parent.SubscriptionDetails == nil || !isCommercialScope(inv.Parent.SubscriptionDetails.Metadata) {
+		return nil, nil
+	}
+	if inv.BillingReason != stripe.InvoiceBillingReasonSubscriptionCreate && inv.BillingReason != stripe.InvoiceBillingReasonSubscriptionCycle {
+		return nil, nil
+	}
+	sub := inv.Parent.SubscriptionDetails.Subscription
+	if inv.Customer == nil || sub == nil || sub.ID == "" || inv.Lines == nil || len(inv.Lines.Data) != 1 {
+		return nil, errBillingReview
 	}
 	line := inv.Lines.Data[0]
-	if line.Pricing == nil || line.Pricing.PriceDetails == nil || line.Pricing.PriceDetails.Price == nil {
-		return nil
+	if line.Pricing == nil || line.Pricing.PriceDetails == nil || line.Pricing.PriceDetails.Price == nil || line.Period == nil {
+		return nil, errBillingReview
 	}
 	offer, ok := b.offerByPrice(line.Pricing.PriceDetails.Price.ID)
-	if !ok || line.Period == nil {
-		return nil
+	// Only the full listed price buys a term: a free, discounted or partly
+	// paid invoice is not one of the plans on sale.
+	if !ok || inv.Currency != stripe.CurrencyBRL || inv.AmountPaid != offer.PriceCentavos || inv.AmountRemaining != 0 {
+		return nil, errBillingReview
 	}
-	subID := ""
-	if inv.Parent != nil && inv.Parent.SubscriptionDetails != nil && inv.Parent.SubscriptionDetails.Subscription != nil {
-		subID = inv.Parent.SubscriptionDetails.Subscription.ID
-	}
-	if subID == "" {
-		return nil
-	}
-	invDig := hashID("invoice", inv.ID)
-	subDig := hashID("sub", subID)
-	custDig := hashID("customer", inv.Customer.ID)
 	starts := time.Unix(line.Period.Start, 0).UTC()
 	ends := time.Unix(line.Period.End, 0).UTC()
-	paidAt := time.Unix(event.Created, 0).UTC()
 	if !ends.After(starts) || ends.Sub(starts) > 32*24*time.Hour {
-		return nil
+		return nil, errBillingReview
 	}
+	subDig := hashID("sub", sub.ID)
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO commercial_api_invoices (invoice_digest, subscription_digest, customer_digest, price_id, initial, starts_at, ends_at, paid_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (invoice_digest) DO NOTHING
-	`, invDig, subDig, custDig, offer.PriceID, inv.BillingReason == stripe.InvoiceBillingReasonSubscriptionCreate, starts, ends, paidAt); err != nil {
-		return err
+	`, hashID("invoice", inv.ID), subDig, hashID("customer", inv.Customer.ID), offer.PriceID,
+		inv.BillingReason == stripe.InvoiceBillingReasonSubscriptionCreate, starts, ends, time.Unix(event.Created, 0).UTC()); err != nil {
+		return nil, err
 	}
-	var cID, wsID pgtype.UUID
-	err := tx.QueryRow(ctx, `
-		SELECT id, workspace_id FROM commercial_api_checkouts
-		WHERE subscription_digest = $1 AND customer_digest = $2 AND price_id = $3 AND NOT archived
-	`, subDig, custDig, offer.PriceID).Scan(&cID, &wsID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	// Synthetic intent digest bound to the invoice when payment_intent is omitted in webhook payload.
-	intentDig := hashID("invoice-intent", inv.ID)
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO commercial_api_intents (intent_digest, invoice_digest)
-		VALUES ($1, $2) ON CONFLICT DO NOTHING
-	`, intentDig, invDig); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO commercial_api_paid_terms (invoice_digest, checkout_id, intent_digest, plan_code, amount)
-		VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (invoice_digest) DO NOTHING
-	`, invDig, cID, intentDig, offer.PlanCode, offer.PriceCentavos); err != nil {
-		return err
-	}
-	b.authCache.InvalidateWorkspace(wsID.String())
-	return nil
+	return subDig, nil
 }
 
-func (b *BillingService) handleRefund(ctx context.Context, tx pgx.Tx, event stripe.Event) error {
+// planPrice reports whether a charge has the exact price of a plan. The Stripe
+// account is shared, so charges of other products are not staged.
+func (b *BillingService) planPrice(currency stripe.Currency, amount int64) bool {
+	if currency != stripe.CurrencyBRL {
+		return false
+	}
+	for _, offer := range b.cfg.Offers {
+		if offer.PriceCentavos == amount {
+			return true
+		}
+	}
+	return false
+}
+
+// handleRefund stages the reversal by payment intent. It may arrive before the
+// invoice it belongs to; settle applies it once both are known.
+func (b *BillingService) handleRefund(ctx context.Context, tx pgx.Tx, event stripe.Event) ([]byte, error) {
 	var ch stripe.Charge
 	if err := jsonUnmarshal(event.Data.Raw, &ch); err != nil {
-		return nil
+		return nil, nil
 	}
-	if ch.PaymentIntent == nil {
-		return nil
+	if ch.PaymentIntent == nil || !b.planPrice(ch.Currency, ch.Amount) || ch.AmountRefunded <= 0 || ch.AmountRefunded > ch.Amount {
+		return nil, nil
 	}
-	intentDig := hashID("intent", ch.PaymentIntent.ID)
+	intent := hashID("intent", ch.PaymentIntent.ID)
 	if _, err := tx.Exec(ctx, `
-		UPDATE commercial_api_paid_terms
-		SET refunded = LEAST(amount, GREATEST(refunded, $2))
-		WHERE intent_digest = $1
-	`, intentDig, ch.AmountRefunded); err != nil {
-		return err
+		INSERT INTO commercial_api_reversals AS r (intent_digest, refunded) VALUES ($1, $2)
+		ON CONFLICT (intent_digest) DO UPDATE SET refunded = GREATEST(r.refunded, EXCLUDED.refunded)
+	`, intent, ch.AmountRefunded); err != nil {
+		return nil, err
 	}
-	var wsID pgtype.UUID
-	if err := tx.QueryRow(ctx, `
-		SELECT c.workspace_id
-		FROM commercial_api_paid_terms t
-		JOIN commercial_api_checkouts c ON c.id = t.checkout_id
-		WHERE t.intent_digest = $1
-	`, intentDig).Scan(&wsID); err == nil {
-		b.authCache.InvalidateWorkspace(wsID.String())
-	}
-	return nil
+	return subscriptionByIntent(ctx, tx, intent)
 }
 
-func (b *BillingService) handleInvoicePaymentPaid(ctx context.Context, tx pgx.Tx, event stripe.Event) error {
+// handleDispute suspends the paid term while a dispute is open or lost and
+// restores it only when the dispute closes in the merchant's favour.
+func (b *BillingService) handleDispute(ctx context.Context, tx pgx.Tx, event stripe.Event) ([]byte, error) {
+	var d stripe.Dispute
+	if err := jsonUnmarshal(event.Data.Raw, &d); err != nil {
+		return nil, nil
+	}
+	if d.PaymentIntent == nil || d.PaymentIntent.ID == "" || d.Currency != stripe.CurrencyBRL {
+		return nil, nil
+	}
+	closed := event.Type == "charge.dispute.closed"
+	won := closed && (d.Status == stripe.DisputeStatusWon || d.Status == stripe.DisputeStatusWarningClosed)
+	intent := hashID("intent", d.PaymentIntent.ID)
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO commercial_api_reversals AS r (intent_digest, disputed, dispute_observed, dispute_closed)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (intent_digest) DO UPDATE SET
+		    disputed = CASE WHEN (r.dispute_closed, r.dispute_observed) < (EXCLUDED.dispute_closed, EXCLUDED.dispute_observed)
+		        THEN EXCLUDED.disputed ELSE r.disputed END,
+		    dispute_observed = GREATEST(r.dispute_observed, EXCLUDED.dispute_observed),
+		    dispute_closed = r.dispute_closed OR EXCLUDED.dispute_closed
+	`, intent, !won, event.Created, closed); err != nil {
+		return nil, err
+	}
+	return subscriptionByIntent(ctx, tx, intent)
+}
+
+// handleInvoicePaymentPaid binds the real payment intent to its invoice,
+// replacing the stand-in when the invoice was settled first.
+func (b *BillingService) handleInvoicePaymentPaid(ctx context.Context, tx pgx.Tx, event stripe.Event) ([]byte, error) {
 	var ip struct {
 		Invoice string `json:"invoice"`
 		Payment struct {
@@ -558,33 +656,24 @@ func (b *BillingService) handleInvoicePaymentPaid(ctx context.Context, tx pgx.Tx
 		} `json:"payment"`
 	}
 	if err := jsonUnmarshal(event.Data.Raw, &ip); err != nil || ip.Invoice == "" || ip.Payment.PaymentIntent == "" {
-		return nil
+		return nil, nil
 	}
-	invDig := hashID("invoice", ip.Invoice)
-	realIntent := hashID("intent", ip.Payment.PaymentIntent)
-	syntheticIntent := hashID("invoice-intent", ip.Invoice)
-	// Upgrade the synthetic invoice-derived intent digest to the real PaymentIntent
-	// digest once invoice_payment.paid arrives; never overwrite an already-bound real intent.
+	invoice := hashID("invoice", ip.Invoice)
+	intent := hashID("intent", ip.Payment.PaymentIntent)
 	if _, err := tx.Exec(ctx, `
-		UPDATE commercial_api_intents
-		SET intent_digest = $2
-		WHERE invoice_digest = $1 AND intent_digest = $3
-	`, invDig, realIntent, syntheticIntent); err != nil {
-		return err
+		INSERT INTO commercial_api_intents AS p (intent_digest, invoice_digest) VALUES ($1, $2)
+		ON CONFLICT (invoice_digest) DO UPDATE SET intent_digest = EXCLUDED.intent_digest
+		WHERE p.intent_digest = $3
+	`, intent, invoice, syntheticIntent(invoice)); err != nil {
+		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO commercial_api_intents (intent_digest, invoice_digest)
-		VALUES ($1, $2) ON CONFLICT DO NOTHING
-	`, realIntent, invDig); err != nil {
-		return err
-	}
-	return nil
+	return subscriptionByIntent(ctx, tx, intent)
 }
 
-func (b *BillingService) statusFromTx(ctx context.Context, tx pgx.Tx, cID pgtype.UUID, planCode, priceID string, subDigest, custDigest []byte) (domain.AccessStatus, error) {
+func (b *BillingService) contractStatus(ctx context.Context, db rowQuerier, cID pgtype.UUID, planCode, priceID string, subDigest, custDigest []byte) (domain.AccessStatus, error) {
 	var state string
 	var cancelling bool
-	err := tx.QueryRow(ctx, `
+	err := db.QueryRow(ctx, `
 		SELECT state, cancelling
 		FROM commercial_api_contracts
 		WHERE subscription_digest = $1 AND customer_digest = $2 AND price_id = $3
@@ -597,7 +686,7 @@ func (b *BillingService) statusFromTx(ctx context.Context, tx pgx.Tx, cID pgtype
 	}
 	var start, end pgtype.Timestamptz
 	var amount, refunded int64
-	err = tx.QueryRow(ctx, `
+	err = db.QueryRow(ctx, `
 		SELECT i.starts_at, i.ends_at, t.amount, t.refunded
 		FROM commercial_api_paid_terms t
 		JOIN commercial_api_invoices i ON i.invoice_digest = t.invoice_digest
@@ -605,7 +694,14 @@ func (b *BillingService) statusFromTx(ctx context.Context, tx pgx.Tx, cID pgtype
 		ORDER BY i.ends_at DESC
 		LIMIT 1
 	`, cID).Scan(&start, &end, &amount, &refunded)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		// The contract is known but no payment settled yet.
+		if state == "active" {
+			state = "processing"
+		}
+		return domain.AccessStatus{PlanCode: domain.PlanDeveloper, State: state, CanManage: true, Cancelling: cancelling}, nil
+	}
+	if err != nil {
 		return domain.AccessStatus{}, ErrUnavailable
 	}
 	return domain.SubscriptionAccess(state, planCode, true, cancelling, start.Time.UTC(), end.Time.UTC(), refunded, amount, b.now().UTC()), nil

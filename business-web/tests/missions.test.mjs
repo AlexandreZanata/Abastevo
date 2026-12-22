@@ -25,7 +25,7 @@ function server(edit={}){
   [`missions/${mission}/read`]:()=>({...current}),
   [`missions/${mission}/assignees/list`]:()=>({items:[{employee_id:driver,display_name:'Bruno Sintético',registration_number:'SYN-001'},{employee_id:second,display_name:'',registration_number:''}],next_cursor:'',data_mode:'SYNTHETIC'}),
   'fleet/assets/list':()=>({items:[wireAsset(vehicle),wireAsset(spare,'MACHINE'),wireAsset(implement,'IMPLEMENT'),wireAsset(draftAsset,'VEHICLE','DRAFT')],next_cursor:''}),
-  'cost-centres/list':()=>({items:[{id:centre,name:'Contrato sintético',display_name:'Contrato sintético',code:'CC-1',state:'ACTIVE',revision:1,data_mode:'SYNTHETIC'}],next_cursor:''}),
+  'settings/places/list':()=>({items:[{id:centre,name:'Contrato sintético',code:'CC-1'}],next_cursor:''}),
   [`fleet/assets/${vehicle}/availability/read`]:()=>({asset_id:vehicle,availability:'RESERVED',causes:[{availability:'RESERVED',kind:'RESERVATION',record_id:uuid(70),valid_from:'2026-11-17T10:00:00Z',valid_to:'2026-11-17T12:00:00Z'}],missing_sources:['MAINTENANCE_HOLD'],evaluated_at:at}),
   [`fleet/assets/${vehicle}/reservations/list`]:()=>({items:[{reservation_id:uuid(70),asset_id:vehicle,purpose:'PRIVATE-PURPOSE',starts_at:'2026-11-17T10:00:00Z',ends_at:'2026-11-17T12:00:00Z',no_show_tolerance_minutes:30,state:'CONFIRMED',requested_at:at,employee_id:uuid(71)}],next_cursor:'',evaluated_at:at}),
   [`fleet/assets/${vehicle}/blocks/list`]:()=>({items:[{block_id:uuid(80),asset_id:vehicle,reason_kind:'SAFETY',valid_from:'2026-11-18T00:00:00Z',recorded_at:at,note:'PRIVATE-NOTE'}],next_cursor:'',evaluated_at:at}),
@@ -170,7 +170,7 @@ test('commands send exact schema-1 bodies with the seen revision and a new opera
 });
 
 test('a refused optional read disables only its picker; invalid input keeps the draft and is not retried',async()=>{
- const b=board({'cost-centres/list':()=>{throw new ApiError('denied','FORBIDDEN');}});b.c.open(authority);await b.c.load();
+ const b=board({'settings/places/list':()=>{throw new ApiError('denied','FORBIDDEN');}});b.c.open(authority);await b.c.load();
  assert.equal(b.c.state.phase,'ready');assert.equal(b.c.state.costCentres,null);assert.equal(b.c.state.missions.length,1);
  await b.c.select(mission);await b.c.plan({destination:'Pátio',reason:'Entrega',costCentreId:centre,load:'NONE',cargo:'',passengers:0});assert.equal(b.writes().length,0);
  const c=await opened({[`missions/${mission}/plan`]:()=>{throw new ApiError('invalid','VALIDATION_FAILED');}});
@@ -202,9 +202,9 @@ test('parsers refuse malformed server data and the transport admits the board an
  await transport.signIn('synthetic-key');
  const base=`/v1/orgs/${org.id}`;
  for(const path of [`${base}/missions/list`,`${base}/missions/create`,`${base}/missions/${mission}/read`,`${base}/missions/${mission}/plan`,`${base}/missions/${mission}/assign`,`${base}/missions/${mission}/cancel`,`${base}/missions/${mission}/vehicle/change`,`${base}/missions/${mission}/assignees/list`,`${base}/fleet/assets/list`,`${base}/fleet/assets/${vehicle}/availability/read`,`${base}/fleet/assets/${vehicle}/reservations/list`,`${base}/fleet/assets/${vehicle}/blocks/list`,`${base}/cost-centres/list`])await transport.privatePost(path,{});
- for(const tail of ['units/list','units/create','fleet/assets/create',...['read','change','activate','meters/list','meters/install','assignments/list','assignments/create','assignments/'+driver+'/end'].map(t=>'fleet/assets/'+vehicle+'/'+t)]) await transport.privatePost(base+'/'+tail,{});
+ for(const tail of ['units/list','settings/places/list','units/create','fleet/assets/create',...['read','change','activate','meters/list','meters/install','assignments/list','assignments/create','assignments/'+driver+'/end'].map(t=>'fleet/assets/'+vehicle+'/'+t)]) await transport.privatePost(base+'/'+tail,{});
  const allowed=seen.length;
- for(const path of [`${base}/missions/${mission}/delete`,`${base}/missions/mine/list`,`${base}/fleet/assets/${vehicle}/reservations/request`,`${base}/fleet/assets/${vehicle}/blocks/create`,`${base}/units/list/all`,`${base}/missions/../employees/list`])await assert.rejects(transport.privatePost(path,{}),e=>e.kind==='denied');
- for(const tail of ['units/delete','fleet/assets/delete','fleet/assets/'+vehicle+'/discard','fleet/assets/'+vehicle+'/assignments/end','fleet/assets/'+vehicle+'/meters/install?x=1']) await assert.rejects(transport.privatePost(base+'/'+tail,{}),e=>e.kind==='denied');
- assert.equal(seen.length,allowed);assert.equal(allowed,24);
+ for(const path of [`${base}/missions/${mission}/delete`,`${base}/missions/mine/list`,`${base}/fleet/assets/${vehicle}/reservations/delete`,`${base}/fleet/assets/${vehicle}/blocks/delete`,`${base}/units/list/all`,`${base}/missions/../employees/list`])await assert.rejects(transport.privatePost(path,{}),e=>e.kind==='denied');
+ for(const tail of ['units/delete','fleet/assets/delete','fleet/assets/'+vehicle+'/erase','fleet/assets/'+vehicle+'/assignments/end','fleet/assets/'+vehicle+'/meters/install?x=1']) await assert.rejects(transport.privatePost(base+'/'+tail,{}),e=>e.kind==='denied');
+ assert.equal(seen.length,allowed);assert.equal(allowed,25);
 });

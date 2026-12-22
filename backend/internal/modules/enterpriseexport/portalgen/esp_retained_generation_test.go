@@ -69,6 +69,7 @@ func TestRetainedStoreSwitchFailureKeepsPreviousGeneration(t *testing.T) {
 }
 
 func TestRetainedStoreRecoversAfterMissingLink(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	artifact := releaseCandidateWithJS(t, "Recovery A", "globalThis.__recoveryA=1;\n")
 	promoteFixture(t, artifact, root)
@@ -126,6 +127,7 @@ func TestRetainedStoreRecoversAfterMissingLink(t *testing.T) {
 }
 
 func TestRetainedLegacyDirectoryMigrationIsRecoverable(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	legacy := filepath.Join(root, RetainedDir, "assets")
 	if err := os.MkdirAll(legacy, 0o700); err != nil {
@@ -153,6 +155,7 @@ func TestRetainedLegacyDirectoryMigrationIsRecoverable(t *testing.T) {
 }
 
 func TestRetainedStoreCleansOldGenerationsAfterSwitch(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	first := releaseCandidateWithJS(t, "Cleanup A", "globalThis.__cleanupA=1;\n")
 	second := releaseCandidateWithJS(t, "Cleanup B", "globalThis.__cleanupB=2;\n")
@@ -182,6 +185,8 @@ func containsString(values []string, want string) bool {
 	return false
 }
 
+// Serial on purpose: its readers have a deadline, and beside the parallel tests
+// of this package a loaded machine misses it without any broken transition.
 func TestRetainedHTTPReadersSurviveTransitions(t *testing.T) {
 	root := releaseRoot(t)
 	first := releaseCandidateWithJS(t, "Readers A", "globalThis.__readersA=1;\n")

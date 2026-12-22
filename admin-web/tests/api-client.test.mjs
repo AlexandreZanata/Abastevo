@@ -146,7 +146,7 @@ test('error mapping: contract codes to pt-BR messages', async () => {
     ['admin.denied', 'Chave ou sessão inválida.'],
     ['admin.csrf', 'Falha de CSRF ou origem. Recarregue a página e tente de novo.'],
     ['admin.invalid', 'Entrada inválida. Revise os campos.'],
-    ['admin.conflict', 'Conflito de idempotência. Tente de novo.'],
+    ['admin.conflict', 'Os dados mudaram ou já existem. Atualize e tente de novo.'],
     ['admin.not-found', 'Recurso não encontrado.'],
     ['entitlement.exists', 'Já existe um grant ativo desse tier para a conta.'],
     ['entitlement.account-ineligible', 'Conta suspensa, excluída ou inexistente.'],

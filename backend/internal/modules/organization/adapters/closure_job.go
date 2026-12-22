@@ -82,7 +82,8 @@ func (w OrganizationClosureWorker) Handle(ctx context.Context, job jobs.Job) err
 			return errOrganizationClosureJob
 		}
 		var holds int64
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM org_retention_and_holds WHERE org_id=$1 AND record_kind='LEGAL_HOLD' AND hold_active`,
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM org_retention_and_holds h WHERE h.org_id=$1 AND h.record_kind='LEGAL_HOLD' AND h.hold_active
+ AND NOT EXISTS(SELECT 1 FROM org_retention_and_holds r WHERE r.org_id=h.org_id AND r.record_kind='LEGAL_HOLD' AND r.category=h.category AND r.target_id IS NOT DISTINCT FROM h.target_id AND NOT r.hold_active AND (r.created_at,r.id)>(h.created_at,h.id))`,
 			payload.OrgID).Scan(&holds); err != nil {
 			return err
 		}

@@ -9,6 +9,7 @@ on:
       - 'contracts/**'
       - 'data/src/main/assets/ibge_municipalities.json'
       - 'scripts/ios_sync_xcodeproj.py'
+      - 'scripts/ios-test-leg.py'
       - 'scripts/tests/test_ios_app_integrity.py'
       - 'scripts/tests/test_ios_localization.py'
       - '.github/workflows/ios.yml'
@@ -19,6 +20,7 @@ on:
       - 'contracts/**'
       - 'data/src/main/assets/ibge_municipalities.json'
       - 'scripts/ios_sync_xcodeproj.py'
+      - 'scripts/ios-test-leg.py'
       - 'scripts/tests/test_ios_app_integrity.py'
       - 'scripts/tests/test_ios_localization.py'
       - '.github/workflows/ios.yml'
@@ -33,16 +35,22 @@ concurrency:
 jobs:
   xcode:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
-    name: Build and test on iOS Simulator
+    name: Build and test on iOS Simulator (${{ matrix.leg }})
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # scripts/ios-test-leg.py names what each leg runs; "rest" is everything else.
+        leg: [trips, costs, records, rest]
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Check project integrity and localization
+        if: ${{ matrix.leg == 'rest' }}
         run: python3 -m unittest -v scripts.tests.test_ios_app_integrity scripts.tests.test_ios_localization
-      - name: Build the native app and run XCTest
+      - name: Build the native app and start the simulator
         working-directory: iosApp
         run: |
           xcodebuild -version
@@ -51,17 +59,25 @@ jobs:
             xcrun simctl list devices available | grep -q 'iPhone 17 (' && break
             sleep 10
           done
-          # The first map on a cold simulator can block an app for a minute. Let Apple's own app take that wait.
           device=$(xcrun simctl list devices available | awk '/^-- /{found = /iOS 26\.4/} found && /iPhone 17 \(/' \
             | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1 || true)
+          # A cold simulator needs minutes to start, so it does that while the app compiles. Its first map
+          # can block an app for a minute: let Apple's own app take that wait.
           if [ -n "$device" ]; then
-            xcrun simctl bootstatus "$device" -b > /dev/null || true
-            xcrun simctl launch "$device" com.apple.Maps || true
-          fi
-          xcodebuild test -project AnpFuel.xcodeproj -scheme AnpFuel \
+            (xcrun simctl bootstatus "$device" -b > /dev/null && xcrun simctl launch "$device" com.apple.Maps) || true
+          fi &
+          xcodebuild build-for-testing -project AnpFuel.xcodeproj -scheme AnpFuel \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1' \
+            ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO
+          wait
+      - name: Run XCTest
+        working-directory: iosApp
+        run: |
+          # shellcheck disable=SC2046 # one flag per test, none with spaces
+          xcodebuild test-without-building -project AnpFuel.xcodeproj -scheme AnpFuel \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.4.1' \
             -resultBundlePath "$RUNNER_TEMP/ios.xcresult" \
-            CODE_SIGNING_ALLOWED=NO
+            $(python3 ../scripts/ios-test-leg.py '${{ matrix.leg }}')
       - name: Export the screens visited by the UI tests
         if: ${{ !cancelled() }}
         run: |
@@ -70,7 +86,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: ios-screens
+          name: ios-screens-${{ matrix.leg }}
           path: ${{ runner.temp }}/screens
           if-no-files-found: ignore
           retention-days: 7

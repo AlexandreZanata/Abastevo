@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	intel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/intelligence/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	plan "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/plan"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -340,38 +342,31 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 				out = map[string]any{"finding_id": fid, "deduplicated": false, "state": "OPEN", "severity": sev}
 			}
 		case "REPROCESS":
-			runID, _ := s.NewID()
-			pStart := time.Now().UTC().AddDate(0, -1, 0)
-			pEnd := time.Now().UTC()
+			runID, err := s.NewID()
+			if err != nil {
+				return app.ErrUnavailable
+			}
+			now := time.Now().UTC()
+			window := detection{org: org, run: runID, operation: in.OperationID, member: member, from: now.AddDate(0, -1, 0), to: now, untracked: true}
 			if in.PeriodStart != "" {
-				if p, err := parseDay(in.PeriodStart); err == nil {
-					pStart = p
+				if window.from, err = parseDay(in.PeriodStart); err != nil {
+					return app.ErrInvalid
 				}
 			}
 			if in.PeriodEnd != "" {
-				if p, err := parseDay(in.PeriodEnd); err == nil {
-					pEnd = p
+				if window.to, err = parseDay(in.PeriodEnd); err != nil {
+					return app.ErrInvalid
 				}
+				window.to = window.to.AddDate(0, 0, 1) // The last day counts whole.
 			}
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO org_finding_runs(org_id,id,operation_id,method_version,period_start,period_end,state,requested_by_membership_id)
-				VALUES($1::uuid,$2::uuid,$3::uuid,'findings-v1',$4,$5,'RUNNING',$6::uuid)`,
-				org, runID, in.OperationID, pStart, pEnd, member); err != nil {
-				return mapPGErr(err)
+			if !window.from.Before(window.to) || window.to.Sub(window.from) > maxDetectionWindow {
+				return app.ErrInvalid
 			}
-			tag, err := tx.Exec(ctx, `
-				UPDATE org_findings SET state='SUPERSEDED', superseded_by_run_id=$2::uuid, revision=revision+1, updated_at=clock_timestamp()
-				WHERE org_id=$1::uuid AND state IN('OPEN','IN_REVIEW')`, org, runID)
+			raised, superseded, err := detectTx(ctx, tx, s.NewID, window)
 			if err != nil {
 				return mapPGErr(err)
 			}
-			supCount := int(tag.RowsAffected())
-			_, err = tx.Exec(ctx, `UPDATE org_finding_runs SET state='COMPLETED', superseded_count=$3, completed_at=clock_timestamp() WHERE org_id=$1::uuid AND id=$2::uuid`,
-				org, runID, supCount)
-			if err != nil {
-				return mapPGErr(err)
-			}
-			out = map[string]any{"run_id": runID, "state": "COMPLETED", "superseded_count": supCount}
+			out = map[string]any{"run_id": runID, "state": "COMPLETED", "raised_count": raised, "superseded_count": superseded}
 		default:
 			if !validUUID(in.FindingID) {
 				return app.ErrInvalid
@@ -386,6 +381,16 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 			}
 			if in.Revision != nil && rev != *in.Revision {
 				return app.ErrConflict
+			}
+			if in.Action != "RELEASE" {
+				// B-BR-EMP-725: nor a finding of the person behind a delegation.
+				free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, in.FindingID)
+				if err != nil {
+					return err
+				}
+				if !free {
+					return app.ErrFindingSelfResolve
+				}
 			}
 			switch in.Action {
 			case "TAKE":
@@ -435,6 +440,34 @@ func (s *Store) DecideFinding(ctx context.Context, scope kernel.OrgScope, actor 
 	return out, replayed, err
 }
 
+// ReadFindingSettings answers the limits in use, with the accepted range of
+// each one. Revision 0 means that the company never changed them.
+func (s *Store) ReadFindingSettings(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string) (map[string]any, error) {
+	org := scope.OrgID().String()
+	return withOrgReadTx(ctx, s, scope, actor, member, org, app.FindingSettingsReadPolicy(), false, func(tx pgx.Tx) (map[string]any, error) {
+		cfg := intel.DefaultFindingSettings()
+		stored := intelligence.FindingSettingsRow{ReferenceSource: "OFFICIAL"}
+		for _, kind := range intel.FindingTypes() {
+			stored.Enabled = append(stored.Enabled, string(kind))
+		}
+		if row, err := intelligence.New(tx).FindingSettings(ctx, org); err == nil {
+			stored = row
+			cfg = intel.FindingSettings{DuplicateWindowMinutes: int(row.DuplicateWindowMinutes), MaxSpeedKmh: int(row.MaxSpeedKmh), TankTolerancePercent: int(row.TankTolerancePercent),
+				OutlierThresholdPercent: int(row.OutlierThresholdPercent), DocQtyTolerancePercent: int(row.DocQuantityTolerancePercent), DocDateToleranceDays: int(row.DocDateToleranceDays),
+				PriceThresholdPercent: int(row.PriceThresholdPercent), PriceMinDiffCents: row.PriceMinDiffCents, LateEntryDays: int(row.LateEntryDays)}
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		limits := map[string]any{}
+		out := map[string]any{"revision": stored.Revision, "reference_source": stored.ReferenceSource, "enabled_types": stored.Enabled, "limits": limits}
+		for _, limit := range cfg.Limits() {
+			out[limit.Name] = limit.Value
+			limits[limit.Name] = map[string]int64{"min": limit.Min, "max": limit.Max}
+		}
+		return out, nil
+	})
+}
+
 func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, actor app.Actor, member string, in app.FindingSettingsInput) (map[string]any, bool, error) {
 	if !s.ready(true) {
 		return nil, false, app.ErrUnavailable
@@ -449,8 +482,19 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 		PriceThresholdPercent:   in.PriceThresholdPercent,
 		PriceMinDiffCents:       in.PriceMinDiffCents,
 	}
+	if in.LateEntryDays != nil {
+		cfg.LateEntryDays = *in.LateEntryDays
+	}
 	if err := cfg.Validate(); err != nil {
 		return nil, false, app.ErrInvalid
+	}
+	enabled, err := intel.EnabledFindingTypes(in.EnabledTypes)
+	if err != nil {
+		return nil, false, app.ErrInvalid
+	}
+	typesJSON, err := json.Marshal(enabled)
+	if err != nil {
+		return nil, false, err
 	}
 	org := scope.OrgID().String()
 	reqHash, err := app.HashRequest(in)
@@ -469,28 +513,28 @@ func (s *Store) SaveFindingSettings(ctx context.Context, scope kernel.OrgScope, 
 			replayed = true
 			return json.Unmarshal(raw, &out)
 		}
-		typesJSON, _ := json.Marshal(in.EnabledTypes)
-		if len(in.EnabledTypes) == 0 {
-			typesJSON = []byte(`["FT-001","FT-002","FT-003","FT-004","FT-005","FT-006"]`)
-		}
 		refSrc := "OFFICIAL"
 		if in.ReferenceSource != "" {
 			refSrc = in.ReferenceSource
 		}
 		var rev int64
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO org_finding_settings(org_id,duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,enabled_types_json)
-			VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)
+			INSERT INTO org_finding_settings(org_id,duplicate_window_minutes,max_speed_kmh,tank_tolerance_percent,outlier_threshold_percent,doc_quantity_tolerance_percent,doc_date_tolerance_days,price_threshold_percent,price_min_diff_cents,reference_source,enabled_types_json,late_entry_days)
+			VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,COALESCE($13::int,7))
 			ON CONFLICT(org_id) DO UPDATE SET
 			 duplicate_window_minutes=EXCLUDED.duplicate_window_minutes, max_speed_kmh=EXCLUDED.max_speed_kmh,
 			 tank_tolerance_percent=EXCLUDED.tank_tolerance_percent, outlier_threshold_percent=EXCLUDED.outlier_threshold_percent,
 			 doc_quantity_tolerance_percent=EXCLUDED.doc_quantity_tolerance_percent, doc_date_tolerance_days=EXCLUDED.doc_date_tolerance_days,
 			 price_threshold_percent=EXCLUDED.price_threshold_percent, price_min_diff_cents=EXCLUDED.price_min_diff_cents,
 			 reference_source=EXCLUDED.reference_source, enabled_types_json=EXCLUDED.enabled_types_json,
+			 late_entry_days=COALESCE($13::int,org_finding_settings.late_entry_days),
 			 revision=org_finding_settings.revision+1, updated_at=clock_timestamp()
+			WHERE $12::bigint IS NULL OR org_finding_settings.revision=$12
 			RETURNING revision`,
 			org, cfg.DuplicateWindowMinutes, cfg.MaxSpeedKmh, cfg.TankTolerancePercent, cfg.OutlierThresholdPercent,
-			cfg.DocQtyTolerancePercent, cfg.DocDateToleranceDays, cfg.PriceThresholdPercent, cfg.PriceMinDiffCents, refSrc, typesJSON).Scan(&rev); err != nil {
+			cfg.DocQtyTolerancePercent, cfg.DocDateToleranceDays, cfg.PriceThresholdPercent, cfg.PriceMinDiffCents, refSrc, typesJSON, in.Revision, in.LateEntryDays).Scan(&rev); errors.Is(err, pgx.ErrNoRows) {
+			return app.ErrConflict
+		} else if err != nil {
 			return mapPGErr(err)
 		}
 		out = map[string]any{"revision": rev, "reference_source": refSrc}

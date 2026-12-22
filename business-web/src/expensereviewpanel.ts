@@ -1,12 +1,14 @@
 import { type CompanyTransport, type ContentTransport } from './api.js';
 import { dateTime, money } from './format.js';
-import { type Decision, REVIEW, reviewElements, STEP } from './reviewqueue.js';
-import { CATEGORIES, cents, ExpenseReviews, PAYERS } from './expensereviews.js';
+import { type Decision, type Review, REVIEW, reviewElements, STEP } from './reviewqueue.js';
+import { CATEGORIES, cents, ExpenseReviews, LISTED, PAYERS } from './expensereviews.js';
 
 const local = (value: string) => value.padStart(3, '0').replace(/(\d{2})$/, ',$1');
 const date = (value: string) => value.split('-').reverse().join('/');
+// Before the approval the company's share is a value under review, never a cost.
+export const share = (review: Review) => review === 'APPROVED' ? 'Parte da empresa' : review === 'REJECTED' ? 'Parte da empresa não aprovada' : 'Parte da empresa em análise';
 export function mountExpenseReviewPanel(doc: Document, browser: Window, api: CompanyTransport & ContentTransport, sessionLost: (message: string) => void) {
-  const { el, node, input, select, render, bind, fields, attachments } = reviewElements(doc, 'expenses');
+  const { el, node, input, select, render, bind, fields, attachments, approvals } = reviewElements(doc, 'expenses');
   const controller = new ExpenseReviews(api, draw, sessionLost);
   const decision = select('action');
   function choices(id: string, entries: Record<string, string>) {
@@ -14,18 +16,28 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
       const option = node('option', label); option.value = value; select(id).append(option);
     }
   }
+  // The company history can be read one state at a time (B-BR-EMP-708).
+  const states = doc.createElement('form'), pick = doc.createElement('select'), apply = node('button', 'Filtrar histórico');
+  states.id = 'expenses-states'; states.className = 'inline-form'; states.autocomplete = 'off';
+  pick.id = 'expenses-state'; apply.id = 'expenses-filter'; apply.className = 'button-quiet';
+  const name = node('label', 'Situação da despesa'); name.htmlFor = pick.id;
+  states.append(name, pick, apply); el('intro').after(states);
+  choices('state', { '': 'Todas', ...LISTED });
+  let filtered = '';
   choices('category', CATEGORIES);
   choices('payer', PAYERS);
   function draw() {
     const { detail, history, vehicle, listedAt } = controller.state;
     const mine = controller.mine;
     const label = mine ? history ? 'Minhas despesas' : 'Minhas devoluções' :
-      history ? 'Histórico da empresa' : 'Despesas para analisar';
+      !history ? 'Despesas para analisar' : 'Histórico da empresa' + (controller.wanted && ' — ' + REVIEW[controller.wanted as keyof typeof REVIEW]);
     const changed = render(controller, item => [date(item.day), CATEGORIES[item.category], money(item.paid),
-      'Parte da empresa ' + money(item.company), REVIEW[item.review]].join(' · '),
+      share(item.review) + ' ' + money(item.company), REVIEW[item.review]].join(' · '),
     mine && !history ? 'Você não tem despesas devolvidas para corrigir.' : 'Nenhuma despesa encontrada nesta consulta.');
     el('load').hidden = el('all').hidden = !controller.canReview;
     el('mine').hidden = el('submitted').hidden = !controller.canReadOwn;
+    states.hidden = !controller.canReview;
+    if (changed || filtered !== controller.wanted) pick.value = filtered = controller.wanted;
     if (listedAt) el('stamp').prepend(label + '. ');
     attachments(controller, browser);
     el('request').textContent = '';
@@ -36,7 +48,7 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
     if (!detail) return;
     el('heading').textContent = CATEGORIES[detail.category] + ' · ' + money(detail.paid) + ' · versão ' + detail.version;
     fields([['Viagem', detail.linked ? 'Vínculo confirmado' : 'Sem vínculo confirmado'], ['Data contábil', date(detail.day)], ['Veículo', vehicle || 'Referência ' + detail.asset.slice(-8)],
-      ['Quem pagou', PAYERS[detail.payer]], ['Valor pago', money(detail.paid)], ['Parte da empresa', money(detail.company)],
+      ['Quem pagou', PAYERS[detail.payer]], ['Valor pago', money(detail.paid)], [share(detail.review), money(detail.company)],
       ['Análise', REVIEW[detail.review]], ['Sincronização', 'Recebida pelo servidor']]);
     for (const entry of detail.history) {
       const li = node('li', [dateTime(entry.at), STEP[entry.kind], 'Versão ' + entry.version, entry.reason].filter(Boolean).join(' · '));
@@ -46,6 +58,7 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
       }
       el('history').append(li);
     }
+    approvals(detail.approvals, detail.history);
     if (controller.canCorrect) {
       el('request').textContent = 'Motivo da devolução — ' + detail.history.at(-1)!.reason;
       if (changed) {
@@ -57,6 +70,7 @@ export function mountExpenseReviewPanel(doc: Document, browser: Window, api: Com
   }
   bind(controller, () => { void controller.switchTo(false, false); });
   el('all').addEventListener('click', () => { void controller.switchTo(false, true); });
+  states.addEventListener('submit', event => { event.preventDefault(); void controller.switchTo(false, true, pick.value); });
   el('mine').addEventListener('click', () => { void controller.switchTo(true, false); });
   el('submitted').addEventListener('click', () => { void controller.switchTo(true, true); });
   el('begin').addEventListener('click', () => { void controller.decide('OPEN', ''); });

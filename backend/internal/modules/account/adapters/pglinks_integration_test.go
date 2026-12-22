@@ -19,7 +19,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters/oidc"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 const linkAudience = "anpfuel-backend"
@@ -69,7 +69,7 @@ func freshLinkService(t *testing.T) *linkService {
 	}
 	u.Path = "/" + name
 	dsn := u.String()
-	applied, err := migrate.Apply(ctx, dsn, dbmigrations.Files)
+	applied, err := migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

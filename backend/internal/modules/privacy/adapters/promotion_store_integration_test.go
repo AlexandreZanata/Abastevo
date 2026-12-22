@@ -21,7 +21,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 // CS10B: derivative-inventory persistence over real disposable
@@ -189,7 +189,7 @@ func TestDerivativeUpgradeAppliesOnly000057(t *testing.T) {
 		}
 	}
 	dsn := freshPre057DB(t, adminDSN)
-	if _, err := migrate.Apply(ctx, dsn, previous); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, previous); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pgx.Connect(ctx, dsn)
@@ -200,7 +200,7 @@ func TestDerivativeUpgradeAppliesOnly000057(t *testing.T) {
 	if _, err := conn.Exec(ctx, `INSERT INTO privacy_training_consents(contributor_id,contributor_ref,terms_version,terms_digest,state,revision,decided_at) VALUES ('c1','tok-c1','training-terms-v1','digest-v1','GRANTED',1,now())`); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, dsn, target)
+	applied, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 1 || applied[0] != "000057" {
 		t.Fatalf("upgrade %v %v", applied, err)
 	}
@@ -212,7 +212,7 @@ func TestDerivativeUpgradeAppliesOnly000057(t *testing.T) {
 	if err := conn.QueryRow(ctx, `SELECT count(*) FROM privacy_training_consents WHERE contributor_id='c1'`).Scan(&kept); err != nil || kept != 1 {
 		t.Fatalf("consent rows %d %v", kept, err)
 	}
-	again, err := migrate.Apply(ctx, dsn, target)
+	again, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(again) != 0 {
 		t.Fatalf("replay %v %v", again, err)
 	}

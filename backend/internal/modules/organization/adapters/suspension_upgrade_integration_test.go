@@ -14,6 +14,7 @@ import (
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -71,7 +72,7 @@ func TestSuspensionOrdinaryPopulatedUpgradeRollbackAndRecovery(t *testing.T) {
 		t.Fatal(e)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, e := migrate.Apply(t.Context(), location.String(), broken); e == nil || !strings.Contains(e.Error(), "SQLSTATE 22012") {
+	if _, e := migratetest.Apply(t.Context(), location.String(), broken); e == nil || !strings.Contains(e.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected upgrade failure not reached", e)
 	}
 	var clean bool
@@ -83,13 +84,13 @@ func TestSuspensionOrdinaryPopulatedUpgradeRollbackAndRecovery(t *testing.T) {
 		current[k] = v
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, e := migrate.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 1 || applied[0] != "000184" {
+	if applied, e := migratetest.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 1 || applied[0] != "000184" {
 		t.Fatal("recovery", applied, e)
 	}
 	if snapshot() != before {
 		t.Fatal("upgrade rewrote prior rows")
 	}
-	if applied, e := migrate.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 0 {
+	if applied, e := migratetest.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 0 {
 		t.Fatal("repeat migration", e)
 	}
 	if e := migrate.Check(t.Context(), f.Admin, previous); e != nil {
@@ -97,6 +98,15 @@ func TestSuspensionOrdinaryPopulatedUpgradeRollbackAndRecovery(t *testing.T) {
 	}
 	if e := f.Admin.QueryRow(t.Context(), `SELECT NOT rolsuper AND NOT rolbypassrls AND NOT rolcanlogin AND(SELECT count(*)=2 AND bool_and(relrowsecurity AND relforcerowsecurity AND relowner=(SELECT oid FROM pg_roles WHERE rolname=$1)) FROM pg_class WHERE oid IN('org_suspension_periods'::regclass,'org_suspension_notices'::regclass)) FROM pg_roles WHERE rolname=$1`, migrator).Scan(&clean); e != nil || !clean {
 		t.Fatal("ordinary forced-RLS ownership", e)
+	}
+	// This binary reads the panel's members with every operator session.
+	const members = "000335_backoffice_team.sql"
+	if raw, e = fs.ReadFile(migrations.Files, members); e != nil {
+		t.Fatal(e)
+	}
+	current[members] = &fstest.MapFile{Data: raw}
+	if _, e := migratetest.Apply(t.Context(), f.AdminDSN, current); e != nil {
+		t.Fatal("current operator tables", e)
 	}
 	fx := suspensionOnFixture(t, base)
 	if _, e := fx.change(t, app.SuspendOrganization, 2, ""); e != nil {

@@ -8,6 +8,7 @@ import com.anpfuel.domain.valueobject.Propulsion
 import com.anpfuel.domain.valueobject.TankCapacity
 import com.anpfuel.domain.valueobject.VehiclePriceSource
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
@@ -122,5 +123,22 @@ class VehicleEnergyTest {
         assertEquals("Gol G2", edited.displayName)
         assertEquals(legacy.id, edited.id)
         assertEquals(null, edited.batteryCapacity)
+    }
+
+    @Test
+    fun `consumption follows the propulsion and survives other edits`() {
+        val fuel = com.anpfuel.domain.vehicleeconomy.RoadEfficiency.of(99, 107)
+        val flex = com.anpfuel.domain.vehicleeconomy.VehicleConsumption(ethanol = fuel, gasoline = fuel)
+        val car = ice().withConsumption(flex)
+
+        assertEquals(flex, car.withDisplayName("Outro").withPhotoPath("a.jpg").consumption)
+        assertNull(
+            car.withEnergyVariant(Propulsion.BEV, null, null, BatteryCapacity.ofWh(38_000), null).consumption,
+        )
+        assertEquals(flex, car.withPropulsion(Propulsion.HEV).consumption)
+        assertNull(car.withConsumption(null).consumption)
+        assertThrows(DomainException::class.java) {
+            car.withConsumption(com.anpfuel.domain.vehicleeconomy.VehicleConsumption(kwhPer100KmTenths = 114))
+        }
     }
 }

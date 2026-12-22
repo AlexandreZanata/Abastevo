@@ -161,6 +161,12 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 	if disp["recognized_expense_centavos"] != float64(24000) || disp["pool_quantity_after_milli"] != float64(60000) || disp["pool_value_after_centavos"] != float64(36000) {
 		t.Fatal("stock moving average valuation mismatch", disp)
 	}
+	// Fuel from the own tank has no reading; the single tank of the vehicle is
+	// not what is missing.
+	consumption := matrixCall(t, fx, router, owner, base+"/intelligence/consumption/read", map[string]any{"asset_id": assetID}, 200, "", "", nil)["consumption"].(map[string]any)
+	if w := consumption["vehicles"].([]any)[0].(map[string]any)["waiting"].(map[string]any); w["fuelings"] != float64(1) || w["reason"] != "READING_MISSING" {
+		t.Fatal("consumption of an own-tank fueling", w)
+	}
 
 	// 3. Maintenance plan + work order lifecycle + availability hold
 	planRes := matrixCall(t, fx, router, owner, base+"/maintenance/plans/save", map[string]any{
@@ -279,6 +285,12 @@ func TestManagementF6EndToEndFlow(t *testing.T) {
 	matrixCall(t, fx, router, owner, base+"/consolidation/grants/save", map[string]any{
 		"schema_version": 1, "operation_id": onboardingID(t), "action": "DELETION_REPLAY", "category": "TRIPS", "target_id": assetID, "reason": "purge attempt",
 	}, 409, "HOLD_OPEN", "", nil)
+	matrixCall(t, fx, router, owner, base+"/consolidation/grants/save", map[string]any{
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "LEGAL_HOLD", "category": "TRIPS", "target_id": assetID, "hold_active": false, "reason": "litigio encerrado",
+	}, 200, "", "", nil)
+	matrixCall(t, fx, router, owner, base+"/consolidation/grants/save", map[string]any{
+		"schema_version": 1, "operation_id": onboardingID(t), "action": "DELETION_REPLAY", "category": "TRIPS", "target_id": assetID, "reason": "purge after release",
+	}, 200, "", "", nil)
 
 	// 6. Real F6 Exports via worker dispatcher & MinIO: accounting CSV, PDF, full ZIP
 	for _, kind := range []string{"fin.accounting_competence.csv", "rpt.period_summary.pdf", "org.full_export.zip"} {

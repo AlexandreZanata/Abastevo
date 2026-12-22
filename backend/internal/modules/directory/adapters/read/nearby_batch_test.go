@@ -83,3 +83,62 @@ func TestNearbyEnrichmentHasConstantRoundTrips(t *testing.T) {
 		}
 	}
 }
+
+// TestNearbyPagesMatchEveryDistance walks the pages of many positions and
+// compares them with the plain ordering of every station in the radius.
+func TestNearbyPagesMatchEveryDistance(t *testing.T) {
+	pool := freshPool(t)
+	ctx := context.Background()
+	// 900 points around three latitudes, some of them on the same spot.
+	if _, err := pool.Exec(ctx, `INSERT INTO directory_stations (id, display_name, legal_name, state, status, current_quality, current_point)
+		SELECT gen_random_uuid(), 'Posto '||n, 'Posto '||n, 'SP', 'active', 'reviewed',
+			ST_SetSRID(ST_MakePoint(-46.63 + ((n*7919)%401-200)/2000.0, (ARRAY[-31.5,-23.55,2.8])[1+n%3] + ((n*104729)%397-198)/2000.0), 4326)::geography
+		FROM (SELECT n - n%25/24 AS n FROM generate_series(1, 900) AS n) AS seeds`); err != nil {
+		t.Fatal(err)
+	}
+	reader := NewReader(pool)
+	for i := 0; i < 60; i++ {
+		lat := []float64{-31.5, -23.55, 2.8}[i%3] + float64(i*31%97-48)/500
+		lon := -46.63 + float64(i*57%89-44)/500
+		for _, radius := range []int{100, 3000, 15000} {
+			want := []string{}
+			rows, err := pool.Query(ctx, `SELECT id::text FROM directory_stations
+				WHERE ST_DWithin(current_point, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
+				ORDER BY ST_Distance(current_point, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography), id::text`, lon, lat, radius)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for rows.Next() {
+				var id string
+				if err := rows.Scan(&id); err != nil {
+					t.Fatal(err)
+				}
+				want = append(want, id)
+			}
+			if err := rows.Err(); err != nil {
+				t.Fatal(err)
+			}
+			got, key := []string{}, ""
+			for {
+				filter, err := application.ValidateNearby(lat, lon, radius, 7, key)
+				if err != nil {
+					t.Fatal(err)
+				}
+				page, next, err := reader.Nearby(ctx, filter)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, station := range page {
+					got = append(got, station.ID)
+				}
+				if next == "" {
+					break
+				}
+				key = next
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("position %d radius %d: pages differ from the full ordering (%d of %d stations)", i, radius, len(got), len(want))
+			}
+		}
+	}
+}

@@ -20,6 +20,10 @@ func TestOnboardingUnavailablePortsCannotReturnSuccessOrAcceptForgedDecision(t *
 	if err != nil {
 		t.Fatal(err)
 	}
+	pilot, err := d.NewCreation(d.CreationInput{OperationID: "7b0e2a54-0000-4000-8000-000000000004", Profile: d.Profile{Name: "Pilot company", TimeZone: "UTC", Kinds: []d.Kind{d.Other}}, UnitName: "Main", Terms: d.TermsAcceptance{Version: d.PilotTermsVersion, Digest: d.PilotTermsDigest, Accepted: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, test := range []struct {
 		name    string
 		service app.Onboarding
@@ -30,6 +34,8 @@ func TestOnboardingUnavailablePortsCannotReturnSuccessOrAcceptForgedDecision(t *
 		{"off", app.Onboarding{}, actor, command, app.ErrSurfaceDisabled},
 		{"missing actor", app.Onboarding{Enabled: true}, app.CreationActor{}, command, app.ErrUnauthenticated},
 		{"invalid command", app.Onboarding{Enabled: true}, actor, d.Creation{}, d.ErrInvalid},
+		{"demonstration terms on a public deployment", app.Onboarding{Enabled: true, PilotOnly: true, Repository: &adapters.OnboardingStore{}, NewID: jobs.NewUUIDv4}, actor, command, d.ErrTerms},
+		{"pilot terms pass that gate", app.Onboarding{Enabled: true, PilotOnly: true, Repository: &adapters.OnboardingStore{}, NewID: jobs.NewUUIDv4}, actor, pilot, app.ErrUnavailable},
 		{"missing repository", app.Onboarding{Enabled: true, NewID: jobs.NewUUIDv4}, actor, command, app.ErrUnavailable},
 		{"unavailable real adapter", app.Onboarding{Enabled: true, Repository: &adapters.OnboardingStore{}, NewID: jobs.NewUUIDv4}, actor, command, app.ErrUnavailable},
 		{"ID provider failure", app.Onboarding{Enabled: true, Repository: &adapters.OnboardingStore{}, NewID: func() (string, error) { return "", errors.New("private random source detail") }}, actor, command, app.ErrUnavailable},

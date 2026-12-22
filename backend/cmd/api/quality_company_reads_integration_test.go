@@ -14,7 +14,7 @@ import (
 	qualityhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/http"
 	qualityapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/application"
 	qualitydomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -49,7 +49,7 @@ func TestMEX19RootCompanyReaderServesOnlyLiveDirectoryBindingOverHTTP(t *testing
 		}
 	}()
 	u.Path = "/" + name
-	if _, e = migrate.Apply(ctx, u.String(), dbmigrations.Files); e != nil {
+	if _, e = migratetest.Apply(ctx, u.String(), dbmigrations.Files); e != nil {
 		t.Fatal(e)
 	}
 	p, e := pgxpool.New(ctx, u.String())

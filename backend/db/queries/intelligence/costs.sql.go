@@ -11,6 +11,56 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const ConsumptionVehicles = `-- name: ConsumptionVehicles :many
+SELECT a.id::text AS id,a.name,COALESCE(NULLIF(a.plate,''),a.fleet_number)::text AS identifier
+FROM org_assets a
+WHERE a.org_id=$1::text::uuid AND ($2::text='' OR a.id=NULLIF($2::text,'')::uuid)
+ AND ($3::text='' OR (a.name COLLATE "C",a.id)>(SELECT c.name COLLATE "C",c.id FROM org_assets c
+  WHERE (c.org_id,c.id)=(a.org_id,NULLIF($3::text,'')::uuid)))
+ AND ($2::text<>'' OR EXISTS(SELECT 1 FROM org_fuelings f WHERE (f.org_id,f.asset_id)=(a.org_id,a.id))
+  OR EXISTS(SELECT 1 FROM org_internal_fuelings x WHERE (x.org_id,x.asset_id)=(a.org_id,a.id)))
+ORDER BY a.name COLLATE "C",a.id LIMIT $4::int
+`
+
+type ConsumptionVehiclesParams struct {
+	OrgID    string `json:"org_id"`
+	AssetID  string `json:"asset_id"`
+	AfterID  string `json:"after_id"`
+	RowLimit int32  `json:"row_limit"`
+}
+
+type ConsumptionVehiclesRow struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Identifier string `json:"identifier"`
+}
+
+// Only vehicles with a fueling have something to show.
+func (q *Queries) ConsumptionVehicles(ctx context.Context, arg ConsumptionVehiclesParams) ([]ConsumptionVehiclesRow, error) {
+	rows, err := q.db.Query(ctx, ConsumptionVehicles,
+		arg.OrgID,
+		arg.AssetID,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ConsumptionVehiclesRow
+	for rows.Next() {
+		var i ConsumptionVehiclesRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Identifier); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const FuelMeasurements = `-- name: FuelMeasurements :many
 SELECT f.asset_id::text AS asset_id,f.id::text AS id,f.product,f.unit,COALESCE(h.corrected_quantity,f.quantity)::bigint AS quantity,
  COALESCE(h.corrected_paid_centavos,f.paid_centavos)::bigint AS paid_centavos,
@@ -34,18 +84,24 @@ JOIN LATERAL (
 LEFT JOIN org_meter_readings r ON (r.org_id,r.meter_id,r.id)=(f.org_id,f.meter_id,f.reading_id)
 LEFT JOIN org_meters m ON (m.org_id,m.id)=(f.org_id,f.meter_id)
 WHERE f.org_id=$1::text::uuid AND ($2::text='' OR f.asset_id=NULLIF($2::text,'')::uuid)
+ AND (COALESCE(cardinality($3::text[]),0)=0 OR f.asset_id=ANY($3::text[]::uuid[]))
  AND h.state<>'CANCELLED' AND f.product<>'ARLA_32' AND f.occurred_at<=statement_timestamp()
 UNION ALL
 SELECT x.asset_id::text,x.id::text,x.product,x.unit,x.quantity_milli,x.cost_centavos,x.fill,x.review_state,
- x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,false,true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
+ x.occurred_at,0::smallint,0::bigint,''::text,false,false,true,
+ COALESCE((SELECT count(*)=1 AND bool_and(t.unit='L') FROM org_asset_tanks t
+  WHERE (t.org_id,t.asset_id)=(x.org_id,x.asset_id) AND t.role<>'ADDITIVE'),false),
+ true,x.reporting_day::text,COALESCE(x.unit_id::text,'')::text
 FROM org_internal_fuelings x WHERE x.org_id=$1::text::uuid AND ($2::text='' OR x.asset_id=NULLIF($2::text,'')::uuid)
+ AND (COALESCE(cardinality($3::text[]),0)=0 OR x.asset_id=ANY($3::text[]::uuid[]))
  AND x.product<>'ARLA_32' AND x.occurred_at<=statement_timestamp()
 ORDER BY asset_id,occurred_at,occurred_submicro,id
 `
 
 type FuelMeasurementsParams struct {
-	OrgID   string `json:"org_id"`
-	AssetID string `json:"asset_id"`
+	OrgID    string   `json:"org_id"`
+	AssetID  string   `json:"asset_id"`
+	AssetIds []string `json:"asset_ids"`
 }
 
 type FuelMeasurementsRow struct {
@@ -74,7 +130,7 @@ type FuelMeasurementsRow struct {
 // intervals. The entire span must be proven. Internal stock has no linked
 // fleet reading and therefore breaks a span but still contributes volume.
 func (q *Queries) FuelMeasurements(ctx context.Context, arg FuelMeasurementsParams) ([]FuelMeasurementsRow, error) {
-	rows, err := q.db.Query(ctx, FuelMeasurements, arg.OrgID, arg.AssetID)
+	rows, err := q.db.Query(ctx, FuelMeasurements, arg.OrgID, arg.AssetID, arg.AssetIds)
 	if err != nil {
 		return nil, err
 	}

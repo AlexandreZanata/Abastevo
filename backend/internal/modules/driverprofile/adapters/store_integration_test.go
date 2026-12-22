@@ -22,7 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -69,7 +69,7 @@ func upgrade(t *testing.T) (*pgxpool.Pool, *pgxpool.Pool) {
 		}
 		previous[name] = &fstest.MapFile{Data: data}
 	}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, previous); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, previous); err == nil {
 		t.Fatal("injected backfill failure committed")
 	}
 	if err := f.Admin.QueryRow(ctx, "SELECT to_regclass('community_driver_aliases') IS NULL").Scan(&rolledBack); err != nil || !rolledBack {
@@ -78,14 +78,14 @@ func upgrade(t *testing.T) (*pgxpool.Pool, *pgxpool.Pool) {
 	// Build a conflict after CREATE TABLE and prove a rollback leaves no
 	// table behind. Remove only this test's synthetic conflict and retry.
 	exec(t, f.Admin, "CREATE INDEX community_driver_photo_cleanup ON accounts (status)")
-	if _, err := migrate.Apply(ctx, f.AdminDSN, dbmigrations.Files); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, dbmigrations.Files); err == nil {
 		t.Fatal("upgrade unexpectedly succeeded")
 	}
 	if err := f.Admin.QueryRow(ctx, "SELECT to_regclass('community_driver_photos') IS NULL").Scan(&rolledBack); err != nil || !rolledBack {
 		t.Fatalf("partial migration left behind: %v", err)
 	}
 	exec(t, f.Admin, "DROP INDEX community_driver_photo_cleanup")
-	if versions, err := migrate.Apply(ctx, f.AdminDSN, dbmigrations.Files); err != nil || len(versions) == 0 || versions[0] != "000309" {
+	if versions, err := migratetest.Apply(ctx, f.AdminDSN, dbmigrations.Files); err != nil || len(versions) == 0 || versions[0] != "000309" {
 		t.Fatalf("retry photo migration: %v %v", versions, err)
 	}
 	var valid bool
@@ -96,7 +96,7 @@ func upgrade(t *testing.T) (*pgxpool.Pool, *pgxpool.Pool) {
 	if err := f.Admin.QueryRow(ctx, "SELECT NOT EXISTS(SELECT 1 FROM community_driver_aliases)").Scan(&valid); err != nil || !valid {
 		t.Fatalf("forget alias: %v", err)
 	}
-	if versions, err := migrate.Apply(ctx, f.AdminDSN, dbmigrations.Files); err != nil || len(versions) != 0 {
+	if versions, err := migratetest.Apply(ctx, f.AdminDSN, dbmigrations.Files); err != nil || len(versions) != 0 {
 		t.Fatalf("replay: %v %v", versions, err)
 	}
 	cfg, err := pgxpool.ParseConfig(f.AdminDSN)

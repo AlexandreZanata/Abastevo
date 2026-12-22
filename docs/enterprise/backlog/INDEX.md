@@ -7,36 +7,36 @@ is in [ROADMAP.md](../../../ROADMAP.md).
 
 | Phase | Open tasks |
 |---|---|
-| F0 | 7 |
-| F1 | 12 |
-| F2 | 15 |
-| F3 | 43 |
+| F0 | 6 |
+| F1 | 8 |
+| F2 | 3 |
+| F3 | 25 |
 | F4 | 1 |
 | F5 | 0 |
 | F6 | 0 |
-| F7 | 26 |
-| F8 | 29 |
+| F7 | 25 |
+| F8 | 23 |
 
 | Epic | File | Open tasks |
 |---|---|---|
-| EP00 — Governance, decisions and discovery | [ep00-governance.md](ep00-governance.md) | 7 |
+| EP00 — Governance, decisions and discovery | [ep00-governance.md](ep00-governance.md) | 6 |
 | EP01 — Platform foundations and privacy | [ep01-platform.md](ep01-platform.md) | 1 |
-| EP02 — Organizations | [ep02-organizations.md](ep02-organizations.md) | 3 |
-| EP03 — Identity, employee accounts and authorization | [ep03-identity-access.md](ep03-identity-access.md) | 6 |
-| EP04 — Offline synchronization | [ep04-sync.md](ep04-sync.md) | 3 |
-| EP05 — Fleet, assets and meters | [ep05-fleet-meters.md](ep05-fleet-meters.md) | 5 |
-| EP06 — Operations, trips and logbook | [ep06-trips.md](ep06-trips.md) | 1 |
+| EP02 — Organizations | [ep02-organizations.md](ep02-organizations.md) | 2 |
+| EP03 — Identity, employee accounts and authorization | [ep03-identity-access.md](ep03-identity-access.md) | 3 |
+| EP04 — Offline synchronization | [ep04-sync.md](ep04-sync.md) | 2 |
+| EP05 — Fleet, assets and meters | [ep05-fleet-meters.md](ep05-fleet-meters.md) | 0 |
+| EP06 — Operations, trips and logbook | [ep06-trips.md](ep06-trips.md) | 0 |
 | EP07 — Tracking, routes and navigation | [ep07-gps-navigation.md](ep07-gps-navigation.md) | 0 |
-| EP08 — Fuelings and consumption | [ep08-fuelings.md](ep08-fuelings.md) | 10 |
+| EP08 — Fuelings and consumption | [ep08-fuelings.md](ep08-fuelings.md) | 3 |
 | EP09 — Receipts, fiscal documents and attachments | [ep09-documents.md](ep09-documents.md) | 8 |
-| EP10 — Expenses, approvals, budgets and operational finance | [ep10-expenses-finance.md](ep10-expenses-finance.md) | 17 |
+| EP10 — Expenses, approvals, budgets and operational finance | [ep10-expenses-finance.md](ep10-expenses-finance.md) | 9 |
 | EP11 — Maintenance, checklists and complementary fleet controls | [ep11-maintenance.md](ep11-maintenance.md) | 0 |
 | EP12 — Internal fuel stock | [ep12-fuel-stock.md](ep12-fuel-stock.md) | 0 |
 | EP13 — Intelligence, findings and reports | [ep13-intelligence.md](ep13-intelligence.md) | 0 |
 | EP14 — Station claims and representation | [ep14-station-claims.md](ep14-station-claims.md) | 13 |
 | EP15 — Station commerce and agreements | [ep15-station-commerce.md](ep15-station-commerce.md) | 9 |
-| EP16 — Subscriptions, entitlements and public products | [ep16-subscriptions.md](ep16-subscriptions.md) | 13 |
-| EP17 — Abastevo Data | [ep17-data.md](ep17-data.md) | 8 |
-| EP18 — Imports, notifications and integrations | [ep18-imports-notifications-integrations.md](ep18-imports-notifications-integrations.md) | 16 |
-| EP19 — Internal administration and support | [ep19-back-office.md](ep19-back-office.md) | 6 |
+| EP16 — Subscriptions, entitlements and public products | [ep16-subscriptions.md](ep16-subscriptions.md) | 12 |
+| EP17 — Abastevo Data | [ep17-data.md](ep17-data.md) | 5 |
+| EP18 — Imports, notifications and integrations | [ep18-imports-notifications-integrations.md](ep18-imports-notifications-integrations.md) | 10 |
+| EP19 — Internal administration and support | [ep19-back-office.md](ep19-back-office.md) | 1 |
 | EP20 — Release gates and validation | [ep20-release.md](ep20-release.md) | 7 |

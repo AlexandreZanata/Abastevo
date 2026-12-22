@@ -66,3 +66,16 @@ test('UC-STOCK-02: dispense only queries active assets without filtering the his
   await api.targets(uuid(1),'ASSET','',signal);
   assert.deepEqual(calls.map(c=>c.body), [{limit:20,state:'ACTIVE'},{limit:20}]);
 });
+test('a receipt names a supplier in use and the ledger reads its name', () => {
+  const names = [{ id: uuid(20), name: 'Posto Norte', kinds: ['STATION'], archived: false }, { id: uuid(21), name: 'Antigo', kinds: ['STATION'], archived: true }];
+  const command = supplier => movement(tank, { ...input, supplier }, [tank, other], [], uuid(3), names);
+  assert.equal(command(uuid(20)).supplier_id, uuid(20));
+  assert.ok(!('supplier_id' in command('')));
+  for (const wrong of [uuid(21), uuid(99)]) assert.throws(() => command(wrong), { kind: 'invalid' });
+  assert.ok(!('supplier_id' in movement(tank, { ...input, kind: 'TRANSFER', supplier: uuid(20) }, [tank, other], [], uuid(3), names)));
+  const row = { id: uuid(7), kind: 'RECEIPT', tank_id: tank.id, product: tank.product, unit: 'L', delta_quantity_milli: 1000, amount_centavos: 500,
+    pool_quantity_after_milli: 1000, pool_value_after_centavos: 500, occurred_at: '2026-12-22T10:00:00Z', supplier_id: uuid(21) };
+  const read = raw => stockHistory(tank, { data_mode: 'SYNTHETIC', movements: [raw], reconciliations: null }, names)[0];
+  assert.match(read(row), /Antigo \(arquivado\)$/);
+  assert.throws(() => read({ ...row, supplier_id: 'posto' }));
+});

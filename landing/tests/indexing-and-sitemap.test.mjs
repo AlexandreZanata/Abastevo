@@ -210,7 +210,7 @@ test('IndexNow build rejects zero keys, multiple keys and content drift', t => {
     recursive: true,
     filter: source => !/^[a-f0-9]{32}\.txt$/.test(path.basename(source)),
   });
-  fs.symlinkSync(path.join(root, '../contracts'), path.join(temp, 'contracts'), 'dir');
+  for (const name of ['contracts', 'backend']) fs.symlinkSync(path.join(root, '..', name), path.join(temp, name), 'dir');
   for (const name of ['content', 'src', 'node_modules']) {
     fs.symlinkSync(path.join(root, name), path.join(projectRoot, name), 'dir');
   }

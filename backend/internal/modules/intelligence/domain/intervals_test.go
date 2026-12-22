@@ -99,3 +99,62 @@ func TestClosedHourIntervalsKeepTimeAndDistanceSeparate(t *testing.T) {
 		}
 	}
 }
+
+func TestConsumptionSpansNameTheMissingEvidence(t *testing.T) {
+	fill := func(id string, reading int64, change func(*FuelMeasurement)) FuelMeasurement {
+		m := FuelMeasurement{ID: id, AssetID: "a", Product: "DIESEL_S10", Unit: "L", Segment: "s", Approved: true, Valid: true,
+			SingleTank: true, Compatible: true, Full: true, InPeriod: true, Reading: reading, Quantity: 50_000, Cents: 30_000}
+		if change != nil {
+			change(&m)
+		}
+		return m
+	}
+	partial := func(change func(*FuelMeasurement)) FuelMeasurement {
+		return fill("middle", 200_000, func(m *FuelMeasurement) { m.Full = false; change(m) })
+	}
+	for want, middle := range map[InsufficiencyReason]FuelMeasurement{
+		"":                       partial(func(*FuelMeasurement) {}),
+		ReasonPendingReview:      partial(func(m *FuelMeasurement) { m.Approved = false }),
+		ReasonDeclaredGap:        partial(func(m *FuelMeasurement) { m.Approved, m.Refused = false, true }),
+		ReasonCNGUnsupported:     partial(func(m *FuelMeasurement) { m.Product, m.Unit = "CNG", "M3" }),
+		ReasonMethodUnsupported:  partial(func(m *FuelMeasurement) { m.Unit = "KWH" }),
+		ReasonSharedUsage:        partial(func(m *FuelMeasurement) { m.SingleTank = false }),
+		ReasonProductNotAccepted: partial(func(m *FuelMeasurement) { m.Compatible = false }),
+		ReasonReadingMissing:     partial(func(m *FuelMeasurement) { m.Segment, m.Valid, m.Reading = "", false, 0 }),
+		ReasonReadingSuspect:     partial(func(m *FuelMeasurement) { m.Valid = false }),
+		ReasonMeterChanged:       partial(func(m *FuelMeasurement) { m.Segment = "other" }),
+		ReasonMixedProducts:      partial(func(m *FuelMeasurement) { m.Product = "ETHANOL" }),
+		ReasonReadingOrder:       partial(func(m *FuelMeasurement) { m.Reading = 50_000 }),
+	} {
+		spans, tails := ConsumptionSpans([]FuelMeasurement{fill("first", 100_000, nil), middle, fill("last", 700_000, nil)}, false)
+		if len(spans) != 1 || spans[0].Reason != want || spans[0].Fuelings != 2 || spans[0].OpenedBy != "first" || spans[0].ClosedBy != "last" {
+			t.Fatalf("%q: %+v", want, spans)
+		}
+		measured := spans[0].Usage == 600_000 && spans[0].QuantityMilli == 100_000 && spans[0].CostCentavos == 60_000
+		empty := spans[0].Usage == 0 && spans[0].QuantityMilli == 0 && spans[0].CostCentavos == 0
+		if want == "" && !measured || want != "" && !empty {
+			t.Fatalf("%q: figures %+v", want, spans[0])
+		}
+		// The next full tank starts a clean span whatever broke this one.
+		if tails["a"] != (ConsumptionTail{OpenedBy: "last"}) {
+			t.Fatalf("%q: tail %+v", want, tails["a"])
+		}
+	}
+}
+
+func TestConsumptionTailsExplainWhatIsMissing(t *testing.T) {
+	m := FuelMeasurement{ID: "one", AssetID: "a", Product: "DIESEL_S10", Unit: "L", Segment: "s", Approved: true, Valid: true, SingleTank: true, Compatible: true, Reading: 10, Quantity: 1}
+	never, waiting := m, m
+	waiting.AssetID, waiting.Full, waiting.Approved = "b", true, false
+	open, after := m, m
+	open.AssetID, open.Full = "c", true
+	after.AssetID, after.ID, after.Reading = "c", "two", 20
+	broken := after
+	broken.ID, broken.Valid = "three", false
+	spans, tails := ConsumptionSpans([]FuelMeasurement{never, waiting, open, after, broken}, false)
+	if len(spans) != 0 || len(tails) != 3 || tails["a"] != (ConsumptionTail{Reason: ReasonNoFullTank, Fuelings: 1}) ||
+		tails["b"] != (ConsumptionTail{Reason: ReasonPendingReview, Fuelings: 1}) ||
+		tails["c"] != (ConsumptionTail{OpenedBy: "one", Reason: ReasonReadingSuspect, Fuelings: 2}) {
+		t.Fatalf("%+v %+v", spans, tails)
+	}
+}

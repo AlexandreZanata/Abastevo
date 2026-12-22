@@ -23,9 +23,24 @@ type ActiveGrantParams struct {
 	StationID pgtype.UUID `json:"station_id"`
 }
 
-func (q *Queries) ActiveGrant(ctx context.Context, arg ActiveGrantParams) (RepresentationGrant, error) {
+type ActiveGrantRow struct {
+	ID           pgtype.UUID        `json:"id"`
+	AccountID    pgtype.UUID        `json:"account_id"`
+	StationID    pgtype.UUID        `json:"station_id"`
+	OperatorCnpj string             `json:"operator_cnpj"`
+	Role         string             `json:"role"`
+	Scopes       string             `json:"scopes"`
+	Version      int32              `json:"version"`
+	Status       string             `json:"status"`
+	ClaimID      pgtype.UUID        `json:"claim_id"`
+	DecisionID   pgtype.UUID        `json:"decision_id"`
+	ValidFrom    pgtype.Timestamptz `json:"valid_from"`
+	ValidTo      pgtype.Timestamptz `json:"valid_to"`
+}
+
+func (q *Queries) ActiveGrant(ctx context.Context, arg ActiveGrantParams) (ActiveGrantRow, error) {
 	row := q.db.QueryRow(ctx, activeGrant, arg.AccountID, arg.StationID)
-	var i RepresentationGrant
+	var i ActiveGrantRow
 	err := row.Scan(
 		&i.ID,
 		&i.AccountID,
@@ -41,6 +56,20 @@ func (q *Queries) ActiveGrant(ctx context.Context, arg ActiveGrantParams) (Repre
 		&i.ValidTo,
 	)
 	return i, err
+}
+
+const claimAccount = `-- name: ClaimAccount :one
+SELECT account_id FROM profile_claims WHERE id = $1
+`
+
+// Decisions lock the account first and then the request or the
+// representation, the order of an account deletion. The account of a row never
+// changes, so it can be read before the lock.
+func (q *Queries) ClaimAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, claimAccount, id)
+	var account_id pgtype.UUID
+	err := row.Scan(&account_id)
+	return account_id, err
 }
 
 const createClaimDecision = `-- name: CreateClaimDecision :one
@@ -113,7 +142,22 @@ type CreateGrantParams struct {
 	DecisionID   pgtype.UUID `json:"decision_id"`
 }
 
-func (q *Queries) CreateGrant(ctx context.Context, arg CreateGrantParams) (RepresentationGrant, error) {
+type CreateGrantRow struct {
+	ID           pgtype.UUID        `json:"id"`
+	AccountID    pgtype.UUID        `json:"account_id"`
+	StationID    pgtype.UUID        `json:"station_id"`
+	OperatorCnpj string             `json:"operator_cnpj"`
+	Role         string             `json:"role"`
+	Scopes       string             `json:"scopes"`
+	Version      int32              `json:"version"`
+	Status       string             `json:"status"`
+	ClaimID      pgtype.UUID        `json:"claim_id"`
+	DecisionID   pgtype.UUID        `json:"decision_id"`
+	ValidFrom    pgtype.Timestamptz `json:"valid_from"`
+	ValidTo      pgtype.Timestamptz `json:"valid_to"`
+}
+
+func (q *Queries) CreateGrant(ctx context.Context, arg CreateGrantParams) (CreateGrantRow, error) {
 	row := q.db.QueryRow(ctx, createGrant,
 		arg.ID,
 		arg.AccountID,
@@ -125,7 +169,7 @@ func (q *Queries) CreateGrant(ctx context.Context, arg CreateGrantParams) (Repre
 		arg.ClaimID,
 		arg.DecisionID,
 	)
-	var i RepresentationGrant
+	var i CreateGrantRow
 	err := row.Scan(
 		&i.ID,
 		&i.AccountID,
@@ -139,6 +183,115 @@ func (q *Queries) CreateGrant(ctx context.Context, arg CreateGrantParams) (Repre
 		&i.DecisionID,
 		&i.ValidFrom,
 		&i.ValidTo,
+	)
+	return i, err
+}
+
+const endAccountGrants = `-- name: EndAccountGrants :execrows
+UPDATE representation_grants
+SET status = 'revoked', status_reason = 'account deleted', status_changed_at = now(), valid_to = now()
+WHERE account_id = $1 AND status IN ('active', 'suspended')
+`
+
+func (q *Queries) EndAccountGrants(ctx context.Context, accountID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, endAccountGrants, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const grantAccount = `-- name: GrantAccount :one
+SELECT account_id FROM representation_grants WHERE id = $1
+`
+
+func (q *Queries) GrantAccount(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, grantAccount, id)
+	var account_id pgtype.UUID
+	err := row.Scan(&account_id)
+	return account_id, err
+}
+
+const hasSuspendedGrant = `-- name: HasSuspendedGrant :one
+SELECT EXISTS (SELECT 1 FROM representation_grants WHERE account_id = $1 AND station_id = $2 AND status = 'suspended')
+`
+
+type HasSuspendedGrantParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	StationID pgtype.UUID `json:"station_id"`
+}
+
+func (q *Queries) HasSuspendedGrant(ctx context.Context, arg HasSuspendedGrantParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasSuspendedGrant, arg.AccountID, arg.StationID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const latestReviewMessage = `-- name: LatestReviewMessage :one
+SELECT reason FROM claim_decisions WHERE claim_id = $1 ORDER BY decided_at DESC, id DESC LIMIT 1
+`
+
+func (q *Queries) LatestReviewMessage(ctx context.Context, claimID pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, latestReviewMessage, claimID)
+	var reason string
+	err := row.Scan(&reason)
+	return reason, err
+}
+
+const lockClaim = `-- name: LockClaim :one
+SELECT id, account_id, station_id, operator_cnpj, operator_source, role, scopes, policy_version, state, client_key, created_at, updated_at
+FROM profile_claims
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) LockClaim(ctx context.Context, id pgtype.UUID) (ProfileClaim, error) {
+	row := q.db.QueryRow(ctx, lockClaim, id)
+	var i ProfileClaim
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.StationID,
+		&i.OperatorCnpj,
+		&i.OperatorSource,
+		&i.Role,
+		&i.Scopes,
+		&i.PolicyVersion,
+		&i.State,
+		&i.ClientKey,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const lockGrant = `-- name: LockGrant :one
+SELECT id, account_id, station_id, operator_cnpj, role, status
+FROM representation_grants
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockGrantRow struct {
+	ID           pgtype.UUID `json:"id"`
+	AccountID    pgtype.UUID `json:"account_id"`
+	StationID    pgtype.UUID `json:"station_id"`
+	OperatorCnpj string      `json:"operator_cnpj"`
+	Role         string      `json:"role"`
+	Status       string      `json:"status"`
+}
+
+func (q *Queries) LockGrant(ctx context.Context, id pgtype.UUID) (LockGrantRow, error) {
+	row := q.db.QueryRow(ctx, lockGrant, id)
+	var i LockGrantRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.StationID,
+		&i.OperatorCnpj,
+		&i.Role,
+		&i.Status,
 	)
 	return i, err
 }
@@ -183,4 +336,23 @@ func (q *Queries) RepresentationCandidates(ctx context.Context, arg Representati
 		return nil, err
 	}
 	return items, nil
+}
+
+const setGrantStatus = `-- name: SetGrantStatus :exec
+UPDATE representation_grants
+SET status = $1, status_reason = $2, status_changed_at = now(),
+    valid_to = CASE WHEN $1::text = 'revoked' THEN now() ELSE valid_to END
+WHERE id = $3
+`
+
+type SetGrantStatusParams struct {
+	Status string      `json:"status"`
+	Reason string      `json:"reason"`
+	ID     pgtype.UUID `json:"id"`
+}
+
+// An ended representation keeps the moment it stopped.
+func (q *Queries) SetGrantStatus(ctx context.Context, arg SetGrantStatusParams) error {
+	_, err := q.db.Exec(ctx, setGrantStatus, arg.Status, arg.Reason, arg.ID)
+	return err
 }

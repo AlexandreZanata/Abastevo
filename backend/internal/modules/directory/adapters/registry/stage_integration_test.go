@@ -21,7 +21,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func mustFixture(t *testing.T, name string) io.Reader {
@@ -120,7 +120,7 @@ func freshStoreWithMigrations(t *testing.T, files fs.FS) (*PGStore, string) {
 		t.Fatalf("parse dsn: %v", err)
 	}
 	parsed.Path = "/" + name
-	if _, err := migrate.Apply(ctx, parsed.String(), files); err != nil {
+	if _, err := migratetest.Apply(ctx, parsed.String(), files); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	pool, err := pgxpool.New(ctx, parsed.String())

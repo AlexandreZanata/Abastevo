@@ -1,6 +1,8 @@
 -- name: ExpenseReviewQueue :many
 -- The first entry is the immutable signed DIRECT receipt. Never list
--- FUELING projections here, even in the author's history.
+-- FUELING projections here, even in the author's history. The author reaches
+-- every own cost; a reviewer only the reach (B-BR-EMP-700). A state lists that
+-- latest state alone and a trip its linked costs alone (B-BR-EMP-707..708).
 SELECT e.id::text AS expense_id,e.asset_id::text AS asset_id,e.reporting_day::text AS reporting_day,
  COALESCE(h.sequence,1)::bigint AS sequence,COALESCE(h.revision,e.revision)::bigint AS revision,
  COALESCE(h.state,e.review_state)::text AS state,COALESCE(h.category,e.category)::text AS category,
@@ -14,8 +16,15 @@ FROM org_expenses e LEFT JOIN LATERAL (
 WHERE e.org_id=sqlc.arg(org_id)::text::uuid AND e.origin_kind='DIRECT'
  AND (sqlc.arg(after_id)::text='' OR e.id>NULLIF(sqlc.arg(after_id)::text,'')::uuid)
  AND (NOT sqlc.arg(mine)::boolean OR e.author_membership_id=sqlc.arg(member)::text::uuid)
- AND (sqlc.arg(history)::boolean OR CASE WHEN sqlc.arg(mine)::boolean
-      THEN h.state='RETURNED' ELSE COALESCE(h.state,e.review_state) IN ('SUBMITTED','IN_REVIEW') END)
+ AND CASE WHEN sqlc.arg(state)::text<>'' THEN COALESCE(h.state,e.review_state)=sqlc.arg(state)::text
+      WHEN sqlc.arg(history)::boolean THEN true
+      WHEN sqlc.arg(mine)::boolean THEN COALESCE(h.state='RETURNED',false)
+      ELSE COALESCE(h.state,e.review_state) IN ('SUBMITTED','IN_REVIEW') END
+ AND (sqlc.arg(trip_id)::text='' OR e.operation_id=ANY(ARRAY(SELECT l.operation_id FROM org_trip_cost_links l
+      WHERE l.org_id=sqlc.arg(org_id)::text::uuid AND l.trip_id=NULLIF(sqlc.arg(trip_id)::text,'')::uuid)))
+ AND (sqlc.arg(reach_all)::boolean OR e.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR e.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[])
+  OR e.asset_id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]) OR EXISTS(SELECT 1 FROM org_team_links l WHERE l.org_id=e.org_id AND l.team_id=ANY(sqlc.arg(reach_teams)::text[]::uuid[]) AND l.employee_id IN(e.author_employee_id)
+   AND l.started_at<=e.received_at AND(l.ended_at IS NULL OR l.ended_at>e.received_at)))
 ORDER BY e.id LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ExpenseReviewSource :one

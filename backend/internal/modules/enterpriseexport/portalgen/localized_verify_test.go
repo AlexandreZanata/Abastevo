@@ -8,6 +8,7 @@ import (
 )
 
 func TestVerifyRejectsInvalidLanguageAlternates(t *testing.T) {
+	t.Parallel()
 	const path = "en/fuel-prices/index.html"
 	link := func(language, route string) string {
 		return `<link rel="alternate" hreflang="` + language + `" href="` + seoSite + route + `">`
@@ -38,6 +39,7 @@ func TestVerifyRejectsInvalidLanguageAlternates(t *testing.T) {
 }
 
 func TestVerifyRejectsWrongLanguageSitemap(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	from := "sitemaps/portal-precos-en-1.xml"
 	to := "sitemaps/portal-precos-fr-1.xml"
@@ -63,6 +65,7 @@ func rewriteLocalizedVerificationFixture(t *testing.T, out, path, old, replaceme
 }
 
 func TestLinkGraphRequiresInboundLinksInThePageLanguage(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	const target = `href="/en/fuel-prices/regular-gasoline/"`
 	for path, page := range portalPages(t, out) {
@@ -86,6 +89,7 @@ func TestLinkGraphRequiresInboundLinksInThePageLanguage(t *testing.T) {
 }
 
 func TestVerifyAcceptsLegacyPortugueseSitemapFilename(t *testing.T) {
+	t.Parallel()
 	out := generateSEOPortal(t, true)
 	from := "sitemaps/portal-postos-pt-BR-1.xml"
 	to := "sitemaps/portal-postos-1.xml"
@@ -103,6 +107,7 @@ func TestVerifyAcceptsLegacyPortugueseSitemapFilename(t *testing.T) {
 }
 
 func TestVerificationRecognizesEnglishMunicipalitiesAndFeaturedSpanishRoutes(t *testing.T) {
+	t.Parallel()
 	locales, err := loadPortalLocales(localizationAssets)
 	if err != nil {
 		t.Fatal(err)

@@ -19,10 +19,11 @@ The first operational cut contains only what a pilot needs to see a fueling trav
 | Single-level review: open, approve, return, reject, cancel | **Cut C1** | EMP-FUEL-003 |
 | App: record a fueling offline with receipt photo and meter reading, mark ready to send | **Cut C1** | EMP-FUEL-011 |
 | Panel: list, detail, review with the receipt viewer of [documents](documents.md) | **Cut C1** | EMP-FUEL-012 |
-| Link to a catalog station, an organization supplier or "not found"; contracted supplier | F3 | EMP-FUEL-004 |
-| Capacity tolerance and product compatibility warnings | F3 | EMP-FUEL-005 |
+| Link of a stored fueling to an organization supplier, or to its catalog station through that supplier | F3 | Delivered in the panel (EDR-430) |
+| Choice of the supplier or station in the app; contracted supplier | F3 | EMP-FUEL-004 |
+| Capacity tolerance and product compatibility warnings | F3 | Delivered (EDR-404) |
 | Suspected duplicates | F3 | EMP-FUEL-006 |
-| Consumption engine for distance and hours; projections and recalculation; retroactive entries | F3 | EMP-FUEL-007, 008, 013 |
+| Consumption by vehicle for distance and hours, derived on each read; late entries | F3 | Delivered (EDR-428, EDR-429) |
 | Price reference snapshot | F3 | EMP-FUEL-014 |
 | Amendment, void and period lock | F3 | EMP-FUEL-015 |
 | Several tanks, flex, CNG and electricity rules | F6 | EMP-FUEL-009 |
@@ -85,7 +86,7 @@ Place and supplier roles:
 
 Warnings:
 
-- **BR-FUEL-015 — Capacity tolerance.** A quantity above the tank capacity multiplied by one plus the tolerance sets the warning `OVER_CAPACITY`; the tolerance defaults to 5 % (organization range 0 to 15 %); the fueling is kept for the reviewer and never refused for it.
+- **BR-FUEL-015 — Capacity tolerance.** A quantity above the tank capacity multiplied by one plus the tolerance sets the warning `OVER_CAPACITY`; the tolerance defaults to 5 % (organization range 0 to 20 %); the fueling is kept for the reviewer and never refused for it.
 - **BR-FUEL-016 — Product compatibility.** A product that is not among the tank's accepted products sets the warning `PRODUCT_NOT_ACCEPTED`; the fueling is kept for the reviewer, and if it is approved the intervals it touches follow BR-FUEL-030.
 - **BR-FUEL-017 — Warnings inform, people decide.** A warning never blocks recording in the field; approving a fueling that carries a warning requires one reviewer note per warning.
 
@@ -112,7 +113,7 @@ Consumption method `fuel-consumption-v1`:
 - **BR-FUEL-030 — One product per interval.** An interval whose opening anchor and summed fuelings are not all the same product is `INSUFFICIENT_DATA` with reason `MIXED_PRODUCTS`; an interval of `CNG` is `INSUFFICIENT_DATA` with reason `CNG_METHOD_UNSUPPORTED`.
 - **BR-FUEL-031 — No naive division.** The distance or hours since the previous fueling divided by the quantity of one fueling is never computed, stored or shown; where no interval is computed the screen shows the limitation and its reason (BR-TRUTH-003).
 - **BR-FUEL-032 — Ratios from sums.** A figure for several intervals or assets divides summed usage by summed quantity (BR-MONEY-008); intervals in `INSUFFICIENT_DATA` are left out and their count is shown beside the figure.
-- **BR-FUEL-033 — Recalculation creates revisions.** A change to a fueling, a reading, a review state, a declared gap or a tank in a span recomputes the affected intervals; a changed result is a new revision and the previous one becomes `SUPERSEDED` (BR-TRUTH-004, BR-AMD-005).
+- **BR-FUEL-033 — A figure follows its records.** Intervals are derived on each read from the current fuelings, readings, review states, declared gaps and tanks, so a change to any of them is in the next answer and no earlier number stays on screen (BR-AMD-005, EDR-428); the history of a figure is the history of the records behind it.
 - **BR-FUEL-034 — Figures show their basis.** Every figure shows method version, anchors, usage, quantity, cost and the number of fuelings summed; a figure that includes records not yet approved is a separate view labelled "includes pending" (BR-REV-009).
 - **BR-FUEL-035 — Shared usage.** For an asset whose two energy sources share one meter (natural gas plus a liquid, or electricity plus a liquid), per-product ratios are `INSUFFICIENT_DATA` with reason `SHARED_USAGE`; quantities and paid totals per product stay exact.
 - **BR-FUEL-036 — Tank group anchors.** In an asset with several tanks for one product, an anchor exists only when every tank of the group is full at the same reading; otherwise those fuelings count as partial.
@@ -133,9 +134,9 @@ Price reference:
 
 **UC-FUEL-04 — Cancel before approval.** Actor: the author. Preconditions: `SUBMITTED` or `RETURNED` on the server, or a draft on the device. Main flow: cancel with an optional reason. Alternatives: already `IN_REVIEW` or decided → refused with `FUELING_NOT_CANCELLABLE`. Result: `CANCELLED`; the reading it carried stays in [fleet](fleet.md) and is marked there for a check.
 
-**UC-FUEL-05 — Record where the supplier is not found.** Actor: as UC-FUEL-01 or a manager in the panel. Main flow: search the place → nothing fits → choose "não encontrei o local" and type a name → continue. Later a member with `fuel.fueling.read` and `fleet.supplier.manage` may link the fueling to an organization supplier or to a catalog station. Alternatives: fueling from an internal tank → chosen from the tank list, no public place at all. Result: a complete fueling with no public station; the catalog is unchanged (BR-FUEL-013).
+**UC-FUEL-05 — Record where the supplier is not found.** Actor: as UC-FUEL-01 or a manager in the panel. Main flow: search the place → nothing fits → choose "não encontrei o local" and type a name → continue. Later a member with `fleet.supplier.manage` over the organization may link the fueling to an organization supplier, which may name its catalog station (B-BR-EMP-744). Alternatives: fueling from an internal tank → chosen from the tank list, no public place at all. Result: a complete fueling with no public station; the catalog is unchanged (BR-FUEL-013).
 
-**UC-FUEL-06 — Enter a retroactive fueling.** Actor: the employee, or a member whose `fuel.fueling.record` scope covers the asset, in the app or the panel. Main flow: record the fueling with its real date, time and the reading taken then → the server places it in the asset's sequence → intervals from that point are recomputed. Alternatives: reading not between its neighbours → the fleet module marks it `SUSPECT` and the span becomes `INSUFFICIENT_DATA`; received after the late limit → warning `LATE_ENTRY`; reporting day locked → accepted for review with `PERIOD_LOCKED`. Result: the history is complete and the affected figures carry a new revision.
+**UC-FUEL-06 — Enter a retroactive fueling.** Actor: the employee, or a member whose `fuel.fueling.record` scope covers the asset, in the app or the panel. Main flow: record the fueling with its real date, time and the reading taken then → the server places it in the asset's sequence → intervals from that point follow it. Alternatives: reading not between its neighbours → the fleet module marks it `SUSPECT` and the span becomes `INSUFFICIENT_DATA`; received after the late limit → warning `LATE_ENTRY`; reporting day locked → accepted for review with `PERIOD_LOCKED`. Result: the history is complete and the next read of the affected figures includes it.
 
 **UC-FUEL-07 — Decide a suspected duplicate.** Actor: reviewer. Preconditions: two fuelings flagged. Main flow: open them side by side with their documents and the matching signal → record "both valid" with a reason, or return, reject or void one. Alternatives: the two share one document → the reviewer checks the allocation in [documents](documents.md). Result: the suspicion keeps its outcome; nothing was merged.
 
@@ -160,23 +161,37 @@ The context hint controls visibility only.
   membership and current canonical employee must match. An unrelated
   member, including an owner, cannot use this path to inspect someone
   else's work. A sync receipt alone does not mean approval.
-- `POST /v1/orgs/{org_id}/fuelings/review/list` requires organization-wide
-  coverage. Its default queue includes `SUBMITTED` and `IN_REVIEW` based on
-  the latest review entry. Set `history` to true to include decided records.
+- `POST /v1/orgs/{org_id}/fuelings/review/list` lists the fuelings within the
+  reviewer's reach (B-BR-EMP-700). Its default queue includes `SUBMITTED` and `IN_REVIEW` based on
+  the latest review entry. Set `history` to true to include decided records and
+  `trip_id` to list only the fuelings of one trip (B-BR-EMP-707).
   Pages contain up to 100 records ordered by fueling UUID. The cursor binds
-  the caller, organization, membership, route, history flag and page size.
+  the caller, organization, membership, route, both filters and page size.
 - `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/read` checks coverage
   of the stored fueling. It returns the asset, reporting day, product,
   quantity in thousandths, paid centavos, recorded warnings, suspected
   duplicate flag, decision history, and linked document IDs and storage
   states. Opening receipt content still requires a separate audited request
-  under `doc.document.view_content`. A document link grants no access.
+  under `doc.document.view_content`. A document link grants no access. It also
+  lists the similar fuelings and whether each pair was decided (B-BR-EMP-651).
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/keep-both` requires
+  fresh proof and records that this fueling and one similar fueling are both
+  real. The command carries the current review sequence, the other fueling, the
+  revision of it that the reviewer saw and a reason. It changes neither record.
 - `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/review/decide` requires
   fresh proof. An independent reviewer opens a submitted record and uses
   the current review sequence as the command revision. Approval requires
-  one note per warning and no unresolved duplicate suspicion. Return and
+  one note per warning and no unresolved duplicate suspicion. Where the amount
+  needs more people, an approval that is not the last one answers `IN_REVIEW`
+  with `approval_step` (B-BR-EMP-747). Return and
   rejection require a reason. Rejection also records whether fuel entered
   the tank. The immutable approval supplies the basis for a fuel card match.
+- `POST /v1/orgs/{org_id}/fuelings/{fueling_id}/void` requires
+  `fuel.fueling.amend` and fresh proof (B-BR-EMP-653). It names the current
+  review sequence, the reason and whether fuel entered the tank, and answers
+  `VOIDED`. The review view tells each member through `voidable` whether the
+  record accepts it from them. The author's own view reports `REJECTED` with the
+  reason.
 
 The decision transaction checks the financial period for the linked
 expense's stored reporting day. A closed month returns `409 PERIOD_LOCKED`.
@@ -227,9 +242,8 @@ Consumption interval (derived):
 
 | From | To | Actor | Validation | Effect | Reversal |
 |---|---|---|---|---|---|
-| — | `COMPUTED` | Recalculation job | Two anchors and BR-FUEL-026 to BR-FUEL-030 hold | Revision stored with its basis and input digest | Superseded by a later revision |
-| — | `INSUFFICIENT_DATA` | Recalculation job | One condition fails | Revision stored with exactly one reason; no number | Superseded when inputs change |
-| `COMPUTED`, `INSUFFICIENT_DATA` | `SUPERSEDED` | Recalculation job | Input digest changed | The new revision becomes current; the old one stays readable | None |
+| — | `COMPUTED` | Each read | Two anchors and BR-FUEL-026 to BR-FUEL-030 hold | Shown with its basis | Follows its records |
+| — | `INSUFFICIENT_DATA` | Each read | One condition fails | Shown with exactly one reason; no number | Follows its records |
 
 ## 7. Roles and permissions
 
@@ -240,7 +254,7 @@ Consumption interval (derived):
 | Open the receipt content | `doc.document.view_content` | Separate permission, audited (BR-AUTH-011) |
 | Approve, return, reject; decide a duplicate suspicion; resolve a fueling held by sync | `fuel.fueling.review` | Never on a record the member authored, is responsible for or paid (BR-REV-003) |
 | Amend, void, declare a gap | `fuel.fueling.amend` | A record in a locked period also needs an authorized reopening (`fin.period.reopen`, [expenses-finance](expenses-finance.md)) |
-| Link a fueling to an organization supplier | `fuel.fueling.read` and `fleet.supplier.manage` | — |
+| Link a fueling to an organization supplier | `fleet.supplier.manage` over the organization | — |
 
 Which role holds each key is the matrix in [07-permissions](../permissions.md) §7.3. The capability of the organization's plan is checked on every write; a capability turned off keeps reads and exports ([09-architecture](../architecture.md) §10).
 
@@ -380,14 +394,14 @@ Checks: `60 000 × 6 200 / 10 000 = 37 200`; `140 000 × 6 250 / 10 000 = 87 500
 | 3 | 52 900 km | `FULL` | 150.000 L | R$ 975.00 |
 | 4 | 53 400 km | `FULL` | 200.000 L | R$ 1 300.00 |
 
-Interval 1→3: fueling 2 is in the span without a reading, so the interval is `INSUFFICIENT_DATA` with `READING_MISSING` and no number is shown; the declared time of fueling 2 is evidence of where it belongs, not proof (BR-OFFL-009). Interval 3→4 is unaffected: usage `500 000` m, quantity `200 000` mL, `500 000 ÷ 200 000 = 2.5` km/L, `200 000 × 100 ÷ 500 000 = 40` L/100 km, cost `130 000 × 1 000 ÷ 500 000 = 260` centavos, R$ 2.60 per km. If an authorized member later records in fleet the reading 52 380 km for fueling 2, interval 1→3 gets revision 2: `900 000 ÷ 230 000 = 90/23`, shown as 3.91 km/L, and revision 1 becomes `SUPERSEDED`.
+Interval 1→3: fueling 2 is in the span without a reading, so the interval is `INSUFFICIENT_DATA` with `READING_MISSING` and no number is shown; the declared time of fueling 2 is evidence of where it belongs, not proof (BR-OFFL-009). Interval 3→4 is unaffected: usage `500 000` m, quantity `200 000` mL, `500 000 ÷ 200 000 = 2.5` km/L, `200 000 × 100 ÷ 500 000 = 40` L/100 km, cost `130 000 × 1 000 ÷ 500 000 = 260` centavos, R$ 2.60 per km. If an authorized member later records in fleet the reading 52 380 km for fueling 2, interval 1→3 becomes `900 000 ÷ 230 000 = 90/23`, shown as 3.91 km/L.
 
 **D. A correction that triggers recalculation.** Van, `GASOLINE_REGULAR`. Opening anchor at 20 000 km. Closing anchor at 20 472 km, approved as 48.000 L and R$ 236.00 paid, no unit price.
 
-- Interval revision 1: `472 000 ÷ 48 000 = 59/6`, shown as 9.83 km/L; cost `23 600 × 1 000 ÷ 472 000 = 50` centavos per km.
-- Finance sees 40.000 L on the receipt and submits an amendment with the reason "quantidade digitada: 48 em vez de 40". Until another reviewer approves it, revision 1 stays in effect (BR-AMD-002).
-- After approval, fueling revision 2 has 40 000 mL and a derived unit price of `23 600 × 10 000 / 40 000 = 5 900` milli-BRL. Interval revision 2: `472 000 ÷ 40 000 = 11.8` km/L; cost per km stays 50 centavos because the paid total did not change. Interval revision 1 becomes `SUPERSEDED`.
-- The next interval, which opens at this fueling, excludes the opening anchor's quantity; its input digest is unchanged and it gets no new revision.
+- Before: `472 000 ÷ 48 000 = 59/6`, shown as 9.83 km/L; cost `23 600 × 1 000 ÷ 472 000 = 50` centavos per km.
+- Finance sees 40.000 L on the receipt and submits an amendment with the reason "quantidade digitada: 48 em vez de 40". Until another reviewer approves it, this figure stays (BR-AMD-002).
+- After approval, fueling revision 2 has 40 000 mL and a derived unit price of `23 600 × 10 000 / 40 000 = 5 900` milli-BRL. The interval is now `472 000 ÷ 40 000 = 11.8` km/L; cost per km stays 50 centavos because the paid total did not change.
+- The next interval, which opens at this fueling, excludes the opening anchor's quantity, so it does not change.
 
 **E. Fuel allocated to trips inside one interval.** Truck, `DIESEL_S10`. Opening anchor at 80 000 km. Partial of 80.000 L, R$ 528.00, at 80 300 km. Closing anchor of 120.000 L, R$ 792.00, at 80 600 km. Checks at R$ 6.600: `80 000 × 6 600 / 10 000 = 52 800`; `120 000 × 6 600 / 10 000 = 79 200`. Interval: usage 600 000 m, quantity 200 000 mL, cost 132 000 centavos, `600 000 ÷ 200 000 = 3` km/L, `132 000 × 1 000 ÷ 600 000 = 220` centavos per km.
 
@@ -481,7 +495,7 @@ Acceptance criteria:
 7. Example A and the existing vector `full-partial-full` of `contracts/testdata/premium/financial-execution-v1.csv` give the same quantity, cost, distance and ratios.
 8. No screen, export or API field contains the usage since the previous fueling divided by one fueling's quantity; an asset with one full fueling shows `INSUFFICIENT_DATA`.
 9. Each reason of §10.4 is reached by a test, and each interval in `INSUFFICIENT_DATA` carries exactly one reason and no number.
-10. Approving the amendment of example D creates interval revision 2, marks revision 1 `SUPERSEDED`, and creates no revision for the following interval.
+10. Approving the amendment of example D changes that interval on the next read and leaves the following interval unchanged.
 11. In example E the allocated parts sum to 200 000 mL and 132 000 centavos.
 12. Litres, cubic metres and watt-hours never appear in one sum; an `ARLA_32` fueling changes no fuel volume and no fuel ratio.
 13. The price reference snapshot of an accepted fueling is identical after the sources change.

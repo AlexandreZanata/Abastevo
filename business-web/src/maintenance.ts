@@ -3,6 +3,7 @@ import { FleetApi, type Asset } from './fleet.js';
 import { isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, day, known, positive } from './reviewqueue.js';
+import { supplierNames, type SupplierName } from './suppliers.js';
 
 export const TABS = { plans: 'maint.plan.manage', orders: 'maint.workorder.manage', review: 'maint.workorder.review' };
 export const DUE = { UPCOMING: 'Próxima', DUE: 'Vencendo', OVERDUE: 'Vencida', SKIPPED: 'Dispensada', DONE: 'Concluída' };
@@ -18,7 +19,7 @@ type Action = keyof typeof ACTIONS;
 type Row = Record<string, unknown>;
 export interface Fields { [key: string]: string | undefined }
 export interface OrderFields {
-  quote?: string; until?: string; reason?: string; invoice?: string;
+  quote?: string; until?: string; reason?: string; invoice?: string; supplier?: string;
   lines?: Fields[]; discount?: string; paid?: string;
 }
 
@@ -90,24 +91,25 @@ function parseOrder(raw: unknown) {
     amount(v.parts_cents) && amount(v.service_cents) && amount(v.discount_cents) &&
     (v.approved_cents === undefined || amount(v.approved_cents)) && (v.selected_quote_cents === undefined || amount(v.selected_quote_cents)) &&
     (v.paid_cents === undefined || amount(v.paid_cents)) && (v.quote_valid_until === undefined || day(v.quote_valid_until)) &&
+    (v.supplier_id === undefined || isUuid(v.supplier_id)) &&
     (v.reason === undefined || typeof v.reason === 'string') && (v.invoice_document_id === undefined || isUuid(v.invoice_document_id)) &&
     (v.invoice_required === undefined || typeof v.invoice_required === 'boolean') &&
     (v.state !== 'CLOSED' || isUuid(v.expense_id) && !v.hold_open));
   return { id: v.id, number: v.number, revision: v.revision, asset: v.asset_id, state: v.state, kind: v.kind, description: v.description,
     requester: v.requester_membership_id, selector: v.selector_membership_id, quoteRequired: v.quote_required, hold: v.hold_open, quote: v.selected_quote_cents, until: v.quote_valid_until, approved: v.approved_cents,
     tolerance: v.tolerance_percent, paid: v.paid_cents, parts: v.parts_cents, service: v.service_cents, discount: v.discount_cents,
-    mismatch: v.arithmetic_mismatch, invoice: v.invoice_document_id, required: v.invoice_required, reason: v.reason };
+    mismatch: v.arithmetic_mismatch, supplier: v.supplier_id, invoice: v.invoice_document_id, required: v.invoice_required, reason: v.reason };
 }
 type Order = ReturnType<typeof parseOrder>;
 type Plan = ReturnType<typeof parsePlan>;
 interface State {
-  vehicles: Asset[]; cursor: string; tab: Tab | ''; plans: Plan[]; orders: Order[];
+  suppliers: SupplierName[]; vehicles: Asset[]; cursor: string; tab: Tab | ''; plans: Plan[]; orders: Order[];
 }
 const route = (tab: Tab) => 'maintenance/' + ({ plans: 'plans/', orders: 'work-orders/', review: 'work-orders/review/' })[tab];
 
 export class Maintenance extends CompanyPanel<State> {
   constructor(api: CompanyTransport, render: (state: Maintenance['state']) => void, lost: (message: string) => void) {
-    super(api, render, lost, Object.values(TABS), () => ({ vehicles: [], cursor: '', tab: '', plans: [], orders: [] }));
+    super(api, render, lost, Object.values(TABS), () => ({ suppliers: [], vehicles: [], cursor: '', tab: '', plans: [], orders: [] }));
   }
   protected refused(error: ApiError): string {
     switch (error.code) {
@@ -128,8 +130,18 @@ export class Maintenance extends CompanyPanel<State> {
       const page = await new FleetApi(this.api).assets(authority.organization.id, 'ACTIVE', append ? cursor : '', signal);
       const items = [...(append ? vehicles : []), ...page.items];
       check(new Set(items.map(v => v.id)).size === items.length);
-      return { vehicles: items, cursor: page.nextCursor, message: items.length ? 'Frota ativa consultada.' : 'Não há veículos ativos acessíveis.' };
+      return { ...(!append && await this.#suppliers(signal)), vehicles: items, cursor: page.nextCursor, message: items.length ? 'Frota ativa consultada.' : 'Não há veículos ativos acessíveis.' };
     });
+  }
+  // Names only help to choose and to read. An order can be opened without them.
+  async #suppliers(signal: AbortSignal): Promise<{ suppliers?: SupplierName[] }> {
+    const { authority } = this.state;
+    if (!authority || !this.has('fleet.asset.read') || !this.has(TABS.orders) && !this.has(TABS.review)) return {};
+    try { return { suppliers: await supplierNames(this.api, authority.organization.id, signal) }; }
+    catch (e) {
+      if (e instanceof ApiError && (e.kind === 'fresh' || e.kind === 'unauthenticated')) throw e;
+      return {};
+    }
   }
   async #read(base: string, tab: Tab, signal: AbortSignal) {
     const raw = await this.api.privatePost(base + route(tab) + 'list', {}, signal);
@@ -144,20 +156,21 @@ export class Maintenance extends CompanyPanel<State> {
   async list(tab: Tab) {
     if (this.locked || !known(TABS, tab) || !this.has(TABS[tab])) return;
     await this.run(async (base, signal) => {
-      const patch = await this.#read(base, tab, signal);
+      const patch = { ...await this.#read(base, tab, signal), ...(tab !== 'plans' && await this.#suppliers(signal)) };
       return { ...patch, message: patch.plans.length || patch.orders.length ? 'Dados confirmados pelo servidor.' : 'Nenhum registro encontrado.' };
     });
   }
   #canCreate(tab: 'plans' | 'orders', asset: string) {
     return !this.locked && this.active && this.has(TABS[tab]) && this.state.vehicles.some(v => v.id === asset);
   }
+  #offered(id?: string) { return !id || this.state.suppliers.some(v => v.id === id && !v.archived); }
   async create(asset: string, v: Fields, operation: string) {
     if (!this.#canCreate('orders', asset)) return;
-    if (!known(KINDS, v.kind) || !label(v.description, 1000) || !/^\d{1,3}$/.test(v.tolerance ?? '') || Number(v.tolerance) > 100) {
+    if (!known(KINDS, v.kind) || !label(v.description, 1000) || !/^\d{1,3}$/.test(v.tolerance ?? '') || Number(v.tolerance) > 100 || !this.#offered(v.supplier)) {
       this.message('Confira o tipo, a descrição e a tolerância de 0 a 100%.'); return;
     }
     await this.#submit('orders', { action: 'CREATE', asset_id: asset, kind: v.kind, description: v.description!.trim(),
-      tolerance_percent: Number(v.tolerance), ...(v.invoice === 'yes' && { invoice_required: true }) }, operation);
+      tolerance_percent: Number(v.tolerance), ...(v.supplier && { supplier_id: v.supplier }), ...(v.invoice === 'yes' && { invoice_required: true }) }, operation);
   }
   async addPlan(asset: string, v: Fields, operation: string) {
     if (!this.#canCreate('plans', asset)) return;
@@ -209,6 +222,8 @@ export class Maintenance extends CompanyPanel<State> {
       if (action === 'QUOTE') {
         payload.selected_quote_cents = scaled(fields.quote, 100);
         if (fields.until) { valid(day(fields.until)); payload.quote_valid_until = fields.until; }
+        valid(this.#offered(fields.supplier));
+        if (fields.supplier) payload.supplier_id = fields.supplier;
       }
       if (action === 'APPROVE') payload.approved_cents = v.quote;
       if (['RETURN','CANCEL','REJECT'].includes(action) || action === 'APPROVE' && fields.reason) {

@@ -16,7 +16,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -172,7 +172,7 @@ func TestTrainingErasureCursorUpgradeAppliesOnly000067(t *testing.T) {
 			previous[name] = &fstest.MapFile{Data: raw}
 		}
 	}
-	if _, err := migrate.Apply(ctx, dsn, previous); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, previous); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pgx.Connect(ctx, dsn)
@@ -183,7 +183,7 @@ func TestTrainingErasureCursorUpgradeAppliesOnly000067(t *testing.T) {
 	if _, err := conn.Exec(ctx, `INSERT INTO privacy_training_consents(contributor_id,contributor_ref,terms_version,terms_digest,state,revision,decided_at) VALUES ('kept-owner','synthetic-ref','training-terms-v1','digest-v1','REVOKED',1,now())`); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, dsn, target)
+	applied, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 1 || applied[0] != "000067" {
 		t.Fatal(applied, err)
 	}
@@ -194,7 +194,7 @@ func TestTrainingErasureCursorUpgradeAppliesOnly000067(t *testing.T) {
 	if err := conn.QueryRow(ctx, `SELECT count(*) FROM privacy_training_consents WHERE contributor_id='kept-owner'`).Scan(&kept); err != nil || kept != 1 {
 		t.Fatal("upgrade lost history", kept, err)
 	}
-	applied, err = migrate.Apply(ctx, dsn, target)
+	applied, err = migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 0 {
 		t.Fatal("upgrade replay", applied, err)
 	}

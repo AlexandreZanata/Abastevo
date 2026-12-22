@@ -1,0 +1,751 @@
+[
+  {
+    "request": "/v1/stations?state=MT&municipality_code=5107925",
+    "status": 200,
+    "body": {
+      "generated_at": "<generated_at>",
+      "items": [
+        {
+          "address": {
+            "municipio": "Cidade Modelo",
+            "number": "100",
+            "street": "Avenida Central",
+            "uf": "MT"
+          },
+          "address_source": null,
+          "cnpj_normalized": "11222333000181",
+          "coordinates": {
+            "lat": -12.54,
+            "lon": -55.71
+          },
+          "current_revision_id": null,
+          "display_name": "Posto Alfa",
+          "legal_name": "Alfa Combustiveis Ltda",
+          "location_quality": "reviewed",
+          "municipality_code": "5107925",
+          "official": null,
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000001"
+        },
+        {
+          "address": null,
+          "address_source": null,
+          "cnpj_normalized": null,
+          "coordinates": {
+            "lat": -12.54,
+            "lon": -55.72
+          },
+          "current_revision_id": null,
+          "display_name": "Posto Beta",
+          "legal_name": null,
+          "location_quality": "reviewed",
+          "municipality_code": "5107925",
+          "official": null,
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000002"
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "request": "/v1/stations?state=MT&municipality_code=5107925&limit=1",
+    "status": 200,
+    "body": {
+      "generated_at": "<generated_at>",
+      "items": [
+        {
+          "address": {
+            "municipio": "Cidade Modelo",
+            "number": "100",
+            "street": "Avenida Central",
+            "uf": "MT"
+          },
+          "address_source": null,
+          "cnpj_normalized": "11222333000181",
+          "coordinates": {
+            "lat": -12.54,
+            "lon": -55.71
+          },
+          "current_revision_id": null,
+          "display_name": "Posto Alfa",
+          "legal_name": "Alfa Combustiveis Ltda",
+          "location_quality": "reviewed",
+          "municipality_code": "5107925",
+          "official": null,
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000001"
+        }
+      ],
+      "next_cursor": "<next_cursor>"
+    }
+  },
+  {
+    "request": "/v1/stations?q=gama",
+    "status": 200,
+    "body": {
+      "generated_at": "<generated_at>",
+      "items": [
+        {
+          "address": null,
+          "address_source": null,
+          "cnpj_normalized": null,
+          "coordinates": null,
+          "current_revision_id": null,
+          "display_name": "Auto Posto Gama",
+          "legal_name": null,
+          "location_quality": "unknown",
+          "municipality_code": "3550308",
+          "official": null,
+          "state": "SP",
+          "station_id": "a0000000-0000-4000-8000-000000000003"
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "request": "/v1/stations?state=SP&q=alfa",
+    "status": 200,
+    "body": {
+      "generated_at": "<generated_at>",
+      "items": [],
+      "next_cursor": null
+    }
+  },
+  {
+    "request": "/v1/stations/nearby?lat=-12.54&lon=-55.71&radius_m=2000",
+    "status": 200,
+    "body": {
+      "generated_at": "<generated_at>",
+      "items": [
+        {
+          "address": {
+            "municipio": "Cidade Modelo",
+            "number": "100",
+            "street": "Avenida Central",
+            "uf": "MT"
+          },
+          "address_source": null,
+          "cnpj_normalized": "11222333000181",
+          "coordinates": {
+            "lat": -12.54,
+            "lon": -55.71
+          },
+          "current_revision_id": null,
+          "display_name": "Posto Alfa",
+          "distance_m": 0,
+          "legal_name": "Alfa Combustiveis Ltda",
+          "location_quality": "reviewed",
+          "municipality_code": "5107925",
+          "official": null,
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000001"
+        },
+        {
+          "address": null,
+          "address_source": null,
+          "cnpj_normalized": null,
+          "coordinates": {
+            "lat": -12.54,
+            "lon": -55.72
+          },
+          "current_revision_id": null,
+          "display_name": "Posto Beta",
+          "distance_m": 1086.8107748,
+          "legal_name": null,
+          "location_quality": "reviewed",
+          "municipality_code": "5107925",
+          "official": null,
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000002"
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "request": "/v1/stations/nearby?lat=-12.54&lon=-55.71&radius_m=500",
+    "status": 200,
+    "body": {
+      "generated_at": "<generated_at>",
+      "items": [
+        {
+          "address": {
+            "municipio": "Cidade Modelo",
+            "number": "100",
+            "street": "Avenida Central",
+            "uf": "MT"
+          },
+          "address_source": null,
+          "cnpj_normalized": "11222333000181",
+          "coordinates": {
+            "lat": -12.54,
+            "lon": -55.71
+          },
+          "current_revision_id": null,
+          "display_name": "Posto Alfa",
+          "distance_m": 0,
+          "legal_name": "Alfa Combustiveis Ltda",
+          "location_quality": "reviewed",
+          "municipality_code": "5107925",
+          "official": null,
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000001"
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "request": "/v1/stations/a0000000-0000-4000-8000-000000000001",
+    "status": 200,
+    "body": {
+      "address": {
+        "municipio": "Cidade Modelo",
+        "number": "100",
+        "street": "Avenida Central",
+        "uf": "MT"
+      },
+      "address_source": null,
+      "cnpj_normalized": "11222333000181",
+      "coordinates": {
+        "lat": -12.54,
+        "lon": -55.71
+      },
+      "current_revision_id": null,
+      "display_name": "Posto Alfa",
+      "legal_name": "Alfa Combustiveis Ltda",
+      "location_quality": "reviewed",
+      "municipality_code": "5107925",
+      "official": null,
+      "state": "MT",
+      "station_id": "a0000000-0000-4000-8000-000000000001"
+    }
+  },
+  {
+    "request": "/v1/stations/by-cnpj/11222333000181",
+    "status": 200,
+    "body": {
+      "address": {
+        "municipio": "Cidade Modelo",
+        "number": "100",
+        "street": "Avenida Central",
+        "uf": "MT"
+      },
+      "address_source": null,
+      "cnpj_normalized": "11222333000181",
+      "coordinates": {
+        "lat": -12.54,
+        "lon": -55.71
+      },
+      "current_revision_id": null,
+      "display_name": "Posto Alfa",
+      "legal_name": "Alfa Combustiveis Ltda",
+      "location_quality": "reviewed",
+      "municipality_code": "5107925",
+      "official": null,
+      "state": "MT",
+      "station_id": "a0000000-0000-4000-8000-000000000001"
+    }
+  },
+  {
+    "request": "/v1/stations/a0000000-0000-4000-8000-000000000001/prices",
+    "status": 200,
+    "body": {
+      "generated_at": "<generated_at>",
+      "items": [
+        {
+          "community": null,
+          "condition": {
+            "kind": "STANDARD",
+            "qualifier_id": null
+          },
+          "fuel_product": "ETHANOL",
+          "official": {
+            "amount_milli_brl": 4190,
+            "collected_on": "2026-01-13",
+            "currency": "BRL",
+            "revision_id": "c0000000-0000-4000-8000-000000000002",
+            "source": "ANP",
+            "survey_week": {
+              "end": "2026-01-17",
+              "start": "2026-01-11"
+            }
+          },
+          "station_id": "a0000000-0000-4000-8000-000000000001",
+          "unit": "L"
+        },
+        {
+          "community": null,
+          "condition": {
+            "kind": "STANDARD",
+            "qualifier_id": null
+          },
+          "fuel_product": "GASOLINE_REGULAR",
+          "official": {
+            "amount_milli_brl": 6290,
+            "collected_on": "2026-01-13",
+            "currency": "BRL",
+            "revision_id": "c0000000-0000-4000-8000-000000000002",
+            "source": "ANP",
+            "survey_week": {
+              "end": "2026-01-17",
+              "start": "2026-01-11"
+            }
+          },
+          "station_id": "a0000000-0000-4000-8000-000000000001",
+          "unit": "L"
+        }
+      ]
+    }
+  },
+  {
+    "request": "/v1/stations/a0000000-0000-4000-8000-000000000001/official-prices?fuel_product=GASOLINE_REGULAR",
+    "status": 200,
+    "body": {
+      "generated_at": "<generated_at>",
+      "items": [
+        {
+          "amount_milli_brl": 6290,
+          "collected_on": "2026-01-13",
+          "currency": "BRL",
+          "fuel_product": "GASOLINE_REGULAR",
+          "revision_id": "c0000000-0000-4000-8000-000000000002",
+          "source": {
+            "checksum": "2222222222222222222222222222222222222222222222222222222222222222",
+            "kind": "ANP",
+            "url": "https://source.test.invalid/week-2.xlsx"
+          },
+          "survey_week": {
+            "end": "2026-01-17",
+            "start": "2026-01-11"
+          },
+          "unit": "L"
+        },
+        {
+          "amount_milli_brl": 6190,
+          "collected_on": "2026-01-06",
+          "currency": "BRL",
+          "fuel_product": "GASOLINE_REGULAR",
+          "revision_id": "c0000000-0000-4000-8000-000000000001",
+          "source": {
+            "checksum": "1111111111111111111111111111111111111111111111111111111111111111",
+            "kind": "ANP",
+            "url": "https://source.test.invalid/week-1.xlsx"
+          },
+          "survey_week": {
+            "end": "2026-01-10",
+            "start": "2026-01-04"
+          },
+          "unit": "L"
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  {
+    "request": "/v1/stations/a0000000-0000-4000-8000-000000000001/official-prices?limit=1",
+    "status": 200,
+    "body": {
+      "generated_at": "<generated_at>",
+      "items": [
+        {
+          "amount_milli_brl": 4190,
+          "collected_on": "2026-01-13",
+          "currency": "BRL",
+          "fuel_product": "ETHANOL",
+          "revision_id": "c0000000-0000-4000-8000-000000000002",
+          "source": {
+            "checksum": "2222222222222222222222222222222222222222222222222222222222222222",
+            "kind": "ANP",
+            "url": "https://source.test.invalid/week-2.xlsx"
+          },
+          "survey_week": {
+            "end": "2026-01-17",
+            "start": "2026-01-11"
+          },
+          "unit": "L"
+        }
+      ],
+      "next_cursor": "<next_cursor>"
+    }
+  },
+  {
+    "request": "/v1/stations/a0000000-0000-4000-8000-000000000003/profile",
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "profile.not-found",
+        "details": [],
+        "message": "station profile not found",
+        "trace_id": "<trace_id>"
+      }
+    }
+  },
+  {
+    "request": "/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=OBSERVATION_PRICE&group_by=STATION&sort=ASC",
+    "status": 200,
+    "body": {
+      "areas": [],
+      "coverage": {
+        "municipalities": 2,
+        "national_completeness_claimed": false,
+        "sampled": true,
+        "source_observations": 3,
+        "source_stations": 3,
+        "states": 2,
+        "stations_with_price": 3,
+        "unlocated_observations": 0
+      },
+      "generated_at": "<generated_at>",
+      "interpretation": {
+        "condition": {
+          "kind": "STANDARD"
+        },
+        "geography": {
+          "country": "BR",
+          "level": "COUNTRY"
+        },
+        "metric": {
+          "group_by": "STATION",
+          "kind": "OBSERVATION_PRICE",
+          "sort": "ASC"
+        },
+        "policy_version": "<policy_version>",
+        "product": {
+          "fuel": "GASOLINE_REGULAR",
+          "unit": "L"
+        },
+        "source": {
+          "kind": "ANP_WEEKLY",
+          "survey_week_start": "2026-01-11"
+        }
+      },
+      "next_cursor": null,
+      "source": {
+        "kind": "ANP_WEEKLY",
+        "published_at": "2026-01-19T12:00:00Z",
+        "revision_id": "c0000000-0000-4000-8000-000000000002",
+        "source_checksum": "2222222222222222222222222222222222222222222222222222222222222222",
+        "source_url": "https://source.test.invalid/week-2.xlsx",
+        "survey_week_end": "2026-01-17",
+        "survey_week_start": "2026-01-11"
+      },
+      "stations": [
+        {
+          "amount_milli_brl": 5890,
+          "collected_on": "2026-01-14",
+          "currency": "BRL",
+          "ibge_code": "3550308",
+          "state": "SP",
+          "station_id": "a0000000-0000-4000-8000-000000000003"
+        },
+        {
+          "amount_milli_brl": 6090,
+          "collected_on": "2026-01-13",
+          "currency": "BRL",
+          "ibge_code": "5107925",
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000002"
+        },
+        {
+          "amount_milli_brl": 6290,
+          "collected_on": "2026-01-13",
+          "currency": "BRL",
+          "ibge_code": "5107925",
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000001"
+        }
+      ]
+    }
+  },
+  {
+    "request": "/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=COUNTRY&metric=AREA_MEAN&group_by=STATE&sort=DESC",
+    "status": 200,
+    "body": {
+      "areas": [
+        {
+          "currency": "BRL",
+          "ibge_code": "",
+          "level": "STATE",
+          "max_milli_brl": 6290,
+          "mean": {
+            "denominator": "1",
+            "numerator": "6190"
+          },
+          "min_milli_brl": 6090,
+          "observations": 2,
+          "state": "MT",
+          "variation_milli_brl": 200
+        },
+        {
+          "currency": "BRL",
+          "ibge_code": "",
+          "level": "STATE",
+          "max_milli_brl": 5890,
+          "mean": {
+            "denominator": "1",
+            "numerator": "5890"
+          },
+          "min_milli_brl": 5890,
+          "observations": 1,
+          "state": "SP",
+          "variation_milli_brl": 0
+        }
+      ],
+      "coverage": {
+        "municipalities": 2,
+        "national_completeness_claimed": false,
+        "sampled": true,
+        "source_observations": 3,
+        "source_stations": 3,
+        "states": 2,
+        "stations_with_price": 3,
+        "unlocated_observations": 0
+      },
+      "generated_at": "<generated_at>",
+      "interpretation": {
+        "condition": {
+          "kind": "STANDARD"
+        },
+        "geography": {
+          "country": "BR",
+          "level": "COUNTRY"
+        },
+        "metric": {
+          "group_by": "STATE",
+          "kind": "AREA_MEAN",
+          "sort": "DESC",
+          "weighting": "ELIGIBLE_SOURCE_OBSERVATIONS"
+        },
+        "policy_version": "<policy_version>",
+        "product": {
+          "fuel": "GASOLINE_REGULAR",
+          "unit": "L"
+        },
+        "source": {
+          "kind": "ANP_WEEKLY",
+          "survey_week_start": "2026-01-11"
+        }
+      },
+      "next_cursor": null,
+      "source": {
+        "kind": "ANP_WEEKLY",
+        "published_at": "2026-01-19T12:00:00Z",
+        "revision_id": "c0000000-0000-4000-8000-000000000002",
+        "source_checksum": "2222222222222222222222222222222222222222222222222222222222222222",
+        "source_url": "https://source.test.invalid/week-2.xlsx",
+        "survey_week_end": "2026-01-17",
+        "survey_week_start": "2026-01-11"
+      },
+      "stations": []
+    }
+  },
+  {
+    "request": "/v1/prices/ranking?source=ANP_WEEKLY&survey_week_start=2026-01-11&fuel=GASOLINE_REGULAR&unit=L&geography=MUNICIPALITY&uf=MT&ibge_code=5107925&metric=OBSERVATION_PRICE&group_by=STATION&sort=DESC",
+    "status": 200,
+    "body": {
+      "areas": [],
+      "coverage": {
+        "municipalities": 1,
+        "national_completeness_claimed": false,
+        "sampled": true,
+        "source_observations": 2,
+        "source_stations": 2,
+        "states": 1,
+        "stations_with_price": 2,
+        "unlocated_observations": 0
+      },
+      "generated_at": "<generated_at>",
+      "interpretation": {
+        "condition": {
+          "kind": "STANDARD"
+        },
+        "geography": {
+          "country": "BR",
+          "ibge_code": "5107925",
+          "level": "MUNICIPALITY",
+          "uf": "MT"
+        },
+        "metric": {
+          "group_by": "STATION",
+          "kind": "OBSERVATION_PRICE",
+          "sort": "DESC"
+        },
+        "policy_version": "<policy_version>",
+        "product": {
+          "fuel": "GASOLINE_REGULAR",
+          "unit": "L"
+        },
+        "source": {
+          "kind": "ANP_WEEKLY",
+          "survey_week_start": "2026-01-11"
+        }
+      },
+      "next_cursor": null,
+      "source": {
+        "kind": "ANP_WEEKLY",
+        "published_at": "2026-01-19T12:00:00Z",
+        "revision_id": "c0000000-0000-4000-8000-000000000002",
+        "source_checksum": "2222222222222222222222222222222222222222222222222222222222222222",
+        "source_url": "https://source.test.invalid/week-2.xlsx",
+        "survey_week_end": "2026-01-17",
+        "survey_week_start": "2026-01-11"
+      },
+      "stations": [
+        {
+          "amount_milli_brl": 6290,
+          "collected_on": "2026-01-13",
+          "currency": "BRL",
+          "ibge_code": "5107925",
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000001"
+        },
+        {
+          "amount_milli_brl": 6090,
+          "collected_on": "2026-01-13",
+          "currency": "BRL",
+          "ibge_code": "5107925",
+          "state": "MT",
+          "station_id": "a0000000-0000-4000-8000-000000000002"
+        }
+      ]
+    }
+  },
+  {
+    "request": "/v1/community/summary?state=MT&municipality_code=5107925",
+    "status": 200,
+    "body": {
+      "generated_at": "<generated_at>",
+      "items": [],
+      "municipality_code": "5107925",
+      "refresh_after_seconds": 15,
+      "state": "MT"
+    }
+  },
+  {
+    "request": "/v1/community/feed?state=MT&municipality_code=5107925&fuel_product=GASOLINE_REGULAR",
+    "status": 200,
+    "body": {
+      "fuel_product": "GASOLINE_REGULAR",
+      "generated_at": "<generated_at>",
+      "items": [],
+      "municipality_code": "5107925",
+      "next_cursor": null,
+      "refresh_after_seconds": 15,
+      "sort": "recent",
+      "state": "MT"
+    }
+  },
+  {
+    "request": "/v1/forum/categories",
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "code": "FUELS",
+          "description": "Preços, tributação, composição e qualidade de combustíveis.",
+          "name": "Combustíveis"
+        },
+        {
+          "code": "ELECTRIC",
+          "description": "Recarga elétrica, conectores, tarifas e infraestrutura.",
+          "name": "Eletromobilidade"
+        },
+        {
+          "code": "TRAFFIC_RULES",
+          "description": "Normas, sinalização, fiscalização e regulamentação.",
+          "name": "Legislação de Trânsito"
+        },
+        {
+          "code": "VEHICLES_TECH",
+          "description": "Manutenção, consumo, eficiência energética e mecânica.",
+          "name": "Veículos e Tecnologia"
+        },
+        {
+          "code": "ROADS_MOBILITY",
+          "description": "Condições de estradas, pedágios, rotas e tráfego.",
+          "name": "Rodovias e Mobilidade"
+        },
+        {
+          "code": "DRIVER_ECONOMY",
+          "description": "Gestão de custos, cálculo de autonomia e dicas financeiras.",
+          "name": "Economia do Motorista"
+        },
+        {
+          "code": "ABASTEVO_DATA",
+          "description": "Transparência, estatísticas de mercado e análises agregadas.",
+          "name": "Dados Abastevo"
+        }
+      ],
+      "taxonomy_version": 1
+    }
+  },
+  {
+    "request": "/v1/forum/posts",
+    "status": 200,
+    "body": {
+      "fetched_at": "<fetched_at>",
+      "items": [],
+      "next_cursor": null,
+      "snapshot": "rev-0"
+    }
+  },
+  {
+    "request": "/v1/community/drivers/ranking",
+    "status": 200,
+    "body": {
+      "items": []
+    }
+  },
+  {
+    "request": "/v1/contributors",
+    "status": 200,
+    "body": {
+      "items": [],
+      "next_cursor": ""
+    }
+  },
+  {
+    "request": "/v1/stations?limit=0",
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "station.bad-limit",
+        "details": [
+          {
+            "code": "range",
+            "field": "limit"
+          }
+        ],
+        "message": "limit must be 1..100",
+        "trace_id": "<trace_id>"
+      }
+    }
+  },
+  {
+    "request": "/v1/stations/a0000000-0000-4000-8000-0000000000ff",
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "station.not-found",
+        "details": [],
+        "message": "station not found",
+        "trace_id": "<trace_id>"
+      }
+    }
+  },
+  {
+    "request": "/v1/stations/by-cnpj/00000000000000",
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "station.not-found",
+        "details": [],
+        "message": "station not found",
+        "trace_id": "<trace_id>"
+      }
+    }
+  }
+]

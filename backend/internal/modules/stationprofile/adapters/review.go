@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	stationprofile "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/stationprofile"
@@ -26,14 +27,23 @@ func (d ReviewDecisions) DecideAtomically(ctx context.Context, decision applicat
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := decideIn(ctx, tx, decision, grant, newState); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// decideIn writes the decision, the optional grant and the new state. It tells
+// whether the grant is new: an active one for the same person stays.
+func decideIn(ctx context.Context, tx pgx.Tx, decision application.DecisionInput, grant *application.GrantInput, newState string) (created bool, err error) {
 	q := stationprofile.New(tx)
 	decisionID, err := mustUUID(decision.ID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	claimID, err := mustUUID(decision.ClaimID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	decisionRow, err := q.CreateClaimDecision(ctx, stationprofile.CreateClaimDecisionParams{
 		ID: decisionID, ClaimID: claimID,
@@ -42,20 +52,20 @@ func (d ReviewDecisions) DecideAtomically(ctx context.Context, decision applicat
 		OperatorCnpj: decision.OperatorCNPJ, Scopes: joinScopes(decision.Scopes),
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
 	if grant != nil {
 		grantID, err := mustUUID(grant.ID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		accountID, err := mustUUID(grant.AccountID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		stationID, err := mustUUID(grant.StationID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if _, err := q.CreateGrant(ctx, stationprofile.CreateGrantParams{
 			ID: grantID, AccountID: accountID, StationID: stationID,
@@ -67,20 +77,22 @@ func (d ReviewDecisions) DecideAtomically(ctx context.Context, decision applicat
 			// grant already exists: convergence, not failure. The
 			// open-state guard below still arbitrates the winner.
 			if !isNoRows(err) {
-				return err
+				return false, err
 			}
+		} else {
+			created = true
 		}
 	}
 	affected, err := q.SetClaimReviewState(ctx, stationprofile.SetClaimReviewStateParams{
 		ID: claimID, State: newState,
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
 	if affected == 0 {
-		return application.ErrVerifyClosed
+		return false, application.ErrVerifyClosed
 	}
-	return tx.Commit(ctx)
+	return created, nil
 }
 
 func joinScopes(scopes []string) string {

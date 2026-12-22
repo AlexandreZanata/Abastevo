@@ -1,0 +1,53 @@
+{
+ "format": "abastevo.motor-oils-v1",
+ "generated_on": "2026-12-21",
+ "source_url": "https://example.com/pml",
+ "window_from": 2022,
+ "years": [
+  {
+   "year": 2025,
+   "samples": 812,
+   "nonconforming": 93
+  },
+  {
+   "year": 2026,
+   "samples": 341,
+   "nonconforming": 28
+  }
+ ],
+ "brands": [
+  {
+   "brand": "Óleo Zeta",
+   "holder": "Zeta S.A.",
+   "samples": 40,
+   "nonconforming": 2,
+   "last_year": 2026
+  },
+  {
+   "brand": "Alfa Motor",
+   "holder": "Alfa Ltda",
+   "samples": 4,
+   "nonconforming": 1,
+   "last_year": 2025
+  },
+  {
+   "brand": "Médio",
+   "holder": "Alfa Ltda",
+   "samples": 5,
+   "nonconforming": 0,
+   "last_year": 2026
+  }
+ ],
+ "recent_nonconforming": [
+  {
+   "brand": "Alfa Motor",
+   "holder": "Alfa Ltda",
+   "grade": "20W50",
+   "level": "SL",
+   "batch": "L-1",
+   "bulletin": "1º BOLETIM",
+   "year": 2025,
+   "summary": "Aditivação fora de especificação."
+  }
+ ]
+}

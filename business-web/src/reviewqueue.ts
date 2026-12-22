@@ -1,13 +1,13 @@
 import { dateTime } from './format.js';
 import { ApiError, type CompanyTransport, type ContentTransport } from './api.js';
 import { CheckPanelApi, type ContentFile } from './checks.js';
-import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, may, validOrganization } from './model.js';
 
 export const REVIEW = { DRAFT: 'Rascunho', SUBMITTED: 'Aguardando análise', IN_REVIEW: 'Em análise', APPROVED: 'Aprovada', REJECTED: 'Rejeitada', RETURNED: 'Devolvida para correção' };
 export const RESULT = { OPEN: 'IN_REVIEW', APPROVE: 'APPROVED', REJECT: 'REJECTED', RETURN: 'RETURNED' } as const;
 export const STEP = { SUBMIT: 'Enviado', OPEN: 'Análise iniciada', RESUBMIT: 'Reenviado', AMEND: 'Correção proposta', APPROVE: 'Aprovação', REJECT: 'Rejeição', RETURN: 'Devolução para correção' };
 export type Decision = Exclude<keyof typeof RESULT, 'OPEN'>;
-export type Review = keyof typeof REVIEW | 'CANCELLED';
+export type Review = keyof typeof REVIEW | 'CANCELLED' | 'VOIDED';
 export const pending = (state: Review): boolean => state === 'SUBMITTED' || state === 'IN_REVIEW';
 export function validReason(v: unknown, required = true): v is string {
   return typeof v === 'string' && (!required && v === '' || v.trim() !== '') && !/[\p{Cc}\p{Cs}]/u.test(v) && [...v].length <= 280;
@@ -51,7 +51,7 @@ export async function labels(api: CompanyTransport, authority: Authority | null,
     }
   };
   const [vehicle, driver] = await Promise.all([
-    at.asset && authority?.permissions?.includes('fleet.asset.read') ? lookup(at.asset, 'fleet/assets') : '',
+    at.asset && may(authority, 'fleet.asset.read') ? lookup(at.asset, 'fleet/assets') : '',
     at.driver && authority?.permissions?.includes('idn.employee.read') ? lookup(at.driver, 'employees') : '',
   ]);
   return { vehicle, driver };
@@ -67,6 +67,8 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
   protected abstract readonly resource: 'trips' | 'fuelings' | 'expenses';
   protected get audience(): 'review' | 'mine' { return 'review'; }
   protected relevant(state: Review): boolean { return pending(state); }
+  // An optional filter of the history, sent with each page.
+  protected get narrowed(): { state?: Review } { return {}; }
   protected refresh(item: Item, detail: Detail): Item { return { ...item, review: detail.review, revision: detail.revision }; }
   protected abstract readonly permission: string;
   protected abstract parseRow(raw: unknown): Item;
@@ -84,7 +86,7 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
   }
   select(authority?: Authority): void {
     this.clear();
-    if (authority && isUuid(authority.accountId) && validOrganization(authority.organization) && authority.permissions?.includes(this.permission)) {
+    if (authority && isUuid(authority.accountId) && validOrganization(authority.organization) && may(authority, this.permission)) {
       this.show({ authority, phase: 'idle' });
     }
   }
@@ -127,12 +129,12 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
     const cursor = next ? this.state.cursor : '';
     await this.run(async (org, signal) => {
       const raw = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + this.audience + '/list',
-        { limit: 20, ...(cursor && { cursor }), ...(history && { history }) }, signal);
+        { limit: 20, ...(cursor && { cursor }), ...(history && { history, ...this.narrowed }) }, signal);
       if (signal.aborted) return;
       check(isDataMode(raw.data_mode) && Array.isArray(raw.items) && raw.items.length <= 20 &&
         typeof raw.next_cursor === 'string' && raw.next_cursor.length <= 8192 && (!raw.next_cursor || raw.next_cursor !== cursor));
       const items = raw.items.map(item => this.parseRow(item));
-      check(new Set(items.map(i => i.id)).size === items.length && (history || items.every(i => this.relevant(i.review))));
+      check(new Set(items.map(i => i.id)).size === items.length && items.every(i => history ? !this.narrowed.state || i.review === this.narrowed.state : this.relevant(i.review)));
       this.show({ phase: 'ready', items, history, cursor: raw.next_cursor, listedAt: new Date().toISOString(), detail: null });
     });
   }
@@ -152,15 +154,17 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
       if (!signal.aborted) this.show({ phase: 'ready', items, detail, vehicle, driver, message });
     });
   }
-  protected async send(tail: 'review/decide' | 'amendments/propose' | 'mine/resubmit', fields: Json, validAck: (raw: Json) => boolean, success: string): Promise<void> {
+  protected async send(tail: 'review/decide' | 'review/keep-both' | 'void' | 'amendments/propose' | 'mine/resubmit' | 'place/link', fields: Json, validAck: (raw: Json) => boolean, success: string | ((raw: Json) => string)): Promise<void> {
     const { detail } = this.state;
     if (this.locked || !detail) return;
-    const body = Object.freeze({ schema_version: 1, operation_id: crypto.randomUUID(), revision: detail.revision, ...fields });
+    // The link of a place has its own revision, apart from the review sequence.
+    const body = Object.freeze({ schema_version: 1, operation_id: crypto.randomUUID(), ...(tail !== 'place/link' && { revision: detail.revision }), ...fields });
     await this.run(async (org, signal) => {
-      let message = success;
+      let message: string;
       try {
         const reply = await this.api.privatePost('/v1/orgs/' + org + '/' + this.resource + '/' + detail.id + '/' + tail, body, signal);
         check(typeof reply.replayed === 'boolean' && validAck(reply));
+        message = typeof success === 'string' ? success : success(reply);
       } catch (error) {
         if (!(error instanceof ApiError) || error.kind !== 'conflict' || error.code === 'SELF_APPROVAL' || error.code === 'PERIOD_LOCKED' || error.code === 'BUDGET_EXCEEDED') throw error;
         message = 'O registro mudou ou a ação está indisponível. Confira a situação atual antes de continuar.';
@@ -175,6 +179,25 @@ export abstract class ReviewQueue<Item extends RecordRef, Detail extends RecordR
     }, true);
   }
 }
+
+// The approvals of a cost that needs more than one person (B-BR-EMP-747..748).
+// Servers before this field, and costs that one person decides, send nothing.
+export function parseApprovals(raw: unknown, review: Review, warnings: object = {}) {
+  if (raw === undefined) return null;
+  const v = record(raw), open = v.open_to_you, required = v.required ?? 0;
+  check(Array.isArray(v.given) && v.given.length <= 2 && typeof open === 'boolean' && (pending(review)
+    ? (required === 2 || required === 3) && v.given.length < required : required === 0 && !open && v.given.length > 0));
+  const given = v.given.map(value => {
+    const step = record(value), notes = Object.entries(record(step.warning_notes));
+    check(instant(step.recorded_at) && validReason(step.reason, false) && notes.every(([code, text]) => known(warnings, code) && validReason(text)));
+    return { at: step.recorded_at, reason: step.reason, notes: notes as [string, string][] };
+  });
+  return { required: required as number, given, open };
+}
+export type Approvals = ReturnType<typeof parseApprovals>;
+// An approval that still needs another person keeps the review open.
+export const partialAck = (ack: Json, sequence: number): boolean => ack.sequence === sequence && ack.state === 'IN_REVIEW' && (ack.approval_step === 1 || ack.approval_step === 2);
+export const decided = (ack: Json): string => ack.approval_step ? 'Sua aprovação foi registrada. O valor só conta depois da aprovação de outra pessoa.' : 'Decisão registrada no servidor.';
 
 export const STORAGE = { UPLOADING: 'Envio em andamento', RECEIVED: 'Em verificação', STORED: 'Armazenado', QUARANTINED: 'Retido para verificação',
   FAILED: 'Falha no envio', REPLACED: 'Substituído', DELETED: 'Excluído' };
@@ -313,5 +336,25 @@ export function reviewElements(doc: Document, prefix: string) {
   function fields(rows: [string, string][]): void {
     for (const [label, value] of rows) el('fields').append(node('dt', label), node('dd', value));
   }
-  return { el, node, input, select, render, bind, fields, attachments };
+  // Who still has to approve, above the decision, and the approvals already
+  // given, in the history before the decision that closed the review.
+  const help = node('p', '');
+  help.id = prefix + '-approvals-help'; help.className = 'field-help'; help.hidden = true;
+  el('decision').querySelector('legend')!.after(help);
+  function approvals(at: Approvals, entries: { at: string }[], labels: Record<string, string> = {}): void {
+    const { required = 0, given = [], open = true } = at ?? {}, missing = required - given.length;
+    help.hidden = !required;
+    help.textContent = !required ? '' : 'Este valor precisa da aprovação de ' + required + ' pessoas; ' + (given.length ? given.length + (given.length > 1 ? ' já aprovaram' : ' já aprovou') : 'ninguém aprovou ainda') + '. ' + (!open
+      ? 'A próxima aprovação é de outra pessoa que analise todos os registros da empresa.'
+      : missing > 1 ? 'Depois da sua, ainda faltará outra pessoa.' : 'A sua aprovação é a última.');
+    el<HTMLOptionElement>('approve').disabled = !open;
+    if (required) fields([['Aprovações', given.length + ' de ' + required]]);
+    const list = el('history'), lines = [...list.children];
+    for (const [i, step] of given.entries()) {
+      const li = node('li', [dateTime(step.at), (i + 1) + 'ª aprovação', step.reason].filter(Boolean).join(' · '));
+      for (const [code, text] of step.notes) li.append(node('p', labels[code] + ' — ' + text));
+      list.insertBefore(li, lines[entries.findIndex(e => Date.parse(e.at) > Date.parse(step.at))] ?? null);
+    }
+  }
+  return { el, node, input, select, render, bind, fields, attachments, approvals };
 }

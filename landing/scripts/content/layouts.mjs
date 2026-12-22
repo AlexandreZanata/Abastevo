@@ -11,6 +11,7 @@ import {
   TOOL_ICONS, bottomSheet, browseHead, collapsible, collapsibleSections, guideGroup, sheetButton, sideList,
 } from './browse.mjs';
 import { renderTutorialContent } from './tutorials.mjs';
+import { carPicker, freightForm, FREIGHT_TOOL, toolStrings, tripSearch } from './road-tools.mjs';
 
 const NATIVE_NAMES = { 'pt-BR': 'Português', en: 'English', es: 'Español' };
 
@@ -26,26 +27,30 @@ export function formatDateLong(iso, locale) {
   return t(locale, 'dateFormat', { day: d, month: locale.messages.months[m - 1], year: y });
 }
 
-export function jsonLdScript(data) {
-  const json = JSON.stringify(data, null, 2)
+/** JSON for a data `<script>`: authored text can never close the element. */
+export function jsonLdText(data, indent) {
+  return JSON.stringify(data, null, indent)
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e')
     .replace(/&/g, '\\u0026');
-  return `<script type="application/ld+json">\n${json}\n  </script>`;
+}
+
+export function jsonLdScript(data) {
+  return `<script type="application/ld+json">\n${jsonLdText(data, 2)}\n  </script>`;
 }
 
 function teamNode(origin, locale) {
   return { '@type': 'Organization', name: t(locale, 'chrome.team'), url: `${origin}/sobre/` };
 }
 
-function publisherNode(origin, locale) {
+export function publisherNode(origin, locale) {
   return {
     ...teamNode(origin, locale),
     logo: { '@type': 'ImageObject', url: `${origin}/assets/brand/icon-512.png` },
   };
 }
 
-function breadcrumbNode(items, origin, pageUrl) {
+export function breadcrumbNode(items, origin, pageUrl) {
   return {
     '@type': 'BreadcrumbList',
     '@id': `${pageUrl}#breadcrumbs`,
@@ -58,14 +63,14 @@ function breadcrumbNode(items, origin, pageUrl) {
   };
 }
 
-function breadcrumbNav(items, locale) {
+export function breadcrumbNav(items, locale) {
   const parts = items.map((item, index) => (index === items.length - 1
     ? `<li><span aria-current="page">${esc(item.name)}</span></li>`
     : `<li><a href="${esc(item.route)}"${item.hreflang ? ` hreflang="${esc(item.hreflang)}"` : ''}>${esc(item.name)}</a></li>`));
   return `<nav class="breadcrumb-nav" aria-label="${esc(t(locale, 'chrome.breadcrumb'))}">\n        <ol class="breadcrumb-list">\n          ${parts.join('\n          ')}\n        </ol>\n      </nav>`;
 }
 
-function headHtml({ origin, route, title, description, ogType = 'website', imageAlt, extraMeta = [], jsonLd, scripts = [], feed = false, locale, robots, canonical = true, dataScript }) {
+export function headHtml({ origin, route, title, description, ogType = 'website', imageAlt, extraMeta = [], jsonLd, scripts = [], styles = [], feed = false, locale, robots, canonical = true, dataScript }) {
   const url = `${origin}${route}`;
   const pageTitle = esc(htmlTitle(title));
   const desc = esc(description);
@@ -103,11 +108,11 @@ ${extraMeta.map((line) => `  ${line}\n`).join('')}
   ${jsonLdScript(jsonLd)}
 ${dataScript ? `\n  ${dataScript}\n` : ''}
   <link rel="stylesheet" href="/assets/styles.css">
-  <script type="module" src="/assets/main.js"></script>
+${styles.map((href) => `  <link rel="stylesheet" href="${href}">\n`).join('')}  <script type="module" src="/assets/main.js"></script>
 ${scripts.map((src) => `  <script type="module" src="${src}"></script>\n`).join('')}${feed ? '  <link rel="alternate" type="application/atom+xml" title="Guias do abastevo" href="/guias/feed.xml">\n' : ''}</head>`;
 }
 
-function documentHtml({ head, bodyClass, main, locale }) {
+export function documentHtml({ head, bodyClass, main, locale }) {
   return `<!DOCTYPE html>
 <html lang="${esc(locale.htmlLang)}">
 ${head}
@@ -142,7 +147,7 @@ function cardList(entries, site, locale) {
   return `<ul class="topic-cards">\n        ${entries.map((entry) => card(entry, kickerFor(entry))).join('\n        ')}\n      </ul>`;
 }
 
-function linkList(site, routes, locale = site.defaultLocale) {
+export function linkList(site, routes, locale = site.defaultLocale) {
   const items = routes.map((route) => {
     const label = site.routeLabel(site.localizedRoute(route, locale.code));
     return `<li>${localizedNavigationLink(site, locale, route, label)}</li>`;
@@ -161,21 +166,21 @@ function localeLink(site, locale, route, label) {
   return `<a href="${esc(target)}"${portuguese ? ' hreflang="pt-BR"' : ''}>${label}</a>`;
 }
 
-function localizedNavigationLink(site, locale, route, label, { className } = {}) {
+export function localizedNavigationLink(site, locale, route, label, { className } = {}) {
   const target = site.localizedRoute(route, locale.code);
   const portuguese = Boolean(locale.prefix) && target === route;
   const text = portuguese ? t(locale, 'chrome.linkInPortuguese', { label }) : label;
   return `<a${className ? ` class="${esc(className)}"` : ''} href="${esc(target)}"${portuguese ? ' hreflang="pt-BR"' : ''}>${esc(text)}</a>`;
 }
 
-function datesLine(site, entry, locale, { published = true } = {}) {
+export function datesLine(site, entry, locale, { published = true } = {}) {
   const parts = [`${t(locale, 'chrome.by')} ${localeLink(site, locale, '/sobre/', esc(t(locale, 'chrome.team')))}`];
   if (published) parts.push(`${t(locale, 'chrome.published')} <time datetime="${entry.datePublished}">${formatDateLong(entry.datePublished, locale)}</time>`);
   parts.push(`${t(locale, 'chrome.updated')} <time datetime="${entry.dateModified}">${formatDateLong(entry.dateModified, locale)}</time>`);
   return `<p class="article-meta">${parts.join(' · ')}</p>`;
 }
 
-function staleBanner(entry, locale) {
+export function staleBanner(entry, locale) {
   return entry.stale
     ? `<p class="article-stale" role="note">${esc(t(locale, 'chrome.staleNote', { date: formatDateLong(entry.sourceDate, locale) }))}</p>`
     : '';
@@ -200,7 +205,7 @@ function localeHubRoute(locale, kind) {
   return `${locale.prefix}/${locale.segments[kind]}/`;
 }
 
-function homeCrumb(locale) {
+export function homeCrumb(locale) {
   return { name: t(locale, 'chrome.home'), route: `${locale.prefix}/` };
 }
 
@@ -475,6 +480,11 @@ export function renderCategory(site, entry, origin, locale) {
 // scripts can move between them without a new interface.
 
 const calcSlug = (entry) => entry.formSlug || entry.slug;
+const TOOL_SCRIPTS = ['/assets/tools.js', '/assets/road-tools.js'];
+const TOOL_STYLES = ['/assets/roads.css'];
+const ROAD_SEARCH = { 'custo-de-viagem': tripSearch, 'etanol-ou-gasolina': carPicker };
+// These two ask the server for a route: their note says exactly what is sent.
+const ROAD_PRIVACY = { 'custo-de-viagem': 'chrome.toolPrivacyTrip', [FREIGHT_TOOL]: 'chrome.toolPrivacyFreight' };
 
 function calculator(site, locale, tool, entries, { headingTag, heading, current, actions = '' }) {
   const sourceSlug = calcSlug(tool);
@@ -498,6 +508,8 @@ function calculator(site, locale, tool, entries, { headingTag, heading, current,
               ${sideList(items)}
             </nav>
           </div>`,
+    // Every calculator page carries the road strings, so moving between them
+    // in place needs no new script or data.
     panel: `<div class="tool-panel" data-tool-panel>
               <div class="calc-form">
                 <div class="calc-form-head">
@@ -505,14 +517,15 @@ function calculator(site, locale, tool, entries, { headingTag, heading, current,
                   <button type="button" class="calc-clear" data-tool-clear hidden>${esc(t(locale, 'chrome.clear'))}</button>
                 </div>
                 <p class="tool-fallback" data-tool-fallback>${esc(t(locale, 'chrome.toolFallback'))}</p>${sample}
-                <form class="tool-form" data-tool="${esc(sourceSlug)}" novalidate hidden inert>
+                ${ROAD_SEARCH[sourceSlug]?.(locale) ?? ''}${sourceSlug === FREIGHT_TOOL ? freightForm(locale) : `<form class="tool-form" data-tool="${esc(sourceSlug)}" novalidate hidden inert>
                   ${TOOL_FORMS[sourceSlug].map((field) => toolField(field, locale, sourceSlug)).join('\n                  ')}
-                </form>
+                </form>`}
               </div>
               <div class="calc-result">
                 <div class="tool-result" data-tool-result role="status" aria-live="polite"></div>
-                <p class="tool-privacy">${esc(t(locale, 'chrome.toolPrivacy'))}</p>${actions}
+                <p class="tool-privacy">${esc(t(locale, ROAD_PRIVACY[sourceSlug] || 'chrome.toolPrivacy'))}</p>${actions}
               </div>
+              <script type="application/json" id="road-i18n">${jsonLdText(toolStrings(locale, site.roads))}</script>
             </div>`,
     sheet: bottomSheet('sheet-calc', t(locale, 'chrome.chooseOne'), t(locale, 'chrome.close'), items),
   };
@@ -556,6 +569,9 @@ export function renderToolsHub(site, origin, locale) {
       `<p>${esc(t(locale, 'chrome.howCalculatorsBody'))}</p>\n<p>${esc(t(locale, 'chrome.estimates'))}</p>`),
     collapsible(`<h2 id="precos-de-referencia">${esc(t(locale, 'chrome.wherePrices'))}</h2>`,
       `<p>${t(locale, 'chrome.wherePricesBody', { prices: pricesLink, methodology: methodologyLink })}</p>`),
+    site.roadPages.length > 0
+      ? collapsible(`<h2 id="dados-da-estrada">${esc(t(locale, 'roads.nav.hubTitle'))}</h2>`, linkList(site, site.roadPages.map((entry) => entry.route), locale))
+      : '',
     guideRoutes.length > 0
       ? collapsible(`<h2 id="guias-relacionados">${esc(t(locale, 'chrome.relatedGuides'))}</h2>`, linkList(site, guideRoutes, locale))
       : '',
@@ -579,7 +595,8 @@ export function renderToolsHub(site, origin, locale) {
   return documentHtml({
     head: headHtml({
       origin, route, title, description, imageAlt: title, jsonLd, locale,
-      scripts: ['/assets/tools.js'],
+      scripts: TOOL_SCRIPTS,
+      styles: TOOL_STYLES,
       dataScript: isLocale && first ? toolI18nScript(locale, calcSlug(first)) : undefined,
     }),
     bodyClass: 'landing-home learning-page learning-hub tool-page',
@@ -737,11 +754,12 @@ export function renderTool(site, tool, origin, locale) {
       description: tool.description,
       imageAlt: tool.headline,
       jsonLd,
-      scripts: ['/assets/tools.js'],
+      scripts: TOOL_SCRIPTS,
+      styles: TOOL_STYLES,
       locale,
       robots: tool.stale ? 'noindex,follow' : undefined,
       canonical: !tool.stale,
-      dataScript: isLocale ? toolI18nScript(locale, sourceSlug) : undefined,
+      dataScript: isLocale && sourceSlug !== FREIGHT_TOOL ? toolI18nScript(locale, sourceSlug) : undefined,
     }),
     bodyClass: 'landing-home learning-page tool-page',
     main,
@@ -904,6 +922,10 @@ export function renderFooterColumns(site, locale) {
           <a href="/empresas/">${esc(chrome('footerEmpresas'))}</a>
           <a href="https://developers.abastevo.com.br/developers/">${esc(chrome('footerApi'))}</a>
           ${tools}
+        </nav>
+        <nav aria-label="${esc(t(locale, 'roads.nav.title'))}">
+          <h2>${esc(t(locale, 'roads.nav.title'))}</h2>
+          ${site.roadPages.map((entry) => localizedNavigationLink(site, locale, entry.route, t(locale, `roads.nav.${entry.dataset}`))).join('')}
         </nav>
         <nav aria-label="${esc(chrome('project'))}">
           <h2>${esc(chrome('project'))}</h2>
@@ -1155,6 +1177,7 @@ export function renderLocalizedHeader(site, locale, languagePicker) {
     appLink,
     sectionLink('perguntas', chrome('navQuestions')),
     link('/consultar/', 'navConsultData'),
+    localizedNavigationLink(site, locale, '/pedagios/', t(locale, 'roads.nav.menu')),
     ...hubs,
     ...portal,
     link('/sobre/', 'footerAbout'),

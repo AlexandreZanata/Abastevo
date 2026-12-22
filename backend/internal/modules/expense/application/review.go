@@ -9,6 +9,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
 	organization "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
+	reviewapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
 	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
 )
 
@@ -46,6 +47,9 @@ type ReviewStatus struct {
 	Sequence int64        `json:"sequence"`
 	Revision int64        `json:"revision"`
 	State    review.State `json:"state"`
+	// ApprovalStep numbers an approval that still needs another person. The
+	// review stays open (B-BR-EMP-747).
+	ApprovalStep int `json:"approval_step,omitempty"`
 }
 
 // Amounts uses the same canonical centavos and direct categories as signed intake.
@@ -84,6 +88,9 @@ type ReviewAttachment struct {
 
 type ReviewView struct {
 	LinkedToTrip bool `json:"linked_to_trip,omitempty"`
+	// Approvals is present while the amount needs more than one person, and
+	// afterwards when somebody approved before the last decision.
+	Approvals *reviewapp.Approvals `json:"approvals,omitempty"`
 	ReviewItem
 	History     []ReviewEntry      `json:"history"`
 	Attachments []ReviewAttachment `json:"attachments"`
@@ -100,6 +107,10 @@ type ReviewFilter struct {
 	AfterID string
 	Limit   int
 	History bool
+	// State lists one latest state, decided ones included, and TripID only
+	// the costs of that trip (B-BR-EMP-707..708); both are the reviewer's.
+	State  review.State
+	TripID string
 }
 
 type ReviewPage struct {

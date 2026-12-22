@@ -12,11 +12,15 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/heldcost/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	membership "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
+	accesspg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/adapters"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	orgtime "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgtime/domain"
+	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -35,6 +39,9 @@ const (
 // the organization root for the list, inside the owning transaction.
 type Authority interface {
 	CheckHeldCostTx(context.Context, pgx.Tx, kernel.OrgScope, app.Actor, string, string, app.Kind, bool) error
+	// HeldCostReachTx proves the read of one queue and returns which held
+	// items the reviewer may see (B-BR-EMP-700).
+	HeldCostReachTx(context.Context, pgx.Tx, kernel.OrgScope, app.Actor, string, app.Kind) (permissions.Reach, error)
 }
 
 // Store is the company-session owner of both queues.
@@ -264,7 +271,8 @@ func (s *Store) read(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, kind
 	return held{view: view, op: op, source: source}, nil
 }
 
-// ListHeldCosts returns one organization queue, oldest identifier first.
+// ListHeldCosts returns one queue within the reviewer's reach, oldest
+// identifier first.
 func (s *Store) ListHeldCosts(ctx context.Context, scope kernel.OrgScope, kind app.Kind, actor app.Actor, member string, filter app.Filter) (app.Page, error) {
 	if err := s.call(scope, kind, actor, member); err != nil {
 		return app.Page{}, err
@@ -275,30 +283,32 @@ func (s *Store) ListHeldCosts(ctx context.Context, scope kernel.OrgScope, kind a
 	org := scope.OrgID().String()
 	page := app.Page{Items: []app.View{}}
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		if err := s.Authority.CheckHeldCostTx(ctx, tx, scope, actor, member, org, kind, false); err != nil {
-			return err
-		}
-		queries := q.New(tx)
-		who, now, err := s.reviewer(ctx, queries, org, actor, member)
-		if err != nil {
-			return err
-		}
-		ids, err := queries.ListHeldCostIDs(ctx, q.ListHeldCostIDsParams{OrgID: org, OperationTypes: kind.OperationTypes(), AfterID: filter.AfterID, State: filter.State,
-			At: pgtype.Timestamptz{Time: now, Valid: true}, RowLimit: int32(filter.Limit)})
-		if err != nil {
-			return err
-		}
-		for _, id := range ids {
-			item, err := s.read(ctx, tx, scope, kind, id, who, now)
+		return access.WithinReach(func() (permissions.Reach, error) {
+			return s.Authority.HeldCostReachTx(ctx, tx, scope, actor, member, kind)
+		}, func(reach permissions.Reach) error {
+			queries := q.New(tx)
+			who, now, err := s.reviewer(ctx, queries, org, actor, member)
 			if err != nil {
 				return err
 			}
-			page.Items = append(page.Items, item.view)
-		}
-		if len(ids) == filter.Limit {
-			page.NextID = ids[len(ids)-1]
-		}
-		return s.Authority.CheckHeldCostTx(ctx, tx, scope, actor, member, org, kind, false)
+			ids, err := queries.ListHeldCostIDs(ctx, q.ListHeldCostIDsParams{OrgID: org, OperationTypes: kind.OperationTypes(), AfterID: filter.AfterID, State: filter.State,
+				ReachAll: reach.All, ReachUnits: reach.Units, ReachCostCentres: reach.CostCentres, ReachAssets: reach.Assets, ReachTeams: reach.Teams,
+				At: pgtype.Timestamptz{Time: now, Valid: true}, RowLimit: int32(filter.Limit)})
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				item, err := s.read(ctx, tx, scope, kind, id, who, now)
+				if err != nil {
+					return err
+				}
+				page.Items = append(page.Items, item.view)
+			}
+			if len(ids) == filter.Limit {
+				page.NextID = ids[len(ids)-1]
+			}
+			return nil
+		})
 	})
 	if err != nil {
 		return app.Page{}, failure(ctx, err)
@@ -388,6 +398,16 @@ func (s *Store) ResolveHeldCost(ctx context.Context, scope kernel.OrgScope, kind
 		}
 		if err := app.Decide(item.view, in); err != nil {
 			return err
+		}
+		if item.view.Responsible != nil {
+			// B-BR-EMP-725: nor a held cost of the person behind a delegation.
+			free, err := accesspg.SettleDelegationsTx(ctx, tx, scope, in.ReviewItemID, item.view.Responsible.EmployeeID)
+			if err != nil {
+				return err
+			}
+			if !free {
+				return review.ErrSelfApproval
+			}
 		}
 		repeated, err := s.Audit.RecordChangeTx(ctx, tx, scope, bound, func(ctx context.Context, tx pgx.Tx) error {
 			if err := check(tx); err != nil {

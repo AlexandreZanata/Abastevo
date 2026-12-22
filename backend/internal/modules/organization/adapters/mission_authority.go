@@ -33,13 +33,27 @@ type MissionAuthority struct {
 var _ tripapp.MissionAuthority = (*MissionAuthority)(nil)
 
 func (g *MissionAuthority) CheckMissionTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.MissionActor, member, target string, action tripapp.MissionAction) error {
+	return g.check(ctx, tx, scope, actor, member, target, action, nil)
+}
+
+// MissionReachTx proves trip.mission.manage over the list and returns which
+// missions the member may see (B-BR-EMP-700).
+func (g *MissionAuthority) MissionReachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.MissionActor, member string) (permission.Reach, error) {
+	var reach permission.Reach
+	if err := g.check(ctx, tx, scope, actor, member, scope.OrgID().String(), tripapp.MissionRead, &reach); err != nil {
+		return permission.Reach{}, err
+	}
+	return reach, nil
+}
+
+func (g *MissionAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor tripapp.MissionActor, member, target string, action tripapp.MissionAction, reach *permission.Reach) error {
 	if g == nil || meterMissing(tx) || meterMissing(g.Memberships) || meterMissing(g.Roles) || meterMissing(g.Capabilities) || g.Structure != nil && g.Structure.Kind != MissionStructure || legalIdentity(scope, target) != nil {
 		return tripapp.ErrUnavailable
 	}
 	if actor.Validate() != nil || legalIdentity(scope, member) != nil {
 		return tripapp.ErrMissionUnauthenticated
 	}
-	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities}
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Reach: reach}
 	switch action {
 	case tripapp.MissionRead, tripapp.MissionManage:
 		if target != scope.OrgID().String() {

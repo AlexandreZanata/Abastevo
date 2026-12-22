@@ -45,6 +45,7 @@ type DirectoryStation struct {
 	AddressSource       pgtype.Text        `json:"address_source"`
 	FactsSourceClock    pgtype.Timestamptz `json:"facts_source_clock"`
 	FactsSourceChecksum pgtype.Text        `json:"facts_source_checksum"`
+	PublicSearchName    string             `json:"public_search_name"`
 }
 
 type DirectoryStationFactReprojectionCampaign struct {

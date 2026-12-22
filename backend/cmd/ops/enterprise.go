@@ -37,6 +37,7 @@ type enterpriseArgs struct {
 // capabilityResult is the only output: no credential or DSN is printed.
 type capabilityResult struct {
 	org, capability   string
+	mode              string // PILOT, or SYNTHETIC for demonstration data only
 	enabled, replayed bool
 	revision          int64
 }
@@ -169,7 +170,15 @@ func executeCapability(ctx context.Context, pool *pgxpool.Pool, in enterpriseArg
 	if err != nil {
 		return capabilityResult{}, err
 	}
-	return capabilityResult{org: in.org.OrgID().String(), capability: in.change.Capability, enabled: state.Enabled, replayed: replayed, revision: state.Revision}, nil
+	pilot, err := orgpg.PilotLookup(pool)(ctx, in.org)
+	if err != nil {
+		return capabilityResult{}, capdomain.ErrUnavailable
+	}
+	mode := "SYNTHETIC"
+	if pilot {
+		mode = "PILOT"
+	}
+	return capabilityResult{org: in.org.OrgID().String(), mode: mode, capability: in.change.Capability, enabled: state.Enabled, replayed: replayed, revision: state.Revision}, nil
 }
 
 func describeCapabilityError(err error) error {
@@ -206,6 +215,9 @@ func runEnterprise(args []string, getenv func(string) string, out io.Writer) err
 	if len(args) > 0 && args[0] == "station" {
 		return runEnterpriseStation(args[1:], getenv, out)
 	}
+	if len(args) > 0 && args[0] == "pending" {
+		return runEnterprisePending(args[1:], out)
+	}
 	parsed, err := parseEnterpriseArgs(args, getenv)
 	if err != nil {
 		return err
@@ -221,6 +233,6 @@ func runEnterprise(args []string, getenv func(string) string, out io.Writer) err
 	if err != nil {
 		return describeCapabilityError(err)
 	}
-	_, err = fmt.Fprintf(out, "organization %s capability %s enabled=%t revision=%d replayed=%t\n", result.org, result.capability, result.enabled, result.revision, result.replayed)
+	_, err = fmt.Fprintf(out, "organization %s mode=%s capability %s enabled=%t revision=%d replayed=%t\n", result.org, result.mode, result.capability, result.enabled, result.revision, result.replayed)
 	return err
 }

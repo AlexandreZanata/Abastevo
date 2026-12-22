@@ -11,6 +11,7 @@ import (
 // B-BR-SEO-13: the gasoline bulletin for the press.
 
 func TestBulletinListsBreakTiesByNameAndNeverRepeatACity(t *testing.T) {
+	t.Parallel()
 	city := func(name string, mean int64) bulletinCity {
 		return bulletinCity{Code: name, Name: name, Mean: mean}
 	}
@@ -43,6 +44,7 @@ func TestBulletinListsBreakTiesByNameAndNeverRepeatACity(t *testing.T) {
 }
 
 func TestBulletinRouteIsReservedAndHasItsOwnFamily(t *testing.T) {
+	t.Parallel()
 	const slug = "boletim-gasolina"
 	if isFuelSlug(slug) || knownUF(strings.ToUpper(slug)) {
 		t.Fatalf("%q is also a fuel slug or a state code", slug)
@@ -73,6 +75,7 @@ func fifthVarzeaStation(stations *[]enterpriseexport.Station, prices *[]enterpri
 }
 
 func TestBulletinShowsTheLowestAndHighestCityMeanOfEachState(t *testing.T) {
+	t.Parallel()
 	out := generatePricePortal(t, fifthVarzeaStation)
 	pages := portalPages(t, out)
 	page, ok := pages["precos/boletim-gasolina/index.html"]
@@ -167,6 +170,7 @@ func TestBulletinShowsTheLowestAndHighestCityMeanOfEachState(t *testing.T) {
 }
 
 func TestBulletinNeedsTwoRankedCities(t *testing.T) {
+	t.Parallel()
 	if _, ok := portalPages(t, generatePricePortal(t, nil))["precos/boletim-gasolina/index.html"]; !ok {
 		t.Fatal("Cuiabá and São Paulo rank, but the bulletin was not generated")
 	}
@@ -193,6 +197,7 @@ func TestBulletinNeedsTwoRankedCities(t *testing.T) {
 }
 
 func TestRegionalDriverCopyRequiresBothSurveyedCities(t *testing.T) {
+	t.Parallel()
 	const route = "precos/boletim-gasolina/index.html"
 	short := portalPages(t, generatePricePortal(t, nil))[route]
 	if strings.Contains(short, "Comparativo da Grande Cuiabá") {

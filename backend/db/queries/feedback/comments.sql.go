@@ -365,6 +365,26 @@ func (q *Queries) SetVisibility(ctx context.Context, arg SetVisibilityParams) er
 	return err
 }
 
+const settleReportedComment = `-- name: SettleReportedComment :execrows
+UPDATE feedback_comments SET visibility = CASE WHEN $1::bool THEN 'hidden' ELSE 'visible' END
+WHERE id = $2 AND deleted_at IS NULL AND ($1::bool OR visibility = 'flagged')
+`
+
+type SettleReportedCommentParams struct {
+	Hide bool        `json:"hide"`
+	ID   pgtype.UUID `json:"id"`
+}
+
+// A decided report hides the comment, or lifts only the flag that the report
+// itself put (B-BR-BO-22). An author deletion always wins.
+func (q *Queries) SettleReportedComment(ctx context.Context, arg SettleReportedCommentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, settleReportedComment, arg.Hide, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const tombstoneComment = `-- name: TombstoneComment :execrows
 UPDATE feedback_comments
 SET deleted_at = $1

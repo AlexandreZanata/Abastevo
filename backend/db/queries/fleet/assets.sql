@@ -11,20 +11,33 @@ SELECT CAST(id AS text) AS id, label FROM org_asset_categories WHERE org_id= CAS
 INSERT INTO org_asset_categories(org_id, id, label) VALUES(CAST(sqlc.arg(org_id)::text AS UUID), CAST(sqlc.arg(id)::text AS UUID), sqlc.arg(label)::text);
 
 -- name: GetAsset :one
-SELECT CAST(a.id AS text) AS id, a.kind, a.category_id::text AS category_id, c.label AS category_label, a.name, a.fleet_number, a.plate, a.serial_number, a.fleet_key, a.plate_key, a.usage_basis, a.state, a.revision, COALESCE(a.unit_id::text, '')::text AS unit_id,
+SELECT CAST(a.id AS text) AS id, a.kind, a.category_id::text AS category_id, c.label AS category_label, a.name, a.fleet_number, a.plate, a.serial_number, a.fleet_key, a.plate_key, a.usage_basis, a.state, a.revision, COALESCE(org_asset_unit_at(a.org_id, a.id, clock_timestamp())::text, '')::text AS unit_id,
 a.acquired_at, a.acquired_submicro, COALESCE(a.disposal_kind, '')::text AS disposal_kind, a.disposed_at, a.disposed_submicro, COALESCE(a.disposal_reason, '')::text AS disposal_reason
 FROM org_assets a JOIN org_asset_categories c ON(c.org_id, c.id)=(a.org_id, a.category_id)
 WHERE a.org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND a.id= CAST(sqlc.arg(id)::text AS UUID);
 
 -- name: ListAssetIDs :many
-SELECT CAST(id AS text) AS id FROM org_assets WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND(sqlc.arg(after_id)::text='' OR id>CAST(NULLIF(sqlc.arg(after_id)::text, '') AS UUID)) AND((sqlc.arg(state)::text='' AND state<>'ARCHIVED') OR state= sqlc.arg(state)::text) AND(sqlc.arg(kind)::text='' OR kind= sqlc.arg(kind)::text) ORDER BY id LIMIT sqlc.arg(row_limit)::int;
+-- The reach (B-BR-EMP-700) repeats the facts that decide the read of one
+-- asset: the asset itself and its unit and cost centre at this instant.
+-- The search ignores case, accents and, in an identifier, the separators
+-- (B-BR-EMP-702).
+SELECT a.id::text AS id FROM org_assets a
+LEFT JOIN org_asset_unit_periods u ON u.org_id=a.org_id AND u.asset_id=a.id AND u.valid_from<=statement_timestamp() AND(u.valid_to IS NULL OR statement_timestamp()<u.valid_to)
+LEFT JOIN org_asset_cost_centre_periods c ON c.org_id=a.org_id AND c.asset_id=a.id AND c.valid_from<=statement_timestamp() AND(c.valid_to IS NULL OR statement_timestamp()<c.valid_to)
+WHERE a.org_id=CAST(sqlc.arg(org_id)::text AS uuid) AND(sqlc.arg(after_id)::text='' OR a.id>CAST(NULLIF(sqlc.arg(after_id)::text,'') AS uuid))
+ AND(sqlc.arg(state)::text='' AND a.state<>'ARCHIVED' OR a.state=sqlc.arg(state)::text) AND(sqlc.arg(kind)::text='' OR a.kind=sqlc.arg(kind)::text)
+ AND(sqlc.arg(reach_all)::boolean OR a.id=ANY(sqlc.arg(reach_assets)::text[]::uuid[]) OR u.unit_id=ANY(sqlc.arg(reach_units)::text[]::uuid[]) OR u.unit_id IS NOT NULL AND c.cost_centre_id=ANY(sqlc.arg(reach_cost_centres)::text[]::uuid[]))
+ AND(sqlc.arg(search)::text='' OR strpos(translate(lower(a.name),'áàâãäéèêëíìîïóòôõöúùûüçñ','aaaaaeeeeiiiiooooouuuucn'),sqlc.arg(search)::text)>0
+  OR strpos(lower(a.serial_number),sqlc.arg(search)::text)>0
+  OR sqlc.arg(search_key)::text<>'' AND(strpos(a.fleet_key,sqlc.arg(search_key)::text)>0 OR strpos(a.plate_key,sqlc.arg(search_key)::text)>0))
+ORDER BY a.id LIMIT sqlc.arg(row_limit)::int;
 
 -- name: InsertAsset :exec
 INSERT INTO org_assets(org_id, id, kind, category_id, name, fleet_number, plate, serial_number, fleet_key, plate_key, usage_basis, state, revision, unit_id)
 VALUES(CAST(sqlc.arg(org_id)::text AS UUID), CAST(sqlc.arg(id)::text AS UUID), sqlc.arg(kind)::text, CAST(sqlc.arg(category_id)::text AS UUID), sqlc.arg(name)::text, sqlc.arg(fleet_number)::text, sqlc.arg(plate)::text, sqlc.arg(serial_number)::text, sqlc.arg(fleet_key)::text, sqlc.arg(plate_key)::text, sqlc.arg(usage_basis)::text, 'DRAFT', 1, CAST(NULLIF(sqlc.arg(unit_id)::text, '') AS UUID));
 
 -- name: UpdateAsset :execrows
-UPDATE org_assets SET kind= sqlc.arg(kind)::text, category_id= CAST(sqlc.arg(category_id)::text AS UUID), name= sqlc.arg(name)::text, fleet_number= sqlc.arg(fleet_number)::text, plate= sqlc.arg(plate)::text, serial_number= sqlc.arg(serial_number)::text, fleet_key= sqlc.arg(fleet_key)::text, plate_key= sqlc.arg(plate_key)::text, usage_basis= sqlc.arg(usage_basis)::text, state= sqlc.arg(state)::text, revision=revision+1, unit_id= CAST(NULLIF(sqlc.arg(unit_id)::text, '') AS UUID)
+UPDATE org_assets SET kind= sqlc.arg(kind)::text, category_id= CAST(sqlc.arg(category_id)::text AS UUID), name= sqlc.arg(name)::text, fleet_number= sqlc.arg(fleet_number)::text, plate= sqlc.arg(plate)::text, serial_number= sqlc.arg(serial_number)::text, fleet_key= sqlc.arg(fleet_key)::text, plate_key= sqlc.arg(plate_key)::text, usage_basis= sqlc.arg(usage_basis)::text, state= sqlc.arg(state)::text, revision=revision+1, unit_id= CASE WHEN org_assets.state='DRAFT' THEN CAST(NULLIF(sqlc.arg(unit_id)::text, '') AS UUID) ELSE org_assets.unit_id END
 WHERE org_id= CAST(sqlc.arg(org_id)::text AS UUID) AND id= CAST(sqlc.arg(id)::text AS UUID) AND revision= sqlc.arg(expected_revision)::bigint;
 
 -- name: DeleteAsset :execrows

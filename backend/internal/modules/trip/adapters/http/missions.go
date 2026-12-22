@@ -573,7 +573,7 @@ func RegisterMissions(router chi.Router, service app.MissionService, cookies com
 			return map[string]any{"items": items, "next_cursor": next, "data_mode": "SYNTHETIC"}, nil
 		}
 	}
-	if err := guarded.Register(owned, MissionListPath, gateway, MissionRule(app.MissionRead, false, 200), authorization, app.MissionPolicy(app.MissionRead), missionRoot{}, list(MissionListPath, false)); err != nil {
+	if err := guarded.Register(owned, MissionListPath, gateway, MissionRule(app.MissionRead, false, 200), authorization, app.MissionPolicy(app.MissionRead), access.CollectionResource{}, list(MissionListPath, false)); err != nil {
 		return err
 	}
 	if err := guarded.Register(owned, MissionAssigneesPath, gateway, MissionRule(app.MissionRead, false, 200), authorization, app.MissionPolicy(app.MissionRead), missionResource{}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input missionListRequest) (any, error) {

@@ -133,7 +133,9 @@ outlines and indicators.
   Weekly notices open a scrollable bottom sheet. Show the city, survey
   dates, local averages and units together. Distinguish a decrease from the
   current average with a labelled amount. Keep the close action reachable
-  with large fonts and offer retry for a failed local read.
+  with large fonts and offer retry for a failed local read. The weather alerts
+  card has a switch, says when no city was chosen and shows severity as text
+  and icon, never as color alone.
 - **Price contribution** (`capture/`): three steps, named by a bar with three
   segments under the top bar title (`ContributionSteps`). Reached segments use
   the chrome `accent`, the others a faded `contentMuted`; every segment has a

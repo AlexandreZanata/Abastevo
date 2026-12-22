@@ -25,7 +25,7 @@ class Access(Reviews):
         self.phone = dict(**DATA, id=uid(120), membership_id=MID, label="Celular do caminhão", state="ENROLLED", revision=1,
                           revocation_class="", enrolled_at=AT, last_sync_at=None, revoked_at=None)
         self.info = dict(scope_version="ORG_F1", employee_state="ACTIVE", employee_revision=5, handover_digest="a" * 64,
-                         handover_state="REVIEW_REQUIRED", pending_sources=["MANAGED_ACCESS", "DEVICE_ENROLMENTS", "DELEGATIONS",
+                         handover_state="REVIEW_REQUIRED", pending_sources=["MANAGED_ACCESS", "DEVICE_ENROLMENTS",
                                                                           "OPERATIONAL_WORK", "LATE_INTAKE"],
                          items=[dict(key="SETTING:billing:primary", source_revision=2), dict(key="TRIP:" + uid(108), source_revision=1)])
 

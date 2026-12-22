@@ -14,7 +14,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func TestIngressUpgradePreservesExistingSession(t *testing.T) {
@@ -44,7 +44,7 @@ func TestIngressUpgradePreservesExistingSession(t *testing.T) {
 	if _, _, err := store.ReserveSession(ctx, s, sec03aBudget(now)); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target)
+	applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target)
 	if err != nil || len(applied) != 1 || applied[0] != "000061" {
 		t.Fatalf("upgrade=%v err=%v", applied, err)
 	}
@@ -55,7 +55,7 @@ func TestIngressUpgradePreservesExistingSession(t *testing.T) {
 	if _, _, err := store.ClaimUpload(ctx, s.ID, "post-upgrade", now); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
 		t.Fatal("migration replay", applied, err)
 	}
 }

@@ -11,6 +11,7 @@ import (
 )
 
 func TestMunicipalityLabelUsesIBGENames(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ code, address, want string }{
 		{"3550308", "", "São Paulo"},
 		{"5107925", "", "Sorriso"},
@@ -27,6 +28,7 @@ func TestMunicipalityLabelUsesIBGENames(t *testing.T) {
 }
 
 func TestPrefixKeysSkipStopwordsAndIndexCNPJ(t *testing.T) {
+	t.Parallel()
 	keys := prefixKeys(enterpriseexport.Station{DisplayName: "AUTO POSTO SHELL DE SÃO JOSÉ LTDA 2", CNPJ: "04218406000104"})
 	want := []string{"c-042", "n-jos", "n-sao", "n-she"}
 	if strings.Join(keys, ",") != strings.Join(want, ",") {
@@ -50,6 +52,7 @@ func readIndexJSON(t *testing.T, out, rel string, target any) {
 }
 
 func TestGenerateWritesNationalSearchIndex(t *testing.T) {
+	t.Parallel()
 	out := filepath.Join(t.TempDir(), "portal")
 	if _, err := Generate(Options{SnapshotDir: writeFixture(t), OutputDir: out}); err != nil {
 		t.Fatal(err)
@@ -107,6 +110,7 @@ func TestGenerateWritesNationalSearchIndex(t *testing.T) {
 // directly, so a refusal comes from those rules and not from the manifest
 // digest check that runs first in Verify.
 func TestSearchIndexChecksRefuseTampering(t *testing.T) {
+	t.Parallel()
 	cases := map[string]func(t *testing.T, base string, files map[string]FileDigest, release string){
 		"untampered": nil,
 		"private row key": func(t *testing.T, base string, _ map[string]FileDigest, _ string) {

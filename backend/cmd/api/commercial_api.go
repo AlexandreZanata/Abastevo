@@ -12,12 +12,13 @@ import (
 	apihttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/domain"
 	identityhttp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters/http"
+	roadcost "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/roadcost/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/config"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func registerCommercialAPI(r chi.Router, pool *pgxpool.Pool, cfg config.Config, accounts *account.Service, trustedProxies []netip.Prefix) error {
+func registerCommercialAPI(r chi.Router, pool *pgxpool.Pool, cfg config.Config, accounts *account.Service, trustedProxies []netip.Prefix, roads *roadcost.Service) error {
 	c := cfg.CommercialAPI
 	if !c.Enabled {
 		return nil
@@ -70,13 +71,18 @@ func registerCommercialAPI(r chi.Router, pool *pgxpool.Pool, cfg config.Config, 
 		Cache: respCache,
 		Now:   time.Now,
 	}
+	if roads != nil {
+		roads = roads.WithOwnSlots()
+	}
 	resolver := identityhttp.Resolver{TrustedProxies: trustedProxies}
 	apihttp.DataHandler{
-		Store:         store,
-		Reader:        reader,
-		Limiter:       limiter,
-		CursorSecret:  cfg.CursorSecret,
-		SandboxPerMin: c.SandboxRatePerMin,
+		Store:          store,
+		Reader:         reader,
+		Limiter:        limiter,
+		SandboxLimiter: adapters.NewTokenBucket(8192, time.Now),
+		CursorSecret:   cfg.CursorSecret,
+		SandboxPerMin:  c.SandboxRatePerMin,
+		Roads:          roads,
 		ClientIP: func(req *http.Request) netip.Addr {
 			if raw, err := resolver.ClientIP(req); err == nil {
 				if addr, err := netip.ParseAddr(raw); err == nil {
@@ -93,6 +99,7 @@ func registerCommercialAPI(r chi.Router, pool *pgxpool.Pool, cfg config.Config, 
 		Billing:           billing,
 		PortalOrigin:      c.PortalOrigin,
 		FreeSignupEnabled: c.FreeSignupEnabled,
+		Limiter:           adapters.NewTokenBucket(8192, time.Now),
 		Validate:          accounts.ValidateAccess,
 		Logout: func(ctx context.Context, family string) error {
 			return accounts.Store.RevokeFamily(ctx, family, time.Now().Unix())

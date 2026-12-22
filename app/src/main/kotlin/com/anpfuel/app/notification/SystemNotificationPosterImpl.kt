@@ -15,6 +15,7 @@ import com.anpfuel.app.R
 import com.anpfuel.app.ui.notifications.NotificationTextFormatter
 import com.anpfuel.data.notification.PriceDropNotificationChannel
 import com.anpfuel.domain.notification.AppNotification
+import com.anpfuel.domain.notification.AppNotificationContent
 import com.anpfuel.domain.notification.SystemNotificationPoster
 import com.anpfuel.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,8 +27,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * B-BR-NOTIF-04/05 Android notifications. Account items use the "Account
- * updates" channel, local alerts the existing price-alert channel; every post
- * is skipped without the OS permission. A tap opens the Notifications screen.
+ * updates" channel, INMET alerts their own channel and the other local alerts
+ * the existing price-alert channel; every post is skipped without the OS permission. A tap opens the Notifications screen.
  */
 @Singleton
 class SystemNotificationPosterImpl @Inject constructor(
@@ -59,13 +60,29 @@ class SystemNotificationPosterImpl @Inject constructor(
 
     override suspend fun postLocal(notification: AppNotification) {
         val localized = localizedContext()
-        priceAlertChannel.ensureChannelCreated()
+        val weather = (notification.content as? AppNotificationContent.WeatherWarning)?.alert
+        val channel = if (weather != null) {
+            WeatherAlertChannel.register(localized)
+            WeatherAlertChannel.ID
+        } else {
+            priceAlertChannel.ensureChannelCreated()
+            PriceDropNotificationChannel.CHANNEL_ID
+        }
         val text = NotificationTextFormatter.format(localized, notification.content, localized.resources.configuration.locales[0])
-        post(localized, PriceDropNotificationChannel.CHANNEL_ID, notification.id.hashCode(), text.title, text.body)
+        post(localized, channel, notification.id.hashCode(), text.title, text.body, expiresAtMillis = weather?.endsAt?.toEpochMilli())
     }
 
-    private suspend fun post(localized: Context, channel: String, id: Int, title: String, body: String) {
+    private suspend fun post(
+        localized: Context,
+        channel: String,
+        id: Int,
+        title: String,
+        body: String,
+        expiresAtMillis: Long? = null,
+    ) {
         if (!canPost()) return
+        val timeLeft = expiresAtMillis?.let { it - System.currentTimeMillis() }
+        if (timeLeft != null && timeLeft <= 0) return
         withContext(Dispatchers.Main) {
             val builder = NotificationCompat.Builder(localized, channel)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -74,6 +91,8 @@ class SystemNotificationPosterImpl @Inject constructor(
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
                 .setContentIntent(openNotifications())
+            // An alert that is over leaves the shade by itself.
+            if (timeLeft != null) builder.setTimeoutAfter(timeLeft)
             try {
                 NotificationManagerCompat.from(localized).notify(id, builder.build())
             } catch (_: SecurityException) {

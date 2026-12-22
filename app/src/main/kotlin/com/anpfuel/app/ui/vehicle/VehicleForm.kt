@@ -85,6 +85,7 @@ fun VehicleForm(
     onSave: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    consumptionActions: ConsumptionActions = ConsumptionActions(),
 ) {
     val isBev = form.propulsion == Propulsion.BEV
     val isElectric = isBev || form.propulsion == Propulsion.PHEV
@@ -212,6 +213,8 @@ fun VehicleForm(
                 onDismiss = { fuelPickerOpen = false },
             )
         }
+
+        ConsumptionSection(form = form, locale = locale, actions = consumptionActions)
 
         if (!isBev) {
             Text(

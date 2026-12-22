@@ -22,7 +22,7 @@ import (
 	parent "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters"
 	application "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func testDSN(t testing.TB) string {
@@ -74,7 +74,7 @@ func freshPool(t testing.TB) *pgxpool.Pool {
 	}
 	u.Path = "/" + name
 	dsn := u.String()
-	if _, err := migrate.Apply(ctx, dsn, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	pool, err := pgxpool.New(ctx, dsn)
@@ -524,15 +524,16 @@ func TestCommunityFirstNominalSearchDisambiguatesAddressOnlyStations(t *testing.
 	}
 }
 
-// searchTracer records the station search statement Reader.Search sends.
+// searchTracer records the station list statement Reader.Search sends.
 type searchTracer struct {
+	name string
 	mu   sync.Mutex
 	sql  string
 	args []any
 }
 
 func (s *searchTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
-	if strings.Contains(data.SQL, "FROM directory_stations") && strings.Contains(data.SQL, "LIMIT") && strings.Contains(data.SQL, "ILIKE") {
+	if strings.Contains(data.SQL, "name: "+s.name+" ") {
 		s.mu.Lock()
 		s.sql, s.args = data.SQL, data.Args
 		s.mu.Unlock()
@@ -555,7 +556,7 @@ func TestSearchPageUsesPrimaryKeyOrder(t *testing.T) {
 	if _, err := base.Exec(ctx, "ANALYZE directory_stations"); err != nil {
 		t.Fatal(err)
 	}
-	tracer := &searchTracer{}
+	tracer := &searchTracer{name: "ListStations"}
 	config := base.Config().Copy()
 	config.ConnConfig.Tracer = tracer
 	pool, err := pgxpool.NewWithConfig(ctx, config)

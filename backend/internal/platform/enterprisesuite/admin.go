@@ -8,6 +8,8 @@ import (
 	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/adapters"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
+	cappg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/adapters"
+	cap "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgcapability/domain"
 	supportpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters"
 	supportweb "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsupport/adapters/http"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
@@ -34,10 +36,29 @@ func RegisterAdmin(router chi.Router, o Options, admin *adminhttp.Handler) error
 		return err
 	}
 	support := supportweb.AdminHandler{Admin: admin, Service: supportpg.OperatorStore{Pool: o.Pool, Runner: runner, Audit: auditing.NewStore(o.Pool, catalog)}}
+	pilots, err := pilotAdmin(o, runner, admin)
+	if err != nil {
+		return err
+	}
 	router.Group(func(g chi.Router) {
 		g.Use(admin.AdminMiddleware()...)
 		handler.RegisterRoutes(g)
 		support.RegisterRoutes(g)
+		pilots.RegisterRoutes(g)
 	})
 	return nil
+}
+
+func pilotAdmin(o Options, runner *adminpg.Store, admin *adminhttp.Handler) (orgweb.PilotAdmin, error) {
+	capabilities, err := cap.NewCatalog(CapabilityCodes())
+	if err != nil {
+		return orgweb.PilotAdmin{}, err
+	}
+	catalog, err := audit.NewCatalog(cappg.AuditDefinitions())
+	if err != nil {
+		return orgweb.PilotAdmin{}, err
+	}
+	events := auditing.NewStore(o.Pool, catalog)
+	store := &orgpg.PilotApprovalStore{Pool: o.Pool, Audit: events, Switch: cappg.NewStore(o.Pool, capabilities, events)}
+	return orgweb.PilotAdmin{Admin: admin, Service: org.PilotApprovalService{Enabled: true, Runner: runner, Repository: store}}, nil
 }

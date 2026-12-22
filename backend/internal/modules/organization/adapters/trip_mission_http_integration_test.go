@@ -111,7 +111,10 @@ func TestTripMissionsThroughComposedCompanyHTTP(t *testing.T) {
 	call(manager, base+"/"+southern+"/read", map[string]any{}, 403, "FORBIDDEN", "trip.mission.manage")
 	call(manager, base+"/"+southern+"/assign", assign(1, driver.employee), 403, "FORBIDDEN", "trip.mission.manage")
 	call(manager, base+"/create", create(north), 403, "FORBIDDEN", "trip.mission.manage")
-	call(manager, base+"/list", map[string]any{}, 403, "FORBIDDEN", "trip.mission.manage")
+	// B-BR-EMP-700: the list keeps the southern mission out.
+	if items := call(manager, base+"/list", map[string]any{}, 200, "", "")["items"].([]any); len(items) != 1 || items[0].(map[string]any)["mission_id"] != mission {
+		t.Fatal("the unit manager's mission list", items)
+	}
 	call(owner, base+"/"+onboardingID(t)+"/read", map[string]any{}, 404, "NOT_FOUND", "")
 
 	other := legalFixtureFor(t, fx.f, fx.onboarding, fx.actor, fx.flags)

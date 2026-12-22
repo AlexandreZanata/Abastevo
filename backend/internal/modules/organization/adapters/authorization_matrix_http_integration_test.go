@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -38,6 +39,7 @@ var matrixRepresentatives = []matrixRoute{
 	{"org.ownership.transfer", "/ownership-transfer/propose", true, true},
 	{"org.ownership.respond", "/ownership-transfer/read", true, false},
 	{"auth.role.assign", "/roles/list", true, false},
+	{"auth.delegation.manage", "/delegations/list", true, false},
 	{"idn.credential.manage", "/memberships/{membership_id}/devices/list", true, false},
 	{"idn.employee.manage", "/employees/matches", false, false},
 	{"idn.employee.read", "/employees/list", false, false},
@@ -53,6 +55,7 @@ var matrixRepresentatives = []matrixRoute{
 	{"fleet.asset.read", "/fleet/assets/list", false, false},
 	{"meter.reading.correct", "/sync/reviews/meter-readings/list", false, false},
 	{"check.template.manage", "/checklists/templates/list", false, false},
+	{"trip.trip.read", "/trips/list", false, false},
 	{"trip.trip.review", "/trips/review/list", false, false},
 	{"trip.trip.close_for_other", "/trips/open/list", false, false},
 	{"trip.mission.manage", "/missions/list", false, false},
@@ -64,6 +67,8 @@ var matrixRepresentatives = []matrixRoute{
 	{"exp.expense.review", "/expenses/review/list", false, false},
 	{"back.support.approve", "/support/list", false, false},
 	{"budg.budget.manage", "/budgets/lines/list", false, false},
+	{"fleet.supplier.manage", "/fleet/suppliers/list", false, false},
+	{"fin.payment.record", "/reimbursements/list", false, false},
 	{"fin.period.close", "/finance/periods/list", false, false},
 	{"fin.period.reopen", "/finance/periods/{period}/reopen", true, true},
 	{"doc.document.attach", "/documents/uploads/create", false, true},
@@ -88,6 +93,7 @@ var matrixRepresentatives = []matrixRoute{
 	{"agree.authorization.issue", "/fueling-authorizations/list", false, false},
 	{"data.key.manage", "/data/keys/list", true, false},
 	{"data.usage.read", "/data/usage/read", false, false},
+	{"fuel.fueling.amend", "/fuelings/{fueling_id}/void", true, true},
 	{"fuel.fueling.read", "/fuelings/{fueling_id}/mine/read", false, false},
 	{"fuel.fueling.review", "/fuelings/{fueling_id}/review/read", false, false},
 	{"import.batch.run", "/integrations/connections/{connection_id}/fuel-card/preview", true, true},
@@ -104,7 +110,7 @@ func matrixOracle(t *testing.T) ([]string, map[string]map[string]string) {
 		t.Fatal("authorization test location unavailable")
 	}
 	directory := filepath.Join(filepath.Dir(source), "../../../../../contracts/testdata/enterprise")
-	file, err := os.Open(filepath.Join(directory, "authorization-catalog-v8.psv"))
+	file, err := os.Open(filepath.Join(directory, "authorization-catalog-v9.psv"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +154,7 @@ func matrixOracle(t *testing.T) ([]string, map[string]map[string]string) {
 		} `json:"permissions"`
 	}
 	raw, err := os.ReadFile(filepath.Join(directory, "authorization-routes-v1.json"))
-	if err != nil || json.Unmarshal(raw, &inventory) != nil || inventory.Version != 1 || inventory.Roles != "org-roles-v1" || inventory.PermissionsVersion != "org-permissions-v8" || len(inventory.Permissions) != 85 {
+	if err != nil || json.Unmarshal(raw, &inventory) != nil || inventory.Version != 1 || inventory.Roles != "org-roles-v1" || inventory.PermissionsVersion != "org-permissions-v9" || len(inventory.Permissions) != 85 {
 		t.Fatal("independent route inventory unavailable or invalid")
 	}
 	routed := map[string]string{}
@@ -270,10 +276,17 @@ func matrixPrivateState(t *testing.T, fx deviceFixtureState) string {
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_sync_review_resolutions x),
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,expense_id,sequence) FROM org_expense_review_entries x),
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_budget_lines x),
+ (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_suppliers x),
+ (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,fueling_id,revision) FROM org_fueling_place_links x),
+ (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,revision) FROM org_approval_policies x),
+ (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,operation_id) FROM org_approval_steps x),
+ (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_asset_tenures x),
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,request_id,revision) FROM org_support_events x),
  (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_support_operator_grants x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_role_assignments x),
+	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_delegations x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,employee_id) FROM org_employee_profiles x),
+	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,employee_id) FROM org_driver_profiles x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,revision) FROM org_settings_versions x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,transfer_id) FROM org_ownership_transfers x),
 	 (SELECT jsonb_agg(to_jsonb(x) ORDER BY org_id,id) FROM org_asset_categories x),
@@ -490,6 +503,8 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 					return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "starts_at": start.Format(time.RFC3339Nano), "ends_at": start.Add(time.Hour).Format(time.RFC3339Nano), "purpose": "Synthetic matrix reservation"}
 				case "doc.document.attach":
 					return matrixDocumentDeclaration(t)
+				case "fuel.fueling.amend":
+					return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 1, "reason": "Synthetic matrix void", "fuel_entered_tank": false}
 				case "subs.plan.manage":
 					return map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "revision": 2, "subscription_id": onboardingID(t), "keep_active": []string{matrixAsset}}
 				case "import.batch.run":
@@ -520,11 +535,12 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 					want = 201
 				}
 				// Fleet's S cells cover only assets assigned to the member, never
-				// the organization list representative. No creator or other record
+				// the organization list representative, and neither does a trip S cell
+				// (own trips have their own routes, B-BR-EMP-704). No creator or other record
 				// fact substitutes for SELF. A SELF content cell is refused on
 				// another member's document. A DRIVER's own-trips track cell is
 				// refused on another member's trip (EMP-GPS-012).
-				if cell == "-" || entry.permission == "fleet.asset.read" && strings.HasPrefix(cell, "S") || entry.permission == "doc.document.view_content" && strings.HasPrefix(cell, "S") || (entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live") && strings.HasPrefix(cell, "S") {
+				if cell == "-" || (entry.permission == "fleet.asset.read" || entry.permission == "trip.trip.read") && strings.HasPrefix(cell, "S") || entry.permission == "doc.document.view_content" && strings.HasPrefix(cell, "S") || (entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live") && strings.HasPrefix(cell, "S") {
 					want, code, key = 403, "FORBIDDEN", entry.permission
 					denied++
 				} else if strings.HasPrefix(cell, "O") || (entry.permission == "doc.document.attach" || entry.permission == "trip.trip.start" || entry.permission == "check.incident.report" || entry.permission == "maint.request.create" || entry.permission == "exp.expense.read" || entry.permission == "exp.expense.record" || entry.permission == "fuel.fueling.read") && strings.HasPrefix(cell, "S") {
@@ -537,6 +553,10 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 				}
 				if (entry.permission == "exp.expense.record" || entry.permission == "fuel.fueling.read") && want == 200 {
 					want, code = 404, "NOT_FOUND"
+				}
+				if entry.permission == "fuel.fueling.amend" && want == 200 {
+					// An authorized member reaches a fueling nobody approved yet.
+					want, code = 409, "CONFLICT"
 				}
 				if entry.permission == "subs.plan.manage" && want == 200 {
 					// No paid term is provisioned in this permission matrix. The
@@ -607,7 +627,7 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 						if entry.permission == "doc.document.attach" {
 							want = 201
 						}
-						if oracle[entry.permission][role] == "-" || (entry.permission == "fleet.asset.read" || entry.permission == "doc.document.view_content" || entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live") && strings.HasPrefix(oracle[entry.permission][role], "S") {
+						if oracle[entry.permission][role] == "-" || (entry.permission == "fleet.asset.read" || entry.permission == "trip.trip.read" || entry.permission == "doc.document.view_content" || entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live") && strings.HasPrefix(oracle[entry.permission][role], "S") {
 							want, code, key = 403, "FORBIDDEN", entry.permission
 						}
 						organization := org
@@ -653,17 +673,24 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 							}
 						case "unit-scope":
 							// A structural grant covers only records that carry its unit
-							// (EMP-AUTH-006); every representative is organization-level
+							// (EMP-AUTH-006); the other representatives are organization-level
 							// or, for assignments, an asset of another unit, so even the
 							// ownership response and own documents are refused. The
 							// recorded track is of a trip whose stored unit is the
-							// scoped one, so an O cell covers it (EMP-GPS-012).
-							if !((entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live" || entry.permission == "fuel.fueling.review") && want == 200) {
+							// scoped one, so an O cell covers it (EMP-GPS-012), and a
+							// list of B-BR-EMP-700 opens with the member's reach. A
+							// role of one unit is also passed on for that unit
+							// (B-BR-EMP-721).
+							reach := slices.Contains([]string{"auth.delegation.manage", "fleet.asset.read", "meter.reading.correct", "trip.trip.read", "trip.trip.review", "trip.trip.close_for_other", "trip.mission.manage", "check.incident.manage", "exp.expense.review"}, entry.permission)
+							if !((reach || entry.permission == "gps.track.read" || entry.permission == "gps.location.read_live" || entry.permission == "fuel.fueling.review" || entry.permission == "fuel.fueling.amend") && want == 200) {
 								want, code, key = 403, "FORBIDDEN", entry.permission
 							}
 						}
 						if (entry.permission == "exp.expense.record" || entry.permission == "fuel.fueling.read") && want == 200 {
 							want, code = 404, "NOT_FOUND"
+						}
+						if entry.permission == "fuel.fueling.amend" && want == 200 {
+							want, code = 409, "CONFLICT"
 						}
 						if entry.permission == "subs.plan.manage" && want == 200 {
 							want, code = 404, "NOT_FOUND"
@@ -741,10 +768,10 @@ func TestAuthorizationMatrixActualCompanyHTTP(t *testing.T) {
 			}
 		})
 	}
-	if exercised != 600 || allowed != 238 || denied != 362 {
+	if exercised != 650 || allowed != 261 || denied != 389 {
 		t.Fatal("runtime matrix coverage drift", exercised, allowed, denied)
 	}
-	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 25 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant covers no organization-level representative nor another unit's asset", exercised, allowed, denied)
+	t.Logf("actual CompanyOnly HTTP: %d runtime cells (%d allowed/%d denied), 10 ordinary roles; station-only roles excluded; 20 permissions not yet routed; one actual signed Meter producer; Fleet S cells cover only assigned assets, never the organization list; document S cells cover only own documents; trip.trip.start S cells cover only the own mission list; incident, fueling, expense and maintenance request S cells cover only the own record or list; a UNIT-scoped grant opens only the lists filtered by its reach, no other organization-level representative nor another unit's asset", exercised, allowed, denied)
 }
 
 func matrixCardPreviewSource(t *testing.T, fx deviceFixtureState, router chi.Router, owner matrixPerson, base string) (string, string) {

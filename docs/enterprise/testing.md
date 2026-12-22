@@ -38,13 +38,13 @@ Each risk is prevented by shared rules, proven by scenarios and implemented by t
 | Duplicate resend | BR-OFFL-001, BR-OFFL-002, BR-OFFL-004, BR-OFFL-005 | VAL-06, VAL-23 | EMP-OFFL-001, EMP-OFFL-002, EMP-OFFL-003, EMP-OFFL-013, EMP-FUEL-006 |
 | Concurrency on a vehicle | BR-OFFL-006, BR-OFFL-007, and the one-active-trip constraint of [06-domain-model](domain-model.md) §5 | VAL-07 | EMP-TRIP-002, EMP-TRIP-007, EMP-OFFL-008, EMP-OFFL-014, EMP-FLEET-006 |
 | Decimal calculation | BR-MONEY-001, BR-MONEY-003, BR-MONEY-004, BR-MONEY-005, BR-MONEY-007, BR-MONEY-008, BR-MONEY-010, BR-MONEY-011 | VAL-08, VAL-09 | EMP-PLAT-009, EMP-FUEL-001, EMP-FUEL-002, EMP-EXP-006, EMP-KPI-001 |
-| Consumption with a partial tank | BR-MONEY-008, BR-MONEY-009, BR-TRUTH-003, BR-TRUTH-004, EDR-011 | VAL-10, VAL-11, VAL-20 | EMP-FUEL-007, EMP-FUEL-008, EMP-FUEL-013, EMP-METER-006, EMP-KPI-003 |
+| Consumption with a partial tank | BR-MONEY-008, BR-MONEY-009, BR-TRUTH-003, BR-TRUTH-004, EDR-011 | VAL-10, VAL-11, VAL-20 | EMP-METER-006, EMP-KPI-003 |
 | Allocation of documents | BR-MONEY-007, BR-TRUTH-001, and the no-double-counting constraint of [06-domain-model](domain-model.md) §5 | VAL-09, VAL-12 | EMP-DOC-001, EMP-DOC-007, EMP-DOC-010, EMP-DOC-013 |
 | Duplicated cost | EDR-013, BR-REV-006, BR-REV-009, and the one-cost-per-fueling constraint of [06-domain-model](domain-model.md) §5 | VAL-13, VAL-32 | EMP-EXP-002, EMP-FIN-002, EMP-FIN-004, EMP-MAINT-006, EMP-STOCK-005 |
 | Stale location | BR-TRUTH-006, BR-AUTH-011, BR-AUD-003 | VAL-16 | EMP-GPS-007, EMP-GPS-008, EMP-GPS-012, EMP-GPS-014 |
 | Concurrent station claim | BR-TEN-002, BR-AUTH-015, EDR-021 | VAL-17 | EMP-CLAIM-003, EMP-CLAIM-005, EMP-CLAIM-006, EMP-BACK-002 |
 | Repeated billing events | BR-AUTH-009, EDR-024, and the billing-event constraint of [06-domain-model](domain-model.md) §5 | VAL-18, VAL-35 | EMP-SUBS-002, EMP-SUBS-004, EMP-SUBS-005 |
-| Recalculation and auditable corrections | BR-AMD-001, BR-AMD-002, BR-AMD-003, BR-AMD-004, BR-AMD-005, BR-TRUTH-004, BR-REV-005, BR-REV-007, BR-AUD-001, BR-AUD-002 | VAL-19, VAL-20, VAL-26 | EMP-PLAT-003, EMP-PLAT-016, EMP-APPR-006, EMP-FUEL-008, EMP-FUEL-015, EMP-TRIP-015, EMP-METER-004, EMP-FIND-005 |
+| Recalculation and auditable corrections | BR-AMD-001, BR-AMD-002, BR-AMD-003, BR-AMD-004, BR-AMD-005, BR-TRUTH-004, BR-REV-005, BR-REV-007, BR-AUD-001, BR-AUD-002 | VAL-19, VAL-20, VAL-26 | EMP-PLAT-003, EMP-PLAT-016, EMP-APPR-006, EMP-FUEL-015, EMP-TRIP-015, EMP-METER-004, EMP-FIND-005 |
 
 Two cases named by the request have no row of their own and are covered directly: a race for the last amount of a budget (VAL-14; EMP-BUDG-002, EMP-BUDG-003, EMP-BUDG-004) and a price difference against a reference (VAL-15; EMP-FUEL-014, EMP-KPI-005, EMP-FIND-003). The remaining scenarios (VAL-21 to VAL-31, VAL-33, VAL-37, VAL-38) exist because a milestone gate needs them (§8).
 
@@ -265,9 +265,9 @@ private fixture format are recorded in the [subscription module](modules/subscri
 
 ### VAL-20 — Recalculation after a correction
 
-- **Given** the interval of VAL-10 as revision 1: 10 km/L and R$ 0.61 per kilometre.
+- **Given** the interval of VAL-10: 10 km/L and R$ 0.61 per kilometre.
 - **When** the partial fueling is amended from 20 000 mL and 12 200 centavos to 25 000 mL and 15 250 centavos (`25 000 × 6 100 / 10 000 = 15 250`), and the amendment is approved by someone who is not its author.
-- **Then** until approval the interval stays at revision 1. After approval revision 2 is `COMPUTED` from `20 000 + 25 000 = 45 000 mL` and `15 250 + 12 200 = 27 450` centavos: consumption `400 / 45 = 8.888…`, displayed 8.89 km/L; cost per kilometre `274.50 / 400 = 0.68625`, displayed R$ 0.69. Revision 1 is `SUPERSEDED` and still readable; every indicator that used it names the revision it now uses; a finding that used revision 1 is re-evaluated. Running the recalculation job twice produces no third revision.
+- **Then** until approval the interval keeps its figure. After approval it is `COMPUTED` from `20 000 + 25 000 = 45 000 mL` and `15 250 + 12 200 = 27 450` centavos: consumption `400 / 45 = 8.888…`, displayed 8.89 km/L; cost per kilometre `274.50 / 400 = 0.68625`, displayed R$ 0.69. Every indicator gives the same new figure on its next read, and a finding that used the interval is evaluated again.
 - **Proves** BR-AMD-002, BR-AMD-005, BR-TRUTH-004, BR-MONEY-008 · **Profiles** `V-JOB`, `V-DOM`, `V-MONEY` · **Run by** EMP-REL-004 and EMP-REL-007.
 
 ### VAL-21 — Authorization matrix conformance

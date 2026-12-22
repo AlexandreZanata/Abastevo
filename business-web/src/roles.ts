@@ -1,4 +1,4 @@
-import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
+import { isDataMode, type Authority, isUuid, record, may, validOrganization } from './model.js';
 import { ApiError, type CompanyTransport } from './api.js';
 import { ROLES } from './company.js';
 import { EmployeeAccessApi } from './employees.js';
@@ -103,7 +103,7 @@ export class Roles {
   get own() { return this.state.memberId === this.state.authority?.organization.membershipId; }
   get editable() { return !!this.state.memberId && (!this.manage || this.state.member?.state === 'ACTIVE' || this.state.member?.state === 'SUSPENDED'); }
   canTarget(scope: string): boolean {
-    return known(directories, scope) && !!this.state.authority?.permissions?.includes(scope === 'ASSET' ? 'fleet.asset.read' : 'org.structure.manage');
+    return known(directories, scope) && may(this.state.authority, scope === 'ASSET' ? 'fleet.asset.read' : 'org.structure.manage');
   }
   #show(patch: Partial<State>) {
     this.state = { ...this.state, ...patch }; this.render(this.state);

@@ -15,10 +15,15 @@ const row={id,number:5,asset_id:asset,description:'Freios',state:'REQUESTED',rev
 const mode={data_mode:'SYNTHETIC'}, order=v=>({...mode,work_orders:[v]});
 const quoted={...row,state:'QUOTED',revision:2,selected_quote_cents:1001,selector_membership_id:requester};
 const quotedAck={...mode,replayed:false,result:{work_order_id:id,revision:2,state:'QUOTED'}};
-function fixture(handler,who=auth){
- const calls=[],lost=[];
- const c=new Maintenance({privatePost(p,b,s){calls.push([p,b,s]);return handler(p,b,s);}},()=>{},message=>lost.push(message));
- c.select(who);return {c,calls,lost};
+// Supplier names are a separate read that only helps to choose: it is kept
+// apart from the orders and plans each case counts.
+const shop={supplier_id:uuid(40),name:'Oficina Central',kinds:['WORKSHOP'],archived:false},old={...shop,supplier_id:uuid(41),name:'Antiga',archived:true};
+function fixture(handler,who=auth,named=()=>({...mode,items:[shop,old],next_cursor:''})){
+ const calls=[],lost=[],names=[];
+ const c=new Maintenance({async privatePost(p,b,s){
+  if(p.endsWith('/fleet/suppliers/names/list')){names.push(p);return named();}
+  calls.push([p,b,s]);return handler(p,b,s);}},()=>{},message=>lost.push(message));
+ c.select(who);return {c,calls,lost,names};
 }
 const planInput={name:'Troca de óleo',baseline:'2026-02-28',date:'2026-03-10',distance:'10000',leadKm:'1000',baseKm:'10000',km:'19500,345',
   hours:'100',leadHours:'5',baseHours:'0',hoursNow:'2,5',months:'6',leadDays:'3',rebase:'ACTUAL',blocking:'yes'};
@@ -112,4 +117,22 @@ test('lost acknowledgement keeps the exact quote payload; a late response cannot
  const wait=deferred(),f=fixture(()=>wait.promise);
  const pending=f.c.list('orders');f.c.select(finance);wait.resolve(order(quoted));await pending;
  assert.equal(f.c.state.orders.length,0);assert.ok(f.calls[0][2].aborted);
+});
+test('an order names a supplier in use, keeps an archived one and works without the names',async()=>{
+ const answer=(p,b)=>p.endsWith('assets/list')?{items:[vehicle],next_cursor:''}:b.action==='QUOTE'?quotedAck:p.endsWith('/save')?{...mode,replayed:false,result:{work_order_id:id,number:5,state:'REQUESTED',revision:1}}:order({...row,supplier_id:old.supplier_id});
+ const fields={kind:'CORRECTIVE',description:'Freios',tolerance:'10'};
+ const {c,calls,names}=fixture(answer);
+ await c.vehicles();assert.equal(names.length,1);
+ for(const supplier of [old.supplier_id,uuid(77),'oficina'])await c.create(asset,{...fields,supplier},op);
+ assert.equal(calls.length,1);
+ await c.create(asset,{...fields,supplier:shop.supplier_id},op);assert.equal(calls[1][1].supplier_id,shop.supplier_id);
+ assert.equal(c.state.orders[0].supplier,old.supplier_id);
+ for(const [supplier,sent] of [[old.supplier_id,[]],['',[undefined]],[shop.supplier_id,[shop.supplier_id]]]){
+  const one=fixture(answer);await one.c.list('orders');await one.c.change(one.c.state.orders[0],'QUOTE',{quote:'10',supplier},op);
+  assert.deepEqual(one.calls.filter(v=>v[1].action==='QUOTE').map(v=>v[1].supplier_id),sent);
+ }
+ const down=fixture(answer,auth,()=>{throw new ApiError('unavailable');});
+ await down.c.vehicles();await down.c.create(asset,fields,op);assert.equal(down.c.state.orders.length,1);assert.equal(down.c.state.suppliers.length,0);
+ const reviewer=fixture(()=>order(quoted),finance);await reviewer.c.list('review');assert.equal(reviewer.names.length,0);
+ const ended=fixture(answer,auth,()=>{throw new ApiError('unauthenticated');});await ended.c.vehicles();assert.equal(ended.lost.length,1);
 });

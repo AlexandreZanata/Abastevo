@@ -5,7 +5,7 @@ const {load,cleanup}=compile();process.on('exit',cleanup);
 const {CompanyApi,ApiError}=await load('api');
 const {Budgets}=await load('budgets');
 const org=uuid(1), target=uuid(2), operation=uuid(3);
-const permission='budg.budget.manage', scope='org.structure.manage';
+const permission='budg.budget.manage', scope='org.settings.read';
 const auth={accountId:uuid(4),organization:{id:org,name:'Empresa A',membershipId:uuid(5)},permissions:[permission,scope]};
 const base='/v1/orgs/'+org+'/',root=base+'budgets/lines/';
 const input={start:'2026-10-01',end:'2026-11-01',category:'FUEL',limit:'1200,35'};
@@ -51,9 +51,9 @@ test('pending costs never consume capacity; invalid aggregates, target shapes an
  await c.list();assert.equal(c.state.lines[0].available,'-1');
 });
 test('permission hints limit dimensions, choices are authorized, named and bound to the active selection',async()=>{
- const {c,calls}=fixture(p=>p.endsWith('units/list')?{items:[{id:target,state:'ACTIVE',name:'Unidade',code:'ABC'}],next_cursor:''}:p.endsWith('create')?ack:line({...row,dimension:'UNIT',target_id:target}));
+ const {c,calls}=fixture(p=>p.endsWith('settings/places/list')?{items:[{id:target,name:'Unidade',code:'ABC'}],next_cursor:''}:p.endsWith('create')?ack:line({...row,dimension:'UNIT',target_id:target}));
  await c.choose('EMPLOYEE');await c.choose('ASSET');assert.equal(calls.length,0);
- await c.choose('UNIT');assert.equal(c.state.choices[0].name,'Unidade · ABC');
+ await c.choose('UNIT');assert.equal(c.state.choices[0].name,'Unidade · ABC');assert.equal(calls[0][1].kind,'UNIT');
  await c.create({...input,target:uuid(55)},operation);assert.equal(calls.length,1);
  await c.create({...input,target},operation);assert.equal(calls[1][1].target_id,target);assert.equal(calls[1][1].dimension,'UNIT');
  await c.choose('ORGANIZATION');assert.equal(c.state.choices.length,0);

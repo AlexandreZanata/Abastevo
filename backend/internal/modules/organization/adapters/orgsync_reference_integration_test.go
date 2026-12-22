@@ -28,6 +28,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -395,7 +396,7 @@ func TestReferenceFeedPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected reference migration failure not reached", err)
 	}
 	var clean bool
@@ -407,10 +408,10 @@ func TestReferenceFeedPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing
 		current[path] = data
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if got, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(got) != 1 || got[0] != "000224" {
+	if got, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(got) != 1 || got[0] != "000224" {
 		t.Fatal("ordinary reference migration recovery", got, err)
 	}
-	if got, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(got) != 0 || before != snapshot() {
+	if got, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(got) != 0 || before != snapshot() {
 		t.Fatal("reference migration no-op replay or rewrite", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
@@ -419,9 +420,10 @@ func TestReferenceFeedPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing
 	if err := f.Admin.QueryRow(t.Context(), `SELECT bool_and(relrowsecurity AND relforcerowsecurity AND relowner=(SELECT oid FROM pg_roles WHERE rolname=$1 AND NOT rolsuper AND NOT rolbypassrls)) FROM pg_class WHERE oid=ANY(ARRAY['org_reference_feed_heads'::regclass,'org_reference_feed_entries'::regclass])`, migrator).Scan(&clean); err != nil || !clean {
 		t.Fatal("feed tables not owned by the ordinary forced-RLS migrator", err)
 	}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 224 rehearsal", err)
 	}
+	f.GrantAuthorityRead(t)
 	f.GrantReferenceFeed(t)
 	x := selfIntakeState{syncFixtureState: fx, assets: assets, installed: installed}
 	feed := referencePull(t, referenceStore(x), fx, nil)

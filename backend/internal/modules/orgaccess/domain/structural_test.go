@@ -285,8 +285,7 @@ func TestStructuralGrantsNarrowButNeverWidenTheGrantor(t *testing.T) {
 		if !d.CanAssignScopedRole(c, []d.Role{d.Admin}, d.Approver, kind) {
 			t.Fatal("admin cannot narrow APPROVER to a structure", kind)
 		}
-		// ADMIN holds maint.request.create only as S; SUPERVISOR holds O. The
-		// structure does not lift that gap (same answer as at ORG).
+		// The structure gives the same answer as the organization.
 		if d.CanAssignScopedRole(c, []d.Role{d.Admin}, d.Supervisor, kind) != d.CanAssignScopedRole(c, []d.Role{d.Admin}, d.Supervisor, d.OrgScope) {
 			t.Fatal("structural containment differs from organization containment", kind)
 		}
@@ -296,10 +295,8 @@ func TestStructuralGrantsNarrowButNeverWidenTheGrantor(t *testing.T) {
 		if d.CanAssignScopedRole(c, []d.Role{d.Admin}, d.Finance, kind) {
 			t.Fatal("structure invented missing financial permission", kind)
 		}
-		// A structural scope applies organization coverage inside the target,
-		// so it never turns the grantor's own-record descriptor into O.
-		if d.CanAssignScopedRole(c, []d.Role{d.Owner}, d.FleetManager, kind) {
-			t.Fatal("structure widened a frozen own-record descriptor", kind)
+		if !d.CanAssignScopedRole(c, []d.Role{d.Owner}, d.FleetManager, kind) {
+			t.Fatal("owner cannot give a fleet manager one structure", kind)
 		}
 		if d.CanAssignScopedRole(c, []d.Role{d.Supervisor}, d.Driver, kind) {
 			t.Fatal("grantor without auth.role.assign granted a structure", kind)

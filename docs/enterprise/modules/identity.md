@@ -59,7 +59,7 @@ personal self-leave, including suspended/no-role members and authenticated
 ended retries. Reviewed actual settings/team flags remain available after source
 reductions. Employee retention/termination, actual role endings, last-owner
 protection and immutable audit/acknowledgements are atomic. Offboarding evidence
-records source coverage and uninstalled managed/device/delegation/operational
+records source coverage and uninstalled managed/device/operational
 and late-intake producers; they must integrate before activation. Personal
 sessions and other organizations remain independent. Native/device revocation
 and managed-account disabling are not certified by this checkpoint.
@@ -96,7 +96,7 @@ This module defines the people side of an organization: who exists in its regist
 
 - **Basic (F1; tasks marked C1 are in the first cut):** the identity domain; employee records that exist without a login; memberships and their states; invitations issued as a link or code shown to the manager; acceptance by an existing account; panel screens for employees and invitations; app screens for acceptance, the context switch and the enterprise home.
 - **Also F1, outside the cut:** managed corporate access (activation code, device key enrolment, local lock, recovery), suspension, offboarding, rehire, multiple memberships, duplicate detection and merge, contact change, device registry and revocation.
-- **Next (F2):** driver profile with licence category and expiry.
+- **Driver profile (F2):** licence categories and expiry, with the derived eligibility, while the licence control is on (B-BR-EMP-690..694).
 - **Next (F6):** the complete treatment of personal account deletion (pre-deletion notice, last-owner block, tombstone, data-subject routing). Justification: it depends on the data-subject tooling of [11-privacy-security](../privacy-security.md), built in F6; the minimum safeguard, ending memberships when an account is deleted, ships with membership persistence in F1.
 - **Later, after a decision:** invitations delivered and bound by e-mail (EMP-GOV-014, OQ-09); a server-verified PIN for managed access (OQ-13); several employees sharing one phone.
 - **Out of scope:** single sign-on with a company's identity provider; payroll, working hours or any human-resources record; a platform-wide person record; passwords chosen or reset by a manager.
@@ -128,7 +128,7 @@ Employee fields and their purposes (BR-PRIV-005):
 | Home unit and teams | No | Lists and scopes ([organizations](organizations.md)) |
 | Licence categories and expiry | No | Eligibility to drive, when the organization uses that control |
 
-Not collected: CPF, birth date, home address, photograph, health information. Licence number and licence image are collected only when the organization enables the licence control (LV-09).
+Not collected: CPF, birth date, home address, photograph, health information. Licence categories and expiry are collected only while the organization uses the licence control (LV-09). Licence number and licence image have no field.
 
 Relations are drawn in [06-domain-model](../domain-model.md) §4.1.
 
@@ -190,7 +190,7 @@ Devices:
 
 Driver profile:
 
-- **BR-IDN-040 — The driver profile is minimal and optional.** It holds licence categories and an expiry date. Licence number and image are stored only when the organization enables the licence control, and are deleted on the schedule of [11-privacy-security](../privacy-security.md) §10.1.
+- **BR-IDN-040 — The driver profile is minimal and optional.** It holds licence categories and an expiry date. Both are accepted only while the organization uses the licence control. Licence number and image have no field; a later need for them requires that control and a stated purpose. Licence data is deleted on the schedule of [11-privacy-security](../privacy-security.md) §10.1.
 - **BR-IDN-041 — Eligibility is computed, not stored.** Whether a driver is eligible is derived when asked, from the expiry date and the local date of the unit; what an expired or missing licence does to a trip is decided in [trips](trips.md).
 
 Account deletion:
@@ -229,7 +229,7 @@ Account deletion:
 
 **UC-IDN-14 — Change an employee's contact.** Actor: member with `idn.employee.manage`. Main flow: edit the work e-mail or phone → the server revokes pending invitations and issued codes for that employee (BR-IDN-018) → the manager reissues when needed. Alternatives: nothing outstanding → plain edit. Result: nothing sent to the old contact can be used.
 
-**UC-IDN-15 — Maintain a driver profile (F2).** Actor: member with `idn.employee.manage`. Main flow: add licence categories and expiry to an employee → eligibility is shown as eligible, expired or not informed. Alternatives: expiry in the past → saved with a warning; licence control disabled → number and image fields do not exist. Result: other modules can ask whether the employee may drive (BR-IDN-041).
+**UC-IDN-15 — Maintain a driver profile (F2).** Actor: member with `idn.employee.manage`. Main flow: add licence categories and expiry to an employee → eligibility is shown as eligible, expired or not informed. Alternatives: expiry in the past → saved with a warning; licence control disabled → nothing is accepted and what is stored can only be removed. Result: other modules can ask whether the employee may drive (BR-IDN-041).
 
 **UC-IDN-16 — List and revoke devices and sessions.** Actors: any member for their own devices; member with `idn.credential.manage` for devices enrolled in the organization. Main flow: open the list → choose a device → revoke as "lost or compromised" or as "no longer used" → the server refuses it from the next request → at next contact the app erases the organization's data on it. Alternatives: lost phone → UC-PRIV-03; revoking the only device of a managed account → the employee needs UC-IDN-07; a personal account's own session list and revocation use the existing account routes and are never shown to managers. Result: the device no longer works for the organization.
 
@@ -321,7 +321,7 @@ Scope: `idn.employee.read` held in a `UNIT` or `TEAM` scope covers employees who
 
 ## 9. Events, notifications and integrations
 
-Produced: `idn.employee.created`, `idn.employee.changed`, `idn.employee.terminated`, `idn.employee.merged`, `idn.invitation.issued`, `idn.invitation.accepted`, `idn.invitation.declined`, `idn.invitation.revoked`, `idn.code.issued`, `idn.code.used`, `idn.code.locked`, `idn.membership.activated`, `idn.membership.suspended`, `idn.membership.reactivated`, `idn.membership.ended`, `idn.device.enrolled`, `idn.device.revoked`. No event carries a secret, a contact or a name (BR-AUD-004, BR-PRIV-008).
+Produced: `idn.employee.created`, `idn.employee.changed`, `idn.employee.terminated`, `idn.employee.merged`, `idn.driver_profile.changed`, `idn.driver_profile.removed`, `idn.invitation.issued`, `idn.invitation.accepted`, `idn.invitation.declined`, `idn.invitation.revoked`, `idn.code.issued`, `idn.code.used`, `idn.code.locked`, `idn.membership.activated`, `idn.membership.suspended`, `idn.membership.reactivated`, `idn.membership.ended`, `idn.device.enrolled`, `idn.device.revoked`. No event carries a secret, a contact or a name (BR-AUD-004, BR-PRIV-008).
 
 Consumed: `org.organization.archived` and `org.organization.closed` (revoke tokens; end memberships at closure); `org.unit.archived` (clear home unit); `auth.assignment.ended` (an `ACTIVE` membership left with no assignment is reported to administrators); the existing account-deletion event (BR-IDN-042).
 
@@ -392,7 +392,7 @@ Shared codes (`LAST_OWNER`, `MEMBERSHIP_SUSPENDED`, `MEMBERSHIP_ENDED`, `FRESH_A
 | ID | Surface | Objective | Actor | Data | Actions | Rules and permissions | Validations and states |
 |---|---|---|---|---|---|---|---|
 | SCR-IDN-01 | PANEL | Find employees and see who has access | `idn.employee.read` | Name, registration number, unit, teams, employee state, access state (none, invited, active, suspended), model (invitation or corporate) | Filter, open, add employee, import | BR-IDN-003, BR-IDN-039 | Empty: "Nenhum funcionário além de você" with add and import actions. Access state is text, not colour only. |
-| SCR-IDN-02 | PANEL | Create or edit an employee record | `idn.employee.manage` | Fields of §3, driver profile, duplicate warning | Save, set inactive, open access section | BR-IDN-006, BR-IDN-034, BR-IDN-036 | Duplicate registration number on the field. Likely duplicate: side-by-side comparison before saving. Contact change warns that pending tokens will be revoked. |
+| SCR-IDN-02 | PANEL | Create or edit an employee record | `idn.employee.manage` | Fields of §3, driver profile, duplicate warning | Save, set inactive, open access section | BR-IDN-006, BR-IDN-034, BR-IDN-036 | Duplicate registration number on the field. Likely duplicate: side-by-side comparison before saving. Contact change warns that pending tokens will be revoked. Driver profile: valid, expired or not informed; an expired day is saved with a warning. |
 | SCR-IDN-03 | PANEL | Give access by invitation | `idn.invitation.manage` | Employee, role catalog with plain descriptions, scopes, validity; then code, link and QR code once | Issue, copy, print | BR-IDN-008, BR-IDN-013 to BR-IDN-016, BR-AUTH-007, BR-AUTH-010 | Says the code is shown only once and how long it lasts. Not grantable roles disabled with the reason. Asks for fresh authentication. |
 | SCR-IDN-04 | PANEL | Follow invitations and codes | `idn.invitation.manage` or `idn.credential.manage` | Token kind, employee, issuer, state, expiry, failed attempts, acceptances awaiting confirmation with the account alias | Resend, revoke, confirm, reject | BR-IDN-011, BR-IDN-012, BR-IDN-016 | Empty: "Nenhum convite pendente". Never shows a secret. Locked and expired tokens say why and offer reissue. |
 | SCR-IDN-05 | PANEL | Give or recover corporate access | `idn.credential.manage` | Employee, roles, whether the previous device is lost; then code and QR code once | Issue, print | BR-IDN-019 to BR-IDN-025 | Unavailable until managed access is enabled: hidden. Explains app-only use and that nobody will know a password. Recovery states that unsent records on a lost device are lost. |

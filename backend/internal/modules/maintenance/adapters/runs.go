@@ -16,6 +16,8 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/checklist"
+	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	auditing "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/application"
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	syncapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/application"
@@ -367,8 +369,8 @@ func (s *RunStore) ReadRun(ctx context.Context, scope kernel.OrgScope, actor app
 	return view, nil
 }
 
-// ListRuns pages the organization's runs in queue order (B-BR-EMP-506)
-// between two queue authority checks; each item is the run read's view.
+// ListRuns pages the runs the member reaches (B-BR-EMP-700) in queue order
+// (B-BR-EMP-506); each item is the run read's view.
 func (s *RunStore) ListRuns(ctx context.Context, scope kernel.OrgScope, actor app.IncidentActor, member string, filter app.RunQueueFilter) (app.RunQueuePage, error) {
 	if err := validIncidentCall(scope, actor, member); err != nil {
 		return app.RunQueuePage{}, err
@@ -387,31 +389,30 @@ func (s *RunStore) ListRuns(ctx context.Context, scope kernel.OrgScope, actor ap
 	}
 	page := app.RunQueuePage{Items: []app.RunView{}}
 	err := database.WithOrgTx(ctx, s.Pool, scope, func(tx pgx.Tx) error {
-		if _, err := s.Authority.CheckRunCompanyTx(ctx, tx, scope, actor, member, org, app.RunQueue); err != nil {
-			return err
-		}
-		queries := q.New(tx)
-		ids, err := queries.ListChecklistRunQueue(ctx, params)
-		if err != nil {
-			return err
-		}
-		more := len(ids) > filter.Limit
-		if more {
-			ids = ids[:filter.Limit]
-		}
-		for _, id := range ids {
-			r, err := readRun(ctx, queries, org, id)
+		return access.WithinReach(func() (permissions.Reach, error) { return s.Authority.RunReachTx(ctx, tx, scope, actor, member) }, func(reach permissions.Reach) error {
+			params.ReachAll, params.ReachUnits, params.ReachCostCentres, params.ReachAssets = reach.All, reach.Units, reach.CostCentres, reach.Assets
+			queries := q.New(tx)
+			ids, err := queries.ListChecklistRunQueue(ctx, params)
 			if err != nil {
 				return err
 			}
-			page.Items = append(page.Items, viewOf(r))
-		}
-		if more {
-			next := app.KeyOf(page.Items[len(page.Items)-1])
-			page.Next = &next
-		}
-		_, err = s.Authority.CheckRunCompanyTx(ctx, tx, scope, actor, member, org, app.RunQueue)
-		return err
+			more := len(ids) > filter.Limit
+			if more {
+				ids = ids[:filter.Limit]
+			}
+			for _, id := range ids {
+				r, err := readRun(ctx, queries, org, id)
+				if err != nil {
+					return err
+				}
+				page.Items = append(page.Items, viewOf(r))
+			}
+			if more {
+				next := app.KeyOf(page.Items[len(page.Items)-1])
+				page.Next = &next
+			}
+			return nil
+		})
 	})
 	if err != nil {
 		return app.RunQueuePage{}, incidentError(ctx, err)

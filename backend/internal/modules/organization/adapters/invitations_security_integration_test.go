@@ -103,14 +103,10 @@ func TestInvitationSourceAuthorizationIsolationAndRevocation(t *testing.T) {
 			t.Fatal("cross-org read", e)
 		}
 	})
-	t.Run("literal subset and self invitation", func(t *testing.T) {
+	t.Run("self invitation", func(t *testing.T) {
 		fx := invitationFixture(t)
-		employee := invitationEmployee(t, fx)
-		c := members.InvitationWrite{Action: members.InvitationIssue, OperationID: onboardingID(t), EmployeeID: employee, Grants: []d.InvitationGrant{{Role: "FINANCE", Scope: "ORG"}}}
+		c := members.InvitationWrite{Action: members.InvitationIssue, OperationID: onboardingID(t)}
 		var denied *permissions.PermissionDenial
-		if _, _, _, e := inviteWrite(t, fx, c); !errors.As(e, &denied) {
-			t.Fatal("owner wildcard escalation", e)
-		}
 		var ownEmployee string
 		if e := fx.f.Admin.QueryRow(t.Context(), `SELECT employee_id::text FROM org_memberships WHERE org_id=$1 AND id=$2`, fx.scope.OrgID().String(), fx.member).Scan(&ownEmployee); e != nil {
 			t.Fatal(e)
@@ -344,5 +340,29 @@ func TestInvitationFreshProofExpiresWhileWaitingAtSourceGate(t *testing.T) {
 			}
 			invitationCount(t, fx, `SELECT(SELECT count(*) FROM org_invitations)+(SELECT count(*) FROM org_invitation_commands)+(SELECT count(*) FROM org_invitation_notices)+(SELECT count(*) FROM org_audit_events WHERE action LIKE 'idn.invitation.%')`, 0)
 		})
+	}
+}
+
+// B-BR-EMP-740: the server compares the invited role with the inviter's own.
+func TestInvitationRoleStaysWithinTheInviter(t *testing.T) {
+	x, router, owner := budgetHTTP(t)
+	fx := x.deviceFixtureState
+	admin := matrixNewPerson(t, fx, router)
+	matrixAssign(t, fx, admin, "ADMIN", "ORG", "ACTIVE")
+	base := "/v1/orgs/" + fx.scope.OrgID().String()
+	invite := func(from matrixPerson, role string, status int) {
+		t.Helper()
+		employee := matrixCall(t, fx, router, owner, base+"/employees/create", map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "display_name": "Synthetic invited " + role}, 201, "", "", nil)["employee_id"]
+		body := map[string]any{"schema_version": 1, "operation_id": onboardingID(t), "employee_id": employee, "grants": []map[string]any{{"role": role, "scope": "ORG"}}}
+		if got := matrixCallStatus(t, fx, router, from, base+"/invitations/issue", body); got != status {
+			t.Fatal("invited role", role, got, status)
+		}
+	}
+	for _, role := range []string{"OWNER", "ADMIN", "FLEET_MANAGER", "SUPERVISOR", "APPROVER", "FINANCE", "AUDITOR"} {
+		invite(owner, role, 200)
+	}
+	invite(admin, "FLEET_MANAGER", 200)
+	for _, role := range []string{"OWNER", "FINANCE"} {
+		invite(admin, role, 403)
 	}
 }

@@ -63,33 +63,69 @@ SET current_point = ST_GeogFromText(NULLIF(@point_wkt, '')),
     current_revision_id = @revision_id
 WHERE id = @id;
 
--- name: SearchStations :many
+-- name: ListStations :many
 SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at
 FROM directory_stations
 WHERE (@state::text = '' OR state = @state)
     AND (@municipality::text = '' OR municipality_code = @municipality)
-    -- Match the CPF-minimized public names. Lookahead keeps the separator
-    -- available for a second adjacent token, as in kernel.PublicStationLegalName.
-    AND (@q::text = ''
-        OR regexp_replace(display_name, '(^|[^0-9A-Za-z])([0-9]{11}|[0-9]{3}[.][0-9]{3}[.][0-9]{3}-[0-9]{2})(?=[^0-9A-Za-z]|$)', '\1', 'g') ILIKE '%' || @q || '%'
-        OR regexp_replace(legal_name, '(^|[^0-9A-Za-z])([0-9]{11}|[0-9]{3}[.][0-9]{3}[.][0-9]{3}-[0-9]{2})(?=[^0-9A-Za-z]|$)', '\1', 'g') ILIKE '%' || @q || '%'
-    )
     -- uuid order equals the lexical order of its canonical lowercase text,
     -- so the primary key serves pages without sorting every station.
     AND (@after_id::text = '' OR id > NULLIF(@after_id::text, '')::uuid)
 ORDER BY id ASC
 LIMIT @limit_plus_one::int;
 
+-- name: ListCityStations :many
+-- One city in id order. The state is compared as bpchar, its own type: a text
+-- cast hides its statistics and made the planner sort the whole city.
+SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
+    ST_AsText(current_point) AS current_point_wkt, current_quality,
+    current_revision_id, created_at
+FROM directory_stations
+WHERE municipality_code = @municipality::text
+    AND id > COALESCE(NULLIF(@after_id::text, ''), '00000000-0000-0000-0000-000000000000')::uuid
+    AND (@state::text = '' OR state = CAST(@state AS bpchar))
+ORDER BY id ASC
+LIMIT @limit_plus_one::int;
+
+-- name: SearchStations :many
+-- Matches the CPF-minimized public names. The best plan depends on how common
+-- the text is, so callers run it with a plan for the actual value.
+SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
+    ST_AsText(current_point) AS current_point_wkt, current_quality,
+    current_revision_id, created_at
+FROM directory_stations
+WHERE public_search_name ILIKE '%' || @q::text || '%'
+    AND (@state::text = '' OR state = @state)
+    AND (@municipality::text = '' OR municipality_code = @municipality)
+    AND (@after_id::text = '' OR id > NULLIF(@after_id::text, '')::uuid)
+ORDER BY id ASC
+LIMIT @limit_plus_one::int;
+
+-- The first page never measures every station of the radius: the index hands
+-- over the closest ones by the spherical distance, which differs from the exact
+-- one by less than 1%, and that bounds how far the exact search must look.
+
 -- name: NearbyStations :many
+WITH closest AS MATERIALIZED (
+    SELECT CASE WHEN COUNT(*) = @limit_plus_one::int THEN MAX(k.sphere_m) * 1.01 + 1 END AS reach_m
+    FROM (
+        SELECT s.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography AS sphere_m
+        FROM directory_stations AS s
+        WHERE s.current_point IS NOT NULL AND NOT @has_cursor::boolean
+        ORDER BY s.current_point <-> ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography
+        LIMIT @limit_plus_one::int
+    ) AS k
+)
 SELECT id, display_name, legal_name, address_source, address, municipality_code, state, status,
     ST_AsText(current_point) AS current_point_wkt, current_quality,
     current_revision_id, created_at,
     ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) AS distance_m
 FROM directory_stations
 WHERE current_point IS NOT NULL
-    AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography, @radius_m::int)
+    AND ST_DWithin(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography,
+        LEAST(@radius_m::int, (SELECT reach_m FROM closest)))
     AND (@has_cursor::boolean = FALSE OR
         (ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) > @after_dist::float8) OR
         (ST_Distance(current_point, ST_SetSRID(ST_MakePoint(@lon::float8, @lat::float8), 4326)::geography) = @after_dist::float8 AND id::text > @after_id::text))

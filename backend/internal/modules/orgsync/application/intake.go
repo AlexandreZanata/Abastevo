@@ -254,6 +254,7 @@ type Service struct {
 	Store     Store
 	Admission Admission
 	Registry  Registry
+	barred    func(protocol.Operation) bool
 }
 
 func (service Service) Intake(ctx context.Context, source Source, batch protocol.Batch) ([]protocol.Acknowledgement, error) {
@@ -308,7 +309,7 @@ func (service Service) intake(ctx context.Context, source Source, batch protocol
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		handler, installed := service.Registry.Lookup(operation.Snapshot().Type)
+		handler, installed := service.handler(operation)
 		var acknowledgement protocol.Acknowledgement
 		if installed {
 			acknowledgement, err = process(ctx, source, operation, prepared.Limits(), handler)

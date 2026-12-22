@@ -135,7 +135,7 @@ func (s *Store) ListMovements(ctx context.Context, scope kernel.OrgScope, actor 
 	v, err := withOrgReadTx(ctx, s, scope, actor, member, org, app.MovementPolicy(false), false, func(tx pgx.Tx) (res, error) {
 		rows, err := tx.Query(ctx, `
 			SELECT id::text,tank_id::text,kind,product,unit,delta_quantity_milli,amount_centavos,pool_quantity_after_milli,pool_value_after_centavos,
-			       COALESCE(asset_id::text,''),COALESCE(counterpart_tank_id::text,''),COALESCE(fueling_id::text,''),COALESCE(expense_id::text,''),reason,occurred_at
+			       COALESCE(asset_id::text,''),COALESCE(counterpart_tank_id::text,''),COALESCE(supplier_id::text,''),COALESCE(fueling_id::text,''),COALESCE(expense_id::text,''),reason,occurred_at
 			FROM org_fuel_tank_movements
 			WHERE org_id=$1::uuid AND ($2::text='' OR tank_id=$2::uuid)
 			ORDER BY recorded_at DESC, id LIMIT 200`, org, tankID)
@@ -147,7 +147,7 @@ func (s *Store) ListMovements(ctx context.Context, scope kernel.OrgScope, actor 
 			var m app.MovementView
 			var occ time.Time
 			if err := rows.Scan(&m.ID, &m.TankID, &m.Kind, &m.Product, &m.Unit, &m.DeltaQuantityMilli, &m.AmountCentavos, &m.PoolQuantityAfterMilli, &m.PoolValueAfterCentavos,
-				&m.AssetID, &m.CounterpartTankID, &m.FuelingID, &m.ExpenseID, &m.Reason, &occ); err != nil {
+				&m.AssetID, &m.CounterpartTankID, &m.SupplierID, &m.FuelingID, &m.ExpenseID, &m.Reason, &occ); err != nil {
 				rows.Close()
 				return res{}, err
 			}

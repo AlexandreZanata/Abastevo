@@ -8,6 +8,7 @@ import (
 	members "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/application"
 	memberdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/membership/domain"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	permissions "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/domain"
 	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
@@ -27,6 +28,20 @@ type MeterReviewAuthority struct {
 var _ fleet.MeterReviewAuthority = (*MeterReviewAuthority)(nil)
 
 func (g *MeterReviewAuthority) CheckMeterReviewTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor fleet.FleetActor, member, target string, write bool) (fleet.MeterReviewReviewer, error) {
+	return g.check(ctx, tx, scope, actor, member, target, write, nil)
+}
+
+// MeterReviewReachTx proves meter.reading.correct over the held queue and
+// returns which readings the reviewer may see (B-BR-EMP-700).
+func (g *MeterReviewAuthority) MeterReviewReachTx(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor fleet.FleetActor, member string) (permissions.Reach, error) {
+	var reach permissions.Reach
+	if _, err := g.check(ctx, tx, scope, actor, member, scope.OrgID().String(), false, &reach); err != nil {
+		return permissions.Reach{}, err
+	}
+	return reach, nil
+}
+
+func (g *MeterReviewAuthority) check(ctx context.Context, tx pgx.Tx, scope kernel.OrgScope, actor fleet.FleetActor, member, target string, write bool, reach *permissions.Reach) (fleet.MeterReviewReviewer, error) {
 	if g == nil || meterMissing(tx) || meterMissing(g.Memberships) || meterMissing(g.Roles) || meterMissing(g.Capabilities) {
 		return fleet.MeterReviewReviewer{}, fleet.ErrUnavailable
 	}
@@ -36,7 +51,7 @@ func (g *MeterReviewAuthority) CheckMeterReviewTx(ctx context.Context, tx pgx.Tx
 	if err := database.ValidateOrgDBTX(ctx, tx, scope); err != nil {
 		return fleet.MeterReviewReviewer{}, fleet.ErrUnavailable
 	}
-	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Structure: g.Structure}
+	guard := companyAuthority{Memberships: g.Memberships, Roles: g.Roles, Capabilities: g.Capabilities, Structure: g.Structure, Reach: reach}
 	proof := org.CompanyActor{AccountID: actor.AccountID, SessionID: actor.SessionID}
 	if err := guard.check(ctx, tx, scope, proof, member, target, fleet.MeterReviewPolicy(write)); err != nil {
 		return fleet.MeterReviewReviewer{}, meterAuthorityError(err)

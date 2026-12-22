@@ -17,6 +17,7 @@ import (
 	orgpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/adapters"
 	org "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -99,7 +100,7 @@ func TestMembershipUpgradeRecoveryAndOrdinaryDefinerErasure(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(ctx, location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("did not reach injected upgrade failure", err)
 	}
 	var clean bool
@@ -114,7 +115,7 @@ func TestMembershipUpgradeRecoveryAndOrdinaryDefinerErasure(t *testing.T) {
 		current[file] = value
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(ctx, location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000170" {
+	if applied, err := migratetest.Apply(ctx, location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000170" {
 		t.Fatal("upgrade recovery", applied, err)
 	}
 	if snapshot() != before {
@@ -130,7 +131,7 @@ func TestMembershipUpgradeRecoveryAndOrdinaryDefinerErasure(t *testing.T) {
 	if err := migrate.Check(ctx, f.Admin, current); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("upgrade not idempotent", applied, err)
 	}
 	var ordinary bool

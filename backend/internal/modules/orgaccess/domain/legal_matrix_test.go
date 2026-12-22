@@ -24,7 +24,7 @@ func TestLegalManagementV2GrantsOnlyTheRecordedRoles(t *testing.T) {
 		}
 	}
 	_, version := d.SystemCatalog().Versions()
-	if version != "org-permissions-v8" {
+	if version != "org-permissions-v9" {
 		t.Fatal("matrix amendment did not change its version")
 	}
 }
@@ -72,6 +72,11 @@ func TestCatalogV3RetainsEveryOtherV1Cell(t *testing.T) {
 				expected = "O"
 				changes++
 			}
+			// org-permissions-v9 (EMP-FLEET-009, EDR-413) opens the supplier registry.
+			if row[0] == "fleet.supplier.manage" && slices.Contains([]string{"OWNER", "ADMIN", "FLEET_MANAGER", "FINANCE"}, name) {
+				expected = "O"
+				changes++
+			}
 
 			rule, err := d.SystemCatalog().Lookup(d.Role(name), d.Permission(row[0]))
 			if err != nil {
@@ -89,7 +94,7 @@ func TestCatalogV3RetainsEveryOtherV1Cell(t *testing.T) {
 			}
 		}
 	}
-	if changes != 44 {
-		t.Fatal("expected exactly forty-four explicit amendments (v2, v3, v5, v6, v7 and v8)")
+	if changes != 48 {
+		t.Fatal("expected exactly forty-eight explicit amendments (v2, v3, v5, v6, v7, v8 and v9)")
 	}
 }

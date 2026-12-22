@@ -60,7 +60,7 @@ class PriceRankingHttpClientTest {
 
     @Test fun `cancellation stops transport`() = runTest {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(page()).throttleBody(1, 5, TimeUnit.SECONDS))
+            server.enqueue(MockResponse().setBody(page()).throttleBody(1, 1, TimeUnit.SECONDS))
             val api = PriceRankingHttpClient(OkHttpClient(), server.url("/").toString())
             val job = launch { api.rank(params()) }
             job.cancel()

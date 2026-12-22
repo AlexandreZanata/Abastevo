@@ -14,7 +14,7 @@ import (
 	"time"
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -79,14 +79,14 @@ func TestMigrationUpgrade_AdminBatchAppliesOverPreviousSchema(t *testing.T) {
 	if len(expected) == 0 || expected[0] != "000140" {
 		t.Fatalf("admin batch migrations missing: %v", expected)
 	}
-	if _, err := migrate.Apply(ctx, u.String(), previous); err != nil {
+	if _, err := migratetest.Apply(ctx, u.String(), previous); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, u.String(), target)
+	applied, err := migratetest.Apply(ctx, u.String(), target)
 	if err != nil || !slices.Equal(applied, expected) {
 		t.Fatalf("upgrade applied=%v expected=%v err=%v", applied, expected, err)
 	}
-	again, err := migrate.Apply(ctx, u.String(), target)
+	again, err := migratetest.Apply(ctx, u.String(), target)
 	if err != nil || len(again) != 0 {
 		t.Fatalf("replay applied=%v err=%v", again, err)
 	}

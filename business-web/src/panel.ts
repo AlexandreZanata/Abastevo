@@ -128,7 +128,7 @@ export function mountEmployeeAccess(doc: Document, browser: Window, source: Acce
   return {
     clear,
     select(authority?: Authority): void {
-      if (!authority?.permissions) { clear(); return; }
+      if (!authority?.permissions?.includes('idn.employee.read')) { clear(); return; }
       const next = JSON.stringify(authority);
       if (identity === next) return;
       clear(); identity = next; void controller.open(authority);

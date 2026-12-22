@@ -10,8 +10,8 @@
 -- from a secret afterwards. It is idempotent and converges the role to this
 -- inventory; it refuses another schema version, an owner or privileged role
 -- and any TRUNCATE, DDL or SECURITY DEFINER access.
--- Schema version: 000327. Relations: 481 granted, 7 without access.
--- Sequences: 7. Explicit functions: 3.
+-- Schema version: 000349. Relations: 497 granted, 6 without access.
+-- Sequences: 7. Explicit functions: 7.
 
 BEGIN;
 SELECT pg_catalog.set_config('abastevo.runtime_role', :'runtime_role', true);
@@ -29,8 +29,8 @@ BEGIN
     RAISE EXCEPTION 'the runtime role cannot be the migration owner';
   END IF;
   SELECT max(version) INTO head FROM public.schema_migrations;
-  IF head IS DISTINCT FROM '000327' THEN
-    RAISE EXCEPTION 'runtime grant inventory is for schema 000327 but the database is at %: apply the script of the deployed release', head;
+  IF head IS DISTINCT FROM '000349' THEN
+    RAISE EXCEPTION 'runtime grant inventory is for schema 000349 but the database is at %: apply the script of the deployed release', head;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = role_name) THEN
     EXECUTE pg_catalog.format('CREATE ROLE %I', role_name);
@@ -93,6 +93,9 @@ GRANT SELECT, INSERT, DELETE ON TABLE public.alert_operations TO :"runtime_role"
 GRANT SELECT, INSERT, UPDATE ON TABLE public.alert_push_tokens TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.alert_rules TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.anp_week_notices TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.backoffice_member_roles TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.backoffice_members TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.backoffice_roles TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.charging_batches TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.charging_catalog_activations TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.charging_catalog_control_events TO :"runtime_role";
@@ -131,7 +134,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_keys TO :"runtime_ro
 GRANT SELECT, INSERT ON TABLE public.commercial_api_link_exceptions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_paid_terms TO :"runtime_role";
 GRANT SELECT ON TABLE public.commercial_api_plans TO :"runtime_role";
--- no access: public.commercial_api_reversals
+GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_reversals TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.commercial_api_stripe_events TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.commercial_api_terms_acceptances TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_usage_buckets TO :"runtime_role";
@@ -224,7 +227,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.identity_idempotency TO :"r
 GRANT SELECT, INSERT, UPDATE ON TABLE public.identity_keys TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.identity_rate_windows TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.job_dead_acknowledgements TO :"runtime_role";
-GRANT SELECT, INSERT, UPDATE ON TABLE public.job_queue TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.job_queue TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.ledger_consent TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.ledger_gaps TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.ledger_operations TO :"runtime_role";
@@ -244,13 +247,15 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.official_revisions TO :"runtime_rol
 GRANT SELECT, INSERT ON TABLE public.official_station_prices TO :"runtime_role";
 -- no access: public.official_summary_prices
 GRANT SELECT, INSERT ON TABLE public.org_agreement_price_terms TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_approval_policies TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_approval_steps TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_assignment_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_assignments TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_attachment_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_blocks TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_categories TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_commands TO :"runtime_role";
-GRANT SELECT ON TABLE public.org_asset_cost_centre_periods TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.org_asset_cost_centre_periods TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_document_links TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.org_asset_expected TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_implement_attachments TO :"runtime_role";
@@ -260,8 +265,10 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_reservations TO :"runtime
 GRANT SELECT, INSERT ON TABLE public.org_asset_revisions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_tank_products TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.org_asset_tanks TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_asset_tenures TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_asset_transfers TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_asset_unit_allocations TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.org_asset_unit_periods TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.org_asset_unit_periods TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.org_assets TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_audit_events TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_billing_adjustment_approvals TO :"runtime_role";
@@ -303,11 +310,13 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.org_data_rate_windows TO :"runtime_
 GRANT SELECT, INSERT ON TABLE public.org_data_request_receipts TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_data_usage_terms TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_data_watchlists TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_delegations TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_device_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_device_enrollments TO :"runtime_role";
 -- no access: public.org_document_fiscal_consultations
 GRANT SELECT, INSERT ON TABLE public.org_document_links TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_documents TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_driver_profiles TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_employee_commands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_employee_identities TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_employee_merge_commands TO :"runtime_role";
@@ -336,6 +345,8 @@ GRANT SELECT, INSERT ON TABLE public.org_fuel_tank_movements TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fuel_tank_reconciliations TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_fuel_tanks TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_change_holds TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_duplicate_decisions TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_fueling_place_links TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_review_entries TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fueling_warnings TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_fuelings TO :"runtime_role";
@@ -384,10 +395,13 @@ GRANT SELECT, INSERT ON TABLE public.org_ownership_notices TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_ownership_transfers TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_parts_stock_items TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_payable_statements TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_platform_index TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_price_comparisons TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_recurring_and_fine_costs TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_reference_feed_entries TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_reference_feed_heads TO :"runtime_role";
+GRANT SELECT, INSERT ON TABLE public.org_reimbursement_entries TO :"runtime_role";
+GRANT SELECT ON TABLE public.org_reimbursements TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_report_schedules TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_retention_and_holds TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_role_assignments TO :"runtime_role";
@@ -403,6 +417,7 @@ GRANT SELECT, INSERT ON TABLE public.org_settings_notices TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_settings_versions TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_station_agreement_transitions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.org_station_agreements TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.org_suppliers TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_support_events TO :"runtime_role";
 GRANT SELECT ON TABLE public.org_support_operator_grants TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.org_suspension_notices TO :"runtime_role";
@@ -526,7 +541,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.quality_watermarks TO :"runtime_rol
 GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_assertions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_run_assertions TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.registry_source_runs TO :"runtime_role";
-GRANT SELECT, INSERT ON TABLE public.representation_grants TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE ON TABLE public.representation_grants TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.revendas_brands TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_checkouts TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.revendas_contracts TO :"runtime_role";
@@ -564,6 +579,10 @@ GRANT USAGE ON SEQUENCE public.org_notification_notices_position_seq TO :"runtim
 GRANT USAGE ON SEQUENCE public.org_tracking_live_revision_seq TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.org_work_orders_number_seq TO :"runtime_role";
 -- Functions the runtime calls that PUBLIC cannot execute.
+GRANT EXECUTE ON FUNCTION public.org_approval_giver(uuid,uuid) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_approval_levels(uuid,bigint) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_approval_people(uuid,text,uuid,bigint) TO :"runtime_role";
+GRANT EXECUTE ON FUNCTION public.org_approval_standing(uuid,text,uuid,bigint,bigint,uuid) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_station_plan_reviews_at(uuid,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone) TO :"runtime_role";
 GRANT EXECUTE ON FUNCTION public.org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone) TO :"runtime_role";
@@ -606,7 +625,7 @@ BEGIN
     FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.prosecdef
      AND pg_catalog.has_function_privilege(role_name, p.oid, 'EXECUTE')
-     AND p.oid::regprocedure::text <> ALL (ARRAY['org_billing_station_plan_reviews_at(uuid,timestamp with time zone)', 'org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone)', 'org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone)']::text[]);
+     AND p.oid::regprocedure::text <> ALL (ARRAY['org_approval_giver(uuid,uuid)', 'org_approval_levels(uuid,bigint)', 'org_approval_people(uuid,text,uuid,bigint)', 'org_approval_standing(uuid,text,uuid,bigint,bigint,uuid)', 'org_billing_station_plan_reviews_at(uuid,timestamp with time zone)', 'org_billing_vehicle_downgrade(uuid,uuid,bigint,timestamp with time zone)', 'org_sync_vehicle_plan_archive_at(uuid,uuid,timestamp with time zone,timestamp with time zone)']::text[]);
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'runtime role can execute SECURITY DEFINER functions: %', bad;
   END IF;

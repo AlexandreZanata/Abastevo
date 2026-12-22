@@ -1,0 +1,237 @@
+{
+ "format": "abastevo.freight-floor-v1",
+ "act": "Portaria SUROC 22/2026",
+ "effective_from": "2026-09-30",
+ "diesel_reference_milli": 7330,
+ "source_url": "https://example.com/portaria",
+ "tables": [
+  {
+   "code": "A",
+   "combination": true,
+   "high_performance": false,
+   "rows": [
+    {
+     "cargo": "GENERAL",
+     "axles": {
+      "2": {
+       "ccd_e4": 51680,
+       "cc": 53000
+      },
+      "3": {
+       "ccd_e4": 57120,
+       "cc": 57000
+      },
+      "4": {
+       "ccd_e4": 62559,
+       "cc": 61000
+      },
+      "6": {
+       "ccd_e4": 73440,
+       "cc": 69000
+      },
+      "7": {
+       "ccd_e4": 78880,
+       "cc": 73000
+      },
+      "9": {
+       "ccd_e4": 89759,
+       "cc": 81000
+      },
+      "5": {
+       "ccd_e4": 68284,
+       "cc": 65756
+      }
+     }
+    },
+    {
+     "cargo": "PRESSURIZED_BULK",
+     "axles": {
+      "5": {
+       "ccd_e4": 72000,
+       "cc": 65000
+      },
+      "6": {
+       "ccd_e4": 77760,
+       "cc": 69000
+      },
+      "9": {
+       "ccd_e4": 95039,
+       "cc": 81000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "B",
+   "combination": false,
+   "high_performance": false,
+   "rows": [
+    {
+     "cargo": "GENERAL",
+     "axles": {
+      "2": {
+       "ccd_e4": 43928,
+       "cc": 53000
+      },
+      "3": {
+       "ccd_e4": 48552,
+       "cc": 57000
+      },
+      "4": {
+       "ccd_e4": 53175,
+       "cc": 61000
+      },
+      "6": {
+       "ccd_e4": 62424,
+       "cc": 69000
+      },
+      "7": {
+       "ccd_e4": 67048,
+       "cc": 73000
+      },
+      "9": {
+       "ccd_e4": 76295,
+       "cc": 81000
+      },
+      "5": {
+       "ccd_e4": 58041,
+       "cc": 65756
+      }
+     }
+    },
+    {
+     "cargo": "PRESSURIZED_BULK",
+     "axles": {
+      "5": {
+       "ccd_e4": 61200,
+       "cc": 65000
+      },
+      "6": {
+       "ccd_e4": 66096,
+       "cc": 69000
+      },
+      "9": {
+       "ccd_e4": 80783,
+       "cc": 81000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "C",
+   "combination": true,
+   "high_performance": true,
+   "rows": [
+    {
+     "cargo": "GENERAL",
+     "axles": {
+      "2": {
+       "ccd_e4": 41344,
+       "cc": 53000
+      },
+      "3": {
+       "ccd_e4": 45696,
+       "cc": 57000
+      },
+      "4": {
+       "ccd_e4": 50047,
+       "cc": 61000
+      },
+      "6": {
+       "ccd_e4": 58752,
+       "cc": 69000
+      },
+      "7": {
+       "ccd_e4": 63104,
+       "cc": 73000
+      },
+      "9": {
+       "ccd_e4": 71807,
+       "cc": 81000
+      },
+      "5": {
+       "ccd_e4": 54627,
+       "cc": 65756
+      }
+     }
+    },
+    {
+     "cargo": "PRESSURIZED_BULK",
+     "axles": {
+      "5": {
+       "ccd_e4": 57600,
+       "cc": 65000
+      },
+      "6": {
+       "ccd_e4": 62208,
+       "cc": 69000
+      },
+      "9": {
+       "ccd_e4": 76031,
+       "cc": 81000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "D",
+   "combination": false,
+   "high_performance": true,
+   "rows": [
+    {
+     "cargo": "GENERAL",
+     "axles": {
+      "2": {
+       "ccd_e4": 36176,
+       "cc": 53000
+      },
+      "3": {
+       "ccd_e4": 39984,
+       "cc": 57000
+      },
+      "4": {
+       "ccd_e4": 43792,
+       "cc": 61000
+      },
+      "6": {
+       "ccd_e4": 51408,
+       "cc": 69000
+      },
+      "7": {
+       "ccd_e4": 55216,
+       "cc": 73000
+      },
+      "9": {
+       "ccd_e4": 62831,
+       "cc": 81000
+      },
+      "5": {
+       "ccd_e4": 47798,
+       "cc": 65756
+      }
+     }
+    },
+    {
+     "cargo": "PRESSURIZED_BULK",
+     "axles": {
+      "5": {
+       "ccd_e4": 50400,
+       "cc": 65000
+      },
+      "6": {
+       "ccd_e4": 54432,
+       "cc": 69000
+      },
+      "9": {
+       "ccd_e4": 66527,
+       "cc": 81000
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

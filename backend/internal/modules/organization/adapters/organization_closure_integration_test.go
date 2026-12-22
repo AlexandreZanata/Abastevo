@@ -98,6 +98,13 @@ VALUES($1,$2,$3,'Synthetic fleet','PROPOSED',clock_timestamp(),clock_timestamp()
 	matrixCall(t, fx, router, owner, path+"/ownership-transfer/propose", map[string]any{
 		"schema_version": 1, "operation_id": onboardingID(t), "target_membership_id": driver.member, "step_down_to_admin": false,
 	}, 200, "", "", nil)
+	// A released hold no longer counts at closure.
+	for _, active := range []bool{true, false} {
+		matrixCall(t, fx, router, owner, path+"/consolidation/grants/save", map[string]any{
+			"schema_version": 1, "operation_id": onboardingID(t), "action": "LEGAL_HOLD", "category": "FUELINGS",
+			"hold_active": active, "reason": "Synthetic released order",
+		}, 200, "", "", nil)
+	}
 	matrixCall(t, fx, router, owner, path+"/consolidation/grants/save", map[string]any{
 		"schema_version": 1, "operation_id": onboardingID(t), "action": "LEGAL_HOLD", "category": "TRIPS",
 		"target_id": tripID, "hold_active": true, "reason": "Synthetic court order",

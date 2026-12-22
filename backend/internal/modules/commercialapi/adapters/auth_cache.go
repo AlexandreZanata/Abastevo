@@ -205,7 +205,10 @@ func (b *TokenBucket) Allow(id string, perMin, burst int) RateDecision {
 			}
 		}
 		if len(b.buckets) >= b.maxKeys {
-			return RateDecision{Allowed: false, Limit: perMin, Remaining: 0, ResetSec: 60, RetrySec: 1}
+			// Every slot is active. Starting over costs each caller at most
+			// one fresh burst; refusing would lock new callers out and scan
+			// the whole table again on every request.
+			clear(b.buckets)
 		}
 		st = &bucketState{tokens: float64(burst), lastRef: now, lastSeen: now}
 		b.buckets[id] = st

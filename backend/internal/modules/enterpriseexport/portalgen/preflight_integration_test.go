@@ -101,6 +101,7 @@ func preflightManifest(t *testing.T, artifact string) Manifest {
 }
 
 func TestPreflightAcceptsOfficialOnlyIndexable(t *testing.T) {
+	t.Parallel()
 	script := preflightScript(t)
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
@@ -119,6 +120,7 @@ func TestPreflightAcceptsOfficialOnlyIndexable(t *testing.T) {
 }
 
 func TestPreflightRefusesWrongOrigin(t *testing.T) {
+	t.Parallel()
 	script := preflightScript(t)
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
@@ -134,6 +136,7 @@ func TestPreflightRefusesWrongOrigin(t *testing.T) {
 }
 
 func TestPreflightRefusesModeMismatch(t *testing.T) {
+	t.Parallel()
 	script := preflightScript(t)
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
@@ -151,6 +154,7 @@ func TestPreflightRefusesModeMismatch(t *testing.T) {
 }
 
 func TestPreflightRefusesNoindexPublicCandidate(t *testing.T) {
+	t.Parallel()
 	script := preflightScript(t)
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
@@ -166,6 +170,7 @@ func TestPreflightRefusesNoindexPublicCandidate(t *testing.T) {
 }
 
 func TestPreflightRefusesBrokenArtifactLink(t *testing.T) {
+	t.Parallel()
 	script := preflightScript(t)
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)
@@ -195,6 +200,7 @@ func TestPreflightRefusesBrokenArtifactLink(t *testing.T) {
 }
 
 func TestPreflightRefusesScopeWithoutApproval(t *testing.T) {
+	t.Parallel()
 	script := preflightScript(t)
 	snapshot := writeFixture(t)
 	writeOfficialFixture(t, snapshot)

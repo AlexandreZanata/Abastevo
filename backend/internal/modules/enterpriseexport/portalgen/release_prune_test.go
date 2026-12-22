@@ -83,6 +83,7 @@ func legacyBacklog(t *testing.T) (root, a, b, c string) {
 }
 
 func TestKeepSetIsCurrentPreviousAndWithdrawalFallback(t *testing.T) {
+	t.Parallel()
 	priceOnly := Release{ContentSHA256: "sha256:" + strings.Repeat("1", 64)}
 	officialA := Release{ContentSHA256: "sha256:" + strings.Repeat("2", 64), OfficialRevisionID: "rev-a", OfficialLeaseID: "lease-a"}
 	officialB := Release{ContentSHA256: "sha256:" + strings.Repeat("3", 64), OfficialRevisionID: "rev-b", OfficialLeaseID: "lease-b"}
@@ -119,6 +120,7 @@ func TestKeepSetIsCurrentPreviousAndWithdrawalFallback(t *testing.T) {
 }
 
 func TestPromoteKeepsOnlyServableReleases(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	a := promoteFixture(t, releaseCandidate(t, "Posto Alfa"), root).Current
 	b := promoteFixture(t, releaseCandidate(t, "Posto Bravo"), root).Current
@@ -152,6 +154,7 @@ func TestPromoteKeepsOnlyServableReleases(t *testing.T) {
 }
 
 func TestPruneDryRunChangesNothing(t *testing.T) {
+	t.Parallel()
 	root, a, _, _ := legacyBacklog(t)
 	releases := filepath.Join(root, ReleaseDir)
 	if err := os.MkdirAll(filepath.Join(releases, ".tmp-"+releaseName(a)+"-crash", "assets"), 0o700); err != nil {
@@ -211,6 +214,7 @@ func TestPruneDryRunChangesNothing(t *testing.T) {
 }
 
 func TestPruneRemovesBacklogAndIsIdempotent(t *testing.T) {
+	t.Parallel()
 	root, a, b, c := legacyBacklog(t)
 	releases := filepath.Join(root, ReleaseDir)
 	for _, leftover := range []string{".tmp-" + releaseName(a) + "-crash", ".prune-" + releaseName(a) + "-interrupted"} {
@@ -254,6 +258,7 @@ func TestPruneRemovesBacklogAndIsIdempotent(t *testing.T) {
 }
 
 func TestPruneKeepsWithdrawnTombstones(t *testing.T) {
+	t.Parallel()
 	root := releaseRoot(t)
 	pausedArtifact := releaseCandidate(t, "Posto Pausado")
 	legacyArtifact := releaseCandidate(t, "Posto Legado Retirado")
@@ -302,6 +307,7 @@ func TestPruneKeepsWithdrawnTombstones(t *testing.T) {
 }
 
 func TestPruneRefusesWithoutAConsistentCurrent(t *testing.T) {
+	t.Parallel()
 	root, a, _, _ := legacyBacklog(t)
 	if _, err := Withdraw(WithdrawOptions{RootDir: root, SiteURL: pruneSite}); err != nil {
 		t.Fatal(err)
@@ -330,6 +336,7 @@ func TestPruneRefusesWithoutAConsistentCurrent(t *testing.T) {
 }
 
 func TestPruneWaitsForTheReleaseLock(t *testing.T) {
+	t.Parallel()
 	root, _, _, _ := legacyBacklog(t)
 	unlock, err := lockRelease(root)
 	if err != nil {
@@ -346,6 +353,7 @@ func TestPruneWaitsForTheReleaseLock(t *testing.T) {
 }
 
 func TestPromoteReportsAFailedCleanupAsCommitted(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores directory permissions")
 	}
@@ -392,6 +400,7 @@ func TestPromoteReportsAFailedCleanupAsCommitted(t *testing.T) {
 }
 
 func TestPruneApplyRunsOnlyAsTheRootOwner(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("the test needs a root owned by another uid")
 	}
@@ -414,6 +423,7 @@ func TestPruneApplyRunsOnlyAsTheRootOwner(t *testing.T) {
 }
 
 func TestPruneInBatchesKeepsStateConsistent(t *testing.T) {
+	t.Parallel()
 	root, a, b, c := legacyBacklog(t)
 	leftover := ".tmp-" + releaseName(a) + "-crash"
 	if err := os.MkdirAll(filepath.Join(root, ReleaseDir, leftover), 0o700); err != nil {

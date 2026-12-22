@@ -36,6 +36,8 @@ func ValidateOrganizationOperators(router chi.Routes, doc *openapi3.T) error {
 			action = "admin.organization.suspend"
 		case "/v1/admin/organizations/{org_id}/reactivate":
 			action = "admin.organization.reactivate"
+		case "/v1/admin/organizations/{org_id}/approve":
+			action = "admin.organization.approve"
 		default:
 			return fmt.Errorf("unknown operator route %s", path)
 		}

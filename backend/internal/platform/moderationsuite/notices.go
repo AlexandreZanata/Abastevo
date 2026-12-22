@@ -1,4 +1,7 @@
-package main
+// Package moderationsuite composes the effects of one moderation decision over
+// the modules it touches. The operator command and the backoffice share it, so
+// both apply exactly the same rules (B-BR-BO-21).
+package moderationsuite
 
 import (
 	"context"

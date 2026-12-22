@@ -21,7 +21,7 @@ import (
 	qualityread "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/adapters/read"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -441,7 +441,7 @@ func TestCompanyAssociationStorageUpgradePreservesAllFrozenSourcesAndPointers(t 
 		return result
 	}
 	before := snapshot()
-	applied, e := migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e := migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	var expected []string
 	for _, entry := range entries {
 		if !entry.IsDir() && entry.Name() >= "000109" && strings.HasSuffix(entry.Name(), ".sql") {
@@ -455,7 +455,7 @@ func TestCompanyAssociationStorageUpgradePreservesAllFrozenSourcesAndPointers(t 
 	if !reflect.DeepEqual(before, snapshot()) {
 		t.Fatal("company upgrade changed frozen source data")
 	}
-	applied, e = migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e = migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	if e != nil || len(applied) != 0 {
 		t.Fatal("company migration replay", e)
 	}

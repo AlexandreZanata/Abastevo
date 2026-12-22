@@ -75,4 +75,4 @@ The support journey in [JRN-13](../journeys.md) requests the import area for two
 
 ## 12. Acceptance, dependencies, risks, phase and microtasks
 
-[EP19](../backlog/ep19-back-office.md) defines the tasks. GOV-004 and applicable Stage D decisions remain required. Test staff/company session confusion, foreign scope, unsupported category, expiry, failed audit, competing decisions and revoked actor immediately. Real-data support requires the reviewed privacy terms.
+[EP19](../backlog/ep19-back-office.md) defines the remaining tasks. The [backoffice](../../product/backoffice.md) is the operator model (EDR-436). Applicable Stage D decisions remain required. Test staff/company session confusion, foreign scope, unsupported category, expiry, failed audit, competing decisions and revoked actor immediately. Real-data support requires the reviewed privacy terms.

@@ -2,6 +2,7 @@ package com.anpfuel.domain.notification
 
 import com.anpfuel.domain.valueobject.FuelProduct
 import com.anpfuel.domain.valueobject.SurveyWeek
+import com.anpfuel.domain.weather.WeatherAlert
 
 /** Where an item of the Notifications screen came from (B-BR-NOTIF-01). */
 enum class AppNotificationSource { ACCOUNT, LOCAL }
@@ -40,6 +41,13 @@ sealed interface AppNotificationContent {
 
     /** `local.new_week`: a newer ANP survey week was imported. */
     data class NewSurveyWeek(val startIso: String, val endIso: String) : AppNotificationContent
+
+    /** `local.weather_alert`: an INMET alert for the chosen municipality (B-BR-NOTIF-10). */
+    data class WeatherWarning(
+        val alert: WeatherAlert,
+        val municipality: String,
+        val stateAbbreviation: String,
+    ) : AppNotificationContent
 }
 
 /** One fuel that got cheaper: the new average and the drop, both in milli-BRL. */

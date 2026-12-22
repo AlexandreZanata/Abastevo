@@ -99,18 +99,20 @@ type ProfileClaim struct {
 }
 
 type RepresentationGrant struct {
-	ID           pgtype.UUID        `json:"id"`
-	AccountID    pgtype.UUID        `json:"account_id"`
-	StationID    pgtype.UUID        `json:"station_id"`
-	OperatorCnpj string             `json:"operator_cnpj"`
-	Role         string             `json:"role"`
-	Scopes       string             `json:"scopes"`
-	Version      int32              `json:"version"`
-	Status       string             `json:"status"`
-	ClaimID      pgtype.UUID        `json:"claim_id"`
-	DecisionID   pgtype.UUID        `json:"decision_id"`
-	ValidFrom    pgtype.Timestamptz `json:"valid_from"`
-	ValidTo      pgtype.Timestamptz `json:"valid_to"`
+	ID              pgtype.UUID        `json:"id"`
+	AccountID       pgtype.UUID        `json:"account_id"`
+	StationID       pgtype.UUID        `json:"station_id"`
+	OperatorCnpj    string             `json:"operator_cnpj"`
+	Role            string             `json:"role"`
+	Scopes          string             `json:"scopes"`
+	Version         int32              `json:"version"`
+	Status          string             `json:"status"`
+	ClaimID         pgtype.UUID        `json:"claim_id"`
+	DecisionID      pgtype.UUID        `json:"decision_id"`
+	ValidFrom       pgtype.Timestamptz `json:"valid_from"`
+	ValidTo         pgtype.Timestamptz `json:"valid_to"`
+	StatusReason    string             `json:"status_reason"`
+	StatusChangedAt pgtype.Timestamptz `json:"status_changed_at"`
 }
 
 type StationAnnouncedPrice struct {

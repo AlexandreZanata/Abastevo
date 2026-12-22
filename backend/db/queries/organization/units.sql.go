@@ -145,6 +145,54 @@ func (q *Queries) InsertOperatingUnitReceipt(ctx context.Context, arg InsertOper
 	return err
 }
 
+const listActivePlaces = `-- name: ListActivePlaces :many
+SELECT p.id::text AS id,p.name::text AS name,p.code::text AS code FROM (
+ SELECT u.id,u.name,u.code FROM org_units u WHERE $1::text='UNIT' AND u.org_id=CAST($2::text AS uuid) AND u.state='ACTIVE'
+ UNION ALL
+ SELECT c.id,c.name,c.code FROM org_cost_centres c WHERE $1::text='COST_CENTRE' AND c.org_id=CAST($2::text AS uuid) AND c.state='ACTIVE'
+) p WHERE NULLIF($3::text,'') IS NULL OR p.id>CAST(NULLIF($3::text,'') AS uuid)
+ORDER BY p.id LIMIT $4::int
+`
+
+type ListActivePlacesParams struct {
+	Kind     string `json:"kind"`
+	OrgID    string `json:"org_id"`
+	AfterID  string `json:"after_id"`
+	RowLimit int32  `json:"row_limit"`
+}
+
+type ListActivePlacesRow struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Code string `json:"code"`
+}
+
+// Names of what a record can be put in (B-BR-EMP-730).
+func (q *Queries) ListActivePlaces(ctx context.Context, arg ListActivePlacesParams) ([]ListActivePlacesRow, error) {
+	rows, err := q.db.Query(ctx, listActivePlaces,
+		arg.Kind,
+		arg.OrgID,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActivePlacesRow
+	for rows.Next() {
+		var i ListActivePlacesRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Code); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOperatingUnits = `-- name: ListOperatingUnits :many
 SELECT id::text AS id,name,code,time_zone,COALESCE(establishment_id::text,'')::text AS establishment_id,
  municipality_code,state,revision FROM org_units WHERE org_id=CAST($1::text AS uuid)

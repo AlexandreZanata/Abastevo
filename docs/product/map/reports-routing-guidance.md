@@ -119,6 +119,26 @@ BUC-MAP22-STATION-ORIGIN: tap Directions on a station card with a recent map
 fix -> see the route preview without editing the origin. Verify fused and
 network fallback, expired and inaccurate fixes, and cancellation before a fix.
 
+### Tolls on the planned route
+
+B-BR-MAP-ROUTE-TOLL-01. A finished preview lists the tolls on the way and their
+total for one vehicle class, matched on the device (B-BR-ROAD-03 and 04 in
+[road costs](../road-costs.md)). The class is remembered on the device. The
+total says how many tolls have no price, are charged by distance or are not
+confirmed. Weekend prices apply when today is Saturday or Sunday.
+
+- The route card shows one line with the total; it opens the full list. The
+  route editor shows the same list under the estimate.
+- Fuel is added only when a vehicle has a saved consumption and its city has an
+  ANP price; vehicle, consumption, price, city and week are shown.
+- "Lançar despesa" opens the ledger form in the `TOLLS` category with the
+  total filled in. Nothing is saved until the person confirms.
+- The route goes to the trip calculator in memory. It is not written to
+  storage, to the navigation address or to a request.
+- Without a toll list the section says so; it never reads as "no tolls".
+- Tests: `FindRouteTollsUseCaseTest`, `EstimateRouteFuelUseCaseTest`,
+  `RouteTollsViewModelTest`.
+
 ### Android station directions
 
 B-BR-MAP-ROUTE-01. A driver selects a pin and taps Directions. Start the

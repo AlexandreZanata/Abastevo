@@ -67,6 +67,7 @@
             <button id="login-button" class="button-primary" type="submit" disabled>Entrar no painel</button>
           </form>
           <p class="login-note">Sua chave é pessoal. Nunca a envie a outra pessoa.</p>
+          <details class="login-note"><summary>Entro com o Google e não tenho chave</summary><p>No aplicativo, adicione um e-mail de recuperação no perfil. Depois saia da conta, toque em “Perdi minha chave” e confirme o código recebido. A chave aparece uma vez: guarde-a e cole-a aqui. Seus outros aparelhos precisarão entrar de novo.</p></details>
           <a id="request-pilot" class="button-quiet" href="/empresas/criar/">Solicitar piloto gratuito</a>
         </div>
       </section>
@@ -280,16 +281,16 @@
             <legend class="sr-only">Gerenciar frota</legend>
             <p id="fleet-mode" class="field-help"></p>
             <form id="fleet-filter" class="inline-form">
+              <label for="fleet-search">Buscar na frota</label>
+              <input id="fleet-search" type="search" maxlength="80" autocomplete="off" placeholder="Nome, placa ou número de frota">
               <label for="fleet-state">Situação</label>
               <select id="fleet-state"><option value="">Todas</option><option value="DRAFT">Rascunhos</option><option value="ACTIVE">Ativos</option><option value="INACTIVE">Inativos</option><option value="DISPOSED">Baixados</option><option value="ARCHIVED">Arquivados</option></select>
               <button type="submit" class="button-quiet">Filtrar frota</button>
             </form>
-            <label for="fleet-search">Buscar entre os veículos carregados</label>
-            <input id="fleet-search" type="search" autocomplete="off" placeholder="Nome, placa ou número de frota">
             <ul id="fleet-list" class="record-list" aria-label="Frota"></ul>
             <button id="fleet-more" type="button" class="button-quiet" hidden>Carregar mais veículos</button>
             <div class="state-actions">
-              <button id="fleet-new" type="button" class="button-primary" hidden>Cadastrar veículo</button>
+              <button id="fleet-new" type="button" class="button-primary" hidden>Cadastrar veículo, máquina ou implemento</button>
               <button id="fleet-unit-add" type="button" class="button-quiet" hidden>Adicionar unidade</button>
             </div>
             <form id="fleet-unit-form" autocomplete="off" hidden>
@@ -301,9 +302,11 @@
               <button class="button-primary" type="submit">Salvar unidade</button>
             </form>
             <form id="fleet-form" autocomplete="off" hidden>
-              <h3 id="fleet-form-title" tabindex="-1">Novo veículo</h3>
+              <h3 id="fleet-form-title" tabindex="-1">Novo cadastro na frota</h3>
               <div class="field-grid">
-                <div><label for="fleet-name">Nome do veículo</label><input id="fleet-name" maxlength="80" required></div>
+                <div><label for="fleet-type">Tipo</label><select id="fleet-type"><option value="VEHICLE">Veículo</option><option value="MACHINE">Máquina</option><option value="IMPLEMENT">Implemento</option></select></div>
+                <div><label for="fleet-basis">Uso medido em</label><select id="fleet-basis"><option value="DISTANCE">Quilômetros (hodômetro)</option><option value="HOURS">Horas (horímetro)</option></select></div>
+                <div><label for="fleet-name">Nome</label><input id="fleet-name" maxlength="80" required></div>
                 <div><label for="fleet-unit">Unidade</label><select id="fleet-unit" required></select></div>
                 <div><label for="fleet-category">Categoria</label><input id="fleet-category" required placeholder="Ex. Caminhão"></div>
                 <div><label for="fleet-number">Número de frota</label><input id="fleet-number" maxlength="20" aria-describedby="fleet-identity-help"></div>
@@ -327,12 +330,12 @@
               <dl id="fleet-fields" class="record-fields"></dl>
               <p id="fleet-next" class="setup-notice"></p>
               <form id="fleet-meter-form" autocomplete="off" hidden>
-                <label for="fleet-meter">Hodômetro atual em quilômetros</label>
+                <label id="fleet-meter-label" for="fleet-meter">Hodômetro atual em quilômetros</label>
                 <input id="fleet-meter" inputmode="decimal" required aria-describedby="fleet-meter-help">
                 <p id="fleet-meter-help" class="field-help">Use até três casas decimais, sem separador de milhar. A leitura será registrada com a hora e o fuso deste dispositivo.</p>
                 <button class="button-primary" type="submit">Registrar leitura inicial</button>
               </form>
-              <button id="fleet-activate" type="button" class="button-primary" hidden>Ativar veículo</button>
+              <button id="fleet-activate" type="button" class="button-primary" hidden>Ativar cadastro</button>
               <button id="fleet-mission" type="button" class="button-primary" hidden>Planejar missão com este veículo</button>
               <section id="meters-panel" class="employee-detail" aria-labelledby="meters-title" hidden>
                 <h4 id="meters-title">Histórico dos medidores</h4>
@@ -344,7 +347,7 @@
                       <select id="meters-filter">
                         <option value="">Todas as leituras</option><option value="VALID">Válidas</option>
                         <option value="SUSPECT">Suspeitas</option><option value="VOIDED">Anuladas</option>
-                        <option id="meters-queue" value="QUEUE" hidden>Suspeitas com leituras vizinhas</option>
+                        <option id="meters-queue" value="QUEUE" hidden>Aguardando decisão</option>
                       </select>
                     </div>
                   </div>
@@ -557,6 +560,11 @@
             <h4 id="fuels-attachments-title">Comprovantes</h4>
             <ul id="fuels-attachments" class="record-list" aria-labelledby="fuels-attachments-title"></ul>
             <p id="fuels-content-help" class="field-help"></p>
+            <section id="fuels-similar-section" aria-labelledby="fuels-similar-title" hidden>
+              <h4 id="fuels-similar-title">Abastecimentos parecidos do mesmo veículo</h4>
+              <p class="field-help">Mesmo produto, com horário próximo e quantidade ou valor igual. Se um deles é repetido, devolva ou rejeite esse registro. Se os dois aconteceram, mantenha os dois.</p>
+              <ul id="fuels-similar" class="record-list" aria-labelledby="fuels-similar-title"></ul>
+            </section>
             <h4 id="fuels-history-title">Histórico do abastecimento</h4>
             <ol id="fuels-history" class="record-list" aria-labelledby="fuels-history-title"></ol>
             <button id="fuels-begin" class="button-primary" type="button" hidden>Iniciar análise</button>
@@ -577,6 +585,18 @@
                   <div id="fuels-notes" hidden></div>
                 </div>
                 <button class="button-primary" type="submit">Registrar decisão</button>
+              </fieldset>
+            </form>
+            <form id="fuels-void" autocomplete="off" hidden>
+              <fieldset><legend>Anular este abastecimento aprovado</legend>
+                <p class="field-help">Use quando o registro aprovado estava errado. Ele sai dos custos e indicadores e continua no histórico. Se o abastecimento aconteceu de outra forma, o motorista registra um novo.</p>
+                <div class="field-grid">
+                  <div><label for="fuels-void-reason">Motivo da anulação</label>
+                    <input id="fuels-void-reason" aria-describedby="fuels-status" maxlength="560" required></div>
+                  <div><label for="fuels-void-tank">O combustível entrou no tanque deste veículo?</label>
+                    <select id="fuels-void-tank" required><option value="">Informe o que ocorreu</option><option value="yes">Sim</option><option value="no">Não</option></select></div>
+                </div>
+                <button class="button-quiet" type="submit">Anular abastecimento</button>
               </fieldset>
             </form>
           </section>
@@ -719,7 +739,12 @@
             <section id="intel-kpis-section" aria-labelledby="intel-kpis-title"><h3 id="intel-kpis-title">Indicadores e referências</h3>
               <div id="intel-filters" class="inline-form"><label for="intel-dimension">Recorte</label><select id="intel-dimension"><option value="ORG">Empresa</option><option value="UNIT">Unidade</option><option value="ASSET">Veículo ou máquina</option></select><label class="check-label"><input id="intel-include-pending" type="checkbox">Incluir registros pendentes de revisão</label></div>
               <ul id="intel-kpi-list" class="record-list" aria-labelledby="intel-kpis-title"></ul></section>
-            <section id="intel-findings-section" aria-labelledby="intel-findings-title"><div class="section-heading"><h3 id="intel-findings-title">Achados operacionais</h3><button id="intel-detect-btn" class="button-quiet" type="button">Executar detecção de achados</button></div><ul id="intel-finding-list" class="record-list" aria-labelledby="intel-findings-title"></ul></section>
+            <section id="intel-findings-section" aria-labelledby="intel-findings-title"><div class="section-heading"><h3 id="intel-findings-title">Achados operacionais</h3><button id="intel-detect-btn" class="button-quiet" type="button">Executar detecção de achados</button></div><ul id="intel-finding-list" class="record-list" aria-labelledby="intel-findings-title"></ul>
+              <form id="intel-finding-decide" autocomplete="off" hidden>
+                <div class="field-grid"><div><label for="intel-finding-choice">Achado em aberto</label><select id="intel-finding-choice" required></select></div><div><label for="intel-finding-decision">Decisão</label><select id="intel-finding-decision" required></select></div></div>
+                <label for="intel-finding-reason">Justificativa</label><textarea id="intel-finding-reason" maxlength="500" rows="3" required></textarea>
+                <button class="button-primary" type="submit">Registrar decisão</button>
+              </form></section>
             <section id="intel-maint-section" aria-labelledby="intel-maint-title"><h3 id="intel-maint-title">Planos preventivos e ordens de serviço</h3><ul id="intel-maint-list" class="record-list" aria-labelledby="intel-maint-title"></ul>
             </section>
             <section id="intel-stock-section" aria-labelledby="intel-stock-title"><h3 id="intel-stock-title">Estoque interno de combustível</h3><ul id="intel-stock-list" class="record-list" aria-labelledby="intel-stock-title"></ul>

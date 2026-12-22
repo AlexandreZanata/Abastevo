@@ -30,7 +30,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/adapters/auth"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/identity/profile"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -256,7 +256,7 @@ func testPublicProcessIdentityAndSignedWrites(t *testing.T, development bool, co
 	}
 	h.call(h.req("GET", "/health/live", nil), 200)
 	h.call(h.req("GET", "/health/ready", nil), 503)
-	if _, err := migrate.Apply(ctx, testDSN, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, testDSN, dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	if runtimeScriptMode() {

@@ -20,7 +20,7 @@ import (
 	"time"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -51,7 +51,7 @@ func testDSN(t *testing.T) string {
 func freshDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := testDSN(t)
-	if _, err := migrate.Apply(context.Background(), dsn, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(context.Background(), dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(context.Background(), dsn)
@@ -304,10 +304,10 @@ func TestPreviousSchemaUpgradeAddsMapTables(t *testing.T) {
 		}
 		previous[entry.Name()] = &fstest.MapFile{Data: raw}
 	}
-	if _, err := migrate.Apply(context.Background(), dsn, previous); err != nil {
+	if _, err := migratetest.Apply(context.Background(), dsn, previous); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(context.Background(), dsn, dbmigrations.Files)
+	applied, err := migratetest.Apply(context.Background(), dsn, dbmigrations.Files)
 	if err != nil {
 		t.Fatal(err)
 	}

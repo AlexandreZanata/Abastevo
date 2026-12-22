@@ -54,6 +54,131 @@ func (q *Queries) AllocationAt(ctx context.Context, arg AllocationAtParams) (All
 	return i, err
 }
 
+const assetTransferByID = `-- name: AssetTransferByID :one
+SELECT id::text AS id,asset_id::text AS asset_id,effective_at,request_hash,COALESCE(cancel_operation_id::text,'')::text AS cancel_operation_id,COALESCE(cancel_request_hash,'')::text AS cancel_request_hash
+FROM org_asset_transfers WHERE org_id=CAST($1::text AS uuid)
+ AND(id=CAST($2::text AS uuid) OR cancel_operation_id=CAST($2::text AS uuid))
+`
+
+type AssetTransferByIDParams struct {
+	OrgID       string `json:"org_id"`
+	OperationID string `json:"operation_id"`
+}
+
+type AssetTransferByIDRow struct {
+	ID                string             `json:"id"`
+	AssetID           string             `json:"asset_id"`
+	EffectiveAt       pgtype.Timestamptz `json:"effective_at"`
+	RequestHash       string             `json:"request_hash"`
+	CancelOperationID string             `json:"cancel_operation_id"`
+	CancelRequestHash string             `json:"cancel_request_hash"`
+}
+
+// EMP-FLEET-008: one transfer, asked or withdrawn by this operation.
+func (q *Queries) AssetTransferByID(ctx context.Context, arg AssetTransferByIDParams) (AssetTransferByIDRow, error) {
+	row := q.db.QueryRow(ctx, assetTransferByID, arg.OrgID, arg.OperationID)
+	var i AssetTransferByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.AssetID,
+		&i.EffectiveAt,
+		&i.RequestHash,
+		&i.CancelOperationID,
+		&i.CancelRequestHash,
+	)
+	return i, err
+}
+
+const cancelAssetTransfer = `-- name: CancelAssetTransfer :execrows
+UPDATE org_asset_transfers SET cancel_operation_id=CAST($1::text AS uuid),cancel_request_hash=$2::text,cancelled_by=CAST($3::text AS uuid),
+ cancelled_at=clock_timestamp(),cancel_reason=$4::text
+WHERE org_id=CAST($5::text AS uuid) AND id=CAST($6::text AS uuid) AND asset_id=CAST($7::text AS uuid) AND cancelled_at IS NULL
+`
+
+type CancelAssetTransferParams struct {
+	OperationID       string `json:"operation_id"`
+	RequestHash       string `json:"request_hash"`
+	ActorMembershipID string `json:"actor_membership_id"`
+	Reason            string `json:"reason"`
+	OrgID             string `json:"org_id"`
+	ID                string `json:"id"`
+	AssetID           string `json:"asset_id"`
+}
+
+func (q *Queries) CancelAssetTransfer(ctx context.Context, arg CancelAssetTransferParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelAssetTransfer,
+		arg.OperationID,
+		arg.RequestHash,
+		arg.ActorMembershipID,
+		arg.Reason,
+		arg.OrgID,
+		arg.ID,
+		arg.AssetID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const insertAssetTransfer = `-- name: InsertAssetTransfer :exec
+INSERT INTO org_asset_transfers(org_id,id,asset_id,sequence,unit_id,cost_centre_id,effective_at,reason,request_hash,actor_membership_id)
+VALUES(CAST($1::text AS uuid),CAST($2::text AS uuid),CAST($3::text AS uuid),$4::bigint,CAST($5::text AS uuid),
+ CAST(NULLIF($6::text,'') AS uuid),$7::timestamptz,$8::text,$9::text,CAST($10::text AS uuid))
+`
+
+type InsertAssetTransferParams struct {
+	OrgID             string             `json:"org_id"`
+	ID                string             `json:"id"`
+	AssetID           string             `json:"asset_id"`
+	Sequence          int64              `json:"sequence"`
+	UnitID            string             `json:"unit_id"`
+	CostCentreID      string             `json:"cost_centre_id"`
+	EffectiveAt       pgtype.Timestamptz `json:"effective_at"`
+	Reason            string             `json:"reason"`
+	RequestHash       string             `json:"request_hash"`
+	ActorMembershipID string             `json:"actor_membership_id"`
+}
+
+func (q *Queries) InsertAssetTransfer(ctx context.Context, arg InsertAssetTransferParams) error {
+	_, err := q.db.Exec(ctx, insertAssetTransfer,
+		arg.OrgID,
+		arg.ID,
+		arg.AssetID,
+		arg.Sequence,
+		arg.UnitID,
+		arg.CostCentreID,
+		arg.EffectiveAt,
+		arg.Reason,
+		arg.RequestHash,
+		arg.ActorMembershipID,
+	)
+	return err
+}
+
+const lastAssetTransfer = `-- name: LastAssetTransfer :one
+SELECT COALESCE(max(sequence),0)::bigint AS sequence,
+ COALESCE((array_agg(id::text ORDER BY sequence DESC) FILTER(WHERE cancelled_at IS NULL))[1],'')::text AS standing_id
+FROM org_asset_transfers WHERE org_id=CAST($1::text AS uuid) AND asset_id=CAST($2::text AS uuid)
+`
+
+type LastAssetTransferParams struct {
+	OrgID   string `json:"org_id"`
+	AssetID string `json:"asset_id"`
+}
+
+type LastAssetTransferRow struct {
+	Sequence   int64  `json:"sequence"`
+	StandingID string `json:"standing_id"`
+}
+
+func (q *Queries) LastAssetTransfer(ctx context.Context, arg LastAssetTransferParams) (LastAssetTransferRow, error) {
+	row := q.db.QueryRow(ctx, lastAssetTransfer, arg.OrgID, arg.AssetID)
+	var i LastAssetTransferRow
+	err := row.Scan(&i.Sequence, &i.StandingID)
+	return i, err
+}
+
 const listAssetCostCentrePeriods = `-- name: ListAssetCostCentrePeriods :many
 SELECT cost_centre_id::text AS target_id,valid_from,valid_to,recorded_at FROM org_asset_cost_centre_periods
 WHERE org_id=CAST($1::text AS uuid) AND asset_id=CAST($2::text AS uuid)
@@ -94,6 +219,67 @@ func (q *Queries) ListAssetCostCentrePeriods(ctx context.Context, arg ListAssetC
 			&i.ValidFrom,
 			&i.ValidTo,
 			&i.RecordedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAssetTransfers = `-- name: ListAssetTransfers :many
+SELECT id::text AS id,sequence,unit_id::text AS unit_id,COALESCE(cost_centre_id::text,'')::text AS cost_centre_id,effective_at,reason,recorded_at,cancelled_at,cancel_reason
+FROM org_asset_transfers WHERE org_id=CAST($1::text AS uuid) AND asset_id=CAST($2::text AS uuid)
+ AND($3::bigint=0 OR sequence<$3::bigint)
+ORDER BY sequence DESC LIMIT $4::int
+`
+
+type ListAssetTransfersParams struct {
+	OrgID          string `json:"org_id"`
+	AssetID        string `json:"asset_id"`
+	BeforeSequence int64  `json:"before_sequence"`
+	RowLimit       int32  `json:"row_limit"`
+}
+
+type ListAssetTransfersRow struct {
+	ID           string             `json:"id"`
+	Sequence     int64              `json:"sequence"`
+	UnitID       string             `json:"unit_id"`
+	CostCentreID string             `json:"cost_centre_id"`
+	EffectiveAt  pgtype.Timestamptz `json:"effective_at"`
+	Reason       string             `json:"reason"`
+	RecordedAt   pgtype.Timestamptz `json:"recorded_at"`
+	CancelledAt  pgtype.Timestamptz `json:"cancelled_at"`
+	CancelReason string             `json:"cancel_reason"`
+}
+
+func (q *Queries) ListAssetTransfers(ctx context.Context, arg ListAssetTransfersParams) ([]ListAssetTransfersRow, error) {
+	rows, err := q.db.Query(ctx, listAssetTransfers,
+		arg.OrgID,
+		arg.AssetID,
+		arg.BeforeSequence,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAssetTransfersRow
+	for rows.Next() {
+		var i ListAssetTransfersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Sequence,
+			&i.UnitID,
+			&i.CostCentreID,
+			&i.EffectiveAt,
+			&i.Reason,
+			&i.RecordedAt,
+			&i.CancelledAt,
+			&i.CancelReason,
 		); err != nil {
 			return nil, err
 		}

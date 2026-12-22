@@ -17,7 +17,7 @@ import (
 	evidence "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/evidence"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/evidence/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func finalVerifyingFixture(t *testing.T, s *Store) (domain.Session, ObjectData) {
@@ -190,7 +190,7 @@ func TestFinalOutputUpgradeInventoriesLegacyCopies(t *testing.T) {
 	ctx := context.Background()
 	ready := readyFixture(t, s, newUUIDv4must(t), "legacy-ready")
 	orphan, _ := finalVerifyingFixture(t, s)
-	applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target)
+	applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target)
 	if err != nil || len(applied) != 1 || applied[0] != "000068" {
 		t.Fatal(applied, err)
 	}
@@ -202,7 +202,7 @@ func TestFinalOutputUpgradeInventoriesLegacyCopies(t *testing.T) {
 	if err != nil || row.State != "PENDING" || uuidString(row.SessionID) != orphan.ID {
 		t.Fatal("legacy potential orphan lost", row, err)
 	}
-	if applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
 		t.Fatal(applied, err)
 	}
 }

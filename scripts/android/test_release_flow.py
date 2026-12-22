@@ -51,6 +51,19 @@ class ReleaseRules(unittest.TestCase):
 
 if __name__=='__main__':unittest.main()
 
+class DeliveredOnce(unittest.TestCase):
+ PATH='.github/workflows/android-play-deploy.yml'
+ def answer(self,runs,jobs):
+  from unittest.mock import patch
+  with patch.object(f,'gh',return_value={'jobs':jobs}):return f.delivered(runs,A,f.REPOSITORY+'/'+self.PATH+'@refs/heads/main')
+ def test_only_a_finished_delivery_of_the_same_commit_counts(self):
+  run={'id':1,'path':self.PATH,'head_sha':A,'conclusion':'success'}
+  done=[{'name':'gate','conclusion':'success'},{'name':'deploy','conclusion':'success'}]
+  self.assertTrue(self.answer([run],done))
+  self.assertFalse(self.answer([run],[done[0],{'name':'deploy','conclusion':'skipped'}]))
+  for change in ({'conclusion':'failure'},{'conclusion':None},{'head_sha':B},{'path':'.github/workflows/android-release.yml'}):
+   self.assertFalse(self.answer([{**run,**change}],done),change)
+  self.assertFalse(self.answer([],done))
 class FinalGateRecheck(unittest.TestCase):
  def test_stale_or_newly_failed_checks_refuse_signing_and_publication(self):
   from unittest.mock import patch

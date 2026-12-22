@@ -13,6 +13,7 @@ import (
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
 	d "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -106,17 +107,17 @@ func TestReviewCorrectionsUpgradePopulatedChainAndRecover(t *testing.T) {
 	}
 	last := corrections[len(corrections)-1]
 	broken[last] = &fstest.MapFile{Data: append(append([]byte(nil), current[last].Data...), []byte("\nSELECT 1/0;\n")...)}
-	if _, e := migrate.Apply(t.Context(), f.AdminDSN, broken); e == nil || !strings.Contains(e.Error(), "SQLSTATE 22012") {
+	if _, e := migratetest.Apply(t.Context(), f.AdminDSN, broken); e == nil || !strings.Contains(e.Error(), "SQLSTATE 22012") {
 		t.Fatal("did not reach injected correction outage", e)
 	}
 	var recorded bool
 	if e := f.Admin.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version='000183')`).Scan(&recorded); e != nil || recorded || roleGuard() != guard || snapshot() != before {
 		t.Fatal("failed correction left a partial definition, ledger entry or row change", e)
 	}
-	if applied, e := migrate.Apply(t.Context(), f.AdminDSN, current); e != nil || len(applied) != 1 || applied[0] != "000183" {
+	if applied, e := migratetest.Apply(t.Context(), f.AdminDSN, current); e != nil || len(applied) != 1 || applied[0] != "000183" {
 		t.Fatal("correction recovery", applied, e)
 	}
-	if applied, e := migrate.Apply(t.Context(), f.AdminDSN, current); e != nil || len(applied) != 0 {
+	if applied, e := migratetest.Apply(t.Context(), f.AdminDSN, current); e != nil || len(applied) != 0 {
 		t.Fatal("correction repeated", applied, e)
 	}
 	if snapshot() != before {

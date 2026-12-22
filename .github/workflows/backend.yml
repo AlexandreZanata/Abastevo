@@ -1,5 +1,7 @@
-# Backend fast and integration gates. No secrets are used, so fork PRs run
-# the same checks. Integration fails (never skips) when PostGIS is down.
+# Backend integration gate. No secrets are used, so fork PRs run the same
+# checks. Integration fails (never skips) when PostGIS is down. Compilation,
+# unit tests, static checks and the vulnerability scan run once per commit, in
+# quick.yml.
 name: backend
 
 on:
@@ -15,32 +17,21 @@ on:
       - tools/station-prep/**
       - contracts/**
       - infra/**
-      - scripts/check-backend-fast.sh
-      - scripts/scan-secrets.sh
-      - scripts/audit-anp-source-census.py
-      - scripts/audit-enforcement-privacy.py
-      - scripts/tests/test-anp-source-census.py
-      - scripts/anp-source-canary.py
-      - scripts/tests/test-anp-source-canary.py
-      - scripts/tests/test-enforcement-privacy.py
+      - scripts/backend-integration-shard.py
+      - scripts/backend-integration-weights.json
+      - scripts/ci-verified-tree.py
       - .github/workflows/backend.yml
-      - .github/workflows/release-staging.yml
-      - scripts/check-release-workflow.sh
 
 env:
   # Pinned exact (matches backend/go.mod toolchain). Do not float back to
   # go-version-file: setup-go resolves the `go` directive to the latest
   # 1.27.x patch, and the pinned staticcheck cannot read a newer compiler's
-  # export data yet (fast/quick outage on 1.27.2, 2026-10-09). The fast gate
+  # export data yet (outage on 1.27.2, 2026-10-09). The quick gate
   # runs staticcheck under GOTOOLCHAIN=go1.27.1 until it catches up.
   # Re-pin deliberately only after verifying staticcheck AND govulncheck
   # against the new toolchain.
   GO_VERSION: '1.27.5'
   RUST_VERSION: '1.99.0'
-  SQLC_VERSION: v1.31.1
-  STATICCHECK_VERSION: v0.8.1
-  VACUUM_VERSION: v0.30.6
-  GOVULNCHECK_VERSION: v1.8.0
 
 permissions:
   contents: read
@@ -50,58 +41,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  fast:
+  scope:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    name: backend scope
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      verified: ${{ steps.tree.outputs.verified }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: backend/go.sum
-      - name: Install pinned tools
-        run: |
-          go install github.com/sqlc-dev/sqlc/cmd/sqlc@${{ env.SQLC_VERSION }}
-          GOTOOLCHAIN=go1.27.1 go install honnef.co/go/tools/cmd/staticcheck@${{ env.STATICCHECK_VERSION }}
-          go install github.com/daveshanley/vacuum@${{ env.VACUUM_VERSION }}
-          GOTOOLCHAIN=go1.27.1 go install golang.org/x/vuln/cmd/govulncheck@${{ env.GOVULNCHECK_VERSION }}
-      - name: Synthetic source census and privacy regressions
-        run: |
-          python3 scripts/tests/test-anp-source-census.py
-          python3 scripts/tests/test-anp-source-canary.py
-          python3 scripts/tests/test-enforcement-privacy.py
-      - name: Integration legs cover every test exactly once
-        run: python3 scripts/tests/test-backend-integration-shard.py
-      - name: Fast gate (no database)
-        run: bash scripts/check-backend-fast.sh
-      - name: Vulnerability scan
-        run: cd backend && govulncheck ./...
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      # On main, the same files may have passed in their pull request already.
+      - id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci-verified-tree.py check --workflow backend
 
   integration:
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    needs: scope
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.scope.outputs.verified != 'true' }}
     name: integration (${{ matrix.leg }})
     runs-on: ubuntu-latest
-    # One `go test ./...` took 44-57 min because Go runs the top-level tests of
-    # a package one after another: organization/adapters (~33 min) and
-    # platform/apicontract (~21 min) were the critical path. Legs run on
-    # separate runners with their own PostGIS and MinIO; the two largest
-    # packages are split by a stable hash of the test name and every other
-    # package runs unsharded in the rest leg. The union of the legs is exactly
-    # the former command: nothing is skipped or shortened, and
-    # scripts/tests/test-backend-integration-shard.py pins this matrix to
-    # scripts/backend-integration-shard.py.
+    # Go runs the top-level tests of a package one after another, so the three
+    # largest packages run one process per processor, two of them split by test
+    # over runners, and the others are split by package, balanced by
+    # measured time. Legs run on separate runners with their own PostGIS and
+    # MinIO. The union of the legs is the whole suite: nothing is skipped or
+    # shortened, and scripts/tests/test-backend-integration-shard.py pins this
+    # matrix to scripts/backend-integration-shard.py.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { leg: "organization adapters 1/4", package: "./internal/modules/organization/adapters", shard: 0, shards: 4 }
-          - { leg: "organization adapters 2/4", package: "./internal/modules/organization/adapters", shard: 1, shards: 4 }
-          - { leg: "organization adapters 3/4", package: "./internal/modules/organization/adapters", shard: 2, shards: 4 }
-          - { leg: "organization adapters 4/4", package: "./internal/modules/organization/adapters", shard: 3, shards: 4 }
-          - { leg: "api contract 1/2", package: "./internal/platform/apicontract", shard: 0, shards: 2 }
-          - { leg: "api contract 2/2", package: "./internal/platform/apicontract", shard: 1, shards: 2 }
-          - { leg: "other packages", package: "", shard: 0, shards: 1 }
+          - { leg: "organization adapters 1/3", package: "./internal/modules/organization/adapters", shard: 0, shards: 3 }
+          - { leg: "organization adapters 2/3", package: "./internal/modules/organization/adapters", shard: 1, shards: 3 }
+          - { leg: "organization adapters 3/3", package: "./internal/modules/organization/adapters", shard: 2, shards: 3 }
+          - { leg: "api contract", package: "./internal/platform/apicontract", shard: 0, shards: 1 }
+          - { leg: "api process", package: "./cmd/api", shard: 0, shards: 1 }
+          - { leg: "other packages 1/3", package: "", shard: 0, shards: 3 }
+          - { leg: "other packages 2/3", package: "", shard: 1, shards: 3 }
+          - { leg: "other packages 3/3", package: "", shard: 2, shards: 3 }
     services:
+      # The cluster lives in memory: every test creates and drops a database,
+      # and nothing here outlives the job.
       postgres:
         image: postgis/postgis:18-3.6@sha256:60f6ad1d21ea86a67d47780b9a0d1e1d200500f62b19293fa834d0dea80b8677
         env:
@@ -111,6 +95,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql:rw,size=6g
           --health-cmd "pg_isready -U anpfuel -d anpfuel"
           --health-interval 5s
           --health-timeout 3s
@@ -140,14 +125,24 @@ jobs:
       ANPFUEL_TEST_STORAGE_ACCESS_KEY_ID: localvalidation
       ANPFUEL_TEST_STORAGE_SECRET_ACCESS_KEY: local-validation-only-20260930
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: backend/go.sum
+          cache: false
+      # The race build has its own cache, filled by ci-cache.yml on main.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-race-${{ env.GO_VERSION }}-${{ hashFiles('backend/go.sum') }}
+          restore-keys: |
+            go-race-${{ env.GO_VERSION }}-${{ hashFiles('backend/go.sum') }}-
+            go-race-${{ env.GO_VERSION }}-
       - name: Build locked Rust source preparers
         # Only cmd/worker, directory and quality suites run the preparers; they
-        # are all in the rest leg.
+        # are all in the rest legs.
         if: matrix.package == ''
         run: |
           rustup toolchain install ${{ env.RUST_VERSION }} --profile minimal
@@ -168,19 +163,34 @@ jobs:
       - name: Enable PostGIS via the migrator
         run: cd backend && ANPFUEL_DATABASE_URL=${{ env.ANPFUEL_TEST_DATABASE_URL }} go run ./cmd/migrate
       - name: Integration tests (real PostGIS, race detector)
-        # The full organization and contract packages exceed Go's implicit 10m
-        # package deadline under the race detector on the shared runner. Keep
-        # every case with an explicit bounded limit. organization/adapters took
-        # 1121.7s (main 43b21389) after the F2 OFFL-008 review suites and timed
-        # out at 20m on PR #219 runner variance, so the bound was raised to 30m.
-        # The F3 batch adds period, document, export, notification, scope,
-        # allocation, assignment and auditor suites to that package: its local
-        # race time grew from ~620s to ~800-900s alone (1221s under load), which
-        # projects to ~27m on the shared runner, so the bound is 45m (EDR-168).
-        # The script keeps that bound per leg. No case is skipped or shortened.
+        # The bound of 45 minutes per package (EDR-168) lives in the script.
+        env:
+          INTEGRATION_TIMES: ${{ runner.temp }}/times.json
         run: |
           if [ -z "${{ matrix.package }}" ]; then
-            python3 scripts/backend-integration-shard.py --rest
+            python3 scripts/backend-integration-shard.py --rest --shard ${{ matrix.shard }} --shards ${{ matrix.shards }}
           else
             python3 scripts/backend-integration-shard.py --package "${{ matrix.package }}" --shard ${{ matrix.shard }} --shards ${{ matrix.shards }}
           fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: integration-times-${{ matrix.package == '' && 'rest' || matrix.package == './internal/platform/apicontract' && 'contract' || matrix.package == './cmd/api' && 'api' || 'organization' }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/times.json
+          retention-days: 7
+          overwrite: true
+
+  record:
+    needs: [integration]
+    name: backend record
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - id: tree
+        run: python3 scripts/ci-verified-tree.py record --workflow backend
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.tree.outputs.name }}
+          path: ${{ runner.temp }}/verified-tree.txt
+          retention-days: 14
+          overwrite: true

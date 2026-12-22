@@ -18,7 +18,7 @@ import (
 	quality "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/quality"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -98,14 +98,14 @@ func TestEnforcementStorageUpgradeRetainsLegacyHashAndReplay(t *testing.T) {
 		return h
 	}
 	before := hash()
-	applied, e := migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e := migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	if e != nil || !slices.Equal(applied, expectedMigrationsFrom(t, "000111")) {
 		t.Fatal(applied, e)
 	}
 	if hash() != before {
 		t.Fatal("legacy rows changed")
 	}
-	if a, e := migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files); e != nil || len(a) != 0 {
+	if a, e := migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files); e != nil || len(a) != 0 {
 		t.Fatal(a, e)
 	}
 	if replay, e := NewPublisher(p).PublishEvents(ctx, in, m.next); e != nil || replay != rev || hash() != before {

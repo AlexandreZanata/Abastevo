@@ -15,19 +15,26 @@ import (
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/domain"
+	roadcost "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/roadcost/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/httpapi"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/readlimit"
 	"github.com/go-chi/chi/v5"
 )
 
 // DataHandler serves every endpoint defined in contracts/openapi/commercial-v1.yaml.
 type DataHandler struct {
-	Store         *adapters.Store
-	Reader        *adapters.DataReader
-	Limiter       *adapters.TokenBucket
-	CursorSecret  []byte
-	SandboxPerMin int
-	ClientIP      func(*http.Request) netip.Addr
-	Now           func() time.Time
+	Store   *adapters.Store
+	Reader  *adapters.DataReader
+	Limiter *adapters.TokenBucket
+	// SandboxLimiter is separate so anonymous addresses never take the slots
+	// of paying keys.
+	SandboxLimiter *adapters.TokenBucket
+	CursorSecret   []byte
+	SandboxPerMin  int
+	// Roads serves the road-cost datasets; nil answers 503.
+	Roads    *roadcost.Service
+	ClientIP func(*http.Request) netip.Addr
+	Now      func() time.Time
 }
 
 func (h DataHandler) now() time.Time {
@@ -53,27 +60,37 @@ func (h DataHandler) resolveIP(r *http.Request) netip.Addr {
 
 func (h DataHandler) RegisterRoutes(r chi.Router) {
 	// Metadata
-	r.Get("/v1/data/datasets", h.authed("datasets", []string{domain.ScopeStations, domain.ScopePrices, domain.ScopeHistory, domain.ScopeRegional}, true, h.datasets))
-	r.Get("/v1/data/revisions", h.authed("revisions", []string{domain.ScopePrices, domain.ScopeHistory, domain.ScopeRegional}, true, h.revisions))
+	r.Get("/v1/data/datasets", h.authed("datasets", []string{domain.ScopeStations, domain.ScopePrices, domain.ScopeHistory, domain.ScopeRegional}, domain.CostQuery, h.datasets))
+	r.Get("/v1/data/revisions", h.authed("revisions", []string{domain.ScopePrices, domain.ScopeHistory, domain.ScopeRegional}, domain.CostQuery, h.revisions))
 
 	// Stations
-	r.Get("/v1/data/stations", h.authed("stations", []string{domain.ScopeStations}, true, h.searchStations))
-	r.Get("/v1/data/stations/nearby", h.authed("nearby", []string{domain.ScopeStations}, true, h.nearbyStations))
-	r.Get("/v1/data/stations/changes", h.authed("changes", []string{domain.ScopeStations}, true, h.stationChanges))
-	r.Get("/v1/data/stations/by-cnpj/{cnpj}", h.authed("stations", []string{domain.ScopeStations}, true, h.stationByCNPJ))
-	r.Get("/v1/data/stations/{station_id}", h.authed("stations", []string{domain.ScopeStations}, true, h.stationByID))
+	r.Get("/v1/data/stations", h.authed("stations", []string{domain.ScopeStations}, domain.CostQuery, h.searchStations))
+	r.Get("/v1/data/stations/nearby", h.authed("nearby", []string{domain.ScopeStations}, domain.CostQuery, h.nearbyStations))
+	r.Get("/v1/data/stations/changes", h.authed("changes", []string{domain.ScopeStations}, domain.CostQuery, h.stationChanges))
+	r.Get("/v1/data/stations/by-cnpj/{cnpj}", h.authed("stations", []string{domain.ScopeStations}, domain.CostQuery, h.stationByCNPJ))
+	r.Get("/v1/data/stations/{station_id}", h.authed("stations", []string{domain.ScopeStations}, domain.CostQuery, h.stationByID))
 
 	// Prices & history
-	r.Get("/v1/data/stations/{station_id}/prices", h.authed("prices", []string{domain.ScopePrices}, true, h.stationPrices))
-	r.Get("/v1/data/stations/{station_id}/prices/history", h.authed("history", []string{domain.ScopeHistory}, true, h.stationHistory))
+	r.Get("/v1/data/stations/{station_id}/prices", h.authed("prices", []string{domain.ScopePrices}, domain.CostQuery, h.stationPrices))
+	r.Get("/v1/data/stations/{station_id}/prices/history", h.authed("history", []string{domain.ScopeHistory}, domain.CostQuery, h.stationHistory))
 
 	// Benchmarks
-	r.Get("/v1/data/benchmarks/states/{uf}", h.authed("benchmarks", []string{domain.ScopePrices, domain.ScopeRegional}, true, h.stateBenchmark))
-	r.Get("/v1/data/benchmarks/municipalities/{ibge_code}", h.authed("benchmarks", []string{domain.ScopePrices, domain.ScopeRegional}, true, h.municipalityBenchmark))
-	r.Get("/v1/data/benchmarks/ranking", h.authed("ranking", []string{domain.ScopePrices, domain.ScopeRegional}, true, h.ranking))
+	r.Get("/v1/data/benchmarks/states/{uf}", h.authed("benchmarks", []string{domain.ScopePrices, domain.ScopeRegional}, domain.CostQuery, h.stateBenchmark))
+	r.Get("/v1/data/benchmarks/municipalities/{ibge_code}", h.authed("benchmarks", []string{domain.ScopePrices, domain.ScopeRegional}, domain.CostQuery, h.municipalityBenchmark))
+	r.Get("/v1/data/benchmarks/ranking", h.authed("ranking", []string{domain.ScopePrices, domain.ScopeRegional}, domain.CostQuery, h.ranking))
+
+	// Road costs: tolls, trips, freight and vehicle facts
+	roads := []string{domain.ScopeRoads}
+	r.Get("/v1/data/tolls", h.authed("roads", roads, domain.CostQuery, h.listTolls))
+	r.Get("/v1/data/tolls/{toll_id}", h.authed("roads", roads, domain.CostQuery, h.tollByID))
+	r.Get("/v1/data/trips/cost", h.authed("trips", roads, domain.CostCalculation, h.tripCost))
+	r.Get("/v1/data/freight/quote", h.authed("freight", roads, domain.CostCalculation, h.freightQuote))
+	r.Get("/v1/data/freight/floor", h.authed("roads", roads, domain.CostQuery, h.freightFloor))
+	r.Get("/v1/data/vehicles/consumption", h.authed("roads", roads, domain.CostQuery, h.vehicleConsumption))
+	r.Get("/v1/data/energy/tariffs", h.authed("roads", roads, domain.CostQuery, h.energyTariffs))
 
 	// Account usage (never consumes monthly quota)
-	r.Get("/v1/data/usage", h.authed("usage", []string{domain.ScopeUsage}, false, h.usage))
+	r.Get("/v1/data/usage", h.authed("usage", []string{domain.ScopeUsage}, domain.CostFree, h.usage))
 
 	// Public synthetic sandbox (no API key required, strict IP rate limit)
 	r.Get("/v1/data/sandbox/stations", h.sandbox(h.sandboxStations))
@@ -97,9 +114,12 @@ func (h DataHandler) sandbox(next http.HandlerFunc) http.HandlerFunc {
 		key := "sandbox:unknown"
 		if ip.IsValid() {
 			key = "sandbox:" + ip.String()
+			if subject, ok := readlimit.Subject(ip.String()); ok {
+				key = "sandbox:" + subject.String()
+			}
 		}
-		if h.Limiter != nil {
-			dec := h.Limiter.Allow(key, limit, max(5, limit/3))
+		if h.SandboxLimiter != nil {
+			dec := h.SandboxLimiter.Allow(key, limit, max(5, limit/3))
 			setRateHeaders(w, dec)
 			if !dec.Allowed {
 				w.Header().Set("Retry-After", strconv.Itoa(dec.RetrySec))
@@ -114,7 +134,7 @@ func (h DataHandler) sandbox(next http.HandlerFunc) http.HandlerFunc {
 
 type authedFn func(w http.ResponseWriter, r *http.Request, entry adapters.AuthEntry) (status int, cached bool)
 
-func (h DataHandler) authed(group string, requiredScopes []string, billable bool, fn authedFn) http.HandlerFunc {
+func (h DataHandler) authed(group string, requiredScopes []string, cost int64, fn authedFn) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		authz := r.Header.Values("Authorization")
 		if len(authz) != 1 {
@@ -150,34 +170,35 @@ func (h DataHandler) authed(group string, requiredScopes []string, billable bool
 			setRateHeaders(w, dec)
 			if !dec.Allowed {
 				w.Header().Set("Retry-After", strconv.Itoa(dec.RetrySec))
-				h.Store.RecordBillableCall(r.Context(), entry, group, "429", false)
+				h.Store.RecordCall(r.Context(), entry, group, "429", 0)
 				httpapi.WriteError(w, r, http.StatusTooManyRequests, "api.rate_limited", "rate limit exceeded", nil)
 				return
 			}
 		}
-		if billable && entry.CallsUsed >= entry.Plan.MonthlyCalls {
+		if cost > 0 && entry.CallsUsed+cost > entry.Plan.MonthlyCalls {
 			retrySec := int(time.Until(entry.TermEnd).Seconds())
 			if retrySec < 60 {
 				retrySec = 60
 			}
 			w.Header().Set("Retry-After", strconv.Itoa(retrySec))
-			h.Store.RecordBillableCall(r.Context(), entry, group, "429", false)
+			h.Store.RecordCall(r.Context(), entry, group, "429", 0)
 			httpapi.WriteError(w, r, http.StatusTooManyRequests, "api.quota_exceeded", "monthly API quota exhausted", nil)
 			return
 		}
 		w.Header().Set("Abastevo-Source-Attribution", domain.ANPAttribution)
+		w.Header().Set("Abastevo-Call-Cost", strconv.FormatInt(cost, 10))
 		status, _ := fn(w, r, entry)
 		switch {
 		case status == http.StatusNotModified:
-			h.Store.RecordBillableCall(r.Context(), entry, group, "304", false)
+			h.Store.RecordCall(r.Context(), entry, group, "304", 0)
 		case status == http.StatusOK:
-			h.Store.RecordBillableCall(r.Context(), entry, group, "2xx", billable)
+			h.Store.RecordCall(r.Context(), entry, group, "2xx", cost)
 		case status == http.StatusTooManyRequests:
-			h.Store.RecordBillableCall(r.Context(), entry, group, "429", false)
+			h.Store.RecordCall(r.Context(), entry, group, "429", 0)
 		case status >= 500:
-			h.Store.RecordBillableCall(r.Context(), entry, group, "5xx", false)
+			h.Store.RecordCall(r.Context(), entry, group, "5xx", 0)
 		default:
-			h.Store.RecordBillableCall(r.Context(), entry, group, "4xx", false)
+			h.Store.RecordCall(r.Context(), entry, group, "4xx", 0)
 		}
 	}
 }
@@ -329,7 +350,7 @@ func (h DataHandler) nearbyStations(w http.ResponseWriter, r *http.Request, _ ad
 		}
 		radiusM = v
 	}
-	if latErr != nil || lonErr != nil || lat < -90 || lat > 90 || lon < -180 || lon > 180 || radiusM < 100 || radiusM > 15000 {
+	if latErr != nil || lonErr != nil || !(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) || radiusM < 100 || radiusM > 15000 {
 		return writeDataErr(w, r, adapters.ErrBadInput), false
 	}
 	limit, err := httpapi.ParseLimit(q.Get("limit"))

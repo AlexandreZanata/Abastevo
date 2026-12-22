@@ -2,6 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {
+  attributionNote, CALL_COST, DOCS_EXPLANATION, DOCS_HOW_TO, DOCS_REFERENCE, explanationSection, freightPanel, howToSections,
+  LLMS_ROADS, parsePlans, priceTable, productSection, referenceSections,
+} from './road-costs.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -97,7 +101,7 @@ write(
   'llms.txt',
   `# Abastevo Data API
 
-> Managed REST API for Brazilian fuel station registry, official ANP prices, organized history, incremental changes and regional benchmarks.
+> Managed REST API for Brazilian fuel station registry, official ANP prices, organized history, incremental changes, regional benchmarks, road tolls, trip costs and freight floor quotes.
 
 - Overview & Pricing: https://developers.abastevo.com.br/developers/
 - Documentation (Diátaxis): https://developers.abastevo.com.br/developers/docs/
@@ -111,7 +115,7 @@ write(
 
 Prices use exact integer milli-BRL (5899 = R$ 5.899). Mandatory attribution: "Fonte: ANP".
 304 Not Modified responses do not consume monthly quota.
-`,
+${LLMS_ROADS}`,
 );
 
 // Extract exact terms text from backend Go constant so legal text cannot drift.
@@ -122,6 +126,9 @@ const termsGo = fs.readFileSync(
 const termsMatch = termsGo.match(/TermsTextPTBR = `([\s\S]*?)`/);
 if (!termsMatch) throw new Error('Could not extract TermsTextPTBR from domain/terms.go');
 const termsText = termsMatch[1];
+
+const plans = parsePlans(fs.readFileSync(path.join(REPO_ROOT, 'backend', 'internal', 'modules', 'commercialapi', 'domain', 'plan.go'), 'utf8'));
+const docsLinks = (links) => links.map(([id, label]) => `<li><a href="#${id}">${label}</a></li>`).join('\n          ');
 
 // 1. Landing (/developers/)
 write(
@@ -180,6 +187,8 @@ write(
       </div>
     </section>
 
+    ${productSection()}
+
     <section id="planos">
       <h2>Planos e preços</h2>
       <p class="muted">Cota rígida sem cobrança surpresa. Respostas <code>304 Not Modified</code>, erros <code>4xx</code>/<code>429</code>/<code>5xx</code> e <code>/usage</code> não consomem cota.</p>
@@ -233,6 +242,7 @@ write(
           <a class="btn btn-primary" href="/developers/console/">Assinar Scale</a>
         </div>
       </div>
+      ${priceTable(plans)}
     </section>
 
     <section>
@@ -240,8 +250,10 @@ write(
       <div class="grid grid-2">
         <div class="card"><h3>Por que usar valores em <code>milli_brl</code>?</h3><p class="muted">Combustíveis no Brasil usam três casas decimais (ex.: R$ 5,899). Inteiros evitam erros de ponto flutuante em ERPs e faturas.</p></div>
         <div class="card"><h3>Os preços são em tempo real na bomba?</h3><p class="muted">Não. O MVP comercial expõe preços oficiais semanais da ANP com semana de referência e checksum. Dados comunitários permanecem fora da API paga até revisão jurídica.</p></div>
-        <div class="card"><h3>Preciso exibir atribuição da fonte?</h3><p class="muted">Sim. Exiba <code>Fonte: ANP</code>, link oficial e período de referência onde preços ou benchmarks aparecerem.</p></div>
+        <div class="card"><h3>Preciso exibir atribuição da fonte?</h3><p class="muted">Sim. Exiba <code>Fonte: ANP</code>, link oficial e período de referência onde preços ou benchmarks aparecerem. Pedágios, frete e consumo têm <a href="/developers/docs/#atribuicao">créditos próprios</a>.</p></div>
         <div class="card"><h3>Como funcionam Pix, Boleto e Nota Fiscal?</h3><p class="muted">O beta usa assinatura recorrente via Stripe. Pix, Boleto e NFS-e automatizada para PJ entram na etapa de GA comercial via Asaas.</p></div>
+        <div class="card"><h3>Quanto usa um cálculo de frete?</h3><p class="muted">Cinco chamadas da cota, no plano que você já tem. Uma consulta comum usa uma. Veja o <a href="#preco-por-consulta">preço por consulta</a>.</p></div>
+        <div class="card"><h3>A base de pedágios é aberta?</h3><p class="muted">Sim. Baixe de graça em <a href="https://abastevo.com.br/pedagios/#dados-abertos">abastevo.com.br/pedagios</a>, sob a ODbL 1.0. A API cobra pela consulta, pela rota e pela hospedagem.</p></div>
       </div>
     </section>`,
   }),
@@ -265,19 +277,22 @@ write(
           <li><a href="#etag">Cache com ETag / 304 grátis</a></li>
           <li><a href="#rotacao">Rotação de chave sem downtime</a></li>
           <li><a href="#delta">Sync incremental no ERP</a></li>
-          <li><a href="#atribuicao">Atribuição ANP obrigatória</a></li>
+          <li><a href="#atribuicao">Atribuição obrigatória</a></li>
+          ${docsLinks(DOCS_HOW_TO)}
         </ul>
         <h4>Reference</h4>
         <ul>
           <li><a href="#erros">Códigos de erro</a></li>
           <li><a href="#headers">Headers RateLimit e HTTP</a></li>
           <li><a href="#escopos">Escopos de chave</a></li>
+          ${docsLinks(DOCS_REFERENCE)}
           <li><a href="/developers/reference/">OpenAPI 3.1 interativo →</a></li>
         </ul>
         <h4>Explanation</h4>
         <ul>
           <li><a href="#metodologia">Metodologia e corte ≥ 5 postos</a></li>
           <li><a href="#privacidade">Privacidade em /nearby</a></li>
+          ${docsLinks(DOCS_EXPLANATION)}
           <li><a href="#versionamento">Versionamento e depreciação</a></li>
         </ul>
       </aside>
@@ -324,7 +339,10 @@ curl -sS "https://api.abastevo.com.br/v1/data/stations?state=SP&amp;limit=5" \\
           <h2>How-to: atribuição obrigatória (Fonte: ANP)</h2>
           <p>Exiba próximo aos valores exibidos ao usuário final:</p>
           <pre><code>Dados oficiais: Fonte: ANP (semana de 06/12/2026 a 12/12/2026) — https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos</code></pre>
+          ${attributionNote()}
         </section>
+
+        ${howToSections()}
 
         <section id="erros">
           <h2>Reference: códigos de erro</h2>
@@ -335,10 +353,11 @@ curl -sS "https://api.abastevo.com.br/v1/data/stations?state=SP&amp;limit=5" \\
               <tr><td>401</td><td><code>api.unauthorized</code></td><td>Chave ausente, malformada, expirada ou revogada.</td></tr>
               <tr><td>403</td><td><code>api.scope_denied</code></td><td>Chave não possui o escopo necessário.</td></tr>
               <tr><td>403</td><td><code>api.ip_not_allowed</code></td><td>IP de origem fora da allowlist configurada.</td></tr>
-              <tr><td>404</td><td><code>api.not_found</code></td><td>Posto ou recurso inexistente.</td></tr>
+              <tr><td>404</td><td><code>api.not_found</code></td><td>Posto, cidade, rota ou recurso inexistente.</td></tr>
               <tr><td>429</td><td><code>api.rate_limited</code></td><td>Limite por minuto excedido. Respeite <code>Retry-After</code>.</td></tr>
               <tr><td>429</td><td><code>api.quota_exceeded</code></td><td>Cota mensal atingida (hard cap). Respeite <code>Retry-After</code> ou faça upgrade.</td></tr>
               <tr><td>503</td><td><code>api.source_withdrawn</code></td><td>Revisão de fonte retirada temporariamente.</td></tr>
+              <tr><td>503</td><td><code>api.unavailable</code></td><td>Base temporariamente fora do ar. Tente de novo depois.</td></tr>
             </tbody>
           </table>
         </section>
@@ -348,7 +367,8 @@ curl -sS "https://api.abastevo.com.br/v1/data/stations?state=SP&amp;limit=5" \\
           <ul>
             <li><code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, <code>RateLimit-Reset</code> (IETF draft).</li>
             <li><code>Retry-After</code> (RFC 9110) em respostas <code>429</code>.</li>
-            <li><code>Abastevo-Source-Attribution: Fonte: ANP</code>.</li>
+            <li><code>Abastevo-Source-Attribution: Fonte: ANP</code> (nos dados de estrada, a fonte de cada base).</li>
+            <li><code>Abastevo-Call-Cost</code>: chamadas da cota que uma resposta <code>200</code> usa.</li>
             <li><code>X-Request-ID</code> (incluir em tickets de suporte).</li>
             <li><code>Deprecation</code> / <code>Sunset</code> (RFC 8594) quando um endpoint entrar em depreciação.</li>
           </ul>
@@ -363,10 +383,14 @@ curl -sS "https://api.abastevo.com.br/v1/data/stations?state=SP&amp;limit=5" \\
               <tr><td><code>prices.read</code></td><td><code>/datasets</code>, <code>/revisions</code>, <code>/stations/{id}/prices</code>, <code>/benchmarks/*</code></td></tr>
               <tr><td><code>history.read</code></td><td><code>/datasets</code>, <code>/revisions</code>, <code>/stations/{id}/prices/history</code></td></tr>
               <tr><td><code>regional.read</code></td><td><code>/datasets</code>, <code>/revisions</code>, <code>/benchmarks/*</code> (compatível com Abastevo Empresas)</td></tr>
+              <tr><td><code>roads.read</code></td><td><code>/tolls</code>, <code>/tolls/{toll_id}</code>, <code>/trips/cost</code>, <code>/freight/quote</code>, <code>/freight/floor</code>, <code>/vehicles/consumption</code>, <code>/energy/tariffs</code></td></tr>
               <tr><td><code>usage.read</code></td><td><code>/usage</code></td></tr>
             </tbody>
           </table>
+          <p>O escopo não muda depois da emissão. Para usar <code>roads.read</code> em uma integração antiga, emita outra chave com ele.</p>
         </section>
+
+        ${referenceSections()}
 
         <section id="metodologia">
           <h2>Explanation: metodologia e mínimo de 5 postos</h2>
@@ -377,6 +401,8 @@ curl -sS "https://api.abastevo.com.br/v1/data/stations?state=SP&amp;limit=5" \\
           <h2>Explanation: privacidade em /stations/nearby</h2>
           <p>As coordenadas <code>lat</code> e <code>lon</code> enviadas pelo cliente são usadas somente na consulta PostGIS em trânsito: nunca são gravadas em banco, cache, métricas, logs ou mensagens de erro.</p>
         </section>
+
+        ${explanationSection()}
 
         <section id="versionamento">
           <h2>Explanation: versionamento e depreciação</h2>
@@ -468,6 +494,17 @@ write(
       <h1>Changelog</h1>
       <p class="muted">Formato baseado em <a href="https://keepachangelog.com/pt-BR/1.1.0/">Keep a Changelog 1.1.0</a> e SemVer.</p>
       <div class="card">
+        <h2>[1.1.0] — 2026-12-21</h2>
+        <h3>Adicionado</h3>
+        <ul>
+          <li>Pedágios: <code>/v1/data/tolls</code> e <code>/v1/data/tolls/{toll_id}</code>, com preço por categoria, fonte, data e situação.</li>
+          <li>Cálculos: <code>/v1/data/trips/cost</code> e <code>/v1/data/freight/quote</code>, com ${CALL_COST.calculation} chamadas da cota por resposta <code>200</code>.</li>
+          <li>Tabelas: <code>/v1/data/freight/floor</code>, <code>/v1/data/vehicles/consumption</code> e <code>/v1/data/energy/tariffs</code>.</li>
+          <li>Escopo <code>roads.read</code> e header <code>Abastevo-Call-Cost</code>.</li>
+          <li>Painel de cálculo de frete no console.</li>
+        </ul>
+      </div>
+      <div class="card">
         <h2>[1.0.0] — 2026-12-20</h2>
         <h3>Adicionado</h3>
         <ul>
@@ -551,7 +588,7 @@ write(
     description: 'Gerencie seu workspace, chaves de API, cotas e assinatura da Abastevo API.',
     active: '',
     noindex: true,
-    scripts: ['console.js'],
+    scripts: ['console.js', 'freight-panel.js'],
     body: `
     <section>
       <h1>Console do Desenvolvedor</h1>
@@ -650,6 +687,7 @@ write(
               <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="prices.read" checked /> prices.read</label>
               <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="history.read" checked /> history.read</label>
               <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="regional.read" checked /> regional.read</label>
+              <label style="display:inline-flex;gap:6px;margin-right:12px;"><input type="checkbox" name="scope" value="roads.read" checked /> roads.read</label>
               <label style="display:inline-flex;gap:6px;"><input type="checkbox" name="scope" value="usage.read" checked /> usage.read</label>
             </div>
             <div><label for="key-allowlist">IP / CIDR allowlist (opcional — Business/Scale, separado por vírgula)</label><input id="key-allowlist" type="text" placeholder="203.0.113.10, 198.51.100.0/24" /></div>
@@ -671,6 +709,8 @@ write(
             <tbody id="keys-tbody"></tbody>
           </table>
         </section>
+
+        ${freightPanel()}
       </div>
     </section>`,
   }),

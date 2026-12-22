@@ -10,7 +10,7 @@ import (
 	"testing/fstest"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -67,14 +67,14 @@ func testStationFactsUpgrade(t *testing.T, version, file, table, column string) 
 		t.Fatal(err)
 	}
 	files[file] = &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;")...)}
-	if _, err := migrate.Apply(ctx, dsn, files); err == nil {
+	if _, err := migratetest.Apply(ctx, dsn, files); err == nil {
 		t.Fatal("failed upgrade committed")
 	}
 	var columns int
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_name=$1 AND column_name=$2", table, column).Scan(&columns); err != nil || columns != 0 {
 		t.Fatal("partial migration", columns, err)
 	}
-	if _, err := migrate.Apply(ctx, dsn, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, "UPDATE directory_stations SET facts_source_clock=now(),facts_source_checksum=NULL WHERE id=$1::uuid", id); err == nil {
@@ -95,7 +95,7 @@ func testStationFactsUpgrade(t *testing.T, version, file, table, column string) 
 			t.Fatal("legacy assertion changed", oldStreet, absent, err)
 		}
 	}
-	applied, err := migrate.Apply(ctx, dsn, dbmigrations.Files)
+	applied, err := migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil || len(applied) != 0 {
 		t.Fatal("upgrade replay", applied, err)
 	}

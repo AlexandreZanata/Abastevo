@@ -74,7 +74,7 @@ func storeError(ctx context.Context, err error) error {
 		return app.ErrOperationReused
 	}
 	for _, known := range []error{access.ErrNoMembership, access.ErrMembershipSuspended, access.ErrOrgSuspended, access.ErrOrgArchived, access.ErrSetupIncomplete, access.ErrFreshAuthRequired, access.ErrEntitlementRequired, access.ErrUnauthenticated, permission.ErrPermissionDenied, permission.ErrResourceNotFound,
-		app.ErrOperationReused, app.ErrNotFound, app.ErrUnavailable, app.ErrUnauthenticated, period.ErrConflict, period.ErrTransition, period.ErrInvalid, period.ErrReasonRequired, period.ErrReasonInvalid} {
+		app.ErrPolicyInvalid, app.ErrPolicyConflict, app.ErrOperationReused, app.ErrNotFound, app.ErrUnavailable, app.ErrUnauthenticated, period.ErrConflict, period.ErrTransition, period.ErrInvalid, period.ErrReasonRequired, period.ErrReasonInvalid} {
 		if errors.Is(err, known) {
 			return err
 		}

@@ -10,6 +10,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -46,7 +47,7 @@ func TestCapabilityMigrationUpgradeFailureRetryAndPreviousCompatibility(t *testi
 	}
 	current[name] = &fstest.MapFile{Data: raw}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); err == nil {
 		t.Fatal("broken migration succeeded")
 	}
 	var clean bool
@@ -54,7 +55,7 @@ func TestCapabilityMigrationUpgradeFailureRetryAndPreviousCompatibility(t *testi
 		AND NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version='000166')`).Scan(&clean); err != nil || !clean {
 		t.Fatal("failed migration left state", err)
 	}
-	applied, err := migrate.Apply(ctx, f.AdminDSN, current)
+	applied, err := migratetest.Apply(ctx, f.AdminDSN, current)
 	if err != nil || len(applied) != 1 || applied[0] != "000166" {
 		t.Fatal(applied, err)
 	}
@@ -64,7 +65,7 @@ func TestCapabilityMigrationUpgradeFailureRetryAndPreviousCompatibility(t *testi
 	if err := migrate.Check(ctx, f.Admin, current); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
 		t.Fatal("migration was not idempotent", applied, err)
 	}
 	var count int

@@ -2,6 +2,7 @@ import { type CompanyTransport } from './api.js';
 import { money } from './format.js';
 import { controls } from './privatepanel.js';
 import { Maintenance, ACTIONS, DUE, KINDS, LINES, OCCURRENCES, STATES, TABS, type Fields, type OrderFields } from './maintenance.js';
+import { KIND, supplierLabel } from './suppliers.js';
 
 type State = Maintenance['state'];
 const date = (iso: string) => iso.split('-').reverse().join('/');
@@ -47,6 +48,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
   const description = input(fields, 'description', 'Descrição do serviço'); description.maxLength = 1000;
   const tolerance = input(fields, 'tolerance', 'Tolerância sobre o valor aprovado (%)', 'number');
   tolerance.min = '0'; tolerance.max = '100'; tolerance.defaultValue = '10';
+  const supplier = select(fields, 'supplier', 'Fornecedor (opcional)', {}, false);
   const invoice = select(fields, 'invoice', 'Exigir nota fiscal no fechamento', yesNo);
   button(create, 'create', 'Abrir ordem de serviço');
   const caption = make(panel, 'h3', 'caption');
@@ -60,6 +62,11 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     const v = c.state.vehicles.find(item => item.id === id);
     return v ? assetLabel(v) : 'Veículo fora da lista consultada';
   };
+  // Shops and parts come first; any other registered supplier can be chosen.
+  const offered = () => {
+    const names = c.state.suppliers.filter(v => !v.archived), first = names.filter(v => v.kinds.includes('WORKSHOP') || v.kinds.includes('PARTS'));
+    return Object.fromEntries([['', 'Não informado'], ...[...first, ...names.filter(v => !first.includes(v))].map(v => [v.id, v.name + ' · ' + v.kinds.map(k => KIND[k]).join(', ')])]);
+  };
   function newItem() {
     plan.hidden = !asset.value || !c.has(TABS.plans);
     order.hidden = !asset.value || !c.has(TABS.orders);
@@ -69,7 +76,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
   create.onsubmit = e => {
     e.preventDefault();
     if (!asset.value || !ask('Abrir ordem para ' + assetName(asset.value))) return;
-    void c.create(asset.value, { kind: kind.value, description: description.value, tolerance: tolerance.value, invoice: c.state.authority?.organization.dataMode === 'PILOT' ? 'no' : invoice.value }, browser.crypto.randomUUID());
+    void c.create(asset.value, { kind: kind.value, description: description.value, tolerance: tolerance.value, supplier: supplier.value, invoice: c.state.authority?.organization.dataMode === 'PILOT' ? 'no' : invoice.value }, browser.crypto.randomUUID());
   };
   createPlan.onsubmit = e => {
     e.preventDefault();
@@ -146,6 +153,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
     start('OS nº ' + v.number + ' · ' + STATES[v.state] + ' · Revisão ' + v.revision);
     make(detail, 'p', '', assetName(v.asset) + ' · ' + KINDS[v.kind] + ' · ' + v.description);
     make(detail, 'p', '', 'Tolerância de ' + v.tolerance + '%' + (v.required ? ' · Nota fiscal obrigatória' : '') + (v.invoice ? ' · Nota vinculada' : ''));
+    if (v.supplier) make(detail, 'p', '', 'Fornecedor · ' + supplierLabel(c.state.suppliers, v.supplier));
     if (v.hold) make(detail, 'strong', '', 'Veículo indisponível para uso.');
     if (v.reason) make(detail, 'p', '', 'Motivo registrado · ' + v.reason);
     if (v.quote !== undefined) make(detail, 'p', '', 'Orçamento de ' + money(v.quote) + (v.until ? ' · Válido até ' + date(v.until) : ''));
@@ -171,7 +179,10 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
         const grid = area(extra, 'field-grid');
         const quote = input(grid, 'quote', 'Valor do orçamento (R$)');
         const until = input(grid, 'until', 'Validade (opcional)', 'date', false);
-        collect = () => ({ quote: quote.value, until: until.value });
+        const names = offered(), chosen = select(grid, 'quote-supplier', 'Fornecedor do orçamento', names, false);
+        if (v.supplier && Object.hasOwn(names, v.supplier)) chosen.value = v.supplier;
+        else if (v.supplier) chosen.options[0].textContent = 'Manter o fornecedor da ordem';
+        collect = () => ({ quote: quote.value, until: until.value, supplier: chosen.value });
       } else if (key === 'CANCEL' || key === 'REJECT' || key === 'RETURN' || key === 'APPROVE') {
         const reason = input(extra, 'reason', key === 'APPROVE' ? 'Observação (opcional)' : 'Motivo da decisão', 'text', key !== 'APPROVE');
         reason.maxLength = 500; reason.spellcheck = false;
@@ -191,7 +202,7 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       void c.change(v, action.value as keyof typeof ACTIONS, collect(), browser.crypto.randomUUID());
     };
   }
-  let priorOrders: State['orders'] = [], priorVehicles: State['vehicles'] = [];
+  let priorOrders: State['orders'] = [], priorVehicles: State['vehicles'] = [], priorSuppliers: unknown = null;
   function draw(state: State) {
     for (const { key, control } of menu) control.hidden = !c.has(TABS[key]);
     fleet.hidden = !c.has('fleet.asset.read'); more.hidden = !state.cursor;
@@ -204,6 +215,10 @@ export function mountMaintenance(doc: Document, browser: Window, api: CompanyTra
       options(asset, { '': 'Selecione um veículo', ...Object.fromEntries(state.vehicles.map(v => [v.id, assetLabel(v)])) });
       asset.value = selected;
       priorVehicles = state.vehicles;
+    }
+    if (priorSuppliers !== state.suppliers) {
+      const chosen = supplier.value, names = offered(); priorSuppliers = state.suppliers;
+      options(supplier, names); supplier.value = Object.hasOwn(names, chosen) ? chosen : '';
     }
     add.hidden = !state.vehicles.length || !c.active || !(c.has(TABS.plans) || c.has(TABS.orders)); newItem();
     if (!state.authority || priorOrders !== state.orders) {

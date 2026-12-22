@@ -39,6 +39,7 @@ func htmlSection(page, open, closing string) string {
 var hrefValue = regexp.MustCompile(`href="([^"]+)"`)
 
 func TestForumReadingKeepsEveryRecommendationOnce(t *testing.T) {
+	t.Parallel()
 	posts := seoForumFixture()
 	for n := 5; n <= 12; n++ {
 		posts = append(posts, enterpriseexport.ForumPost{
@@ -67,6 +68,7 @@ func TestForumReadingKeepsEveryRecommendationOnce(t *testing.T) {
 }
 
 func TestForumReadingLeavesOutWhatAPostDoesNotHave(t *testing.T) {
+	t.Parallel()
 	only := forumRow("aaaaaaaa-0000-4000-8000-000000000001", "FUELS", "Combustíveis", "Uma publicação sozinha")
 	only.SourceName = "Portal Exemplo"
 	page := readPortal(t, generateForumPortal(t, seoSite, []enterpriseexport.ForumPost{only}),
@@ -94,6 +96,7 @@ func TestForumReadingLeavesOutWhatAPostDoesNotHave(t *testing.T) {
 }
 
 func TestForumCoverIsOptionalAndServedByTheLanding(t *testing.T) {
+	t.Parallel()
 	forumCovers["f0000001"] = forumCovers["3c8b784f"]
 	t.Cleanup(func() { delete(forumCovers, "f0000001") })
 	out := generateForumPortal(t, seoSite, seoForumFixture())
@@ -144,6 +147,7 @@ func webpSize(t *testing.T, data []byte) (int, int) {
 // Every registered cover must be a real landing file with the declared size,
 // named by its content, and described in each portal language.
 func TestForumCoversPointAtRealArtwork(t *testing.T) {
+	t.Parallel()
 	for id, cover := range forumCovers {
 		if !regexp.MustCompile(`^[0-9a-f]{8}$`).MatchString(id) {
 			t.Errorf("%s is not a post short id", id)
@@ -173,6 +177,7 @@ func TestForumCoversPointAtRealArtwork(t *testing.T) {
 }
 
 func TestForumReadingDateFollowsTheLanguage(t *testing.T) {
+	t.Parallel()
 	date := time.Date(2026, time.November, 29, 21, 54, 0, 0, time.UTC)
 	for language, want := range map[string]string{"pt-BR": "29 nov. 2026", "en": "Nov 29, 2026", "es": "29 nov 2026"} {
 		if got := forumReadingDate(language, date); got != want {

@@ -11,7 +11,7 @@ import (
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -63,7 +63,7 @@ WHERE a.org_id=$1 AND a.id=$2 AND l.command='DEACTIVATE'`, org, asset).Scan(&sta
 		t.Fatal(err)
 	}
 	files[filename] = &fstest.MapFile{Data: append(slices.Clone(raw), []byte("\nSELECT 1/0;\n")...)}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, files); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, files); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatalf("migration did not reach the injected failure: %v", err)
 	}
 	var clean bool
@@ -72,7 +72,7 @@ AND to_regclass('public.org_webhook_endpoints') IS NULL`).Scan(&clean); err != n
 		t.Fatalf("failed migration altered the prior lifecycle: %v", err)
 	}
 	files[filename] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), f.AdminDSN, files); err != nil || !slices.Equal(applied, []string{"000285"}) || read() != before {
+	if applied, err := migratetest.Apply(t.Context(), f.AdminDSN, files); err != nil || !slices.Equal(applied, []string{"000285"}) || read() != before {
 		t.Fatalf("webhook upgrade altered the prior lifecycle: %v / %v", applied, err)
 	}
 	if err := f.Admin.QueryRow(t.Context(), `SELECT NOT EXISTS (SELECT 1 FROM org_webhook_deliveries)`).Scan(&clean); err != nil || !clean {

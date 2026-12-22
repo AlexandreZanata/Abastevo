@@ -1,6 +1,7 @@
 import { mountStock, scaledStock } from './stock.js';
 import { type Authority } from './model.js';
-import { type Activation, IntelligenceController, allowedDimension, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState, type KpiValueItem } from './intelligence.js';
+import { type Activation, type FindingItem, IntelligenceController, allowedDimension, intelligenceAccess, type IntelligenceSection, type IntelligenceSource, type IntelligenceState, type KpiValueItem } from './intelligence.js';
+import { DECISIONS, evidenceLine, isDecision, undecided } from './findings.js';
 import { count, duration, dateTime, kpiValue, money, product, quantity } from './format.js';
 
 // Fixed pt-BR copy over the server's vocabulary; unknown codes are never echoed.
@@ -124,6 +125,15 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
     else if (lines.length === 0) list.append(txt('li', empty));
   }
 
+  const finding = el<HTMLSelectElement>('intel-finding-choice'), decision = el<HTMLSelectElement>('intel-finding-decision');
+  for (const [value, name] of Object.entries(DECISIONS)) {
+    const option = doc.createElement('option');
+    option.value = value;
+    option.textContent = name;
+    decision.append(option);
+  }
+  const line = (f: FindingItem): string => { const text = evidenceLine(f.findingType, f.evidence); return text && ` · ${text}`; };
+
   function render(state: IntelligenceState): void {
     const root = el('intel-panel');
     root.hidden = state.phase === 'closed' && state.message === '';
@@ -184,7 +194,17 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
       el('intel-kpi-list').replaceChildren(txt('li', message));
     } else section(state, ['kpis'], 'intel-kpi-list', 'Nenhum indicador disponível neste recorte.', state.kpis.map(kpiLine));
     section(state, ['findings'], 'intel-finding-list', 'Nenhum achado registrado.', state.findings.map(f =>
-      `${FINDING_TYPES[f.findingType] ?? 'Achado para conferência'} · ${SEVERITY[f.severity] ?? 'Prioridade não informada'} · ${FINDING_STATES[f.state] ?? 'Situação não confirmada'}${f.title ? ` · ${f.title}` : ''}${f.nonProofNote ? ` (${f.nonProofNote})` : ''}`));
+      `${FINDING_TYPES[f.findingType] ?? 'Achado para conferência'} · ${SEVERITY[f.severity] ?? 'Prioridade não informada'} · ${FINDING_STATES[f.state] ?? 'Situação não confirmada'}${f.title ? ` · ${f.title}` : ''}${line(f)}${f.nonProofNote ? ` (${f.nonProofNote})` : ''}`));
+    const waiting = access.detect ? state.findings.filter(f => undecided(f.state)) : [];
+    el('intel-finding-decide').hidden = waiting.length === 0;
+    const picked = finding.value;
+    finding.replaceChildren(...waiting.map(f => {
+      const option = doc.createElement('option');
+      option.value = f.id;
+      option.textContent = (FINDING_TYPES[f.findingType] ?? 'Achado para conferência') + line(f);
+      return option;
+    }));
+    if (waiting.some(f => f.id === picked)) finding.value = picked;
     const maintenance = [
       ...state.plans.map(p => `Plano preventivo: ${p.name || 'sem nome'} · ${DUE[p.occurrenceState] ?? 'Próximo'} ${TRIGGERS[p.decidingTrigger] ?? ''}`.trim() + (p.blocking ? ' · impede o uso quando vencido' : '')),
       ...state.workOrders.map(w => `OS nº ${w.number}: ${WO_KINDS[w.kind] ?? 'Manutenção'} · ${WO_STATES[w.state] ?? 'Situação não confirmada'}${w.description ? ` · ${w.description}` : ''}${w.holdOpen ? ' · veículo indisponível' : ''}`),
@@ -208,6 +228,14 @@ export function mountIntelligencePanel(doc: Document, browser: Window, source: I
   choice.addEventListener('change', filters);
   more.addEventListener('click', () => { void controller.moreTargets(); });
   el('intel-include-pending').addEventListener('change', filters);
+  el('intel-finding-decide').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const reason = el<HTMLTextAreaElement>('intel-finding-reason'), written = reason.value.trim();
+    const item = controller.state.findings.find(f => f.id === finding.value && undecided(f.state));
+    if (!item || !written || !isDecision(decision.value)) return;
+    reason.value = '';
+    void controller.resolveFinding(browser.crypto.randomUUID(), item.id, item.revision, decision.value, written);
+  });
   el('intel-tank-form').addEventListener('submit', ev => {
     ev.preventDefault();
     let capacity = 0;

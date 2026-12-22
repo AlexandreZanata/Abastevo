@@ -24,6 +24,13 @@ export interface GrantView {
   revoke_reason?: string;
 }
 
+export interface WaitingPilot {
+  organization_id: string;
+  name: string;
+  revision: number;
+  requested_at: string;
+}
+
 export interface PaidSummary {
   state: string;
   valid_until: string | null;
@@ -74,7 +81,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   'admin.csrf': 'Falha de CSRF ou origem. Recarregue a página e tente de novo.',
   'admin.invalid': 'Entrada inválida. Revise os campos.',
   'admin.too-large': 'Pedido grande demais.',
-  'admin.conflict': 'Conflito de idempotência. Tente de novo.',
+  'admin.conflict': 'Os dados mudaram ou já existem. Atualize e tente de novo.',
+  'admin.forbidden': 'Seu cargo não permite esta ação.',
   'admin.not-found': 'Recurso não encontrado.',
   'admin.unavailable': 'Serviço indisponível. Tente mais tarde.',
   'entitlement.exists': 'Já existe um grant ativo desse tier para a conta.',
@@ -120,6 +128,21 @@ export interface StationFacts {
   address_source?: string | null;
 }
 
+export interface Whoami {
+  fingerprint: string;
+  expiresAt: string;
+  owner: boolean;
+  name: string;
+  permissions: string[];
+}
+
+interface RequestOptions {
+  body?: unknown;
+  mutate?: boolean;
+  allowAnonymous?: boolean;
+  operationId?: string;
+}
+
 // The only scope a company can be asked for: counts of one card statement.
 const SUPPORT_SCOPE = {
   schema_version: 1,
@@ -157,12 +180,37 @@ export class AdminApi {
     return { expiresAt: body.expires_at };
   }
 
-  async whoami(): Promise<{ fingerprint: string; expiresAt: string }> {
-    const body = await this.request<{ key_fingerprint: string; expires_at: string }>(
+  // A server without employees answers no owner field: only the owner logs in.
+  async whoami(): Promise<Whoami> {
+    const body = await this.request<{ key_fingerprint: string; expires_at: string; owner?: boolean; member_name?: string; permissions?: string[] }>(
       'GET',
       '/v1/admin/session',
     );
-    return { fingerprint: body.key_fingerprint, expiresAt: body.expires_at };
+    return {
+      fingerprint: body.key_fingerprint, expiresAt: body.expires_at,
+      owner: body.owner ?? true, name: body.member_name ?? '', permissions: body.permissions ?? [],
+    };
+  }
+
+  async acceptInvitation(invitation: string): Promise<{ name: string; key: string }> {
+    return this.request<{ name: string; key: string }>(
+      'POST',
+      '/v1/admin/team/accept',
+      { body: { invitation }, allowAnonymous: true },
+    );
+  }
+
+  // The backoffice views state their own paths and shapes.
+  async read<T>(path: string): Promise<T> {
+    return this.request<T>('GET', path);
+  }
+
+  async send<T>(path: string, body: unknown, operationId: string): Promise<T> {
+    return this.request<T>('POST', path, { body, operationId });
+  }
+
+  async openDocument(path: string, reason: string): Promise<Blob> {
+    return (await this.exchange('POST', path, { body: { reason } })).blob();
   }
 
   async logout(reason: string): Promise<void> {
@@ -453,6 +501,17 @@ export class AdminApi {
     );
   }
 
+  // B-BR-EMP-647. The view checks the shape before it shows anything.
+  async waitingPilots(): Promise<unknown> {
+    return this.request<unknown>('GET', '/v1/admin/pilots');
+  }
+
+  // B-BR-EMP-648. The caller repeats the operation after a lost answer.
+  async approvePilot(orgId: string, revision: number, reason: string, operationId: string): Promise<void> {
+    await this.request<unknown>('POST', `/v1/admin/organizations/${encodeURIComponent(orgId)}/approve`,
+      { body: { schema_version: 1, revision, reason }, operationId });
+  }
+
   // B-BR-EMP-634. The operation identifier becomes the request reference the
   // company sees, so the caller owns it and repeats it after a lost answer.
   async requestSupport(orgId: string, operationId: string): Promise<string> {
@@ -473,11 +532,12 @@ export class AdminApi {
     );
   }
 
-  private async request<T>(
-    method: string,
-    path: string,
-    options: { body?: unknown; mutate?: boolean; allowAnonymous?: boolean; operationId?: string } = {},
-  ): Promise<T> {
+  private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+    const response = await this.exchange(method, path, options);
+    return response.status === 204 ? undefined as T : (await response.json()) as T;
+  }
+
+  private async exchange(method: string, path: string, options: RequestOptions): Promise<Response> {
     const mutate = options.mutate ?? method !== 'GET';
     const headers: Record<string, string> = {};
     let payload: string | undefined;
@@ -511,10 +571,7 @@ export class AdminApi {
     if (!response.ok) {
       throw await AdminApi.toApiError(response);
     }
-    if (response.status === 204) {
-      return undefined as T;
-    }
-    return (await response.json()) as T;
+    return response;
   }
 
   private static async toApiError(response: Response): Promise<ApiError> {
@@ -602,6 +659,7 @@ export interface StaffAssignment {
 }
 
 export interface AuditEvent {
+  member_name?: string;
   id: number;
   at: string;
   session_id?: string;
@@ -807,6 +865,21 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'forum.invalid': 'Dados da publicação inválidos. Revise os campos.',
   'forum.disabled': 'O módulo de fórum está desativado nesta instância.',
   'forum.unavailable': 'Serviço de fórum indisponível. Tente mais tarde.',
+  'moderation.closed': 'Este caso já foi decidido. Atualize a lista.',
+  'moderation.action-refused': 'Esta decisão não vale para este tipo de conteúdo.',
+  'moderation.target-state': 'O conteúdo mudou e não aceita mais esta decisão. Abra o caso de novo.',
+  'station-claim.checks-required': 'Marque as três conferências antes de aprovar.',
+  'station-claim.closed': 'Este pedido já foi decidido ou cancelado. Atualize a lista.',
+  'station-claim.no-document': 'O pedido não tem mais um documento disponível. Peça o envio de novo.',
+  'station-claim.account-inactive': 'A conta de quem pediu não está ativa.',
+  'station-claim.registry-changed': 'O CNPJ do posto no registro oficial não é o do pedido.',
+  'station-claim.own-request': 'Você não pode decidir o seu próprio pedido.',
+  'station-claim.representation-state': 'A situação da representação mudou. Atualize a lista.',
+  'station-claim.document-unavailable': 'O documento não pôde ser lido com segurança. Tente mais tarde.',
+  'organization.conflict': 'A empresa mudou depois que a lista foi aberta. Confira a situação atual na lista e tente de novo.',
+  'organization.invalid': 'Dados inválidos. Revise o motivo.',
+  'organization.not-found': 'A empresa não está mais nesta situação. Atualize a lista.',
+  'organization.unavailable': 'Serviço indisponível. Nada foi alterado na empresa.',
   'support.not-found': 'Acesso indisponível. Confira o código da empresa, a atribuição deste atendente e se a empresa autorizou e ainda mantém o acesso.',
   'support.conflict': 'Este pedido mudou de situação. Confirme com a empresa e consulte de novo.',
   'support.invalid': 'O pedido não corresponde ao acesso permitido.',

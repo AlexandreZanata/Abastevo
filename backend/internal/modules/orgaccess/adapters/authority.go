@@ -72,11 +72,13 @@ func (s *Store) LoadAuthorityTx(ctx context.Context, tx app.AuthorityQueries, sc
 		if r.AssignmentID == "" {
 			continue
 		}
-		assignment, err := value(scope, q.GetAssignmentRow{ID: r.AssignmentID, MembershipID: r.MembershipID, Role: r.Role, ScopeType: r.ScopeType, ScopeTarget: r.ScopeTarget, ValidFrom: r.ValidFrom, ValidTo: r.ValidTo, AssignedBy: r.AssignedBy, Reason: r.Reason, Revision: r.Revision, EndedAt: r.EndedAt})
+		assignment, ok, err := grant(scope, q.GetAssignmentRow{ID: r.AssignmentID, MembershipID: r.MembershipID, Role: r.Role, ScopeType: r.ScopeType, ScopeTarget: r.ScopeTarget, ValidFrom: r.ValidFrom, ValidTo: r.ValidTo, AssignedBy: r.AssignedBy, Reason: r.Reason, Revision: r.Revision, EndedAt: r.EndedAt}, r.SourceRole, r.SourceScope, r.SourceTarget)
 		if err != nil {
 			return app.Authority{}, err
 		}
-		current.Assignments = append(current.Assignments, assignment)
+		if ok {
+			current.Assignments = append(current.Assignments, assignment)
+		}
 	}
 	return current, nil
 }

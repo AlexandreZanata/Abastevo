@@ -24,6 +24,7 @@ import (
 	trippg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -317,6 +318,75 @@ func TestTrackProcessingDerivesTheSummaryOnceTheSessionEnds(t *testing.T) {
 // session's own, gaps and lines that break the rules, an overclaimed
 // quality, another scope) store nothing; the summaries are insert-only and
 // scoped. A structurally valid candidate is the positive control.
+// B-BR-EMP-649..650: the scheduled run names no company and still reaches
+// every one of them; a legal hold keeps the positions until it is released.
+func TestScheduledRetentionReachesCompaniesAndHonoursHolds(t *testing.T) {
+	x := trackingFixture(t)
+	processingGrants(t, x)
+	role := pgx.Identifier{x.f.RuntimeRole}.Sanitize()
+	if _, err := x.f.Admin.Exec(t.Context(), "GRANT SELECT ON org_tracking_settings TO "+role+";GRANT SELECT,DELETE ON org_tracking_segments,org_tracking_live_positions TO "+role); err != nil {
+		t.Fatal(err)
+	}
+	d := x.syncFixtureState
+	x.inForce(t)
+	session := onboardingID(t)
+	x.startTracking(t, d, session, 1, "PRECISE", 2)
+	x.trackBatch(t, d, session, 1, westward(1, 601, 20, -500000000, 25340))
+	end := x.finishOp(t, d, x.trip, x.at(700), nil)
+	endAck, err := x.tripState.process(t, d, end)
+	x.tripState.accepted(t, end, endAck, err, 2, 1)
+	ended := x.eventOp(t, d, trackingapp.EndOperationType, session, x.at(700), "TRIP_COMPLETED")
+	ack, err := x.process(t, d, ended)
+	x.accepted(t, ended, ack, err, 3, trackingCounts{transitions: 1})
+	if found, err := x.dispatcher().RunOnce(t.Context()); !found || err != nil {
+		t.Fatal("processing job not run", found, err)
+	}
+	org := x.scope.OrgID().String()
+	hold := func(category, target string, active bool) {
+		t.Helper()
+		if err := pgx.BeginFunc(t.Context(), x.f.Admin, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(t.Context(), `SELECT set_config('anpfuel.org_id',$1,true)`, org); err != nil {
+				return err
+			}
+			_, err := tx.Exec(t.Context(), `INSERT INTO org_retention_and_holds(org_id,id,operation_id,record_kind,category,target_id,hold_active,state,reason)
+ VALUES($1::uuid,$2,$3,'LEGAL_HOLD',$4,NULLIF($5,'')::uuid,$6::boolean,CASE WHEN $6::boolean THEN 'HELD' ELSE 'RELEASED' END,'synthetic')`, org, onboardingID(t), onboardingID(t), category, target, active)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(days int) (segments, receipts int) {
+		t.Helper()
+		handler := trackingapp.RetentionHandler{Store: &trackingpg.RetentionPGStore{Pool: x.f.Runtime}, Now: func() time.Time { return time.Now().AddDate(0, 0, days) }}
+		if err := handler.Handle(t.Context(), jobs.Job{Payload: json.RawMessage(`{"version":1}`)}); err != nil {
+			t.Fatal("retention run", err)
+		}
+		if err := x.f.Admin.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM org_tracking_segments WHERE org_id=$1),(SELECT count(*) FROM org_tracking_purge_receipts WHERE org_id=$1)`, org).Scan(&segments, &receipts); err != nil {
+			t.Fatal(err)
+		}
+		return segments, receipts
+	}
+	if segments, receipts := run(1); segments != 1 || receipts != 0 {
+		t.Fatalf("positions inside the period: %d segments, %d receipts", segments, receipts)
+	}
+	hold("TRACKING", "", true)
+	hold("TRIPS", x.trip, true)
+	if segments, receipts := run(400); segments != 1 || receipts != 0 {
+		t.Fatalf("held positions were deleted: %d segments, %d receipts", segments, receipts)
+	}
+	hold("TRACKING", "", false)
+	if segments, _ := run(400); segments != 1 {
+		t.Fatal("releasing one hold ended another")
+	}
+	hold("TRIPS", x.trip, false)
+	if segments, receipts := run(400); segments != 0 || receipts != 1 {
+		t.Fatalf("expired positions remain: %d segments, %d receipts", segments, receipts)
+	}
+	if len(x.summaries(t, session)) != 1 {
+		t.Fatal("the summary left with the positions")
+	}
+}
+
 func TestTrackProcessingRefusesStaleForeignAndOpenInputs(t *testing.T) {
 	x := trackingFixture(t)
 	processingGrants(t, x)
@@ -632,7 +702,7 @@ func TestTrackProcessingPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testi
 	}
 	version := strings.SplitN(processingMigration, "_", 2)[0]
 	broken := fstest.MapFS{processingMigration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected processing migration failure not reached", err)
 	}
 	var clean bool
@@ -645,13 +715,13 @@ func TestTrackProcessingPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testi
 		current[path] = data
 	}
 	current[processingMigration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
 		t.Fatal("ordinary processing migration recovery", applied, err)
 	}
 	if before != snapshot() {
 		t.Fatal("processing upgrade rewrote existing state")
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("processing migration no-op replay", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
@@ -668,7 +738,7 @@ func TestTrackProcessingPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testi
 	if rows := x.summaries(t, session); len(rows) != 1 || rows[0].segments != 1 || rows[0].accepted != len(fixes) || rows[0].distance == nil || *rows[0].distance != runDistance(fixes) {
 		t.Fatal("summary after the upgrade", len(rows))
 	}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 246 rehearsal", err)
 	}
 }

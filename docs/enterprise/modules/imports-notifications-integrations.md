@@ -6,11 +6,11 @@ Bring authorized organization data into existing workflows and deliver scoped ou
 
 ## 2. Scope
 
-F1/F2 provide previewed employee and asset imports and in-app notices where required. Later imports use existing fueling, meter and expense rules. External email, push, telematics, fiscal retrieval, extraction and accounting connections require their own decision, reviewed dependency and activation.
+The panel previews and applies employee and asset sheets (B-BR-EMP-695..698) and in-app notices exist. Later imports use existing fueling, meter and expense rules. External email, push, telematics, fiscal retrieval, extraction and accounting connections require their own decision, reviewed dependency and activation.
 
 ## 3. Entities and ownership
 
-The organization owns import batch, mapped row, row outcome, notification preference, inbox event and integration connection. Secrets stay in the approved protected store and only safe references appear in records. A connection has no authority outside its assigned organization and purpose.
+An employee or asset import has no record of its own: the created employee or asset and its audit event are the record (EDR-417). The organization owns notification preference, inbox event and integration connection. Secrets stay in the approved protected store and only safe references appear in records. A connection has no authority outside its assigned organization and purpose.
 
 ## 4. Business rules
 
@@ -29,7 +29,7 @@ The organization owns import batch, mapped row, row outcome, notification prefer
 
 ## 6. States and transitions
 
-Import state follows uploaded, parsed, mapped, validated, confirmed, applying and applied or applied-with-errors. Failure and cancellation retain results. Reversal uses the owning correction path and never deletes approved history. Notifications are pending, delivered, failed or suppressed. Connections are configured, active, degraded or disabled. [The state catalog](../state-model.md) is canonical.
+An import on the panel is read, mapped, validated, confirmed, applying and finished, all in the page. Failure and cancellation keep each row's result. Reversal uses the owning correction path and never deletes approved history. Notifications are pending, delivered, failed or suppressed. Connections are configured, active, degraded or disabled. [The state catalog](../state-model.md) is canonical.
 
 ## 7. Roles and permissions
 
@@ -41,7 +41,7 @@ Apply and provider setup require the server. Imported data obeys the same revisi
 
 ## 9. Events, notifications and integrations
 
-Existing PostgreSQL jobs drive apply, delivery and health work. Adapters use typed ports and reviewed allowlists. Manual entry, CSV export and in-app notification remain useful when an optional integration is disabled. No new broker or service is implied.
+The panel drives an import row by row. Existing PostgreSQL jobs drive delivery and health work. Adapters use typed ports and reviewed allowlists. Manual entry, CSV export and in-app notification remain useful when an optional integration is disabled. No new broker or service is implied.
 
 ## 10. Data, formulas and examples
 

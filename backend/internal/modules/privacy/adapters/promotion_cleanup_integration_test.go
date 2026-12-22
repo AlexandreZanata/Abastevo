@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"io/fs"
 	"os"
@@ -267,7 +267,7 @@ func TestTrainingCleanupUpgradeAppliesOnly000066(t *testing.T) {
 			previous[name] = &fstest.MapFile{Data: raw}
 		}
 	}
-	if _, err := migrate.Apply(ctx, dsn, previous); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, previous); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pgx.Connect(ctx, dsn)
@@ -278,7 +278,7 @@ func TestTrainingCleanupUpgradeAppliesOnly000066(t *testing.T) {
 	if _, err := conn.Exec(ctx, `INSERT INTO privacy_training_derivatives(image_id,consent_revision,contributor_id,contributor_ref,source_sha256,derivative_sha256,captured_at,terms_version,terms_digest,state,promoted_at,object_key) VALUES ('kept-output',1,'owner','synthetic-ref','src','sha',now(),'training-terms-v1','digest-v1','ACTIVE',now(),'training/v1/kept.jpg')`); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, dsn, target)
+	applied, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 1 || applied[0] != "000066" {
 		t.Fatal(applied, err)
 	}
@@ -286,7 +286,7 @@ func TestTrainingCleanupUpgradeAppliesOnly000066(t *testing.T) {
 	if err := conn.QueryRow(ctx, `SELECT count(*) FROM privacy_training_derivatives WHERE image_id='kept-output' AND output_state='PENDING'`).Scan(&count); err != nil || count != 1 {
 		t.Fatal("upgrade lost output history", count, err)
 	}
-	applied, err = migrate.Apply(ctx, dsn, target)
+	applied, err = migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 0 {
 		t.Fatal("upgrade replay", applied, err)
 	}

@@ -1,10 +1,14 @@
 import { ApiError, type CompanyTransport } from './api.js';
 import { isDataMode, type Authority, isUuid, record, validOrganization } from './model.js';
+import { PASSED } from './delegations.js';
 import { check, day, instant, known } from './reviewqueue.js';
 
 const closure = 'org.lifecycle.closure_requested';
 const market = 'data.watch.changed';
-const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP' };
+const findings = 'find.finding.raised';
+const reimbursed = 'exp.reimbursement.changed';
+const delegated = 'auth.delegation.changed';
+const KINDS = { [closure]: 'Encerramento da empresa', [market]: 'Variações de preços da ANP', [findings]: 'Achados para conferir', [reimbursed]: 'Reembolsos de despesas que você pagou', [delegated]: 'Substituições temporárias' };
 const localDay = (day: string) => day.split('-').reverse().join('/');
 
 // Render only registered local templates. Neither current producer issues
@@ -17,6 +21,19 @@ function notice(raw: unknown) {
   if (v.kind === closure) {
     check(day(params.closes_on) && Object.keys(params).length === 1);
     text = 'Foi solicitado o encerramento da empresa para ' + localDay(params.closes_on) + '.';
+  } else if (v.kind === findings) {
+    const raised = params.count;
+    check(Object.keys(params).length === 1 && typeof raised === 'string' && /^[1-9]\d{0,8}$/.test(raised));
+    text = raised === '1' ? 'Há 1 novo achado para conferir em Achados operacionais.' : 'Há ' + raised + ' novos achados para conferir em Achados operacionais.';
+  } else if (v.kind === reimbursed) {
+    check(Object.keys(params).length === 1 && (params.change === 'PAYMENT' || params.change === 'REVERSAL'));
+    text = params.change === 'PAYMENT' ? 'A empresa registrou um reembolso para você. Confira em Reembolsos.' :
+      'A empresa estornou o registro de um reembolso seu. Confira em Reembolsos.';
+  } else if (v.kind === delegated) {
+    check(Object.keys(params).length === 2 && (params.change === 'GIVEN' || params.change === 'ENDED') && known(PASSED, params.role));
+    const role = PASSED[params.role].split(' — ')[0];
+    text = params.change === 'GIVEN' ? 'Você recebeu por tempo limitado a função ' + role + '. Atualize o painel para ver as novas telas.' :
+      'Uma substituição na função ' + role + ' foi encerrada antes do prazo.';
   } else {
     check(Object.keys(params).length === 3 && day(params.survey_end) && params.source === 'ANP' &&
       (params.change === 'INCREASE' || params.change === 'DECREASE'));
@@ -27,7 +44,7 @@ function notice(raw: unknown) {
 }
 function preference(raw: unknown) {
   const v = record(raw);
-  check(known(KINDS, v.kind) && v.mandatory === (v.kind === closure) && typeof v.muted === 'boolean' &&
+  check(known(KINDS, v.kind) && v.mandatory === (v.kind === closure || v.kind === delegated) && typeof v.muted === 'boolean' &&
     !(v.mandatory && v.muted) && typeof v.revision === 'number' && Number.isSafeInteger(v.revision) && v.revision >= 0);
   return { kind: v.kind, title: KINDS[v.kind], mandatory: v.mandatory, muted: v.muted, revision: v.revision };
 }

@@ -3,11 +3,14 @@ package application
 import (
 	"context"
 	"errors"
+	"time"
 
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
 	access "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaccess/application"
+	amend "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgamend/domain"
 	organization "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/organization/application"
+	reviewapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/application"
 	review "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/review/domain"
 )
 
@@ -25,6 +28,79 @@ func ReviewPolicy(write bool) access.Policy {
 	return policy
 }
 
+// VoidPolicy covers BR-AMD-003: the same people who amend approved records.
+func VoidPolicy(write bool) access.Policy {
+	policy := ReviewPolicy(write)
+	policy.Permission = "fuel.fueling.amend"
+	return policy
+}
+
+// An approved fueling leaves every total through one more ledger entry. The
+// review lifecycle shared with the devices ends at APPROVED, so the entry
+// belongs to the amendment rules and not to that lifecycle.
+const (
+	Void   review.Kind  = "VOID"
+	Voided review.State = review.State(amend.StateVoided)
+)
+
+// ParseState also accepts the end state of a voided fueling.
+func ParseState(raw string) (review.State, error) {
+	if raw == string(Voided) {
+		return Voided, nil
+	}
+	return review.ParseState(raw)
+}
+
+// Standing replays a stored history. A void is only ever its last entry.
+func Standing(history []review.Entry) (int64, review.State, error) {
+	last := len(history) - 1
+	voided := last > 0 && history[last].Kind == Void
+	if voided {
+		history = history[:last]
+	}
+	current, err := review.Replay(history)
+	if err != nil || len(history) == 0 {
+		return 0, "", ErrUnavailable
+	}
+	if voided {
+		return current.Revision(), Voided, nil
+	}
+	return current.Revision(), current.State(), nil
+}
+
+// VoidInput takes an approved fueling out of costs and indicators.
+type VoidInput struct {
+	ExpectedSequence int64  `json:"sequence"`
+	Reason           string `json:"reason"`
+	FuelEnteredTank  bool   `json:"fuel_entered_tank"`
+}
+
+// CheckVoid decides a void of the record the actor read (BR-AMD-003/004). The
+// actor neither wrote nor drove the fueling.
+func CheckVoid(view ReviewView, facts review.Facts, period amend.Period, actorID string, at time.Time, input VoidInput) error {
+	if input.ExpectedSequence < 1 {
+		return review.ErrInvalid
+	}
+	if err := facts.Independent(); err != nil {
+		return err
+	}
+	if input.ExpectedSequence != view.Sequence || view.State != review.Approved {
+		return review.ErrConflict
+	}
+	_, err := amend.Decide(
+		amend.Facts{RecordID: view.FuelingID, State: amend.StateApproved, Effective: view.Revision, Latest: view.Revision, ReportingDay: view.ReportingDay, Period: period},
+		amend.Request{Intent: amend.IntentVoid, Expected: view.Revision, Base: view.Revision, ActorID: actorID, At: at, Reason: input.Reason, Authority: amend.Authority{Void: true}})
+	switch {
+	case errors.Is(err, amend.ErrReasonRequired), errors.Is(err, amend.ErrReasonInvalid):
+		return review.ErrReasonRequired
+	case errors.Is(err, amend.ErrPeriodLocked):
+		return ErrPeriodLocked
+	case err != nil:
+		return ErrUnavailable
+	}
+	return nil
+}
+
 type ReviewInput struct {
 	Kind             review.Kind
 	ExpectedSequence int64
@@ -36,12 +112,17 @@ type ReviewInput struct {
 type ReviewStatus struct {
 	Sequence int64        `json:"sequence"`
 	State    review.State `json:"state"`
+	// ApprovalStep numbers an approval that still needs another person. The
+	// review stays open (B-BR-EMP-747).
+	ApprovalStep int `json:"approval_step,omitempty"`
 }
 
 type ReviewFilter struct {
 	AfterID string
 	Limit   int
 	History bool
+	// TripID lists only the fuelings of that trip (B-BR-EMP-707).
+	TripID string
 }
 
 type ReviewItem struct {
@@ -94,8 +175,43 @@ type ReviewView struct {
 	ReviewItem
 	History            []ReviewEntry      `json:"history"`
 	Attachments        []ReviewAttachment `json:"attachments"`
+	Duplicates         []ReviewDuplicate  `json:"duplicates"`
 	Warnings           []string           `json:"warnings"`
 	SuspectedDuplicate bool               `json:"suspected_duplicate"`
+	// Voidable tells the panel to offer the void to this member.
+	Voidable bool `json:"voidable"`
+	// Approvals is present while the amount needs more than one person, and
+	// afterwards when somebody approved before the last decision.
+	Approvals *reviewapp.Approvals `json:"approvals,omitempty"`
+	Place     Place                `json:"place"`
+	// PlaceLinkable tells the panel to offer the supplier link to this member.
+	PlaceLinkable bool `json:"place_linkable"`
+}
+
+// DuplicateLimit bounds the similar fuelings one record shows. A suspicion
+// beyond it stays pending and appears once the earlier ones are decided.
+const DuplicateLimit = 20
+
+// ReviewDuplicate is another fueling of the same asset that looks alike.
+// Reason is empty while nobody decided that both are valid.
+type ReviewDuplicate struct {
+	FuelingID    string       `json:"fueling_id"`
+	Revision     int64        `json:"revision"`
+	State        review.State `json:"state"`
+	OccurredAt   string       `json:"occurred_at"`
+	Quantity     int64        `json:"quantity,string"`
+	PaidCentavos int64        `json:"paid_centavos,string"`
+	Decided      bool         `json:"decided"`
+	Reason       string       `json:"reason"`
+}
+
+// DuplicateInput keeps both fuelings (BR-FUEL-020). It holds for the two
+// revisions the reviewer compared.
+type DuplicateInput struct {
+	ExpectedSequence int64  `json:"sequence"`
+	OtherID          string `json:"other_fueling_id"`
+	OtherRevision    int64  `json:"other_revision"`
+	Reason           string `json:"reason"`
 }
 
 type OwnFuelingValues struct {
@@ -122,6 +238,33 @@ type ReviewService interface {
 	ListReviews(context.Context, kernel.OrgScope, organization.CompanyActor, string, ReviewFilter) (ReviewPage, error)
 	ReadReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, string) (ReviewView, error)
 	WriteReview(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, string, ReviewInput) (ReviewStatus, bool, error)
+	VoidApproved(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, string, VoidInput) (ReviewStatus, bool, error)
+	KeepBoth(context.Context, kernel.OrgScope, organization.CompanyActor, string, string, string, DuplicateInput) (ReviewStatus, bool, error)
+}
+
+// CheckKeepBoth accepts one undecided suspicion of the record the reviewer
+// read. It approves neither fueling.
+func CheckKeepBoth(view ReviewView, opened, other review.Facts, input DuplicateInput) error {
+	if input.ExpectedSequence < 1 || input.OtherRevision < 1 || input.OtherID == "" || input.OtherID == view.FuelingID {
+		return review.ErrInvalid
+	}
+	if !fleet.ValidReason(input.Reason) {
+		return review.ErrReasonRequired
+	}
+	for _, facts := range []review.Facts{opened, other} {
+		if err := facts.Independent(); err != nil {
+			return err
+		}
+	}
+	if input.ExpectedSequence != view.Sequence {
+		return review.ErrConflict
+	}
+	for _, pair := range view.Duplicates {
+		if pair.FuelingID == input.OtherID && pair.Revision == input.OtherRevision && !pair.Decided {
+			return nil
+		}
+	}
+	return review.ErrConflict
 }
 
 func ApplyReview(history []review.Entry, facts review.Facts, warnings []string, suspectedDuplicate bool, input ReviewInput) (review.Entry, error) {
@@ -130,8 +273,15 @@ func ApplyReview(history []review.Entry, facts review.Facts, warnings []string, 
 		input.Kind != review.Approve && len(input.WarningNotes) != 0 {
 		return review.Entry{}, review.ErrInvalid
 	}
+	_, state, err := Standing(history)
+	if err != nil {
+		return review.Entry{}, err
+	}
+	if state == Voided {
+		return review.Entry{}, review.ErrConflict
+	}
 	current, err := review.Replay(history)
-	if err != nil || len(history) == 0 {
+	if err != nil {
 		return review.Entry{}, ErrUnavailable
 	}
 	if input.ExpectedSequence != int64(len(history)) {

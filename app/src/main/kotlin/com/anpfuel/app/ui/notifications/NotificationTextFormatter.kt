@@ -70,6 +70,7 @@ object NotificationTextFormatter {
                     .getOrDefault("${content.startIso} – ${content.endIso}"),
             ),
         )
+        is AppNotificationContent.WeatherWarning -> weatherText(context, content, locale)
     }
 
     internal fun milliBrl(milli: Long, locale: Locale): String =

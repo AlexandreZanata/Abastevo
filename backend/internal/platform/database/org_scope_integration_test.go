@@ -17,6 +17,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -32,7 +33,7 @@ func organizationTemplate(t *testing.T) fstest.MapFS {
 func seedOrganizationTemplate(t *testing.T, f *orgtest.Fixture) {
 	t.Helper()
 	ctx := t.Context()
-	if _, err := migrate.Apply(ctx, f.AdminDSN, organizationTemplate(t)); err != nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, organizationTemplate(t)); err != nil {
 		t.Fatal(err)
 	}
 	for _, org := range f.Organizations {
@@ -436,7 +437,7 @@ func TestOrganizationTemplateMigrationRecovery(t *testing.T) {
 	broken := fstest.MapFS{"999900_org_scope_template.sql": &fstest.MapFile{
 		Data: append(append([]byte(nil), template["999900_org_scope_template.sql"].Data...), []byte("\nSELECT 1/0;\n")...),
 	}}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); err == nil {
 		t.Fatal("broken migration succeeded")
 	}
 	var absent bool
@@ -445,7 +446,7 @@ func TestOrganizationTemplateMigrationRecovery(t *testing.T) {
 		t.Fatal("partial migration survived rollback")
 	}
 	seedOrganizationTemplate(t, f)
-	applied, err := migrate.Apply(ctx, f.AdminDSN, template)
+	applied, err := migratetest.Apply(ctx, f.AdminDSN, template)
 	if err != nil || len(applied) != 0 {
 		t.Fatalf("repeated template migration was not a no-op: %v", err)
 	}

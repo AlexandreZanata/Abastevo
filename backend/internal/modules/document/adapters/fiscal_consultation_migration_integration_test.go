@@ -14,7 +14,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -72,7 +72,7 @@ func TestFiscalReceiptMigrationPreservesHistoryAndRollsBackFailedUpgrade(t *test
 	}
 	broken := maps.Clone(previous)
 	broken[migration] = &fstest.MapFile{Data: append(slices.Clone(raw), "\nSELECT 1/0;\n"...)}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); sqlState(err) != "22012" {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); sqlState(err) != "22012" {
 		t.Fatalf("expected the injected upgrade failure: %v", err)
 	}
 	var rolledBack bool
@@ -83,10 +83,10 @@ func TestFiscalReceiptMigrationPreservesHistoryAndRollsBackFailedUpgrade(t *test
 		t.Fatalf("failed fiscal migration changed the schema, ledger or documents: %v", err)
 	}
 	previous[migration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, previous); err != nil || !slices.Equal(applied, []string{version}) {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, previous); err != nil || !slices.Equal(applied, []string{version}) {
 		t.Fatalf("fiscal upgrade retry: %v / %v", applied, err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, previous); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, previous); err != nil || len(applied) != 0 {
 		t.Fatalf("fiscal upgrade was not idempotent: %v / %v", applied, err)
 	}
 	if err := advanceLegacy(3, "CANCELLED_AS_OF"); sqlState(err) != "42501" {
@@ -117,7 +117,7 @@ func TestFiscalReceiptMigrationPreservesHistoryAndRollsBackFailedUpgrade(t *test
 	priorProjection := projection()
 	broken = maps.Clone(previous)
 	broken[storageProof] = &fstest.MapFile{Data: append(slices.Clone(previous[storageProof].Data), "\nSELECT 1/0;\n"...)}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); sqlState(err) != "22012" {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); sqlState(err) != "22012" {
 		t.Fatalf("expected the injected storage-proof upgrade failure: %v", err)
 	}
 	if err := f.Admin.QueryRow(ctx, `SELECT to_regclass('public.org_document_fiscal_stored_audit_idx') IS NULL
@@ -125,7 +125,7 @@ func TestFiscalReceiptMigrationPreservesHistoryAndRollsBackFailedUpgrade(t *test
 		!rolledBack || projection() != priorProjection || snapshot() != before {
 		t.Fatalf("failed storage-proof upgrade changed the schema or documents: %v", err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, previous); err != nil || !slices.Equal(applied, []string{"000292"}) {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, previous); err != nil || !slices.Equal(applied, []string{"000292"}) {
 		t.Fatalf("storage-proof upgrade retry: %v / %v", applied, err)
 	}
 	if err := f.Admin.QueryRow(ctx, `SELECT to_regclass('public.org_document_fiscal_stored_audit_idx') IS NOT NULL

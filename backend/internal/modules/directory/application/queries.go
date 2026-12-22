@@ -131,7 +131,8 @@ type NearbyFilter struct {
 
 // ValidateNearby enforces lat/lon/radius bounds from API_PLAN.
 func ValidateNearby(lat, lon float64, radiusM, limit int, lastKey string) (NearbyFilter, error) {
-	if lat < -90 || lat > 90 || lon < -180 || lon > 180 {
+	// Written as "inside" so NaN, which fails every comparison, is refused.
+	if !(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
 		return NearbyFilter{}, fmt.Errorf("%w: lat/lon", ErrOutOfBounds)
 	}
 	if radiusM < MinRadiusM || radiusM > MaxRadiusM {
@@ -144,7 +145,7 @@ func ValidateNearby(lat, lon float64, radiusM, limit int, lastKey string) (Nearb
 	if lastKey != "" {
 		dist, id, ok := strings.Cut(lastKey, ":")
 		d, err := strconv.ParseFloat(dist, 64)
-		if !ok || err != nil || d < 0 || !isUUID(id) {
+		if !ok || err != nil || !(d >= 0) || !isUUID(id) {
 			return NearbyFilter{}, fmt.Errorf("%w: cursor", ErrInvalidFilter)
 		}
 		f.AfterDist, f.AfterID, f.HasCursor = d, id, true

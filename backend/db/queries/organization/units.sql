@@ -9,6 +9,15 @@ SELECT id::text AS id,name,code,time_zone,COALESCE(establishment_id::text,'')::t
  AND (NULLIF(@after_id::text,'') IS NULL OR id>CAST(NULLIF(@after_id::text,'') AS uuid))
 ORDER BY id LIMIT @row_limit::int;
 
+-- name: ListActivePlaces :many
+-- Names of what a record can be put in (B-BR-EMP-730).
+SELECT p.id::text AS id,p.name::text AS name,p.code::text AS code FROM (
+ SELECT u.id,u.name,u.code FROM org_units u WHERE @kind::text='UNIT' AND u.org_id=CAST(@org_id::text AS uuid) AND u.state='ACTIVE'
+ UNION ALL
+ SELECT c.id,c.name,c.code FROM org_cost_centres c WHERE @kind::text='COST_CENTRE' AND c.org_id=CAST(@org_id::text AS uuid) AND c.state='ACTIVE'
+) p WHERE NULLIF(@after_id::text,'') IS NULL OR p.id>CAST(NULLIF(@after_id::text,'') AS uuid)
+ORDER BY p.id LIMIT @row_limit::int;
+
 -- name: OperatingUnitDefaults :one
 SELECT time_zone FROM organizations WHERE org_id=CAST(@org_id::text AS uuid) AND has_snapshot;
 

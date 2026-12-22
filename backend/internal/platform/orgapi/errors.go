@@ -40,6 +40,7 @@ const (
 	StructureInUse           Code = "STRUCTURE_IN_USE"
 	AssetIdentifierTaken     Code = "ASSET_IDENTIFIER_TAKEN"
 	AssetHasOpenOperations   Code = "ASSET_HAS_OPEN_OPERATIONS"
+	SupplierDocumentTaken    Code = "SUPPLIER_DOCUMENT_TAKEN"
 	AssignmentOverlap        Code = "ASSIGNMENT_OVERLAP"
 	ReservationConflict      Code = "RESERVATION_CONFLICT"
 	MeterAlreadyInService    Code = "METER_ALREADY_IN_SERVICE"
@@ -86,7 +87,7 @@ var statuses = map[Code]int{
 	DeviceRevoked: 403,
 	Conflict:      409, OrgHasOpenOperations: 409, OperationReused: 409, SelfApproval: 409, PeriodLocked: 409, BudgetExceeded: 409, LastOwner: 409, MergeConflict: 409, OpenResponsibilities: 409,
 	ValidationFailed: 422, RateLimited: 429, Unavailable: 503,
-	LastUnit: 409, StructureInUse: 409, AssetIdentifierTaken: 409, AssetHasOpenOperations: 409, AssignmentOverlap: 409, ReservationConflict: 409, MeterAlreadyInService: 409, DuplicateReviewRequired: 409,
+	LastUnit: 409, StructureInUse: 409, AssetIdentifierTaken: 409, SupplierDocumentTaken: 409, AssetHasOpenOperations: 409, AssignmentOverlap: 409, ReservationConflict: 409, MeterAlreadyInService: 409, DuplicateReviewRequired: 409,
 	OrgSetupIncomplete:    409,
 	OwnerRequiresPersonal: 409,
 	TransferPending:       409,
@@ -157,6 +158,16 @@ func TrackingPolicyValidation(field, reason string) error {
 	switch field + ":" + reason {
 	case "policy:OFF_OPTIONAL_OR_EXPECTED", "notice_version:REQUIRED_WHEN_ENABLED", "notice_version:ABSENT_WHEN_OFF", "notice_version:NOTICE_VERSION_FORMAT",
 		"notice_in_force_at:REQUIRED_WHEN_ENABLED", "notice_in_force_at:ABSENT_WHEN_OFF", "notice_in_force_at:NOT_IN_FORCE":
+		return fieldFailure{field, reason}
+	}
+	return Unavailable
+}
+
+// DelegationValidation exposes only the frozen refusals of a new delegation
+// (B-BR-EMP-720, B-BR-EMP-722), never the person or the limit.
+func DelegationValidation(field, reason string) error {
+	switch field + ":" + reason {
+	case "valid_to:BEYOND_MAXIMUM", "membership_id:SELF", "membership_id:NOT_ACTIVE":
 		return fieldFailure{field, reason}
 	}
 	return Unavailable

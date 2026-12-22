@@ -33,7 +33,7 @@ import (
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 // faultStore is an isolated fresh database with the pool exposed for
@@ -75,7 +75,7 @@ func newFaultStore(t *testing.T) *faultStore {
 		_, _ = admin.Exec(ctx, "DROP DATABASE "+pgx.Identifier{name}.Sanitize())
 	})
 	parsed.Path = "/" + name
-	if _, err := migrate.Apply(ctx, parsed.String(), dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, parsed.String(), dbmigrations.Files); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	config, err := pgxpool.ParseConfig(parsed.String())

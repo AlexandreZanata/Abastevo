@@ -38,7 +38,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +76,8 @@ fun MapFiltersDialog(
     onOpenCity: () -> Unit = {},
     chargingCoverageMessage: String? = null,
     onAddChargingSite: (() -> Unit)? = null,
+    showTolls: Boolean = true,
+    onTollFilter: ((Boolean) -> Unit)? = null,
     onApplyExtendedFilters: (
         fuel: Boolean,
         charging: Boolean,
@@ -93,6 +97,7 @@ fun MapFiltersDialog(
     var current by rememberSaveable { mutableStateOf(selectedCurrent) }
     var access by rememberSaveable { mutableStateOf(selectedAccess) }
     var minPowerKw by rememberSaveable { mutableStateOf(selectedMinPowerKw) }
+    var tolls by rememberSaveable { mutableStateOf(showTolls) }
 
     val citySearchLabel = "$cityLabel, ${stringResource(R.string.location_search_municipality_hint)}"
 
@@ -170,6 +175,24 @@ fun MapFiltersDialog(
                             leadingIcon = { Icon(Icons.Default.EvStation, null, Modifier.size(20.dp)) },
                             label = { Text(stringResource(R.string.map_filter_charging)) },
                             modifier = Modifier.heightIn(min = 48.dp).testTag("map-filter-charging-checkbox"),
+                        )
+                    }
+                }
+                if (onTollFilter != null) {
+                    MapFilterSection(stringResource(R.string.road_filter_title)) {
+                        FilterChip(
+                            selected = tolls,
+                            onClick = { tolls = !tolls },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(app.organicmaps.sdk.R.drawable.ic_map_toll_plaza),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = Color.Unspecified,
+                                )
+                            },
+                            label = { Text(stringResource(R.string.road_tolls)) },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("map-filter-tolls"),
                         )
                     }
                 }
@@ -309,6 +332,7 @@ fun MapFiltersDialog(
                     Button(
                         onClick = {
                             onSelectSource(draftSource)
+                            onTollFilter?.invoke(tolls)
                             onApplyExtendedFilters(fuel, charging, fuelProduct, connector, current, access, minPowerKw)
                             onDismiss()
                         },

@@ -95,6 +95,7 @@ const usage = `usage:
   ops api health [--operator <id>]
   ops api grant-pilot --workspace <uuid> --plan <plan> --until <RFC3339> [--operator <id>]
   ops api suspend|restore --workspace <uuid> [--operator <id>]
+  ops enterprise pending
   ops enterprise capability show --org <uuid> --capability organizations [--operator <uuid>]
   ops enterprise capability set --org <uuid> --capability organizations --enabled|--disabled
       --operation-id <uuid> --expected-revision <n> [--operator <uuid>]

@@ -78,7 +78,7 @@ class ChargingSnapshotHttpClientTest {
 
     @Test fun `cancellation stops transport without caching`() = runTest {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody(page()).throttleBody(1, 5, TimeUnit.SECONDS))
+            server.enqueue(MockResponse().setBody(page()).throttleBody(1, 1, TimeUnit.SECONDS))
             val api = ChargingSnapshotHttpClient(OkHttpClient(), server.url("/").toString())
             val job = launch { api.places(profile = "ocm-br-20261021-v1", limit = 20, cursor = null) }
             job.cancel()

@@ -18,7 +18,7 @@ import (
 	quality "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/quality"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/quality/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -66,11 +66,11 @@ func TestFineStorageUpgradeKeepsLegacySnapshotsAndPublication(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	applied, e := migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
+	applied, e := migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files)
 	if e != nil || !slices.Equal(applied, expectedMigrationsFrom(t, "000106")) {
 		t.Fatal("native storage upgrade", applied, e)
 	}
-	if again, e := migrate.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files); e != nil || len(again) != 0 {
+	if again, e := migratetest.Apply(ctx, p.Config().ConnConfig.ConnString(), dbmigrations.Files); e != nil || len(again) != 0 {
 		t.Fatal("migration replay", again, e)
 	}
 	replay, e := NewPublisher(p).PublishEvents(ctx, in, m.next)

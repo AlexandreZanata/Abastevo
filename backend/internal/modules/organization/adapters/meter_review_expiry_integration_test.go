@@ -45,7 +45,7 @@ func reviewIDsAsOf(t *testing.T, fx syncFixtureState, pool *pgxpool.Pool, state 
 	var ids []string
 	err := database.WithOrgTx(t.Context(), pool, fx.scope, func(tx pgx.Tx) error {
 		var err error
-		ids, err = q.New(tx).ListMeterReviewIDs(t.Context(), q.ListMeterReviewIDsParams{OrgID: fx.scope.OrgID().String(), State: state, At: pgtype.Timestamptz{Time: at, Valid: true}, RowLimit: 50})
+		ids, err = q.New(tx).ListMeterReviewIDs(t.Context(), q.ListMeterReviewIDsParams{OrgID: fx.scope.OrgID().String(), State: state, At: pgtype.Timestamptz{Time: at, Valid: true}, RowLimit: 50, ReachAll: true})
 		return err
 	})
 	if err != nil {

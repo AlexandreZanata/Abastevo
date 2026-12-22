@@ -58,6 +58,8 @@ type Verifier struct {
 	Pool      *pgxpool.Pool
 	Authority string
 	Now       func() time.Time
+	// MaxBody replaces MaxBodyBytes for routes that carry documents.
+	MaxBody int64
 }
 
 func (v Verifier) now() time.Time {
@@ -126,19 +128,7 @@ func (v Verifier) Verify(ctx context.Context, r *http.Request) (Identity, error)
 	if v.Authority == "" {
 		return Identity{}, fmt.Errorf("%w: no canonical authority configured", ErrAuthDenied)
 	}
-	var body []byte
-	hasBody := r.Body != nil && r.ContentLength != 0
-	if hasBody {
-		body, err = io.ReadAll(io.LimitReader(r.Body, MaxBodyBytes+1))
-		if err != nil {
-			return Identity{}, fmt.Errorf("%w: body", ErrAuthMalformed)
-		}
-		if int64(len(body)) > MaxBodyBytes {
-			return Identity{}, fmt.Errorf("%w: body too large", ErrAuthMalformed)
-		}
-		r.Body = io.NopCloser(bytes.NewReader(body))
-	}
-	lines := BaseLines(r, v.Authority, created, expires, keyID, nonce, body, hasBody)
+	// A stranger costs one lookup, never a buffered body.
 	q := identity.New(v.Pool)
 	stored, err := q.FindKeyByFingerprint(ctx, keyID)
 	if err != nil {
@@ -160,6 +150,23 @@ func (v Verifier) Verify(ctx context.Context, r *http.Request) (Identity, error)
 	if contrib.Status != "active" {
 		return Identity{}, ErrAuthDenied
 	}
+	var body []byte
+	limit := int64(MaxBodyBytes)
+	if v.MaxBody > 0 {
+		limit = v.MaxBody
+	}
+	hasBody := r.Body != nil && r.ContentLength != 0
+	if hasBody {
+		body, err = io.ReadAll(io.LimitReader(r.Body, limit+1))
+		if err != nil {
+			return Identity{}, fmt.Errorf("%w: body", ErrAuthMalformed)
+		}
+		if int64(len(body)) > limit {
+			return Identity{}, fmt.Errorf("%w: body too large", ErrAuthMalformed)
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+	}
+	lines := BaseLines(r, v.Authority, created, expires, keyID, nonce, body, hasBody)
 	var jwkX, jwkY string
 	if err := parseJWK(stored.PublicJwk, &jwkX, &jwkY); err != nil {
 		return Identity{}, fmt.Errorf("%w: stored key", ErrAuthDenied)

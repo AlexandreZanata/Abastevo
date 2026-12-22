@@ -18,7 +18,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	directory "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/queries/directory"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func testDSN(t *testing.T) string {
@@ -76,7 +76,7 @@ func freshRepo(t *testing.T, chains ...fs.FS) *Repository {
 	if len(chains) > 0 {
 		files = chains[0]
 	}
-	applied, err := migrate.Apply(ctx, dsn, files)
+	applied, err := migratetest.Apply(ctx, dsn, files)
 	if err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

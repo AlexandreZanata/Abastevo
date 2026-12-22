@@ -1,11 +1,13 @@
 import {ApiError, type CompanyTransport} from './api.js';
 import {EmployeeAccessApi, type Employee, type Page} from './employees.js';
-import {FleetApi, FleetCommands, STATES, KINDS, PERIODS, ROLES, thousandths, nextStep,
+import {FleetApi, FleetCommands, STATES, KINDS, PERIODS, ROLES, thousandths, nextStep, meterOf,
   type Asset, type Assignment, type Unit, type Action} from './fleet.js';
-import {PRODUCTS, dateTime, instant, product, quantity} from './format.js';
+import {AVAILABILITY, PRODUCTS, dateTime, instant, product, quantity} from './format.js';
 import {mountHeldReadings} from './heldpanel.js';
 import {mountMeterPanel} from './meterpanel.js';
-import {type Authority} from './model.js';
+import {baseValue} from './meters.js';
+import {MissionBoardApi} from './missions.js';
+import {may, partial, type Authority} from './model.js';
 
 async function directory<T>(read:(cursor:string)=>Promise<Page<T>>, signal:AbortSignal) {
   const items:T[] = [];
@@ -44,12 +46,12 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   };
   const held = mountHeldReadings(doc,browser,api,lost);
   const history = mountMeterPanel(doc,browser,api,lost,(id,message)=>open(id,false,message));
-  const source = new FleetApi(api), commands = new FleetCommands(source), employees = new EmployeeAccessApi(api);
+  const source = new FleetApi(api), commands = new FleetCommands(source), board = new MissionBoardApi(api), employees = new EmployeeAccessApi(api);
   const root = el('panel'), controls = el<HTMLFieldSetElement>('controls');
-  const can = (p:string) => Boolean(authority?.permissions?.includes(p));
+  const can = (p:string) => may(authority,p), whole = (p:string) => can(p) && !partial(authority,p);
   let authority:Authority|undefined, scope = new AbortController(), busy = false;
   let assets:Asset[] = [], units:Unit[] = [], people:Employee[] = [], current:Asset|undefined, editing:Asset|undefined;
-  let cursor = '', filter = '', retryRead:(()=>Promise<void>)|undefined;
+  let keepTanks = false, cursor = '', filter = '', sought = '', retryRead:(()=>Promise<void>)|undefined;
   const labels = ['GASOLINE_REGULAR','GASOLINE_ADDITIVED','GASOLINE_PREMIUM_GRADE','ETHANOL','DIESEL_S10','DIESEL_S500'];
   for (const key of labels) select('product').append(option(key,PRODUCTS[key]));
   const status = (message:string) => { el('status').textContent = message; };
@@ -70,7 +72,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     history.clear(); held.clear();
     scope.abort(); scope = new AbortController(); commands.select('');
     authority = undefined; busy = false; current = editing = undefined; retryRead = undefined;
-    assets = []; units = []; people = []; cursor = filter = '';
+    assets = []; units = []; people = []; cursor = filter = sought = '';
     for (const f of root.querySelectorAll('form')) f.reset();
     resetFields(); input('search').value = '';
     for (const id of ['list','fields','driver','unit','assigned','heading','next']) el(id).replaceChildren();
@@ -117,6 +119,12 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       } else if (problem.kind === 'conflict') {
         status('Outra alteração foi registrada. Consulte o veículo novamente e confira os dados antes de salvar.');
         if (current) retryRead = () => open(current!.id, true);
+      } else if (problem.kind === 'invalid' && problem.fields.includes('unit_id')) {
+        status('O cadastro não foi salvo.'); error('unit','Escolha uma unidade ativa da empresa.');
+      } else if (problem.kind === 'invalid' && problem.fields.includes('tanks') && !el('tank').hidden) {
+        status('O cadastro não foi salvo.'); error('capacity','Confira o combustível e a capacidade do tanque principal.');
+      } else if (problem.kind === 'invalid' && problem.fields.includes('meters')) {
+        status('Falta a leitura inicial do medidor para ativar.');
       } else if (problem.kind === 'invalid') {
         status('Confira a unidade, os identificadores, o combustível, a leitura e as datas informadas.');
       } else {
@@ -128,58 +136,68 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     }
   }
   function displayList() {
-    const list = el('list'), query = input('search').value.trim().toLocaleLowerCase('pt-BR');
+    const list = el('list');
     list.replaceChildren();
     for (const asset of assets) {
       const label = [asset.name,asset.fleet_number,asset.plate].filter(Boolean).join(' · ');
-      if (!label.toLocaleLowerCase('pt-BR').includes(query)) continue;
       const row = node('li','');
       row.append(node('p',KINDS[asset.kind]+' · '+STATES[asset.state]),button('Abrir '+label,()=>void open(asset.id)));
       list.append(row);
     }
-    if (!list.children.length) list.append(node('li',query || filter ? 'Nenhum resultado nesta consulta.' : 'Nenhum veículo cadastrado.'));
+    if (!list.children.length) list.append(node('li',sought || filter ? 'Nenhum resultado nesta consulta.' : partial(authority,'fleet.asset.read') ? 'Nenhum veículo na parte da empresa que você acompanha.' : 'Nenhum veículo cadastrado.'));
     el('more').hidden = !cursor;
   }
   async function load(more=false) {
     await run(async (org,signal) => {
-      const state = more ? filter : select('state').value;
-      const page = await source.assets(org,state,more ? cursor : '',signal);
+      const state = more ? filter : select('state').value, search = more ? sought : input('search').value.trim();
+      const page = await source.assets(org,state,more ? cursor : '',signal,undefined,search);
       signal.throwIfAborted();
-      if (can('org.structure.manage') && !more) {
+      if (whole('org.settings.read') && !more) {
         const fresh = await directory(c=>source.units(org,c,signal),signal);
         signal.throwIfAborted(); units = fresh;
       }
       assets = more ? [...assets,...page.items.filter(x=>!assets.some(a=>a.id===x.id))] : page.items;
-      cursor = page.nextCursor; filter = state; controls.hidden = false;
-      el('new').hidden = !can('fleet.asset.manage') || !units.length;
+      cursor = page.nextCursor; filter = state; sought = search; controls.hidden = false;
+      el('new').hidden = !whole('fleet.asset.manage') || !units.length;
       el('unit-add').hidden = !can('org.structure.manage');
       displayList();
-      status(!assets.length && !filter && !el('new').hidden ? 'Cadastre o primeiro veículo para planejar uma missão.' :
-        can('fleet.asset.manage') && !units.length ? 'É preciso ter acesso a uma unidade ativa para cadastrar um veículo.' :
+      status(!assets.length && !filter && !sought && !el('new').hidden ? 'Cadastre o primeiro veículo para planejar uma missão.' :
+        whole('fleet.asset.manage') && !units.length ? 'É preciso ter acesso a uma unidade ativa para cadastrar um veículo.' :
         'Frota consultada. Abra um cadastro para ver os próximos passos.');
     });
   }
   function setUnits(selected:string) {
     select('unit').replaceChildren(option('','Selecione uma unidade'), ...units.map(u=>option(u.id,[u.name,u.code].filter(Boolean).join(' · '))));
+    // A member of one part of the company keeps the unit without listing the others.
+    if (selected && !units.some(u=>u.id===selected)) select('unit').append(option(selected,'Unidade atual'));
     select('unit').value = selected || (units.length === 1 ? units[0].id : '');
+  }
+  // An implement has no tank and no meter; a machine usually counts hours.
+  function shape() {
+    const implement = select('type').value === 'IMPLEMENT';
+    el('tank').hidden = keepTanks || implement; el('keep-tanks').hidden = !keepTanks || implement;
+    input('capacity').disabled = select('product').disabled = keepTanks || implement;
+    select('basis').parentElement!.hidden = implement;
   }
   function editor(asset?:Asset) {
     history.clear();
     editing = asset;
     resetFields(); form('form').reset();
     el('form').hidden = false; el('detail').hidden = true;
-    el('form-title').textContent = asset ? 'Editar '+asset.name : 'Novo veículo';
+    el('form-title').textContent = asset ? 'Editar '+asset.name : 'Novo cadastro na frota';
     el('save').textContent = asset ? 'Salvar alterações' : 'Salvar rascunho';
     setUnits(asset?.unit_id ?? '');
     select('unit').disabled = Boolean(asset && asset.state !== 'DRAFT');
+    // The kind is fixed once the record has operations, so only a draft offers it.
+    select('type').value = asset?.kind ?? 'VEHICLE'; select('type').disabled = Boolean(asset && asset.state !== 'DRAFT');
+    select('basis').value = asset?.usage_basis ?? 'DISTANCE';
     input('name').value = asset?.name ?? ''; input('category').value = asset?.category.label ?? '';
     input('number').value = asset?.fleet_number ?? ''; input('plate').value = asset?.plate ?? '';
     input('serial').value = asset?.serial_number ?? '';
     const tank = asset?.tanks[0];
     const keep = Boolean(asset && tank && (asset.tanks.length !== 1 || tank.role !== 'MAIN' ||
       tank.products.length !== 1 || !labels.includes(tank.products[0]) || tank.unit !== 'L'));
-    el('tank').hidden = keep; el('keep-tanks').hidden = !keep;
-    input('capacity').disabled = select('product').disabled = keep;
+    keepTanks = keep; shape();
     if (tank && !keep) {
       input('capacity').value = String(Number(tank.capacity_milli)/1000).replace('.',',');
       select('product').value = tank.products[0];
@@ -217,11 +235,12 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   async function open(id:string, preserve=false, message='') {
     await run(async (org,signal)=>{
       history.clear();
-      const [asset,meters,assigned,staff] = await Promise.all([
+      const [asset,meters,assigned,staff,now] = await Promise.all([
         source.detail(org,id,signal),
         directory(c=>source.meters(org,id,c,signal),signal),
         directory(c=>source.assignments(org,id,c,signal),signal),
         can('idn.employee.read') ? directory(c=>employees.employees(org,'ACTIVE',c,signal),signal) : [],
+        board.availability(org,id,signal),
       ]);
       signal.throwIfAborted();
       current = asset; people = staff;
@@ -241,24 +260,30 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       el('detail').hidden = false; el('heading').textContent = asset.name;
       const rows = [
         ['Situação',STATES[asset.state]+' · Revisão '+asset.revision],
+        ['Disponibilidade agora',(AVAILABILITY[now.availability] ?? 'Não confirmada')+(now.missing.length ? ' (consulta incompleta)' : '')],
+        ['Tipo',KINDS[asset.kind] + (asset.kind === 'IMPLEMENT' ? '' : asset.usage_basis === 'HOURS' ? ' · uso medido em horas' : ' · uso medido em quilômetros')],
         ['Categoria',asset.category.label],
         ['Identificadores',[asset.fleet_number,asset.plate,asset.serial_number].filter(Boolean).join(' · ')],
         ['Unidade',units.find(u=>u.id===asset.unit_id)?.name || (asset.unit_id ? 'Vinculada' : 'Pendente')],
-        ['Tanques',asset.tanks.map(t=>t.products.map(product).join(' / ')+' · '+quantity(t.capacity_milli,t.unit)).join(' • ') || 'Nenhum tanque registrado'],
+        ...(asset.kind === 'IMPLEMENT' ? [] : [['Tanques',asset.tanks.map(t=>t.products.map(product).join(' / ')+' · '+quantity(t.capacity_milli,t.unit)).join(' • ') || 'Nenhum tanque registrado']]),
         ['Medidores',meters.map(m=>m.label+(m.removed_at ? ' (removido)' : ' (em uso)')).join(' · ') || 'Nenhum medidor em uso'],
       ];
       el('fields').replaceChildren(...rows.flatMap(([key,value])=>[node('dt',key),node('dd',value)]));
-      el('edit').hidden = !manage || !units.length || asset.kind !== 'VEHICLE' || !['DRAFT','ACTIVE','INACTIVE'].includes(asset.state);
+      el('edit').hidden = !manage || !units.length && asset.state === 'DRAFT' || !['DRAFT','ACTIVE','INACTIVE'].includes(asset.state);
       el('meter-form').hidden = step !== 'meter' || !manage;
+      const hours = meterOf(asset) === 'HOUR_METER';
+      el('meter-label').textContent = hours ? 'Horímetro atual em horas' : 'Hodômetro atual em quilômetros';
+      el('meter-help').textContent = (hours ? 'Use horas com decimais, como 1250,5, ou horas e minutos, como 1250:30.' : 'Use até três casas decimais, sem separador de milhar.') +
+        ' A leitura será registrada com a hora e o fuso deste dispositivo.';
       el('activate').hidden = step !== 'activate' || !manage;
-      el('mission').hidden = step !== 'mission' || !can('trip.mission.manage');
+      el('mission').hidden = step !== 'mission' || !whole('trip.mission.manage');
       history.open(authority!,asset,meters);
       displayAssignments(asset,assigned);
       el('next').hidden = !step;
       const copy = {
         edit:'Complete a unidade e o tanque no cadastro para continuar.',
-        meter:'Registre o hodômetro antes de ativar o veículo.',
-        activate:'Ative o veículo para liberar o vínculo de condutores.',
+        meter:meterOf(asset) === 'HOUR_METER' ? 'Registre o horímetro antes de ativar.' : 'Registre o hodômetro antes de ativar o veículo.',
+        activate:asset.kind === 'IMPLEMENT' ? 'Ative o implemento para poder engatá-lo.' : 'Ative o veículo para liberar o vínculo de condutores.',
         assign:people.some(p=>p.accessState==='ACTIVE') ? 'Vincule um condutor com acesso ativo para preparar a missão.' : 'Convide um motorista na seção Funcionários e convites. Após o aceite, atualize a frota.',
         mission:'Há um vínculo em vigor. A elegibilidade do condutor e a disponibilidade do veículo serão conferidas na missão.',
       };
@@ -290,7 +315,7 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     if (sent.type === 'meter') form('meter-form').reset();
     el('detail').hidden = true;
     const copy = {create:'Rascunho salvo.',change:'Cadastro salvo.',meter:'Leitura inicial registrada.',
-      activate:'Veículo ativado.',assign:'Vínculo confirmado.',end:'Vínculo encerrado.'};
+      activate:current?.kind === 'VEHICLE' ? 'Veículo ativado.' : 'Cadastro ativado.',assign:'Vínculo confirmado.',end:'Vínculo encerrado.'};
     await open(id,false,copy[sent.type]);
     if (!signal.aborted && retryRead) status(copy[sent.type]+' Consulte novamente para atualizar a tela.');
   }
@@ -298,7 +323,6 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
   el('load').onclick = () => void load();
   el('more').onclick = () => void load(true);
   el('retry').onclick = () => { if (commands.pending) void save(); else void retryRead?.(); };
-  el('search').oninput = displayList;
   form('filter').onsubmit = event => { event.preventDefault(); void load(); };
   el('new').onclick = () => editor();
   el('edit').onclick = () => { if (current) editor(current); };
@@ -316,8 +340,10 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     if (plate && !/^[a-zA-Z0-9]{7}$/.test(plate.replace(/[ -]/g,''))) return error('plate','Use sete letras ou números na placa.');
     const category = input('category').value;
     if (!category.trim()) return error('category','Informe a categoria.');
-    let tanks;
-    if (el('tank').hidden) tanks = editing!.tanks.map(({role,capacity_milli,products})=>({role,capacity_milli,products}));
+    const kind = select('type').value as Asset['kind'];
+    let tanks: Pick<Asset['tanks'][number],'role'|'capacity_milli'|'products'>[];
+    if (kind === 'IMPLEMENT') tanks = [];
+    else if (keepTanks) tanks = editing!.tanks.map(({role,capacity_milli,products})=>({role,capacity_milli,products}));
     else {
       try {
         const capacity_milli = thousandths(input('capacity').value);
@@ -326,8 +352,8 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       } catch { return error('capacity','Informe uma capacidade positiva com até três casas decimais.'); }
     }
     const profile = {
-      kind:'VEHICLE', name:input('name').value, fleet_number, plate, serial_number,
-      usage_basis:editing?.usage_basis ?? 'DISTANCE', unit_id:select('unit').value,
+      kind, name:input('name').value, fleet_number, plate, serial_number,
+      usage_basis:select('basis').value, unit_id:select('unit').value,
       category:category === editing?.category.label ? {existing_id:editing.category.id} : {new_label:category},
       tanks, expected_consumption:(editing?.expected_consumption ?? []).map(({product,basis,value,source,date})=>({product,basis,value,source,date})),
     };
@@ -338,15 +364,16 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
     if (!current) return;
     const now = new Date();
     try {
-      const value = thousandths(input('meter').value);
-      void save({type:'meter',asset:current.id,revision:current.revision,value,reading:crypto.randomUUID(),
+      const kind = meterOf(current), value = kind === 'HOUR_METER' ? baseValue(kind,input('meter').value) : thousandths(input('meter').value);
+      void save({type:'meter',asset:current.id,revision:current.revision,kind,value,reading:crypto.randomUUID(),
         instant:now.toISOString(),zone:Intl.DateTimeFormat().resolvedOptions().timeZone,offset:-now.getTimezoneOffset()*60});
-    } catch { error('meter','Informe a leitura sem separador de milhar e com até três casas decimais.'); }
+    } catch { error('meter',meterOf(current) === 'HOUR_METER' ? 'Informe as horas, como 1250,5 ou 1250:30.' : 'Informe a leitura sem separador de milhar e com até três casas decimais.'); }
   };
   el('activate').onclick = () => {
     if (current) void save({type:'activate',asset:current.id,revision:current.revision});
   };
   select('kind').onchange = driverOptions;
+  select('type').onchange = () => { select('basis').value = select('type').value === 'MACHINE' ? 'HOURS' : 'DISTANCE'; shape(); };
   form('assign').onsubmit = event => {
     event.preventDefault();
     if (!current) return;
@@ -358,5 +385,5 @@ export function mountFleet(doc:Document, browser:Window, api:CompanyTransport, l
       reason:input('reason').value,until:instant(input('until').value)});
   };
   el('mission').onclick = () => { if (current) plan(current.id); };
-  return {select:selectCompany,clear};
+  return {select:selectCompany,clear,held};
 }

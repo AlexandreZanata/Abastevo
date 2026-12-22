@@ -1255,7 +1255,8 @@ proof and the transactionally enforced three-pending-organization account cap.
   can be read on retry after ending, while current account/proof and original
   binding still hold. Managers cannot use this entry to act for another account.
   Personal sessions, keys, private data and other memberships are untouched.
-  Future managed provisioning/device/delegation/operational producers must extend
+  Delegations need no inventory: they stop with the membership (B-BR-EMP-723).
+  Future managed provisioning/device/operational producers must extend
   this source boundary before activation; absent producers are identified as
   unavailable, never reported as successful revocations or empty live inventories.
   Managed provenance is refused until its full owning workflow exists. Late facts
@@ -3966,8 +3967,9 @@ Evidence.
   re-resolves them under its locks with database time before reading.
   Alternatives: no matching snapshot → `FORBIDDEN` naming the permission and
   no record data; record of another organization → `NOT_FOUND`; an
-  organization-level list → `FORBIDDEN`. Result: the record is served only to
-  holders whose scope matches what the record stored.
+  organization-level list without a reach (B-BR-EMP-700) → `FORBIDDEN`.
+  Result: the record is served only to holders whose scope matches what the
+  record stored.
 
 ## Links between documents and operations (2026-11-14)
 
@@ -5632,7 +5634,7 @@ Evidence.
   instants: start, then events by identity, then finish); each item keeps its
   fact type, actor, declared instant and entry zone, and server receipt, so
   type and receipt stay distinguishable. Held events are not timeline facts.
-  No read route is added (panel reads belong to EMP-TRIP-006).
+  The company reads it with the trip (B-BR-EMP-704, B-BR-EMP-706).
 - **BUC-EMP-161 — Log a trip's facts offline.** During the VAL-01 trip the
   driver records an arrival, a note and a departure; each is delivered as its
   own `trip.event.record`, accepted once with one acknowledgement, and the
@@ -5721,11 +5723,11 @@ Evidence.
   reporting day, review state and revision, and the entry history (kind,
   revision, resulting state, reason, actor membership, recorded instant). No
   reading value, run clock, coordinate or document content. `POST
-  /v1/orgs/{org_id}/trips/review/list` (`trip.trip.review`, read, an
-  organization-level resource that only an `ORG` grant covers) pages the
+  /v1/orgs/{org_id}/trips/review/list` (`trip.trip.review`, read, within
+  the reviewer's reach, B-BR-EMP-700) pages the
   trips whose latest entry is `SUBMITTED` or `IN_REVIEW` in submission order
-  with the same minimal fields and the submission instant. Lists filtered by
-  structural scope, the timeline and the panel screens remain EMP-TRIP-006.
+  with the same minimal fields and the submission instant. The list of every
+  trip and the timeline are B-BR-EMP-703..706.
 - **B-BR-EMP-347 — What return and rejection mean now.** `RETURNED` records
   what to fix for the author and is not terminal; the correction loop — a
   new revision through events and amendments, then `RESUBMIT` — belongs to
@@ -5845,7 +5847,7 @@ Evidence.
   (BR-CHECK-018); the asset block and the release of a blocking checklist
   run (BR-CHECK-010/011) remain EMP-CHECK-002/004. `POST
   /v1/orgs/{org_id}/incidents/reports/list` (`check.incident.manage`, read,
-  an organization-level resource that only an `ORG` grant covers) pages the
+  within the member's reach, B-BR-EMP-700) pages the
   reports by identifier with their summary; `…/{report_id}/read` (same key,
   structural coverage over the stored asset, unit and cost centre) returns
   the report, its handling history and its linked documents' states; `POST
@@ -6020,16 +6022,17 @@ Evidence.
   `ACCEPTED` with the new mission revision. A response never starts a trip,
   reserves or blocks the asset, changes its availability, creates a trip or a
   review entry, or changes any review state (BR-REV-001).
-- **B-BR-EMP-357 — Authorization and scope.** Mission creation and the
-  organization mission list are organization-level actions under
-  `trip.mission.manage` (only `ORG` grants cover them, EDR-161); reading,
+- **B-BR-EMP-357 — Authorization and scope.** Mission creation is an
+  organization-level action under `trip.mission.manage` (only `ORG` grants
+  cover it, EDR-161); the mission list follows the member's reach by the stored
+  unit and asset (B-BR-EMP-700); reading,
   assigning and cancelling one mission need `trip.mission.manage` covering
   the mission's stored unit and asset (`UNIT` and `ASSET` grants by equality).
   Commands require fresh proof. The assignee's own mission list targets the
   membership itself under `trip.trip.start`. A mission of another
   organization is `NOT_FOUND` with no data. `AUDITOR` holds neither key and is
-  `FORBIDDEN` on every mission route; reads of missions by auditors belong to
-  the trip panel reads (EMP-TRIP-006/022).
+  `FORBIDDEN` on every mission route; an auditor reads
+  the trips a mission became (B-BR-EMP-703).
 - **B-BR-EMP-358 — History, receipts and audit.** The mission head, its
   insert-only transitions and insert-only command receipts are forced-RLS and
   never deleted; the head changes only together with the transition of its
@@ -6804,9 +6807,8 @@ Evidence.
   late intake, B-BR-EMP-406), a held `trip.event.record` (`TRIP_ALREADY_CLOSED`,
   `STALE_REVISION`), a held `trip.submit` (`STALE_REVISION`) and, since
   EMP-TRIP-011, a held `trip.pause`, `trip.resume` or `trip.cancel`
-  (`TRIP_ALREADY_CLOSED`, `STALE_REVISION`). The queue is
-  an organization-level list (only an `ORG` grant covers it, as the trip
-  review queue) filtered by state (`OPEN`, `EXPIRED_UNRESOLVED` after the
+  (`TRIP_ALREADY_CLOSED`, `STALE_REVISION`). The queue
+  follows the reviewer's reach (B-BR-EMP-700) and is filtered by state (`OPEN`, `EXPIRED_UNRESOLVED` after the
   60-day review-expiry-v1 period, `RESOLVED_ACCEPTED`, `RESOLVED_REFUSED`) in
   item order; one item is read through a structural grant covering its
   structure: a held start the asset it declared, that asset's FLEET-005 unit
@@ -6956,8 +6958,8 @@ Evidence.
 - **B-BR-EMP-403 — Command, list, replay, audit and database guards.**
   `POST /v1/orgs/{org_id}/trips/{trip_id}/close` (fresh write, expected
   revision required) and the organization list of trips in progress
-  `POST /v1/orgs/{org_id}/trips/open/list` (read; an organization-level
-  resource that only `ORG` grants cover; open trips, `IN_PROGRESS` or
+  `POST /v1/orgs/{org_id}/trips/open/list` (read; within the member's
+  reach, B-BR-EMP-700; open trips, `IN_PROGRESS` or
   `PAUSED`, oldest start first; trip, asset, driver employee, author
   membership, start instant, start reporting day, operational state
   and revision, with the vehicle label and the member responsible now,
@@ -8066,11 +8068,10 @@ Evidence.
 
 - **B-BR-EMP-506 — The organization's checklist runs are a server queue.**
   `POST /v1/orgs/{org_id}/checklists/runs/list` lists, under current
-  `check.incident.manage` on the whole organization (read, not fresh; exactly
-  the incident queue's policy: an `ORG` grant covers it, a `UNIT`,
-  `COST_CENTRE`, `ASSET` or `SELF` grant does not, and `AUDITOR`, `DRIVER`,
-  `FINANCE` and `APPROVER` are `FORBIDDEN` naming the key), every run of the
-  organization with exactly the run read's projection (both outcomes, the
+  `check.incident.manage` (read, not fresh; exactly the incident queue's
+  policy: `AUDITOR`, `DRIVER`, `FINANCE` and `APPROVER` are `FORBIDDEN` naming
+  the key and a `SELF` grant opens nothing), every run within the member's
+  reach (B-BR-EMP-700) with exactly the run read's projection (both outcomes, the
   policy revisions, the flags, the issue and critical-issue positions, the
   revision and the release instant; never a note, a photo, the reason or the
   author's identity). Runs whose current outcome is `BLOCKING` come first,
@@ -8969,7 +8970,7 @@ Evidence.
   correction or summary revision changes it; nothing is stored or emitted.
 - **B-BR-EMP-494 — The GPS part is a recorded-track read.** The answer is a
   server port with no route: its caller proves the reader's trip read first
-  (EMP-TRIP-006). Inside the read transaction the GPS source is served only
+  (B-BR-EMP-704). Inside the read transaction the GPS source is served only
   when the EMP-GPS-012 authority proves `gps.track.read` over the stored trip
   for the reader's current company proof and membership; without that grant
   the GPS source is `WITHHELD` with no value, quality or coverage, the basis
@@ -8980,8 +8981,8 @@ Evidence.
   is returned, and a failed record returns nothing. An unknown trip or another
   organization's trip is `NOT_FOUND` and records nothing; an invalid proof is
   refused before anything is read.
-- **BUC-EMP-250 — Read a trip's distances.** A trip owner (the future trip
-  panel, EMP-TRIP-006) asks for a finished trip's distances and receives the
+- **BUC-EMP-250 — Read a trip's distances.** A trip owner (a future part of
+  the trip read) asks for a finished trip's distances and receives the
   odometer distance with its two readings, the GPS distance with coverage,
   quality and gaps, the planned distance and the estimate as not informed,
   the basis and the divergence evaluation; a missing value says why and never
@@ -9917,3 +9918,685 @@ operator path; it does not enable anything by itself.
   and B, and B suspends his access. He opens the company list on the phone: A
   still opens and B appears with "Seu acesso a esta empresa está suspenso" and
   no action. When B returns the access, the notice disappears and B opens again.
+- **B-BR-EMP-645 — A public deployment creates only pilot companies.** Outside
+  local development, creation accepts only the pilot declaration; the
+  demonstration one is refused as a terms error and creates nothing.
+  Organizations that already exist keep their declaration and keep working. The
+  operator command shows the declaration before a capability changes.
+- **B-BR-EMP-646 — A pilot never receives excluded data.** The pilot declaration
+  excludes contact data, plates and serial numbers, personal and insurance
+  documents, driving-licence facts, a natural person's registration, photos and
+  location. A write that fills any of them is refused before it reaches its
+  module, online and in an offline batch. Internal identifiers stay allowed.
+  Every field a company write accepts is classified as open or excluded, and an
+  unclassified field fails the route gate.
+- **BUC-EMP-354 — Keep licence facts out of a pilot.** A pilot manager opens
+  driver compliance and sends the licence category. The server refuses the
+  request and stores nothing. The same reminder without licence facts is saved.
+- **B-BR-EMP-647 — Show the operator which companies wait.** The administration
+  panel and `ops enterprise pending` list the oldest 50 companies that accepted
+  the pilot terms, are still being set up and are not approved. Each entry has
+  the reference the company sees, its declared name and the request date, and
+  nothing else about the company. A company with the demonstration terms never
+  appears. Monitoring reports the number of requests made in the last 14 days
+  when it changes, and repeats it once a day while any of them waits.
+- **B-BR-EMP-648 — Approve one waiting pilot.** A platform operator with a sign-in
+  under 15 minutes old approves one company at a time, with a reason. The switch,
+  the company's audit entry and the platform's audit entry commit together. A
+  company that is not waiting for the pilot, a stale revision and a reused
+  operation change nothing; an exact retry returns the first result. Approval
+  never activates the company: its owner still concludes the setup.
+- **B-BR-EMP-649 — Discard expired positions of every company.** Each hour the
+  server deletes the raw positions whose retention ended, company by company. A
+  failure in one company does not stop the others.
+- **B-BR-EMP-650 — A legal hold keeps the data until it is released.** An active
+  hold on trips, tracking or location keeps the positions of its trip or
+  vehicle, or of the whole company when it names no target. It also stops a
+  deletion request and the company's final erasure. Releasing that same hold
+  ends its effect, and the next run deletes what has expired.
+- **BUC-EMP-355 — Approve a company the same day.** Carla asks for the pilot and
+  sees the reference and the time of her request. The operator receives one
+  notice, opens "Empresas" in the administration panel, confirms the company and
+  approves it with a reason. Carla returns to the page, sees that the company was
+  released and concludes the setup.
+- **BUC-EMP-356 — Keep the positions of an accident.** A company places a hold on
+  one trip. The positions of its other trips are deleted on time and those of the
+  held trip stay. When the company releases the hold, the next run deletes them.
+- **B-BR-EMP-651 — Decide on similar fuelings (BR-FUEL-020).** The review of a
+  fueling lists up to 20 similar ones of the same asset and product, undecided
+  first, with time, quantity, amount and state. A reviewer who covers both
+  records, wrote neither and drove neither keeps both with a reason. The decision
+  covers the two versions compared, so a correction of either one raises the
+  suspicion again. It approves nothing: each fueling keeps its own review.
+  Returning, rejecting or cancelling one of them also ends the suspicion.
+- **BUC-EMP-357 — Approve two real fuelings of one day.** Ana fuels the same truck
+  twice in one day with the same quantity and amount. The manager opens the first
+  one, sees the second beside it, records why both are real and approves each.
+- **B-BR-EMP-652 — One excluded operation never stops a batch.** In a pilot, an
+  offline operation with location, an attachment or a private field ends alone as
+  `REJECTED` / `MALFORMED`, with a final receipt. The owning module proves
+  authority but does not read, apply or hold its content, also when the member's
+  access already ended. The other operations of the batch keep their own results.
+- **BUC-EMP-358 — Deliver the day's work past one refused record.** Bruno's phone
+  sends two fuelings and one record with a photo. The company is a pilot: both
+  fuelings are accepted, the photo record shows as refused, and the queue goes on.
+- **B-BR-EMP-653 — Void an approved fueling (BR-AMD-003).** A member with
+  `fuel.fueling.amend` who neither wrote nor drove the fueling voids it with a
+  reason and states whether the fuel entered the tank. The reporting day must be
+  in an open period. The void is one more entry of the same history: costs,
+  budgets, exports, indicators and similar-fueling checks stop counting the record
+  and nothing is deleted. A voided fueling takes no other decision, correction or
+  cancellation. Its author's app shows it as refused with the reason, a state that
+  published apps already know. The meter reading of the fueling is flagged for a
+  check. Changing an approved fueling in place stays outside this rule.
+- **BUC-EMP-359 — Correct an approval on the wrong vehicle.** Ana's fueling was
+  approved on truck 12 and belongs to truck 21. The manager voids it, says that the
+  fuel did not enter that tank, and Ana records it again on truck 21. The month
+  counts one fueling.
+- **B-BR-EMP-654 — Maintain the structure from the panel (UC-ORG-03).** A member
+  with `org.structure.manage` creates, edits, archives and restores units, cost
+  centres and teams, and adds or removes team members. Every change names the
+  revision on screen. An edit returns the stored fields that the form does not
+  show. A refused value, the last unit and a record in use keep the form and the
+  list and say what to do; any other refusal clears the records on screen.
+- **B-BR-EMP-655 — Offer every panel command the server accepts.** The context
+  answer lists a hint for each command the panel can show. Company closure,
+  ownership transfer and vehicle reservations need a fresh sign-in, so their
+  hints appear only then. A hint only shows a control: each route checks the
+  permission, the scope and the sign-in again.
+- **B-BR-EMP-656 — Vehicle status and schedule from the panel (UC-FLEET-02, 06, 07).**
+  A member with the fleet permissions reserves a vehicle, blocks its use, and
+  records its sale, disposal, return or archive. Each change names the revision on
+  screen. An overlap keeps the form and names the conflict.
+- **B-BR-EMP-657 — Correct an employee record from the panel (UC-IDN-11, 13, 14).**
+  The panel changes, completes and rehires an employee, and joins two records of one
+  person. A join shows both records first and needs a second confirmation. No
+  record is deleted.
+- **B-BR-EMP-658 — Declared documents from the panel (UC-ORG-04).** The panel
+  declares a company or a person and the establishments, and says that a
+  declaration is not a check by Abastevo. A CPF stays masked. Showing it in full
+  is a separate command that the server records in the audit trail.
+- **B-BR-EMP-659 — Archive, close and transfer from the panel (UC-ORG-09, 11, 12).**
+  The panel shows the open work first. Closure needs the exact company name and a
+  term of 7 to 90 days, and can be cancelled inside the term. Only the person
+  named in a transfer accepts it. The panel reads the company again after each
+  change, because the caller's own access may have changed.
+- **B-BR-EMP-660 — Trip location rule from the panel.** Turning location on needs
+  the version of a notice that is already in force. Trips that already started
+  keep the earlier rule (B-BR-EMP-467, B-BR-EMP-468).
+- **BUC-EMP-360 — Hand the company to a partner.** Carla proposes the transfer to
+  Diego and chooses to stay as an administrator. Diego opens the panel, sees the
+  proposal and accepts. Carla's panel stops offering the owner's commands.
+- **B-BR-EMP-661 — Hourly detection of findings.** Every hour the worker visits
+  each `ACTIVE` company whose fuelings, readings or thresholds changed since its
+  last run and evaluates the enabled types FT-001..FT-004 over the last 35 days.
+  The window grows, to 400 days at most, to reach a record accepted late and the
+  oldest finding still open. "Accepted" is accepted by the server
+  (BR-FIND-012): a rejected or voided fueling no longer counts, and a fueling
+  still waiting for approval does. Each company is read in its own transaction
+  under its own scope, and one company's failure never stops the others.
+- **B-BR-EMP-662 — One question per difference.** The subject key names the
+  records: the pair of fuelings, the reading, the fueling, or the fueling that
+  closes a consumption interval. An open or a decided finding of the same type,
+  subject and method is not raised again, also with two runs at once. An open
+  finding that its records no longer support becomes `SUPERSEDED` with the run
+  that saw it; a decided one keeps its outcome. A run raises at most 500 of one
+  type and withdraws nothing of a type that reached that number.
+- **B-BR-EMP-663 — Who is told.** A run that raised findings writes one audit
+  event (`find.run.scheduled`) and sends one `find.finding.raised` notice with
+  only their number to every active member whose role holds
+  `find.finding.resolve` for the whole company. The notice can be muted. A
+  company where nobody holds it keeps the findings without a notice.
+- **B-BR-EMP-664 — A run asked by a person.** `REPROCESS` runs the same rules
+  over the period asked (one month when absent, 400 days at most) and answers
+  how many findings it raised and withdrew. Only this run withdraws findings
+  recorded by hand, which name no instant.
+- **B-BR-EMP-665 — The panel shows and decides.** The list states the compared
+  values in plain words and leaves out what it does not recognise. A decision
+  needs a written justification; the server refuses it on the member's own
+  record (BR-FIND-007).
+- **B-BR-EMP-666 — A reimbursement exists because an expense was approved.**
+  Nobody creates it. An `APPROVED` direct expense or fueling whose current payer
+  is `EMPLOYEE` and whose company share is positive is one `REIMBURSEMENT`
+  payable of exactly that share (B-BR-EMP-194, 195). Its beneficiary is the
+  employee who submitted the direct expense, or the responsible employee of the
+  fueling, after merges. It never changes a cost, a budget or an indicator.
+- **B-BR-EMP-667 — Payments are recorded, not made.** A member with
+  `fin.payment.record` for the whole company, with fresh proof, records an
+  external payment: exact amount from 1 centavo to the remaining amount, day
+  (from the reporting day to today in the company's zone), means (`PIX`,
+  `TRANSFER`, `CASH`, `PAYROLL`, `OTHER`) and an optional note. The state is
+  derived: `OPEN`, `PARTIALLY_SETTLED`, `SETTLED`. The beneficiary never records
+  or reverses their own (`SELF_APPROVAL`). Writes serialize on the organization
+  and name the current revision, so two people cannot pay the same amount twice.
+  A closed accounting month does not prevent a payment: it is a cash fact.
+- **B-BR-EMP-668 — A wrong payment is reversed.** A reversal names one payment,
+  requires a reason and happens once. Both entries remain in the history. A
+  fueling voided after its payment leaves `OVERPAID`, a zero obligation and the
+  amount to recover; recording the return is a reversal.
+- **B-BR-EMP-669 — Who sees it.** The list and the history need
+  `fin.payment.record`. An employee with `exp.expense.read` sees only their own
+  reimbursements, with no name of who paid. A payment or a reversal writes one
+  audit event without the amount and sends one notice to the beneficiary's
+  active membership, with neither amount nor means.
+- **B-BR-EMP-670 — The limits are visible before they are changed.** A member
+  with `org.settings.manage` reads the limits in use, the accepted range of each
+  one and the enabled types (BR-FIND-010); before any change they are the
+  documented defaults at revision 0. Saving names the revision that was read,
+  and a stale one conflicts. An unknown or repeated type is refused. The panel
+  offers only what a detector uses today (FT-001..FT-004) and keeps the other
+  stored values as they are. Who also holds `find.finding.resolve` checks a
+  period from the same screen (B-BR-EMP-664).
+- **B-BR-EMP-671 — The migration job adds the privileges of its release.** After
+  the chain, the job runs only the `GRANT` statements of the same generated
+  inventory (`backend/db/roles/runtime-grants.sql`) for `abastevo_runtime`, in
+  one transaction and only at the schema version they were generated for. It
+  never creates or changes the login and never revokes: the release that still
+  serves during the rollout, or after a rollback, keeps every privilege it had.
+  A database without that login is left alone. The complete script stays the
+  way to create the login and to take a privilege away.
+- **B-BR-EMP-672 — The panel registers the three kinds.** Who holds
+  `fleet.asset.manage` registers a vehicle, a machine or an implement
+  (BR-FLEET-002). A machine starts in hours and asks for the hour meter before
+  activation; an implement asks for neither tank nor meter (BR-FLEET-004). The
+  kind is offered only while the record is a draft. The acquisition instant is
+  recorded from the same vehicle screen, against the revision that was read.
+- **B-BR-EMP-673 — An implement is attached from either screen.** The member
+  starts from the implement or from the vehicle; the command always names the
+  implement in the path and the powered asset in the body (B-BR-EMP-325). The
+  names come from this member's own reads: an equipment outside that access is
+  shown without a name, never as an error.
+- **B-BR-EMP-674 — Unit and cost centre history on request.** The periods are
+  read only when the member asks. A closed unit, or a cost centre without
+  `org.structure.manage`, keeps its dates and shows no name.
+- **B-BR-EMP-675 — A transfer states the whole destination.** Who holds
+  `fleet.asset.manage` over the unit an asset is in moves it to another unit,
+  another cost centre or none, from a whole-microsecond instant and with a
+  reason (UC-FLEET-04). The body repeats what stays and always names the cost
+  centre, empty for none. The last standing transfer the member saw travels
+  with it, so two people moving the same asset leave one move and one
+  `CONFLICT`. Only an ACTIVE or INACTIVE asset moves. The destination must be
+  active and of the same organization; no authority over it is asked.
+- **B-BR-EMP-676 — A transfer never rewrites what was recorded.** The open
+  period closes at the instant and the next opens; a side that does not change
+  keeps its period. The instant comes after the first allocation and after the
+  last standing transfer, and may be in the past: trips, readings and costs keep
+  the unit they stored, also a trip that is under way (BR-FLEET-016/017).
+- **B-BR-EMP-677 — A scheduled transfer applies by itself and can be
+  withdrawn.** Before its instant nothing changes. No job applies it: the unit
+  is read by period. Only the last standing transfer is withdrawn, only before
+  its instant; the periods return to what they were and the withdrawn transfer
+  stays in the list with who, when and why.
+- **B-BR-EMP-678 — The current unit is the period that covers now.** Reads,
+  lifecycle checks, held readings and authorization answer with it. The unit of
+  the activation stays as `initial_allocation`. The unit an asset left can be
+  archived; an asset out of service does not return into an archived unit.
+- **B-BR-EMP-679 — The company keeps its own suppliers.** Who holds
+  `fleet.supplier.manage` over the organization creates, changes and archives
+  them with one or more kinds and a name (UC-FLEET-11). A CNPJ or CPF is
+  optional, checked by its digits and used by one supplier in use at a time: the
+  second receives `SUPPLIER_DOCUMENT_TAKEN`. Archiving is final and frees the
+  document. Another organization can hold the same document and neither learns
+  of the other.
+- **B-BR-EMP-680 — A supplier never writes the catalog.** Only a supplier of
+  kind `STATION` names a catalog station, by identifier. Its current public name
+  is read with the list; the station row is not changed.
+- **B-BR-EMP-681 — Names for everyone, documents for who maintains.** Who holds
+  `fleet.asset.read` over the organization reads identifier, name, kinds and
+  whether it is archived. Document, contact and address need
+  `fleet.supplier.manage`. A CPF is personal data: the server returns only its
+  check digits, finds it only when typed whole, and an edit that does not send
+  the document keeps it. The audit stores no name, document or contact.
+- **B-BR-EMP-682 — A record names a supplier in use.** A work order, a stock
+  receipt, an operating cost or a payable that gains a supplier must name one of
+  the same organization that is not archived, or is refused. A record that
+  already names one keeps it after the archive and can still be worked on.
+- **B-BR-EMP-683 — How an asset is held is a history.** Who holds
+  `fleet.asset.manage` over an asset that is not disposed of states that it is
+  owned, leased, rented, held for a third party or borrowed, from an instant on
+  (UC-FLEET-03). A period lasts until the next one starts, so no instant has
+  two or none. The start is after the start of the current period, not before
+  the recorded acquisition and never in the future. An asset with no record is
+  owned. Nothing recorded is changed or deleted; the period the member saw
+  travels with the command and a stale one is `CONFLICT`.
+- **B-BR-EMP-684 — What is held from others says from whom.** Every kind except
+  owned names a supplier in use (B-BR-EMP-682) and may state a contract
+  reference of 80 characters and an expected end, a calendar day. Reaching that
+  day changes nothing. The history keeps an archived supplier.
+- **B-BR-EMP-685 — Who sees the asset sees how it is held.** The history needs
+  `fleet.asset.read` over the asset and shows the supplier's name and the
+  contract reference, never a document or a contact. The audit stores neither.
+- **B-BR-EMP-686 — Staff see which companies exist, not what they do.** Who
+  holds `companies.read` in the administration panel lists the companies, newest
+  first, one page at a time. Each entry has the reference, the declared name,
+  the state, the suspension reason, whether it is a pilot or a demonstration,
+  whether it waits for approval, the creation date, the revision and two
+  numbers: people with active access and assets in state `ACTIVE`. It never has
+  a person, plate, document, contact, position, amount or price. A record that
+  was never set up is not a company and is not listed.
+- **B-BR-EMP-687 — Finding a company is bounded.** The list accepts one state
+  and a part of the name, without regard to case or accents. No index holds the
+  names of all companies, so a search opens at most 200 companies per request,
+  newest first, and returns what it found with the place to continue. A page
+  can therefore be short, or empty, and still have a next one. A page reference
+  serves only the filters it was made for.
+- **B-BR-EMP-688 — Suspend and reactivate from the list.** Who holds
+  `companies.manage`, with a sign-in under 15 minutes old, suspends an active
+  company with a reason kind and a written reason, or reactivates a suspended
+  one with a written reason (BR-ORG-029, UC-ORG-08). The panel asks for a
+  confirmation that names the company. The command states the revision that was
+  read: when the company changed since then nothing happens, the panel says so
+  and reads the list again. The confirmation says what stops and what continues
+  (B-BR-EMP-70). A lost answer is repeated with the same operation
+  and acts once. A permission lost before the commit is
+  `403 admin.forbidden` and changes nothing.
+- **B-BR-EMP-689 — The list opens no other way into a company.** The order comes
+  from the platform index, which has no name. Each company on the page is read
+  inside its own row security scope, one after the other, in one read-only
+  transaction. No function, table, policy or privilege was added for it. The
+  pilot approval stays the only way to approve (B-BR-EMP-648).
+- **B-BR-EMP-690 — A driver profile is two optional facts.** Who holds
+  `idn.employee.manage` states, for one employee, the licence categories (A,
+  ACC, B, C, D, E) and the last valid day (UC-IDN-15). Nothing else exists: a
+  licence number, an image or a remark is refused as an unknown field. Either
+  fact may stay empty. No category is read as another one.
+- **B-BR-EMP-691 — Only while the company uses the licence control.** The facts
+  are accepted while `DRIVER_LICENCE_CONTROL` (B-BR-EMP-577) is on; it is off by
+  default and a company in a pilot can neither turn it on nor send a licence
+  fact. Off, a fact is `CONTROL_DISABLED`; a read withholds what is stored, says
+  that something is stored, and it can still be removed.
+- **B-BR-EMP-692 — Unknown is never eligible.** Eligibility is computed at each
+  read and never stored: a last valid day before today is `EXPIRED`; at least
+  one category with a last valid day of today or later is `ELIGIBLE`; anything
+  else is `NOT_INFORMED`. Today is the server's calendar day at the employee's
+  home unit, or in the organization's time zone without one, and the answer
+  names the day and the zone.
+- **B-BR-EMP-693 — A change names what was seen, and a removal removes.** The
+  revision travels with the command, zero when there was no profile, and a stale
+  one is `CONFLICT`. Only the current facts are stored. Two empty facts remove
+  them, also after the employee left or was merged, when nothing new is
+  accepted. The audit says who changed or removed the profile and when, never a
+  category or a day.
+- **B-BR-EMP-694 — It informs and gates nothing.** Who reads the
+  employee record (`idn.employee.read`) reads the profile. A day already
+  passed is saved and answered `EXPIRED`. No trip, assignment, reservation or
+  access is refused because of it.
+- **B-BR-EMP-695 — A sheet is read on the member's computer.** The panel reads a
+  CSV file or pasted cells of at most 1 MB, 500 rows and 40 columns
+  (BR-IMPORT-001, UC-IMPORT-01). The file is never sent and nothing of it is
+  stored in the browser. The columns are proposed from their titles and the
+  member may change them; a column that is not chosen is not read further.
+- **B-BR-EMP-696 — The preview changes nothing.** Every row shows what would be
+  recorded or what to correct: a missing required cell, an unknown unit, type or
+  fuel, an amount or reading that cannot be read exactly, an identifier repeated
+  in the sheet. Rows with a problem are never applied. A PILOT company is not
+  offered contact, plate or serial number columns and they are ignored.
+- **B-BR-EMP-697 — Each confirmed row is its owning command.** After one explicit
+  confirmation the panel sends each row through the command of its own screen,
+  so permission, scope, plan, duplicates and audit are the same as by hand. An
+  import never accepts a possible duplicate employee, issues an invitation or
+  changes an existing record. A vehicle is a draft first; with unit, tank and
+  opening reading it is activated when the member asked for it, otherwise it
+  stays a draft that says what is missing.
+- **B-BR-EMP-698 — Each row answers for itself.** The result is recorded,
+  recorded and incomplete, already there, refused or not confirmed. A row
+  without an answer stops the import and is repeated with the same operation
+  identity, so it never becomes two records. A refused company access, an expired
+  proof, a change of company or the member's own stop ends it and keeps what was
+  recorded. The correction file has the row number, the result and the reason,
+  not the row. There is no batch undo: a draft is discarded and a record is
+  closed in its own screen.
+- **B-BR-EMP-699 — A decision shows what it changes.** The meter history and the
+  suspect list give each reading its valid neighbours in the same segment
+  (B-BR-EMP-280) with value and instant, or none. Before a correction or a
+  cancellation the panel shows both neighbours and the use that results from the
+  typed value. A cancelled reading stays visible, struck through, with its reason
+  and the reading that replaced it. A refused stale decision shows the reading
+  again and keeps what the member typed. State and flags are always text.
+- **B-BR-EMP-700 — A list shows what the member can open.** The asset list, the
+  held readings, trips, fuelings and expenses, the trip, fueling and expense
+  reviews, the trips, the open trips, the missions, the reports and the checklist runs
+  open for a member whose grant covers one unit, cost centre, team or asset
+  (BR-AUTH-004). A record is listed exactly when the same grants open that one
+  record: the facts are the same stored ones (B-BR-EMP-236..240) and an empty
+  one never matches. An `ORG` grant lists everything; an own-records grant
+  opens none of these lists. The reach is proved in the transaction that reads
+  the rows, before and after them, and a reach that changed meanwhile publishes
+  nothing. Every other organization list and every creation still needs `ORG`.
+- **B-BR-EMP-701 — The panel knows a partial permission.** The company context
+  returns, apart from the organization-wide permissions, those the member holds
+  only over a part. The panel offers the lists and the actions on a record with
+  either, says that the list is partial, and offers creation and
+  organization-wide figures only with the first. They are hints: every request
+  is decided again (BR-AUTH-013).
+- **B-BR-EMP-702 — The fleet list can be searched.** The list accepts part of the
+  name, serial number, fleet number or plate, up to 80 characters, together
+  with the state and kind filters. Case and accents never matter and
+  separators do not matter in an identifier. The search never widens the reach.
+- **B-BR-EMP-703 — Every trip has a list, not only the pending ones.** `POST
+  /v1/orgs/{org_id}/trips/list` (`trip.trip.read`, read, within the member's
+  reach, B-BR-EMP-700) pages the stored trips from the latest start to the
+  oldest, whatever their state. It accepts together an operational state, a
+  review state, a first and a last reporting day, and a part of up to 80
+  characters of the vehicle's name, fleet number or plate or of the name of the
+  person responsible for the trip (compared as in B-BR-EMP-702). A row has the
+  vehicle, the responsible person, the start, the end and how the trip ended
+  (driver finish, manager closure or cancellation), the reporting day and the
+  three states of B-BR-EMP-705. The cursor belongs to the account, the
+  organization, the page size and every filter: with another filter it is
+  malformed. A filter never widens the reach.
+- **B-BR-EMP-704 — One trip is read with its timeline.** `POST
+  /v1/orgs/{org_id}/trips/{trip_id}/read` (`trip.trip.read` over the stored
+  asset, unit, cost centre and teams of the trip, proved before and after the
+  read in the same transaction) returns the trip, the start and final readings in
+  use with the approved corrections, or why one is missing, the usage they give
+  and whether a revision was approved, the review entries, the closure, the
+  handovers and the timeline: start, pause, resume, stop, arrival, departure,
+  note, report, handover, finish, closure or cancellation, each with its declared
+  instant and the instant the server received it. The timeline keeps the first 150 facts and says when there are
+  more. It computes no working time (EDR-028). A trip of another organization
+  is `NOT_FOUND`; one outside the reach is `FORBIDDEN` with no data. An
+  own-records grant opens neither read: the driver's own trips stay on the
+  own-trips routes (B-BR-EMP-398).
+- **B-BR-EMP-705 — Operational, sync and review states are three texts.** The
+  operational state says what happened to the trip. The review state says what
+  the company decided, `DRAFT` while the driver did not submit. The sync state
+  says only what the server has: the trip is received, and `held_records` counts
+  the records of that trip that arrived and still wait for a decision
+  (B-BR-EMP-407). None is derived from another, a received trip is never shown as
+  approved, and a count is not a reason: the held record itself needs
+  `trip.trip.review`.
+- **B-BR-EMP-706 — The trip read never says where.** No answer of these two
+  reads has a coordinate, a stop's place, the text the driver typed in a note, a
+  stop or a pause, or the description of a report: a stop, an arrival and a
+  departure show kind and time only. The reasons of a cancellation, a closure, a
+  handover and a review decision are shown, because they are the recorded ground
+  of a decision about the trip. The recorded track keeps its own permission
+  (B-BR-EMP-435..437).
+- **B-BR-EMP-707 — The costs of a trip keep their own permission.** The fueling
+  and expense review lists accept `trip_id`: only the costs whose accepted
+  operation names that trip and that the reviewer's reach covers. An unknown
+  trip, another organization's trip and a trip without costs are the same empty
+  list. The trip read itself returns no cost and no amount, so
+  a member without `fuel.fueling.review` or `exp.expense.review` learns nothing
+  from it.
+- **B-BR-EMP-708 — Expenses are listed by state.** The expense review list
+  accepts one `state` and then lists only the expenses whose latest entry has it,
+  decided ones included, with the exact paid and company amounts of that entry.
+  The screen names each amount by its state: before approval it is a value under
+  review, never an approved cost, and a list has no sum. `state` and `trip_id`
+  belong to the reviewer's list; on the member's own list they are malformed.
+- **B-BR-EMP-709 — One inbox shows what waits for the member.** The panel has
+  one section with the queues the member may review: trips, fuelings,
+  expenses, maintenance quotes and records held from trips, fuelings, expenses
+  and meters. A quote waits once the workshop chose one, and a held record
+  waits even after its deadline. A queue without permission is not mentioned.
+  Each shows how many records wait, read from the first page of its own list;
+  when there are more, it says "at least" and never shows a total it does not
+  know. A queue that failed says so and is not shown as empty. The inbox
+  decides nothing: it opens the queue's own section, where the record, its
+  revision and the reason are. It says that a record made by the member needs
+  another reviewer (BR-REV-003), and it is emptied when the company, the
+  session or the permissions change.
+- **B-BR-EMP-720 — A delegation passes an own role for a time.** Who holds
+  `auth.delegation.manage` passes a role to another member with a start, a
+  required end and a reason (BR-AUTH-008, UC-AUTH-03). It comes from one live
+  assignment of the delegator: the same role, or `FLEET_MANAGER`, `SUPERVISOR`,
+  `FINANCE` or `APPROVER` when everything that role would pass is inside that
+  assignment; `OWNER` and `ADMIN` themselves never pass. The scope is the one of
+  that assignment or narrower. The start is now or later, and start and end are
+  at most `delegation_maximum_days` of the company settings apart (90 when never
+  changed, never more than 180).
+- **B-BR-EMP-721 — Some rights never pass.** Company ownership, closure and
+  groups, subscription, roles, invitations, memberships, credentials, API keys
+  and integrations, delegation itself, settings, structure and legal entities,
+  the employee register, exports, the audit trail, support access, agreements
+  with stations and reopening a month stay with their holder. Neither does the
+  right over one's own records, which every member has as their own. Each key of
+  the catalog is explicitly on one side; a new key does not pass until decided.
+- **B-BR-EMP-722 — To another active member, once.** The substitute is an
+  `ACTIVE` member of the same company with an active account and is not the
+  delegator. What was received cannot be passed on. The same role, scope and
+  person from the same assignment cannot overlap itself (`CONFLICT`).
+- **B-BR-EMP-723 — It lives only while the right behind it lives.** Every
+  decision reads the delegation again with server time, together with the
+  assignment it comes from and both people. It stops at its end, when revoked,
+  when that assignment ends or expires, and while the delegator or the
+  substitute is suspended, ended or without an active account. No job and no
+  new sign-in is needed. A suspension that is lifted gives it back until its end;
+  a role that was changed or given again does not.
+- **B-BR-EMP-724 — Own rights and received rights add up, and stay apart.** The
+  substitute has the union (BR-AUTH-003) in every read, list and command, with
+  the reach of B-BR-EMP-700. A received role never counts as a held role: it
+  does not let anyone assign it, invite with it or answer for an owner or an
+  administrator. A member without delegations has exactly the same result as
+  before.
+- **B-BR-EMP-725 — Separation of duties holds through a delegation.** Author and
+  beneficiary checks still look at who acts (BR-REV-003). In addition, a
+  delegation never decides a record of the person who gave it: their own trip,
+  fueling, expense, reimbursement, held entry, incident, checklist, work order
+  or finding is `FORBIDDEN` or `SELF_APPROVAL` for the substitute, who can still
+  read it. The same holds for closing, amending or handing over the giver's own
+  trip and for correcting a reading they sent. A right the substitute holds
+  without the delegation, or by the delegation of someone else, is not affected.
+- **B-BR-EMP-726 — The trail names the delegation.** An audited action that the
+  actor's own rights did not allow records the actor and the delegation used
+  (BR-AUD-005), also when it is the opening of a document or of a location. An
+  action the actor could do alone names no delegation.
+- **B-BR-EMP-727 — Creating and ending are commands.** Both need fresh proof and
+  carry an operation identity: the same one again returns the same delegation,
+  another content is `OPERATION_ID_REUSED`. Ending names the revision that was read
+  and a stale one is `CONFLICT`. Each writes one audit event without the reason
+  text and one notice, which cannot be muted, in the company inbox of whoever
+  else is part of it. A suspended company creates none and can still end one.
+- **B-BR-EMP-728 — Who sees and who ends.** The delegator and who may assign roles
+  in the whole company end a delegation at any time. The list shows a member
+  what they gave and received; who may assign roles sees all. The state is
+  computed when read: scheduled, active, without effect or ended. Nothing is
+  deleted. The form offers the names of the active members, and nothing else
+  about them. A substitute who holds no role with `auth.delegation.manage` has
+  no list and learns of the delegation by the notice.
+- **B-BR-EMP-729 — The work also reaches the substitute.** Every queue and list
+  already opens by the union of B-BR-EMP-724. A notice that goes to who decides
+  something over the whole company also goes to who received that right for the
+  whole company, while the delegation has effect and once per person. Whoever
+  gave it keeps receiving. A notice sent before stays in the inbox, and opening
+  what it names asks for the right of that moment.
+- **B-BR-EMP-730 — Forms name the places of the company.** Whoever may read the
+  settings of the whole company (`org.settings.read`) lists the active units or
+  cost centres by identifier, name and code, so a fleet manager registers a
+  vehicle and finance limits the cost of a unit. The full record, the archived
+  ones and every change still need `org.structure.manage`. A member of one part
+  of the company has no such list.
+- **B-BR-EMP-740 — Every company role can be given.** The containment of
+  BR-AUTH-007 compares each permission of the granted role with the grantor's.
+  For `maint.request.create` and `doc.document.attach` an own-records
+  permission of the grantor contains the wider one: they only add a request or
+  a document and read, decide or change nothing of somebody else. For every
+  other permission the coverage must match. So an `OWNER` gives every company
+  role, in the whole company or in one part, and an `ADMIN` gives every one
+  except `OWNER` and `FINANCE`.
+- **B-BR-EMP-741 — Consumption by vehicle (BR-FUEL-025..036).** A member with
+  `kpi.dashboard.read` over the whole organization reads, for each vehicle with
+  fuelings, the consumption and the cost per kilometre or hour. A figure exists
+  only between two approved full tanks with a valid reading. It sums what
+  entered after the first one, up to and including the last one. Each fuel has
+  its own line, and a line divides sums, never averages. The period filter
+  chooses the intervals whose closing full tank lies in it.
+- **B-BR-EMP-742 — Say what is missing.** An interval that cannot be measured
+  shows one reason and no number: a fueling waiting for review, fuel that
+  entered without an approved record, a missing, doubtful or decreasing
+  reading, a changed meter, mixed fuels, a fuel the vehicle does not accept, a
+  second tank or energy source, or a method that does not cover the fuel. The
+  count of such intervals stands beside the figure. What was recorded after the
+  last full tank is shown as waiting, with the reason that will stop the next
+  interval. A vehicle that was never filled completely says so.
+- **B-BR-EMP-743 — Warn about a late fueling (BR-FUEL-022).** A fueling whose
+  signed operation first reached the server more than the limit of days after
+  it happened is stored with `LATE_ENTRY`. It keeps its real instant and its
+  place among the other fuelings. Approving it needs a note. The limit is 7
+  days, and the company may choose from 0 to 90 in the finding settings. The
+  limit in force at the receipt decides, so a later change moves no warning. A
+  request without the limit keeps the stored one. Fuelings stored before this
+  rule have no warning. In a closed month it can be stored, but its approval is
+  refused with `PERIOD_LOCKED` until the month is reopened.
+- **B-BR-EMP-744 — Link a fueling to a supplier (BR-FUEL-011..014, UC-FUEL-05).**
+  Whoever maintains the suppliers for the whole organization may say which
+  supplier in use is the place of a stored fueling, change it, or remove the
+  link. The text the driver typed, the amounts, the review state, the document
+  issuer and the public catalog never change. So the link is open in every
+  review state and in a closed month, and needs no reason. The person sends the
+  link they saw. If another person changed it first, nothing is stored and the
+  answer is a conflict. An archived or unknown supplier, and the supplier that is
+  already linked, are refused.
+- **B-BR-EMP-745 — Keep every link.** Each change is one more row with its
+  author, instant and audit event. The last one is in effect, and no row is
+  changed or deleted. A supplier archived later stays named on the fueling. A
+  reviewer who does not maintain suppliers sees the typed text and the linked
+  name, and gets no way to change them.
+- **B-BR-EMP-746 — Set the approval limits (BR-REV-008).** Whoever holds
+  `org.settings.manage` over the whole organization may say from which amount a
+  fueling or an expense needs a second approval, and from which higher amount a
+  third. The amount itself is inside the limit. A company without limits keeps
+  `approval_levels_default`, which holds for every amount and is never lowered
+  by a limit. Each version of the limits is kept. The person sends the version
+  they saw, and a change made in between answers a conflict. A third limit
+  without a second one, or not above it, is refused.
+- **B-BR-EMP-747 — Each approval is another person.** An approval that is not
+  the last one is recorded as a step. The review stays `IN_REVIEW`, with the
+  same sequence, and the cost stays pending. The next approval comes from an
+  employee who is neither the author, nor the beneficiary, nor one of those who
+  already approved this version. The first one needs the review right over the
+  record. Every later one needs it over the whole organization. A right that
+  was passed on is not a second person: who approved does not approve again
+  through a substitute, who passed the right to an approver does not add to
+  that approval, and neither does another substitute of the same person. Each
+  person answers every warning of a fueling. The steps judge one version: a corrected
+  record starts again. Anyone who reviews the record may return or reject it at
+  any time.
+- **B-BR-EMP-748 — The limits in force decide.** The number of approvals is the
+  one the limits ask when a person approves, so a change also reaches the
+  records under review. A version that somebody already approved always needs
+  one more person to close, even without a limit. For an expense the company
+  share is compared, and for a fueling the amount paid. A trip has no amount
+  and keeps one approval. The rule holds in the database: an application image
+  that does not know the steps cannot close alone what needs two people.
+- **B-BR-EMP-749 — Show who is missing.** The detail of a pending cost says how
+  many people must approve, which approvals this version has, with date, reason
+  and notes, and whether this member may give the next one. It does not name
+  who approved. After the decision, the earlier approvals stay in the history.
+  A cost that one person decides shows nothing new.
+- **BUC-EMP-361 — Two records for one driver.** Ana finds João registered twice.
+  She compares the two records, keeps the one with the active access and joins
+  the other. João's trips and fuelings stay under one record.
+- **BUC-EMP-362 — A repeated fueling.** João sends the same fueling twice under
+  two identifiers. Within the hour Ana receives one notice, opens the finding,
+  sees both records with 13 minutes between them and rejects one. The finding is
+  withdrawn by the next run.
+- **BUC-EMP-363 — Reimburse a toll.** Bruno pays a R$ 32,50 toll and the expense
+  is approved. Carla, from finance, sees R$ 32,50 to reimburse, records a
+  transfer of R$ 20,00 and later R$ 12,50. Bruno sees it settled. Carla notices
+  that the second one went to another person, reverses it with a reason, and
+  R$ 12,50 is open again. The cost of the toll stays R$ 32,50 throughout.
+- **BUC-EMP-364 — A noisy limit.** Ana receives a finding for every pair of
+  trucks filled in sequence. She opens the limits, sees 30 minutes in use and 5
+  as the smallest accepted, saves 10 and the next hourly run withdraws the open
+  questions that no longer apply.
+- **BUC-EMP-365 — A tractor and its plough.** Ana registers a tractor in hours,
+  types 1250:30, activates it, registers a plough without a tank and attaches it.
+  She tries to attach the same plough to a truck and is refused. After the
+  season she takes it off with a reason; both periods remain in the history.
+- **BUC-EMP-366 — A truck changes branch.** Ana, who manages Norte, moves a truck
+  to Sul from now on with the reason "harvest". The trip João started in the
+  morning stays in Norte. Ana no longer opens the truck; the manager of Sul
+  does. She had scheduled another truck for January and withdraws that move.
+- **BUC-EMP-367 — The workshop has a record.** Carla registers "Oficina Central"
+  with the owner's CPF; the list shows `***.***.***-25`. Ana opens a work order
+  and chooses it by name, without seeing the CPF. Bruno tries to register the
+  same CPF and is told that a supplier in use has it. A year later Carla archives
+  the workshop: the old order still names it, a new one cannot.
+- **BUC-EMP-368 — A rented truck is bought.** Ana records a truck as rented from
+  "Locadora Sul" since June, contract 12/2026, until next June. In December the
+  company buys it and she records it as owned. The list shows the rent from June
+  to December and the ownership since then. Bruno, who still had the old screen
+  open, tries to record a lease and is told that the record changed.
+- **BUC-EMP-369 — A company is suspended for the terms.** Carla, from the
+  owner's team, searches "transportes" and finds "Transportes Sul", active, with
+  12 people and 30 assets. She suspends it for the terms, writes why and
+  confirms the name. Its people keep reading and exporting and can no longer
+  record new work. Beto had the old list open and tries to suspend it too: he is
+  told that the company changed and sees it suspended. The next day Carla writes
+  that the terms were accepted and reactivates it. Rui, who may only read, never
+  sees the buttons.
+- **BUC-EMP-370 — A licence that expired yesterday.** Ana turns the licence
+  control on and opens João's record: "CNH não informada". She records
+  categories B and D, valid until 31/05/2028, and the record says that it is
+  valid. For Bruno she types a day that has passed; it is saved with the warning
+  that it expired, and his trip of the day goes on. When João leaves, Ana removes
+  his licence data; the audit keeps that she did, not what it was.
+- **BUC-EMP-371 — The fleet sheet.** Ana copies 80 rows from her spreadsheet and
+  pastes them. 77 are ready, two repeat a fleet number and one names a unit that
+  does not exist. She confirms. The connection drops at row 30; she continues and
+  no vehicle appears twice. At the end 70 are active, six are drafts that wait
+  for the odometer, one plate belonged to a vehicle already registered, and the
+  correction file lists what is left.
+- **BUC-EMP-372 — The branch supervisor.** João supervises Norte only. He opens
+  the fleet and sees the 12 vehicles of Norte, searches "abc-1d23" and finds the
+  plate, and reviews the trips recorded in Norte. A truck that moved to Sul
+  last week left his fleet list, but the trip it made in Norte before that stays
+  in his review queue. Ana, who manages the company, sees both.
+- **BUC-EMP-373 — What happened to a trip.** Ana looks for the trips of "abc-1d23"
+  in November and opens one that João finished. She sees that it is finished,
+  received and approved, that it left at 08:00, stopped at 10:20, went on at
+  10:45 and ended at 12:10, the two readings and the 184 km between them, and the
+  fueling recorded on the way. The stop has no place and no note. One late record
+  of João's phone still waits, and she opens the held records to decide it.
+- **BUC-EMP-374 — A decided expense.** Carla, from finance, lists the approved
+  expenses, finds the toll of R$ 32,50 with R$ 32,50 as the company's share, and
+  reads who returned it first and why. She changes the filter to the ones under
+  review: the same screen calls those amounts values under review.
+- **BUC-EMP-375 — What waits for me.** Bruno supervises Norte. He opens the inbox
+  and sees 3 trips and 1 held trip record of Norte, and a notice that the list is
+  partial. He does not see fuelings or expenses, which he may not review. He opens
+  the trips, approves two, comes back, updates the inbox and sees one left.
+- **BUC-EMP-380 — A holiday.** Ana, fleet manager, goes away for two weeks. She
+  passes "supervisor" of Norte to João until the 15th. On the first day João
+  reviews the trips of Norte and closes one that a driver left open; the trail
+  shows João and the delegation. On the 16th, without anyone doing anything, the
+  review queue is gone from his panel.
+- **BUC-EMP-381 — The right goes away first.** Carla, finance, passes "finance" to
+  Bruno for a month. In the second week her role is ended. Bruno's next request
+  is refused, with the panel still open. Giving Carla the role again does not
+  bring the delegation back; she creates another one.
+- **BUC-EMP-382 — Not the manager's own toll.** João, acting for Ana, opens the
+  expenses to review. He approves Bruno's, cannot approve his own and cannot
+  approve Ana's: another reviewer decides it.
+- **BUC-EMP-383 — More than one has.** Ivo, administrator, tries to pass "finance",
+  which records payments he cannot record, and is refused. He passes "approver".
+  He tries 200 days and is told the maximum. The person who received tries to
+  pass it on and is refused.
+- **BUC-EMP-387 — The branch gets its supervisor.** Ana owns the company. She
+  invites João as a driver and, after he accepts, makes him supervisor of
+  Norte. Bruno, administrator, makes Carla fleet manager; when he tries to make
+  her finance he is refused, and Ana does it.
+- **BUC-EMP-388 — How much does each truck consume?** Ana opens the
+  consumption of the company. Truck 12 shows 3.25 km/L and R$ 1.90 per
+  kilometre from three intervals, and one interval without enough data. She
+  opens it, sees that one fueling has no reading, and asks the driver for it.
+  When the reading or a correction is approved, the next consultation already
+  uses it.
+- **BUC-EMP-389 — The receipt found in the cab.** João finds a receipt from ten
+  days ago and records it with its real date. The fueling arrives with the late
+  warning. Ana compares it with the receipt and approves it with a note. The
+  interval that contains that day is measured again with it.
+- **BUC-EMP-390 — The station by the road.** João types "Posto da serra". Ana
+  registers that station as a supplier and links the fueling to it. Her form
+  still shows "Posto da serra" as João wrote it, with the supplier beside it. A
+  week later she sees that it was another branch and changes the link. Both links
+  stay in the history.
+- **BUC-EMP-391 — Two people for a large purchase.** Ana sets R$ 800,00 as the
+  limit of a second approval. João fuels for R$ 960,52. Bruno, who approves the
+  purchases of that truck, answers the warning and approves. The cost is still
+  pending, and Bruno cannot approve again. Carla, from finance, reads Bruno's
+  approval, approves too, and only then the cost counts. A fueling of R$ 700,00
+  still needs one person.

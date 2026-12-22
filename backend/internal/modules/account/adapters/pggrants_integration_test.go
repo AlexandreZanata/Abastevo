@@ -20,7 +20,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 const grantsMigration = "000301_account_provider_grants.sql"
@@ -346,7 +346,7 @@ func TestGrantsMigrationAppliesOnlyOverExistingAccounts(t *testing.T) {
 	}
 	u.Path = "/" + name
 	dsn := u.String()
-	if _, err := migrate.Apply(ctx, dsn, previous); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, previous); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pgx.Connect(ctx, dsn)
@@ -361,7 +361,7 @@ func TestGrantsMigrationAppliesOnlyOverExistingAccounts(t *testing.T) {
 	if _, err := conn.Exec(ctx, `INSERT INTO account_provider_links (account_id, provider, issuer, subject) VALUES ($1,'apple','https://appleid.apple.com','grants-up-sub')`, accountID); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, dsn, target)
+	applied, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 1 || applied[0] != "000301" {
 		t.Fatalf("upgrade applied %v: %v", applied, err)
 	}
@@ -388,7 +388,7 @@ func TestGrantsMigrationAppliesOnlyOverExistingAccounts(t *testing.T) {
 	if err := conn.QueryRow(ctx, `SELECT count(*) FROM account_provider_revocations WHERE id=$1`, grantID).Scan(&queued); err != nil || queued != 1 {
 		t.Fatalf("pre-existing account deletion must queue its grant: %d %v", queued, err)
 	}
-	again, err := migrate.Apply(ctx, dsn, target)
+	again, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(again) != 0 {
 		t.Fatalf("replay applied %v: %v", again, err)
 	}

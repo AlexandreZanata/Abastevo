@@ -97,8 +97,36 @@ func stamp(t time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: t.UTC().Truncate(time.Microsecond), Valid: !t.IsZero()}
 }
 func value(scope kernel.OrgScope, row q.GetAssignmentRow) (d.Assignment, error) {
-	if !row.ValidFrom.Valid || row.ValidFrom.InfinityModifier != pgtype.Finite || row.ValidTo.InfinityModifier != pgtype.Finite || row.EndedAt.InfinityModifier != pgtype.Finite {
+	v, err := snapshot(scope, row)
+	if err != nil {
+		return d.Assignment{}, err
+	}
+	result, err := d.RehydrateAssignment(scope, v)
+	if err != nil {
 		return d.Assignment{}, app.ErrUnavailable
+	}
+	return result, nil
+}
+
+// grant reads one row of the two authority queries. A row without a source is
+// the member's own. A received one that the domain does not accept, because a
+// role now contains less, gives nothing: it never locks its receiver out.
+func grant(scope kernel.OrgScope, row q.GetAssignmentRow, role, scopeType, target string) (d.Assignment, bool, error) {
+	if role == "" {
+		a, err := value(scope, row)
+		return a, err == nil, err
+	}
+	v, err := snapshot(scope, row)
+	if err != nil {
+		return d.Assignment{}, false, err
+	}
+	v.Delegation = d.DelegationOrigin{ID: v.ID, DelegatorID: v.AssignedBy, Role: d.Role(role), Scope: d.ScopeType(scopeType), TargetID: target}
+	a, err := d.RehydrateAssignment(scope, v)
+	return a, err == nil, nil
+}
+func snapshot(scope kernel.OrgScope, row q.GetAssignmentRow) (d.AssignmentSnapshot, error) {
+	if !row.ValidFrom.Valid || row.ValidFrom.InfinityModifier != pgtype.Finite || row.ValidTo.InfinityModifier != pgtype.Finite || row.EndedAt.InfinityModifier != pgtype.Finite {
+		return d.AssignmentSnapshot{}, app.ErrUnavailable
 	}
 	v := d.AssignmentSnapshot{OrgID: scope.OrgID(), ID: row.ID, MembershipID: row.MembershipID, AssignedBy: row.AssignedBy, Role: d.Role(row.Role), Scope: d.ScopeType(row.ScopeType), TargetID: row.ScopeTarget, ValidFrom: row.ValidFrom.Time, Reason: row.Reason, Revision: row.Revision}
 	if row.ValidTo.Valid {
@@ -107,11 +135,7 @@ func value(scope kernel.OrgScope, row q.GetAssignmentRow) (d.Assignment, error) 
 	if row.EndedAt.Valid {
 		v.EndedAt = row.EndedAt.Time
 	}
-	result, err := d.RehydrateAssignment(scope, v)
-	if err != nil {
-		return d.Assignment{}, app.ErrUnavailable
-	}
-	return result, nil
+	return v, nil
 }
 func lock(ctx context.Context, tx pgx.Tx, s kernel.OrgScope, member string, requireBound, exclusive bool) error {
 	queries := q.New(tx)
@@ -313,11 +337,14 @@ func (s *Store) CandidatesDBTX(ctx context.Context, tx database.OrgDBTX, scope k
 	}
 	out := make([]d.Assignment, 0, len(rows))
 	for _, row := range rows {
-		a, err := value(scope, q.GetAssignmentRow(row))
+		held := q.GetAssignmentRow{ID: row.ID, MembershipID: row.MembershipID, Role: row.Role, ScopeType: row.ScopeType, ScopeTarget: row.ScopeTarget, ValidFrom: row.ValidFrom, ValidTo: row.ValidTo, AssignedBy: row.AssignedBy, Reason: row.Reason, Revision: row.Revision, EndedAt: row.EndedAt}
+		a, ok, err := grant(scope, held, row.SourceRole, row.SourceScope, row.SourceTarget)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, a)
+		if ok {
+			out = append(out, a)
+		}
 	}
 	return out, nil
 }
