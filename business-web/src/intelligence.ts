@@ -139,7 +139,7 @@ interface Choice { id: string; name: string }
 export function allowedDimension(auth: Authority | null, dimension: string): boolean {
   const permissions = auth?.permissions ?? [];
   return permissions.includes('kpi.dashboard.read') && (dimension === 'ORG' ||
-    dimension === 'UNIT' && permissions.includes('org.structure.manage') ||
+    dimension === 'UNIT' && permissions.includes('org.settings.read') ||
     dimension === 'ASSET' && permissions.includes('fleet.asset.read'));
 }
 

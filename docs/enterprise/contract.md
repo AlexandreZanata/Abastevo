@@ -10402,6 +10402,12 @@ operator path; it does not enable anything by itself.
   whole company, while the delegation has effect and once per person. Whoever
   gave it keeps receiving. A notice sent before stays in the inbox, and opening
   what it names asks for the right of that moment.
+- **B-BR-EMP-730 — Forms name the places of the company.** Whoever may read the
+  settings of the whole company (`org.settings.read`) lists the active units or
+  cost centres by identifier, name and code, so a fleet manager registers a
+  vehicle and finance limits the cost of a unit. The full record, the archived
+  ones and every change still need `org.structure.manage`. A member of one part
+  of the company has no such list.
 - **B-BR-EMP-740 — Every company role can be given.** The containment of
   BR-AUTH-007 compares each permission of the granted role with the grantor's.
   For `maint.request.create` and `doc.document.attach` an own-records

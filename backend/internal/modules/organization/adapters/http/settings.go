@@ -23,6 +23,7 @@ const SettingsReadPath = SettingsPrefix + "/read"
 const SettingsRevisionPath = SettingsPrefix + "/revision/read"
 const SettingsHistoryPath = SettingsPrefix + "/history"
 const SettingsChangePath = SettingsPrefix + "/change"
+const SettingsPlacesPath = SettingsPrefix + "/places/list"
 const SettingsMembersPath = SettingsPrefix + "/responsibility-members/list"
 
 type settingsReadRequest struct{ companyRequest }
@@ -33,6 +34,11 @@ type settingsRevisionRequest struct {
 type settingsHistoryRequest struct {
 	companyRequest
 	orgapi.Page
+}
+type settingsPlacesRequest struct {
+	companyRequest
+	orgapi.Page
+	Kind string `json:"kind"`
 }
 type settingsChangeRequest struct {
 	unitRevisionCommand
@@ -80,6 +86,15 @@ func (v *settingsHistoryRequest) UnmarshalJSON(raw []byte) error {
 		return e
 	}
 	*v = settingsHistoryRequest(input)
+	return nil
+}
+func (v *settingsPlacesRequest) UnmarshalJSON(raw []byte) error {
+	type plain settingsPlacesRequest
+	var input plain
+	if e := decodeLegal(raw, &input); e != nil {
+		return e
+	}
+	*v = settingsPlacesRequest(input)
 	return nil
 }
 func (v *settingsChangeRequest) UnmarshalJSON(raw []byte) error {
@@ -206,6 +221,41 @@ func RegisterSettings(router chi.Router, service app.SettingsService, cookies co
 			members = append(members, map[string]any{"membership_id": member.MembershipID, "display_name": member.DisplayName, "profile_pending": member.ProfilePending})
 		}
 		return map[string]any{"account_id": result.AccountID, "organization_id": result.OrganizationID, "membership_id": result.MembershipID, "members": members, "next_after_membership_id": result.NextMembershipID}, nil
+	}); e != nil {
+		return e
+	}
+	if e := guarded.Register(owned, SettingsPlacesPath, gateway, settingsRule(false), authorization, app.SettingsPolicy(false), RootFacts{roots}, func(ctx context.Context, p orgapi.Principal, decision access.Decision, input settingsPlacesRequest) (any, error) {
+		actor, e := companyActor(ctx)
+		if e != nil {
+			return nil, e
+		}
+		page, e := input.Page.Normalize()
+		if e != nil {
+			return nil, orgapi.Malformed
+		}
+		filter := app.PlacesFilter{Kind: app.PlaceKind(input.Kind), Limit: page.Limit}
+		if filter.Validate() != nil {
+			return nil, orgapi.Malformed
+		}
+		filters := fmt.Sprintf("places.v1:%s:%d", filter.Kind, page.Limit)
+		if filter.AfterID, e = gateway.OpenCursor(p, SettingsPlacesPath, filters, page.Cursor); e != nil {
+			return nil, orgapi.Malformed
+		}
+		result, e := service.Places(ctx, p.Scope, actor, decision, filter)
+		if e != nil {
+			return nil, settingsMapped(e)
+		}
+		items := make([]map[string]any, 0, len(result.Places))
+		for _, v := range result.Places {
+			items = append(items, map[string]any{"id": v.ID, "name": v.Name, "code": v.Code})
+		}
+		next := ""
+		if result.NextID != "" {
+			if next, e = gateway.SealCursor(p, SettingsPlacesPath, filters, result.NextID); e != nil {
+				return nil, orgapi.Unavailable
+			}
+		}
+		return map[string]any{"items": items, "next_cursor": next}, nil
 	}); e != nil {
 		return e
 	}

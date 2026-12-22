@@ -1266,7 +1266,9 @@ def delegation_checks(page, dsn, org, browser, origin, member_name, member_key):
             expect(person.locator("#fleet-list")).to_contain_text("Caminhão sintético")
 
         reopen()
+        # Creating a vehicle also needs the names of the units (B-BR-EMP-730).
         expect(person.locator("#fleet-new")).to_be_visible()
+        expect(person.locator("#imports-panel")).to_be_visible()
         expect(person.locator("#roles-panel")).to_be_hidden()
         person.locator("#notices-unread").click()
         expect(person.locator("#notices-list")).to_contain_text("recebeu por tempo limitado")
@@ -1275,6 +1277,7 @@ def delegation_checks(page, dsn, org, browser, origin, member_name, member_key):
         expect(listing).to_be_hidden()
         reopen()
         expect(person.locator("#fleet-new")).to_be_hidden()
+        expect(person.locator("#imports-panel")).to_be_hidden()
         assert not errors, "Browser error for the substitute: " + "; ".join(errors)
     finally:
         context.close()

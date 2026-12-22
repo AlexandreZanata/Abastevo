@@ -223,7 +223,7 @@ test('scoping clears totals, paginates authorized choices and drops late reads a
     },
   }).source, () => {});
   const next = () => new Promise(resolve => setImmediate(resolve));
-  ctrl.select(authority(['kpi.dashboard.read','fleet.asset.read','org.structure.manage']));
+  ctrl.select(authority(['kpi.dashboard.read','fleet.asset.read','org.settings.read']));
   await next();
   ctrl.setFilters('ASSET', false);
   assert.deepEqual(ctrl.state.kpis, []);

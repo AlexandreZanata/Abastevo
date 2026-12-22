@@ -93,10 +93,10 @@ function parseAssignee(raw: unknown): Assignee {
   if (!isUuid(v.employee_id) || !scalars(v.display_name, 200) || !scalars(v.registration_number, 64) || Object.keys(v).length !== 3) bad();
   return { id: v.employee_id as string, name: v.display_name as string, registration: v.registration_number as string };
 }
-function parseCostCentre(raw: unknown): CostCentre & { state: string } {
+function parseCostCentre(raw: unknown): CostCentre {
   const v = record(raw);
-  if (!isUuid(v.id) || !scalars(v.name, 200) || !scalars(v.code, 64) || typeof v.state !== 'string') bad();
-  return { id: v.id as string, name: v.name as string, code: v.code as string, state: v.state as string };
+  if (!isUuid(v.id) || !scalars(v.name, 200) || !scalars(v.code, 64)) bad();
+  return { id: v.id as string, name: v.name as string, code: v.code as string };
 }
 export class MissionBoardApi implements MissionSource {
   constructor(private readonly api: CompanyTransport) {}
@@ -120,8 +120,7 @@ export class MissionBoardApi implements MissionSource {
     return { items: raw.items.filter(a => a.state === 'ACTIVE' && a.kind !== 'IMPLEMENT' && isUuid(a.unitId)).map(({ state: _state, ...a }) => a), nextCursor: raw.nextCursor };
   }
   async costCentres(org: string, cursor: string, signal: AbortSignal): Promise<Page<CostCentre>> {
-    const raw = page(await this.api.privatePost(this.#path(org, 'cost-centres/list'), this.#list(cursor, { state: 'ACTIVE' }), signal), parseCostCentre);
-    return { items: raw.items.filter(c => c.state === 'ACTIVE').map(({ state: _state, ...c }) => c), nextCursor: raw.nextCursor };
+    return page(await this.api.privatePost(this.#path(org, 'settings/places/list'), this.#list(cursor, { kind: 'COST_CENTRE' }), signal), parseCostCentre);
   }
   async availability(org: string, asset: string, signal: AbortSignal): Promise<Availability> {
     const v = await this.api.privatePost(this.#path(org, `fleet/assets/${this.#id(asset)}/availability/read`), {}, signal);

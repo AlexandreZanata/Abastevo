@@ -273,6 +273,7 @@ var auditorPositiveRoutes = []string{
 	"/v1/orgs/{org_id}/reports/exports/{export_id}/content",
 	"/v1/orgs/{org_id}/reports/exports/{export_id}/read",
 	"/v1/orgs/{org_id}/settings/history",
+	"/v1/orgs/{org_id}/settings/places/list",
 	"/v1/orgs/{org_id}/settings/read",
 	"/v1/orgs/{org_id}/settings/revision/read",
 	"/v1/orgs/{org_id}/tracking/policy/read",
@@ -363,6 +364,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	call("/v1/orgs/{org_id}/fuelings/{fueling_id}/mine/read", map[string]any{}, 404, "NOT_FOUND", "")
 	call("/v1/orgs/{org_id}/settings/read", map[string]any{}, 200, "", "")
 	call("/v1/orgs/{org_id}/settings/history", map[string]any{"limit": 1}, 200, "", "")
+	call("/v1/orgs/{org_id}/settings/places/list", map[string]any{"kind": "UNIT"}, 200, "", "")
 	call("/v1/orgs/{org_id}/settings/revision/read", map[string]any{"revision": 1}, 200, "", "")
 	// The tracking policy read is an org.settings.read (EDR-302): nothing
 	// recorded reads as OFF at revision 0.
@@ -539,7 +541,7 @@ func TestAuditorReadWriteMatrixActualCompanyHTTP(t *testing.T) {
 	if !slices.Equal(oraclePositive, auditorPositiveRoutes) {
 		t.Fatal("independent PSV and literal auditor route sets disagree", oraclePositive)
 	}
-	if len(routes) != 274 || positive != 48 || denied != 226 {
+	if len(routes) != 275 || positive != 49 || denied != 226 {
 		t.Fatal("auditor route coverage drift", len(routes), positive, denied)
 	}
 
