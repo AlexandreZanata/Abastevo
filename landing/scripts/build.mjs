@@ -287,7 +287,7 @@ export function build(options = {}) {
 
     // Revendas is loaded only by its own page. Hash dependencies first.
     const storeAssets = new Map();
-    for (const name of ['revendas-model.js', 'revendas-file.js', 'revendas.js', 'revendas.css']) {
+    for (const name of ['account-forms.js', 'revendas-model.js', 'revendas-file.js', 'revendas.js', 'revendas.css']) {
       const dir = name.endsWith('.js') ? tmpDir : path.join(staticDir, 'assets');
       let content = fs.readFileSync(path.join(dir, name), 'utf8');
       for (const [dep, asset] of storeAssets) content = content.replaceAll('./' + dep, './' + asset.name);
@@ -310,7 +310,7 @@ export function build(options = {}) {
     // The editor is loaded only on /pauta/. Fingerprint dependencies
     // before their importers so even a QR-only change invalidates the entry.
     const editorAssets = new Map();
-    for (const name of ['pauta-model.js', 'pauta-card.js', 'pauta.js', 'pauta.css']) {
+    for (const name of ['account-forms.js', 'pauta-model.js', 'pauta-card.js', 'pauta.js', 'pauta.css']) {
       const dir = name.endsWith('.css') ? path.join(staticDir, 'assets') : tmpDir;
       let content = fs.readFileSync(path.join(dir, name), 'utf8');
       for (const [dep, asset] of editorAssets) content = content.replaceAll('./' + dep, './' + asset.name);
