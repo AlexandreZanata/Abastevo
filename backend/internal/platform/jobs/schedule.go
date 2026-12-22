@@ -25,6 +25,11 @@ type Schedule struct {
 	Enabled  bool
 	Reason   string
 	Build    func(period string) map[string]any
+	// Coalesce skips a period while a job of this kind still waits or runs.
+	// Use it for long repeated work that reads the current state. A killed
+	// worker holds its lease for minutes, so the sweeps that must run every
+	// minute stay without it. Enqueue itself never coalesces.
+	Coalesce bool
 }
 
 const (
@@ -100,6 +105,16 @@ func (s *Scheduler) Tick(ctx context.Context) (int, error) {
 		}
 		if sch.Interval <= 0 || sch.Build == nil {
 			continue
+		}
+		if sch.Coalesce {
+			live, err := platform.New(s.pool).HasLiveJob(ctx, sch.Kind)
+			if err != nil {
+				return handled, err
+			}
+			if live {
+				handled++
+				continue
+			}
 		}
 		period := Period(sch.Interval, now)
 		body := sch.Build(period)

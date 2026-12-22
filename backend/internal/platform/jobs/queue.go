@@ -268,6 +268,25 @@ func (q *Queue) Fail(ctx context.Context, id string, token int64, retryDelay tim
 	return status, nil
 }
 
+// Postpone returns a held job to the queue with its attempt given back.
+// Stale tokens fail without touching the new holder.
+func (q *Queue) Postpone(ctx context.Context, id string, token int64, delay time.Duration, reason string) error {
+	uid, err := mustUUID(id)
+	if err != nil {
+		return err
+	}
+	n, err := platform.New(q.pool).PostponeJob(ctx, platform.PostponeJobParams{
+		ID: uid, LeaseToken: token, Delay: interval(max(delay, 0)), Reason: storableText(reason),
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrStaleLease
+	}
+	return nil
+}
+
 // storableText drops what a PostgreSQL text column refuses. An error text can
 // quote raw bytes, and a refused reason would leave the job leased and
 // repeated forever.

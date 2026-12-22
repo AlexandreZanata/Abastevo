@@ -190,6 +190,10 @@ the schema is not the one it was built for.
   again. A job whose worker died on its last attempt parks as dead with
   `lease expired on the last attempt`: look for an out-of-memory kill or a
   crash of the worker container at that time.
+- **Shutdown.** A rollout interrupts running handlers. The interrupted job goes
+  back to the queue at once with its attempt given back; it is not a failure.
+  A handler can also postpone its job in the same way while another process
+  holds a resource it needs (`jobs.Postpone`).
 - **Lease superseded** (`jobs.lease-superseded`). Another worker claimed the
   job while this one still ran it, for example after a database outage longer
   than a lease. The handler is cancelled, its late outcome is dropped and the

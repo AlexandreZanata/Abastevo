@@ -67,6 +67,20 @@ UPDATE job_queue AS j SET
 WHERE j.id = @id AND j.lease_token = @lease_token AND j.status = 'leased'
 RETURNING status;
 
+-- name: PostponeJob :execrows
+-- Returns the job with its attempt: the handler stopped for a reason that
+-- says nothing about the job, like a shutdown or a busy resource.
+UPDATE job_queue
+SET status = 'queued', attempts = GREATEST(attempts - 1, 0),
+    lease_expires_at = NULL, worker_id = '',
+    not_before = now() + (@delay::text)::interval, last_error = @reason
+WHERE id = @id AND lease_token = @lease_token AND status = 'leased';
+
+-- name: HasLiveJob :one
+SELECT EXISTS (
+    SELECT 1 FROM job_queue WHERE kind = @kind AND status IN ('queued','leased')
+) AS live;
+
 -- name: ReplayDeadJob :execrows
 UPDATE job_queue
 SET status = 'queued', attempts = 0, last_error = @reason,

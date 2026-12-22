@@ -24,10 +24,27 @@ type Backoff interface {
 	RetryDelay(attempts int32) time.Duration
 }
 
+// postponed is a handler result that says "not now" instead of "failed".
+type postponed struct {
+	cause error
+	delay time.Duration
+}
+
+func (p postponed) Error() string { return p.cause.Error() }
+func (p postponed) Unwrap() error { return p.cause }
+
+// Postpone wraps a handler error that is not about the job, like a resource
+// held by another process: the job runs again after delay and the attempt is
+// given back, so waiting never parks it. The cause must end by itself.
+func Postpone(cause error, delay time.Duration) error {
+	return postponed{cause: cause, delay: delay}
+}
+
 // Dispatcher claims jobs and runs their registered handlers. Unknown kinds
 // and version mismatches fail toward DEAD with a reason; handler errors
 // retry with backoff until the cap, then park. Cancellation stops between
-// jobs; in-flight handlers observe the context.
+// jobs; in-flight handlers observe the context, and a job interrupted by it
+// goes back to the queue with its attempt.
 type Dispatcher struct {
 	Queue      *Queue
 	Handlers   map[string]Handler
@@ -92,6 +109,13 @@ func (d *Dispatcher) RunOnce(ctx context.Context) (bool, error) {
 	handlerErr := d.handle(handling, handler, job)
 	release()
 	if handlerErr != nil {
+		if ctx.Err() != nil {
+			return true, d.postpone(ctx, job, 0, "worker shutdown: "+handlerErr.Error())
+		}
+		var later postponed
+		if errors.As(handlerErr, &later) {
+			return true, d.postpone(ctx, job, later.delay, handlerErr.Error())
+		}
 		delay := d.retryDelay()
 		if backoff, ok := handler.(Backoff); ok {
 			if own := backoff.RetryDelay(job.Attempts); own > 0 {
@@ -171,6 +195,12 @@ func (d *Dispatcher) fail(ctx context.Context, job Job, delay time.Duration, rea
 	return d.settle(ctx, job, func(ctx context.Context) error {
 		_, err := d.Queue.Fail(ctx, job.ID, job.LeaseToken, delay, reason)
 		return err
+	})
+}
+
+func (d *Dispatcher) postpone(ctx context.Context, job Job, delay time.Duration, reason string) error {
+	return d.settle(ctx, job, func(ctx context.Context) error {
+		return d.Queue.Postpone(ctx, job.ID, job.LeaseToken, delay, reason)
 	})
 }
 

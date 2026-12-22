@@ -254,6 +254,19 @@ func (q *Queries) GetJobByDedupe(ctx context.Context, dedupeKey pgtype.Text) (Ge
 	return i, err
 }
 
+const hasLiveJob = `-- name: HasLiveJob :one
+SELECT EXISTS (
+    SELECT 1 FROM job_queue WHERE kind = $1 AND status IN ('queued','leased')
+) AS live
+`
+
+func (q *Queries) HasLiveJob(ctx context.Context, kind string) (bool, error) {
+	row := q.db.QueryRow(ctx, hasLiveJob, kind)
+	var live bool
+	err := row.Scan(&live)
+	return live, err
+}
+
 const jobBacklog = `-- name: JobBacklog :one
 
 SELECT (SELECT COUNT(*) FROM job_queue WHERE status = 'queued')::bigint AS queued,
@@ -355,6 +368,36 @@ func (q *Queries) ListUnacknowledgedDeadJobs(ctx context.Context, rowLimit int32
 		return nil, err
 	}
 	return items, nil
+}
+
+const postponeJob = `-- name: PostponeJob :execrows
+UPDATE job_queue
+SET status = 'queued', attempts = GREATEST(attempts - 1, 0),
+    lease_expires_at = NULL, worker_id = '',
+    not_before = now() + ($1::text)::interval, last_error = $2
+WHERE id = $3 AND lease_token = $4 AND status = 'leased'
+`
+
+type PostponeJobParams struct {
+	Delay      string      `json:"delay"`
+	Reason     string      `json:"reason"`
+	ID         pgtype.UUID `json:"id"`
+	LeaseToken int64       `json:"lease_token"`
+}
+
+// Returns the job with its attempt: the handler stopped for a reason that
+// says nothing about the job, like a shutdown or a busy resource.
+func (q *Queries) PostponeJob(ctx context.Context, arg PostponeJobParams) (int64, error) {
+	result, err := q.db.Exec(ctx, postponeJob,
+		arg.Delay,
+		arg.Reason,
+		arg.ID,
+		arg.LeaseToken,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const purgeFinishedSchedules = `-- name: PurgeFinishedSchedules :execrows

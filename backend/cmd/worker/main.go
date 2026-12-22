@@ -1216,6 +1216,7 @@ func run() error {
 		{
 			Name: "enterprise-portal-refresh", Kind: enterprisejobs.RefreshKind, Version: 1,
 			Interval: 15 * time.Minute, Enabled: cfg.EnterprisePortalRefreshEnabled, Reason: "disabled by configuration",
+			Coalesce: true,
 			Build: func(string) map[string]any {
 				return map[string]any{"version": 1, "trigger": "reconcile"}
 			},
