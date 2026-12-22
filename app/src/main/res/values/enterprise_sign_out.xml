@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-783..785: unsent company work before a sign out and in the choice of company -->
+<resources>
+    <string name="sign_out_trip_title">A trip is in progress</string>
+    <string name="sign_out_trip_copy">Pause or finish the trip in the company before you sign out. If you sign out now, the trip stays open and the route stops being recorded.</string>
+    <string name="sign_out_leave_anyway">Sign out anyway</string>
+    <string name="sign_out_work_title">Company records not sent yet</string>
+    <string name="sign_out_unchecked_title">Not everything could be checked</string>
+    <string name="sign_out_records">Records: %1$d</string>
+    <string name="sign_out_photos">Photos: %1$d</string>
+    <string name="sign_out_size">Size: %1$s</string>
+    <string name="sign_out_send">Send now</string>
+    <string name="sign_out_sending">Sending…</string>
+    <string name="sign_out_keep">Keep on this phone and sign out</string>
+    <string name="sign_out_keep_copy">If you keep them, they are sent only after you sign in again with this account and open the company.</string>
+    <string name="sign_out_loss_copy">They are lost if you uninstall the app, erase the phone or go 30 days without opening the company online.</string>
+    <string name="sign_out_offline">No internet now. Connect to send.</string>
+    <string name="sign_out_incomplete">Not everything was sent. You are still signed in.</string>
+    <string name="sign_out_unchecked_copy">This phone may still hold company records that were not sent. To check, open each company with internet.</string>
+    <string name="enterprise_context_waiting">Not sent yet from this phone: %1$d</string>
+    <string name="enterprise_context_waiting_unchecked">Not every company could be checked for records that were not sent. Open a company to check it.</string>
+</resources>

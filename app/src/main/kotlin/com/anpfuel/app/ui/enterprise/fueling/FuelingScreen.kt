@@ -55,6 +55,8 @@ import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
 import com.anpfuel.app.ui.enterprise.attachment.localFailureText
 import com.anpfuel.app.ui.enterprise.fleet.EnterpriseAssetPicker
+import com.anpfuel.app.ui.enterprise.NextStep
+import com.anpfuel.app.ui.enterprise.nextStep
 import com.anpfuel.app.ui.enterprise.reasonText
 import com.anpfuel.app.ui.enterprise.statusText
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
@@ -473,6 +475,8 @@ private fun Detail(view: FuelingView, receipts: List<com.anpfuel.domain.enterpri
                 modifier = Modifier.testTag("enterprise-fueling-review-version"))
             if (decision.reason.isNotEmpty()) Notice(stringResource(R.string.enterprise_fuelings_reason, decision.reason),
                 Modifier.testTag("enterprise-fueling-review-reason"))
+            // A change on its way already says who acts next, in its own card below.
+            if (view.changes.none { it.waiting }) NextStep(nextStep(decision.state, onCorrect != null && view.canCorrect(decision)), "enterprise-fueling-review-next")
             decision.values?.takeIf { decision.revision > 1 }?.let { values ->
                 Text(stringResource(R.string.enterprise_fuelings_change_company_values, decision.revision,
                     stringResource(R.string.enterprise_fuelings_quantity_paid, decimal(values.quantity, 3), stringResource(unitText(values.product.unit)), decimal(values.paid, 2)) +

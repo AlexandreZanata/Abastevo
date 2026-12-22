@@ -151,8 +151,11 @@ class EnterpriseTripProducer(private val type: String, private val hints: Enterp
             }
             is TripOperationFact.Event -> {
                 // A device event depends on its own trip's start, nothing else.
-                require(fact.dependsOn == listOfNotNull(book.trip(fact.tripId)?.startOperationId))
-                book.withEvent(fact.tripId, id, at)
+                val trip = book.trip(fact.tripId)
+                require(fact.dependsOn == listOfNotNull(trip?.startOperationId))
+                // After the submission only a note at the finish enters, for a trip the company returned (B-BR-EMP-782).
+                if (trip?.submitOperationId != null && fact.type == TripLogbookType.NOTE) book.withReturnedNote(fact.tripId, id, at)
+                else book.withEvent(fact.tripId, id, at)
             }
             is TripOperationFact.Finish -> {
                 require(fact.dependsOn == listOfNotNull(book.trip(fact.tripId)?.startOperationId))
@@ -425,6 +428,28 @@ class EnterpriseTripService(
         return operationId
     }
 
+    /** B-BR-EMP-782: a note for the exact return on the screen, with the finish's own declaration (EDR-440). */
+    internal suspend fun noteReturned(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary, review: TripAuthorReview,
+        text: String, current: () -> Boolean): String {
+        val attempt = attempt(account, context.partition)
+        if (attempt.enrollment.target.membershipId != context.membershipId || !context.offersNewWork) throw EnterpriseLocalDenied()
+        require(review.state == TripReviewState.RETURNED)
+        val snapshot = store.read(attempt)
+        val book = snapshot.book ?: throw EnterpriseLocalDenied()
+        val trip = book.trip(review.tripId) ?: throw EnterpriseLocalDenied()
+        val view = TripPresentation.view(trip, snapshot.entries)
+        if (view.review != TripReviewLine.AWAITING_APPROVAL || trip.reviewRevision != review.revision)
+            throw TripLocalException(TripLocalFailure.ALREADY_SUBMITTED)
+        val finish = view.finish?.fact?.declared ?: throw TripLocalException(TripLocalFailure.NOT_FINISHED)
+        val id = newId()
+        book.withReturnedNote(trip.tripId, id, finish.occurredAt)
+        val operation = build { TripOperations.event(envelope(attempt, id, finish), newId(), trip.tripId, TripLogbookType.NOTE.name, text, trip.startOperationId) }
+        attempt.assertCurrent()
+        if (!current()) throw EnterpriseLocalDenied()
+        save(context.partition, operation)
+        return id
+    }
+
     /** A returned trip reuses the finish but never the identity of an earlier submission (BR-REV-002). */
     internal suspend fun resubmit(account: EnterpriseQueueAccountLease, context: EnterpriseContextSummary,
         review: TripAuthorReview, current: () -> Boolean): String {
@@ -434,8 +459,10 @@ class EnterpriseTripService(
         val snapshot = store.read(attempt)
         val book = snapshot.book ?: throw EnterpriseLocalDenied()
         val trip = book.trip(review.tripId) ?: throw EnterpriseLocalDenied()
-        if (TripPresentation.view(trip, snapshot.entries).review != TripReviewLine.AWAITING_APPROVAL)
-            throw TripLocalException(TripLocalFailure.ALREADY_SUBMITTED)
+        val view = TripPresentation.view(trip, snapshot.entries)
+        if (view.review != TripReviewLine.AWAITING_APPROVAL) throw TripLocalException(TripLocalFailure.ALREADY_SUBMITTED)
+        // The resubmission names only the finish, so an entry on its way would arrive after the new revision (B-BR-EMP-782).
+        if (view.entriesUnconfirmed) throw TripLocalException(TripLocalFailure.ENTRY_NOT_RECEIVED)
         val id = newId()
         book.withResubmission(review.tripId, id, review.revision)
         val operation = build { TripOperations.submit(envelope(attempt, id, now().first), review.tripId, review.revision, null) }
@@ -899,6 +926,16 @@ class TripFlow(
                 retained(request) && mutable.value.openTripId == tripId
             }
             if (retained(request)) publish(request, saved = saved) else invalidateIfStale()
+        }
+    }
+
+    /** Offline like any entry; only while the return of this exact revision is on the screen (B-BR-EMP-782). */
+    suspend fun note(tripId: String, text: String, renderedEpoch: Long, generation: Long) {
+        val screen = mutable.value
+        val decision = screen.authorReview?.takeIf { it.tripId == tripId && it.state == TripReviewState.RETURNED } ?: return
+        if (text.isBlank() || screen.openTripId != tripId || screen.context?.offersNewWork != true) return
+        write(renderedEpoch, generation) { request, account ->
+            service.noteReturned(account, request.context, decision, text) { retained(request) && mutable.value.openTripId == tripId }
         }
     }
 

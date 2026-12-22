@@ -38,6 +38,8 @@ enum class TripLocalFailure {
     NOT_PAUSED,
     /** The mission already has a trip on this device whose start was not refused (B-BR-EMP-529). */
     MISSION_ALREADY_STARTED,
+    /** A returned trip goes back only after every logbook entry has its final receipt (B-BR-EMP-782). */
+    ENTRY_NOT_RECEIVED,
 }
 
 class TripLocalException(val failure: TripLocalFailure) : IllegalStateException("trip local: ${failure.name.lowercase()}")
@@ -184,6 +186,18 @@ class TripBook private constructor(val membershipId: String, val enrollmentId: S
     fun withEvent(tripId: String, operationId: String, at: Instant): TripBook {
         val trip = open(tripId, operationId, at)
         if (trip.eventOperationIds.size >= MAX_EVENTS) throw TripLocalException(TripLocalFailure.FULL)
+        return replace(trip.copy(events = trip.eventOperationIds + operationId))
+    }
+    /**
+     * B-BR-EMP-782: the note of a trip that was already submitted, declared at its finish. The return itself is the
+     * server's decision and is never stored here, so the caller checks it and the server decides again.
+     */
+    fun withReturnedNote(tripId: String, operationId: String, at: Instant): TripBook {
+        val trip = trip(tripId) ?: throw TripLocalException(TripLocalFailure.UNKNOWN_TRIP)
+        if (known(operationId)) throw TripLocalException(TripLocalFailure.DUPLICATE)
+        if (trip.state != TripLocalState.FINISHED || trip.submitOperationId == null || at != trip.finishedAt)
+            throw TripLocalException(TripLocalFailure.TRIP_NOT_OPEN)
+        if (trip.eventOperationIds.size >= MAX_EVENTS || operationCount >= MAX_OPERATIONS) throw TripLocalException(TripLocalFailure.FULL)
         return replace(trip.copy(events = trip.eventOperationIds + operationId))
     }
     fun withFinish(tripId: String, operationId: String, at: Instant): TripBook {

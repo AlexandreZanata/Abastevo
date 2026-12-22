@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B-BR-EMP-783..785: unsent company work before a sign out and in the choice of company -->
+<resources>
+    <string name="sign_out_trip_title">Поездка ещё идёт</string>
+    <string name="sign_out_trip_copy">Перед выходом приостановите или завершите поездку в компании. Если выйти сейчас, поездка останется открытой, а запись маршрута прекратится.</string>
+    <string name="sign_out_leave_anyway">Всё равно выйти</string>
+    <string name="sign_out_work_title">Неотправленные записи компании</string>
+    <string name="sign_out_unchecked_title">Не всё удалось проверить</string>
+    <string name="sign_out_records">Записи: %1$d</string>
+    <string name="sign_out_photos">Фото: %1$d</string>
+    <string name="sign_out_size">Размер: %1$s</string>
+    <string name="sign_out_send">Отправить сейчас</string>
+    <string name="sign_out_sending">Отправка…</string>
+    <string name="sign_out_keep">Оставить на устройстве и выйти</string>
+    <string name="sign_out_keep_copy">Если оставить их, они отправятся только после того, как вы снова войдёте в этот аккаунт и откроете компанию.</string>
+    <string name="sign_out_loss_copy">Они пропадут, если удалить приложение, сбросить устройство или 30 дней не открывать компанию через интернет.</string>
+    <string name="sign_out_offline">Сейчас нет интернета. Подключитесь, чтобы отправить.</string>
+    <string name="sign_out_incomplete">Отправлено не всё. Вы остаётесь в аккаунте.</string>
+    <string name="sign_out_unchecked_copy">На этом устройстве могут оставаться неотправленные записи компании. Чтобы проверить, откройте каждую компанию через интернет.</string>
+    <string name="enterprise_context_waiting">Ещё не отправлено с этого устройства: %1$d</string>
+    <string name="enterprise_context_waiting_unchecked">Не удалось проверить отправку для всех компаний. Откройте компанию, чтобы проверить.</string>
+</resources>

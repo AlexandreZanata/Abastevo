@@ -53,6 +53,8 @@ import com.anpfuel.app.ui.enterprise.attachment.ReceiptEditor
 import com.anpfuel.app.ui.enterprise.attachment.ReceiptCaptureUi
 import com.anpfuel.app.ui.enterprise.attachment.localFailureText
 import com.anpfuel.app.ui.enterprise.fleet.EnterpriseAssetPicker
+import com.anpfuel.app.ui.enterprise.NextStep
+import com.anpfuel.app.ui.enterprise.nextStep
 import com.anpfuel.app.ui.enterprise.reasonText
 import com.anpfuel.app.ui.enterprise.statusText
 import com.anpfuel.app.ui.theme.AnpContainerDefaults
@@ -313,6 +315,7 @@ private fun Detail(view: ExpenseView, receipts: List<AttachmentView>, connected:
             Text(stringResource(R.string.enterprise_expenses_review_version, review.revision))
             if (review.reason.isNotEmpty()) Notice(stringResource(R.string.enterprise_expenses_reason, review.reason),
                 Modifier.testTag("enterprise-expense-review-reason"))
+            NextStep(nextStep(review.state, correction != null), "enterprise-expense-review-next")
         } else if (accepted) {
             Text(stringResource(R.string.enterprise_expenses_review_original), style = MaterialTheme.typography.bodySmall)
         }

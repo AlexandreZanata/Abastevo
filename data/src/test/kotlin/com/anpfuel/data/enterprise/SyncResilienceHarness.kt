@@ -71,7 +71,7 @@ import okio.Buffer
  * `DEPENDENCY_PENDING` (nothing stored), and a soft reference to an entity that is not stored is held
  * `ACCEPTED_FOR_REVIEW` `ORPHAN_REFERENCE`. The real intake is proven by the Go half (`TestSyncResilience*`).
  */
-internal class ResilienceLedger(private val directory: Path) {
+internal class ResilienceLedger(private val directory: Path, /** The account whose signature the edge accepts now. */ @Volatile var signer: String = A) {
     enum class Fault { LOSE_ANSWER, DROP_LAST_ACKNOWLEDGEMENT }
 
     private class Stored(val digest: String, val result: String, val entity: String, val ack: ByteArray)
@@ -151,7 +151,7 @@ internal class ResilienceLedger(private val directory: Path) {
         }
         val org = EnterprisePartition.requireId(segments[2])
         val raw = Buffer().also { request.body!!.writeTo(it) }.readByteArray()
-        val operations = SyncBatch.parse(raw).operations.map { it.parse(SyncBinding.of(A, ORIGIN, org)) }
+        val operations = SyncBatch.parse(raw).operations.map { it.parse(SyncBinding.of(signer, ORIGIN, org)) }
         requests += org to operations.map { it.operationId }
         val answers = operations.map { decide(org, it) }
         afterCommit()
@@ -264,8 +264,8 @@ internal object FieldDay {
         FuelingEnvelope(binding(p), B, C, id(FUELING), declared(120)), id(1870),
         FuelingSubmitInput(asset, id(1830), "DIESEL_S10", "L", "50000", "32450", null, "6490", null, "PARTIAL", "COMPANY", "FUEL_CARD",
             FuelingReadingInput(id(1840), id(1841), id(1851), "ODOMETER", "184532000"), null, "NOT_FOUND", "Posto sintético"))
-    fun expense(p: EnterprisePartition = VaultFixture.partition()): EnterpriseOperation = ExpenseOperations.submit(
-        ExpenseEnvelope(binding(p), B, C, id(EXPENSE), declared(135)), id(1880), asset, "TOLL", "1250", "1250", "EMPLOYEE", null)
+    fun expense(p: EnterprisePartition = VaultFixture.partition(), op: Int = EXPENSE, entity: Int = 1880): EnterpriseOperation = ExpenseOperations.submit(
+        ExpenseEnvelope(binding(p), B, C, id(op), declared(135)), id(entity), asset, "TOLL", "1250", "1250", "EMPLOYEE", null)
     fun finish(p: EnterprisePartition = VaultFixture.partition()): EnterpriseOperation = TripOperations.finish(trip(p, FINISH, 180), trip,
         TripReadingInput(id(1840), id(1841), id(1852), "ODOMETER", "184610000"), null, TripClockReading("boot-7", 10_801_000), id(START))
     fun submit(p: EnterprisePartition = VaultFixture.partition()): EnterpriseOperation = TripOperations.submit(trip(p, SUBMIT, 210), trip, 1, id(FINISH))
