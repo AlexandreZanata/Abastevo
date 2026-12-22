@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Exercise the host edge file in a disposable container.
+"""Exercise the host edge files in a disposable container.
 
-The real file runs with dummy certificates, as an import of a small global
-file, next to stub upstreams on the loopback ports it names. Nothing outside
-the container is contacted.
+The real files run with dummy certificates next to stub upstreams on the
+loopback ports they name. Nothing outside the container is contacted.
 """
 import concurrent.futures
 import http.client
+import json
 import os
 from pathlib import Path
+import re
 import socket
 import ssl
 import subprocess
@@ -22,12 +23,7 @@ IMAGE = os.environ.get(
 APEX, WWW, ADMIN, API, DEVELOPERS = ("abastevo.com.br", "www.abastevo.com.br", "admin.abastevo.com.br",
                                      "api.abastevo.com.br", "developers.abastevo.com.br")
 
-GLOBAL = """{
-	admin off
-	auto_https disable_redirects
-}
-import /etc/caddy/abastevo.caddy
-"""
+RANGES = "173.245.48.0/20"
 
 # Two upstreams that say which one answered and what they received. The API
 # stub sends the headers of the real one: its own nosniff on every answer, a
@@ -51,6 +47,9 @@ STUB = """{
 	respond /v1/stations/missing "" 404
 	@dropped path /v1/account/dropped
 	abort @dropped
+	# An answer that stops in the middle, like a stream that is cut.
+	@cut path /v1/forum/posts/*
+	header @cut >Content-Length 5000
 	respond "api {method} {uri} {http.request.body}" 200
 }
 :30251 {
@@ -84,13 +83,17 @@ class Edge:
         docker("exec", "-d", self.name, "caddy", "run", "--config", "/etc/caddy/stub.Caddyfile",
                "--adapter", "caddyfile")
 
-    def get(self, host, path, method="GET", headers=None, body=None):
+    def connect(self, host):
         context = ssl.create_default_context()
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
         connection.sock = context.wrap_socket(
             socket.create_connection(("127.0.0.1", self.port), timeout=30), server_hostname=host)
+        return connection
+
+    def get(self, host, path, method="GET", headers=None, body=None):
+        connection = self.connect(host)
         connection.request(method, path, body=body, headers={"Host": host, **(headers or {})})
         response = connection.getresponse()
         answer = response.read().decode().rstrip()
@@ -119,10 +122,17 @@ def build(tree: Path):
                         "-addext", "subjectAltName=DNS:abastevo.com.br,DNS:*.abastevo.com.br"],
                        check=True, capture_output=True)
         (tree / f"abastevo/{name}.key").chmod(0o644)
-    (tree / "abastevo.caddy").write_text((HERE / "abastevo.caddy").read_text())
-    (tree / "Caddyfile").write_text(GLOBAL)
+    for name in ("Caddyfile", "abastevo.caddy", "cloudflare-ranges.caddy"):
+        (tree / name).write_text((HERE / name).read_text())
     (tree / "stub.Caddyfile").write_text(STUB)
     tree.chmod(0o755)
+
+
+def check_text():
+    """The repository is public: no address of a server, only loopback and Cloudflare."""
+    for name in ("Caddyfile", "abastevo.caddy"):
+        found = set(re.findall(r"\b\d+\.\d+\.\d+\.\d+\b", (HERE / name).read_text()))
+        assert found <= {"127.0.0.1"}, (name, found)
 
 
 def check_routes(edge: Edge):
@@ -202,7 +212,57 @@ def check_hold(edge: Edge):
     print("PASS: reads wait for a restarting upstream; health and writes answer at once")
 
 
+def check_error_log(edge: Edge):
+    """Written while the upstream was away: check_hold made these failures."""
+    assert edge.get(APEX, "/v1/account/dropped?lat=-1.23&lon=-4.56", headers={"X-Probe": "private-value"})[0] == 502
+    # A cut answer is logged by the proxy handler, not by the error logger.
+    try:
+        edge.get(APEX, "/v1/forum/posts/1/stream?lat=-1.23", headers={"X-Probe": "private-value"})
+    except (http.client.HTTPException, OSError):
+        pass
+    done = subprocess.run(["docker", "logs", edge.name], check=True, text=True, capture_output=True)
+    lines = [json.loads(line) for line in (done.stdout + done.stderr).splitlines() if line.startswith("{")]
+    failures = [line for line in lines if line.get("logger", "").startswith("http.log.error")]
+    assert any(line.get("logger", "").startswith("http.handlers.reverse_proxy") for line in lines), "cut answers are not logged"
+    assert failures and all(line["status"] == 502 and "msg" in line for line in failures), "failures are not logged"
+    for private in ("lat=", "private-value", "client_ip", "remote_ip"):
+        assert not any(private in json.dumps(line) for line in lines), f"the log keeps {private}"
+    print(f"PASS: {len(failures)} proxy failures are logged without the request")
+
+
+def check_only_cloudflare(tree: Path):
+    """The refusal of direct requests, off in the file, works once it is on."""
+    edge_file, ranges = tree / "abastevo.caddy", tree / "cloudflare-ranges.caddy"
+    switched = edge_file.read_text().replace("\t# import abastevo_only_cloudflare\n", "\timport abastevo_only_cloudflare\n")
+    assert switched != edge_file.read_text(), "the switch is gone or already on"
+    edge_file.write_text(switched)
+    hosts = ((APEX, "/"), (APEX, "/v1/stations"), (ADMIN, "/admin/login/"), (ADMIN, "/v1/admin/me"),
+             (API, "/v1/stations"), (API, "/"), (DEVELOPERS, "/developers/"), (DEVELOPERS, "/v1/stations"))
+    with Edge(tree, f"abastevo-host-direct-{os.getpid()}") as edge:
+        edge.start_upstreams()
+        time.sleep(2)
+        for host, path in hosts:
+            for spoof in ({}, {"CF-Connecting-IP": "173.245.48.1", "X-Forwarded-For": "173.245.48.1"}):
+                try:
+                    status = edge.get(host, path, headers=spoof)[0]
+                except (http.client.HTTPException, OSError):
+                    continue
+                raise AssertionError(f"a direct request to {host}{path} is answered: {status}")
+        local = docker("exec", edge.name, "sh", "-c",
+                       f"echo '127.0.0.1 {APEX}' >> /etc/hosts; wget -q -O - --no-check-certificate https://{APEX}/v1/stations")
+        assert local.strip() == "api GET /v1/stations", "the host itself is refused"
+    # The peer of these requests is a Docker bridge; as a listed range it passes.
+    ranges.write_text(ranges.read_text().replace(RANGES, f"{RANGES} 172.16.0.0/12 192.168.0.0/16 10.0.0.0/8"))
+    with Edge(tree, f"abastevo-host-listed-{os.getpid()}") as edge:
+        edge.start_upstreams()
+        edge.wait()
+        for host, path in hosts:
+            assert edge.get(host, path)[0] == (404 if (host, path) == (API, "/") else 200), (host, path)
+    print("PASS: the refusal of direct requests is ready and off")
+
+
 def main():
+    check_text()
     with tempfile.TemporaryDirectory(prefix="abastevo-host-edge-") as directory:
         tree = Path(directory)
         build(tree)
@@ -215,6 +275,8 @@ def main():
             check_headers(edge)
             check_edge_ttl(edge)
             check_portal_manifest(edge)
+            check_error_log(edge)
+        check_only_cloudflare(tree)
 
 
 if __name__ == "__main__":

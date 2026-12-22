@@ -20,6 +20,30 @@
 	tls /etc/caddy/abastevo/origin.crt /etc/caddy/abastevo/origin.key
 }
 
+# A request that did not come through Cloudflare skips its cache, its limits and
+# its protection. The refusal is ready and OFF: a stale list of ranges would
+# take the site offline, so switch it on only together with a regular comparison
+# with Cloudflare's published list. To switch it on, remove the # of the line in
+# abastevo_origin. remote_ip is the real peer; client_ip would be the visitor.
+# Loopback stays open for checks on the host itself. `invoke` runs before every
+# `handle`; `abort` alone would come after them and refuse nothing. Redirects run
+# earlier still: a direct request gets those of www, /admin and /developers,
+# which reach no upstream.
+&(abastevo_refuse) {
+	abort
+}
+(abastevo_only_cloudflare) {
+	@direct {
+		not {
+			import cloudflare-ranges.caddy remote_ip 127.0.0.1 ::1
+		}
+	}
+	invoke @direct abastevo_refuse
+}
+(abastevo_origin) {
+	# import abastevo_only_cloudflare
+}
+
 # A restarting pod delays a read instead of failing it. Six seconds plus one for
 # the last dial stay under the shortest client timeout (10 s in the Android app,
 # 20 s in the iOS app). A write still fails at once and the client sends it
@@ -103,6 +127,7 @@
 
 abastevo.com.br {
 	import abastevo_tls
+	import abastevo_origin
 
 	# The admin panel moved to its own host; old links keep working.
 	@adminWeb path /admin /admin/*
@@ -164,6 +189,7 @@ www.abastevo.com.br {
 
 admin.abastevo.com.br {
 	import abastevo_tls
+	import abastevo_origin
 
 	# Same-origin admin panel: the shell uses root-absolute /admin/ paths and
 	# relative /v1 calls (/v1/admin/* plus public lookups such as
@@ -202,6 +228,7 @@ Disallow: /
 
 api.abastevo.com.br {
 	import abastevo_tls
+	import abastevo_origin
 	# The admin API answers only on admin.abastevo.com.br.
 	@adminApi path /v1/admin /v1/admin/*
 	handle @adminApi {
@@ -223,6 +250,7 @@ api.abastevo.com.br {
 
 developers.abastevo.com.br {
 	tls /etc/caddy/abastevo/developers.crt /etc/caddy/abastevo/developers.key
+	import abastevo_origin
 
 	# The admin API answers only on admin.abastevo.com.br.
 	@adminApi path /v1/admin /v1/admin/*

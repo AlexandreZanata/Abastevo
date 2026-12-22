@@ -107,17 +107,32 @@ first rule, a second GET must answer `HIT` and one after five minutes `STALE`,
 
 ## Host edge
 
-`infra/caddy/host/abastevo.caddy` is the source of `/etc/caddy/abastevo.caddy`.
-That Caddy also serves other sites, so check them after a reload.
+That Caddy also serves other sites, so check them after a reload. Sources, in
+`infra/caddy/host/`:
+
+| File | On the host |
+|---|---|
+| `abastevo.caddy` | `/etc/caddy/abastevo.caddy`, the sites of `abastevo.com.br` |
+| `cloudflare-ranges.caddy` | `/etc/caddy/cloudflare-ranges.caddy`, the one list of Cloudflare addresses |
+| `Caddyfile` | only its global block, carried over by hand into `/etc/caddy/Caddyfile`, which also imports the other sites |
+| `caddy.service.d/restart.conf` | `/etc/systemd/system/caddy.service.d/restart.conf` |
 
 - A read waits up to seven seconds for a restarting pod instead of failing.
   Health checks and writes answer at once, and a request that reached the API is
   never sent twice.
 - `request_buffers` stays out: on Caddy 2.10.2 held writes lost their body.
+- A failed proxy request is logged without the request, because it holds the
+  client's address and, for a nearby search, the position. The two loggers serve
+  every site of the host.
+- A request that skips Cloudflare is still answered. The refusal is written and
+  switched off (`abastevo_origin` in `abastevo.caddy`). Switch it on only
+  together with a regular comparison of the list with Cloudflare's published
+  one: a missing range refuses real visitors.
 
 Install a change, on the host as root:
 
 ```sh
+install -m 0644 cloudflare-ranges.caddy /etc/caddy/cloudflare-ranges.caddy   # before a file that imports it
 install -m 0644 abastevo.caddy /etc/caddy/abastevo.caddy.new
 cp -p /etc/caddy/abastevo.caddy /etc/caddy/abastevo.caddy.previous
 mv /etc/caddy/abastevo.caddy.new /etc/caddy/abastevo.caddy
