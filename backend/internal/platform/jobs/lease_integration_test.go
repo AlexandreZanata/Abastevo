@@ -138,3 +138,29 @@ func TestExpiredLeaseParksAtTheAttemptLimit(t *testing.T) {
 		t.Fatalf("crasher = %s", status)
 	}
 }
+
+type panickingHandler struct{}
+
+func (panickingHandler) Kind() string { return "panics" }
+func (panickingHandler) Version() int { return 1 }
+func (panickingHandler) Handle(context.Context, Job) error {
+	var decoded []byte
+	_ = decoded[3]
+	return nil
+}
+
+func TestPanicFailsTheJobAndNotTheWorker(t *testing.T) {
+	log := &recordedLog{}
+	d, pool := freshDispatcher(t, map[string]Handler{"panics": panickingHandler{}})
+	d.Log = log
+	enqueueRaw(t, pool, "panics", `{"version":1}`, "panics")
+	if found, err := d.RunOnce(context.Background()); !found || err != nil {
+		t.Fatal(found, err)
+	}
+	if status, attempts := jobStatus(t, pool, "panics"); status != "dead" || attempts != 1 {
+		t.Fatalf("status=%s attempts=%d", status, attempts)
+	}
+	if log.count("jobs.handler-panic") != 1 {
+		t.Fatalf("records = %v", log.codes)
+	}
+}

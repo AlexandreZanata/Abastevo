@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"time"
 )
 
@@ -88,7 +89,7 @@ func (d *Dispatcher) RunOnce(ctx context.Context) (bool, error) {
 		return true, d.fail(ctx, job, 0, fmt.Sprintf("unsupported payload version for %s", job.Kind))
 	}
 	handling, release := d.keepLease(ctx, job)
-	handlerErr := handler.Handle(handling, job)
+	handlerErr := d.handle(handling, handler, job)
 	release()
 	if handlerErr != nil {
 		delay := d.retryDelay()
@@ -102,6 +103,30 @@ func (d *Dispatcher) RunOnce(ctx context.Context) (bool, error) {
 	return true, d.settle(ctx, job, func(ctx context.Context) error {
 		return d.Queue.Complete(ctx, job.ID, job.LeaseToken)
 	})
+}
+
+// handle runs the handler and turns a panic into a failed attempt: one bad
+// input must not end the process, and with it every other lane.
+func (d *Dispatcher) handle(ctx context.Context, handler Handler, job Job) (err error) {
+	defer func() {
+		if cause := recover(); cause != nil {
+			err = fmt.Errorf("handler panic: %v", cause)
+			d.warn(ctx, "jobs.handler-panic", "a job handler panicked; the attempt failed and the worker continues",
+				slog.String("job_type", job.Kind), slog.String("job_id", job.ID),
+				slog.String("error", SafeError(err)), slog.String("stack", panicStack()))
+		}
+	}()
+	return handler.Handle(ctx, job)
+}
+
+// panicStack returns the frames of the current panic, bounded for one record.
+// Frames hold function names, code positions and raw words, never text values.
+func panicStack() string {
+	stack := debug.Stack()
+	if len(stack) > 4096 {
+		stack = stack[:4096]
+	}
+	return string(stack)
 }
 
 // keepLease renews the lease while a handler runs, so a long job is never
