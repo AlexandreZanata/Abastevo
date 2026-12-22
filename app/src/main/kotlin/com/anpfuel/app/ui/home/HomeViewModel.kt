@@ -75,6 +75,8 @@ data class HomeUiState(
     val alertsEnabledNotice: Boolean = false,
     /** B-BR-STORE-15 Premium offer with Play's price; null when it must not show. */
     val premiumOffer: com.anpfuel.app.ui.premium.PremiumTeaser? = null,
+    /** B-BR-UPDATE-01: a newer version is out; null when there is nothing to say. */
+    val updateNotice: com.anpfuel.domain.rule.UpdateNotice? = null,
     val hasLocation: Boolean = false,
     val hasCachedData: Boolean = false,
     val isEmptyMunicipality: Boolean = false,
@@ -133,6 +135,7 @@ class HomeViewModel @Inject constructor(
     private val driverEngagement: DriverEngagementStore? = null,
     private val firstSurvey: FirstSurveyDownload? = null,
     private val premiumOfferSource: HomePremiumOffer? = null,
+    private val updateNoticeSource: HomeUpdateNotice? = null,
     private val stationPin: com.anpfuel.application.usecase.directory.FindStationPinUseCase? = null,
 ) : ViewModel() {
 
@@ -564,6 +567,28 @@ class HomeViewModel @Inject constructor(
     fun closePremiumOffer() {
         premiumOfferSource?.close()
         _uiState.update { it.copy(premiumOffer = null) }
+    }
+
+    /** Asked at most once a day per screen, and only when the weekly turn is free. */
+    private var updateCheckedOn: java.time.LocalDate? = null
+    private var updateJob: kotlinx.coroutines.Job? = null
+
+    /** True while the notice shows or its check runs, so the rating request waits. */
+    fun updateNoticePending(): Boolean = _uiState.value.updateNotice != null || updateJob?.isActive == true
+
+    fun refreshUpdateNotice() {
+        val source = updateNoticeSource ?: return
+        val today = java.time.LocalDate.now()
+        if (updateCheckedOn == today || !source.mayBeDue()) return
+        updateCheckedOn = today
+        updateJob = viewModelScope.launch {
+            val notice = source.load()
+            _uiState.update { it.copy(updateNotice = notice) }
+        }
+    }
+
+    fun closeUpdateNotice() {
+        _uiState.update { it.copy(updateNotice = null) }
     }
 
     fun onAlertNoticeShown() {

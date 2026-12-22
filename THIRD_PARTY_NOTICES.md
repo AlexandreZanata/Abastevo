@@ -35,6 +35,10 @@ sources, dependencies, fonts and other third-party material.
   `core-common`) is governed by the [Play Core Software Development Kit Terms of Service](https://developer.android.com/guide/playcore/license);
   its bundled `third_party_licenses.txt` covers its own dependencies. Review:
   [Google Play rating card](docs/android/play-rating.md#dependency-review-play-in-app-review).
+- Google Play In-App Updates (`com.google.android.play:app-update` 2.1.0 and its
+  `core-common`) is governed by the same Play Core Software Development Kit
+  Terms of Service. Review:
+  [Update notice](docs/android/update-notice.md#dependency-review-play-in-app-updates).
 - Firebase Cloud Messaging (`com.google.firebase:firebase-messaging` 25.0.1
   and its Firebase dependencies) uses Apache 2.0; its `play-services-*`
   dependencies use the Android Software Development Kit License. Review:

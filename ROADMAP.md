@@ -147,6 +147,7 @@ The organic growth and multilingual items follow
 - **Premium worth paying for (owner decision).** Measure uptake of favorite price targets and combined monthly reports alongside the second and third vehicle. Keep individual reports, rewarded access and existing driver features available under their current rules.
 - **Route from the Home vehicle card.** "Ir até o posto" opened the planner with no origin and no destination on the emulator. Reproduce it after the map rework and fix it there.
 - **See the rating card once on Play.** The app asks for it under [B-BR-REVIEW-01](docs/android/play-rating.md#check-it), but only a build installed from Play can show it.
+- **See the update notice once on Play.** Play answers only for its own installs, so check "Atualizar agora" through [internal app sharing](docs/android/update-notice.md#check-it), then publish the first highlights.
 - **Crash reporting.** Needs a dependency, a license check and a privacy review. Until then Play Console vitals are the only source.
 - **Purchase refresh capacity.** Reconciliation takes 25 purchases per minute and a proof lasts 15 minutes. Raise the batch before active purchases pass about 300.
 

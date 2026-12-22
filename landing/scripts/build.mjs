@@ -29,6 +29,7 @@ import { renderPortugueseLesson } from './content/reader.mjs';
 import { searchIndexes, tollsCsv } from './content/road-data.mjs';
 import { OPEN_DATA_DIR } from './content/road-routes.mjs';
 import { openDataLicense, renderRoad } from './content/roads.mjs';
+import { renderAppHighlights } from './app-highlights.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -436,6 +437,9 @@ export function build(options = {}) {
       }
     }
     fs.writeFileSync(path.join(outDir, indexNowKey.name), indexNowKey.content);
+    // What the Android update notice announces (B-BR-UPDATE-01).
+    fs.writeFileSync(path.join(outDir, 'app-novidades.json'),
+      renderAppHighlights(fs.readFileSync(path.join(root, 'content', 'app-highlights.json'), 'utf8')), 'utf8');
 
     // The sitemap is generated from the content manifest: indexable pages only,
     // each with the date its content last changed (never the build time).

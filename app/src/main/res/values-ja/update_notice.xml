@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_notice_version">バージョン %1$s</string>
+    <string name="update_notice_title">Abastevoの新しいバージョン</string>
+    <string name="update_notice_body">最新の修正と改善が含まれています。</string>
+    <string name="update_notice_action">今すぐ更新</string>
+    <string name="update_notice_later">後で</string>
+</resources>

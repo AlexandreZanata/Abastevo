@@ -176,8 +176,27 @@ alert itself is still created locally. Account push remains future work
   card appears and does not tell the app; the app never shows a message, a
   question, a button or a reward around it, and a failure stays silent.
 - It never competes with another question: skip it while the alert offer, the
-  Premium offer (B-BR-STORE-15) or a location request is pending.
+  Premium offer (B-BR-STORE-15), a location request or the update notice
+  (B-BR-UPDATE-01) is pending.
 - Visit days and the last request stay on the device and are never sent.
+
+## B-BR-UPDATE-01 New version notice
+
+- Explorar tells the driver that a newer version is out, at most once every
+  7 days, whatever they answer. "Agora não" or closing it never blocks the app.
+- The Play build asks Google Play whether this install can update. The GitHub
+  build reads the public release list. A debug build never asks.
+- It shows up to three highlights the driver does not have yet, newest first,
+  in the app language. Without a published highlight it says only that a new
+  version is ready. The list is editorial and cannot hide or force the notice.
+- "Atualizar" opens Google Play's own update screen, or the store page when Play
+  does not allow it. The GitHub build opens the page of that release.
+- It waits for the location request, the alert offer and the Premium offer, and
+  the rating request waits for it. No answer, no network or a failure stays silent.
+- The day of the last notice stays on the device. The requests carry no account,
+  location or device identifier.
+
+Details: [update notice](../android/update-notice.md).
 
 Code: backend module `notifications` (`backend/internal/modules/notifications`),
 Android `ui/notifications`, local inbox in `data/local/notifications`.
