@@ -25,7 +25,7 @@ import (
 	"time"
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -62,7 +62,7 @@ func freshDriverDB(t *testing.T, files fs.FS) (*pgxpool.Pool, string) {
 		}
 	})
 	u.Path = "/" + name
-	if _, e = migrate.Apply(ctx, u.String(), files); e != nil {
+	if _, e = migratetest.Apply(ctx, u.String(), files); e != nil {
 		t.Fatal(e)
 	}
 	pool, e := pgxpool.New(ctx, u.String())
@@ -564,7 +564,7 @@ func TestDriverUpgradeFailureRecoveryAndConcurrentMigrators(t *testing.T) {
 	broken := migrationCopy(t, true)
 	name := "000133_driver_earnings.sql"
 	broken[name] = &fstest.MapFile{Data: append(append([]byte{}, broken[name].Data...), []byte("\nSELECT 1/0;")...), Mode: 0600}
-	if _, e := migrate.Apply(ctx, dsn, broken); e == nil || !strings.Contains(e.Error(), "division by zero") {
+	if _, e := migratetest.Apply(ctx, dsn, broken); e == nil || !strings.Contains(e.Error(), "division by zero") {
 		t.Fatal("expected actual SQL failure after the DDL", e)
 	}
 	var absent bool
@@ -575,7 +575,12 @@ func TestDriverUpgradeFailureRecoveryAndConcurrentMigrators(t *testing.T) {
 	done := make(chan []string, 2)
 	errs := make(chan error, 2)
 	for i := 0; i < 2; i++ {
-		go func() { <-gate; versions, e := migrate.Apply(ctx, dsn, migrations.Files); done <- versions; errs <- e }()
+		go func() {
+			<-gate
+			versions, e := migratetest.Apply(ctx, dsn, migrations.Files)
+			done <- versions
+			errs <- e
+		}()
 	}
 	close(gate)
 	total := 0
@@ -592,7 +597,7 @@ func TestDriverUpgradeFailureRecoveryAndConcurrentMigrators(t *testing.T) {
 	if e := p.QueryRow(ctx, "SELECT (payload->>'synthetic_legacy')::boolean FROM ledger_records WHERE account_id=$1 AND id=$2", owner, id).Scan(&legacy); e != nil || !legacy {
 		t.Fatal("upgrade rewrote legacy ledger", e)
 	}
-	versions, e := migrate.Apply(ctx, dsn, migrations.Files)
+	versions, e := migratetest.Apply(ctx, dsn, migrations.Files)
 	if e != nil || len(versions) != 0 {
 		t.Fatal("migration replay", versions, e)
 	}

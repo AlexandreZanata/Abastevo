@@ -20,7 +20,7 @@ import (
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stripe/stripe-go/v87"
@@ -72,7 +72,7 @@ func openTestDB(t *testing.T) *pgxpool.Pool {
 		}
 		files[n] = &fstest.MapFile{Data: data}
 	}
-	if _, err := migrate.Apply(ctx, u.String(), files); err == nil {
+	if _, err := migratetest.Apply(ctx, u.String(), files); err == nil {
 		t.Fatal("injected migration failure unexpectedly succeeded")
 	}
 	pool, err := pgxpool.New(ctx, u.String())
@@ -84,10 +84,10 @@ func openTestDB(t *testing.T) *pgxpool.Pool {
 	if err := pool.QueryRow(ctx, "SELECT to_regclass('commercial_api_workspaces') IS NULL AND postgis_version() IS NOT NULL").Scan(&clean); err != nil || !clean {
 		t.Fatalf("migration rollback check failed: %v %v", clean, err)
 	}
-	if _, err := migrate.Apply(ctx, u.String(), migrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, u.String(), migrations.Files); err != nil {
 		t.Fatalf("apply head migrations: %v", err)
 	}
-	if extra, err := migrate.Apply(ctx, u.String(), migrations.Files); err != nil || len(extra) != 0 {
+	if extra, err := migratetest.Apply(ctx, u.String(), migrations.Files); err != nil || len(extra) != 0 {
 		t.Fatalf("migration replay not empty: %v %v", extra, err)
 	}
 	return pool

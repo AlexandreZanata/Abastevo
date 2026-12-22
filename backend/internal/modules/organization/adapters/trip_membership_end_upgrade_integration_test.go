@@ -19,6 +19,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	trippg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -112,7 +113,7 @@ func TestTripMembershipEndPopulatedUpgradeFailureRecoveryAndPreviousImage(t *tes
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{tripMembershipEndMigration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected membership-end migration failure not reached", err)
 	}
 	var clean bool
@@ -124,19 +125,19 @@ func TestTripMembershipEndPopulatedUpgradeFailureRecoveryAndPreviousImage(t *tes
 		current[path] = data
 	}
 	current[tripMembershipEndMigration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000236" {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000236" {
 		t.Fatal("ordinary membership-end migration recovery", applied, err)
 	}
 	if shape() == beforeShape || snapshot() != beforeData {
 		t.Fatal("membership-end upgrade did not install its guards or rewrote existing state")
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("membership-end migration no-op replay", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
 		t.Fatal("previous embedded image incompatible", err)
 	}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 236 rehearsal", err)
 	}
 	// The pre-existing open trip under the upgraded guards.

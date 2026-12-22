@@ -13,7 +13,7 @@ import (
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -70,7 +70,7 @@ func TestFuelingReviewUpgradePreservesPopulatedHistoryAndRecovers(t *testing.T) 
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{migration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(ctx, location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatalf("forced failure did not occur after the migration: %v", err)
 	}
 	var untouched bool
@@ -79,7 +79,7 @@ func TestFuelingReviewUpgradePreservesPopulatedHistoryAndRecovers(t *testing.T) 
 		t.Fatalf("failed migration changed the prior image: %v", err)
 	}
 	previous[migration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(ctx, location.String(), previous); err != nil || len(applied) != 1 || applied[0] != "000279" {
+	if applied, err := migratetest.Apply(ctx, location.String(), previous); err != nil || len(applied) != 1 || applied[0] != "000279" {
 		t.Fatalf("populated migration recovery failed: %v %v", applied, err)
 	}
 	replay, err := x.process(t, x.syncFixtureState, op)
@@ -131,14 +131,14 @@ func TestFuelingVoidUpgradeKeepsHistoryAndRecovers(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{migration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("broken migration", err)
 	}
 	if void, applied, after := rules(); void || applied || after != before {
 		t.Fatal("failed migration left changes", void, applied)
 	}
 	previous[migration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), f.AdminDSN, previous); err != nil || len(applied) != 1 || applied[0] != "000334" {
+	if applied, err := migratetest.Apply(t.Context(), f.AdminDSN, previous); err != nil || len(applied) != 1 || applied[0] != "000334" {
 		t.Fatal("recovery", applied, err)
 	}
 	if void, applied, after := rules(); !void || !applied || after != before {

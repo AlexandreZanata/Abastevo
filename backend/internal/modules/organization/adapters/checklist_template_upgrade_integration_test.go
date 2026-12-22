@@ -18,6 +18,7 @@ import (
 	ma "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/maintenance/domain/checklist"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -132,7 +133,7 @@ func TestChecklistTemplatePopulatedUpgradeIsAdditiveAndRecoverable(t *testing.T)
 		}
 	}
 	broken := fstest.MapFS{checklistMigration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected checklist migration failure not reached", err)
 	}
 	clean("failed migration")
@@ -141,13 +142,13 @@ func TestChecklistTemplatePopulatedUpgradeIsAdditiveAndRecoverable(t *testing.T)
 		current[key] = data
 	}
 	current[checklistMigration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
 		t.Fatal("ordinary checklist migration recovery", err)
 	}
 	if before != snapshot() {
 		t.Fatal("checklist migration rewrote existing assets, categories, reservations, history or jobs")
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("checklist migration no-op replay", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {

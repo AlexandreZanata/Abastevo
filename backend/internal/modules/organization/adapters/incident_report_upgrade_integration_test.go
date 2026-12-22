@@ -13,6 +13,7 @@ import (
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -129,7 +130,7 @@ VALUES($1,$2,'RECEIPT','SYNTHETIC',$3,$4,repeat('ab',32),1024,'image/jpeg','UPLO
 	}
 	version := strings.SplitN(incidentMigration, "_", 2)[0]
 	broken := fstest.MapFS{incidentMigration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected incident migration failure not reached", err)
 	}
 	var clean bool
@@ -143,13 +144,13 @@ VALUES($1,$2,'RECEIPT','SYNTHETIC',$3,$4,repeat('ab',32),1024,'image/jpeg','UPLO
 		current[path] = data
 	}
 	current[incidentMigration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
 		t.Fatal("ordinary incident migration recovery", applied, err)
 	}
 	if before != snapshot() {
 		t.Fatal("incident upgrade rewrote existing state")
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("incident migration no-op replay", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
@@ -171,7 +172,7 @@ VALUES($1,$2,'RECEIPT','SYNTHETIC',$3,$4,repeat('ab',32),1024,'image/jpeg','UPLO
  pg_get_functiondef('org_cost_centre_current_usage(uuid,uuid)'::regprocedure) c,pg_get_constraintdef((SELECT oid FROM pg_constraint WHERE conname='org_document_links_binding')) b) s`).Scan(&kept); err != nil || !kept {
 		t.Fatal("a usage source lost a line or misses the report key", err)
 	}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 230 rehearsal", err)
 	}
 	f.GrantFleetUsage(t)

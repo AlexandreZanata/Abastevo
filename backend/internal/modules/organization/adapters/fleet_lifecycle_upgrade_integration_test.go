@@ -19,6 +19,7 @@ import (
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -127,7 +128,7 @@ func TestFleetLifecyclePopulatedOrdinaryUpgradeFailureRecoveryAndPreviousImage(t
 		t.Fatal("lifecycle migration missing", err)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected lifecycle migration failure not reached", err)
 	}
 	var clean bool
@@ -141,13 +142,13 @@ func TestFleetLifecyclePopulatedOrdinaryUpgradeFailureRecoveryAndPreviousImage(t
 		current[key] = data
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000201" {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000201" {
 		t.Fatal("ordinary lifecycle migration recovery", err)
 	}
 	if before != snapshot() {
 		t.Fatal("lifecycle migration rewrote existing assets, receipts, history or readings")
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("lifecycle migration no-op replay", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {

@@ -28,7 +28,7 @@ import (
 	modadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/adapters"
 	modapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/application"
 	moddomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 var helpfulIDSeq atomic.Int64
@@ -438,7 +438,7 @@ func TestHelpfulnessUpgradePreservesFacts(t *testing.T) {
 		previous[name] = &fstest.MapFile{Data: data}
 	}
 	dsn := freshPre054DB(t, adminDSN)
-	if _, err := migrate.Apply(ctx, dsn, previous); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, previous); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pgx.Connect(ctx, dsn)
@@ -449,7 +449,7 @@ func TestHelpfulnessUpgradePreservesFacts(t *testing.T) {
 	if _, err := conn.Exec(ctx, `INSERT INTO directory_stations(id,display_name,state,municipality_code) VALUES ('00000000-0000-0000-0000-000000000002','Upgrade station','MT','5107925')`); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, dsn, dbmigrations.Files)
+	applied, err := migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil || len(applied) != 1 || applied[0] != "000054" {
 		t.Fatalf("upgrade %v %v", applied, err)
 	}
@@ -461,7 +461,7 @@ func TestHelpfulnessUpgradePreservesFacts(t *testing.T) {
 	if err := conn.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_name='community_observations' AND column_name IN ('hidden_at','deleted_at')`).Scan(&cols); err != nil || cols != 2 {
 		t.Fatalf("visibility columns %d %v", cols, err)
 	}
-	again, err := migrate.Apply(ctx, dsn, dbmigrations.Files)
+	again, err := migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil || len(again) != 0 {
 		t.Fatalf("replay %v %v", again, err)
 	}

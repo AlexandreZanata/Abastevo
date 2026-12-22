@@ -10,7 +10,7 @@ import (
 	"testing/fstest"
 
 	migrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -87,7 +87,7 @@ VALUES($1,$2,1,'fleet','upgrade-fixture',1,'','ACTIVE','','CONFIRM_SETTLEMENT','
 			t.Fatal(err)
 		}
 		files[opening] = &fstest.MapFile{Data: source}
-		if _, err := migrate.Apply(ctx, f.AdminDSN, files); err != nil || read() != prior {
+		if _, err := migratetest.Apply(ctx, f.AdminDSN, files); err != nil || read() != prior {
 			t.Fatalf("installation of opening proof changed legacy history: %v", err)
 		}
 	}
@@ -96,7 +96,7 @@ VALUES($1,$2,1,'fleet','upgrade-fixture',1,'','ACTIVE','','CONFIRM_SETTLEMENT','
 		t.Fatal(err)
 	}
 	files[filename] = &fstest.MapFile{Data: append(slices.Clone(raw), []byte("\nSELECT 1/0;\n")...)}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, files); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, files); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatalf("injected migration failure did not occur: %v", err)
 	}
 	var absent bool
@@ -104,7 +104,7 @@ VALUES($1,$2,1,'fleet','upgrade-fixture',1,'','ACTIVE','','CONFIRM_SETTLEMENT','
 		t.Fatalf("failed migration changed the prior image: %v", err)
 	}
 	files[filename] = &fstest.MapFile{Data: raw}
-	if installed, err := migrate.Apply(ctx, f.AdminDSN, files); err != nil || !slices.Equal(installed, []string{version}) || read() != prior {
+	if installed, err := migratetest.Apply(ctx, f.AdminDSN, files); err != nil || !slices.Equal(installed, []string{version}) || read() != prior {
 		t.Fatalf("migration recovery changed prior billing state: %v / %v", installed, err)
 	}
 }

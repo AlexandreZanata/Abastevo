@@ -11,7 +11,7 @@ import (
 	"time"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -44,7 +44,7 @@ func moderationPool(t *testing.T) *pgxpool.Pool {
 	})
 	u, _ := url.Parse(adminDSN)
 	u.Path = "/" + name
-	if _, err := migrate.Apply(ctx, u.String(), dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, u.String(), dbmigrations.Files); err != nil {
 		t.Fatal("migrate", err)
 	}
 	pool, err := pgxpool.New(ctx, u.String())

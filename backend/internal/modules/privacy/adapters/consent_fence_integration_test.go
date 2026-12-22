@@ -9,7 +9,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	privacyapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/application"
 	domain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"io/fs"
 	"sync"
@@ -280,7 +280,7 @@ func TestTrainingRevocationUpgradeBackfillsAndReplaysOnSQL(t *testing.T) {
 	}
 	dsn := freshPre057DB(t, testDSN(t))
 	ctx := context.Background()
-	if _, err := migrate.Apply(ctx, dsn, before); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, before); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pgx.Connect(ctx, dsn)
@@ -291,7 +291,7 @@ func TestTrainingRevocationUpgradeBackfillsAndReplaysOnSQL(t *testing.T) {
 	if _, err := conn.Exec(ctx, "INSERT INTO privacy_training_consents(contributor_id,contributor_ref,terms_version,terms_digest,state,revision,decided_at,revoked_at) VALUES('migration-owner','tok-migration','v1','digest','REVOKED',9,now(),now())"); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, dsn, target)
+	applied, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(applied) != 1 || applied[0] != "000064" {
 		t.Fatal(applied, err)
 	}
@@ -299,7 +299,7 @@ func TestTrainingRevocationUpgradeBackfillsAndReplaysOnSQL(t *testing.T) {
 	if err := conn.QueryRow(ctx, "SELECT revision FROM privacy_training_revocations WHERE contributor_id='migration-owner'").Scan(&revision); err != nil || revision != 9 {
 		t.Fatal(revision, err)
 	}
-	if applied, err := migrate.Apply(ctx, dsn, target); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, dsn, target); err != nil || len(applied) != 0 {
 		t.Fatal(applied, err)
 	}
 }

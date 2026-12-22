@@ -14,7 +14,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgdata/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -80,7 +80,7 @@ VALUES ('previous-regional',1,'Previous synthetic catalog','MT',5,'abastevo-metr
 	}
 	broken := maps.Clone(previous)
 	broken[migration] = &fstest.MapFile{Data: append(slices.Clone(raw), "\nSELECT 1/0;\n"...)}
-	_, err = migrate.Apply(ctx, f.AdminDSN, broken)
+	_, err = migratetest.Apply(ctx, f.AdminDSN, broken)
 	var failure *pgconn.PgError
 	if !errors.As(err, &failure) || failure.Code != "22012" {
 		t.Fatalf("expected injected migration failure: %v", err)
@@ -93,14 +93,14 @@ VALUES ('previous-regional',1,'Previous synthetic catalog','MT',5,'abastevo-metr
 	}
 	current := maps.Clone(previous)
 	current[migration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || !slices.Equal(applied, []string{version}) {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || !slices.Equal(applied, []string{version}) {
 		t.Fatalf("retry did not apply source review migration: %v / %v", applied, err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 || snapshot() != before {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 || snapshot() != before {
 		t.Fatalf("retry changed preexisting source decisions or catalog entries: %v / %v", applied, err)
 	}
 	// The release's runtime grant inventory requires the current embedded schema.
-	if _, err := migrate.Apply(ctx, f.AdminDSN, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, dbmigrations.Files); err != nil {
 		t.Fatalf("apply remaining migrations before provisioning runtime grants: %v", err)
 	}
 	role, secret := f.ProvisionScriptRole(t)

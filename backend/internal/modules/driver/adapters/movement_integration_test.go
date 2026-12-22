@@ -13,7 +13,7 @@ import (
 	cloud "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/cloudsync/adapters"
 	app "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driver/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/driver/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -395,7 +395,7 @@ func TestDriverMovementSchemaAndUpgrade(t *testing.T) {
 			t.Fatal("private table absent before upgrade", table, e)
 		}
 	}
-	if _, e := migrate.Apply(ctx, dsn, migrations.Files); e != nil {
+	if _, e := migratetest.Apply(ctx, dsn, migrations.Files); e != nil {
 		t.Fatal(e)
 	}
 	for _, table := range []string{"driver_shifts", "driver_shift_gaps", "driver_shift_commands", "driver_distance_observations", "driver_distance_commands", "driver_cost_profiles", "driver_cost_profile_items", "driver_cost_commands", "driver_cost_owner_state", "driver_cost_tombstones", "driver_maintenance_schedules", "driver_maintenance_commands", "driver_maintenance_owner_state", "driver_maintenance_tombstones", "driver_reconciliation_decisions", "driver_reconciliation_records", "driver_reconciliation_commands", "driver_report_snapshots"} {

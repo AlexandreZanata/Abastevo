@@ -19,6 +19,7 @@ import (
 	audit "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgaudit/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -130,7 +131,7 @@ func TestSafetyMigrationPopulatedUpgradeFailureRecoveryAndPreviousCompatibility(
 	}
 	current[safetyMigration] = &fstest.MapFile{Data: raw}
 	broken := fstest.MapFS{safetyMigration: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); err == nil {
 		t.Fatal("broken upload safety migration succeeded")
 	}
 	var clean bool
@@ -142,7 +143,7 @@ func TestSafetyMigrationPopulatedUpgradeFailureRecoveryAndPreviousCompatibility(
 		guard() != beforeGuard || jobCount() != beforeJobs || snapshot() != before {
 		t.Fatal("failed upload safety migration left schema, guard, jobs, ledger or data changes", err)
 	}
-	applied, err := migrate.Apply(ctx, f.AdminDSN, current)
+	applied, err := migratetest.Apply(ctx, f.AdminDSN, current)
 	if err != nil || len(applied) != 1 || applied[0] != version {
 		t.Fatalf("upload safety migration retry failed: %v, %v", applied, err)
 	}
@@ -152,7 +153,7 @@ func TestSafetyMigrationPopulatedUpgradeFailureRecoveryAndPreviousCompatibility(
 	if err := migrate.Check(ctx, f.Admin, current); err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, f.AdminDSN, current); err != nil || len(applied) != 0 {
 		t.Fatalf("upload safety migration repeated work: %v, %v", applied, err)
 	}
 	if snapshot() != before {

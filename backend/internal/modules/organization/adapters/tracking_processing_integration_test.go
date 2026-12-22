@@ -24,6 +24,7 @@ import (
 	trippg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/trip/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -701,7 +702,7 @@ func TestTrackProcessingPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testi
 	}
 	version := strings.SplitN(processingMigration, "_", 2)[0]
 	broken := fstest.MapFS{processingMigration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected processing migration failure not reached", err)
 	}
 	var clean bool
@@ -714,13 +715,13 @@ func TestTrackProcessingPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testi
 		current[path] = data
 	}
 	current[processingMigration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
 		t.Fatal("ordinary processing migration recovery", applied, err)
 	}
 	if before != snapshot() {
 		t.Fatal("processing upgrade rewrote existing state")
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("processing migration no-op replay", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
@@ -737,7 +738,7 @@ func TestTrackProcessingPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testi
 	if rows := x.summaries(t, session); len(rows) != 1 || rows[0].segments != 1 || rows[0].accepted != len(fixes) || rows[0].distance == nil || *rows[0].distance != runDistance(fixes) {
 		t.Fatal("summary after the upgrade", len(rows))
 	}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 246 rehearsal", err)
 	}
 }

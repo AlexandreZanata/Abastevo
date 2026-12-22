@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"io"
 	"io/fs"
 	"sort"
@@ -230,7 +230,7 @@ func TestPreparedMigrationUpgradeFailureAndRecovery(t *testing.T) {
 	}
 	defer pool.Close()
 	files["000053_failed_upgrade.sql"] = &fstest.MapFile{Data: []byte("ALTER TABLE registry_source_runs ADD COLUMN prepared_manifest_sha256 TEXT; SELECT 1/0;")}
-	if _, err := migrate.Apply(ctx, dsn, files); err == nil {
+	if _, err := migratetest.Apply(ctx, dsn, files); err == nil {
 		t.Fatal("faulty upgrade succeeded")
 	}
 	var columns int
@@ -240,7 +240,7 @@ func TestPreparedMigrationUpgradeFailureAndRecovery(t *testing.T) {
 	if columns != 0 {
 		t.Fatal("failed migration leaked partial DDL")
 	}
-	applied, err := migrate.Apply(ctx, dsn, dbmigrations.Files)
+	applied, err := migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil {
 		t.Fatalf("upgrade %v %v", applied, err)
 	}
@@ -262,7 +262,7 @@ func TestPreparedMigrationUpgradeFailureAndRecovery(t *testing.T) {
 	if err != nil || run.RunID != id || run.State != "running" {
 		t.Fatalf("upgrade changed existing run %+v %v", run, err)
 	}
-	applied, err = migrate.Apply(ctx, dsn, dbmigrations.Files)
+	applied, err = migratetest.Apply(ctx, dsn, dbmigrations.Files)
 	if err != nil || len(applied) != 0 {
 		t.Fatalf("migration replay %v %v", applied, err)
 	}

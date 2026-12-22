@@ -16,6 +16,7 @@ import (
 	fa "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/application"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/orgsync/protocol"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -140,7 +141,7 @@ WHERE conrelid IN('org_trip_mission_transitions'::regclass,'org_trip_mission_com
 	}
 	version := strings.SplitN(missionReservationLinkMigration, "_", 2)[0]
 	broken := fstest.MapFS{missionReservationLinkMigration: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected link migration failure not reached", err)
 	}
 	var clean bool
@@ -154,13 +155,13 @@ WHERE conrelid IN('org_trip_mission_transitions'::regclass,'org_trip_mission_com
 		current[path] = data
 	}
 	current[missionReservationLinkMigration] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != version {
 		t.Fatal("ordinary link migration recovery", applied, err)
 	}
 	if before != snapshot() {
 		t.Fatal("link upgrade rewrote existing state")
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("link migration no-op replay", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
@@ -227,7 +228,7 @@ WHERE conrelid IN('org_trip_mission_transitions'::regclass,'org_trip_mission_com
 	if n := m.countWhere(t, `SELECT count(*) FROM org_trip_mission_links WHERE org_id=$1`, org); n != 1 {
 		t.Fatal("links after the upgrade", n)
 	}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 249 rehearsal", err)
 	}
 }

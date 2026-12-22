@@ -25,6 +25,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/database"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -96,7 +97,7 @@ func TestOrganizationDevicesOrdinaryPopulatedUpgradeRollbackRecovery(t *testing.
 		t.Fatal(e)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte(nil), raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, e := migrate.Apply(t.Context(), location.String(), broken); e == nil || !strings.Contains(e.Error(), "SQLSTATE 22012") {
+	if _, e := migratetest.Apply(t.Context(), location.String(), broken); e == nil || !strings.Contains(e.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected device migration failure not reached", e)
 	}
 	var clean bool
@@ -108,13 +109,13 @@ func TestOrganizationDevicesOrdinaryPopulatedUpgradeRollbackRecovery(t *testing.
 		current[k] = v
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, e := migrate.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 1 || applied[0] != "000194" {
+	if applied, e := migratetest.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 1 || applied[0] != "000194" {
 		t.Fatal("device upgrade recovery", applied, e)
 	}
 	if snapshot() != before {
 		t.Fatal("device migration fabricated or rewrote existing identity/access history")
 	}
-	if applied, e := migrate.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 0 {
+	if applied, e := migratetest.Apply(t.Context(), location.String(), current); e != nil || len(applied) != 0 {
 		t.Fatal("device repeat upgrade", e)
 	}
 	if e := migrate.Check(t.Context(), f.Admin, previous); e != nil {

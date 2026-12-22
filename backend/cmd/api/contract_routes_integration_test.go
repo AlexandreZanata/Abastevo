@@ -22,7 +22,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 // migratedDatabase creates a disposable database at the current schema.
@@ -52,7 +52,7 @@ func migratedDatabase(t *testing.T, prefix string) (string, *pgx.Conn) {
 		t.Fatal(err)
 	}
 	parsed.Path = "/" + name
-	if _, err := migrate.Apply(ctx, parsed.String(), dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, parsed.String(), dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	owner, err := pgx.Connect(ctx, parsed.String())

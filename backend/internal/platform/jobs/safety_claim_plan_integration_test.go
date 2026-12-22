@@ -12,7 +12,7 @@ import (
 	"time"
 
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 func TestSafetyClaimPlanSkipsUnrelatedQueueHistory(t *testing.T) {
@@ -86,7 +86,7 @@ func TestSafetyClaimIndexOnlyUpgradePreservesQueueLeases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 1 || applied[0] != "000072" {
+	if applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 1 || applied[0] != "000072" {
 		t.Fatal(applied, err)
 	}
 	if err := q.Complete(ctx, job.ID, job.LeaseToken); err != nil {
@@ -98,7 +98,7 @@ func TestSafetyClaimIndexOnlyUpgradePreservesQueueLeases(t *testing.T) {
 	if foreign, err := q.claim(ctx, "", "general", time.Minute, []string{"evidence-sweep"}); err != nil || foreign.Kind != "general-import" {
 		t.Fatal(foreign, err)
 	}
-	if applied, err := migrate.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(ctx, pool.Config().ConnString(), target); err != nil || len(applied) != 0 {
 		t.Fatal(applied, err)
 	}
 }

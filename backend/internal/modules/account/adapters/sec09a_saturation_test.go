@@ -17,7 +17,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/domain"
 	privacyadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/privacy/adapters"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 )
 
 // SEC09-A (current-head review): a stuck auth admission writer holding
@@ -59,7 +59,7 @@ func TestPoolSaturationKeepsPrivacyAuthResponsive(t *testing.T) {
 		t.Fatal(err)
 	}
 	u.Path = "/" + name
-	if _, err := migrate.Apply(ctx, u.String(), dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, u.String(), dbmigrations.Files); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	cfg, err := pgxpool.ParseConfig(u.String())

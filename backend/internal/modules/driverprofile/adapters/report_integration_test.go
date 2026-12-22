@@ -28,7 +28,7 @@ import (
 	moderation "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/adapters"
 	moderationapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/application"
 	moderationdomain "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/moderation/domain"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 )
 
@@ -462,13 +462,13 @@ INSERT INTO community_driver_photos(id,account_id,state,digest) VALUES (gen_rand
 			t.Errorf("%s: %v", sql, err)
 		}
 	}
-	if _, err := migrate.Apply(ctx, f.AdminDSN, broken); err == nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, broken); err == nil {
 		t.Fatal("injected failure committed")
 	}
 	check("SELECT to_regclass('community_driver_photo_reports') IS NULL AND to_regclass('community_driver_photo_removals') IS NULL")
 	check("SELECT pg_get_constraintdef(oid) NOT LIKE '%DRIVER_PHOTO%' FROM pg_constraint WHERE conname='moderation_cases_target_check'")
 	check("SELECT prosrc NOT LIKE '%removals%' FROM pg_proc WHERE proname='retire_deleted_driver_photos'")
-	if _, err := migrate.Apply(ctx, f.AdminDSN, dbmigrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, f.AdminDSN, dbmigrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	check("SELECT count(*)=1 FROM moderation_cases WHERE target_type='COMMUNITY_ACCOUNT'")

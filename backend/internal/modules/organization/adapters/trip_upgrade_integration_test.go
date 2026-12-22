@@ -16,6 +16,7 @@ import (
 	fleet "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fleet/domain"
 	fuel "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/fueling/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/orgtest"
 	"github.com/jackc/pgx/v5"
 )
@@ -141,7 +142,7 @@ func TestTripPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken := fstest.MapFS{name: &fstest.MapFile{Data: append(append([]byte{}, raw...), []byte("\nSELECT 1/0;\n")...)}}
-	if _, err := migrate.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
+	if _, err := migratetest.Apply(t.Context(), location.String(), broken); err == nil || !strings.Contains(err.Error(), "SQLSTATE 22012") {
 		t.Fatal("injected trip migration failure not reached", err)
 	}
 	var clean bool
@@ -157,13 +158,13 @@ func TestTripPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T) {
 		current[path] = data
 	}
 	current[name] = &fstest.MapFile{Data: raw}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000220" {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 1 || applied[0] != "000220" {
 		t.Fatal("ordinary trip migration recovery", applied, err)
 	}
 	if before != snapshot() {
 		t.Fatal("trip upgrade rewrote existing enterprise/personal state")
 	}
-	if applied, err := migrate.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
+	if applied, err := migratetest.Apply(t.Context(), location.String(), current); err != nil || len(applied) != 0 {
 		t.Fatal("trip migration no-op replay", err)
 	}
 	if err := migrate.Check(t.Context(), f.Admin, previous); err != nil {
@@ -183,7 +184,7 @@ func TestTripPopulatedUpgradeFailureRecoveryAndPreviousImage(t *testing.T) {
  AND pg_get_functiondef('org_sync_review_source_valid(uuid,uuid,text,bigint)'::regprocedure) LIKE '%meter.reading.record%' AND pg_get_functiondef('org_sync_review_source_valid(uuid,uuid,text,bigint)'::regprocedure) LIKE '%org_meter_held_readings%'`).Scan(&listed); err != nil || !listed {
 		t.Fatal("redefined sources lost an existing key or miss the trip key", err)
 	}
-	if _, err := migrate.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
+	if _, err := migratetest.Apply(t.Context(), f.AdminDSN, migrations.Files); err != nil {
 		t.Fatal("remaining embedded chain after the 220 rehearsal", err)
 	}
 }

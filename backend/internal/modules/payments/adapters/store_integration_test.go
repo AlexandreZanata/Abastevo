@@ -21,7 +21,7 @@ import (
 	accountadapters "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/account/adapters"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/payments/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
-	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/migrate/migratetest"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -31,7 +31,7 @@ func freshDB(t *testing.T) *pgxpool.Pool {
 	dsn := createDB(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if _, err := migrate.Apply(ctx, dsn, migrations.Files); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, migrations.Files); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(ctx, dsn)
@@ -510,10 +510,10 @@ func TestMigrationUpgradeReplayAndPostGIS(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if _, err := migrate.Apply(ctx, dsn, before); err != nil {
+	if _, err := migratetest.Apply(ctx, dsn, before); err != nil {
 		t.Fatal(err)
 	}
-	applied, err := migrate.Apply(ctx, dsn, target)
+	applied, err := migratetest.Apply(ctx, dsn, target)
 	// Later append-only migrations follow the payment chain in order.
 	expected := []string{"000123", "000124", "000125", "000126", "000127", "000128", "000129", "000130", "000131", "000132"}
 	for _, name := range names {
@@ -524,7 +524,7 @@ func TestMigrationUpgradeReplayAndPostGIS(t *testing.T) {
 	if err != nil || !slices.Equal(applied, expected) {
 		t.Fatalf("upgrade applied=%v expected=%v err=%v", applied, expected, err)
 	}
-	again, err := migrate.Apply(ctx, dsn, target)
+	again, err := migratetest.Apply(ctx, dsn, target)
 	if err != nil || len(again) != 0 {
 		t.Fatalf("replay applied=%v err=%v", again, err)
 	}
