@@ -91,14 +91,19 @@ def argument(module):
 
 
 def problems(expected, reports):
-    """What is wrong with the reports: a failure, or a class that was asked for and did not pass a single test."""
+    """What is wrong with the reports: a test that failed or was skipped, or a class that did not pass a single one.
+
+    No chosen test may skip itself: a condition that the virtual phone never meets belongs in the lists above.
+    """
     passed, found = {}, []
     for report in reports:
         for case in ElementTree.parse(report).getroot().iter('testcase'):
             name = f"{case.get('classname')}#{case.get('name')}"
             if case.find('failure') is not None or case.find('error') is not None:
                 found.append(f'failed: {name}')
-            elif case.find('skipped') is None:
+            elif case.find('skipped') is not None:
+                found.append(f'skipped: {name}')
+            else:
                 passed[case.get('classname')] = passed.get(case.get('classname'), 0) + 1
     found += [f'did not run: {name}' for name in sorted(expected - set(passed))]
     return sum(passed.values()), found

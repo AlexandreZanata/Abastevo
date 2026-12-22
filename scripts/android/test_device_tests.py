@@ -42,9 +42,12 @@ class ReportTests(unittest.TestCase):
 
     def test_a_failure_a_skip_and_a_lost_class_are_problems(self):
         self.assertEqual(self.check(('a.One', '<failure/>'), ('a.Two', '')), (1, ['failed: a.One#t', 'did not run: a.One']))
-        self.assertEqual(self.check(('a.One', '<skipped/>'), ('a.Two', '')), (1, ['did not run: a.One']))
+        self.assertEqual(self.check(('a.One', '<skipped/>'), ('a.Two', '')), (1, ['skipped: a.One#t', 'did not run: a.One']))
         self.assertEqual(self.check(('a.One', '')), (1, ['did not run: a.Two']))
         self.assertEqual(device_tests.problems({'a.One'}, []), (0, ['did not run: a.One']))
+
+    def test_a_skip_beside_a_pass_of_the_same_class_is_a_problem(self):
+        self.assertEqual(self.check(('a.One', ''), ('a.One', '<skipped/>'), ('a.Two', '')), (2, ['skipped: a.One#t']))
 
 
 class ReleaseStartTests(unittest.TestCase):
