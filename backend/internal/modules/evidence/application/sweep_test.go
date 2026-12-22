@@ -27,12 +27,13 @@ type fakeSweepStore struct {
 	healthErr   error
 	liveUploads map[string]bool
 	unused      int64
+	failUnused  error
 	// overdueOriginals scripts the SEC05-A originals audit.
 	overdueOriginals []domain.SessionRef
 }
 
 func (f *fakeSweepStore) ReleaseUnusedReservations(context.Context, time.Time, int) (int64, error) {
-	return f.unused, nil
+	return f.unused, f.failUnused
 }
 
 func (f *fakeSweepStore) ExpireIdleSessions(_ context.Context, _ time.Time, batch int) ([]domain.SessionRef, error) {
@@ -198,6 +199,22 @@ func TestSweepExpiresIdleAndDeletesQuarantine(t *testing.T) {
 	}
 	if rep.ExpiredSessions+rep.QuarantinesDeleted+rep.FinalsDeleted != 0 || rep.ObjectsPurged != 0 {
 		t.Errorf("repeat report = %+v, want zero work", rep)
+	}
+}
+
+func TestSweepReportsUnusedReservationsWithoutStorageCalls(t *testing.T) {
+	store := &fakeSweepStore{unused: 3}
+	deps := sweepDeps(store)
+	rep, err := Sweep(context.Background(), deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.ExpiredSessions != 3 || rep.QuarantinesDeleted != 3 || len(deps.Storage.(*fakeSweepStorage).keys) != 4 {
+		t.Fatalf("report = %+v", rep)
+	}
+	store.failUnused = errors.New("db down")
+	if _, err := Sweep(context.Background(), deps); err == nil {
+		t.Fatal("a failed release counted as a healthy pass")
 	}
 }
 
