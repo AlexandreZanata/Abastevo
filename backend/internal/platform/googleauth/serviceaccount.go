@@ -30,6 +30,8 @@ const TokenURI = "https://oauth2.googleapis.com/token"
 const (
 	assertionTimeout = time.Hour
 	maxTokenBytes    = 4096
+	// failedExchangeRetry stays short: a paying user may be waiting.
+	failedExchangeRetry = 10 * time.Second
 )
 
 var (
@@ -53,6 +55,8 @@ type ServiceAccount struct {
 	mu      sync.Mutex
 	token   string
 	expires time.Time
+	retry   time.Time     // No exchange before this, after a failed one.
+	loading chan struct{} // Closed when the exchange in flight ends.
 }
 
 // New parses a service account JSON key for scope. A nil client gets a
@@ -117,13 +121,58 @@ func validToken(token string) bool {
 }
 
 // AccessToken returns a cached bearer token, refreshing it a minute early.
+// One caller exchanges; the others wait only while their own request lasts.
+// In that last minute the old token serves whoever cannot get a new one.
 func (s *ServiceAccount) AccessToken(ctx context.Context) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	now := s.Now()
-	if s.token != "" && now.Add(time.Minute).Before(s.expires) {
-		return s.token, nil
+	for {
+		s.mu.Lock()
+		now, token := s.Now(), s.token
+		failed, loading := now.Before(s.retry), s.loading
+		switch {
+		case now.Add(time.Minute).Before(s.expires), now.Before(s.expires) && (failed || loading != nil):
+			s.mu.Unlock()
+			return token, nil
+		case failed:
+			s.mu.Unlock()
+			return "", ErrUnavailable
+		case loading == nil:
+			s.loading = make(chan struct{})
+			s.mu.Unlock()
+			s.refresh(ctx)
+		default:
+			s.mu.Unlock()
+			select {
+			case <-loading:
+			case <-ctx.Done():
+			}
+		}
+		if ctx.Err() != nil {
+			return "", ErrUnavailable
+		}
 	}
+}
+
+func (s *ServiceAccount) refresh(ctx context.Context) {
+	var token string
+	var expires time.Time
+	err := ErrUnavailable // What a panic in the exchange leaves behind.
+	defer func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		close(s.loading)
+		s.loading = nil
+		switch {
+		case err == nil:
+			s.token, s.expires = token, expires
+		case !errors.Is(ctx.Err(), context.Canceled): // A caller who left is no failure.
+			s.retry = s.Now().Add(failedExchangeRetry)
+		}
+	}()
+	token, expires, err = s.exchange(ctx)
+}
+
+func (s *ServiceAccount) exchange(ctx context.Context) (string, time.Time, error) {
+	now := s.Now()
 	header := map[string]string{"alg": "RS256", "typ": "JWT"}
 	if s.keyID != "" {
 		header["kid"] = s.keyID
@@ -137,7 +186,7 @@ func (s *ServiceAccount) AccessToken(ctx context.Context) (string, error) {
 	digest := sha256.Sum256([]byte(input))
 	signature, err := rsa.SignPKCS1v15(rand.Reader, s.key, crypto.SHA256, digest[:])
 	if err != nil {
-		return "", ErrUnavailable
+		return "", time.Time{}, ErrUnavailable
 	}
 	form := url.Values{
 		"grant_type": {"urn:ietf:params:oauth:grant-type:jwt-bearer"},
@@ -145,18 +194,18 @@ func (s *ServiceAccount) AccessToken(ctx context.Context) (string, error) {
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.TokenURI, strings.NewReader(form.Encode()))
 	if err != nil {
-		return "", ErrUnavailable
+		return "", time.Time{}, ErrUnavailable
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 	res, err := s.http.Do(req)
 	if err != nil {
-		return "", ErrUnavailable
+		return "", time.Time{}, ErrUnavailable
 	}
 	defer res.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 16<<10))
 	if err != nil || res.StatusCode != http.StatusOK {
-		return "", ErrUnavailable
+		return "", time.Time{}, ErrUnavailable
 	}
 	var body struct {
 		AccessToken string `json:"access_token"`
@@ -164,9 +213,7 @@ func (s *ServiceAccount) AccessToken(ctx context.Context) (string, error) {
 		ExpiresIn   int64  `json:"expires_in"`
 	}
 	if json.Unmarshal(raw, &body) != nil || !validToken(body.AccessToken) || !strings.EqualFold(body.TokenType, "Bearer") || body.ExpiresIn < 120 || body.ExpiresIn > 7200 {
-		return "", ErrUnavailable
+		return "", time.Time{}, ErrUnavailable
 	}
-	s.token = body.AccessToken
-	s.expires = now.Add(time.Duration(body.ExpiresIn) * time.Second)
-	return s.token, nil
+	return body.AccessToken, now.Add(time.Duration(body.ExpiresIn) * time.Second), nil
 }

@@ -19,8 +19,20 @@ import (
 // including Pub/Sub push tokens.
 const GoogleCertsURL = "https://www.googleapis.com/oauth2/v3/certs"
 
+const (
+	// unknownKeyRefresh bounds the requests that forged key IDs can cause.
+	unknownKeyRefresh = time.Minute
+	// failedFetchRetry stays short: a paying user may be waiting.
+	failedFetchRetry = 10 * time.Second
+	// keysGrace keeps known keys in use past their TTL while Google does not
+	// answer. Google signs with a key for days, so an hour of outage must not
+	// refuse every callback, and a withdrawn key still ends.
+	keysGrace = 6 * time.Hour
+)
+
 // HTTPKeys resolves a key ID from the pinned Google JWKS with a bounded
-// cache. An unknown key ID refreshes the set at most once per minute.
+// cache. An unknown key ID refreshes the set at most once per minute. One
+// caller fetches; the others wait only while their own request lasts.
 type HTTPKeys struct {
 	URL    string
 	Client *http.Client
@@ -30,6 +42,8 @@ type HTTPKeys struct {
 	mu      sync.Mutex
 	keys    map[string]*rsa.PublicKey
 	fetched time.Time
+	retry   time.Time     // No request before this, after a failed one.
+	loading chan struct{} // Closed when the request in flight ends.
 }
 
 func (k *HTTPKeys) now() time.Time {
@@ -41,29 +55,59 @@ func (k *HTTPKeys) now() time.Time {
 
 // Key returns the RSA public key for kid.
 func (k *HTTPKeys) Key(ctx context.Context, kid string) (*rsa.PublicKey, error) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	now := k.now()
 	ttl := k.TTL
 	if ttl <= 0 {
 		ttl = time.Hour
 	}
-	fresh := !k.fetched.IsZero() && now.Sub(k.fetched) < ttl
-	if key, ok := k.keys[kid]; ok && fresh {
-		return key, nil
+	for {
+		k.mu.Lock()
+		now := k.now()
+		key, known := k.keys[kid]
+		age := now.Sub(k.fetched)
+		failed, loading := now.Before(k.retry), k.loading
+		switch {
+		case known && (age < ttl || age < ttl+keysGrace && (failed || loading != nil)):
+			k.mu.Unlock()
+			return key, nil
+		case !known && !k.fetched.IsZero() && age < unknownKeyRefresh:
+			k.mu.Unlock()
+			return nil, domain.ErrUnauthorized
+		case failed:
+			k.mu.Unlock()
+			return nil, domain.ErrUnavailable
+		case loading == nil:
+			k.loading = make(chan struct{})
+			k.mu.Unlock()
+			k.refresh(ctx)
+		default:
+			k.mu.Unlock()
+			select {
+			case <-loading:
+			case <-ctx.Done():
+			}
+		}
+		if ctx.Err() != nil {
+			return nil, domain.ErrUnavailable
+		}
 	}
-	if !k.fetched.IsZero() && now.Sub(k.fetched) < time.Minute {
-		return nil, domain.ErrUnauthorized
-	}
-	keys, err := k.fetch(ctx)
-	if err != nil {
-		return nil, err
-	}
-	k.keys, k.fetched = keys, now
-	if key, ok := keys[kid]; ok {
-		return key, nil
-	}
-	return nil, domain.ErrUnauthorized
+}
+
+func (k *HTTPKeys) refresh(ctx context.Context) {
+	var keys map[string]*rsa.PublicKey
+	err := domain.ErrUnavailable // What a panic in the fetch leaves behind.
+	defer func() {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		close(k.loading)
+		k.loading = nil
+		switch {
+		case err == nil:
+			k.keys, k.fetched = keys, k.now()
+		case !errors.Is(ctx.Err(), context.Canceled): // A caller who left is no failure.
+			k.retry = k.now().Add(failedFetchRetry)
+		}
+	}()
+	keys, err = k.fetch(ctx)
 }
 
 func (k *HTTPKeys) fetch(ctx context.Context) (map[string]*rsa.PublicKey, error) {

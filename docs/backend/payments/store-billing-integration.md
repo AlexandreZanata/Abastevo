@@ -158,6 +158,9 @@ iOS app ──── StoreKit 2 ──────────► App Store ─�
   schedule a refresh. `testNotification`, one-time product events and
   envelopes older than ten minutes return 204 (reconciliation covers them).
   Notification types 1–22 carry no state; the refresh decides.
+  Google's keys are read again every hour. While Google does not answer, known
+  keys stay valid for six more hours, one request is made every ten seconds,
+  and an access token is used until it ends.
 
 ### Policy, fees and Brazil
 
