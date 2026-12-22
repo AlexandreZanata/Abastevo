@@ -911,7 +911,12 @@
     <string name="capture_sent_count">%1$d prix en attente d’envoi.</string>
     <string name="capture_sent">%1$d prix envoyés. Merci !</string>
     <string name="capture_back_community">Retour à la communauté</string>
-    <string name="capture_partial">%1$d prix reçus par le serveur ; les autres ont été refusés (%2$s).</string>
+    <string name="capture_partial">%1$d prix reçus par le serveur ; les autres ont été refusés.</string>
+    <string name="capture_refused_title">Prix refusés</string>
+    <string name="capture_refused_none">Aucun prix n\'a été accepté.</string>
+    <string name="capture_refused_photo_expired">La photo a mis trop de temps à être envoyée. Prenez-en une autre à la station.</string>
+    <string name="capture_refused_photo_rejected">La photo n\'a pas pu être utilisée. Prenez-en une autre face au panneau.</string>
+    <string name="capture_refused_check">Vérifiez le panneau de la station et, si besoin, renvoyez avec une autre photo.</string>
     <string name="capture_take_photo">Photographier les prix</string>
     <string name="capture_photo_attached">Photo jointe : elle accompagne le prix dans la boîte d’envoi.</string>
     <string name="capture_photo_refused">La photo dépasse la taille maximale (%1$s). Vous pouvez toujours saisir le prix.</string>

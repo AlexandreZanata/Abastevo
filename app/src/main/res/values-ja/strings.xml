@@ -911,7 +911,12 @@
     <string name="capture_sent_count">%1$d件の価格がアップロード待ちです。</string>
     <string name="capture_sent">%1$d件の価格を送信しました。ありがとうございます！</string>
     <string name="capture_back_community">コミュニティに戻る</string>
-    <string name="capture_partial">サーバーが%1$d件の価格を受信しました。残りは拒否されました（%2$s）。</string>
+    <string name="capture_partial">サーバーが%1$d件の価格を受信しました。残りは拒否されました。</string>
+    <string name="capture_refused_title">価格が拒否されました</string>
+    <string name="capture_refused_none">受け付けられた価格はありません。</string>
+    <string name="capture_refused_photo_expired">写真の送信に時間がかかりすぎました。スタンドで撮り直してください。</string>
+    <string name="capture_refused_photo_rejected">写真を使用できませんでした。価格表示板の正面から撮り直してください。</string>
+    <string name="capture_refused_check">価格表示板を確認し、必要に応じて別の写真で送り直してください。</string>
     <string name="capture_take_photo">価格を撮影</string>
     <string name="capture_photo_attached">写真を添付しました。価格と一緒に送信待ちとして保存されます。</string>
     <string name="capture_photo_refused">写真がサイズ上限を超えています（%1$s）。価格は手入力できます。</string>

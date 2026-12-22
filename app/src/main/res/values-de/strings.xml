@@ -911,7 +911,12 @@
     <string name="capture_sent_count">%1$d Preise für den Upload vorgemerkt.</string>
     <string name="capture_sent">%1$d Preise gesendet. Danke!</string>
     <string name="capture_back_community">Zurück zur Community</string>
-    <string name="capture_partial">%1$d Preise vom Server empfangen; die übrigen wurden abgelehnt (%2$s).</string>
+    <string name="capture_partial">%1$d Preise vom Server empfangen; die übrigen wurden abgelehnt.</string>
+    <string name="capture_refused_title">Preise abgelehnt</string>
+    <string name="capture_refused_none">Kein Preis wurde angenommen.</string>
+    <string name="capture_refused_photo_expired">Das Senden des Fotos hat zu lange gedauert. Mach an der Tankstelle ein neues.</string>
+    <string name="capture_refused_photo_rejected">Das Foto konnte nicht verwendet werden. Mach ein neues, direkt vor der Preistafel.</string>
+    <string name="capture_refused_check">Prüfe die Preistafel und sende bei Bedarf erneut mit einem anderen Foto.</string>
     <string name="capture_take_photo">Preisschild fotografieren</string>
     <string name="capture_photo_attached">Foto angehängt. Es wird mit dem Preis im Postausgang gespeichert.</string>
     <string name="capture_photo_refused">Foto überschreitet das Größenlimit (%1$s). Der Preis kann weiterhin eingegeben werden.</string>

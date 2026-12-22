@@ -911,7 +911,12 @@
     <string name="capture_sent_count">Цены (%1$d) поставлены в очередь загрузки.</string>
     <string name="capture_sent">Отправлено цен: %1$d. Спасибо!</string>
     <string name="capture_back_community">Назад к сообществу</string>
-    <string name="capture_partial">Сервер получил %1$d цен; остальные отклонены (%2$s).</string>
+    <string name="capture_partial">Сервер получил %1$d цен; остальные отклонены.</string>
+    <string name="capture_refused_title">Цены отклонены</string>
+    <string name="capture_refused_none">Ни одна цена не принята.</string>
+    <string name="capture_refused_photo_expired">Фото отправлялось слишком долго. Сделайте новое на заправке.</string>
+    <string name="capture_refused_photo_rejected">Не удалось использовать фото. Сделайте новое прямо перед табло.</string>
+    <string name="capture_refused_check">Проверьте табло и при необходимости отправьте снова с другим фото.</string>
     <string name="capture_take_photo">Сфотографировать цены</string>
     <string name="capture_photo_attached">Фото прикреплено и сохранено вместе с ценой в очереди отправки.</string>
     <string name="capture_photo_refused">Фото превышает допустимый размер (%1$s). Цену можно ввести вручную.</string>

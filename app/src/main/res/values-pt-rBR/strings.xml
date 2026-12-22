@@ -807,7 +807,12 @@
     <string name="capture_queue_retrying">O envio ainda está pendente. Vamos tentar novamente automaticamente; você pode voltar para a comunidade.</string>
     <string name="capture_sent_pending_validation">Recebidos pelo servidor. A validação ainda está em andamento.</string>
     <string name="capture_back_community">Voltar para a comunidade</string>
-    <string name="capture_partial">%1$d preços recebidos pelo servidor; os demais foram recusados (%2$s).</string>
+    <string name="capture_partial">%1$d preços recebidos pelo servidor; os demais foram recusados.</string>
+    <string name="capture_refused_title">Preços recusados</string>
+    <string name="capture_refused_none">Nenhum preço foi aceito.</string>
+    <string name="capture_refused_photo_expired">A foto demorou demais para ser enviada. Tire outra no posto.</string>
+    <string name="capture_refused_photo_rejected">A foto não pôde ser usada. Tire outra de frente para o painel.</string>
+    <string name="capture_refused_check">Confira o painel do posto e, se for preciso, envie de novo com outra foto.</string>
     <string name="capture_take_photo">Fotografar preços</string>
     <string name="capture_photo_attached">Foto anexada — ela vai com seu preço para a caixa.</string>
     <string name="capture_photo_refused">Foto excedeu o limite de tamanho (%1$s) — você ainda pode digitar o preço.</string>

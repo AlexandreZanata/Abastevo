@@ -840,7 +840,12 @@
     <string name="capture_queue_retrying">Sending is still pending. We will retry automatically; you can return to the community.</string>
     <string name="capture_sent_pending_validation">Received by the server. Validation is still in progress.</string>
     <string name="capture_back_community">Back to community</string>
-    <string name="capture_partial">%1$d prices received by the server; the remaining prices were refused (%2$s).</string>
+    <string name="capture_partial">%1$d prices received by the server; the remaining prices were refused.</string>
+    <string name="capture_refused_title">Prices refused</string>
+    <string name="capture_refused_none">None of the prices was accepted.</string>
+    <string name="capture_refused_photo_expired">The photo took too long to be sent. Take another one at the station.</string>
+    <string name="capture_refused_photo_rejected">The photo could not be used. Take another one facing the price board.</string>
+    <string name="capture_refused_check">Check the price board and, if needed, send again with another photo.</string>
     <string name="capture_take_photo">Take price photo</string>
     <string name="capture_photo_attached">Photo attached — it travels with your price to the outbox.</string>
     <string name="capture_photo_refused">Photo did not fit the size budget (%1$s) — you can still type the price.</string>
