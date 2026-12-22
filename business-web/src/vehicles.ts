@@ -5,12 +5,14 @@ import { MissionBoardApi } from './missions.js';
 import { isDataMode, isUuid, record } from './model.js';
 import { CompanyPanel } from './privatepanel.js';
 import { check, instant, known, positive, validReason } from './reviewqueue.js';
+import { supplierNames, type SupplierName } from './suppliers.js';
 
 const READ = 'fleet.asset.read', MANAGE = 'fleet.asset.manage', BOOK = 'fleet.reservation.manage', PEOPLE = 'idn.employee.read', STRUCTURE = 'org.structure.manage';
 export const DISPOSAL = { SALE: 'Venda', WRITE_OFF: 'Perda total ou sucata', RETURN_TO_HOLDER: 'Devolução ao proprietário' };
 export const BLOCK = { ADMINISTRATIVE: 'Administrativo', SAFETY: 'Segurança', DOCUMENT: 'Documentação', INVESTIGATION: 'Apuração', LENT_OUT: 'Emprestado' };
 export const BOOKING = { REQUESTED: 'Aguardando confirmação', CONFIRMED: 'Confirmada', FULFILLED: 'Utilizada', CANCELLED: 'Cancelada', NO_SHOW: 'Não utilizada', EXPIRED: 'Vencida sem confirmação' };
 export const MOVE = { SCHEDULED: 'Agendada', APPLIED: 'Feita', CANCELLED: 'Desfeita antes do início' };
+export const TENURE = { OWNED: 'Próprio', LEASED: 'Arrendado', RENTED: 'Alugado', THIRD_PARTY: 'De terceiro', LOANED: 'Emprestado à empresa' };
 export const COMMAND = { DEACTIVATE: 'Retirado de uso', REACTIVATE: 'Voltou ao uso', DISPOSE: 'Baixado', REVERT_DISPOSAL: 'Baixa desfeita', ARCHIVE: 'Arquivado' };
 const FROM = { DEACTIVATE: ['ACTIVE'], REACTIVATE: ['INACTIVE'], DISPOSE: ['ACTIVE', 'INACTIVE'], REVERT_DISPOSAL: ['DISPOSED'], ARCHIVE: ['DISPOSED'], DISCARD: ['DRAFT'] };
 const ROUTE = { DEACTIVATE: 'deactivate', REACTIVATE: 'reactivate', DISPOSE: 'dispose', REVERT_DISPOSAL: 'disposal/revert', ARCHIVE: 'archive', DISCARD: 'discard' };
@@ -27,14 +29,16 @@ export interface Hold { id: string; kind: keyof typeof BLOCK; note: string; from
 export interface Link { id: string; implement: string; powered: string; state: keyof typeof PERIODS; from: string; to: string; reason: string }
 export interface Belonging { id: string; name: string; from: string; to: string }
 export interface Move { id: string; unit: string; centre: string; at: string; reason: string; state: keyof typeof MOVE; undone: string }
+export interface Tenure { id: string; kind: keyof typeof TENURE; supplier: string; contract: string; from: string; to: string; end: string }
 interface Person { id: string; name: string }
 interface State {
   filter: AssetState; items: Asset[]; cursor: string; item: Asset | null; steps: Step[]; bookings: Booking[]; blocks: Hold[]; links: Link[];
   names: Record<string, string>; pairs: Person[]; pairsCursor: string; belonging: { units: Belonging[]; centres: Belonging[]; moves: Move[]; places: Person[]; costs: Person[]; partial: boolean } | null;
+  held: { periods: Tenure[]; cursor: string; suppliers: SupplierName[] } | null;
   more: { steps: string; bookings: string; blocks: string; links: string }; people: Person[]; peopleCursor: string; evaluated: string; saved: string;
 }
 const nothing = () => ({ steps: '', bookings: '', blocks: '', links: '' });
-const initial = (): State => ({ filter: 'ACTIVE', items: [], cursor: '', item: null, steps: [], bookings: [], blocks: [], links: [], names: {}, pairs: [], pairsCursor: '', belonging: null, more: nothing(), people: [], peopleCursor: '', evaluated: '', saved: '' });
+const initial = (): State => ({ filter: 'ACTIVE', items: [], cursor: '', item: null, steps: [], bookings: [], blocks: [], links: [], names: {}, pairs: [], pairsCursor: '', belonging: null, held: null, more: nothing(), people: [], peopleCursor: '', evaluated: '', saved: '' });
 const when = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/.test(v) && Number.isFinite(Date.parse(v));
 const maybe = (v: unknown): v is string | undefined => v === undefined || when(v);
 const note = (v: unknown): v is string | undefined => v === undefined || validReason(v, false);
@@ -76,7 +80,15 @@ export function parseMove(raw: unknown): Move {
   return { id: v.transfer_id, unit: v.unit_id, centre: v.cost_centre_id ?? '', at: v.effective_at, reason: v.reason, state: v.state, undone: v.cancel_reason ?? '' };
 }
 
-// EMP-FLEET-003, 007 and 008. One vehicle at a time: what it is now, why it
+const day = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
+export function parseTenure(raw: unknown): Tenure {
+  const v = record(raw), owned = v.kind === 'OWNED';
+  check(isUuid(v.tenure_id) && known(TENURE, v.kind) && (owned ? v.supplier_id === undefined && v.supplier_name === undefined : isUuid(v.supplier_id) && validReason(v.supplier_name)) &&
+    note(v.contract_reference) && when(v.starts_at) && maybe(v.ends_at) && (v.expected_end === undefined || day(v.expected_end)));
+  return { id: v.tenure_id, kind: v.kind, supplier: owned ? '' : v.supplier_name as string, contract: v.contract_reference ?? '', from: v.starts_at, to: v.ends_at ?? '', end: v.expected_end ?? '' };
+}
+
+// EMP-FLEET-003, 004, 007 and 008. One vehicle at a time: what it is now, why it
 // changed, who booked it and what blocks it. The server owns every rule; a
 // change always names the revision that the person saw.
 export class Vehicles extends CompanyPanel<State> {
@@ -135,7 +147,7 @@ export class Vehicles extends CompanyPanel<State> {
       this.#page(at + 'attachments/list', '', v => parseLink(v, id), signal),
     ]);
     return { item, steps: steps.items, bookings: bookings.items, blocks: blocks.items, links: links.items, evaluated: bookings.evaluated,
-      names: await this.#names(links.items, item, signal), pairs: [], pairsCursor: '', belonging: null,
+      names: await this.#names(links.items, item, signal), pairs: [], pairsCursor: '', belonging: null, held: null,
       more: { steps: steps.cursor, bookings: bookings.cursor, blocks: blocks.cursor, links: links.cursor },
       items: this.state.items.map(v => v.id === id ? item : v).filter(v => v.state === this.state.filter) };
   }
@@ -289,6 +301,38 @@ export class Vehicles extends CompanyPanel<State> {
         if (!(e instanceof ApiError) || e.kind !== 'denied') throw e;
         return { ...initial(), filter: this.state.filter, items: this.state.items.filter(v => v.id !== item!.id), cursor: this.state.cursor, saved: operation, message: message + ' Ele agora está fora do seu acesso.' };
       }
+    }, true);
+  }
+  async holdings(append = false): Promise<void> {
+    const { item, held } = this.state;
+    if (this.locked || !item || append && !held?.cursor) return;
+    await this.run(async (base, signal) => {
+      if (!append) return { held: await this.#held(base, item.id, signal), message: '' };
+      const page = await this.#page(base + 'fleet/assets/' + item.id + '/tenures/list', held!.cursor, parseTenure, signal);
+      return { held: { ...held!, periods: [...held!.periods, ...page.items], cursor: page.cursor }, message: '' };
+    });
+  }
+  async #held(base: string, id: string, signal: AbortSignal): Promise<State['held']> {
+    const [page, suppliers] = await Promise.all([this.#page(base + 'fleet/assets/' + id + '/tenures/list', '', parseTenure, signal),
+      this.acquirable ? supplierNames(this.api, this.state.authority!.organization.id, signal) : []]);
+    return { periods: page.items, cursor: page.cursor, suppliers: suppliers.filter(v => !v.archived) };
+  }
+  // The period the person saw goes along, so a change made meanwhile refuses
+  // this one. No stored period is written again.
+  async hold(fields: { kind: string; supplier: string; contract: string; from: string; end: string }, operation: string): Promise<void> {
+    const { item, held } = this.state, { kind } = fields;
+    if (this.locked || !item || !held || !this.acquirable || !isUuid(operation) || !known(TENURE, kind)) return;
+    const owned = kind === 'OWNED';
+    if (!owned && !held.suppliers.some(v => v.id === fields.supplier)) { this.message('Escolha de quem é o veículo. Cadastre o dono em Fornecedores.'); return; }
+    if (!owned && (!validReason(fields.contract, false) || fields.contract.length > 80 || fields.end && !day(fields.end))) { this.message('O contrato aceita até 80 caracteres. Confira também a data de término.'); return; }
+    if (fields.from && (!instant(fields.from) || Date.parse(fields.from) > Date.now())) { this.message('O início não pode ficar no futuro.'); return; }
+    await this.run(async (base, signal, received) => {
+      const raw = await this.api.privatePost(base + 'fleet/assets/' + item.id + '/tenures/change', { schema_version: 1, operation_id: operation, kind,
+        ...(!owned && { supplier_id: fields.supplier, ...(fields.contract && { contract_reference: fields.contract }), ...(fields.end && { expected_end: fields.end }) }),
+        ...(fields.from && { starts_at: fields.from }), expected_tenure_id: held.periods[0]?.id ?? '' }, signal);
+      check(isDataMode(raw.data_mode) && typeof raw.replayed === 'boolean' && raw.asset_id === item.id && raw.tenure_id === operation && when(raw.starts_at));
+      received();
+      return { held: await this.#held(base, item.id, signal), saved: operation, message: 'Posse registrada. Os períodos anteriores não mudam.' };
     }, true);
   }
   async #write(path: string, body: object, key: 'reservation_id' | 'block_id', operation: string, message: string, id = ''): Promise<void> {

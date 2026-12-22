@@ -2,7 +2,7 @@ import { type CompanyTransport } from './api.js';
 import { KINDS, PERIODS, STATES } from './fleet.js';
 import { dateTime, instant } from './format.js';
 import { controls } from './privatepanel.js';
-import { type AssetState, type Belonging, BLOCK, BOOKING, type Change, DISPOSAL, MOVE, Vehicles } from './vehicles.js';
+import { type AssetState, type Belonging, BLOCK, BOOKING, type Change, DISPOSAL, MOVE, TENURE, Vehicles } from './vehicles.js';
 
 const CONFIRM: Record<Change, string> = {
   DEACTIVATE: 'Retirar de uso', REACTIVATE: 'Voltar a usar', DISPOSE: 'Registrar a baixa de', REVERT_DISPOSAL: 'Desfazer a baixa de', ARCHIVE: 'Arquivar em definitivo', DISCARD: 'Descartar o rascunho de',
@@ -63,6 +63,20 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
   make(moveForm, 'p', '', 'Viagens, abastecimentos e despesas já registrados continuam na unidade em que foram feitos.', 'field-help');
   button(moveForm, 'move-save', 'Transferir veículo');
 
+  const tenure = block('tenure', 'Posse do veículo');
+  const askHeld = button(tenure, 'tenure-load', 'Ver posse', () => { void c.holdings(); });
+  const helds = make(tenure, 'ul', 'tenures', '', 'record-list');
+  const moreHeld = button(tenure, 'tenures-next', 'Períodos anteriores', () => { void c.holdings(true); });
+  const change = make(tenure, 'details', 'own'); make(change, 'summary', '', 'Registrar mudança de posse');
+  const ownForm = form(change, 'own-form'), ownGrid = area(ownForm, 'field-grid');
+  const ownKind = select(ownGrid, 'own-kind', 'Como a empresa tem o veículo', TENURE), ownFrom = input(ownGrid, 'own-from', 'Desde (vazio: agora)', 'datetime-local', false);
+  const ownWho = select(ownGrid, 'own-supplier', 'De quem é', { '': 'Escolha' }), ownContract = input(ownGrid, 'own-contract', 'Contrato (opcional)', 'text', false);
+  const ownEnd = input(ownGrid, 'own-end', 'Término previsto (opcional)', 'date', false); ownContract.maxLength = 80;
+  make(ownForm, 'p', '', 'O término previsto é só um lembrete: chegar à data não muda a posse nem a situação do veículo.', 'field-help');
+  button(ownForm, 'own-save', 'Registrar posse');
+  const counterpart = () => { const mine = ownKind.value === 'OWNED'; ownWho.required = !mine; for (const v of [ownWho, ownContract, ownEnd]) v.parentElement!.hidden = mine; };
+  ownKind.onchange = counterpart;
+
   const agenda = block('agenda', 'Reservas'), bookings = make(agenda, 'ul', 'bookings', '', 'record-list');
   const moreBookings = button(agenda, 'bookings-next', 'Mais reservas', () => { void c.next('bookings'); });
   const why = input(area(agenda, 'field-grid'), 'cancel-reason', 'Motivo do cancelamento (opcional)', 'text', false);
@@ -85,9 +99,9 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
   const holdFrom = input(holdGrid, 'hold-from', 'Início (vazio: agora)', 'datetime-local', false), holdTo = input(holdGrid, 'hold-to', 'Fim (opcional)', 'datetime-local', false);
   holdNote.maxLength = 280; button(holdForm, 'hold-save', 'Bloquear uso');
 
-  const forms = [stop, sale, book, holdForm, gotForm, joinForm, moveForm], folds = [leave, add, hold, got, join, shift];
-  const closeForms = () => { for (const f of forms) f.reset(); for (const f of folds) f.open = false; };
-  let shown = '', saved = '', pickable: unknown = null, pairable: unknown = null, placed: unknown = null;
+  const forms = [stop, sale, book, holdForm, gotForm, joinForm, moveForm, ownForm], folds = [leave, add, hold, got, join, shift, change];
+  const closeForms = () => { for (const f of forms) f.reset(); for (const f of folds) f.open = false; counterpart(); };
+  let shown = '', saved = '', pickable: unknown = null, pairable: unknown = null, placed: unknown = null, lessors: unknown = null;
   function draw(state: Vehicles['state']) {
     const { item } = state;
     if (!state.busy) filter.value = state.filter;
@@ -156,6 +170,19 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
       }
     } else { moves.replaceChildren(); moves.hidden = true; placed = null; }
     shift.hidden = !c.movable;
+    askHeld.hidden = !!state.held; helds.replaceChildren(); helds.hidden = !state.held; moreHeld.hidden = !state.held?.cursor; change.hidden = !c.acquirable || !state.held;
+    if (state.held) {
+      for (const v of state.held.periods) {
+        const row = make(helds, 'li'); make(row, 'strong', '', TENURE[v.kind] + (v.supplier ? ' · ' + v.supplier : '') + (v.to ? '' : ' · em vigor'));
+        make(row, 'p', '', ['De ' + dateTime(v.from) + (v.to ? ' até ' + dateTime(v.to) : ''), v.contract && 'Contrato ' + v.contract, v.end && 'Término previsto em ' + v.end.split('-').reverse().join('/')].filter(Boolean).join(' · '), 'field-help');
+      }
+      if (!state.held.cursor) make(helds, 'li', '', state.held.periods.length ? 'Antes disso, o veículo consta como próprio.' : 'Veículo próprio. Nenhuma mudança de posse registrada.', 'field-help');
+      if (lessors !== state.held.suppliers) {
+        lessors = state.held.suppliers; const chosen = ownWho.value;
+        options(ownWho, { '': state.held.suppliers.length ? 'Escolha' : 'Nenhum fornecedor cadastrado', ...Object.fromEntries([...state.held.suppliers].sort((a, b) => Number(b.kinds.includes('LESSOR')) - Number(a.kinds.includes('LESSOR'))).map(v => [v.id, v.name])) });
+        ownWho.value = state.held.suppliers.some(v => v.id === chosen) ? chosen : '';
+      }
+    } else lessors = null;
     bookings.replaceChildren(); moreBookings.hidden = !state.more.bookings;
     for (const b of state.bookings) {
       const row = make(bookings, 'li'); make(row, 'strong', '', dateTime(b.from) + ' até ' + dateTime(b.to));
@@ -201,6 +228,12 @@ export function mountVehicles(doc: Document, browser: Window, api: CompanyTransp
     e.preventDefault();
     const { item } = c.state, to = moveUnit.selectedOptions[0]?.textContent ?? '';
     if (item && !c.locked && browser.confirm('Transferir “' + item.name + '” para ' + to + '?')) void c.move({ unit: moveUnit.value, centre: moveCentre.value, at: instant(moveAt.value), reason: moveReason.value.trim() }, id());
+  };
+  ownForm.onsubmit = e => {
+    e.preventDefault();
+    const { item } = c.state;
+    if (item && !c.locked && browser.confirm('Registrar “' + item.name + '” como ' + TENURE[ownKind.value as keyof typeof TENURE].toLowerCase() + '? O registro não pode ser apagado.'))
+      void c.hold({ kind: ownKind.value, supplier: ownWho.value, contract: ownContract.value.trim(), from: instant(ownFrom.value), end: ownEnd.value }, id());
   };
   book.onsubmit = e => { e.preventDefault(); void c.book({ from: instant(from.value), to: instant(to.value), person: person.value, purpose: purpose.value.trim(), confirm: sure.checked }, id()); };
   holdForm.onsubmit = e => { e.preventDefault(); void c.block({ kind: holdKind.value, note: holdNote.value.trim(), from: instant(holdFrom.value), to: instant(holdTo.value) }, id()); };

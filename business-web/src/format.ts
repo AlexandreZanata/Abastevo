@@ -12,7 +12,7 @@ const PRICE = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL
 
 export const PRODUCTS: Record<string, string> = {
   DIESEL_S10: 'Diesel S10', DIESEL_S500: 'Diesel S500', GASOLINE_REGULAR: 'Gasolina comum', GASOLINE_ADDITIVED: 'Gasolina aditivada',
-  GASOLINE_PREMIUM_GRADE: 'Gasolina premium', ETHANOL: 'Etanol', CNG: 'GNV', ELECTRICITY: 'Energia elétrica',
+  GASOLINE_PREMIUM_GRADE: 'Gasolina Podium', ETHANOL: 'Etanol', CNG: 'GNV', ELECTRICITY: 'Energia elétrica',
   ELECTRIC_AC: 'Energia elétrica (AC)', ELECTRIC_DC: 'Energia elétrica (DC)', ARLA_32: 'ARLA 32',
 };
 const UNITS: Record<string, string> = { L: 'L', M3: 'm³', KWH: 'kWh' };

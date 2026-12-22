@@ -1455,6 +1455,44 @@ def transfer_checks(page, dsn, org):
     print("PASS: vehicle moved to another branch, next move scheduled and undone")
 
 
+def tenure_checks(page, dsn, org, vehicle):
+    """EMP-FLEET-004: a rented truck, the refusal without an owner, and the purchase that ends the rent."""
+    def field(key):
+        return page.locator("#vehicles-" + key)
+
+    field("load").click()
+    field("list").locator("li", has_text=vehicle).get_by_role("button").click()
+    expect(field("heading")).to_have_text(vehicle)
+    expect(field("own")).to_be_hidden()
+    field("tenure-load").click()
+    expect(field("tenures")).to_have_text("Veículo próprio. Nenhuma mudança de posse registrada.")
+    field("own").locator("summary").click()
+    expect(field("own-supplier")).to_be_hidden()
+    field("own-kind").select_option("RENTED")
+    expect(field("own-supplier")).to_be_visible()
+    assert field("own-supplier").evaluate("e => e.required && !e.checkValidity()")
+    field("own-supplier").select_option(label="Oficina Sintética")
+    field("own-contract").fill("12/2026")
+    field("own-end").fill("2099-06-30")
+    capture_panel_response(page, "/tenures/change", lambda: field("own-save").click(), 201)
+    expect(field("status")).to_contain_text("Posse registrada")
+    expect(field("tenures")).to_contain_text("Alugado · Oficina Sintética · em vigor")
+    expect(field("tenures")).to_contain_text("Contrato 12/2026 · Término previsto em 30/06/2099")
+    field("own").locator("summary").click()
+    expect(field("own-supplier")).to_be_hidden()
+    capture_panel_response(page, "/tenures/change", lambda: field("own-save").click(), 201)
+    expect(field("tenures")).to_contain_text("Próprio · em vigor")
+    expect(field("tenures").locator("li")).to_have_count(3)
+    if os.environ.get("EMP_PANEL_SCREENSHOTS"):
+        field("own").locator("summary").click()
+        field("own-kind").select_option("LEASED")
+        field("tenure").screenshot(path=str(Path(os.environ["EMP_PANEL_SCREENSHOTS"]) / "tenure.png"))
+    with psycopg.connect(dsn) as db:
+        db.execute("SELECT set_config('anpfuel.org_id',%s,true)", (org,))
+        assert db.execute("SELECT kind,contract_reference FROM org_asset_tenures WHERE org_id=%s ORDER BY sequence", (org,)).fetchall() == [("RENTED", "12/2026"), ("OWNED", "")]
+    print("PASS: rented vehicle needs its owner, then is bought, and the first period stays")
+
+
 def company_checks(page, dsn, org):
     """UC-ORG-02/08/09 and EMP-GPS: documents, trip location rule, transfer, archive and reopen, on the actual API."""
     name = page.locator("#selected-company").inner_text()
@@ -2318,6 +2356,7 @@ def employee_checks(browser, origin, dsn):
         implement_checks(page, dsn, other_org, "Caminhão sintético")
         company_checks(page, dsn, other_org)
         supplier = supplier_checks(page, dsn, other_org)
+        tenure_checks(page, dsn, other_org, "Caminhão sintético")
         maintenance_checks(page, context, origin, headers, dsn, other_org, asset, approver, supplier)
         budget_checks(page, context, origin, headers, dsn, other_org, org_id, asset)
         reimbursement_checks(page, dsn, other_org, asset)
