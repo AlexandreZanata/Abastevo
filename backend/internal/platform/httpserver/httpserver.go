@@ -388,7 +388,10 @@ func AnswerExpired(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		if rec.written || !errors.Is(r.Context().Err(), context.DeadlineExceeded) {
+		// The clock decides and not only the context: a handler may have ended
+		// on a derived context, whose timer fires a moment before this one.
+		deadline, bounded := r.Context().Deadline()
+		if rec.written || !bounded || time.Now().Before(deadline) || errors.Is(r.Context().Err(), context.Canceled) {
 			return
 		}
 		if orgapi.IsOrganizationPath(r.URL.Path) {

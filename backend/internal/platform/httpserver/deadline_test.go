@@ -2,9 +2,13 @@ package httpserver
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -75,5 +79,45 @@ func TestARouteMayKeepItsOwnDeadline(t *testing.T) {
 		if got := <-left; got > want || got < want/2 {
 			t.Fatalf("%s has %v left, want about %v", path, got, want)
 		}
+	}
+}
+
+// The shared cache runs a handler on a context of its own with the same
+// deadline. Its timer may fire first, and the answer must still not be an
+// empty 200.
+func TestAHandlerThatEndsOnADerivedDeadlineIsAnsweredToo(t *testing.T) {
+	handler := AnswerExpired(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		deadline, _ := r.Context().Deadline()
+		derived, cancel := context.WithDeadline(context.WithoutCancel(r.Context()), deadline)
+		defer cancel()
+		<-derived.Done()
+	}))
+	var readers sync.WaitGroup
+	var empty atomic.Int64
+	for range 100 {
+		readers.Go(func() {
+			for range 20 {
+				ctx, cancel := context.WithTimeout(t.Context(), 2*time.Millisecond)
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil))
+				cancel()
+				if w.Code != http.StatusServiceUnavailable {
+					empty.Add(1)
+				}
+			}
+		})
+	}
+	if readers.Wait(); empty.Load() != 0 {
+		t.Fatalf("%d of 2000 expired requests got an empty success", empty.Load())
+	}
+}
+
+func TestAReaderWhoLeftIsNotCountedAsATimeout(t *testing.T) {
+	ctx, leave := context.WithTimeout(t.Context(), time.Minute)
+	leave()
+	w := httptest.NewRecorder()
+	AnswerExpired(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil))
+	if w.Body.Len() != 0 {
+		t.Fatalf("answered %d %s", w.Code, w.Body)
 	}
 }
