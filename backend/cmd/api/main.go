@@ -626,9 +626,14 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
+	accountRecoveryBudget, err := clientbudget.Recovery(pool.Underlying(), cfg.CursorSecret, trustedProxies)
+	if err != nil {
+		return err
+	}
 	accounthttp.Handler{
 		Created: traffic.AccountCreated, Service: accountService, Audience: "anpfuel-backend",
 		CreationBudget: accountCreationBudget.Spend, CodeBudget: accountCodeBudget.Spend,
+		RecoveryBudget: accountRecoveryBudget.Spend,
 	}.RegisterRoutes(router)
 	// Export files use the existing private bucket when configured; without it
 	// every export transfer is unavailable. No export format is admitted yet.
