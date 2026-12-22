@@ -65,7 +65,7 @@
       <p id="return-note" class="pa-notice" role="status" hidden></p>
       <div class="pa-layout">
         <section class="pa-info" aria-labelledby="page-title">
-          <p class="kicker"><span class="dot" aria-hidden="true"></span>Para portais, rádios e redes sociais</p>
+          <p class="pa-kicker">Para portais, rádios e redes sociais</p>
           <h1 class="lp-title" id="page-title">O boletim da gasolina da sua cidade</h1>
           <p class="lp-lead">Veja quanto custa abastecer nos postos da pesquisa semanal da ANP. Transforme a comparação em arte, notícia, legenda e roteiro para rádio.</p>
           <div id="catalog-skeleton" aria-hidden="true" hidden>
@@ -135,16 +135,16 @@
       </section>
 
       <section class="pa-plan pa-section" id="plano" aria-labelledby="plan-title">
-        <div>
+        <div class="pa-offer">
           <h2 id="plan-title">Abastevo Pauta</h2>
           <p class="pa-price">R$ 49,90 <span>por mês</span></p>
           <p>Uma marca e até duas cidades por período mensal.</p>
-          <ul>
+          <ul class="pa-benefits">
             <li>Arte de 1080 × 1350 px com a marca da redação e QR Code para a consulta gratuita.</li>
             <li>Nota para o site, roteiro para rádio e legenda para redes sociais com os mesmos valores e datas.</li>
             <li>Refaça a edição com outros volumes nas cidades escolhidas e volte a cada nova pesquisa.</li>
           </ul>
-          <p class="pa-muted">Confira a cobertura antes de assinar. A prévia é grátis, sem conta ou cartão. A assinatura é independente do Premium do app.</p>
+          <p class="pa-muted pa-terms">Confira a cobertura antes de assinar. A prévia é grátis, sem conta ou cartão. A assinatura é independente do Premium do app.</p>
         </div>
         <div class="pa-account" id="conta">
           <h2 id="account-title">Acesse sua redação</h2>
@@ -214,24 +214,24 @@
         </div>
       </section>
 
-      <section class="pa-section pa-faq" aria-labelledby="faq-title">
-        <h2 id="faq-title">Antes de publicar</h2>
-        <details open>
-          <summary>De onde vêm os preços de gasolina comum?</summary>
-          <p>Da <a href="https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas" rel="noopener noreferrer">pesquisa semanal da ANP</a>. O Abastevo calcula a diferença entre o maior e o menor preço da amostra e multiplica pelos litros escolhidos. Os totais e a diferença são arredondados separadamente e podem divergir em um centavo. Os preços podem mudar depois da coleta. A conta não inclui deslocamento nem garante economia.</p>
-        </details>
-        <details>
-          <summary>Minha cidade tem cobertura toda semana?</summary>
-          <p>A cobertura depende dos postos pesquisados em cada edição. A prévia lista cidades com pelo menos cinco postos para gasolina comum na pesquisa disponível. A seleção de municípios pode mudar. Consulte a <a href="/metodologia/">metodologia</a> e os <a href="/precos/">preços da pesquisa</a>.</p>
-        </details>
-        <details>
-          <summary>Posso usar a arte e os textos nos meus canais?</summary>
-          <p>Revise o material, preserve o período, a amostra e os créditos. O QR Code abre a consulta da cidade, que pode exibir uma semana mais recente. Você escolhe quando e onde publicar.</p>
-        </details>
-        <details>
-          <summary>Como conferir uma cobrança ou cancelar a renovação?</summary>
-          <p id="cancel-help">Entre com a chave usada na compra e escolha “Gerenciar assinatura”. No portal da Stripe, use o e-mail do pagamento e confirme que a assinatura é <strong>Abastevo Pauta</strong> antes de cancelar. Se aparecer outro produto, houver duplicidade ou você não conseguir entrar, procure o <a href="/termos/#pauta">atendimento</a>. Nunca compartilhe a chave da conta, códigos de acesso ou dados do cartão.</p>
-        </details>
+      <section class="pa-faq" aria-labelledby="faq-title">
+        <div class="faq-split">
+          <div class="faq-intro"><h2 class="h2" id="faq-title">Antes de publicar</h2></div>
+          <div class="faq-list">
+            <details class="faq-item"><summary class="faq-summary">De onde vêm os preços de gasolina comum?</summary>
+              <div class="faq-content"><p>Da <a href="https://www.gov.br/anp/pt-br/assuntos/precos-e-defesa-da-concorrencia/precos/levantamento-de-precos-de-combustiveis-ultimas-semanas-pesquisadas" rel="noopener noreferrer">pesquisa semanal da ANP</a>. O Abastevo calcula a diferença entre o maior e o menor preço da amostra e multiplica pelos litros escolhidos. Os totais e a diferença são arredondados separadamente e podem divergir em um centavo. Os preços podem mudar depois da coleta. A conta não inclui deslocamento nem garante economia.</p></div>
+            </details>
+            <details class="faq-item"><summary class="faq-summary">Minha cidade tem cobertura toda semana?</summary>
+              <div class="faq-content"><p>A cobertura depende dos postos pesquisados em cada edição. A prévia lista cidades com pelo menos cinco postos para gasolina comum na pesquisa disponível. A seleção de municípios pode mudar. Consulte a <a href="/metodologia/">metodologia</a> e os <a href="/precos/">preços da pesquisa</a>.</p></div>
+            </details>
+            <details class="faq-item"><summary class="faq-summary">Posso usar a arte e os textos nos meus canais?</summary>
+              <div class="faq-content"><p>Revise o material, preserve o período, a amostra e os créditos. O QR Code abre a consulta da cidade, que pode exibir uma semana mais recente. Você escolhe quando e onde publicar.</p></div>
+            </details>
+            <details class="faq-item"><summary class="faq-summary">Como conferir uma cobrança ou cancelar a renovação?</summary>
+              <div class="faq-content"><p id="cancel-help">Entre com a chave usada na compra e escolha “Gerenciar assinatura”. No portal da Stripe, use o e-mail do pagamento e confirme que a assinatura é <strong>Abastevo Pauta</strong> antes de cancelar. Se aparecer outro produto, houver duplicidade ou você não conseguir entrar, procure o <a href="/termos/#pauta">atendimento</a>. Nunca compartilhe a chave da conta, códigos de acesso ou dados do cartão.</p></div>
+            </details>
+          </div>
+        </div>
       </section>
     </div>
   </main>
