@@ -168,6 +168,7 @@ class StationPageViewModelTest {
         assertEquals(shown.profile, busy.profile)
         assertTrue(busy.priceUnavailable)
         assertTrue(busy.pricesStale)
+        assertTrue(busy.communityStale)
         assertTrue(busy.identityStale)
         assertFalse(busy.canParticipate)
         assertFalse(busy.unavailable)
@@ -192,6 +193,76 @@ class StationPageViewModelTest {
         vm.selectFuel(FuelProduct.DIESEL_S10, Locale.US); advanceUntilIdle()
         assertTrue(vm.state.value.officialGroups.isEmpty())
         assertNull(vm.state.value.communityItem)
+    }
+
+    /** The rate limit of the server covers the city feed and not the station, so this is the usual 429. */
+    @Test fun aRefusedCityFeedAloneMarksTheKeptCommunityPriceAsOld() = runTest(dispatcher) {
+        for (status in listOf(429, 503)) {
+            answersEverything()
+            val vm = vm(); vm.now = { java.time.Instant.parse("2026-10-06T12:10:00Z") }
+            vm.load(Locale.US); advanceUntilIdle()
+            val shown = vm.state.value
+            assertFalse(shown.communityStale)
+
+            coEvery { cityFeed(any(), any()) } throws IOException("HTTP $status")
+            vm.load(Locale.US); advanceUntilIdle()
+
+            val busy = vm.state.value
+            assertEquals(4440L, busy.communityItem?.amountMilliBrl)
+            assertTrue(busy.communityStale, "HTTP $status: the kept price is shown as current")
+            assertTrue(busy.priceUnavailable, "HTTP $status: the page offers no new attempt")
+            assertFalse(busy.pricesStale, "the official prices are fresh")
+            assertFalse(busy.identityStale)
+
+            answersEverything()
+            vm.load(Locale.US); advanceUntilIdle()
+            assertEquals(shown, vm.state.value)
+        }
+    }
+
+    @Test fun aRefusedCityFeedNeverSaysThatThereIsNoCommunityPrice() = runTest(dispatcher) {
+        answersEverything()
+        coEvery { cityFeed(any(), any()) } throws IOException("HTTP 429")
+        val vm = vm(); vm.load(Locale.US); advanceUntilIdle()
+        assertNull(vm.state.value.communityItem)
+        assertFalse(vm.state.value.communityStale)
+        assertTrue(vm.state.value.priceUnavailable)
+    }
+
+    @Test fun aCommunityPriceThatExpiresDuringTheReloadIsNotKept() = runTest(dispatcher) {
+        answersEverything()
+        val vm = vm(); vm.now = { java.time.Instant.parse("2026-10-06T12:59:59Z") }
+        vm.load(Locale.US); advanceUntilIdle()
+
+        for (refusal in listOf({ coEvery { cityFeed(any(), any()) } coAnswers { expire(vm) } }, {
+            refusesEverything()
+            coEvery { detail(id) } coAnswers { expire(vm) }
+        })) {
+            answersEverything()
+            vm.now = { java.time.Instant.parse("2026-10-06T12:59:59Z") }
+            vm.load(Locale.US); advanceUntilIdle()
+            assertEquals(4440L, vm.state.value.communityItem?.amountMilliBrl)
+            refusal()
+            vm.load(Locale.US); advanceUntilIdle()
+            assertNull(vm.state.value.communityItem)
+            assertFalse(vm.state.value.communityStale)
+        }
+    }
+
+    private fun expire(vm: StationPageViewModel): Nothing {
+        vm.now = { java.time.Instant.parse("2026-10-06T13:00:05Z") }
+        throw IOException("HTTP 503")
+    }
+
+    @Test fun refusedOfficialPricesDoNotAgeAFreshCommunityPrice() = runTest(dispatcher) {
+        answersEverything()
+        val vm = vm(); vm.now = { java.time.Instant.parse("2026-10-06T12:10:00Z") }
+        vm.load(Locale.US); advanceUntilIdle()
+        coEvery { prices(any(), any()) } returns CommunityPriceGroupsOutcome.Unavailable(IOException("HTTP 503"))
+        vm.load(Locale.US); advanceUntilIdle()
+        assertTrue(vm.state.value.pricesStale)
+        assertTrue(vm.state.value.priceUnavailable)
+        assertFalse(vm.state.value.communityStale)
     }
 
     @Test fun anAnswerWithoutTheProfileOrThePriceRemovesThem() = runTest(dispatcher) {

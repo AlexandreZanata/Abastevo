@@ -228,7 +228,7 @@ internal fun StationPageContent(
                     }
                     Text(stringResource(R.string.community_confidence_note), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (state.pricesStale) Text(stringResource(R.string.community_stale_label))
+                    if (state.communityStale) Text(stringResource(R.string.community_stale_label))
                 }
             }
             item {

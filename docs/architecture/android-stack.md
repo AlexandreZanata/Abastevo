@@ -206,8 +206,9 @@ dependencies {
   phone without network fails at once, so stored data shows without delay
 - A refused refresh (429, 5xx, no network) keeps data on the home, station list, city
   feed and station pages: station and price reads fall back to the last stored answer,
-  the station page marks what it keeps as old and offers "try again". An expired
-  community price is dropped
+  the station page marks what it keeps as old and offers "try again". Station, official
+  prices and community price are marked each by its own read, because the rate limit
+  covers the city feed alone. An expired community price is dropped
 - Jsoup: parse ANP listing page for `arquivos-lpc/` URLs
 
 ### Parser — Streaming XLSX (custom)

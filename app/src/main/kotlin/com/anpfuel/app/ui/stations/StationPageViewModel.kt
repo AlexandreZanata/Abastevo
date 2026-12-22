@@ -60,7 +60,9 @@ data class StationPageState(
     val loading: Boolean = true,
     val unavailable: Boolean = false,
     val identityStale: Boolean = false,
+    /** The official prices are of an earlier answer; [communityStale] says the same of [communityItem]. */
     val pricesStale: Boolean = false,
+    val communityStale: Boolean = false,
     val priceUnavailable: Boolean = false,
     val accountId: String = "",
     val linkedChargers: List<PlaceDetail> = emptyList(),
@@ -95,7 +97,8 @@ class StationPageViewModel @Inject constructor(
     fun selectFuel(fuel: FuelProduct, locale: Locale) {
         if (fuel == mutable.value.fuel) return
         saved["fuelProduct"] = fuel.name
-        mutable.update { it.copy(fuel = fuel, localDetail = null, officialGroups = emptyList(), communityItem = null, pricesStale = false) }
+        mutable.update { it.copy(fuel = fuel, localDetail = null, officialGroups = emptyList(), communityItem = null,
+            pricesStale = false, communityStale = false) }
         load(locale)
     }
 
@@ -116,8 +119,7 @@ class StationPageViewModel @Inject constructor(
         val request = ++generation
         loadJob?.cancel()
         val fuel = mutable.value.fuel
-        mutable.update { it.copy(loading = true, unavailable = false, priceUnavailable = false,
-            communityItem = it.communityItem?.takeIf { item -> item.expiresAt > now() }) }
+        mutable.update { it.withoutExpired().copy(loading = true, unavailable = false, priceUnavailable = false) }
         if (identity == null) {
             mutable.update { it.copy(loading = false, unavailable = true, canonical = null) }
             return
@@ -179,8 +181,8 @@ class StationPageViewModel @Inject constructor(
                 unavailable = station == null && it.name.isEmpty(), priceUnavailable = station == null) }
             if (station == null) {
                 mutable.update {
-                    if (refused) it.copy(pricesStale = it.officialGroups.isNotEmpty() || it.communityItem != null)
-                    else it.copy(profile = null, officialGroups = emptyList(), communityItem = null, pricesStale = false,
+                    if (refused) it.withOldCommunityPrice().copy(pricesStale = it.officialGroups.isNotEmpty())
+                    else it.copy(profile = null, officialGroups = emptyList(), communityItem = null, pricesStale = false, communityStale = false,
                         linkedChargers = if (canonicalRoute == null) emptyList() else it.linkedChargers)
                 }
             } else {
@@ -207,8 +209,7 @@ class StationPageViewModel @Inject constructor(
                         else (profile as? StationProfileOutcome.Found)?.profile?.takeIf { p -> p.stationId == station.stationId },
                     officialGroups = if (pricesRefused) it.officialGroups
                         else found?.groups.orEmpty().filter { g -> g.stationId == station.stationId && g.fuelProductWire == com.anpfuel.data.mapper.WireFuelMapper.toWire(fuel) },
-                    pricesStale = groups is CommunityPriceGroupsOutcome.StaleCache ||
-                        pricesRefused && (it.officialGroups.isNotEmpty() || it.communityItem != null),
+                    pricesStale = groups is CommunityPriceGroupsOutcome.StaleCache || pricesRefused && it.officialGroups.isNotEmpty(),
                     priceUnavailable = groups is CommunityPriceGroupsOutcome.Unavailable || groups is CommunityPriceGroupsOutcome.Disabled) }
                 // Public city feed carries the actual community price (amount +
                 // supporters/confirmations) for this station+fuel when available.
@@ -217,16 +218,26 @@ class StationPageViewModel @Inject constructor(
                 val community = withContext(ioDispatcher) {
                     try {
                         val page = cityFeed.city()?.let { cityFeed(FeedQuery(it, fuel, FeedSort.RECENT)) }
-                        page?.items?.firstOrNull { it.stationId == station.stationId && it.fuel == fuel }
+                        Result.success(page?.items?.firstOrNull { it.stationId == station.stationId && it.fuel == fuel })
                     } catch (cancelled: CancellationException) { throw cancelled }
-                    catch (_: Exception) { mutable.value.communityItem }
+                    catch (error: Exception) { Result.failure(error) }
                 }
                 if (request != generation) return@launch
-                mutable.update { it.copy(communityItem = community) }
+                // The rate limit of the server covers this read and not the ones above, so it can fail alone.
+                mutable.update {
+                    if (community.isSuccess) it.copy(communityItem = community.getOrNull(), communityStale = false)
+                    else it.withOldCommunityPrice().copy(priceUnavailable = true)
+                }
             }
             if (request == generation) mutable.update { it.copy(loading = false) }
         }
     }
+
+    /** What a refused read leaves: a community price that is still valid, marked as old. */
+    private fun StationPageState.withOldCommunityPrice() = withoutExpired().let { it.copy(communityStale = it.communityItem != null) }
+
+    private fun StationPageState.withoutExpired() =
+        if (communityItem == null || communityItem.expiresAt > now()) this else copy(communityItem = null, communityStale = false)
 
     private suspend fun loadLinkedChargers(stationId: String, request: Int) {
         val linked = withContext(ioDispatcher) {
