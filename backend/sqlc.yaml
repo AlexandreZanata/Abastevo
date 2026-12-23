@@ -1278,6 +1278,8 @@ sql:
       - db/migrations/000308_community_driver_aliases.sql
       - db/migrations/000309_community_driver_photos.sql
       - db/migrations/000319_driver_photo_reports.sql
+      - db/migrations/000037_profile_claims.sql
+      - db/migrations/000039_claim_decisions_grants.sql
     gen:
       go:
         package: driverprofile

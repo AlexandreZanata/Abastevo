@@ -52,11 +52,7 @@ type driver struct {
 }
 
 func public(row db.DriverStatsRow) driver {
-	var name *string
-	if row.PublicName.Valid {
-		name = &row.PublicName.String
-	}
-	return driver{row.Alias, name, row.Contributions, row.HasPhoto}
+	return driver{row.Alias, publicName(row.PublicName), row.Contributions, row.HasPhoto}
 }
 
 var errInvalid = errors.New("invalid driver request")
