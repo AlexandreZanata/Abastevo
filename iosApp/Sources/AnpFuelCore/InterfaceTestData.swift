@@ -92,7 +92,7 @@ public enum InterfaceTestData {
         _ = try? store.addRoutePlan(name: "Rota exemplo", points: points, avoid: ["TOLL"], nowMillis: nowMillis, in: guest)
     }
 
-    private struct Place {
+    struct StationPlace {
         let number: Int
         let name: String
         let brand: String
@@ -106,12 +106,14 @@ public enum InterfaceTestData {
         var cnpj: String { "0000000000010\(number)" }
     }
 
+    static func place(_ id: String) -> StationPlace? { places.first { $0.id == id } }
+
     private static let places = [
-        Place(number: 1, name: "POSTO EXEMPLO CENTRO", brand: "BRANCA", address: "AVENIDA MODELO, 100",
+        StationPlace(number: 1, name: "POSTO EXEMPLO CENTRO", brand: "BRANCA", address: "AVENIDA MODELO, 100",
               latitude: -12.5440, longitude: -55.7130, gasolineMilli: 6_190, ethanolMilli: 4_090),
-        Place(number: 2, name: "POSTO EXEMPLO NORTE", brand: "BRANCA", address: "AVENIDA MODELO, 2200",
+        StationPlace(number: 2, name: "POSTO EXEMPLO NORTE", brand: "BRANCA", address: "AVENIDA MODELO, 2200",
               latitude: -12.5290, longitude: -55.7220, gasolineMilli: 6_290, ethanolMilli: 4_190),
-        Place(number: 3, name: "POSTO EXEMPLO SUL", brand: "BRANCA", address: "RUA FICTÍCIA, 45",
+        StationPlace(number: 3, name: "POSTO EXEMPLO SUL", brand: "BRANCA", address: "RUA FICTÍCIA, 45",
               latitude: -12.5580, longitude: -55.7060, gasolineMilli: 6_490, ethanolMilli: 4_290),
     ]
 
@@ -262,6 +264,8 @@ public enum InterfaceTestData {
                 """,
                 "like_count": 12, "dislike_count": 1,
             ]) { old, _ in old }]
+        } else if let station = stationReply(to: url) {
+            body = station
         } else {
             throw HttpClientError.unavailable
         }
@@ -339,7 +343,7 @@ public enum InterfaceTestData {
         ]
     }
 
-    private static func time(_ hoursAgo: Int) -> String {
+    static func time(_ hoursAgo: Int) -> String {
         ISO8601DateFormatter().string(from: Date(timeIntervalSinceNow: Double(-3_600 * hoursAgo)))
     }
 }

@@ -21,7 +21,7 @@ FLOWS = """
 Account|AccountPageViews AccountAccessViews AccountExportViews|AccountAccess AccountDataExport|Reautenticar, trocar e-mail, exportar e apagar a conta
 Auth|AccountAccessViews ProfileTabViews|PortableAuthFlow AccountAccess|Apple, Google, chave, vínculo, cancelamento e recuperação
 BlockedUsers|CommunitySafetyViews|CommunitySafetyClient|Bloquear e desbloquear entre sessões
-Capture|CommunityTabViews ReceiptCameraView|PortableOcrAndFraming PortablePhotoFlow|Câmera real, recusa, OCR, sanitização e falha de envio
+Capture|ContributionFlowModel ContributionFlowViews ContributionStationPickerViews ContributionCameraViews BoardCameraSession BoardVision ContributionReviewViews ReceiptCameraView|ContributionFlow FuelBoardOcr PortableOcrAndFraming PortablePhotoFlow|Câmera real, recusa, OCR, sanitização e falha de envio
 ChargingCommunity|ChargingCommunityViews|ChargingReports|Relato, correção, recusa e reenvio sem duplicação
 ChargingExplore|EvCatalogViews|EvCatalog EvTripPlanning|Filtros, conectores, alcance, rota e dados ausentes
 ChecklistRun|EnterpriseChecklistsView EnterpriseReturnChecklistView|EnterpriseReturnChecklist|Saída, retorno e foto obrigatória com recibo
@@ -50,7 +50,7 @@ MapDownloads|OfflineNavigationViews|NavigationGuidance|Apple Maps com região ba
 MasterExplore|ExploreQuestionsViews|ExploreQuestions|Dúvidas com e sem semana ou cidade disponível
 MonthlyIndicators|LedgerViews LedgerMonthlyExportViews|LedgerLocalAnalysis LedgerServerAnalysis|Mês local, CSV individual e consolidado com expiração
 MyAssets|EnterpriseAssetViews|EnterpriseFieldRecord|Ativos vinculados, medidor e fila
-MyContributions|CommunityTabViews CommunityPublishingViews|CommunityOutbox CommunityWriteWire|Histórico próprio, contagem e reenviar após falha
+MyContributions|MyContributionsViews CommunityPublishingViews|ContributionFlow CommunityOutbox CommunityWriteWire|Histórico próprio, contagem e reenviar após falha
 Notifications|NotificationsViews PersonalInboxView WeatherAlertViews DriverReminderViews AdvancedAlertsView|PersonalInbox WeatherAlert DriverReminders AdvancedAlerts|Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta
 OccurrenceDetail|OccurrenceExplorerViews|OfficialQuality|Origem, data, abrangência e estabelecimento correto
 OccurrenceExplorer|OccurrenceExplorerViews|OfficialQuality|Filtros e ausência de cobertura
@@ -66,7 +66,7 @@ Saved|SavedPlacesSheetView DriverReminderViews|SavedMapStore SavedMapFile Driver
 Settings|SettingsPageViews|DomainAndFeatures|Tema, idioma do sistema, rede, retenção e limpeza
 StationClaim|StationBusinessProfileViews|StationRepresentation|Comprovante privado, titularidade e recusa do servidor
 StationManagement|StationBusinessProfileViews|StationRepresentation|Revisão, resposta e perda da representação
-StationPage|StationDossierViews StationFeedbackCard|StationDossier StationFeedbackJourney|Fontes ANP e comunidade, preço vencido, avaliação e resposta
+StationPage|StationPageViews StationFeedbackCard|StationPageState StationFeedbackJourney|Fontes ANP e comunidade, preço vencido, avaliação e resposta
 StationProfile|StationBusinessProfileViews|StationRepresentation|Página pública sem dados de representantes
 Stations|StationsPageView|AnpOfficialRules DomainAndFeatures|Pesquisa, distância, falta de sinal e ordenação
 SuggestStation|StationSuggestionViews|StationIntake|Sugestão, identificação fiscal, recibo e cancelamento

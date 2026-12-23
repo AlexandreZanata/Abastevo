@@ -364,6 +364,7 @@ struct StationCorrectionEntry: View {
 @MainActor
 private struct StationCorrectionForm: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var app: AppStateViewModel
     let dossier: StationDossier
     let scope: AccountDataExportScope
@@ -408,21 +409,18 @@ private struct StationCorrectionForm: View {
         NavigationStack {
             CardPage {
                 if current {
-                    PageSection {
-                        Text(station.name).font(.titleMedium)
-                        if !station.address.isEmpty { Text(station.address) }
-                        if !online { Text(String(localized: "correction.offline")) }
-                        if let failure { Text(failure).foregroundStyle(AbastevoTheme.errorRed) }
-                        if needsSignIn {
-                            Button(String(localized: "android.notifications_sign_in_action")) {
-                                dismiss()
-                                app.activeSheet = .auth
-                            }
+                    Text(station.name).font(.titleMedium)
+                    if !online { Text(String(localized: "correction.offline")).font(.bodySmall) }
+                    if let failure { Text(failure).foregroundStyle(AbastevoTheme.error(scheme)) }
+                    if needsSignIn {
+                        Button(String(localized: "android.notifications_sign_in_action")) {
+                            dismiss()
+                            app.activeSheet = .auth
                         }
                     }
                     if !needsSignIn && !forbidden {
-                        editor
-                        if request != nil { ProgressView() }
+                        if sent { receipt } else { editor }
+                        if request != nil { ProgressView().frame(maxWidth: .infinity) }
                         history
                     }
                 }
@@ -468,15 +466,22 @@ private struct StationCorrectionForm: View {
             ? [.displayName, .address, .operatingStatus] : [.displayName, .operatingStatus]
     }
 
+    /// Android closes its dialog with this answer. Here the list below already shows the new request.
+    @ViewBuilder
+    private var receipt: some View {
+        Text(String(localized: "android.station_correction_sent"))
+        Button(String(localized: "android.feed_close")) { dismiss() }.buttonStyle(.abastevoText)
+    }
+
+    @ViewBuilder
     private var editor: some View {
-        PageSection {
+        VStack(alignment: .leading, spacing: 6) {
             Text(String(localized: "android.station_correction_review"))
-            ChipPicker(title: String(localized: "correction.field"), values: fields, selection: $field) {
-                $0 == .operatingStatus ? String(localized: "android.station_correction_closed") : Self.label($0)
-            }
-            .onChange(of: field) { _, _ in
-                text = ""
-                edited()
+            ForEach(fields, id: \.self) { option in
+                PillButton(
+                    title: option == .operatingStatus ? String(localized: "android.station_correction_closed") : Self.label(option),
+                    selected: option == field
+                ) { choose(option) }
             }
             if field != .operatingStatus {
                 FormField(Self.label(field), text: Binding(get: { text }, set: { value in
@@ -484,23 +489,29 @@ private struct StationCorrectionForm: View {
                     text = value
                     edited()
                 }))
-                Text(String(localized: "correction.privacy")).font(.bodySmall)
+                Text(String(localized: "correction.privacy")).font(.bodySmall).foregroundStyle(.secondary)
                 if !text.isEmpty && draft == nil {
-                    Text(String(localized: "android.suggest_invalid")).foregroundStyle(AbastevoTheme.errorRed)
+                    Text(String(localized: "android.suggest_invalid")).foregroundStyle(AbastevoTheme.error(scheme))
                 }
             }
-            if sent { Text(String(localized: "android.station_correction_sent")) }
-            if openField {
-                Text(String(localized: "correction.open"))
-            } else {
-                Button(String(localized: "android.suggest_submit")) {
-                    if let draft, online, request == nil { request = Request(.submit(draft)) }
-                }
-                .buttonStyle(.abastevoWideFilled)
-                .disabled(draft == nil || !online)
-            }
+            if openField { Text(String(localized: "correction.open")) }
         }
         .disabled(request != nil)
+        VStack(spacing: 4) {
+            Button(String(localized: "android.suggest_submit")) {
+                if let draft, online, request == nil { request = Request(.submit(draft)) }
+            }
+            .buttonStyle(.abastevoWideFilled)
+            .disabled(draft == nil || !online || openField || request != nil)
+            Button(String(localized: "android.action_cancel")) { dismiss() }.buttonStyle(.abastevoWideText)
+        }
+    }
+
+    private func choose(_ option: StationCorrection.Field) {
+        guard option != field else { return }
+        field = option
+        text = ""
+        edited()
     }
 
     @ViewBuilder

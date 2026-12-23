@@ -370,15 +370,24 @@ extension EnvironmentValues {
     }
 }
 
+/// A page whose own fixed button takes the place of the bottom bar, as the price review.
+struct HidesTabBar: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 /// Android keeps the bottom bar on inner pages. A page covers the shell, so it carries its own.
 struct AbastevoPage<Content: View>: View {
     let onSelectTab: (AppTab) -> Void
     @ViewBuilder let content: () -> Content
+    @State private var hidesTabBar = false
 
     var body: some View {
         VStack(spacing: 0) {
-            content().frame(maxWidth: .infinity, maxHeight: .infinity)
-            AbastevoBottomTabBar(selectedTab: nil, onSelectTab: onSelectTab)
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onPreferenceChange(HidesTabBar.self) { [$hidesTabBar] in $hidesTabBar.wrappedValue = $0 }
+            if !hidesTabBar { AbastevoBottomTabBar(selectedTab: nil, onSelectTab: onSelectTab) }
         }
         .background(AbastevoTheme.ink.ignoresSafeArea())
         .environment(\.tabOpener, TabOpener(open: onSelectTab))

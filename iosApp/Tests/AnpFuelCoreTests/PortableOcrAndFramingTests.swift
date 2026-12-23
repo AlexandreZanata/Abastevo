@@ -140,6 +140,15 @@ extension PortableOcrAndFramingTests {
 }
 
 extension PortableOcrAndFramingTests {
+    func testTheFrameMovesWithTheZoomAroundTheCentreAndLeavesWithTheBoard() throws {
+        let board = try XCTUnwrap(LiveBoardZoom.Board(left: 0.4, top: 0.4, right: 0.6, bottom: 0.6))
+        let near = try XCTUnwrap(board.zoomed(by: 2))
+        XCTAssertEqual(near.left, 0.3, accuracy: 0.000_1)
+        XCTAssertEqual(near.bottom, 0.7, accuracy: 0.000_1)
+        let corner = try XCTUnwrap(LiveBoardZoom.Board(left: 0, top: 0, right: 0.1, bottom: 0.1))
+        XCTAssertNil(corner.zoomed(by: 3), "A board outside the picture has no frame")
+    }
+
     func testZoomHoldsAcrossDisjointSightingsAndResetsAfterChangingTheLens() throws {
         let first = try XCTUnwrap(LiveBoardZoom.Board(left: 0.2, top: 0.2, right: 0.3, bottom: 0.3))
         let second = try XCTUnwrap(LiveBoardZoom.Board(left: 0.5, top: 0.5, right: 0.6, bottom: 0.6))

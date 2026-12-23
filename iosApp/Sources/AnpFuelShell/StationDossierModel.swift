@@ -1,25 +1,42 @@
 import SwiftUI
 import AnpFuelCore
 
+/// One station: its directory record, its official prices and its community prices. Reloading keeps the page as it is
+/// until an answer arrives; `StationPageState` says what a refusal leaves.
 @MainActor
 final class StationDossierModel: ObservableObject {
     enum IdentityState: Equatable {
         case loading, resolved, unavailable, notFound
     }
 
-    @Published private(set) var identity: StationDossier?
-    @Published private(set) var identityState: IdentityState = .loading
-    @Published private(set) var officialRead: OfficialPriceRead?
-    @Published private(set) var community: [FuelProduct: StationDossierCommunityPrice] = [:]
-    @Published private(set) var priceState: PublicReadState = .loading
+    @Published private(set) var page = StationPageState()
+    /// Prices saved on the device, for a station whose prices this visit never got from the server.
+    @Published private(set) var stored: OfficialPriceRead?
     @Published private(set) var loadedOrigin: String?
     @Published private(set) var loadedSeedId: String?
 
     private var generation = UUID()
 
-    var canonicalStation: StationRecord? {
-        guard identityState == .resolved else { return nil }
-        return identity?.station
+    var identity: StationDossier? { page.dossier }
+    var canonicalStation: StationRecord? { page.dossier?.station }
+    var community: [FuelProduct: StationDossierCommunityPrice] { page.community }
+
+    var officialRead: OfficialPriceRead? {
+        page.official.map { OfficialPriceRead(prices: $0, source: .live) } ?? stored
+    }
+
+    var identityState: IdentityState {
+        if page.dossier != nil { return .resolved }
+        switch page.directory {
+        case .loading, .confirmed: return .loading
+        case .refused: return .unavailable
+        case .notFound: return .notFound
+        }
+    }
+
+    var priceState: PublicReadState {
+        if page.official != nil { return .loaded }
+        return page.isLoading ? .loading : .unavailable
     }
 
     func matches(seed: StationRecord, origin: String) -> Bool {
@@ -30,64 +47,69 @@ final class StationDossierModel: ObservableObject {
         let token = UUID()
         generation = token
         let origin = host.snapshot.apiEnvironment.origin
-        loadedOrigin = origin
-        loadedSeedId = seed.id
-        identityState = .loading
-        identity = nil
-        officialRead = nil
-        community = [:]
-        priceState = .loading
+        if !matches(seed: seed, origin: origin) {
+            loadedOrigin = origin
+            loadedSeedId = seed.id
+            page = StationPageState()
+            stored = nil
+        }
+        page.reload(at: Date())
         guard let key = StationDossierIdentity.from(seed) else {
-            identityState = .unavailable
-            priceState = .unavailable
+            page.refuseDirectory(at: Date())
             return
         }
+        var isConfirmed = false
         do {
             let client = try host.socialReadClient()
             let resolved = try await client.fetchStationDossier(key)
             guard active(host, origin: origin, token: token) else { return }
-            identity = resolved
-            identityState = .resolved
-
+            page.confirm(resolved)
+            isConfirmed = true
             let prices = try await client.fetchStationDossierPrices(stationId: resolved.station.id)
             guard active(host, origin: origin, token: token) else { return }
-            officialRead = OfficialPriceRead(prices: prices.official, source: .live)
-            community = prices.community
-            priceState = .loaded
+            page.fill(prices)
+            stored = nil
             host.publicReadCache.saveStationPrices(
                 origin: origin, stationId: resolved.station.id,
                 municipalityCode: resolved.station.municipalityCode, prices: prices.official
             )
         } catch {
             guard active(host, origin: origin, token: token) else { return }
-            if identity == nil, let error = error as? HttpClientError, case .httpStatus(404, _) = error {
-                identityState = .notFound
-                priceState = .unavailable
-                return
+            if isConfirmed {
+                page.refusePrices(at: Date())
+            } else if let error = error as? HttpClientError, case .httpStatus(404, _) = error {
+                page.forget()
+            } else {
+                page.refuseDirectory(at: Date())
             }
-            if identity == nil { identityState = .unavailable }
-            priceState = .unavailable
-            let knownStation = identity?.station ?? seed
-            if case .canonical = key,
-               let cached = host.publicReadCache.stationPrices(origin: origin, stationId: knownStation.id) {
-                officialRead = OfficialPriceRead(
-                    prices: cached.prices.map(\.officialPrice),
-                    source: .cached(Date(timeIntervalSince1970: TimeInterval(cached.savedAtEpochSeconds)))
-                )
-                return
-            }
-            if let week = host.anpSurvey.displayWeek {
-                let rows = host.anpSurvey.stationWeekPrices(cnpj: knownStation.cnpj)
-                if !rows.isEmpty {
-                    officialRead = OfficialPriceRead(prices: AnpOfficialRules.officialPrices(rows, week: week), source: .anpDownload(week))
-                }
-            }
+            if page.official == nil { stored = savedPrices(seed, key: key, origin: origin, host: host) }
         }
     }
 
-    /// The district feed is a fallback only for the same verified station and fuel, never for an explicit projection refusal.
-    func feedFallback(for fuel: FuelProduct, on host: AppStateViewModel) -> CommunityPriceObservation? {
-        guard community[fuel] == nil, let station = canonicalStation,
+    /// The last saved answer of this server, else the downloaded ANP week matched by CNPJ. Each keeps its date.
+    private func savedPrices(
+        _ seed: StationRecord, key: StationDossierIdentity, origin: String, host: AppStateViewModel
+    ) -> OfficialPriceRead? {
+        let station = canonicalStation ?? seed
+        if case .canonical = key {
+            // The directory answered that this station is not there.
+            if page.directory == .notFound { return nil }
+            if let cached = host.publicReadCache.stationPrices(origin: origin, stationId: station.id) {
+                return OfficialPriceRead(
+                    prices: cached.prices.map(\.officialPrice),
+                    source: .cached(Date(timeIntervalSince1970: TimeInterval(cached.savedAtEpochSeconds)))
+                )
+            }
+        }
+        guard let week = host.anpSurvey.displayWeek else { return nil }
+        let rows = host.anpSurvey.stationWeekPrices(cnpj: station.cnpj)
+        return rows.isEmpty ? nil : OfficialPriceRead(prices: AnpOfficialRules.officialPrices(rows, week: week), source: .anpDownload(week))
+    }
+
+    /// The city feed carries the community price with the reference that votes and reports need, for the same verified
+    /// station and fuel only.
+    func feedPrice(for fuel: FuelProduct, on host: AppStateViewModel) -> CommunityPriceObservation? {
+        guard let station = canonicalStation,
               host.selectedMunicipality?.ibgeCode == station.municipalityCode else { return nil }
         return host.communityObservation(stationId: station.id, product: fuel)
     }

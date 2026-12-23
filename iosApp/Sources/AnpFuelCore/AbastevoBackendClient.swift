@@ -219,18 +219,22 @@ public struct NearbyStationMatch: Sendable {
 /// B-BR-LOC-01. Count plausible branches across municipal borders before
 /// filtering by city. Same-name stations with distinct identifiers stay distinct.
 public struct PhotoStationChoices: Sendable {
+    /// Every station with a pin around the driver, nearest first: they lead the list and carry the distances.
+    public let around: [NearbyStationMatch]
+    /// Close enough to be the station of the photo, on either side of a city border. The driver chooses.
     public let candidates: [NearbyStationMatch]
     public let suggestion: NearbyStationMatch?
 
     public init(matches: [NearbyStationMatch], accuracy: Double, city: Municipality?) {
         let margin = accuracy.isFinite && accuracy > 0 ? accuracy : 0
         var seen: Set<String> = []
-        let pinned = matches.filter { $0.hasMapPin && (0...(250 + margin)).contains($0.distanceMeters) }
+        around = matches.filter { $0.hasMapPin && $0.distanceMeters.isFinite && $0.distanceMeters >= 0 }
             .sorted { $0.distanceMeters < $1.distanceMeters }
             .filter { seen.insert($0.stationId.lowercased()).inserted }
+        let pinned = around.filter { $0.distanceMeters <= 250 + margin }
         let plausible = pinned.filter { $0.distanceMeters <= 100 + margin }
         let local = pinned.filter { city != nil && $0.state == city?.state && $0.municipalityCode == city?.ibgeCode }
-        candidates = local
+        candidates = pinned
         if margin > 0, margin <= 50, plausible.count == 1, let nearest = plausible.first,
            nearest.distanceMeters + margin <= 100, local.first?.stationId == nearest.stationId {
             suggestion = nearest
@@ -664,7 +668,7 @@ public final class AbastevoHttpClient: AuthAccountApi {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await readTwice(request)
         if data.count > maxBytes { throw HttpClientError.oversizedResponse }
         guard let http = response as? HTTPURLResponse else { throw HttpClientError.unavailable }
         guard (200..<300).contains(http.statusCode) else {
@@ -672,6 +676,26 @@ public final class AbastevoHttpClient: AuthAccountApi {
             throw HttpClientError.unavailable
         }
         return data
+    }
+
+    private func readTwice(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        let wait: Int
+        do {
+            let answer = try await session.data(for: request)
+            guard let http = answer.1 as? HTTPURLResponse,
+                  let asked = PublicReadRepetition.wait(
+                    status: http.statusCode,
+                    retryAfterSeconds: SignedRequestProfile.retryAfterSeconds(
+                        http.value(forHTTPHeaderField: "Retry-After"), nowEpochSeconds: Int64(Date().timeIntervalSince1970)
+                    )
+                  ) else { return answer }
+            wait = asked
+        } catch {
+            guard let asked = PublicReadRepetition.wait(after: error) else { throw error }
+            wait = asked
+        }
+        try await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000)
+        return try await session.data(for: request)
     }
 
     private enum AuthHttpResult {

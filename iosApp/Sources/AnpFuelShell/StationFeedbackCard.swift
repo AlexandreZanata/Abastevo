@@ -1,8 +1,11 @@
 import SwiftUI
 import AnpFuelCore
 
+/// Ratings and comments about one fuel of a station, in one card as on Android. Replies and the changes of an own
+/// comment are extra on iPhone.
 @MainActor
 struct StationFeedbackCard: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var safety: CommunitySafetyViewModel
     let station: StationRecord
@@ -83,19 +86,16 @@ struct StationFeedbackCard: View {
 
     var body: some View {
         let readID = ReadID(scope: scope, blockRevision: safety.revision)
-        EnergiaCard {
-            Text(String(localized: "android.station_page_experience_title")).font(.titleMedium)
+        StationSectionCard(title: String(localized: "android.station_page_experience_title")) {
             Text(String(localized: "android.station_page_experience_note"))
-                .font(.bodySmall)
-                .foregroundStyle(.secondary)
+                .font(.bodyMedium)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
             ratingSection
-            Divider()
-            Text(String(localized: "android.station_feedback_title")).font(.titleMedium)
-            commentSection
-            if let notice {
-                Text(notice).font(.bodySmall)
-            }
+            RowDivider()
+            if let notice { Text(notice).font(.bodyLarge) }
             CommunitySafetyNoticeLine(model: safety)
+            commentSection
+            StationCommentComposer(viewModel: app, station: station)
         }
         .task(id: readID) {
             comments = []
@@ -138,128 +138,134 @@ struct StationFeedbackCard: View {
 
     @ViewBuilder
     private var ratingSection: some View {
-        if let stats = ratingStats {
-            if let mean = stats.meanTenths {
-                let value = (Decimal(mean) / 10).formatted(.number.precision(.fractionLength(1)))
-                Text(String(localized: "station.feedback.rating_summary", defaultValue: "\(value) stars · ratings: \(stats.count.formatted())"))
-                    .font(.bodyMedium)
-            } else {
-                Text(String(localized: "android.station_page_rating_empty")).font(.bodyMedium)
-            }
-        }
+        if let stats = ratingStats { summary(stats) }
+        if isWriting { ProgressView().progressViewStyle(.linear).accessibilityLabel(String(localized: "android.a11y_loading")) }
         if let ratingError {
-            Text(ratingError).font(.bodySmall)
+            Text(ratingError).font(.bodyLarge)
             Button(String(localized: "android.action_retry")) { Task { await loadStats() } }
                 .buttonStyle(.abastevoText)
+                .disabled(isWriting)
         }
         if scope.accountId == nil {
-            Button(String(localized: "android.station_feedback_guest")) { app.activeSheet = .auth }
-                .buttonStyle(.abastevoOutlined)
+            Text(String(localized: "android.station_feedback_guest")).font(.bodyLarge)
+            Button(String(localized: "android.auth_title")) { app.activeSheet = .auth }
+                .buttonStyle(.abastevoWideOutlined)
         } else {
-            HStack(spacing: 0) {
-                ForEach(1...5, id: \.self) { stars in
-                    Button { selectedStars = stars } label: {
-                        Image(systemName: stars <= selectedStars ? "star.fill" : "star")
-                            .font(.title3)
-                            .foregroundStyle(AbastevoTheme.accentLight)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(stars.formatted()) ★")
-                    .accessibilityAddTraits(stars == selectedStars ? .isSelected : [])
-                }
-            }
-            .disabled(isWriting)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(String(localized: "android.station_feedback_rate"))
-            Button(String(localized: "android.station_page_rating_save")) {
-                startWrite(.rate(selectedStars))
-            }
-            .buttonStyle(.abastevoWideFilled)
-            .disabled(isWriting || selectedStars == 0)
-            Button(String(localized: "android.station_feedback_delete_rating"), role: .destructive) {
-                startWrite(.removeRating)
-            }
-            .buttonStyle(.abastevoText)
-            .disabled(isWriting)
+            stars
+            Button(String(localized: "android.station_page_rating_save")) { startWrite(.rate(selectedStars)) }
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(isWriting || selectedStars == 0)
+            Button(String(localized: "android.station_feedback_delete_rating")) { startWrite(.removeRating) }
+                .buttonStyle(.abastevoText)
+                .disabled(isWriting)
         }
+    }
+
+    @ViewBuilder
+    private func summary(_ stats: StationRatingStats) -> some View {
+        if let mean = stats.meanTenths {
+            let value = (Decimal(mean) / 10).formatted(.number.precision(.fractionLength(1)))
+            Text(String(format: String(localized: "android.station_page_rating_summary"), value, stats.count)).font(.titleMediumBold)
+        } else {
+            Text(String(localized: "android.station_page_rating_empty")).font(.bodyLarge)
+        }
+    }
+
+    private var stars: some View {
+        HStack(spacing: 0) {
+            ForEach(1...5, id: \.self) { value in
+                Button { selectedStars = value } label: {
+                    AbIcon(value <= selectedStars ? "star" : "star_outline")
+                        .foregroundStyle(AbastevoTheme.primary(scheme))
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: "\(value.formatted()) ★"))
+                .accessibilityAddTraits(value == selectedStars ? .isSelected : [])
+            }
+        }
+        .disabled(isWriting)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(String(localized: "android.station_feedback_rate"))
     }
 
     @ViewBuilder
     private var commentSection: some View {
         if loadingComments && comments.isEmpty {
-            ProgressView(String(localized: "android.station_page_feedback_loading"))
-        } else if let commentError {
-            Text(commentError).font(.bodySmall)
+            ProgressView().progressViewStyle(.linear)
+            Text(String(localized: "android.station_page_feedback_loading")).font(.bodyLarge)
+        } else if commentError == nil && comments.isEmpty {
+            Text(String(localized: "android.station_page_feedback_empty")).font(.bodyLarge)
+        }
+        ForEach(comments.filter { !safety.isLocallyHidden(reference($0)) }) { comment in
+            thread(comment)
+            RowDivider()
+        }
+        if let commentError {
+            Text(comments.isEmpty ? commentError : String(localized: "android.station_feedback_show_more_failed")).font(.bodyLarge)
             Button(String(localized: "android.action_retry")) { Task { await loadComments(after: cursor) } }
                 .buttonStyle(.abastevoText)
                 .disabled(loadingComments)
-        } else if comments.isEmpty {
-            Text(String(localized: "android.station_page_feedback_empty")).font(.bodyMedium)
+        } else if let cursor {
+            Button(String(localized: "android.station_feedback_show_more")) { Task { await loadComments(after: cursor) } }
+                .buttonStyle(.abastevoText)
+                .disabled(loadingComments)
         }
-        ForEach(comments) { comment in
-            if !safety.isLocallyHidden(reference(comment)) {
-                commentRow(comment, canReply: true)
-                if let loaded = replies[comment.id] {
-                    ForEach(loaded) { reply in
-                        if !safety.isLocallyHidden(reference(reply)) {
-                            commentRow(reply, canReply: false)
-                                .padding(.leading, 16)
-                        }
-                    }
-                }
-                if replies[comment.id] == nil || replyCursors[comment.id] != nil {
-                    Button(String(localized: "station.feedback.show_replies")) {
-                        Task { await loadReplies(to: comment, after: replyCursors[comment.id]) }
-                    }
-                    .buttonStyle(.abastevoText)
-                    .disabled(loadingReplies[comment.id] != nil)
-                }
+    }
+
+    @ViewBuilder
+    private func thread(_ comment: PublicStationComment) -> some View {
+        commentRow(comment, canReply: true)
+        if let loaded = replies[comment.id] {
+            ForEach(loaded.filter { !safety.isLocallyHidden(reference($0)) }) { reply in
+                commentRow(reply, canReply: false).padding(.leading, 16)
             }
         }
-        if let cursor {
-            Button(String(localized: "android.station_feedback_show_more")) {
-                Task { await loadComments(after: cursor) }
+        if replies[comment.id] == nil || replyCursors[comment.id] != nil {
+            Button(String(localized: "station.feedback.show_replies")) {
+                Task { await loadReplies(to: comment, after: replyCursors[comment.id]) }
             }
             .buttonStyle(.abastevoText)
-            .disabled(loadingComments)
+            .disabled(loadingReplies[comment.id] != nil)
         }
     }
 
     private func commentRow(_ comment: PublicStationComment, canReply: Bool) -> some View {
         let isOwn = ownedComments.contains(comment.id.lowercased())
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text(comment.publicAlias).font(.labelMedium)
-                Spacer()
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(comment.publicAlias).font(.labelLarge).frame(maxWidth: .infinity, alignment: .leading)
                 if isOwn {
-                    Menu {
-                        Button(String(localized: "station.feedback.edit")) {
-                            editor = Editor(mode: .edit, comment: comment)
-                        }.disabled(comment.revision == nil)
-                        Button(String(localized: "station.feedback.remove"), role: .destructive) { confirmation = comment }
-                    } label: {
-                        Label(String(localized: "station.feedback.comment_actions"), systemImage: "ellipsis.circle")
-                            .labelStyle(.iconOnly)
-                    }
+                    ownMenu(comment)
                 } else {
                     CommunitySafetyActions(model: safety, reference: reference(comment), onSignIn: { app.activeSheet = .auth })
                 }
             }
-            Text(comment.text)
-            if !isOwn {
-                StationCommentVoteBar(viewModel: app, commentId: comment.id)
-            }
-            if canReply {
-                Button(String(localized: "station.feedback.reply")) {
-                    if scope.accountId == nil { app.activeSheet = .auth }
-                    else { editor = Editor(mode: .reply, comment: comment) }
+            Text(comment.text).font(.bodyMedium)
+            if scope.accountId != nil {
+                FlowRow {
+                    if !isOwn { StationCommentVoteBar(viewModel: app, commentId: comment.id) }
+                    if canReply {
+                        Button(String(localized: "station.feedback.reply")) { editor = Editor(mode: .reply, comment: comment) }
+                            .buttonStyle(.abastevoText)
+                            .disabled(isWriting)
+                    }
                 }
-                .buttonStyle(.abastevoText)
-                .disabled(isWriting)
             }
         }
+    }
+
+    private func ownMenu(_ comment: PublicStationComment) -> some View {
+        Menu {
+            Button(String(localized: "station.feedback.edit")) { editor = Editor(mode: .edit, comment: comment) }
+                .disabled(comment.revision == nil)
+            Button(String(localized: "station.feedback.remove"), role: .destructive) { confirmation = comment }
+        } label: {
+            AbIcon("more_vert").frame(width: 48, height: 48).contentShape(Rectangle())
+        }
+        .disabled(isWriting)
+        .accessibilityLabel(String(localized: "station.feedback.comment_actions"))
     }
 
     private func reference(_ comment: PublicStationComment) -> CommunitySafetyReference {

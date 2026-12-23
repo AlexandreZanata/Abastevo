@@ -175,7 +175,9 @@ class IosAppIntegrityTests(unittest.TestCase):
             "AnpFuelApp.swift",
             "AppStateViewModel.swift",
             "CommunityPublishingViews.swift",
-            "CommunityTabViews.swift",
+            "CommunityFeedViews.swift",
+            "ContributionFlowModel.swift",
+            "ContributionFlowViews.swift",
             "DesignSystem.swift",
             "EnterpriseCoordinator.swift",
             "EnterpriseHubViews.swift",
@@ -185,6 +187,7 @@ class IosAppIntegrityTests(unittest.TestCase):
             "LedgerCoordinator.swift",
             "LedgerViews.swift",
             "MapTabViews.swift",
+            "MyContributionsViews.swift", "StationPageViews.swift",
             "OnboardingAndTermsViews.swift",
             "ProfileHomeView.swift",
             "ProfileTabViews.swift",
@@ -993,10 +996,11 @@ class IosAppIntegrityTests(unittest.TestCase):
 
     def test_map_routes_and_download_state_have_no_sample_data(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
-        explore = (shell / "ExploreTabViews.swift").read_text(encoding="utf-8")
+        page = (shell / "StationPageViews.swift").read_text(encoding="utf-8")
         maps = (shell / "MapTabViews.swift").read_text(encoding="utf-8")
-        self.assertIn("NativeRouteSheetView(viewModel: viewModel, station: station)", explore)
         dossier = (IOS_ROOT / "Sources/AnpFuelCore/StationDossier.swift").read_text(encoding="utf-8")
+        self.assertIn("NativeRouteSheetView(viewModel: viewModel, station: shown)", page)
+        self.assertIn("!station.pinTier.allowsMapPin", page)
         self.assertIn("MapStationRoute.pin(for: station)", maps)
         self.assertIn("station.pinTier.allowsMapPin", dossier)
         view = (shell / "ActiveNavigationViews.swift").read_text(encoding="utf-8")
