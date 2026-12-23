@@ -169,7 +169,11 @@ struct MapDiscoverySearchSheet: View {
                 }
             }
             .onAppear {
-                if text.isEmpty, let destination { text = destination }
+                // A written address is searched at once, as on Android. The driver still picks the place.
+                if text.isEmpty, let destination {
+                    text = destination
+                    submittedQuery = StationDossierCodec.normalizedSearch(destination)
+                }
             }
             .task(id: Request(scope: activeScope, refreshID: refreshID)) {
                 if let scope = activeScope, destination != nil {

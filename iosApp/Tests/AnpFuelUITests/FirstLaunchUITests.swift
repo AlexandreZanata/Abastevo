@@ -1231,7 +1231,11 @@ final class FirstLaunchUITests: XCTestCase {
         let mission = [hub, "android.enterprise_trips_open", "android.enterprise_missions_open"]
         page("mission", tab: "profile", mission, in: app, parts: 2)
         verifyMissionDecline(in: app)
+        // The text of the company is only searched. The driver picks the place before there is a route
+        // (Android `NativeRouteSheet.kt`, `initialDestinationQuery`).
         page("mission-navigate", tab: "profile", mission + ["android.enterprise_route_navigate"], in: app)
+        XCTAssertEqual(app.searchFields.firstMatch.value as? String, "Filial Modelo, Avenida Modelo, 900")
+        XCTAssertFalse(app.buttons["map.route.close"].firstMatch.exists)
         verifyReturnedTrip(in: app)
         verifySignOutQuestion(in: app)
         XCTAssertEqual(app.state, .runningForeground)
@@ -1609,7 +1613,7 @@ final class FirstLaunchUITests: XCTestCase {
             guard tapDestination(key, button: button, in: app) else { return }
         }
         // A route covers the screen with its map and leaves by its own button, as on Android.
-        if ["trip-route", "mission-navigate", "saved-route"].contains(name) {
+        if ["trip-route", "saved-route"].contains(name) {
             XCTAssertTrue(app.buttons["map.route.close"].firstMatch.waitForExistence(timeout: 15)
                 || app.buttons["map.route.editor.close"].firstMatch.waitForExistence(timeout: 5), "\(name) must show the way back")
             captureWithScroll(app, name, parts: parts)

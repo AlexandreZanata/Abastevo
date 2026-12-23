@@ -129,13 +129,13 @@ jobs:
       - name: Run XCTest
         working-directory: iosApp
         run: |
-          # An app that stops answering leaves no reason in the result: after 40 busy seconds, write down what it does.
+          # An app that stops answering leaves no reason in the result: after 20 busy seconds, write down what it does.
           (
             busy=0
             while sleep 10; do
               app=$(ps -axo pid=,%cpu=,comm= | awk '$3 ~ /AnpFuel\.app\/AnpFuel$/ && $2 > 90 {print $1; exit}')
               if [ -n "$app" ]; then busy=$((busy + 1)); else busy=0; fi
-              if [ "$busy" -eq 4 ]; then date -u +%T; sudo sample "$app" 3 -mayDie; fi
+              if [ "$busy" -eq 2 ]; then date -u +%T; sudo sample "$app" 3 -mayDie; fi
             done
           ) > "$RUNNER_TEMP/busy-app.log" 2>&1 &
           # The longest walk takes 9 minutes on a slow runner. A test that hangs ends alone, not with the whole job.
