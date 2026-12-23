@@ -55,8 +55,8 @@ class Partial(ExpenseSession):
 def exercise(browser, origin, screenshots):
     case, errors = Case(), []
     first, second, author = Partial(case, "first"), Partial(case, "second"), Partial(case, "author", mine=True)
-    one_context, one = session(browser, origin, first, errors)
-    two_context, two = session(browser, origin, second, errors)
+    one_context, one = session(browser, origin, first, errors, section="expenses")
+    two_context, two = session(browser, origin, second, errors, section="expenses")
     asked = []
     one.on("dialog", lambda dialog: asked.append(dialog.message))
     amount, reason, status, action = (one.locator("#expenses-" + x) for x in ("approved", "reason", "status", "action"))
@@ -123,7 +123,7 @@ def exercise(browser, origin, screenshots):
     expect(two.locator("#expenses-list li")).to_contain_text("Parte da empresa enviada R$ 60,10 · Valor aprovado para a empresa R$ 40,00 · Aprovada")
 
     # The author reads what was sent, what was approved and why.
-    own_context, own = session(browser, origin, author, errors)
+    own_context, own = session(browser, origin, author, errors, section="expenses")
     own.locator("#expenses-submitted").click()
     own.locator("#expenses-list button").click()
     fields = own.locator("#expenses-fields")

@@ -13,6 +13,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from checkpanel import ACCOUNT, AT, DIST, ORG, Dist, session, uid
 from tripreviews import BASE, DATA, SECOND, Reviews, viewport_checks
+from panels import open_section
 
 REPORT = uid(707)
 GRANT = "synthetic-report-grant_43"
@@ -76,10 +77,10 @@ class Reports(Reviews):
 def exercise(browser, origin, screenshots):
     errors = []
     api = Reports()
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="exports")
     exports, audit = page.locator("#exports-panel"), page.locator("#audit-panel")
     expect(exports).to_be_visible()
-    expect(audit).to_be_visible()
+    expect(audit).to_be_hidden()
     assert not any("/reports/exports/" in path for path in api.calls)
     kinds = page.locator("#exports-kind")
     assert "rpt.trip_logbook.pdf" not in kinds.locator("option").evaluate_all("opts => opts.map(o => o.value)")
@@ -107,6 +108,7 @@ def exercise(browser, origin, screenshots):
     assert Path(download.value.path()).read_bytes() == CSV
     assert GRANT not in page.content() and not exports.locator("a").count()
     assert len(api.operations) == 1 and api.downloads == 1
+    open_section(page, "audit")
     page.locator("#audit-category").select_option("SENSITIVE_ACCESS")
     page.locator("#audit-target_id").fill(REPORT)
     page.locator("#audit-recorded_from").fill("2026-11-01T00:00")
@@ -120,6 +122,7 @@ def exercise(browser, origin, screenshots):
     expect(page.locator("#audit-list")).to_contain_text(REPORT)
     viewport_checks(page, "audit", screenshots)
     api.swap = True
+    open_section(page, "exports")
     page.locator("#exports-download").click()
     expect(page.locator("#exports-status")).to_contain_text("Não foi possível")
     assert api.downloads == 1

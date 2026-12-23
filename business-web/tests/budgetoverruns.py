@@ -12,6 +12,7 @@ from checkpanel import AT, DIST, VEHICLE, Dist, session, uid
 from expensereviews import EXPENSE, ExpenseSession
 from fuelamendments import Amendments
 from tripreviews import BASE, DATA, FUEL, event, viewport_checks
+from panels import offered, open_section
 
 COMPANY_LINE, VEHICLE_LINE, AMENDMENT = uid(130), uid(131), uid(132)
 WHY = "Pneu estourou na estrada"
@@ -116,7 +117,7 @@ def shots(page, scope, screenshots, name):
 def exercise(browser, origin, screenshots):
     budget, errors = Budget(), []
     api = Finance(budget)
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="expenses")
     part = lambda name: page.locator("#expenses-" + name)
     box, status, decide = part("overrun"), part("status"), part("decision").get_by_role("button")
     part("load").click()
@@ -130,6 +131,7 @@ def exercise(browser, origin, screenshots):
 
     # Finance allows an exception up to R$ 100,00 above a line.
     rule = lambda name="": page.locator("#budgets-overrun" + name)
+    open_section(page, "budgets")
     rule().locator("summary").click()
     expect(rule("-form")).to_be_hidden()
     rule("-load").click()
@@ -148,15 +150,18 @@ def exercise(browser, origin, screenshots):
     shots(page, "budgets", screenshots, "rule")
 
     # R$ 150,00 is more than that, so nobody is offered an exception.
+    open_section(page, "expenses")
     decide.click()
     expect(page.locator("#expenses-overrun-title")).to_be_focused()
     expect(box).to_contain_text("até R$ 100,00 acima de cada limite. Para aprovar este gasto, é preciso mudar essa regra")
     expect(part("overrun-form")).to_be_hidden()
+    open_section(page, "budgets")
     rule("-maximum").fill("500,00")
     rule("-save").click()
     expect(rule("-now")).to_contain_text("R$ 500,00")
     assert budget.saved == [(True, "10000"), (True, "50000")], budget.saved
 
+    open_section(page, "expenses")
     decide.click()
     expect(part("overrun-form")).to_be_visible()
     lines = part("overrun-lines").locator("> li")
@@ -190,6 +195,7 @@ def exercise(browser, origin, screenshots):
     expect(part("overrun-reason")).to_have_value("")
     assert api.sent[-1]["budget_exception"] == dict(policy_revision=2, reason=WHY, lines=[dict(line_id=COMPANY_LINE, over_centavos="23000"), dict(line_id=VEHICLE_LINE, over_centavos="5000")]), api.sent[-1]
 
+    open_section(page, "budgets")
     page.locator("#budgets-load").click()
     row = page.locator("#budgets-list > li")
     expect(row).to_contain_text("Limite ultrapassado")
@@ -203,8 +209,8 @@ def exercise(browser, origin, screenshots):
     # A correction of a fueling, by who manages no budget and by who finds the line above the maximum.
     facts = dict(policy_revision=2, maximum_centavos="10000", lines=[over(COMPANY_LINE, 15000)])
     for name, api, text in [("other", Fuels("OTHER_PERSON"), "cuide do orçamento de toda a empresa"), ("maximum", Fuels("ABOVE_MAXIMUM", facts), "R$ 150,00")]:
-        context, page = session(browser, origin, api, errors)
-        expect(page.locator("#budgets-panel")).to_be_hidden()
+        context, page = session(browser, origin, api, errors, section="fuels")
+        assert not offered(page, "budgets")
         page.locator("#fuels-all").click()
         page.locator("#fuels-list").get_by_role("button").click()
         page.locator("#fuels-amend-action").select_option("APPROVE")

@@ -10,6 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from checkpanel import AT, DIST, VEHICLE, Dist, session, uid
 from tripreviews import BASE, DATA, DRIVER as PEOPLE, SECOND, Reviews, viewport_checks
+from panels import open_section
 
 TRIP, LATER, DRIVER, RELIEF, HELD, STARTER = (uid(i) for i in range(200, 206))
 DIGEST = "sha256:" + "a" * 64
@@ -67,7 +68,7 @@ class Trips(Reviews):
 
 def exercise(browser, origin, screenshots):
     api, errors = Trips(), []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="running")
     expect(page.locator("#running-panel")).to_be_visible()
     page.locator("#running-load").press("Enter")
     expect(page.locator("#running-list > li")).to_have_count(2)
@@ -98,6 +99,7 @@ def exercise(browser, origin, screenshots):
     expect(page.locator("#running-list > li")).to_have_count(1)
     expect(page.locator("#running-detail")).to_be_hidden()
 
+    open_section(page, "heldtrips")
     page.locator("#heldtrips-load").press("Enter")
     page.locator("#heldtrips-list button").press("Enter")
     expect(page.locator("#heldtrips-heading")).to_be_focused()

@@ -76,7 +76,7 @@ class Templates(MeterApi):
 def exercise(browser, origin, screenshots):
     errors = []
     api = Templates()
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="templates")
     expect(page.locator("#templates-panel")).to_be_visible()
     page.locator("#templates-load").click()
     expect(page.locator("#templates-status")).to_contain_text("Nenhum modelo")

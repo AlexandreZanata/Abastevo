@@ -78,7 +78,7 @@ class Amendments(Reviews):
 
 def exercise(browser, origin, screenshots):
     api, errors = Amendments(), []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="fuels")
     part = lambda name: page.locator("#fuels-" + name)
     fields, status, propose, decision, void = part("fields"), part("status"), part("amend-propose"), part("amend-decision"), part("void")
     part("all").click()

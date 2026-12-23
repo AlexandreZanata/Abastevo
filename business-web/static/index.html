@@ -10,32 +10,18 @@
   <link rel="icon" href="/empresas/assets/favicon-mono.svg" type="image/svg+xml" sizes="any" media="(prefers-color-scheme: light)">
   <link rel="icon" href="/empresas/assets/favicon-dark.svg" type="image/svg+xml" sizes="any" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="/empresas/assets/site.css">
+  <link rel="stylesheet" href="/empresas/assets/portal.css">
   <link rel="stylesheet" href="/empresas/assets/business.css">
+  <script type="module" src="/empresas/assets/portal.js"></script>
   <script type="module" src="/empresas/assets/main.js"></script>
 </head>
-<body>
+<body class="portal">
   <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
   <div class="landing-home company-chrome">
   <!-- SITE_HEADER -->
   </div>
-  <div class="shell-layout">
-    <aside id="workspace-nav" class="workspace-nav" aria-label="Navegação da empresa" hidden>
-      <p class="eyebrow">MEU PAINEL</p>
-      <form id="organization-form" class="organization-form">
-        <label for="organization-select">Empresa atual</label>
-        <select id="organization-select" aria-describedby="organization-help" disabled><option value="">Selecione uma empresa</option></select>
-        <button id="organization-open" class="button-quiet" type="submit" disabled>Abrir empresa</button>
-      </form>
-      <p id="organization-help" class="field-help">Seus acessos aparecerão aqui.</p>
-      <p id="suspended-access" class="field-help" role="status" hidden></p>
-      <nav aria-label="Painel"><a id="overview-link" class="nav-item" href="/empresas/" aria-current="page">Minhas empresas</a><a id="create-company-link" class="nav-item" href="/empresas/criar/">Cadastrar ou retomar empresa</a><a id="company-settings-link" class="nav-item" href="/empresas/" hidden>Configurações da empresa</a></nav>
-      <nav id="section-directory" aria-label="Atalhos do painel" hidden>
-        <label for="section-search">Buscar seção</label>
-        <input id="section-search" type="search" placeholder="Ex.: frota" autocomplete="off" maxlength="60" aria-controls="section-results">
-        <p id="section-feedback" role="status" class="field-help"></p>
-        <div id="section-results"></div>
-      </nav>
-    </aside>
+  <!-- PORTAL_BAR -->
+  <!-- PORTAL_NAV -->
     <main id="main-content" tabindex="-1">
       <section id="invitation-card" class="invitation-card" aria-labelledby="invitation-title" hidden>
         <h2 id="invitation-title" tabindex="-1">Você recebeu um convite</h2>
@@ -74,16 +60,11 @@
         </div>
       </section>
       <section id="workspace" class="workspace" aria-labelledby="page-title" hidden>
-        <p id="workspace-eyebrow" class="eyebrow">VISÃO GERAL</p>
-        <div class="company-context">
-          <p id="selected-company" class="company-name" hidden></p>
-          <button id="workspace-sections" type="button" class="button-quiet" aria-controls="workspace-destination" hidden>Seções</button>
-        </div>
+        <p id="scope-note" role="status" class="setup-notice" hidden></p>
         <div id="workspace-state-card" class="state-card" aria-labelledby="page-title">
           <span id="state-marker" class="state-marker">Seu acesso</span>
           <h1 id="page-title" tabindex="-1">Abastevo Empresas</h1>
           <p id="page-description"></p>
-          <p id="scope-note" role="status" class="setup-notice" hidden></p>
           <button id="finish-setup" type="button" class="button-primary" hidden>Conferir configuração</button>
           <div id="company-choices"></div>
           <div id="overview-progress" hidden>
@@ -95,17 +76,13 @@
               <button id="overview-load" type="button" class="button-primary">Conferir próximos passos</button>
             </div>
           </div>
-          <div class="state-actions">
+          <div id="overview-quick" data-find="off" hidden><h2 id="overview-quick-title">Mais usados</h2><ul id="overview-shortcuts" class="portal-rows" aria-labelledby="overview-quick-title"></ul></div>
+          <div class="state-actions" data-find="off">
             <button id="start-setup" class="button-primary" type="button" hidden>Cadastrar ou retomar empresa</button>
             <button id="retry-button" class="button-quiet" type="button" hidden>Atualizar acessos</button>
             <a id="home-link" class="button-quiet" href="/empresas/" hidden>Voltar ao início</a>
           </div>
         </div>
-        <nav id="workspace-jumps" aria-label="Seções da empresa" hidden>
-          <label for="workspace-destination">Ir para uma seção</label>
-          <select id="workspace-destination"></select>
-          <button type="button" id="workspace-go" class="button-quiet" disabled>Abrir seção</button>
-        </nav>
         <section id="setup-panel" class="setup-panel" aria-labelledby="setup-title" hidden>
           <div class="section-heading"><div><p class="eyebrow">CADASTRO E CONFIGURAÇÕES</p><h1 id="setup-title" tabindex="-1">Prepare sua empresa</h1></div><button id="setup-refresh" class="button-quiet" type="button" disabled>Atualizar cadastro</button></div>
           <p class="setup-demo-note" id="setup-mode"></p>
@@ -150,7 +127,7 @@
           <form id="employee-filter-form" class="inline-form"><label for="employee-state">Situação do cadastro</label><select id="employee-state"><option value="">Todas</option><option value="ACTIVE">Ativo</option><option value="INACTIVE">Inativo</option><option value="TERMINATED">Desligado</option></select><button class="button-quiet" type="submit">Filtrar</button></form>
           <ul id="employee-list" class="record-list" aria-label="Funcionários"></ul>
           <button id="employees-next" class="button-quiet" type="button" hidden>Próxima página de funcionários</button>
-          <details id="employee-create"><summary>Adicionar funcionário</summary>
+          <details id="employee-create" data-needs="idn.employee.manage"><summary>Adicionar funcionário</summary>
             <p>O cadastro identifica a pessoa na empresa. Ele não cria conta ou acesso.</p>
             <form id="employee-create-form" autocomplete="off">
               <div class="field-grid"><div><label for="employee-name">Nome do funcionário</label><input id="employee-name" maxlength="200" required></div><div><label for="employee-registration">Matrícula</label><input id="employee-registration" maxlength="64"></div><div><label for="employee-email">E-mail profissional</label><input id="employee-email" type="email" maxlength="254"></div><div><label for="employee-phone">Telefone profissional</label><input id="employee-phone" maxlength="16" placeholder="+5511999999999"></div><div><label for="employee-job">Cargo</label><input id="employee-job" maxlength="120"></div></div>
@@ -162,7 +139,7 @@
           </details>
           <section id="employee-detail" class="employee-detail" aria-labelledby="employee-detail-name" hidden>
             <h3 id="employee-detail-name" tabindex="-1"></h3><dl id="employee-fields" class="record-fields"></dl>
-            <section id="invitation-section" aria-labelledby="invitations-title" hidden>
+            <section id="invitation-section" data-needs="idn.invitation.manage" aria-labelledby="invitations-title" hidden>
               <h3 id="invitations-title">Convites deste funcionário</h3>
               <p id="invitation-validity" class="field-help"></p>
               <form id="invitation-issue-form"><label for="invitation-role">Papel e alcance do acesso</label><select id="invitation-role" aria-describedby="invitation-help"></select><p id="invitation-help" class="field-help">As opções indisponíveis excedem sua permissão atual. O servidor confirma o acesso antes de emitir. Papéis privilegiados exigem confirmação posterior.</p><button id="invitation-issue" class="button-primary" type="submit">Emitir convite</button></form>
@@ -292,8 +269,8 @@
             <ul id="fleet-list" class="record-list" aria-label="Frota"></ul>
             <button id="fleet-more" type="button" class="button-quiet" hidden>Carregar mais veículos</button>
             <div class="state-actions">
-              <button id="fleet-new" type="button" class="button-primary" hidden>Cadastrar veículo, máquina ou implemento</button>
-              <button id="fleet-unit-add" type="button" class="button-quiet" hidden>Adicionar unidade</button>
+              <button id="fleet-new" data-needs="fleet.asset.manage" type="button" class="button-primary" hidden>Cadastrar veículo, máquina ou implemento</button>
+              <button id="fleet-unit-add" data-needs="org.structure.manage" type="button" class="button-quiet" hidden>Adicionar unidade</button>
             </div>
             <form id="fleet-unit-form" autocomplete="off" hidden>
               <h3>Nova unidade</h3>
@@ -433,7 +410,7 @@
           <p id="mission-listed-at" class="field-help"></p>
           <ul id="mission-list" class="record-list" aria-label="Missões"></ul>
           <button id="missions-next" class="button-quiet" type="button" hidden>Mais missões</button>
-          <details id="mission-create" hidden><summary>Nova missão</summary>
+          <details id="mission-create" data-needs="trip.mission.manage" hidden><summary>Nova missão</summary>
             <form id="mission-create-form" autocomplete="off">
               <div class="field-grid"><div><label for="mission-title">Título da missão</label><input id="mission-title" maxlength="280" required></div><div><label for="mission-vehicle">Veículo</label><select id="mission-vehicle" required aria-describedby="mission-vehicle-help"></select></div><div><label for="mission-start">Início planejado</label><input id="mission-start" type="datetime-local" required aria-describedby="mission-zone"></div><div><label for="mission-end">Fim planejado</label><input id="mission-end" type="datetime-local" required aria-describedby="mission-zone"></div></div>
               <p id="mission-vehicle-help" class="field-help">Somente veículos e máquinas ativos da sua lista. A unidade da missão é a unidade atual do veículo.</p>
@@ -498,7 +475,7 @@
           <section id="trips-detail" class="employee-detail" aria-labelledby="trips-heading" hidden>
             <div class="section-heading">
               <h3 id="trips-heading" tabindex="-1"></h3>
-              <button id="trips-track" class="button-quiet" type="button" hidden>Ver trajeto e diário</button>
+              <button id="trips-track" data-needs="gps.track.read" class="button-quiet" type="button" hidden>Ver trajeto e diário</button>
               <button id="trips-reload" class="button-quiet" type="button">Atualizar viagem</button>
             </div>
             <dl id="trips-fields" class="record-fields"></dl>
@@ -711,7 +688,7 @@
           <p id="ops-status" role="status" aria-live="polite" aria-atomic="true"></p>
           <div id="ops-map-host"></div>
           <section id="ops-alerts" aria-labelledby="ops-alerts-title"><h3 id="ops-alerts-title">Alertas operacionais</h3><ul id="ops-alert-list" class="record-list" aria-labelledby="ops-alerts-title"></ul></section>
-          <section id="ops-geofences" aria-labelledby="ops-geofences-title"><h3 id="ops-geofences-title">Cercas geográficas</h3><ul id="ops-geofence-list" class="record-list" aria-labelledby="ops-geofences-title"></ul>
+          <section id="ops-geofences" data-needs="gps.geofence.manage" aria-labelledby="ops-geofences-title"><h3 id="ops-geofences-title">Cercas geográficas</h3><ul id="ops-geofence-list" class="record-list" aria-labelledby="ops-geofences-title"></ul>
             <details><summary>Nova cerca circular</summary>
               <form id="ops-geofence-form" autocomplete="off">
                 <div class="field-grid"><div><label for="ops-fence-name">Nome da cerca</label><input id="ops-fence-name" maxlength="160" required></div><div><label for="ops-fence-lat">Latitude do centro (graus decimais)</label><input id="ops-fence-lat" type="number" step="any" min="-90" max="90" placeholder="-23.5505" required></div><div><label for="ops-fence-lon">Longitude do centro (graus decimais)</label><input id="ops-fence-lon" type="number" step="any" min="-180" max="180" placeholder="-46.6333" required></div><div><label for="ops-fence-radius">Raio em metros (50 a 50000)</label><input id="ops-fence-radius" type="number" min="50" max="50000" value="300" required></div></div>
@@ -726,7 +703,7 @@
             <p id="ops-replay-cursor-readout" class="field-help"></p></div>
             <ul id="ops-replay-logbook" class="record-list" aria-label="Diário da viagem"></ul>
           </section>
-          <details id="ops-route-plan"><summary>Plano de rota</summary>
+          <details id="ops-route-plan" data-needs="route.plan.manage"><summary>Plano de rota</summary>
             <form id="ops-route-form" autocomplete="off">
               <div class="field-grid"><div><label for="ops-route-kind">Tipo de vínculo</label><select id="ops-route-kind"><option value="TRIP">Viagem</option><option value="MISSION">Missão</option></select></div><div><label for="ops-route-owner">ID da viagem ou missão</label><input id="ops-route-owner" required></div><div><label for="ops-route-origin">Origem</label><input id="ops-route-origin" required></div><div><label for="ops-route-olat">Latitude da origem (graus decimais)</label><input id="ops-route-olat" type="number" step="any" min="-90" max="90" required></div><div><label for="ops-route-olon">Longitude da origem (graus decimais)</label><input id="ops-route-olon" type="number" step="any" min="-180" max="180" required></div><div><label for="ops-route-dest">Destino</label><input id="ops-route-dest" required></div><div><label for="ops-route-dlat">Latitude do destino (graus decimais)</label><input id="ops-route-dlat" type="number" step="any" min="-90" max="90" required></div><div><label for="ops-route-dlon">Longitude do destino (graus decimais)</label><input id="ops-route-dlon" type="number" step="any" min="-180" max="180" required></div><div><label for="ops-route-distance">Distância planejada (metros)</label><input id="ops-route-distance" type="number" min="1"></div><div><label for="ops-route-revision">Revisão atual (opcional)</label><input id="ops-route-revision" type="number" min="1"></div></div>
               <button class="button-primary" type="submit">Salvar plano de rota</button>
@@ -836,7 +813,6 @@
       <p id="live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
       <noscript>Ative o JavaScript para entrar no painel com segurança.</noscript>
     </main>
-  </div>
   <footer class="company-footer"><span>Abastevo Empresas</span><span>Piloto para empresas autorizadas</span></footer>
 </body>
 </html>

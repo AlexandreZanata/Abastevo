@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { renderShell } from '../scripts/portal.mjs';
 import { compileApp, jsonResponse, settle } from './support/fake-dom.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -11,9 +12,10 @@ before(() => { app = compileApp(root); });
 after(() => app.cleanup());
 
 // Logs in and opens one route. The handler answers every call of the view.
-async function open(path, handler, { who = { owner: true, member_name: '', permissions: [] }, background = [] } = {}) {
+async function open(path, handler, { who = { owner: true, member_name: '', permissions: [] }, background = [], home = true } = {}) {
   const page = await app.mount({
-    background: ['/v1/admin/overview', ...background],
+    home,
+    background: background === null ? [] : ['/v1/admin/overview', ...background],
     fetchHandler(input, init) {
       if (input === '/v1/admin/session') {
         return jsonResponse(200, init.method === 'POST'
@@ -219,7 +221,7 @@ test('the owner creates a role and an invitation that is shown once', async () =
 });
 
 // BO-01: the owner report and the affiliate ledger belong to no role.
-const shell = readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8');
+const shell = renderShell(readFileSync(new URL('../static/app/index.html', import.meta.url), 'utf8'));
 
 test('an employee with every other permission neither sees nor loads the owner sections', async () => {
   const permissions = ['accounts.read', 'accounts.benefits', 'usage.read', 'audit.read', 'companies.manage'];
@@ -262,4 +264,58 @@ test('the account directory opens with accounts.read and keeps benefits and badg
   assert.equal(page.byId('detail-facts').hidden, false);
   assert.equal(page.byId('grant-section').hidden, true);
   assert.equal(page.byId('roles-section').hidden, true);
+});
+
+// BO-07: the first screen shows the work, the last actions and the month.
+test('the first screen shows what waits, the last actions by name and the owner numbers', async () => {
+  const report = {
+    generated_at: '2026-12-22T12:00:00Z', accounts_total: 9, pauta_active: 1, play_last_day: '2026-12-21', pages: [], regions: [],
+    days: [
+      { day: '2026-12-21', visits: 30, play_clicks: 4, play_installs: 2, requests: 100, errors_5xx: 1, checkouts: 0, editions: 0 },
+      { day: '2026-12-20', visits: 1200, play_clicks: 6, play_installs: null, requests: 90, errors_5xx: 0, checkouts: 0, editions: 0 },
+    ],
+    health: { database: true, schema: true, pool_total: 4, pool_busy: 1, survey_end: '2026-12-19', pending_jobs: 0, failed_jobs: 3 },
+  };
+  const events = Array.from({ length: 7 }, (_, n) => ({ id: n, at: '2026-12-22T12:00:00Z', session_id: 's', action: n === 0 ? 'admin.grant.create' : 'admin.future.action', target_type: '', target_id: '', reason: 'PRIVATE-REASON', request_id: '', client_ip_hash: '' }));
+  const answers = {
+    '/v1/admin/overview': { items: [{ area: 'moderation', count: 4 }, { area: 'pilots', count: 1 }, { area: 'unknown', count: 9 }] },
+    '/v1/admin/audit': { items: events, next_cursor: '' },
+    '/v1/admin/owner-overview': report,
+    '/v1/admin/usage': { time_zone: '', active_paid_accounts: 0, days: [{ day: '2026-12-21', price_reads: 1, premium_status_checks: 0, premium_catalog_reads: 0, purchase_verifications: 0, accounts_created: 5 }] },
+  };
+  const page = await open('/admin/overview/', (input) => jsonResponse(200, answers[input.split('?')[0]]), { home: false, background: null });
+  const text = (name) => page.byId(name).textContent;
+  assert.deepEqual(buttons(page.byId('overview-list')).map((b) => b.textContent), ['4Denúncias para analisar', '1Empresas aguardando liberação']);
+  assert.match(text('overview-lead'), /5 itens esperam uma decisão/);
+  assert.equal(text('count-moderation'), '4 pendências');
+  assert.equal(page.byId('count-moderation').hidden, false);
+  assert.equal(page.byId('count-contributors').hidden, true);
+  const trail = text('overview-audit');
+  assert.equal(page.byId('overview-audit').children.length, 5);
+  assert.match(trail, /Benefício concedido/);
+  assert.match(trail, /admin\.future\.action/, 'an unnamed action keeps its code');
+  assert.doesNotMatch(trail, /PRIVATE-REASON/);
+  assert.equal(text('overview-visits'), '1.230');
+  assert.equal(text('overview-installs'), '2');
+  assert.equal(text('overview-coverage'), 'Play, 1 de 2 dias');
+  assert.equal(text('overview-new'), '5');
+  assert.equal(text('overview-peak'), 'Maior dia: 20/12, 1.200 visitas');
+  assert.equal(text('overview-survey'), '19/12/2026');
+  // Leaving clears the page; only the counts of the menu stay, until sign-out.
+  page.window.popTo('/admin/support/');
+  await settle();
+  assert.equal(text('overview-audit') + text('overview-lead'), '');
+  assert.equal(page.byId('count-moderation').hidden, false);
+  page.byId('logout-button').click();
+  await settle();
+  assert.equal(page.byId('count-moderation').hidden, true);
+});
+
+test('a part of the first screen that fails says so and the rest stays', async () => {
+  const page = await open('/admin/overview/', (input) => (input.startsWith('/v1/admin/overview')
+    ? jsonResponse(200, { items: [{ area: 'forum-comments', count: 1 }] }) : jsonResponse(503, {})), { home: false, background: null });
+  assert.match(page.byId('overview-lead').textContent, /1 item espera/);
+  assert.notEqual(page.byId('overview-audit-error').textContent, '');
+  assert.notEqual(page.byId('overview-month-error').textContent, '');
+  assert.equal(page.byId('overview-visits').textContent, '—');
 });
