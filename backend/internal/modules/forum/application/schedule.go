@@ -12,10 +12,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Bounds of one agenda answer and of one worker run.
+// Bounds of one agenda answer and of one publication. A worker run takes every
+// due post, so posts that keep failing never hide the later ones.
 const (
 	agendaPublishedLimit = 30
-	duePublicationBatch  = 20
+	publicationTimeout   = 5 * time.Second
 )
 
 // publicationStore is what one publication writes, by hand or at its date.
@@ -203,11 +204,11 @@ type DueReport struct {
 	Refused   map[string]string
 }
 
-// PublishDue handles one bounded batch. Each post has its own transaction, so
-// one that fails never holds the others.
+// PublishDue handles every due post. Each one has its own transaction and time
+// limit, so one that fails or waits for a lock never holds the others.
 func (p ScheduledPublisher) PublishDue(ctx context.Context) (DueReport, error) {
 	report := DueReport{Refused: map[string]string{}}
-	ids, err := p.Store.ListDueSchedules(ctx, p.Clock().UTC(), duePublicationBatch)
+	ids, err := p.Store.ListDueSchedules(ctx, p.Clock().UTC(), domain.MaxWaitingSchedules)
 	if err != nil {
 		return report, err
 	}
@@ -227,6 +228,8 @@ func (p ScheduledPublisher) PublishDue(ctx context.Context) (DueReport, error) {
 }
 
 func (p ScheduledPublisher) publish(ctx context.Context, id string) (published bool, refusal string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, publicationTimeout)
+	defer cancel()
 	tx, err := p.DB.Begin(ctx)
 	if err != nil {
 		return false, "", err
@@ -248,30 +251,26 @@ func (p ScheduledPublisher) publish(ctx context.Context, id string) (published b
 	if schedule.State != domain.ScheduleWaiting || schedule.PublishAt.After(now) {
 		return false, "", nil
 	}
-	attempt, err := tx.Begin(ctx)
-	if err != nil {
-		return false, "", err
-	}
-	err = publishTx(ctx, attempt, p.Store, post, publication{
+	err = publishTx(ctx, tx, p.Store, post, publication{
 		revision: schedule.ApprovedRevision, actor: "SYSTEM", auditRef: schedule.AuditRef, reason: "editorial_schedule", at: now,
 	})
 	if err == nil {
-		if err := attempt.Commit(ctx); err != nil {
+		if err := tx.Commit(ctx); err != nil {
 			return false, "", err
 		}
-		return true, "", tx.Commit(ctx)
+		return true, "", nil
 	}
 	if !isRefusal(err) {
-		return false, "", err
-	}
-	if err := attempt.Rollback(ctx); err != nil {
 		return false, "", err
 	}
 	refusal = domain.VerdictCode(err)
 	if err := p.Store.FinishScheduleTx(ctx, tx, id, domain.ScheduleFailed, refusal, now); err != nil {
 		return false, "", err
 	}
-	return false, refusal, tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return false, "", err
+	}
+	return false, refusal, nil
 }
 
 // isRefusal separates a rule that a person must solve from an outage.
@@ -292,7 +291,8 @@ type publication struct {
 }
 
 // publishTx makes the locked post public and ends its schedule. The caller
-// holds the row lock of the post.
+// holds the row lock of the post. Every refusal comes before the first write,
+// and every post is locked before the feed, like the other commands do.
 func publishTx(ctx context.Context, tx pgx.Tx, store publicationStore, post *domain.Post, by publication) error {
 	if post.Revision != by.revision {
 		return domain.ErrRevisionMismatch
@@ -301,13 +301,6 @@ func publishTx(ctx context.Context, tx pgx.Tx, store publicationStore, post *dom
 		return domain.ErrInvalidTransition
 	}
 	if err := checkSourceRights(ctx, store, post, by.at); err != nil {
-		return err
-	}
-	seq, err := store.BumpFeedRevisionTx(ctx, tx, by.at)
-	if err != nil {
-		return err
-	}
-	if err := store.PublishEditorialTx(ctx, tx, post.ID, by.at, seq); err != nil {
 		return err
 	}
 	if supersedes(post) {
@@ -320,7 +313,16 @@ func publishTx(ctx context.Context, tx pgx.Tx, store publicationStore, post *dom
 			*post.BulletinGroupKey != *previous.BulletinGroupKey {
 			return domain.ErrInvalidTransition
 		}
-		if err := store.SetPostVisibilityTx(ctx, tx, previous.ID, domain.VisibilityHidden, by.at); err != nil {
+	}
+	seq, err := store.BumpFeedRevisionTx(ctx, tx, by.at)
+	if err != nil {
+		return err
+	}
+	if err := store.PublishEditorialTx(ctx, tx, post.ID, by.at, seq); err != nil {
+		return err
+	}
+	if supersedes(post) {
+		if err := store.SetPostVisibilityTx(ctx, tx, *post.SupersedesPostID, domain.VisibilityHidden, by.at); err != nil {
 			return err
 		}
 	}

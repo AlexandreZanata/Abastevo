@@ -29,14 +29,14 @@ const post = (extra = {}) => ({
 async function open(handler = () => null, { waiting = [], published = [], drafts = [], permissions } = {}) {
   const page = await app.mount({
     fetchHandler(input, init) {
+      const answer = handler(input, init);
+      if (answer) return answer;
       if (input === '/v1/admin/session') {
         return jsonResponse(200, {
           csrf_token: 'fixture-token', key_fingerprint: 'fixture', expires_at: '2099-12-21T20:00:00Z',
           ...(permissions === undefined ? {} : { owner: false, name: 'Pessoa', permissions }),
         });
       }
-      const answer = handler(input, init);
-      if (answer) return answer;
       if (input === schedules) return jsonResponse(200, { waiting, published, limit: 200 });
       if (input.startsWith('/v1/admin/forum/posts?')) return jsonResponse(200, { items: drafts, next_cursor: null });
       if (input === `/v1/admin/forum/posts/${POST}`) return jsonResponse(200, post());
@@ -214,4 +214,92 @@ test('who only reads sees the agenda without actions, and sign-out clears the te
   await settle();
   assert.equal(page.byId('agenda-title').value, '');
   assert.equal(page.text('days') + page.text('paper').replace('O post aparece aqui enquanto você escreve.', ''), '');
+});
+
+const line = (page, label) => page.byId('agenda-days').querySelectorAll('button').find((created) => created.textContent === label);
+const later = () => {
+  let release;
+  return [new Promise((resolve) => { release = resolve; }), () => release()];
+};
+
+test('a text nobody approved is opened before it can be published', async () => {
+  const page = await open(undefined, { waiting: [entry({ revision: 4 })] });
+  assert.equal(line(page, 'Publicar agora'), undefined);
+  assert.notEqual(line(page, 'Editar ou mudar a data'), undefined);
+});
+
+test('the same action done again later is a new operation', async () => {
+  const keys = [];
+  const page = await open((input, init) => {
+    if (input.endsWith('/unschedule')) keys.push(init.headers['Idempotency-Key']);
+    return null;
+  }, { waiting: [entry()] });
+  for (let time = 0; time < 2; time += 1) {
+    line(page, 'Tirar da agenda').click();
+    await settle(20);
+  }
+  assert.equal(new Set(keys).size, 2);
+});
+
+test('every draft without a date is listed, also behind a page of scheduled ones', async () => {
+  const page = await open((input) => {
+    if (!input.startsWith('/v1/admin/forum/posts?')) return null;
+    return input.includes('cursor=older') ? jsonResponse(200, { items: [post({ ID: 'old', Title: 'Rascunho antigo' })], next_cursor: null })
+      : jsonResponse(200, { items: [post()], next_cursor: 'older' });
+  }, { waiting: [entry()] });
+  assert.match(page.text('drafts'), /Rascunho antigo/);
+  assert.equal(page.text('drafts-status'), '');
+});
+
+test('a text that arrives late never replaces what the person started to write', async () => {
+  const [wait, release] = later();
+  const page = await open((input) => (input === `/v1/admin/forum/posts/${POST}` ? wait.then(() => jsonResponse(200, post())) : null), { waiting: [entry()] });
+  line(page, 'Editar ou mudar a data').click();
+  page.byId('agenda-new').click();
+  page.type('title', 'Outro post');
+  release();
+  await settle(20);
+  assert.equal(page.byId('agenda-title').value, 'Outro post');
+});
+
+async function signIn(page, key) {
+  page.byId('admin-key').value = key;
+  page.byId('login-form').dispatch('submit');
+  await settle();
+}
+
+test('the next person on the same page never gets the text or the pending work of the earlier one', async () => {
+  const [wait, release] = later();
+  let person = 'first';
+  let expired = false;
+  const page = await open((input) => {
+    if (input === '/v1/admin/session' && person !== 'first') {
+      return jsonResponse(200, { csrf_token: 'other-token', key_fingerprint: person, expires_at: '2099-12-21T20:00:00Z' });
+    }
+    if (expired && input === schedules) return jsonResponse(401, { error: { code: 'admin.denied', message: '' } });
+    return input === '/v1/admin/forum/posts' ? wait.then(() => jsonResponse(200, post())) : null;
+  });
+  page.byId('agenda-new').click();
+  page.type('title', 'Segredo');
+  page.type('body', 'Texto.');
+  page.type('day', '2099-01-05');
+  page.byId('agenda-form').dispatch('submit');
+  await settle();
+
+  // The session ends without a sign-out, then somebody else signs in.
+  expired = true;
+  page.window.popTo('/admin/agenda/');
+  await settle();
+  expired = false;
+  person = 'second';
+  await signIn(page, 'fixture-other');
+  page.window.popTo('/admin/agenda/');
+  await settle();
+  assert.equal(page.byId('agenda-title').value, '');
+  page.type('title', 'Meu texto');
+  release();
+  await settle(20);
+  assert.equal(page.posted().filter(({ input }) => input.endsWith('/schedule')).length, 0);
+  assert.equal(page.byId('agenda-title').value, 'Meu texto');
+  assert.doesNotMatch(page.text('status'), /Segredo/);
 });

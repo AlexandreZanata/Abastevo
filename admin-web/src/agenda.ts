@@ -62,6 +62,10 @@ export class AgendaView {
   private generation = 0;
   private person = '';
   private busy = false;
+  // Changes when the person changes: an answer for the earlier one stops there.
+  private session = 0;
+  // Changes when the form gets another use: a late text never replaces it.
+  private form = 0;
   // The post on the form: none while it is new, and its last saved text.
   private post: ForumPostDetail | null = null;
   // One operation for each step and content: a lost answer never acts twice.
@@ -87,6 +91,7 @@ export class AgendaView {
   }
 
   reset(): void {
+    this.session += 1;
     this.leave();
     this.fill(null);
     node('agenda-write').hidden = true;
@@ -105,11 +110,11 @@ export class AgendaView {
     const ticket = this.generation;
     setAlert('agenda-status', done === '' ? 'Carregando…' : done);
     try {
-      const [agenda, drafts] = await Promise.all([this.api.agenda(), this.api.listForumPosts('draft', '', '', 50, 'EDITORIAL')]);
+      const [agenda, drafts] = await Promise.all([this.api.agenda(), this.allDrafts()]);
       if (ticket !== this.generation) return;
       const open = new Set(agenda.waiting.map((entry) => entry.post_id));
       this.days(agenda.waiting);
-      this.drafts(drafts.items.filter((post) => !open.has(post.id)));
+      this.drafts(drafts.filter((post) => !open.has(post.id)));
       this.published(agenda.published);
       setAlert('agenda-status', done !== '' ? done : agenda.waiting.length === 0 ? 'Nenhum post agendado. Escreva um e escolha o dia: ele aparece aqui.' : '');
     } catch (failure) {
@@ -117,6 +122,18 @@ export class AgendaView {
       setAlert('agenda-status', done);
       if (!isUnauthorized(failure)) setAlert('agenda-error', errorMessage(failure));
     }
+  }
+
+  // Scheduled posts are drafts too, so one page could hide the older ones.
+  private async allDrafts(): Promise<ForumPostSummary[]> {
+    const posts: ForumPostSummary[] = [];
+    let cursor = '';
+    do {
+      const page = await this.api.listForumPosts('draft', '', cursor, 50, 'EDITORIAL');
+      posts.push(...page.items);
+      cursor = page.next_cursor;
+    } while (cursor !== '');
+    return posts;
   }
 
   private days(entries: AgendaEntry[]): void {
@@ -157,7 +174,8 @@ export class AgendaView {
     const actions = add(box, 'div', '', { class: 'admin-actions' });
     const named = (created: HTMLElement, action: string): void => created.setAttribute('aria-label', `${action}: ${entry.title}`);
     if (entry.kind === 'EDITORIAL') named(button(actions, 'Editar ou mudar a data', () => void this.open(entry.post_id, entry)), 'Editar ou mudar a data');
-    named(button(actions, 'Publicar agora', () => void this.publishNow(entry)), 'Publicar agora');
+    // A text that changed is read first, on the form, and published from there.
+    if (entry.revision === entry.approved_revision) named(button(actions, 'Publicar agora', () => void this.publishNow(entry)), 'Publicar agora');
     named(button(actions, 'Tirar da agenda', () => void this.cancel(entry)), 'Tirar da agenda');
   }
 
@@ -187,6 +205,7 @@ export class AgendaView {
   }
 
   private write(): void {
+    this.form += 1;
     if (this.post !== null) this.fill(null);
     this.show();
   }
@@ -197,6 +216,7 @@ export class AgendaView {
   }
 
   private close(): void {
+    this.form += 1;
     node('agenda-write').hidden = true;
     // A draft on the screen stays only while it is new and not sent.
     if (this.post !== null) this.fill(null);
@@ -205,10 +225,11 @@ export class AgendaView {
 
   private async open(id: string, entry?: AgendaEntry): Promise<void> {
     const ticket = this.generation;
+    const form = ++this.form;
     setAlert('agenda-error', '');
     try {
       const post = await this.api.getForumPost(id);
-      if (ticket !== this.generation) return;
+      if (ticket !== this.generation || form !== this.form) return;
       this.fill(post, entry);
       this.show();
     } catch (failure) {
@@ -303,10 +324,14 @@ export class AgendaView {
     if (mode === 'now' && !window.confirm(`Publicar "${title}" agora, para todas as pessoas?`)) return;
     const at = instant(input('day').value, input('time').value);
     const format = input('format').value;
+    const session = this.session;
+    this.form += 1;
     this.hold(true);
     setAlert('agenda-write-status', 'Enviando…');
     try {
       const post = await this.text();
+      if (session !== this.session) return;
+      this.post = post;
       if (mode === 'schedule') {
         const body = { at: at.toISOString(), format, revision: post.revision };
         await this.api.schedulePost(post.id, post.revision, at.toISOString(), format,
@@ -314,11 +339,13 @@ export class AgendaView {
       } else if (mode === 'now') {
         await this.api.publishForumPost(post.id, post.revision, 'Publicado agora pela agenda do fórum', this.operation('publish', post.revision));
       }
+      if (session !== this.session) return;
       node('agenda-write').hidden = true;
       this.fill(null);
       await this.load(mode === 'schedule' ? `Agendado: "${title}" sai ${whenText(at)}.`
         : mode === 'now' ? `Publicado: "${title}" já está no app. O site mostra em cerca de meia hora.` : `Rascunho salvo: "${title}".`);
     } catch (failure) {
+      if (session !== this.session) return;
       setAlert('agenda-write-status', '');
       // What was already saved stays saved: trying again continues from there.
       if (!isUnauthorized(failure)) setAlert('agenda-write-error', errorMessage(failure));
@@ -341,7 +368,6 @@ export class AgendaView {
       post = await this.api.editForumPost(post, { ...content, reason: 'Editado na agenda do fórum' },
         this.operation('edit', { content, revision: post.revision }));
     }
-    this.post = post;
     return post;
   }
 
@@ -352,13 +378,17 @@ export class AgendaView {
 
   private async act(done: string, run: () => Promise<unknown>): Promise<void> {
     if (this.busy) return;
+    const session = this.session;
     this.hold(true);
     setAlert('agenda-error', '');
     try {
       await run();
+      if (session !== this.session) return;
+      // Done: the same action later, on the same line, is a new one.
+      this.operations.clear();
       await this.load(done);
     } catch (failure) {
-      if (!isUnauthorized(failure)) setAlert('agenda-error', errorMessage(failure));
+      if (session === this.session && !isUnauthorized(failure)) setAlert('agenda-error', errorMessage(failure));
     } finally {
       this.hold(false);
     }
@@ -367,7 +397,7 @@ export class AgendaView {
   private async publishNow(entry: AgendaEntry): Promise<void> {
     if (!window.confirm(`Publicar "${entry.title}" agora, para todas as pessoas?`)) return;
     await this.act(`Publicado: "${entry.title}" já está no app. O site mostra em cerca de meia hora.`,
-      () => this.api.publishForumPost(entry.post_id, entry.revision, 'Publicado agora pela agenda do fórum', this.operation('publish', entry)));
+      () => this.api.publishForumPost(entry.post_id, entry.approved_revision, 'Publicado agora pela agenda do fórum', this.operation('publish', entry)));
   }
 
   private async cancel(entry: AgendaEntry): Promise<void> {

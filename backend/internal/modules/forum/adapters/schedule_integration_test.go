@@ -205,6 +205,114 @@ func TestLostRightsStopThePublicationWithoutATrace(t *testing.T) {
 	}
 }
 
+// bulletin turns a draft of the agenda into a bulletin that replaces another.
+func (f *agendaFixture) bulletin(id, group, replaces string) {
+	f.t.Helper()
+	if _, err := f.pool.Exec(context.Background(), `UPDATE forum_posts SET kind = 'BULLETIN', bulletin_key = id::text, bulletin_group_key = $2,
+		bulletin_provenance = '{}', supersedes_post_id = NULLIF($3, '')::uuid WHERE id = $1`, id, group, replaces); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func TestABulletinOfAnotherGroupIsRefusedBeforeAnyWrite(t *testing.T) {
+	f := newAgenda(t)
+	old := f.draft(1, f.now.Add(-time.Hour))
+	f.bulletin(old, "gasoline", "")
+	f.publish()
+	wrong, before := f.draft(2, f.now), f.feedRevision()
+	f.bulletin(wrong, "ethanol", old)
+	if report := f.publish(); report.Published != 0 || report.Refused[wrong] != "invalid-transition" {
+		t.Fatalf("report %+v", report)
+	}
+	if post, schedule, _ := f.state(wrong); post != "DRAFT" || schedule != "FAILED" || f.feedRevision() != before {
+		t.Fatalf("a refusal left a trace: %s %s, feed %d → %d", post, schedule, before, f.feedRevision())
+	}
+}
+
+// Somebody hides the bulletin that the agenda is about to replace. Both take
+// the post before the feed, so neither is chosen as the victim of a deadlock.
+func TestReplacingABulletinWhileSomebodyHidesIt(t *testing.T) {
+	f := newAgenda(t)
+	ctx := context.Background()
+	old := f.draft(1, f.now.Add(-time.Hour))
+	f.bulletin(old, "gasoline", "")
+	f.publish()
+	f.bulletin(f.draft(2, f.now), "gasoline", old)
+	tx, err := f.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := f.store.GetPostForUpdateTx(ctx, tx, old); err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		report application.DueReport
+		err    error
+	}
+	done := make(chan result, 1)
+	go func() {
+		report, err := f.publisher().PublishDue(ctx)
+		done <- result{report, err}
+	}()
+	f.waitForALock()
+	if _, err := f.store.BumpFeedRevisionTx(ctx, tx, f.now); err != nil {
+		t.Fatalf("hiding lost: %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-done; got.err != nil || got.report.Published != 1 {
+		t.Fatalf("publication lost: %+v %v", got.report, got.err)
+	}
+}
+
+func (f *agendaFixture) waitForALock() {
+	f.t.Helper()
+	for range 400 {
+		var waiting bool
+		if err := f.pool.QueryRow(context.Background(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting); err != nil {
+			f.t.Fatal(err)
+		}
+		if waiting {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	f.t.Fatal("nothing waits for the locked post")
+}
+
+func TestPostsThatKeepFailingNeverHideTheLaterOnes(t *testing.T) {
+	f := newAgenda(t)
+	const broken = 25
+	for n := 1; n <= broken; n++ {
+		f.draft(n, f.now.Add(-time.Hour))
+	}
+	last := f.draft(broken+1, f.now)
+	publisher := f.publisher()
+	publisher.Store = brokenPosts{f.store, last}
+	if report, err := publisher.PublishDue(context.Background()); err == nil || report.Published != 1 {
+		t.Fatalf("%+v %v", report, err)
+	}
+	if post, _, _ := f.state(last); post != "PUBLISHED" {
+		t.Fatalf("the later post waits behind the others: %s", post)
+	}
+}
+
+// brokenPosts publishes only one post; the others meet a server error.
+type brokenPosts struct {
+	*Store
+	good string
+}
+
+func (s brokenPosts) PublishEditorialTx(ctx context.Context, tx pgx.Tx, id string, at time.Time, seq int64) error {
+	if id != s.good {
+		return errors.New("disk full")
+	}
+	return s.Store.PublishEditorialTx(ctx, tx, id, at, seq)
+}
+
 // staleDue answers with the list the worker read before somebody acted.
 type staleDue struct {
 	*Store

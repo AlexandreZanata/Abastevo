@@ -1,5 +1,5 @@
 -- Owned by forum. The agenda of publications (B-BR-FOR-20). Every writer locks
--- the post first and its schedule second, so two of them never deadlock.
+-- posts first, then the schedule, then the feed, so two of them never deadlock.
 
 -- name: UpsertPostSchedule :exec
 INSERT INTO forum_post_schedules (

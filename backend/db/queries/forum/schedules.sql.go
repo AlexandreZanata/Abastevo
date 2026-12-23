@@ -212,7 +212,7 @@ type UpsertPostScheduleParams struct {
 }
 
 // Owned by forum. The agenda of publications (B-BR-FOR-20). Every writer locks
-// the post first and its schedule second, so two of them never deadlock.
+// posts first, then the schedule, then the feed, so two of them never deadlock.
 func (q *Queries) UpsertPostSchedule(ctx context.Context, arg UpsertPostScheduleParams) error {
 	_, err := q.db.Exec(ctx, upsertPostSchedule,
 		arg.PostID,
