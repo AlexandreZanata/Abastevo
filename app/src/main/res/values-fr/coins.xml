@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Abastevo Coins (docs/product/community/coins.md). The rules text belongs to CoinsPolicyV1.TERMS_VERSION. -->
+<resources>
+
+    <!-- Header, Comunidade tab -->
+    <string name="coins_pill_join">Participer</string>
+    <string name="coins_pill_open">%1$s. Ouvrir Abastevo Coins</string>
+    <string name="coins_pill_join_description">Participer à Abastevo Coins</string>
+    <string name="coins_mission_nearest">Mission la plus proche</string>
+    <string name="coins_mission_in_city">Mission à %1$s</string>
+    <string name="coins_distance_from_here">À %1$s d’ici</string>
+    <plurals name="coins_days_without_price">
+        <item quantity="one">sans prix depuis %d jour</item>
+        <item quantity="many">sans prix depuis %d jours</item>
+        <item quantity="other">sans prix depuis %d jours</item>
+    </plurals>
+    <string name="coins_never_priced">jamais eu de prix</string>
+    <string name="coins_missions_title">Stations qui valent des pièces</string>
+    <string name="coins_missions_map">Voir les missions sur la carte</string>
+    <plurals name="coins_worth">
+        <item quantity="one">vaut %d pièce</item>
+        <item quantity="many">vaut %d pièces</item>
+        <item quantity="other">vaut %d pièces</item>
+    </plurals>
+    <plurals name="coins_room_open">
+        <item quantity="one">Vous pouvez encore gagner dans %d station aujourd’hui.</item>
+        <item quantity="many">Vous pouvez encore gagner dans %d stations aujourd’hui.</item>
+        <item quantity="other">Vous pouvez encore gagner dans %d stations aujourd’hui.</item>
+    </plurals>
+    <string name="coins_room_day_full">Vous avez atteint la limite du jour. À demain !</string>
+    <string name="coins_room_week_full">Vous avez atteint la limite de pièces de la semaine.</string>
+    <string name="coins_room_suspended">Vos gains sont suspendus.</string>
+    <string name="coins_room_join">Participez pour gagner des pièces lors de ces visites.</string>
+    <plurals name="coins_balance">
+        <item quantity="one">%d pièce</item>
+        <item quantity="many">%d pièces</item>
+        <item quantity="other">%d pièces</item>
+    </plurals>
+    <string name="coins_premium_with">Premium dès %1$d</string>
+    <string name="coins_can_exchange">Échange possible</string>
+    <string name="coins_tile_join">Gagnez des pièces</string>
+    <string name="coins_tile_join_hint">%1$d valent Premium</string>
+    <string name="coins_place">N° %1$d</string>
+    <plurals name="coins_visits_in_month">
+        <item quantity="one">%1$d visite en %2$s</item>
+        <item quantity="many">%1$d visites en %2$s</item>
+        <item quantity="other">%1$d visites en %2$s</item>
+    </plurals>
+    <string name="coins_ranking_tile">Classement</string>
+    <string name="coins_ranking_tile_hint">Conducteurs de la ville</string>
+    <string name="coins_guardian_of">Gardien de %1$s</string>
+    <plurals name="coins_guardian_days">
+        <item quantity="one">%d jour de visite en 30 jours</item>
+        <item quantity="many">%d jours de visite en 30 jours</item>
+        <item quantity="other">%d jours de visite en 30 jours</item>
+    </plurals>
+    <string name="coins_open_station">Ouvrir la station</string>
+
+    <!-- Wallet -->
+    <string name="coins_balance_label">Votre solde</string>
+    <string name="coins_pending">%1$s à débloquer sous 48 h</string>
+    <plurals name="coins_premium_days">
+        <item quantity="one">%d jour de Premium</item>
+        <item quantity="many">%d jours de Premium</item>
+        <item quantity="other">%d jours de Premium</item>
+    </plurals>
+    <plurals name="coins_offer_missing">
+        <item quantity="one">Coûte %1$d pièces. Encore %2$d.</item>
+        <item quantity="many">Coûte %1$d pièces. Encore %2$d.</item>
+        <item quantity="other">Coûte %1$d pièces. Encore %2$d.</item>
+    </plurals>
+    <string name="coins_offer_ready">Coûte %1$d pièces. Vous pouvez échanger.</string>
+    <string name="coins_offer_price">Coûte %1$d pièces.</string>
+    <string name="coins_exchange">Échanger %1$d pièces</string>
+    <string name="coins_inform_price">Signaler un prix</string>
+    <string name="coins_step_account">Premier échange à partir du %1$s</string>
+    <string name="coins_step_visits">Visites payées : %1$d sur %2$d</string>
+    <string name="coins_step_days">Jours différents : %1$d sur %2$d</string>
+    <string name="coins_step_premium_active">Vous avez déjà Premium. Échangez à la fin.</string>
+    <string name="coins_step_bank_full">Vous avez déjà le maximum de jours.</string>
+    <string name="coins_step_suspended">Gains et échanges sont suspendus.</string>
+    <string name="coins_step_suspended_until">Gains et échanges sont suspendus jusqu’au %1$s.</string>
+    <string name="coins_step_off">Les échanges sont en pause.</string>
+    <string name="coins_step_unknown">Échange impossible pour le moment.</string>
+    <string name="coins_premium_until">Premium grâce aux pièces jusqu’au %1$s</string>
+    <string name="coins_today">Aujourd’hui</string>
+    <string name="coins_yesterday">Hier</string>
+    <string name="coins_this_week">Cette semaine</string>
+    <string name="coins_day_use">%1$d sur %2$d stations</string>
+    <string name="coins_week_use">%1$d sur %2$d pièces</string>
+    <string name="coins_movements">Mouvements</string>
+    <string name="coins_movements_empty">Aucune visite pour l’instant</string>
+    <string name="coins_movements_empty_hint">Photographiez le panneau des prix d’une station pour gagner des pièces.</string>
+    <string name="coins_movements_more">Voir plus</string>
+    <string name="coins_station_unnamed">Visite d’une station</string>
+    <string name="coins_row_exchange">Échange contre Premium</string>
+    <string name="coins_row_taken_back">Pièces retirées</string>
+    <string name="coins_row_other">Modification du solde</string>
+    <plurals name="coins_a11y_pending">
+        <item quantity="one">%d pièce à débloquer</item>
+        <item quantity="many">%d pièces à débloquer</item>
+        <item quantity="other">%d pièces à débloquer</item>
+    </plurals>
+    <plurals name="coins_a11y_gained">
+        <item quantity="one">%d pièce reçue</item>
+        <item quantity="many">%d pièces reçues</item>
+        <item quantity="other">%d pièces reçues</item>
+    </plurals>
+    <plurals name="coins_a11y_spent">
+        <item quantity="one">%d pièce en moins</item>
+        <item quantity="many">%d pièces en moins</item>
+        <item quantity="other">%d pièces en moins</item>
+    </plurals>
+    <string name="coins_reason_checking">vérification des prix</string>
+    <string name="coins_reason_in_review">photo en cours de vérification</string>
+    <string name="coins_reason_stale">station sans prix récent</string>
+    <string name="coins_reason_updated">prix mis à jour</string>
+    <string name="coins_reason_confirmed">a confirmé un autre conducteur</string>
+    <string name="coins_reason_partial">réduit par la limite de la semaine</string>
+    <string name="coins_reason_price_removed">le prix a été retiré</string>
+    <string name="coins_reason_suspended">gains suspendus</string>
+    <string name="coins_reason_blocked">ce compte ne peut pas gagner de pièces</string>
+    <string name="coins_reason_own_station">station que vous représentez</string>
+    <string name="coins_reason_too_far">photo prise loin de la station</string>
+    <string name="coins_reason_no_location">photo sans localisation</string>
+    <string name="coins_reason_recent_price">le prix était déjà récent</string>
+    <string name="coins_reason_daily_limit">limite du jour atteinte</string>
+    <string name="coins_reason_station_limit">limite de cette station atteinte</string>
+    <string name="coins_reason_weekly_limit">limite de la semaine atteinte</string>
+    <string name="coins_reason_review_expired">photo expirée avant la vérification</string>
+    <string name="coins_reason_rejected">la photo ne correspondait pas aux prix</string>
+    <string name="coins_reason_fraud">refusée par l’équipe</string>
+    <string name="coins_reason_expired">délai dépassé</string>
+    <string name="coins_reason_unknown">pas de pièces pour cette visite</string>
+    <string name="coins_reason_open_unknown">mettez l’app à jour pour voir le détail</string>
+    <string name="coins_guardian_switch">Apparaître comme gardien</string>
+    <string name="coins_guardian_switch_hint">Si vous êtes le plus assidu dans une station, votre nom public y apparaît.</string>
+    <string name="coins_location_needed">Sans position précise, vos visites ne rapportent pas de pièces.</string>
+    <string name="coins_location_allow">Autoriser la localisation</string>
+    <string name="coins_left_title">Vous avez quitté le programme</string>
+    <string name="coins_left_hint">Votre solde reste ici. Participez à nouveau pour en gagner d’autres.</string>
+    <string name="coins_stale_offline">Pas de connexion. Valeurs du %1$s.</string>
+    <string name="coins_stale">Mise à jour impossible. Valeurs du %1$s.</string>
+    <string name="coins_sign_in_needed">Connectez-vous pour voir vos pièces</string>
+    <string name="coins_leave">Quitter le programme</string>
+    <string name="coins_leave_title">Quitter Abastevo Coins ?</string>
+    <string name="coins_leave_body">Vous cessez aussitôt de gagner des pièces. Votre solde est conservé et vous pouvez revenir.</string>
+    <string name="coins_leave_confirm">Quitter</string>
+    <string name="coins_exchange_title">Échanger %1$d pièces ?</string>
+    <plurals name="coins_exchange_body">
+        <item quantity="one">Vous recevez %1$d jour de Premium. Votre solde passe à %2$d. L’échange est définitif.</item>
+        <item quantity="many">Vous recevez %1$d jours de Premium. Votre solde passe à %2$d. L’échange est définitif.</item>
+        <item quantity="other">Vous recevez %1$d jours de Premium. Votre solde passe à %2$d. L’échange est définitif.</item>
+    </plurals>
+    <string name="coins_exchange_confirm">Échanger</string>
+    <string name="coins_exchange_done">C’est fait ! Premium jusqu’au %1$s.</string>
+    <string name="coins_exchange_uncertain">Échange non confirmé. Réessayez : vos pièces ne sont jamais dépensées deux fois.</string>
+
+    <!-- Joining -->
+    <string name="coins_join_title">Gagnez des pièces avec vos photos de prix</string>
+    <string name="coins_join_value">%1$d pièces valent %2$d jours de Premium.</string>
+    <string name="coins_join_photo">Photographiez le panneau à la station</string>
+    <string name="coins_join_photo_hint">%1$d pièces si la station est sans prix depuis %2$d jours</string>
+    <string name="coins_join_update">Mettez un prix à jour</string>
+    <string name="coins_join_update_hint">%1$d pièces s’il a changé ou date de plus de 24 h</string>
+    <string name="coins_join_confirm">Confirmez avec une photo</string>
+    <string name="coins_join_confirm_hint">%1$d pièces pour la première confirmation</string>
+    <string name="coins_join_location">Votre position seulement au moment de la photo</string>
+    <string name="coins_join_location_hint">Nous gardons seulement si vous étiez près ou loin de la station</string>
+    <plurals name="coins_join_limits">
+        <item quantity="one">Jusqu’à %d station par jour</item>
+        <item quantity="many">Jusqu’à %d stations par jour</item>
+        <item quantity="other">Jusqu’à %d stations par jour</item>
+    </plurals>
+    <string name="coins_join_limits_hint">Et jusqu’à %1$d pièces par semaine</string>
+    <string name="coins_join_action">Participer</string>
+    <string name="coins_see_rules">Voir les règles</string>
+
+    <!-- Failures -->
+    <string name="coins_error_device">Ce téléphone participe déjà avec un autre compte. Connectez-vous avec ce compte pour utiliser ses pièces. Vous pouvez continuer à signaler des prix sans pièces.</string>
+    <string name="coins_error_terms">Les règles ont changé. Mettez l’app à jour pour participer.</string>
+    <string name="coins_error_off">Abastevo Coins est en pause pour le moment.</string>
+    <string name="coins_error_offline">Pas de connexion. Vérifiez votre accès à internet et réessayez.</string>
+    <string name="coins_error_session">Reconnectez-vous pour continuer.</string>
+    <string name="coins_error_balance">Votre solde ne suffit pas pour cet échange.</string>
+    <string name="coins_error_first">Le premier échange demande encore du temps ou des visites.</string>
+    <string name="coins_error_generic">Une erreur est survenue. Réessayez.</string>
+
+    <!-- Rules -->
+    <string name="coins_rules_title">Règles du programme</string>
+    <string name="coins_rules_close">Compris</string>
+    <string name="coins_rules_worth_title">Ce que vaut chaque visite</string>
+    <string name="coins_rules_worth">20 pièces : station sans prix de la communauté depuis 7 jours. 10 pièces : prix modifié ou datant de plus de 24 heures. 5 pièces : première confirmation d’un autre conducteur, avec votre photo. Confirmer sans photo ne rapporte rien.</string>
+    <string name="coins_rules_limits_title">Limites</string>
+    <string name="coins_rules_limits">Jusqu’à 3 visites par jour et 100 pièces par semaine. Dans une même station, une visite par jour et deux par semaine. La station que vous représentez ne rapporte rien.</string>
+    <string name="coins_rules_location_title">Photo et localisation</string>
+    <string name="coins_rules_location">La photo doit être nouvelle et prise près de la station. La position n’est lue qu’à ce moment. Nous gardons seulement près ou loin, jamais le lieu. Sans position, le prix aide quand même, mais ne rapporte rien.</string>
+    <string name="coins_rules_review_title">Vérification et déblocage</string>
+    <string name="coins_rules_review">L’équipe vérifie vos 5 premières visites et quelques autres. Les pièces arrivent sous 48 heures, ou avant si un autre conducteur confirme. Un prix contesté attend la réponse.</string>
+    <string name="coins_rules_exchange_title">Échange</string>
+    <string name="coins_rules_exchange">100 pièces valent 7 jours de Premium. Le premier échange demande un compte de 14 jours et 5 visites payées sur 3 jours différents. Si vous avez déjà Premium, échangez à la fin.</string>
+    <string name="coins_rules_money_title">Les pièces ne sont pas de l’argent</string>
+    <string name="coins_rules_money">Elles ne sont ni vendues, ni transférées, ni échangées contre de l’argent. Elles ne changent ni la confiance, ni les prix, ni le classement, qui ne donne aucun prix. Elles n’expirent pas avec ces règles. L’équipe peut arrêter le programme avec un préavis.</string>
+    <string name="coins_rules_account_title">Votre compte</string>
+    <string name="coins_rules_account">Un compte par téléphone. Vous partez quand vous voulez et le solde est conservé. Supprimer le compte efface tout. Une photo fausse ou répétée peut vider le solde et suspendre les gains.</string>
+</resources>

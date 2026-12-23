@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Abastevo Coins (docs/product/community/coins.md). The rules text belongs to CoinsPolicyV1.TERMS_VERSION. -->
+<resources>
+
+    <!-- Header, Comunidade tab -->
+    <string name="coins_pill_join">Вступить</string>
+    <string name="coins_pill_open">%1$s. Открыть Abastevo Coins</string>
+    <string name="coins_pill_join_description">Вступить в Abastevo Coins</string>
+    <string name="coins_mission_nearest">Ближайшая миссия</string>
+    <string name="coins_mission_in_city">Миссия: %1$s</string>
+    <string name="coins_distance_from_here">%1$s отсюда</string>
+    <plurals name="coins_days_without_price">
+        <item quantity="one">без цены %d день</item>
+        <item quantity="few">без цены %d дня</item>
+        <item quantity="many">без цены %d дней</item>
+        <item quantity="other">без цены %d дня</item>
+    </plurals>
+    <string name="coins_never_priced">цен ещё не было</string>
+    <string name="coins_missions_title">АЗС, за которые дают монеты</string>
+    <string name="coins_missions_map">Показать миссии на карте</string>
+    <plurals name="coins_worth">
+        <item quantity="one">даёт %d монету</item>
+        <item quantity="few">даёт %d монеты</item>
+        <item quantity="many">даёт %d монет</item>
+        <item quantity="other">даёт %d монеты</item>
+    </plurals>
+    <plurals name="coins_room_open">
+        <item quantity="one">Сегодня можно заработать ещё на %d АЗС.</item>
+        <item quantity="few">Сегодня можно заработать ещё на %d АЗС.</item>
+        <item quantity="many">Сегодня можно заработать ещё на %d АЗС.</item>
+        <item quantity="other">Сегодня можно заработать ещё на %d АЗС.</item>
+    </plurals>
+    <string name="coins_room_day_full">Лимит на сегодня исчерпан. Завтра будет новый.</string>
+    <string name="coins_room_week_full">Недельный лимит монет исчерпан.</string>
+    <string name="coins_room_suspended">Начисление монет приостановлено.</string>
+    <string name="coins_room_join">Вступите, чтобы получать монеты за эти визиты.</string>
+    <plurals name="coins_balance">
+        <item quantity="one">%d монета</item>
+        <item quantity="few">%d монеты</item>
+        <item quantity="many">%d монет</item>
+        <item quantity="other">%d монеты</item>
+    </plurals>
+    <string name="coins_premium_with">Premium за %1$d</string>
+    <string name="coins_can_exchange">Можно обменять</string>
+    <string name="coins_tile_join">Получайте монеты</string>
+    <string name="coins_tile_join_hint">%1$d дают Premium</string>
+    <string name="coins_place">Место %1$d</string>
+    <plurals name="coins_visits_in_month">
+        <item quantity="one">%1$d визит за %2$s</item>
+        <item quantity="few">%1$d визита за %2$s</item>
+        <item quantity="many">%1$d визитов за %2$s</item>
+        <item quantity="other">%1$d визита за %2$s</item>
+    </plurals>
+    <string name="coins_ranking_tile">Рейтинг</string>
+    <string name="coins_ranking_tile_hint">Водители вашего города</string>
+    <string name="coins_guardian_of">Хранитель: %1$s</string>
+    <plurals name="coins_guardian_days">
+        <item quantity="one">%d день с визитом за 30 дней</item>
+        <item quantity="few">%d дня с визитом за 30 дней</item>
+        <item quantity="many">%d дней с визитом за 30 дней</item>
+        <item quantity="other">%d дня с визитом за 30 дней</item>
+    </plurals>
+    <string name="coins_open_station">Открыть АЗС</string>
+
+    <!-- Wallet -->
+    <string name="coins_balance_label">Ваш баланс</string>
+    <string name="coins_pending">%1$s поступят в течение 48 ч</string>
+    <plurals name="coins_premium_days">
+        <item quantity="one">%d день Premium</item>
+        <item quantity="few">%d дня Premium</item>
+        <item quantity="many">%d дней Premium</item>
+        <item quantity="other">%d дня Premium</item>
+    </plurals>
+    <plurals name="coins_offer_missing">
+        <item quantity="one">Стоит %1$d монет. Не хватает %2$d.</item>
+        <item quantity="few">Стоит %1$d монет. Не хватает %2$d.</item>
+        <item quantity="many">Стоит %1$d монет. Не хватает %2$d.</item>
+        <item quantity="other">Стоит %1$d монет. Не хватает %2$d.</item>
+    </plurals>
+    <string name="coins_offer_ready">Стоит %1$d монет. Уже можно обменять.</string>
+    <string name="coins_offer_price">Стоит %1$d монет.</string>
+    <string name="coins_exchange">Обменять %1$d монет</string>
+    <string name="coins_inform_price">Сообщить цену</string>
+    <string name="coins_step_account">Первый обмен — с %1$s</string>
+    <string name="coins_step_visits">Оплаченных визитов: %1$d из %2$d</string>
+    <string name="coins_step_days">Разных дней: %1$d из %2$d</string>
+    <string name="coins_step_premium_active">У вас уже есть Premium. Обменяйте, когда он закончится.</string>
+    <string name="coins_step_bank_full">Накоплено максимальное число дней.</string>
+    <string name="coins_step_suspended">Начисление и обмен приостановлены.</string>
+    <string name="coins_step_suspended_until">Начисление и обмен приостановлены до %1$s.</string>
+    <string name="coins_step_off">Обмен приостановлен.</string>
+    <string name="coins_step_unknown">Сейчас обменять нельзя.</string>
+    <string name="coins_premium_until">Premium за монеты до %1$s</string>
+    <string name="coins_today">Сегодня</string>
+    <string name="coins_yesterday">Вчера</string>
+    <string name="coins_this_week">На этой неделе</string>
+    <string name="coins_day_use">%1$d из %2$d АЗС</string>
+    <string name="coins_week_use">%1$d из %2$d монет</string>
+    <string name="coins_movements">История</string>
+    <string name="coins_movements_empty">Визитов пока нет</string>
+    <string name="coins_movements_empty_hint">Сфотографируйте табло цен на АЗС, чтобы получить монеты.</string>
+    <string name="coins_movements_more">Показать ещё</string>
+    <string name="coins_station_unnamed">Визит на АЗС</string>
+    <string name="coins_row_exchange">Обмен на Premium</string>
+    <string name="coins_row_taken_back">Монеты списаны</string>
+    <string name="coins_row_other">Изменение баланса</string>
+    <plurals name="coins_a11y_pending">
+        <item quantity="one">%d монета ожидает</item>
+        <item quantity="few">%d монеты ожидают</item>
+        <item quantity="many">%d монет ожидают</item>
+        <item quantity="other">%d монеты ожидают</item>
+    </plurals>
+    <plurals name="coins_a11y_gained">
+        <item quantity="one">получена %d монета</item>
+        <item quantity="few">получено %d монеты</item>
+        <item quantity="many">получено %d монет</item>
+        <item quantity="other">получено %d монеты</item>
+    </plurals>
+    <plurals name="coins_a11y_spent">
+        <item quantity="one">минус %d монета</item>
+        <item quantity="few">минус %d монеты</item>
+        <item quantity="many">минус %d монет</item>
+        <item quantity="other">минус %d монеты</item>
+    </plurals>
+    <string name="coins_reason_checking">цены проверяются</string>
+    <string name="coins_reason_in_review">фото проверяет команда</string>
+    <string name="coins_reason_stale">не было свежей цены</string>
+    <string name="coins_reason_updated">цена обновлена</string>
+    <string name="coins_reason_confirmed">подтверждена цена другого водителя</string>
+    <string name="coins_reason_partial">уменьшено из-за недельного лимита</string>
+    <string name="coins_reason_price_removed">цена удалена</string>
+    <string name="coins_reason_suspended">начисление было приостановлено</string>
+    <string name="coins_reason_blocked">этот аккаунт не может получать монеты</string>
+    <string name="coins_reason_own_station">АЗС, которую вы представляете</string>
+    <string name="coins_reason_too_far">фото сделано далеко от АЗС</string>
+    <string name="coins_reason_no_location">фото без геолокации</string>
+    <string name="coins_reason_recent_price">цена уже была свежей</string>
+    <string name="coins_reason_daily_limit">дневной лимит исчерпан</string>
+    <string name="coins_reason_station_limit">лимит для этой АЗС исчерпан</string>
+    <string name="coins_reason_weekly_limit">недельный лимит исчерпан</string>
+    <string name="coins_reason_review_expired">фото удалено до проверки</string>
+    <string name="coins_reason_rejected">фото не совпало с ценами</string>
+    <string name="coins_reason_fraud">отклонено командой</string>
+    <string name="coins_reason_expired">срок истёк</string>
+    <string name="coins_reason_unknown">без монет за этот визит</string>
+    <string name="coins_reason_open_unknown">обновите приложение, чтобы увидеть детали</string>
+    <string name="coins_guardian_switch">Показывать меня хранителем</string>
+    <string name="coins_guardian_switch_hint">Если вы чаще всех бываете на АЗС, там видно ваше публичное имя.</string>
+    <string name="coins_location_needed">Без точной геолокации визиты не приносят монет.</string>
+    <string name="coins_location_allow">Разрешить геолокацию</string>
+    <string name="coins_left_title">Вы вышли из программы</string>
+    <string name="coins_left_hint">Баланс сохранён. Вступите снова, чтобы получать монеты.</string>
+    <string name="coins_stale_offline">Нет сети. Данные на %1$s.</string>
+    <string name="coins_stale">Не удалось обновить. Данные на %1$s.</string>
+    <string name="coins_sign_in_needed">Войдите, чтобы увидеть свои монеты</string>
+    <string name="coins_leave">Выйти из программы</string>
+    <string name="coins_leave_title">Выйти из Abastevo Coins?</string>
+    <string name="coins_leave_body">Начисление сразу прекратится. Баланс сохранится, и можно вернуться.</string>
+    <string name="coins_leave_confirm">Выйти</string>
+    <string name="coins_exchange_title">Обменять %1$d монет?</string>
+    <plurals name="coins_exchange_body">
+        <item quantity="one">Вы получите %1$d день Premium. Баланс станет %2$d. Отменить обмен нельзя.</item>
+        <item quantity="few">Вы получите %1$d дня Premium. Баланс станет %2$d. Отменить обмен нельзя.</item>
+        <item quantity="many">Вы получите %1$d дней Premium. Баланс станет %2$d. Отменить обмен нельзя.</item>
+        <item quantity="other">Вы получите %1$d дня Premium. Баланс станет %2$d. Отменить обмен нельзя.</item>
+    </plurals>
+    <string name="coins_exchange_confirm">Обменять</string>
+    <string name="coins_exchange_done">Готово! Premium до %1$s.</string>
+    <string name="coins_exchange_uncertain">Не удалось подтвердить обмен. Повторите: монеты не спишутся дважды.</string>
+
+    <!-- Joining -->
+    <string name="coins_join_title">Монеты за фото цен</string>
+    <string name="coins_join_value">%1$d монет — это %2$d дней Premium.</string>
+    <string name="coins_join_photo">Сфотографируйте табло на АЗС</string>
+    <string name="coins_join_photo_hint">%1$d монет, если на АЗС нет цены %2$d дней</string>
+    <string name="coins_join_update">Обновите цену</string>
+    <string name="coins_join_update_hint">%1$d монет, если она изменилась или старше 24 ч</string>
+    <string name="coins_join_confirm">Подтвердите фотографией</string>
+    <string name="coins_join_confirm_hint">%1$d монет за первое подтверждение</string>
+    <string name="coins_join_location">Геолокация только в момент съёмки</string>
+    <string name="coins_join_location_hint">Мы храним только, были ли вы рядом с АЗС или далеко</string>
+    <plurals name="coins_join_limits">
+        <item quantity="one">До %d АЗС в день</item>
+        <item quantity="few">До %d АЗС в день</item>
+        <item quantity="many">До %d АЗС в день</item>
+        <item quantity="other">До %d АЗС в день</item>
+    </plurals>
+    <string name="coins_join_limits_hint">И до %1$d монет в неделю</string>
+    <string name="coins_join_action">Вступить</string>
+    <string name="coins_see_rules">Посмотреть правила</string>
+
+    <!-- Failures -->
+    <string name="coins_error_device">Этот телефон уже участвует с другим аккаунтом. Войдите в него, чтобы использовать монеты. Сообщать цены можно и без монет.</string>
+    <string name="coins_error_terms">Правила изменились. Обновите приложение, чтобы вступить.</string>
+    <string name="coins_error_off">Abastevo Coins сейчас приостановлен.</string>
+    <string name="coins_error_offline">Нет сети. Проверьте интернет и попробуйте снова.</string>
+    <string name="coins_error_session">Войдите снова, чтобы продолжить.</string>
+    <string name="coins_error_balance">Недостаточно монет для обмена.</string>
+    <string name="coins_error_first">Для первого обмена нужно ещё время или визиты.</string>
+    <string name="coins_error_generic">Что-то пошло не так. Попробуйте снова.</string>
+
+    <!-- Rules -->
+    <string name="coins_rules_title">Правила программы</string>
+    <string name="coins_rules_close">Понятно</string>
+    <string name="coins_rules_worth_title">Сколько стоит визит</string>
+    <string name="coins_rules_worth">20 монет: на АЗС 7 дней нет цены сообщества. 10 монет: цена изменилась или старше 24 часов. 5 монет: первое подтверждение другого водителя с вашим фото. Подтверждение без фото монет не даёт.</string>
+    <string name="coins_rules_limits_title">Лимиты</string>
+    <string name="coins_rules_limits">До 3 визитов в день и 100 монет в неделю. На одной АЗС — один визит в день и два в неделю. АЗС, которую вы представляете, монет не даёт.</string>
+    <string name="coins_rules_location_title">Фото и геолокация</string>
+    <string name="coins_rules_location">Фото должно быть новым и сделанным рядом с АЗС. Геолокация читается только в этот момент. Мы храним лишь «рядом» или «далеко», но не место. Без неё цена всё равно помогает, но монет не даёт.</string>
+    <string name="coins_rules_review_title">Проверка и зачисление</string>
+    <string name="coins_rules_review">Команда проверяет первые 5 визитов и некоторые другие. Монеты зачисляются в течение 48 часов или раньше, если цену подтвердит другой водитель. Оспоренная цена ждёт решения.</string>
+    <string name="coins_rules_exchange_title">Обмен</string>
+    <string name="coins_rules_exchange">100 монет — это 7 дней Premium. Для первого обмена аккаунту нужно 14 дней и 5 оплаченных визитов в 3 разных дня. Если Premium уже есть, обменяйте после его окончания.</string>
+    <string name="coins_rules_money_title">Монеты — не деньги</string>
+    <string name="coins_rules_money">Их нельзя продать, передать или обменять на деньги. Они не влияют на доверие, цены и рейтинг, а рейтинг не даёт призов. По этим правилам они не сгорают. Команда может закрыть программу, предупредив заранее.</string>
+    <string name="coins_rules_account_title">Ваш аккаунт</string>
+    <string name="coins_rules_account">Один аккаунт на телефон. Выйти можно в любой момент, баланс сохранится. Удаление аккаунта стирает всё. Поддельное или повторное фото может обнулить баланс и приостановить начисление.</string>
+</resources>

@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Abastevo Coins (docs/product/community/coins.md). The rules text belongs to CoinsPolicyV1.TERMS_VERSION. -->
+<resources>
+
+    <!-- Header, Comunidade tab -->
+    <string name="coins_pill_join">参加</string>
+    <string name="coins_pill_open">%1$s。Abastevo Coinsを開く</string>
+    <string name="coins_pill_join_description">Abastevo Coinsに参加</string>
+    <string name="coins_mission_nearest">いちばん近いミッション</string>
+    <string name="coins_mission_in_city">%1$sのミッション</string>
+    <string name="coins_distance_from_here">ここから%1$s</string>
+    <plurals name="coins_days_without_price">
+        <item quantity="other">%d日間価格なし</item>
+    </plurals>
+    <string name="coins_never_priced">価格の投稿なし</string>
+    <string name="coins_missions_title">コインがもらえるスタンド</string>
+    <string name="coins_missions_map">ミッションをマップで見る</string>
+    <plurals name="coins_worth">
+        <item quantity="other">%dコイン</item>
+    </plurals>
+    <plurals name="coins_room_open">
+        <item quantity="other">今日はあと%dか所で獲得できます。</item>
+    </plurals>
+    <string name="coins_room_day_full">今日の上限に達しました。また明日どうぞ。</string>
+    <string name="coins_room_week_full">今週のコイン上限に達しました。</string>
+    <string name="coins_room_suspended">コインの獲得は停止中です。</string>
+    <string name="coins_room_join">参加すると、これらの訪問でコインがもらえます。</string>
+    <plurals name="coins_balance">
+        <item quantity="other">%dコイン</item>
+    </plurals>
+    <string name="coins_premium_with">%1$dコインでPremium</string>
+    <string name="coins_can_exchange">交換できます</string>
+    <string name="coins_tile_join">コインを獲得</string>
+    <string name="coins_tile_join_hint">%1$dコインでPremium</string>
+    <string name="coins_place">%1$d位</string>
+    <plurals name="coins_visits_in_month">
+        <item quantity="other">%2$sの訪問%1$d回</item>
+    </plurals>
+    <string name="coins_ranking_tile">ランキング</string>
+    <string name="coins_ranking_tile_hint">都市のドライバー</string>
+    <string name="coins_guardian_of">%1$sの守り手</string>
+    <plurals name="coins_guardian_days">
+        <item quantity="other">30日間で%d日訪問</item>
+    </plurals>
+    <string name="coins_open_station">スタンドを開く</string>
+
+    <!-- Wallet -->
+    <string name="coins_balance_label">残高</string>
+    <string name="coins_pending">%1$sは48時間以内に反映</string>
+    <plurals name="coins_premium_days">
+        <item quantity="other">Premium %d日間</item>
+    </plurals>
+    <plurals name="coins_offer_missing">
+        <item quantity="other">%1$dコイン必要。あと%2$d。</item>
+    </plurals>
+    <string name="coins_offer_ready">%1$dコイン必要。今すぐ交換できます。</string>
+    <string name="coins_offer_price">%1$dコイン必要。</string>
+    <string name="coins_exchange">%1$dコインを交換</string>
+    <string name="coins_inform_price">価格を報告</string>
+    <string name="coins_step_account">初回の交換は%1$sから</string>
+    <string name="coins_step_visits">支払い済みの訪問 %1$d / %2$d</string>
+    <string name="coins_step_days">異なる日 %1$d / %2$d</string>
+    <string name="coins_step_premium_active">すでにPremiumです。終了後に交換できます。</string>
+    <string name="coins_step_bank_full">貯められる日数の上限です。</string>
+    <string name="coins_step_suspended">獲得と交換は停止中です。</string>
+    <string name="coins_step_suspended_until">獲得と交換は%1$sまで停止中です。</string>
+    <string name="coins_step_off">交換は一時停止中です。</string>
+    <string name="coins_step_unknown">現在は交換できません。</string>
+    <string name="coins_premium_until">コインのPremiumは%1$sまで</string>
+    <string name="coins_today">今日</string>
+    <string name="coins_yesterday">昨日</string>
+    <string name="coins_this_week">今週</string>
+    <string name="coins_day_use">%1$d / %2$dか所</string>
+    <string name="coins_week_use">%1$d / %2$dコイン</string>
+    <string name="coins_movements">履歴</string>
+    <string name="coins_movements_empty">まだ訪問がありません</string>
+    <string name="coins_movements_empty_hint">スタンドの価格表示を撮影してコインを獲得しましょう。</string>
+    <string name="coins_movements_more">もっと見る</string>
+    <string name="coins_station_unnamed">スタンドへの訪問</string>
+    <string name="coins_row_exchange">Premiumと交換</string>
+    <string name="coins_row_taken_back">コインの取り消し</string>
+    <string name="coins_row_other">残高の変更</string>
+    <plurals name="coins_a11y_pending">
+        <item quantity="other">反映待ち%dコイン</item>
+    </plurals>
+    <plurals name="coins_a11y_gained">
+        <item quantity="other">%dコイン獲得</item>
+    </plurals>
+    <plurals name="coins_a11y_spent">
+        <item quantity="other">%dコイン減</item>
+    </plurals>
+    <string name="coins_reason_checking">価格を確認中</string>
+    <string name="coins_reason_in_review">チームが写真を確認中</string>
+    <string name="coins_reason_stale">最近の価格がなかったスタンド</string>
+    <string name="coins_reason_updated">価格を更新</string>
+    <string name="coins_reason_confirmed">他のドライバーの価格を確認</string>
+    <string name="coins_reason_partial">週の上限により減額</string>
+    <string name="coins_reason_price_removed">価格が削除されました</string>
+    <string name="coins_reason_suspended">獲得が停止中でした</string>
+    <string name="coins_reason_blocked">このアカウントは獲得できません</string>
+    <string name="coins_reason_own_station">あなたが代表するスタンド</string>
+    <string name="coins_reason_too_far">スタンドから離れた場所で撮影</string>
+    <string name="coins_reason_no_location">位置情報なしの写真</string>
+    <string name="coins_reason_recent_price">すでに最近の価格がありました</string>
+    <string name="coins_reason_daily_limit">1日の上限に到達</string>
+    <string name="coins_reason_station_limit">このスタンドの上限に到達</string>
+    <string name="coins_reason_weekly_limit">週の上限に到達</string>
+    <string name="coins_reason_review_expired">確認前に写真の期限切れ</string>
+    <string name="coins_reason_rejected">写真と価格が一致しません</string>
+    <string name="coins_reason_fraud">チームが却下</string>
+    <string name="coins_reason_expired">期限切れ</string>
+    <string name="coins_reason_unknown">この訪問はコイン対象外</string>
+    <string name="coins_reason_open_unknown">詳細を見るにはアプリを更新</string>
+    <string name="coins_guardian_switch">守り手として表示</string>
+    <string name="coins_guardian_switch_hint">いちばん多く訪れたスタンドに、あなたの公開名が表示されます。</string>
+    <string name="coins_location_needed">正確な位置情報がないと、訪問してもコインはもらえません。</string>
+    <string name="coins_location_allow">位置情報を許可</string>
+    <string name="coins_left_title">プログラムを退会しました</string>
+    <string name="coins_left_hint">残高はそのままです。再参加するとまた獲得できます。</string>
+    <string name="coins_stale_offline">接続がありません。%1$s時点の値です。</string>
+    <string name="coins_stale">更新できませんでした。%1$s時点の値です。</string>
+    <string name="coins_sign_in_needed">コインを見るにはログインしてください</string>
+    <string name="coins_leave">プログラムを退会</string>
+    <string name="coins_leave_title">Abastevo Coinsを退会しますか？</string>
+    <string name="coins_leave_body">コインの獲得はすぐに止まります。残高は保持され、再参加できます。</string>
+    <string name="coins_leave_confirm">退会</string>
+    <string name="coins_exchange_title">%1$dコインを交換しますか？</string>
+    <plurals name="coins_exchange_body">
+        <item quantity="other">Premium %1$d日間を受け取ります。残高は%2$dになります。取り消しはできません。</item>
+    </plurals>
+    <string name="coins_exchange_confirm">交換</string>
+    <string name="coins_exchange_done">完了しました！Premiumは%1$sまでです。</string>
+    <string name="coins_exchange_uncertain">交換を確認できませんでした。もう一度お試しください。コインが二重に使われることはありません。</string>
+
+    <!-- Joining -->
+    <string name="coins_join_title">価格の写真でコインを獲得</string>
+    <string name="coins_join_value">%1$dコインでPremium %2$d日間。</string>
+    <string name="coins_join_photo">スタンドで価格表示を撮影</string>
+    <string name="coins_join_photo_hint">%2$d日間価格がないスタンドで%1$dコイン</string>
+    <string name="coins_join_update">価格を更新</string>
+    <string name="coins_join_update_hint">変更時または24時間以上前の価格なら%1$dコイン</string>
+    <string name="coins_join_confirm">写真で確認</string>
+    <string name="coins_join_confirm_hint">最初の確認で%1$dコイン</string>
+    <string name="coins_join_location">位置情報は撮影時だけ</string>
+    <string name="coins_join_location_hint">保存するのはスタンドの近くか遠くかだけです</string>
+    <plurals name="coins_join_limits">
+        <item quantity="other">1日%dか所まで</item>
+    </plurals>
+    <string name="coins_join_limits_hint">週に%1$dコインまで</string>
+    <string name="coins_join_action">参加する</string>
+    <string name="coins_see_rules">ルールを見る</string>
+
+    <!-- Failures -->
+    <string name="coins_error_device">この端末は別のアカウントで参加済みです。コインを使うにはそのアカウントでログインしてください。コインなしでの価格の報告は続けられます。</string>
+    <string name="coins_error_terms">ルールが変わりました。参加するにはアプリを更新してください。</string>
+    <string name="coins_error_off">Abastevo Coinsは現在一時停止中です。</string>
+    <string name="coins_error_offline">接続がありません。ネットワークを確認して、もう一度お試しください。</string>
+    <string name="coins_error_session">続けるには再度ログインしてください。</string>
+    <string name="coins_error_balance">交換に必要な残高が足りません。</string>
+    <string name="coins_error_first">初回の交換にはまだ日数か訪問が足りません。</string>
+    <string name="coins_error_generic">問題が発生しました。もう一度お試しください。</string>
+
+    <!-- Rules -->
+    <string name="coins_rules_title">プログラムのルール</string>
+    <string name="coins_rules_close">OK</string>
+    <string name="coins_rules_worth_title">訪問ごとのコイン</string>
+    <string name="coins_rules_worth">20コイン：7日間コミュニティ価格がないスタンド。10コイン：変わった価格、または24時間以上前の価格。5コイン：他のドライバーの価格を自分の写真で最初に確認。写真なしの確認は対象外です。</string>
+    <string name="coins_rules_limits_title">上限</string>
+    <string name="coins_rules_limits">1日3回、週100コインまで。同じスタンドは1日1回、週2回まで。あなたが代表するスタンドは対象外です。</string>
+    <string name="coins_rules_location_title">写真と位置情報</string>
+    <string name="coins_rules_location">写真は新しく、スタンドの近くで撮影したものに限ります。位置情報はその時だけ読み取り、近いか遠いかだけを保存し、場所は保存しません。位置情報がなくても価格は役立ちますが、コインはもらえません。</string>
+    <string name="coins_rules_review_title">確認と反映</string>
+    <string name="coins_rules_review">チームは最初の5回と一部の訪問を確認します。コインは48時間以内、他のドライバーが確認すればより早く反映されます。異議のある価格は回答を待ちます。</string>
+    <string name="coins_rules_exchange_title">交換</string>
+    <string name="coins_rules_exchange">100コインでPremium 7日間。初回の交換には、作成から14日以上のアカウントと、異なる3日間で5回の支払い済み訪問が必要です。すでにPremiumの場合は終了後に交換できます。</string>
+    <string name="coins_rules_money_title">コインはお金ではありません</string>
+    <string name="coins_rules_money">販売、譲渡、換金はできません。信頼度、価格、ランキングには影響せず、ランキングに賞品はありません。このルールの間は失効しません。チームは予告のうえ終了することがあります。</string>
+    <string name="coins_rules_account_title">アカウント</string>
+    <string name="coins_rules_account">1台につき1アカウント。いつでも退会でき、残高は保持されます。アカウントを削除するとすべて消えます。偽の写真や使い回しの写真は、残高の没収や獲得停止につながることがあります。</string>
+</resources>
