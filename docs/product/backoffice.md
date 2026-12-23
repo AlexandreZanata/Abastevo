@@ -135,7 +135,7 @@ message: the company sees the notice in its own panel, so tell the owner.
 
 The rules are B-BR-COIN-10 to -13 of [Abastevo Coins](community/coins.md). The
 routes under `/v1/admin/coins` work with the program on or off, because visits
-already made still need a decision; the panel has no page for them yet.
+already made still need a decision. The page is **Moedas** (`/admin/coins/`).
 
 - **BO-40** The queue has only visits that can still be approved, the first
   photo to expire first. The detail shows the prices sent, the flags and what
@@ -151,6 +151,16 @@ already made still need a decision; the panel has no page for them yet.
   account linked to them. Fraud states the days of the suspension, or 0 for no
   end. A lifted suspension stays in the answer with `active: false` and the time
   it ended, because it still covers the visits made during it.
+- **BO-43** The page opens with `coins.review` or `coins.manage`, and each part
+  needs its own: queue, detail and totals the first, the account view the second.
+  Whether the program is on is shown as information; nothing in the panel changes
+  it.
+- **BO-44** The panel draws the photo inside the visit, without an address to
+  copy or open again. It leaves the page with the visit, with the page and at
+  `photo_until`. The panel offers the approval only after the photo was opened
+  there, because the review is that comparison (B-BR-COIN-10). An approval without
+  a written reason is audited as "Preços conferidos com a foto"; the other
+  decisions need one. Every decision asks for a confirmation that says its effect.
 
 ## 3. Use cases
 
@@ -164,3 +174,4 @@ already made still need a decision; the panel has no page for them yet.
 | BUC-BO-06 | Owner | Suspends or ends a representation | already ended 409 |
 | BUC-BO-07 | Anyone in the team | Sees the pending work they may handle | counts of other areas are absent |
 | BUC-BO-08 | Reviewer | Opens a coin visit, compares the photo with the prices, decides | expired photo 404, own visit 403, already closed 409 |
+| BUC-BO-09 | Manager | Finds an account by its ID or from a visit, reads its balance and visits, suspends it or lifts the suspension | never joined 404, own account 403 |

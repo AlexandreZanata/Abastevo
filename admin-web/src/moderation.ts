@@ -54,9 +54,9 @@ const FACTS: Record<string, string> = {
 const VISIBILITY: Record<string, string> = {
   VISIBLE: 'No ar', PUBLIC: 'No ar', PUBLISHED: 'No ar', ACTIVE: 'Ativo', HIDDEN: 'Oculto', REMOVED: 'Removido', DELETED: 'Apagado', STORED: 'Guardado', PENDING: 'Pendente',
 };
-const FUELS: Record<string, string> = {
+export const FUELS: Record<string, string> = {
   GASOLINE: 'Gasolina', GASOLINE_REGULAR: 'Gasolina comum', GASOLINE_ADDITIVED: 'Gasolina aditivada', GASOLINE_PREMIUM_GRADE: 'Podium', ETHANOL: 'Etanol',
-  DIESEL: 'Diesel', DIESEL_S10: 'Diesel S10', DIESEL_S500: 'Diesel S500', CNG: 'GNV', GNV: 'GNV', LPG: 'GLP',
+  DIESEL: 'Diesel', DIESEL_S10: 'Diesel S10', DIESEL_S500: 'Diesel S500', CNG: 'GNV', GNV: 'GNV', LPG: 'GLP', LPG_P13: 'Botijão de 13 kg',
 };
 
 interface Case {

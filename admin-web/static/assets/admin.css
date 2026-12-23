@@ -622,3 +622,53 @@
   .indicators-metrics > div { padding: 0.75rem; }
   .account-directory .admin-list { max-height: 20rem; }
 }
+
+/* Coin visits: the photo and its prices are read together. */
+.coins-prices > div {
+  align-items: baseline;
+}
+
+.coins-prices dt + dd {
+  font: 800 1.25rem/1.3 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.coins-prices dd + dd {
+  grid-column: 1 / -1;
+}
+
+.coins-prices dd + dd::first-letter {
+  text-transform: uppercase;
+}
+
+.coins-photo {
+  max-height: 85vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.coins-photo canvas {
+  display: block;
+  max-width: 100%;
+}
+
+.coins-photo[data-full="true"] canvas {
+  max-width: none;
+}
+
+#view-coins time {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Until the shared frame of the portals arrives: white cards with a thin line,
+   and a part takes the whole line while nothing is open beside it. */
+body:not(.portal) #view-coins .admin-card {
+  border: 1px solid var(--line);
+  background: var(--page);
+}
+
+body:not(.portal) #view-coins > :is(#coins-program-section, .admin-card:not(.admin-detail):has(+ .admin-detail[hidden])) {
+  grid-column: 1 / -1;
+}

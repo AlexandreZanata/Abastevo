@@ -22,6 +22,7 @@
         <a href="/admin/overview/" data-route="/admin/overview/">Início</a>
         <a href="/admin/moderation/" data-route="/admin/moderation/">Moderação</a>
         <a href="/admin/stations/" data-route="/admin/stations/">Postos</a>
+        <a href="/admin/coins/" data-route="/admin/coins/">Moedas</a>
         <a href="/admin/accounts/" data-route="/admin/accounts/">Contas</a>
         <a href="/admin/contributors/" data-route="/admin/contributors/">Contribuidores</a>
         <a href="/admin/forum/" data-route="/admin/forum/">Fórum</a>
@@ -581,6 +582,53 @@
         <h2 id="moderation-detail-title">Denúncia</h2>
         <div class="admin-case" id="moderation-case"></div>
         <p id="moderation-detail-error" class="error" role="alert"></p>
+      </section>
+    </div>
+    <div class="shell admin-view admin-grid" id="view-coins" data-tabs hidden>
+      <div class="admin-view-heading">
+        <p class="kicker"><span class="dot" aria-hidden="true"></span>Painel de administração</p>
+        <h1 class="lp-title">Moedas</h1>
+        <p class="lp-lead">Compare a foto de cada visita com os preços enviados. A foto que vence primeiro aparece primeiro.</p>
+      </div>
+      <section class="admin-card" id="coins-review-section" aria-labelledby="coins-queue-title" data-tab="Visitas" data-find="analisar foto placa aprovar recusar fraude fila moedas">
+        <h2 id="coins-queue-title" tabindex="-1">Visitas para analisar</h2>
+        <p id="coins-queue-status" role="status"></p>
+        <p id="coins-queue-error" class="error" role="alert"></p>
+        <ul class="admin-list" id="coins-queue-list"></ul>
+        <button class="admin-secondary" id="coins-queue-more" type="button" hidden>Carregar mais</button>
+      </section>
+      <section class="admin-card admin-detail" id="coins-detail" aria-labelledby="coins-detail-title" hidden>
+        <h2 id="coins-detail-title" tabindex="-1">Visita</h2>
+        <div class="admin-case" id="coins-case"></div>
+        <p id="coins-detail-status" role="status"></p>
+        <p id="coins-detail-error" class="error" role="alert"></p>
+      </section>
+      <section class="admin-card" id="coins-account-section" aria-labelledby="coins-lookup-title" data-tab="Conta" data-find="saldo suspender suspensão motorista">
+        <h2 id="coins-lookup-title">Conta no programa</h2>
+        <form class="admin-form" id="coins-account-form" method="get" action="#" novalidate>
+          <label class="admin-control" for="coins-account-id">
+            ID da conta
+            <input id="coins-account-id" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+          </label>
+          <button class="btn-dark" type="submit">Consultar conta</button>
+        </form>
+        <p id="coins-account-status" role="status"></p>
+        <p id="coins-account-error" class="error" role="alert"></p>
+      </section>
+      <section class="admin-card admin-detail" id="coins-account-detail" aria-labelledby="coins-account-title" hidden>
+        <h2 id="coins-account-title" tabindex="-1">Saldo, visitas e suspensão</h2>
+        <div class="admin-case" id="coins-account"></div>
+      </section>
+      <section class="admin-card" id="coins-program-section" aria-labelledby="coins-program-title" data-tab="Programa">
+        <h2 id="coins-program-title">Números do programa</h2>
+        <p id="coins-program-error" class="error" role="alert"></p>
+        <dl class="indicators-metrics">
+          <div><dt>Para analisar</dt><dd id="coins-waiting">—</dd><dd>Visitas com a foto disponível</dd></div>
+          <div><dt>Pendentes</dt><dd id="coins-pending">—</dd><dd>Moedas que esperam análise ou liberação</dd></div>
+          <div><dt>Creditadas</dt><dd id="coins-credited">—</dd><dd>Moedas pagas desde o início</dd></div>
+          <div><dt>Trocadas</dt><dd id="coins-exchanged">—</dd><dd>Moedas trocadas por dias de Premium</dd></div>
+        </dl>
+        <p>O programa está <strong id="coins-enabled">—</strong> neste servidor. Isto é só informação: a chave fica na configuração do servidor. Com o programa desligado, as visitas já feitas continuam esperando uma decisão.</p>
       </section>
     </div>
     <div class="shell admin-view admin-grid" id="view-team" hidden>
