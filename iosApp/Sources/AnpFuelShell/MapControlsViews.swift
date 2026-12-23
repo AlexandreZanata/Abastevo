@@ -43,6 +43,8 @@ struct MapControlsCard<Pills: View>: View {
                 String(localized: "android.map_search_hint"), text: $text,
                 prompt: Text(String(localized: "android.map_search_hint")).foregroundStyle(AbastevoTheme.muted(scheme))
             )
+            // The pill is the outline of this field.
+            .textFieldStyle(.plain)
             .font(.bodyLarge)
             .foregroundStyle(AbastevoTheme.primary(scheme))
             .submitLabel(.search)
