@@ -12,7 +12,11 @@ import com.anpfuel.domain.coins.SentCoins
 import com.anpfuel.domain.coins.SentGoal
 import com.anpfuel.domain.coins.joined
 import com.anpfuel.domain.community.FeedCity
+import com.anpfuel.application.usecase.coins.CoinsAccount
 import com.anpfuel.application.usecase.coins.CommunityMissions
+import com.anpfuel.application.usecase.contribution.OwnedContributionStatus
+import com.anpfuel.domain.contribution.ContributionState
+import androidx.lifecycle.ViewModelStore
 import io.mockk.coVerify
 import java.time.Duration
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -50,8 +55,11 @@ class PriceSentViewModelTest {
     @BeforeEach fun setup() = Dispatchers.setMain(dispatcher)
     @AfterEach fun cleanup() = Dispatchers.resetMain()
 
-    private fun model(missions: CommunityMissions = phone.missions) =
-        PriceSentViewModel(phone.account(), missions, phone.location).also { it.now = { phone.now } }
+    private fun TestScope.model(missions: CommunityMissions = phone.missions, account: CoinsAccount = phone.account()) =
+        PriceSentViewModel(account, missions, phone.location, phone.presence, late(missions, account)).also { it.now = { phone.now } }
+
+    private fun TestScope.late(missions: CommunityMissions = phone.missions, account: CoinsAccount = phone.account()) =
+        phone.late(account, backgroundScope, missions)
 
     @Test fun `a mission sent with its place shows the goal, the coins and the visits`() = runTest(dispatcher) {
         phone.allowLocation()
@@ -79,7 +87,13 @@ class PriceSentViewModelTest {
         listOf<() -> Unit>(
             { phone.server.failure = CoinsFailure.OFF },
             { phone.server.failure = CoinsFailure.OFFLINE },
-            { phone.server.failure = null; phone.server.enabled = false },
+            {
+                phone.server.failure = null
+                phone.server.enabled = false
+                phone.server.membership = CoinsMembership(joined = false)
+                phone.server.balance = 0
+                phone.server.pendingCoins = 0
+            },
         ).forEach { situation ->
             listOf("a", null).forEach { account ->
                 situation()
@@ -123,7 +137,7 @@ class PriceSentViewModelTest {
         })
         listOf("a", null).forEach {
             phone.accountId = it
-            PriceSentViewModel(account, phone.missions, phone.location).onCaptureOpened()
+            model(account = account).onCaptureOpened()
             runCurrent()
         }
         coVerify(exactly = 0) { phone.location.getCurrentLocation(any()) }
@@ -233,6 +247,7 @@ class PriceSentViewModelTest {
             override suspend fun goal(city: FeedCity) = if (after) awaitCancellation() else phone.server.goal(city)
             override suspend fun standing(owner: String, city: FeedCity) = run { delay(60_000); phone.server.standing(owner, city) }
         }
+        phone.allowLocation()
         val vm = model(CommunityMissions(stuck, phone.sessions, { phone.now }))
         vm.prepare(station, city, sendStarted = false)
         runCurrent()
@@ -254,5 +269,107 @@ class PriceSentViewModelTest {
         assertNull(checkNotNull(vm.state.value.sent).summary.goal)
         vm.onSending(PriceSending.Other)
         assertEquals(PriceSentUiState(), vm.state.value)
+    }
+
+    /** B-BR-LOC-05: joined on another phone, or switched on again, the next photo must carry its place. */
+    @Test fun `a phone that knows of no participation asks before the photo`() = runTest(dispatcher) {
+        phone.server.membership = CoinsMembership(joined = false)
+        phone.account().wallet()
+        assertFalse(phone.snapshots.joined("a"))
+        phone.server.membership = CoinsMembership(joined = true)
+        model().onCaptureOpened()
+        runCurrent()
+        assertTrue(phone.snapshots.joined("a"))
+    }
+
+    @Test fun `the camera on the screen looks for a position`() = runTest(dispatcher) {
+        model().whileCameraOpen()
+        assertEquals(1, phone.cameraWatched)
+    }
+
+    /** B-BR-COIN-07. */
+    @Test fun `a representative gets no promise for the own station`() = runTest(dispatcher) {
+        phone.allowLocation()
+        phone.server.ownStations = setOf(station)
+        val vm = model()
+        vm.prepare(station, city, sendStarted = false)
+        runCurrent()
+        vm.onSending(sent)
+        runCurrent()
+        assertEquals(SentCoins.None(NoCoinsYet.OWN_STATION), vm.state.value.sent?.summary?.coins)
+    }
+
+    /** B-BR-COIN-19. */
+    @Test fun `a member hears nothing of coins while the program is off`() = runTest(dispatcher) {
+        phone.server.enabled = false
+        val vm = model()
+        vm.prepare(station, city, sendStarted = false)
+        runCurrent()
+        vm.onSending(sent)
+        runCurrent()
+        assertEquals(PriceSentUiState(), vm.state.value)
+    }
+
+    private fun row(id: String, state: ContributionState) = OwnedContributionStatus(id, revision = 1, attempts = 1, state = state)
+
+    @Test fun `a person who left before the answer is told once in Comunidade`() = runTest(dispatcher) {
+        phone.allowLocation()
+        val account = phone.account()
+        val late = late(account = account)
+        fun leave(sending: PriceSending) {
+            val store = ViewModelStore()
+            val vm = PriceSentViewModel(account, phone.missions, phone.location, phone.presence, late).also { it.now = { phone.now } }
+            store.put("price", vm)
+            vm.prepare(station, city, sendStarted = false)
+            runCurrent()
+            vm.onSending(sending)
+            store.clear()
+            runCurrent()
+        }
+        val rows = listOf("c1", "c2")
+        phone.queued = rows.map { row(it, ContributionState.Queued(retryable = true)) }
+        leave(PriceSending.Queued(retrying = true, rows, sent))
+        assertNull(late.ready())
+        phone.queued = listOf(row("c1", ContributionState.Accepted), row("c2", ContributionState.Queued(retryable = true)))
+        advanceTimeBy(2_001)
+        assertNull(late.ready(), "one price is still on the phone")
+        phone.queued = rows.map { row(it, ContributionState.Accepted) }
+        advanceTimeBy(2_001)
+        assertEquals(SentCoins.Pending(20), late.ready()?.summary?.coins)
+        assertEquals("Posto Avenida", late.ready()?.stationName)
+        // Never for the next account, and not as old news.
+        phone.accountId = "b"
+        assertNull(late.ready())
+        phone.accountId = "a"
+        phone.now = phone.now.plus(Duration.ofMinutes(11))
+        assertNull(late.ready())
+        phone.now = phone.now.minus(Duration.ofMinutes(11))
+        late.shown()
+        assertNull(late.ready())
+
+        phone.queued = listOf(row("c3", ContributionState.Rejected))
+        leave(PriceSending.Queued(retrying = false, listOf("c3"), sent))
+        advanceTimeBy(700_000)
+        assertNull(late.ready(), "a refused price is no reason to celebrate")
+
+        phone.queued = listOf(row("c4", ContributionState.Pending))
+        leave(PriceSending.Queued(retrying = false, listOf("c4"), sent))
+        assertEquals(SentCoins.Checking, late.ready()?.summary?.coins)
+    }
+
+    @Test fun `a celebration that the person saw does not come again`() = runTest(dispatcher) {
+        val account = phone.account()
+        val late = late(account = account)
+        val store = ViewModelStore()
+        val vm = PriceSentViewModel(account, phone.missions, phone.location, phone.presence, late).also { it.now = { phone.now } }
+        store.put("price", vm)
+        vm.prepare(station, city, sendStarted = false)
+        runCurrent()
+        vm.onSending(sent)
+        runCurrent()
+        assertNotNull(vm.state.value.sent)
+        store.clear()
+        runCurrent()
+        assertNull(late.ready())
     }
 }

@@ -46,6 +46,7 @@ internal object CoinsJson {
     const val MAX_MISSIONS = 50
     private const val MAX_VISITS = 20
     private const val MAX_OFFERS = 8
+    private const val MAX_OWN_STATIONS = 100
     private const val MAX_TITLES = 50
     private val GUARDIAN_DAYS = 3..31
 
@@ -70,7 +71,14 @@ internal object CoinsJson {
             },
             premiumUntil = dateOrNull("premium_until"),
             visits = rows("visits", MAX_VISITS, ::visit),
+            ownStationIds = ownStations(),
         )
+    }
+
+    private fun JSONObject.ownStations(): Set<String> {
+        val ids = opt("own_station_ids") as? JSONArray ?: throw CoinsMalformed("own_station_ids")
+        if (ids.length() > MAX_OWN_STATIONS) throw CoinsMalformed("own_station_ids")
+        return List(ids.length()) { ids.opt(it) as? String ?: throw CoinsMalformed("own_station_ids") }.toSet()
     }
 
     private fun visit(row: JSONObject): CoinVisit = with(row) {

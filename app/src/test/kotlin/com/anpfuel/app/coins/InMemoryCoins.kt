@@ -56,6 +56,7 @@ class InMemoryCoins(private val now: Instant = Instant.parse("2026-12-22T13:00:0
     var firstExchange = CoinsFirstExchange(ready = true, accountReadyAt = null, visits = 5, visitsNeeded = 5, days = 3, daysNeeded = 3)
     var premiumActive = false
     var premiumUntil: Instant? = null
+    var ownStations = emptySet<String>()
     var visits = listOf(
         visit(1, "Posto Avenida", 0, CoinVisitState.PENDING, 20),
         visit(2, "Posto Central", 1, CoinVisitState.CREDITED, 10),
@@ -83,7 +84,7 @@ class InMemoryCoins(private val now: Instant = Instant.parse("2026-12-22T13:00:0
         val reason = refusal()
         CoinsWallet(
             enabled, TERMS, membership, balance, pendingCoins, limits, firstExchange,
-            listOf(CoinsOffer(OFFER, PRICE, 7, reason == CoinsExchangeReason.OK, reason)), premiumUntil, visits,
+            listOf(CoinsOffer(OFFER, PRICE, 7, reason == CoinsExchangeReason.OK, reason)), premiumUntil, visits, ownStations,
         )
     }
 

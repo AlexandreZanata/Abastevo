@@ -71,6 +71,7 @@ class CoinsHttpClientTest {
         assertEquals(Instant.parse("2026-12-24T12:00:00Z"), wallet.visits[1].releaseAt)
         assertEquals(CoinVisitReason.NO_LOCATION, wallet.visits[3].reason)
         assertNull(wallet.visits[4].stationId)
+        assertEquals(setOf("a0000000-0000-4000-8000-000000000009"), wallet.ownStationIds)
 
         val sent = phone.server.takeRequest()
         assertEquals("POST /v1/coins/wallet", "${sent.method} ${sent.path}")
@@ -116,6 +117,9 @@ class CoinsHttpClientTest {
             { put("visits", JSONArray(List(21) { visit(2) })) },
             { put("offers", JSONArray(List(9) { getJSONArray("offers").getJSONObject(0) })) },
             { put("visits", JSONArray().put("text")) },
+            { remove("own_station_ids") },
+            { put("own_station_ids", JSONArray().put(1)) },
+            { put("own_station_ids", JSONArray(List(101) { "a0000000-0000-4000-8000-000000000009" })) },
         ).map { good.edited(it).toString() } + listOf("", "[]", "<html>", "{", "{}", " ".repeat(200_000))
         bad.forEach { body ->
             phone.answer(body)

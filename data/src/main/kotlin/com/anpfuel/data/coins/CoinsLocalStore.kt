@@ -103,12 +103,16 @@ class CoinsExchangePreferences internal constructor(
     @Synchronized
     override fun load(): CoinsExchange? = runCatching {
         val json = JSONObject(readValue() ?: return null)
-        CoinsExchange(json.getString("account"), json.getString("offer"), json.getString("operation"))
+        CoinsExchange(
+            json.getString("account"), json.getString("offer"), json.getString("operation"),
+            if (json.has("ledger_before")) json.getLong("ledger_before") else null,
+        )
     }.getOrNull()
 
     @Synchronized
     override fun save(exchange: CoinsExchange): Boolean {
         val json = JSONObject().put("account", exchange.accountId).put("offer", exchange.offerId).put("operation", exchange.operationId)
+        exchange.ledgerBefore?.let { json.put("ledger_before", it) }
         return runCatching { writeValue(json.toString()) }.getOrDefault(false)
     }
 

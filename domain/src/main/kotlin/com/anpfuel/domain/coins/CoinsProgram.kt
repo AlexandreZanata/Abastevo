@@ -1,5 +1,6 @@
 package com.anpfuel.domain.coins
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -9,13 +10,29 @@ sealed interface CoinsProgram {
     /** There is a wallet to open: a member, or someone who left and still has coins. */
     val hasWallet: Boolean
         get() = when (this) {
-            is Joined -> true
+            is Joined, is Paused -> true
             is NotJoined -> balance > 0 || pendingCoins > 0
             Unavailable -> false
         }
 
+    /** The program runs, so missions, amounts and invitations may show. */
+    val isOn: Boolean get() = this is Joined || this is NotJoined
+
     /** Off, older server or not known yet: the app says nothing about coins. */
     data object Unavailable : CoinsProgram
+
+    /**
+     * Turned off for somebody who took part (B-BR-COIN-17, -19): the balance
+     * stays, waiting visits finish and the person may leave. The app shows
+     * only the wallet, and nothing else about coins.
+     */
+    data class Paused(
+        val balance: Int,
+        val pendingCoins: Int,
+        val joined: Boolean,
+        val wallet: CoinsWallet?,
+        val lastKnownAt: Instant? = null,
+    ) : CoinsProgram
 
     /**
      * The program is on and the person did not join, or left; also without an
@@ -52,14 +69,14 @@ sealed interface CoinsProgram {
                 null -> Unavailable
                 is CoinsWalletView.Current -> wallet.wallet.let {
                     when {
-                        !it.enabled -> Unavailable
+                        !it.enabled -> paused(it.balance, it.pendingCoins, it.membership.joined, it)
                         it.membership.joined -> Joined(it.balance, it.pendingCoins, it)
                         else -> NotJoined(signedIn = true, wallet = it)
                     }
                 }
                 is CoinsWalletView.LastKnown -> wallet.snapshot.let {
                     when {
-                        !it.enabled -> Unavailable
+                        !it.enabled -> paused(it.balance, it.pendingCoins, it.joined, wallet.wallet, it.savedAt)
                         it.joined -> Joined(it.balance, it.pendingCoins, wallet.wallet, it.savedAt)
                         else -> NotJoined(signedIn = true, wallet.wallet, it.balance, it.pendingCoins, it.savedAt)
                     }
@@ -68,8 +85,19 @@ sealed interface CoinsProgram {
                     if (wallet.failure == CoinsFailure.SESSION_REQUIRED && missionsPay) NotJoined(signedIn = false) else Unavailable
             }
         }
+
+        private fun paused(balance: Int, pendingCoins: Int, joined: Boolean, wallet: CoinsWallet?, lastKnownAt: Instant? = null) =
+            if (joined || balance > 0 || pendingCoins > 0) Paused(balance, pendingCoins, joined, wallet, lastKnownAt) else Unavailable
     }
 }
+
+/** Stations that the person represents, as far as the wallet was read (B-BR-COIN-07). */
+val CoinsProgram.ownStationIds: Set<String>
+    get() = when (this) {
+        is CoinsProgram.Joined -> wallet
+        is CoinsProgram.NotJoined -> wallet
+        is CoinsProgram.Paused, CoinsProgram.Unavailable -> null
+    }?.ownStationIds.orEmpty()
 
 /** How much more this person can earn now (B-BR-COIN-09). */
 sealed interface EarningRoom {
@@ -80,12 +108,14 @@ sealed interface EarningRoom {
     data object Suspended : EarningRoom
 
     companion object {
-        fun of(wallet: CoinsWallet): EarningRoom = with(wallet) {
+        /** [unpaid] as in [CoinsWallet.stationsToday], the count of every screen. */
+        fun of(wallet: CoinsWallet, now: Instant, unpaid: Set<String> = emptySet()): EarningRoom = with(wallet) {
+            val left = limits.dayLimit - stationsToday(now, unpaid)
             when {
-                membership.suspended -> Suspended
+                earningSuspended -> Suspended
                 limits.weekCoinsLeft == 0 -> WeekFull(limits.weekResetsAt)
-                limits.dayVisitsLeft == 0 -> DayFull(limits.dayResetsAt)
-                else -> Open(limits.dayVisitsLeft)
+                left <= 0 -> DayFull(limits.dayResetsAt)
+                else -> Open(left)
             }
         }
     }
@@ -118,7 +148,7 @@ data class ExchangeCard(val offer: CoinsOffer, val balance: Int, val steps: List
             val first = wallet.firstExchange
             val steps = buildList {
                 if (!wallet.enabled || offer.reason == CoinsExchangeReason.OFF) add(ExchangeStep.ProgramOff)
-                if (wallet.membership.suspended || offer.reason == CoinsExchangeReason.SUSPENDED) {
+                if (wallet.earningSuspended) {
                     add(ExchangeStep.Suspended(wallet.membership.suspendedUntil))
                 }
                 if (offer.reason == CoinsExchangeReason.PREMIUM_ACTIVE) add(ExchangeStep.PremiumActive)
@@ -147,21 +177,36 @@ sealed interface CoinVisitStory {
     /** The server waits for the other prices of the board. */
     data object Checking : CoinVisitStory
 
-    /** Coins on the way ([credited] false) or in the balance; [line] is null when the week limit cut them. */
-    data class Earned(val coins: Int, val credited: Boolean, val inReview: Boolean, val line: EarningLine?) : CoinVisitStory
+    /**
+     * Coins on the way ([credited] false) or in the balance; [line] is null
+     * when the week limit cut them. [held] when the 48 hours passed and a
+     * dispute or a suspension keeps them waiting (B-BR-COIN-12).
+     */
+    data class Earned(
+        val coins: Int,
+        val credited: Boolean,
+        val inReview: Boolean,
+        val line: EarningLine?,
+        val held: Boolean = false,
+    ) : CoinVisitStory
     data class NoCoins(val reason: CoinVisitReason) : CoinVisitStory
 
     /** A state of a newer server. */
     data object Unknown : CoinVisitStory
 
     companion object {
-        fun of(visit: CoinVisit): CoinVisitStory = when (visit.state) {
+        /** The server releases in passes of one minute; until this passed nothing is late. */
+        private val RELEASE_MARGIN = Duration.ofMinutes(10)
+
+        fun of(visit: CoinVisit, now: Instant): CoinVisitStory = when (visit.state) {
             CoinVisitState.OPEN -> Checking
             CoinVisitState.PENDING, CoinVisitState.CREDITED -> Earned(
                 visit.coins,
                 credited = visit.state == CoinVisitState.CREDITED,
                 inReview = visit.inReview && visit.state == CoinVisitState.PENDING,
                 line = EarningLine.of(visit.coins),
+                held = visit.state == CoinVisitState.PENDING && !visit.inReview &&
+                    visit.releaseAt?.plus(RELEASE_MARGIN)?.isBefore(now) == true,
             )
             CoinVisitState.CLOSED -> NoCoins(visit.reason ?: CoinVisitReason.UNKNOWN)
             CoinVisitState.UNKNOWN -> Unknown

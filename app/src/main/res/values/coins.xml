@@ -104,6 +104,7 @@
     </plurals>
     <string name="coins_reason_checking">checking the prices</string>
     <string name="coins_reason_in_review">photo being checked by the team</string>
+    <string name="coins_reason_held">still under review</string>
     <string name="coins_reason_stale">station had no recent price</string>
     <string name="coins_reason_updated">price updated</string>
     <string name="coins_reason_confirmed">confirmed another driver</string>

@@ -206,7 +206,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.walletItems(
         }
     }
     item(key = "balance") { BalanceCard(wallet.balance, wallet.pendingCoins) }
-    if (!wallet.joined) {
+    if (wallet.paused) {
+        // Without the wallet of today there is no exchange card to say it.
+        if (wallet.exchange == null) item(key = "paused") { NoticeCard(stringResource(R.string.coins_error_off)) {} }
+    } else if (!wallet.joined) {
         item(key = "left") {
             CoinsCard(contentPadding = PaddingValues(14.dp)) {
                 RowTexts(stringResource(R.string.coins_left_title), stringResource(R.string.coins_left_hint))
@@ -226,10 +229,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.walletItems(
     }
     wallet.exchange?.let { exchange ->
         item(key = "exchange") {
-            ExchangeSection(exchange, wallet.canExchange, wallet.joined, state.busy, wallet.details?.premiumUntil, actions)
+            ExchangeSection(exchange, wallet, state, actions)
         }
     }
-    if (wallet.joined) wallet.details?.let { details -> item(key = "limits") { LimitsCard(details.limits) } }
+    val limits = wallet.details?.limits
+    if (wallet.joined && !wallet.paused && limits != null && wallet.stationsToday != null) {
+        item(key = "limits") { LimitsCard(limits, wallet.stationsToday) }
+    }
     if (wallet.details != null || wallet.movements.isNotEmpty()) {
         item(key = "movements-title") { SectionTitle(stringResource(R.string.coins_movements), Modifier.padding(top = 3.dp)) }
         item(key = "movements") {
@@ -243,7 +249,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.walletItems(
                 CoinsCard {
                     wallet.movements.forEachIndexed { index, movement ->
                         if (index > 0) CoinsDivider()
-                        MovementRow(movement, state.today)
+                        MovementRow(movement, state.today, state.readAt)
                     }
                 }
             }
@@ -257,7 +263,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.walletItems(
         }
     }
     val membership = wallet.details?.membership
-    if (wallet.joined && membership != null) {
+    if (wallet.joined && !wallet.paused && membership != null) {
         item(key = "guardian") {
             GuardianSwitch(membership.showGuardian, enabled = !state.busy && wallet.lastKnownAt == null, onChange = actions.showGuardian)
         }
@@ -313,12 +319,12 @@ private fun BalanceCard(balance: Int, pendingCoins: Int) {
 @Composable
 private fun ExchangeSection(
     exchange: ExchangeCard,
-    possible: Boolean,
-    joined: Boolean,
-    busy: Boolean,
-    premiumUntil: Instant?,
+    wallet: CoinsWalletContent.Wallet,
+    state: CoinsWalletUiState,
     actions: CoinsWalletActions,
 ) {
+    val possible = wallet.canExchange
+    val busy = state.busy
     var confirming by rememberSaveable { mutableStateOf(false) }
     val offer = exchange.offer
     if (confirming && possible) {
@@ -353,10 +359,12 @@ private fun ExchangeSection(
                     steps.forEach { Text(it, style = CoinsType.support, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            premiumUntil?.let {
+            wallet.details?.premiumUntil?.let {
                 Text(stringResource(R.string.coins_premium_until, coinDate(it)), style = CoinsType.support)
             }
             if (exchange.possible) {
+                // Coins are spent only over fresh numbers; the reason stays as long as the button is off.
+                wallet.staleBecause?.let { Text(stringResource(failureText(it)), style = CoinsType.support) }
                 Button(onClick = { confirming = true }, enabled = possible && !busy, modifier = Modifier.fillMaxWidth()) {
                     if (busy) {
                         CircularProgressIndicator(Modifier.size(20.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
@@ -364,7 +372,7 @@ private fun ExchangeSection(
                         ButtonLabel(stringResource(R.string.coins_exchange, offer.coins))
                     }
                 }
-            } else if (joined) {
+            } else if (wallet.joined && !wallet.paused) {
                 IconButtonLabel(Icons.Default.PhotoCamera, stringResource(R.string.coins_inform_price), actions.contribute)
             }
         }
@@ -377,8 +385,9 @@ private fun stepTexts(step: ExchangeStep): List<String> = when (step) {
     is ExchangeStep.MissingCoins -> emptyList()
     is ExchangeStep.AccountAge -> listOf(stringResource(R.string.coins_step_account, coinDate(step.readyAt)))
     is ExchangeStep.Visits -> listOf(
-        stringResource(R.string.coins_step_visits, step.done, step.needed),
-        stringResource(R.string.coins_step_days, step.days, step.daysNeeded),
+        // More than needed is simply done.
+        stringResource(R.string.coins_step_visits, step.done.coerceAtMost(step.needed), step.needed),
+        stringResource(R.string.coins_step_days, step.days.coerceAtMost(step.daysNeeded), step.daysNeeded),
     )
     ExchangeStep.PremiumActive -> listOf(stringResource(R.string.coins_step_premium_active))
     ExchangeStep.PremiumBankFull -> listOf(stringResource(R.string.coins_step_bank_full))
@@ -390,8 +399,8 @@ private fun stepTexts(step: ExchangeStep): List<String> = when (step) {
 }
 
 @Composable
-private fun LimitsCard(limits: CoinsLimits) {
-    val today = stringResource(R.string.coins_today) to stringResource(R.string.coins_day_use, limits.dayVisits, limits.dayLimit)
+private fun LimitsCard(limits: CoinsLimits, stationsToday: Int) {
+    val today = stringResource(R.string.coins_today) to stringResource(R.string.coins_day_use, stationsToday, limits.dayLimit)
     val week = stringResource(R.string.coins_this_week) to stringResource(R.string.coins_week_use, limits.weekCoins, limits.weekLimit)
     CoinsCard {
         if (isLargeText) {
@@ -417,7 +426,7 @@ private fun LimitCell(cell: Pair<String, String>, modifier: Modifier) {
 }
 
 @Composable
-private fun MovementRow(movement: CoinsMovement, today: LocalDate) {
+private fun MovementRow(movement: CoinsMovement, today: LocalDate, now: Instant) {
     val day = coinDayLabel(movement.at, today)
     val title = when (movement) {
         is CoinsMovement.OfVisit -> movement.visit.stationName?.let(::stationDisplayText) ?: stringResource(R.string.coins_station_unnamed)
@@ -427,7 +436,7 @@ private fun MovementRow(movement: CoinsMovement, today: LocalDate) {
         is CoinsMovement.Other -> stringResource(R.string.coins_row_other)
     }
     val detail = when (movement) {
-        is CoinsMovement.OfVisit -> "$day · ${stringResource(storyText(movement.story))}"
+        is CoinsMovement.OfVisit -> "$day · ${stringResource(storyText(movement.story(now)))}"
         else -> day
     }
     Row(
@@ -441,7 +450,7 @@ private fun MovementRow(movement: CoinsMovement, today: LocalDate) {
     ) {
         RowTexts(title, detail, Modifier.weight(1f))
         when (movement) {
-            is CoinsMovement.OfVisit -> StoryAmount(movement.story)
+            is CoinsMovement.OfVisit -> StoryAmount(movement.story(now))
             is CoinsMovement.EarlierVisit -> SignedAmount(movement.coins)
             is CoinsMovement.Exchanged -> SignedAmount(movement.coins)
             is CoinsMovement.TakenBack -> SignedAmount(movement.coins)
@@ -468,7 +477,7 @@ private fun StoryAmount(story: CoinVisitStory) {
         CoinVisitStory.Checking -> Icon(Icons.Outlined.Schedule, contentDescription = null, tint = pending, modifier = Modifier.size(18.dp))
         is CoinVisitStory.NoCoins -> CoinAmount(
             "0",
-            pluralStringResource(R.plurals.coins_balance, 0, 0),
+            countText(R.plurals.coins_balance, 0),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             icon = {},
         )

@@ -92,6 +92,7 @@
     </plurals>
     <string name="coins_reason_checking">価格を確認中</string>
     <string name="coins_reason_in_review">チームが写真を確認中</string>
+    <string name="coins_reason_held">まだ確認中です</string>
     <string name="coins_reason_stale">最近の価格がなかったスタンド</string>
     <string name="coins_reason_updated">価格を更新</string>
     <string name="coins_reason_confirmed">他のドライバーの価格を確認</string>

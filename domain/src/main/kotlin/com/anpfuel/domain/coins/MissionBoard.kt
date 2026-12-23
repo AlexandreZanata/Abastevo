@@ -21,7 +21,8 @@ data class MissionBoard(
         /**
          * Nearest first when the answer has distances, else by name. A station
          * in [sent] got a price from this phone just now and is no mission
-         * any more, although the server still needs a moment to know it.
+         * any more, although the server still needs a moment to know it. The
+         * caller also puts the stations there that the person represents.
          */
         fun of(list: MissionList?, sent: Set<String> = emptySet(), rows: Int = TAB_ROWS): MissionBoard {
             if (list == null) return EMPTY
@@ -61,15 +62,16 @@ sealed interface CommunityTab {
             standing: OwnStanding?,
             now: Instant,
             sent: Set<String> = emptySet(),
+            unpaid: Set<String> = emptySet(),
         ): CommunityTab {
-            if (program is CoinsProgram.Unavailable) return Today
+            if (!program.isOn) return Today
             // Numbers of another day or week would promise coins that may be gone.
             val wallet = (program as? CoinsProgram.Joined)?.wallet
             val current = wallet?.takeIf { program.lastKnownAt == null }
             return WithCoins(
                 program = program,
-                board = MissionBoard.of(missions, sent),
-                room = current?.let(EarningRoom::of),
+                board = MissionBoard.of(missions, sent + program.ownStationIds),
+                room = current?.let { EarningRoom.of(it, now, unpaid) },
                 exchange = wallet?.let { ExchangeCard.of(it, now) },
                 standing = standing,
                 guardian = standing?.guardianOf

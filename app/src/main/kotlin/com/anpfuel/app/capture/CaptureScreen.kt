@@ -242,6 +242,10 @@ fun CaptureScreen(
     val celebration = priceSent?.state?.collectAsStateWithLifecycle()?.value
     if (priceSent != null) {
         LaunchedEffect(priceSent) { priceSent.onCaptureOpened() }
+        val cameraOpen = phase == CameraPhase.OPENING || liveCamera
+        LaunchedEffect(priceSent, cameraOpen, lifecycleOwner) {
+            if (cameraOpen) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { priceSent.whileCameraOpen() }
+        }
         val reviewedStation = (target?.stationId ?: pickedStation).takeIf { reviewing }
         val sendStarted = submit is CaptureOcrViewModel.SubmitState.Submitting || submit is CaptureOcrViewModel.SubmitState.Queued ||
             submit is CaptureOcrViewModel.SubmitState.Sent
@@ -251,14 +255,13 @@ fun CaptureScreen(
             if (reviewedStation != null) priceSent.prepare(reviewedStation, goalCity, sendStarted)
         }
         LaunchedEffect(submit, reviewedStation) {
+            val arrived = reviewedStation?.let {
+                PriceSending.Sent(it, selectedStation?.displayName, viewModel.photoCarriesLocation, viewModel.photoFromSystemCamera)
+            }
             priceSent.onSending(
                 when (val now = submit) {
-                    is CaptureOcrViewModel.SubmitState.Queued -> PriceSending.Queued(now.retrying)
-                    is CaptureOcrViewModel.SubmitState.Sent -> if (reviewedStation == null) PriceSending.Other else
-                        PriceSending.Sent(
-                            reviewedStation, selectedStation?.displayName, viewModel.photoCarriesLocation, viewModel.photoFromSystemCamera,
-                            stillValidating = now.pendingValidation,
-                        )
+                    is CaptureOcrViewModel.SubmitState.Queued -> PriceSending.Queued(now.retrying, viewModel.submittedIds, arrived)
+                    is CaptureOcrViewModel.SubmitState.Sent -> arrived?.copy(stillValidating = now.pendingValidation) ?: PriceSending.Other
                     else -> PriceSending.Other
                 },
             )

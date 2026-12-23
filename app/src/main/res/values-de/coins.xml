@@ -103,6 +103,7 @@
     </plurals>
     <string name="coins_reason_checking">Preise werden geprüft</string>
     <string name="coins_reason_in_review">Foto wird vom Team geprüft</string>
+    <string name="coins_reason_held">wird noch geprüft</string>
     <string name="coins_reason_stale">Tankstelle ohne aktuellen Preis</string>
     <string name="coins_reason_updated">Preis aktualisiert</string>
     <string name="coins_reason_confirmed">anderen Fahrer bestätigt</string>

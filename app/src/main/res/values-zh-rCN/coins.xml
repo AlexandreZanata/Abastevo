@@ -92,6 +92,7 @@
     </plurals>
     <string name="coins_reason_checking">正在核对价格</string>
     <string name="coins_reason_in_review">团队正在核对照片</string>
+    <string name="coins_reason_held">仍在审核中</string>
     <string name="coins_reason_stale">加油站此前没有近期价格</string>
     <string name="coins_reason_updated">价格已更新</string>
     <string name="coins_reason_confirmed">确认了其他司机的价格</string>

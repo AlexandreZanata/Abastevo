@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -67,6 +66,7 @@ import com.anpfuel.app.ui.coins.LARGE_TEXT
 import com.anpfuel.app.ui.coins.RoundBadge
 import com.anpfuel.app.ui.coins.appLocale
 import com.anpfuel.app.ui.coins.capitalized
+import com.anpfuel.app.ui.coins.countText
 import com.anpfuel.app.ui.coins.growingUpTo
 import com.anpfuel.app.ui.coins.isLargeText
 import com.anpfuel.app.ui.components.AnpTopAppBar
@@ -256,7 +256,7 @@ internal fun DriverRowName(name: String, modifier: Modifier = Modifier) {
 /** "9 visitas" with the number standing out, wherever the language puts it. */
 @Composable
 private fun VisitCount(visits: Int) {
-    val text = pluralStringResource(R.plurals.coins_visits, visits, visits)
+    val text = countText(R.plurals.coins_visits, visits)
     val number = visits.toString()
     val at = text.indexOf(number)
     val strong = CoinsType.rowTitle
@@ -296,7 +296,7 @@ private fun PodiumPlace(
     val first = place == 1
     val colors = MaterialTheme.colorScheme
     val driver = row?.entry?.driver
-    val visits = row?.entry?.visits?.let { pluralStringResource(R.plurals.coins_visits, it, it) }
+    val visits = row?.entry?.visits?.let { countText(R.plurals.coins_visits, it) }
     // The person on the podium keeps the name that others see, and "Você" says who it is.
     val name = if (row?.own == true) stringResource(R.string.coins_you) else driver?.shownName
     val description = listOfNotNull(stringResource(R.string.coins_place, place), name, visits).joinToString(", ")

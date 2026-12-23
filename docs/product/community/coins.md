@@ -177,6 +177,11 @@ moderation decision or a ranking. The program is off until
   false, the wallet answers `enabled: false`, join and exchange answer `503
   coins.off`, no band is stored and no visit is created. Turning the program off
   stops new visits; visits already pending still finish and the balance stays.
+  The app then shows nothing about coins, except to who has a balance, pending
+  coins or a membership: one quiet row of Comunidade opens the wallet, where the
+  balance and the movements can be read, exchanges are paused and the person can
+  leave. The monthly ranking of B-BR-COIN-23 gives its place back to the
+  [all-time one](public-drivers.md) in the app.
   The API and the worker need the same value, on
   [both servers](../../operations/two-servers.md#settings-of-each-server).
   The owner turns it on after the privacy policy, the Play Data safety form and
@@ -308,13 +313,22 @@ commands an hour, from all its phones together.
 | 429 | `coins.quota` with `Retry-After` |
 | 503 | `coins.off`, `coins.unavailable` |
 
+Every screen of the app counts the day of B-BR-COIN-09 in the same way: the
+different stations of today's visits that may still earn or did, without the ones
+that the app already told to earn nothing. It names an amount after a price only
+when the server gave the distance of the station and it is at most 150 m. The
+celebration of a price whose screen was left before the answer shows once in
+Comunidade, within ten minutes and only while the process lives.
+
 The Android clients are in `data/remote/coins`. They map every code to one
 failure of the app; a code, a status or an answer that they do not know counts as
 "unavailable" and never as a success. A 404, a 405 or `coins.off` means that the
 program is off, and that answer is kept for ten minutes, so a closed program costs
 one request for each route and not one for each return to a screen. The server
 refuses with `coins.off` before it looks for an earlier exchange, so after a lost
-answer the app keeps the operation ID and reports the result as unknown.
+answer the app keeps the operation ID and reports the result as unknown, until a
+later entry `REDEEM` of the ledger proves that the exchange happened. Reads may
+be sent again over a new connection; signed commands are not.
 
 Reviews need the permission `coins.review`; account state and suspension need
 `coins.manage` ([backoffice](../backoffice.md)).

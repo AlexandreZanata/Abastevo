@@ -242,11 +242,17 @@ fun AnpNavGraph(
             )
         }
         composable(Routes.COMMUNITY) {
-            CommunityScreen(
-                darkTheme = darkTheme,
-                onNavigate = navController::navigate,
-                onTab = navController::navigateToTabBase,
-            )
+            com.anpfuel.app.ui.coins.WithLatePriceSent(
+                onNextMission = { navController.navigate(Routes.missionsMap(it)) },
+                onJoin = { navController.navigate(Routes.COINS_JOIN) },
+                onHideTabs = { showingSentPrice = it },
+            ) {
+                CommunityScreen(
+                    darkTheme = darkTheme,
+                    onNavigate = navController::navigate,
+                    onTab = navController::navigateToTabBase,
+                )
+            }
         }
         composable(Routes.COINS_WALLET) {
             com.anpfuel.app.ui.coins.CoinsWalletScreen(
@@ -283,10 +289,16 @@ fun AnpNavGraph(
                 onNavigate = navController::navigate,
                 onBack = { navController.popBackStack() },
                 onInformPrice = { navController.navigate(it?.let { id -> Routes.capture(id) } ?: Routes.CAPTURE) },
+                // The missions stay below the route, so Back returns to them with the same choice.
                 onRoute = { mission ->
                     val latitude = mission.latitude
                     val longitude = mission.longitude
-                    if (latitude != null && longitude != null) onRouteToStation("$latitude,$longitude", mission.stationName)
+                    if (latitude != null && longitude != null) {
+                        com.anpfuel.app.ui.map.MapRouteTarget.fromStationQuery("$latitude,$longitude", mission.stationName)?.let { target ->
+                            pendingRouteTarget = target
+                            navController.navigate(Routes.MAP) { launchSingleTop = true }
+                        }
+                    }
                 },
                 // Without the program the map is the usual one.
                 onClosed = {

@@ -7,6 +7,7 @@ import com.anpfuel.domain.coins.CommunityMission
 import com.anpfuel.domain.coins.CommunityMissionsGateway
 import com.anpfuel.domain.coins.MissionList
 import com.anpfuel.domain.coins.MissionQuery
+import com.anpfuel.domain.coins.NoCoinsYet
 import com.anpfuel.domain.coins.OwnStanding
 import com.anpfuel.domain.coins.SentCoins
 import com.anpfuel.domain.coins.SentStation
@@ -55,6 +56,29 @@ class CommunityMissionsTest {
         assertNull(missions.recentMissions())
         now = NOW.minusSeconds(1)
         assertNull(missions.recentMissions(), "a clock that moved back proves nothing")
+    }
+
+    @Test
+    fun `the recent missions of a city serve only that city and the ones nearby serve every city`() = runTest {
+        val other = FeedCity("5103403", BrazilianState.MATO_GROSSO, "Cuiaba")
+        coEvery { gateway.missions(any()) } returns CoinsResult.Ok(list)
+        missions.missions(null, city)
+        assertEquals(listOf(list, null, null), listOf(city, other, null).map(missions::recentMissions))
+        missions.missions(DeviceLocation.of(-12.5, -55.7), city)
+        assertEquals(listOf(list, list, list), listOf(city, other, null).map(missions::recentMissions))
+        now = NOW.plus(CommunityMissions.MISSIONS_VALID).plusSeconds(1)
+        assertNull(missions.recentMissions(city))
+    }
+
+    @Test
+    fun `B-BR-COIN-09 a visit that was told to earn nothing takes no place of the day`() {
+        missions.markSent(SentStation("far", SentCoins.None(NoCoinsYet.NO_LOCATION), null))
+        missions.markSent(SentStation("s", SentCoins.Pending(20), null))
+        missions.markSent("other")
+        assertEquals(setOf("far"), missions.unpaid())
+        assertEquals(setOf("far", "s", "other"), missions.sent())
+        missions.markSent(SentStation("far", SentCoins.Checking, null))
+        assertEquals(emptySet<String>(), missions.unpaid())
     }
 
     @Test

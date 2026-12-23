@@ -64,6 +64,9 @@ class CoinsLocalStoreTest {
         assertEquals(false, store(disk = false).save(exchange))
         assertEquals(true, store().save(exchange))
         assertEquals(exchange, store().load())
+        val known = exchange.copy(ledgerBefore = 0)
+        assertEquals(true, store().save(known))
+        assertEquals(known, store().load())
         listOf("{", "{}", """{"account":"a","offer":"premium-7d","operation":""}""").forEach { damaged ->
             assertNull(CoinsExchangePreferences({ damaged }, { true }).load())
         }

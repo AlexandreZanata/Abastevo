@@ -1,9 +1,11 @@
 package com.anpfuel.app.ui.coins
 
 import androidx.lifecycle.SavedStateHandle
+import com.anpfuel.domain.coins.CoinVisitState
 import com.anpfuel.domain.coins.CoinsFailure
 import com.anpfuel.domain.coins.CoinsMembership
 import com.anpfuel.domain.coins.CoinsProgram
+import com.anpfuel.domain.coins.NoCoinsYet
 import com.anpfuel.domain.coins.SentCoins
 import com.anpfuel.domain.coins.SentStation
 import io.mockk.coVerify
@@ -112,5 +114,27 @@ class MissionsMapViewModelTest {
         offline.load()
         runCurrent()
         assertEquals("Posto Avenida", offline.state.value.selected?.stationName, "the known missions stay")
+    }
+
+    @Test fun `coming back shows the balance and the day of now`() = runTest(dispatcher) {
+        phone.server.ownStations = setOf(all[3].stationId)
+        phone.server.visits = phone.server.visits.mapIndexed { i, visit -> if (i == 0) visit.copy(state = CoinVisitState.OPEN, coins = 0) else visit }
+        val vm = model()
+        runCurrent()
+        assertEquals(2, vm.state.value.day?.stations)
+        assertFalse(vm.state.value.board.all.any { it.stationId == all[3].stationId }, "B-BR-COIN-07")
+        phone.server.balance = 5
+        // B-BR-COIN-09: a visit that was told to earn nothing takes no place of the day.
+        phone.missions.markSent(SentStation(phone.server.visits.first().stationId!!, SentCoins.None(NoCoinsYet.NO_LOCATION), null))
+        vm.onResumed()
+        runCurrent()
+        assertEquals(5, (vm.state.value.program as CoinsProgram.Joined).balance)
+        assertEquals(1, vm.state.value.day?.stations)
+    }
+
+    /** B-BR-COIN-19. */
+    @Test fun `a member finds no missions while the program is off`() = runTest(dispatcher) {
+        phone.server.enabled = false
+        assertTrue(model().also { runCurrent() }.state.value.closed)
     }
 }

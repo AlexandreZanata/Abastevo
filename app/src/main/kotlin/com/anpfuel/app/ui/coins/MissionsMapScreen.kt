@@ -79,6 +79,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anpfuel.app.R
 import com.anpfuel.app.navigation.Routes
@@ -159,6 +161,7 @@ internal fun MissionsMapScreen(
     val closed by rememberUpdatedState(onClosed)
     val hideTabs by rememberUpdatedState(onHideTabs)
     LaunchedEffect(state.closed) { if (state.closed) closed() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
     val celebrating = state.sent != null
     DisposableEffect(celebrating) {
         hideTabs(celebrating)
@@ -167,13 +170,20 @@ internal fun MissionsMapScreen(
 
     var visible by remember { mutableStateOf(IntRect.Zero) }
     var surface by remember { mutableStateOf(IntSize.Zero) }
-    val tracker = remember { FocusPinTracker(engineVisualScale(density.density)) }
+    val tracker = remember { FocusPinTracker(engineVisualScale(density.density)) { place, shift -> discovery.nudge(place, shift, surface) } }
     var attempt by remember { mutableIntStateOf(0) }
     val focus = state.focus
     val focusPin = focus?.pin
     val others = remember(state.board, focusPin) { markedMissions(state).mapNotNull { it.pin }.filter { it != focusPin } }
     val positions = if (focusPin != null && mapReady) {
-        rememberPinPositions(focusPin, others, tracker, surface, discovery)
+        // The engine may drop a centring, as during a fling; asked again once, the camera rests.
+        var again by remember(focusPin) { mutableStateOf(false) }
+        rememberPinPositions(focusPin, others, tracker, surface, discovery) {
+            if (!again) {
+                again = true
+                attempt++
+            }
+        }
     } else {
         remember { mutableStateOf<Map<MapCenter, com.anpfuel.maps.engine.MapPixel>?>(null) }
     }

@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
 
 data class CommunityCoinsUiState(
     val tab: CommunityTab = CommunityTab.Today,
+    /** The program is off and this person has a wallet in it: one quiet row leads there. */
+    val paused: CoinsProgram.Paused? = null,
     /** No mission answer yet; false also when it failed, and then the usual invitation shows. */
     val missionsLoading: Boolean = false,
     val today: LocalDate = coinDay(Instant.now()),
@@ -66,12 +68,20 @@ class CommunityCoinsViewModel @Inject constructor(
     private var standing: OwnStanding? = null
     private var standingCity: FeedCity? = null
     private var city: FeedCity? = null
+    private var readWith: Pair<Boolean, Boolean>? = null
 
     fun setForeground(value: Boolean) {
         if (value == foreground) return
         foreground = value
         if (value) refresh() else reading?.cancel()
     }
+
+    /** Android's question does not stop the tab; a permission that it changed is used at once. */
+    fun onResumed() {
+        if (foreground && permission() != readWith) refresh()
+    }
+
+    private fun permission() = location.hasLocationPermission() to location.hasPreciseLocationPermission()
 
     fun refresh() {
         if (!foreground) return
@@ -99,6 +109,7 @@ class CommunityCoinsViewModel @Inject constructor(
     }
 
     private suspend fun read() {
+        readWith = permission()
         val chosen = try {
             feed.city()
         } catch (cancelled: CancellationException) {
@@ -108,12 +119,14 @@ class CommunityCoinsViewModel @Inject constructor(
         }
         if (chosen != city && shown?.missions?.any { it.distanceMeters != null } != true) shown = null
         city = chosen
+        // After a sign-out the model is new; the missions of the same city are still true.
+        if (shown == null) shown = community.recentMissions(chosen)
         if (owner != null) {
             wallet = account.wallet()
             publish(loading = shown == null)
         }
         var asked = false
-        if (program() is CoinsProgram.Unavailable) {
+        if (!program().isOn) {
             // Without a wallet only the missions of the chosen city can tell; no position is read for this.
             if (owner != null && wallet != CoinsWalletView.Failed(CoinsFailure.SESSION_REQUIRED)) {
                 publish(loading = false)
@@ -122,7 +135,7 @@ class CommunityCoinsViewModel @Inject constructor(
             keep(community.missions(position = null, city = chosen))
             asked = true
             publish(loading = false)
-            if (program() is CoinsProgram.Unavailable) return
+            if (!program().isOn) return
         }
         coroutineScope {
             if (owner != null && chosen != null) launch {
@@ -133,11 +146,19 @@ class CommunityCoinsViewModel @Inject constructor(
                 }
                 publish()
             }
-            val position = if (location.hasLocationPermission()) location.getCurrentLocation(POSITION_WAIT_MILLIS) else null
+            val position = position(POSITION_WAIT_MILLIS)
             if (position != null || !asked) keep(community.missions(position, chosen))
             publish(loading = false)
+            // The first position of a phone takes longer; the list of the city stands until it comes.
+            if (position == null) position(LATE_POSITION_WAIT_MILLIS)?.let {
+                keep(community.missions(it, chosen))
+                publish()
+            }
         }
     }
+
+    private suspend fun position(waitMillis: Long) =
+        if (location.hasLocationPermission()) location.getCurrentLocation(waitMillis) else null
 
     private fun keep(result: CoinsResult<MissionList>?) {
         val failed = (result as? CoinsResult.Failed)?.failure
@@ -155,8 +176,10 @@ class CommunityCoinsViewModel @Inject constructor(
 
     private fun publish(loading: Boolean = mutable.value.missionsLoading) {
         val at = now()
+        val program = program()
         mutable.value = CommunityCoinsUiState(
-            tab = CommunityTab.of(program(), shown, standing, at, community.sent()),
+            tab = CommunityTab.of(program, shown, standing, at, community.sent(), community.unpaid()),
+            paused = program as? CoinsProgram.Paused,
             missionsLoading = loading,
             today = coinDay(at),
         )
@@ -164,5 +187,6 @@ class CommunityCoinsViewModel @Inject constructor(
 
     private companion object {
         const val POSITION_WAIT_MILLIS = 2_500L
+        const val LATE_POSITION_WAIT_MILLIS = 30_000L
     }
 }

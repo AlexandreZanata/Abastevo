@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.anpfuel.app.location.LocationPermissionHandler
 import com.anpfuel.app.ui.premium.PremiumStatusCache
 import com.anpfuel.application.usecase.coins.CoinsAccount
+import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.domain.coins.CoinsFailure
 import com.anpfuel.domain.coins.CoinsLedgerEntry
 import com.anpfuel.domain.coins.CoinsMovement
@@ -44,10 +45,14 @@ sealed interface CoinsWalletContent {
         /** Null when only the balance of an earlier day is known. */
         val details: CoinsWallet?,
         val exchange: ExchangeCard?,
+        /** The day as every screen counts it; null without a fresh or known [details]. */
+        val stationsToday: Int?,
         val movements: List<CoinsMovement>,
         /** Set when the numbers are not from a read that just worked. */
         val lastKnownAt: Instant? = null,
         val staleBecause: CoinsFailure? = null,
+        /** The program is off: the balance stays, and the person may still leave (B-BR-COIN-19). */
+        val paused: Boolean = false,
     ) : CoinsWalletContent {
         /** Coins are spent only over numbers that the server just confirmed. */
         val canExchange: Boolean get() = lastKnownAt == null && exchange?.possible == true
@@ -70,12 +75,15 @@ data class CoinsWalletUiState(
     val preciseLocation: Boolean = true,
     val message: CoinsWalletMessage? = null,
     val today: LocalDate = coinDay(Instant.now()),
+    /** When the content was made; a visit that waits longer than promised is told by it. */
+    val readAt: Instant = Instant.now(),
 )
 
 /** Balance, exchange, limits, movements and choices of one member. */
 @HiltViewModel
 class CoinsWalletViewModel @Inject constructor(
     private val account: CoinsAccount,
+    private val community: CommunityMissions,
     private val location: LocationPermissionHandler,
     private val premium: PremiumStatusCache,
 ) : ViewModel() {
@@ -110,6 +118,11 @@ class CoinsWalletViewModel @Inject constructor(
         account.ledger().valueOrNull()?.let { page ->
             entries = page.entries
             mutable.update { it.copy(moreBefore = page.nextBefore) }
+            // An exchange whose answer was lost: the ledger tells that it happened.
+            account.confirmedExchange()?.let { until ->
+                premium.clear()
+                if (until.isAfter(now())) mutable.update { it.copy(message = CoinsWalletMessage.Exchanged(until)) }
+            }
             publish()
         }
     }
@@ -167,17 +180,20 @@ class CoinsWalletViewModel @Inject constructor(
     private fun command(run: suspend () -> CoinsWalletMessage?) {
         if (mutable.value.busy) return
         reading?.cancel()
-        mutable.update { it.copy(busy = true) }
+        mutable.update { it.copy(busy = true, message = null) }
         viewModelScope.launch {
             val message = run()
             read()
-            mutable.update { it.copy(busy = false, message = message ?: it.message) }
+            mutable.update { state ->
+                val confirmed = message == CoinsWalletMessage.ExchangeUncertain && state.message is CoinsWalletMessage.Exchanged
+                state.copy(busy = false, message = if (confirmed) state.message else message ?: state.message)
+            }
         }
     }
 
     private fun publish() {
         val content = contentOf(view)
-        mutable.update { it.copy(content = content, today = coinDay(now())) }
+        mutable.update { it.copy(content = content, today = coinDay(now()), readAt = now()) }
     }
 
     private fun contentOf(view: CoinsWalletView?): CoinsWalletContent {
@@ -196,17 +212,20 @@ class CoinsWalletViewModel @Inject constructor(
         val (details, balance, pendingCoins) = when (program) {
             is CoinsProgram.Joined -> Triple(program.wallet, program.balance, program.pendingCoins)
             is CoinsProgram.NotJoined -> Triple(program.wallet, program.balance, program.pendingCoins)
+            is CoinsProgram.Paused -> Triple(program.wallet, program.balance, program.pendingCoins)
             CoinsProgram.Unavailable -> Triple(null, 0, 0)
         }
         return CoinsWalletContent.Wallet(
             balance = balance,
             pendingCoins = pendingCoins,
-            joined = program is CoinsProgram.Joined,
+            joined = program is CoinsProgram.Joined || (program as? CoinsProgram.Paused)?.joined == true,
             details = details,
             exchange = details?.let { ExchangeCard.of(it, now()) },
+            stationsToday = details?.stationsToday(now(), community.unpaid()),
             movements = CoinsMovements.of(details?.visits.orEmpty(), entries),
             lastKnownAt = stale?.at,
             staleBecause = stale?.failure,
+            paused = program is CoinsProgram.Paused,
         )
     }
 }

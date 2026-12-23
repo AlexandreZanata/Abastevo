@@ -78,7 +78,21 @@ internal fun headerCoins(program: CoinsProgram, onNavigate: (String) -> Unit) =
 private fun balanceOf(program: CoinsProgram): Int? = when (program) {
     is CoinsProgram.Joined -> program.balance
     is CoinsProgram.NotJoined -> program.balance.takeIf { program.hasWallet }
+    is CoinsProgram.Paused -> program.balance
     CoinsProgram.Unavailable -> null
+}
+
+/** The way to the wallet while the program is off (B-BR-COIN-19), only for who has one. */
+@Composable
+internal fun PausedCoinsRow(program: CoinsProgram.Paused, onClick: () -> Unit) = CoinsCard(onClick = onClick) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = AbastevoSpacing.controlMinHeight).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AbastevoSpacing.md),
+    ) {
+        RowTexts(stringResource(R.string.coins_title), countText(R.plurals.coins_balance, program.balance), Modifier.weight(1f))
+        RowChevron(muted = true)
+    }
 }
 
 /** Comunidade from the hero down to the guardian row while the program is on. */
@@ -310,7 +324,7 @@ private fun CoinsTile(tab: CommunityTab.WithCoins, onClick: () -> Unit, modifier
     CoinsCard(modifier, onClick, contentPadding = TilePadding) {
         Coin(40.dp)
         TileTexts(
-            title = balance?.let { pluralStringResource(R.plurals.coins_balance, it, it) } ?: stringResource(R.string.coins_tile_join),
+            title = balance?.let { countText(R.plurals.coins_balance, it) } ?: stringResource(R.string.coins_tile_join),
             detail = when {
                 balance == null -> stringResource(R.string.coins_tile_join_hint, price)
                 exchange?.possible == true -> stringResource(R.string.coins_can_exchange)

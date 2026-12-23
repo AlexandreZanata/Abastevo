@@ -114,6 +114,7 @@
     </plurals>
     <string name="coins_reason_checking">conferindo os preços</string>
     <string name="coins_reason_in_review">foto em conferência pela equipe</string>
+    <string name="coins_reason_held">ainda em análise</string>
     <string name="coins_reason_stale">posto estava sem preço recente</string>
     <string name="coins_reason_updated">preço atualizado</string>
     <string name="coins_reason_confirmed">confirmou outro motorista</string>

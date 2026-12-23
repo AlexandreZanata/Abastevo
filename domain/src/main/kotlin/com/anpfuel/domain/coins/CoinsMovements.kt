@@ -8,7 +8,7 @@ sealed interface CoinsMovement {
 
     data class OfVisit(val visit: CoinVisit) : CoinsMovement {
         override val at: Instant get() = visit.receivedAt
-        val story: CoinVisitStory get() = CoinVisitStory.of(visit)
+        fun story(now: Instant): CoinVisitStory = CoinVisitStory.of(visit, now)
     }
 
     /** Coins earned by a visit that the wallet no longer lists. */

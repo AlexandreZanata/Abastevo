@@ -62,6 +62,9 @@ class CoinsWalletTest {
         data class Case(val name: String, val signedIn: Boolean, val wallet: CoinsWalletView?, val missions: CoinsResult<MissionList>?, val expected: CoinsProgram)
         val here = wallet()
         val left = wallet(joined = false)
+        val ended = wallet(enabled = false)
+        val leftEnded = wallet(enabled = false, joined = false)
+        val empty = wallet(enabled = false, balance = 0).copy(pendingCoins = 0)
         listOf(
             Case("nothing read", false, null, null, CoinsProgram.Unavailable),
             Case("old server", false, null, gone, CoinsProgram.Unavailable),
@@ -71,16 +74,24 @@ class CoinsWalletTest {
             Case("signed in, wallet not read", true, null, on, CoinsProgram.Unavailable),
             Case("joined", true, current(here), on, CoinsProgram.Joined(65, 20, here)),
             Case("joined without missions", true, current(here), offline, CoinsProgram.Joined(65, 20, here)),
-            Case("turned off with a balance", true, current(wallet(enabled = false)), off, CoinsProgram.Unavailable),
+            Case("turned off with a balance", true, current(ended), off, CoinsProgram.Paused(65, 20, true, ended)),
+            Case("turned off, left with coins", true, current(leftEnded), off, CoinsProgram.Paused(65, 20, false, leftEnded)),
+            Case("turned off, joined without coins", true, current(empty), off, CoinsProgram.Paused(0, 0, true, empty)),
+            Case("turned off, never took part", true, current(empty.copy(membership = CoinsMembership(false))), off, CoinsProgram.Unavailable),
             Case("signed in, not joined", true, current(left), on, CoinsProgram.NotJoined(true, left)),
             Case("offline, joined before", true, last(true, true), offline, CoinsProgram.Joined(65, 20, null, NOW)),
             Case("offline, not joined before", true, last(true, false), offline, CoinsProgram.NotJoined(true, null, 65, 20, NOW)),
-            Case("offline, off before", true, last(false, true), offline, CoinsProgram.Unavailable),
+            Case("offline, off before", true, last(false, true), offline, CoinsProgram.Paused(65, 20, true, null, NOW)),
             Case("wallet route missing", true, CoinsWalletView.Failed(CoinsFailure.OFF), on, CoinsProgram.Unavailable),
             Case("membership unknown", true, CoinsWalletView.Failed(CoinsFailure.OFFLINE), on, CoinsProgram.Unavailable),
             Case("session ended, on", true, CoinsWalletView.Failed(CoinsFailure.SESSION_REQUIRED), on, CoinsProgram.NotJoined(false)),
             Case("session ended, off", true, CoinsWalletView.Failed(CoinsFailure.SESSION_REQUIRED), off, CoinsProgram.Unavailable),
         ).forEach { assertEquals(it.expected, CoinsProgram.of(it.signedIn, it.wallet, it.missions), it.name) }
+        assertTrue(CoinsProgram.Paused(0, 0, true, null).hasWallet, "B-BR-COIN-19: a member may still leave")
+        assertEquals(
+            listOf(true, true, false, false),
+            listOf(joined(), CoinsProgram.NotJoined(true), CoinsProgram.Paused(65, 20, true, null), CoinsProgram.Unavailable).map { it.isOn },
+        )
         assertEquals(NOW, last(true, true).at)
     }
 
@@ -92,7 +103,13 @@ class CoinsWalletTest {
             wallet(dayVisits = 9) to EarningRoom.DayFull(NOW.plusSeconds(3600)),
             wallet(dayVisits = 3, weekCoins = 100) to EarningRoom.WeekFull(NOW.plusSeconds(7200)),
             wallet(weekCoins = 130, suspended = true) to EarningRoom.Suspended,
-        ).forEach { (wallet, expected) -> assertEquals(expected, EarningRoom.of(wallet)) }
+            // B-BR-COIN-15: a driver blocked by community trust has no suspension of the program.
+            wallet(offers = listOf(offer(CoinsExchangeReason.SUSPENDED))) to EarningRoom.Suspended,
+            // B-BR-COIN-09: what still settles counts here as on the map and in the wallet.
+            wallet(visits = listOf(visit(CoinVisitState.OPEN))) to EarningRoom.Open(1),
+            wallet(dayVisits = 0, visits = List(3) { visit(CoinVisitState.OPEN) }) to EarningRoom.DayFull(NOW.plusSeconds(3600)),
+            wallet(dayVisits = 0, visits = List(3) { visit(CoinVisitState.CLOSED) }) to EarningRoom.Open(3),
+        ).forEach { (wallet, expected) -> assertEquals(expected, EarningRoom.of(wallet, NOW)) }
     }
 
     @Test
@@ -104,6 +121,9 @@ class CoinsWalletTest {
             wallet(dayVisits = 0, visits = listOf(open, yesterday, visit())) to 1,
             wallet(dayVisits = 2, visits = listOf(open, open)) to 3,
         ).forEach { (wallet, expected) -> assertEquals(expected, wallet.stationsToday(NOW)) }
+        val far = wallet(dayVisits = 0, visits = listOf(open, visit(CoinVisitState.OPEN, station = "no-location")))
+        assertEquals(1, far.stationsToday(NOW, unpaid = setOf("no-location")), "a visit that earns nothing takes no place of the day")
+        assertEquals(EarningRoom.Open(2), EarningRoom.of(far, NOW, unpaid = setOf("no-location")))
     }
 
     @Test
@@ -160,7 +180,20 @@ class CoinsWalletTest {
             visit(CoinVisitState.CLOSED, reason = CoinVisitReason.TOO_FAR) to CoinVisitStory.NoCoins(CoinVisitReason.TOO_FAR),
             visit(CoinVisitState.CLOSED) to CoinVisitStory.NoCoins(CoinVisitReason.UNKNOWN),
             visit(CoinVisitState.UNKNOWN) to CoinVisitStory.Unknown,
-        ).forEach { (visit, expected) -> assertEquals(expected, CoinVisitStory.of(visit)) }
+        ).forEach { (visit, expected) -> assertEquals(expected, CoinVisitStory.of(visit, NOW)) }
+    }
+
+    @Test
+    fun `B-BR-COIN-12 coins held after their 48 hours wait for an answer`() {
+        fun held(release: Duration, inReview: Boolean = false, state: CoinVisitState = CoinVisitState.PENDING) =
+            (CoinVisitStory.of(visit(state, inReview = inReview, releaseAt = NOW.minus(release)), NOW) as CoinVisitStory.Earned).held
+        assertFalse(held(Duration.ofHours(-1)))
+        assertFalse(held(Duration.ofMinutes(10)), "the server releases once a minute, up to 100 visits")
+        assertTrue(held(Duration.ofMinutes(11)))
+        assertFalse(held(Duration.ofDays(1), inReview = true), "the review already explains it")
+        assertFalse(held(Duration.ofDays(1), state = CoinVisitState.CREDITED))
+        val story = CoinVisitStory.of(visit(), NOW) as CoinVisitStory.Earned
+        assertFalse(story.held)
     }
 
     @Test

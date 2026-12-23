@@ -114,6 +114,7 @@
     </plurals>
     <string name="coins_reason_checking">revisando los precios</string>
     <string name="coins_reason_in_review">foto en revisión por el equipo</string>
+    <string name="coins_reason_held">todavía en revisión</string>
     <string name="coins_reason_stale">la estación no tenía precio reciente</string>
     <string name="coins_reason_updated">precio actualizado</string>
     <string name="coins_reason_confirmed">confirmaste a otro conductor</string>

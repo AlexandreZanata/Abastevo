@@ -24,6 +24,8 @@ data class PriceSentFacts(
     val readAt: Instant = now,
     /** The server has the price and did not finish its validation, without which there is no visit. */
     val stillValidating: Boolean = false,
+    /** Stations of [CoinsWallet.stationsToday] that earn nothing. */
+    val unpaid: Set<String> = emptySet(),
 ) {
     /** Program, missions and goal still tell what was true just before the send. */
     val fresh: Boolean
@@ -34,7 +36,7 @@ data class PriceSentFacts(
 }
 
 /** Why the visit will not earn, known before the server decides. */
-enum class NoCoinsYet { NOT_JOINED, NO_LOCATION, DAY_FULL, WEEK_FULL, SUSPENDED }
+enum class NoCoinsYet { NOT_JOINED, NO_LOCATION, OWN_STATION, DAY_FULL, WEEK_FULL, SUSPENDED }
 
 /**
  * The coins line of the "price sent" screen. The server decides about ten
@@ -48,26 +50,31 @@ sealed interface SentCoins {
 
     companion object {
         fun of(facts: PriceSentFacts): SentCoins? = when (val program = facts.program) {
-            CoinsProgram.Unavailable -> null
+            CoinsProgram.Unavailable, is CoinsProgram.Paused -> null
             is CoinsProgram.NotJoined -> None(NoCoinsYet.NOT_JOINED)
-            is CoinsProgram.Joined -> if (facts.locationSent) decide(program, facts) else None(NoCoinsYet.NO_LOCATION)
+            is CoinsProgram.Joined -> when {
+                facts.stationId in program.ownStationIds -> None(NoCoinsYet.OWN_STATION)
+                !facts.locationSent -> None(NoCoinsYet.NO_LOCATION)
+                else -> decide(program, facts)
+            }
         }
 
         private fun decide(program: CoinsProgram.Joined, facts: PriceSentFacts): SentCoins {
             // Limits and missions of an hour or a day ago say nothing about this visit.
             val wallet = program.wallet?.takeIf { program.lastKnownAt == null && facts.fresh } ?: return Checking
-            when (EarningRoom.of(wallet)) {
+            when (EarningRoom.of(wallet, facts.now, facts.unpaid)) {
                 EarningRoom.Suspended -> return None(NoCoinsYet.SUSPENDED)
-                is EarningRoom.DayFull -> return None(NoCoinsYet.DAY_FULL)
+                // A day that only visits still settling fill may have room after all.
+                is EarningRoom.DayFull -> return if (wallet.limits.dayVisitsLeft == 0) None(NoCoinsYet.DAY_FULL) else Checking
                 is EarningRoom.WeekFull -> return None(NoCoinsYet.WEEK_FULL)
                 is EarningRoom.Open -> Unit
             }
             val coins = facts.missionsBefore?.coins ?: return Checking
             val mission = facts.mission ?: return Checking
             // Visits that the server still settles do not count in the limits yet.
-            val settling = wallet.settlingVisits(facts.now)
-            val certain = mission.hasPin && !mission.surelyTooFar && !facts.externalCamera && !facts.stillValidating &&
-                wallet.limits.dayVisitsLeft > settling && wallet.limits.weekCoinsLeft >= coins * (settling + 1)
+            val settling = wallet.settlingVisits(facts.now, facts.unpaid)
+            val certain = mission.hasPin && mission.surelyNear && !facts.externalCamera && !facts.stillValidating &&
+                wallet.limits.weekCoinsLeft >= coins * (settling + 1)
             return if (certain) Pending(coins) else Checking
         }
     }
@@ -143,7 +150,7 @@ data class PriceSentSummary(
                 visits = SentVisits.of(facts.standingAfter),
                 mission = mission,
                 daysWithoutPrice = mission?.daysWithoutPrice(today),
-                next = MissionBoard.of(facts.missionsBefore, sent + facts.stationId).hero,
+                next = MissionBoard.of(facts.missionsBefore, sent + facts.stationId + facts.program.ownStationIds).hero,
             )
         }
     }

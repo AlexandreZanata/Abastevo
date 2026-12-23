@@ -8,6 +8,8 @@ import com.anpfuel.domain.coins.CoinsFailure
 import com.anpfuel.domain.coins.CoinsFirstExchange
 import com.anpfuel.domain.coins.CoinsGateway
 import com.anpfuel.domain.coins.CoinsInstallation
+import com.anpfuel.domain.coins.CoinsLedgerEntry
+import com.anpfuel.domain.coins.CoinsLedgerKind
 import com.anpfuel.domain.coins.CoinsLedgerPage
 import com.anpfuel.domain.coins.CoinsLimits
 import com.anpfuel.domain.coins.CoinsMembership
@@ -212,6 +214,58 @@ class CoinsAccountTest {
         assertEquals(listOf("op-1", "op-1"), operations)
         account.redeem("premium-7d")
         assertEquals("op-2", operations.last())
+    }
+
+    private fun page(vararg entries: CoinsLedgerEntry) = CoinsResult.Ok(CoinsLedgerPage(entries.toList(), null))
+    private fun earned(sequence: Long) = CoinsLedgerEntry(sequence, CoinsLedgerKind.EARN, 20, 100, "visit", null, NOW)
+    private fun spent(sequence: Long, until: Instant) = CoinsLedgerEntry(sequence, CoinsLedgerKind.REDEEM, -100, 0, null, until, NOW)
+
+    @Test
+    fun `B-BR-COIN-16 the ledger tells the result of a lost exchange once and the next one is new`() = runTest {
+        val week = NOW.plusSeconds(7 * 86_400)
+        val operations = mutableListOf<String>()
+        coEvery { gateway.redeem("a", "premium-7d", capture(operations)) } returns CoinsResult.Failed(CoinsFailure.OFFLINE) andThen
+            CoinsResult.Ok(CoinsRedemption(0, week.plusSeconds(1)))
+        coEvery { gateway.ledger("a", null) } returns page(earned(5), spent(1, NOW))
+        account.ledger()
+        account.redeem("premium-7d")
+        assertNull(account.confirmedExchange(), "only an entry newer than the request proves it")
+        coEvery { gateway.ledger("a", null) } returns page(spent(6, week), earned(5), spent(1, NOW))
+        val restarted = process()
+        restarted.ledger()
+        sessions.account = "b"
+        assertNull(restarted.confirmedExchange())
+        sessions.account = "a"
+        assertEquals(week, restarted.confirmedExchange())
+        assertNull(restarted.confirmedExchange())
+        restarted.redeem("premium-7d")
+        assertEquals(listOf("op-1", "op-2"), operations)
+    }
+
+    @Test
+    fun `B-BR-COIN-16 a repetition whose days are over makes the exchange that the person asks for now`() = runTest {
+        val operations = mutableListOf<String>()
+        val past = CoinsResult.Ok(CoinsRedemption(0, NOW.minusSeconds(1)))
+        val fresh = CoinsResult.Ok(CoinsRedemption(0, NOW.plusSeconds(7 * 86_400)))
+        exchanges.open = CoinsExchange("a", "premium-7d", "lost")
+        coEvery { gateway.redeem("a", "premium-7d", capture(operations)) } returnsMany listOf(past, past, fresh)
+        coEvery { gateway.wallet("a") } returns CoinsResult.Failed(CoinsFailure.OFFLINE) andThen CoinsResult.Ok(wallet(balance = 100))
+        assertEquals(CoinsResult.Failed(CoinsFailure.UNAVAILABLE), account.redeem("premium-7d"))
+        assertEquals("lost", exchanges.open?.operationId, "nothing is decided without the server")
+        assertEquals(fresh, account.redeem("premium-7d"))
+        assertEquals(listOf("lost", "lost", "op-1"), operations)
+        assertNull(exchanges.open)
+    }
+
+    @Test
+    fun `B-BR-COIN-16 a phone clock that runs ahead never spends twice`() = runTest {
+        val operations = mutableListOf<String>()
+        val done = CoinsResult.Ok(CoinsRedemption(100, NOW.minusSeconds(1)))
+        exchanges.open = CoinsExchange("a", "premium-7d", "lost")
+        coEvery { gateway.redeem("a", "premium-7d", capture(operations)) } returns done
+        coEvery { gateway.wallet("a") } returns CoinsResult.Ok(wallet(balance = 100).copy(premiumUntil = NOW.minusSeconds(1)))
+        assertEquals(done, account.redeem("premium-7d"))
+        assertEquals(listOf("lost"), operations)
     }
 
     @Test

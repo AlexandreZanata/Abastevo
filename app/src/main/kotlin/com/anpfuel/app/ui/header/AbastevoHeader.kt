@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -52,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anpfuel.app.R
+import com.anpfuel.app.ui.coins.countText
 import com.anpfuel.app.mapper.SurveyWeekFormatter
 import com.anpfuel.app.ui.coins.coinsNumber
 import com.anpfuel.app.ui.theme.AbastevoSpacing
@@ -278,7 +278,7 @@ private const val PILL_MAX_FONT_SCALE = 1.3f
 internal fun HeaderCoinsPill(coins: HeaderCoins) {
     val chrome = LocalAbastevoChromeColors.current
     val description = coins.balance?.let {
-        stringResource(R.string.coins_pill_open, pluralStringResource(R.plurals.coins_balance, it, it))
+        stringResource(R.string.coins_pill_open, countText(R.plurals.coins_balance, it))
     } ?: stringResource(R.string.coins_pill_join_description)
     val label = MaterialTheme.typography.labelLarge
     // The app name shares this line; with very large text the pill stops growing, as the bottom bar does.

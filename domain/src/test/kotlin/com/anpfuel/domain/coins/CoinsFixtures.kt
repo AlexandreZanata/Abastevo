@@ -26,7 +26,9 @@ internal fun visit(
     reason: CoinVisitReason? = null,
     inReview: Boolean = false,
     at: Instant = NOW,
-) = CoinVisit("visit", "station", "Posto", at, state, coins, reason, inReview, null)
+    station: String = "station",
+    releaseAt: Instant? = null,
+) = CoinVisit("visit", station, "Posto", at, state, coins, reason, inReview, releaseAt)
 
 internal fun wallet(
     enabled: Boolean = true,
@@ -38,6 +40,7 @@ internal fun wallet(
     first: CoinsFirstExchange = CoinsFirstExchange(true, null, 5, 5, 3, 3),
     offers: List<CoinsOffer> = listOf(offer()),
     visits: List<CoinVisit> = emptyList(),
+    ownStations: Set<String> = emptySet(),
 ) = CoinsWallet(
     enabled = enabled,
     currentTermsVersion = "coins-terms-1",
@@ -49,6 +52,7 @@ internal fun wallet(
     offers = offers,
     premiumUntil = null,
     visits = visits,
+    ownStationIds = ownStations,
 )
 
 internal fun joined(wallet: CoinsWallet = wallet()) = CoinsProgram.Joined(wallet.balance, wallet.pendingCoins, wallet)

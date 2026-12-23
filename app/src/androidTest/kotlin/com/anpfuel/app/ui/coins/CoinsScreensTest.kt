@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.coins
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,8 +116,10 @@ class CoinsScreensTest {
 
     private fun walletState(wallet: CoinsWallet, lastKnownAt: Instant? = null) = CoinsWalletUiState(
         CoinsWalletContent.Wallet(wallet.balance, wallet.pendingCoins, wallet.membership.joined, wallet, ExchangeCard.of(wallet, now),
-            CoinsMovements.of(wallet.visits, emptyList()), lastKnownAt, lastKnownAt?.let { CoinsFailure.OFFLINE }),
+            wallet.stationsToday(now), CoinsMovements.of(wallet.visits, emptyList()), lastKnownAt, lastKnownAt?.let { CoinsFailure.OFFLINE },
+            paused = !wallet.enabled),
         today = today,
+        readAt = now,
     )
 
     private fun scrollTo(text: String) {
@@ -256,8 +259,51 @@ class CoinsScreensTest {
         val button = context.getString(R.string.coins_exchange, 100)
         scrollTo(button)
         compose.onNodeWithText(button).assertIsNotEnabled()
+        // The reason stays beside the button, not only in the message that goes away.
+        compose.onNodeWithText(context.getString(R.string.coins_error_offline)).assertExists()
         scrollTo(context.getString(R.string.coins_see_rules))
         compose.onNodeWithText(context.getString(R.string.coins_leave)).assertDoesNotExist()
+    }
+
+    /** B-BR-COIN-19. */
+    @Test fun whileTheProgramIsOffTheWalletIsToLookAtAndToLeave() {
+        val left = mutableListOf<String>()
+        val off = wallet(120).run { copy(enabled = false, offers = offers.map { it.copy(available = false, reason = CoinsExchangeReason.OFF) }) }
+        show { CoinsWalletContentScreen(walletState(off), CoinsWalletActions(contribute = { left += "price" }, leave = { left += "leave" })) }
+        compose.onNodeWithText("120").assertIsDisplayed()
+        scrollTo(context.getString(R.string.coins_leave))
+        compose.onNodeWithText(context.getString(R.string.coins_exchange, 100)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.coins_inform_price)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.coins_join_action)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.coins_leave)).performClick()
+        compose.onNodeWithText(context.getString(R.string.coins_leave_confirm)).performClick()
+        assertEquals(listOf("leave"), left)
+    }
+
+    @Test fun theQuietRowNamesTheBalance() {
+        var opened = 0
+        show { PausedCoinsRow(CoinsProgram.Paused(65, 0, joined = true, wallet = null)) { opened++ } }
+        compose.onNodeWithText(context.resources.getQuantityString(R.plurals.coins_balance, 65, 65)).performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test fun moreDaysThanNeededReadAsDone() {
+        val early = wallet(120).run {
+            copy(firstExchange = CoinsFirstExchange(false, now.plusSeconds(90_000), 7, 5, 4, 3), offers = offers.map { it.copy(available = false, reason = CoinsExchangeReason.FIRST_EXCHANGE) })
+        }
+        show { CoinsWalletContentScreen(walletState(early), CoinsWalletActions()) }
+        scrollTo(context.getString(R.string.coins_step_days, 3, 3))
+        compose.onNodeWithText(context.getString(R.string.coins_step_visits, 5, 5)).assertExists()
+    }
+
+    /** B-BR-COIN-20: who has a wallet reads that the deletion ends it. */
+    @Test fun theDeletionNamesTheCoinsOnlyToWhoHasThem() {
+        val coins = mutableStateOf(false)
+        show { com.anpfuel.app.ui.auth.ConfirmAccountDeletion(coins.value, {}, {}) }
+        val note = context.getString(R.string.coins_delete_note)
+        compose.onNodeWithText(note, substring = true).assertDoesNotExist()
+        compose.runOnIdle { coins.value = true }
+        compose.onNodeWithText(note, substring = true).assertExists()
     }
 
     @Test fun joiningExplainsTheRulesAndARefusal() {
@@ -290,6 +336,18 @@ class CoinsScreensTest {
         compose.onNodeWithText(context.getString(R.string.coins_sent_no_location)).assertExists()
         compose.onNodeWithText(context.getString(R.string.coins_next_mission_go)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.coins_done)).performClick()
+        assertEquals(1, done)
+    }
+
+    @Test fun onItsSideTheCelebrationScrollsWithItsButtons() {
+        var done = 0
+        val side = android.content.res.Configuration(context.resources.configuration).apply { screenHeightDp = 360; screenWidthDp = 800 }
+        show {
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalConfiguration provides side) {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.height(360.dp)) { PriceSentScreen(sent(SentCoins.Pending(20)), {}, { done++ }, {}) }
+            }
+        }
+        compose.onNodeWithText(context.getString(R.string.coins_done)).performScrollTo().performClick()
         assertEquals(1, done)
     }
 

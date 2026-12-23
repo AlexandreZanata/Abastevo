@@ -8,6 +8,7 @@ import com.anpfuel.domain.coins.CommunityTab
 import com.anpfuel.domain.coins.EarningRoom
 import com.anpfuel.domain.community.FeedCity
 import com.anpfuel.domain.valueobject.BrazilianState
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +44,7 @@ class CommunityCoinsViewModelTest {
         phone.allowLocation()
         val situations = listOf<(CoinsFixture) -> Unit>(
             { it.server.failure = CoinsFailure.OFF },
-            { it.server.enabled = false },
+            { it.server.enabled = false; it.server.balance = 0; it.server.pendingCoins = 0; it.server.membership = CoinsMembership(joined = false) },
             { it.server.failure = CoinsFailure.OFFLINE },
             { it.server.failure = CoinsFailure.UNAVAILABLE },
         )
@@ -59,6 +60,7 @@ class CommunityCoinsViewModelTest {
                 assertEquals(CommunityTab.Today, vm.state.value.tab)
                 runCurrent()
                 assertEquals(CommunityTab.Today, vm.state.value.tab)
+                assertNull(vm.state.value.paused)
                 assertFalse(vm.state.value.missionsLoading)
                 vm.setForeground(false)
             }
@@ -168,5 +170,76 @@ class CommunityCoinsViewModelTest {
         runCurrent()
         assertEquals("Posto São Jorge", vm.withCoins.board.hero?.stationName)
         assertTrue(vm.withCoins.board.rows.isEmpty())
+    }
+
+    /** B-BR-COIN-19. */
+    @Test fun `while the program is off only a wallet leads to the coins`() = runTest(dispatcher) {
+        phone.allowLocation()
+        phone.server.enabled = false
+        val vm = model()
+        vm.setForeground(true)
+        runCurrent()
+        assertEquals(CommunityTab.Today, vm.state.value.tab)
+        assertEquals(65, vm.state.value.paused?.balance)
+        assertFalse(vm.state.value.missionsLoading)
+        coVerify(exactly = 0) { phone.location.getCurrentLocation(any()) }
+        phone.accountId = null
+        vm.refresh()
+        runCurrent()
+        assertNull(vm.state.value.paused)
+    }
+
+    /** B-BR-COIN-07: nobody earns at a station that the account represents. */
+    @Test fun `the own station is no mission`() = runTest(dispatcher) {
+        phone.server.ownStations = setOf(phone.server.missions.first().stationId)
+        val vm = model()
+        vm.setForeground(true)
+        runCurrent()
+        assertEquals("Posto do Trevo", vm.withCoins.board.hero?.stationName)
+    }
+
+    @Test fun `a new model after a sign-out keeps the missions of the city`() = runTest(dispatcher) {
+        model().also { it.setForeground(true); runCurrent(); it.setForeground(false) }
+        phone.accountId = null
+        phone.server.failure = CoinsFailure.OFFLINE
+        val vm = model()
+        vm.setForeground(true)
+        runCurrent()
+        assertEquals("Posto Avenida", vm.withCoins.board.hero?.stationName)
+        phone.city = FeedCity("5103403", BrazilianState.MATO_GROSSO, "Cuiaba")
+        val elsewhere = model()
+        elsewhere.setForeground(true)
+        runCurrent()
+        assertNull(elsewhere.withCoins.board.hero, "missions of another city")
+    }
+
+    @Test fun `a position that comes late still brings the distances`() = runTest(dispatcher) {
+        phone.allowLocation()
+        val found = kotlinx.coroutines.CompletableDeferred<com.anpfuel.domain.valueobject.DeviceLocation?>()
+        coEvery { phone.location.getCurrentLocation(any()) } returns null coAndThen { found.await() }
+        val vm = model()
+        vm.setForeground(true)
+        runCurrent()
+        assertNull(vm.withCoins.board.hero?.distanceMeters)
+        assertFalse(vm.state.value.missionsLoading)
+        found.complete(com.anpfuel.domain.valueobject.DeviceLocation.of(-12.55, -55.72))
+        runCurrent()
+        assertEquals(350.0, vm.withCoins.board.hero?.distanceMeters)
+    }
+
+    @Test fun `a permission given over the tab is used at once`() = runTest(dispatcher) {
+        val vm = model()
+        vm.setForeground(true)
+        runCurrent()
+        vm.onResumed()
+        runCurrent()
+        assertNull(vm.withCoins.board.hero?.distanceMeters)
+        phone.allowLocation()
+        vm.onResumed()
+        runCurrent()
+        assertEquals(350.0, vm.withCoins.board.hero?.distanceMeters)
+        vm.onResumed()
+        runCurrent()
+        coVerify(exactly = 1) { phone.location.getCurrentLocation(any()) }
     }
 }

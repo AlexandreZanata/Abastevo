@@ -125,6 +125,7 @@
     </plurals>
     <string name="coins_reason_checking">цены проверяются</string>
     <string name="coins_reason_in_review">фото проверяет команда</string>
+    <string name="coins_reason_held">ещё проверяется</string>
     <string name="coins_reason_stale">не было свежей цены</string>
     <string name="coins_reason_updated">цена обновлена</string>
     <string name="coins_reason_confirmed">подтверждена цена другого водителя</string>

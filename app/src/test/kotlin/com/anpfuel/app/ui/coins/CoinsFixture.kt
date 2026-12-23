@@ -2,10 +2,14 @@ package com.anpfuel.app.ui.coins
 
 import com.anpfuel.app.coins.InMemoryCoins
 import com.anpfuel.app.location.LocationPermissionHandler
+import com.anpfuel.application.port.CaptureFix
+import com.anpfuel.application.port.PresenceEvidence
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.coins.CoinsAccount
 import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.application.usecase.community.GetCityCommunityFeedUseCase
+import com.anpfuel.application.usecase.contribution.GetOwnedContributionsUseCase
+import com.anpfuel.application.usecase.contribution.OwnedContributionStatus
 import com.anpfuel.domain.coins.CoinsExchange
 import com.anpfuel.domain.coins.CoinsExchangeStore
 import com.anpfuel.domain.coins.CoinsGateway
@@ -19,6 +23,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
 
 /** The coins use cases of one phone over the in-memory server. */
 internal class CoinsFixture {
@@ -49,6 +54,18 @@ internal class CoinsFixture {
         override fun clear() { open = null }
     }
     val missions = CommunityMissions(server, sessions, { now })
+
+    /** What the queue of the phone says about its rows; the late celebration watches it. */
+    var queued: List<OwnedContributionStatus> = emptyList()
+    val owned = mockk<GetOwnedContributionsUseCase> { coEvery { this@mockk.invoke() } answers { queued } }
+    var cameraWatched = 0
+    val presence = object : PresenceEvidence {
+        override suspend fun fixForReceipt(): CaptureFix? = null
+        override suspend fun whileCameraOpen() { cameraWatched++ }
+    }
+
+    fun late(account: CoinsAccount, scope: CoroutineScope, community: CommunityMissions = missions) =
+        LatePriceSent(account, community, owned, scope) { now }
 
     fun account(gateway: CoinsGateway = server) = CoinsAccount(
         gateway, snapshots, exchanges, object : CoinsInstallation { override fun forJoining() = "phone" }, sessions, { now },

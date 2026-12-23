@@ -6,6 +6,8 @@ import com.anpfuel.domain.coins.CoinsExchangeStore
 import com.anpfuel.domain.coins.CoinsFailure
 import com.anpfuel.domain.coins.CoinsGateway
 import com.anpfuel.domain.coins.CoinsInstallation
+import com.anpfuel.domain.coins.CoinsLedgerEntry
+import com.anpfuel.domain.coins.CoinsLedgerKind
 import com.anpfuel.domain.coins.CoinsLedgerPage
 import com.anpfuel.domain.coins.CoinsMembership
 import com.anpfuel.domain.coins.CoinsRedemption
@@ -36,9 +38,13 @@ class CoinsAccount(
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
     private data class Read(val owner: String, val wallet: CoinsWallet)
+    private data class Newest(val owner: String, val entries: List<CoinsLedgerEntry>)
 
     private val exchangeLock = Mutex()
     @Volatile private var read: Read? = null
+
+    /** The first page of the ledger, as last read. */
+    @Volatile private var newest: Newest? = null
 
     val signedIn: Boolean get() = owner() != null
 
@@ -70,7 +76,9 @@ class CoinsAccount(
         }
     }
 
-    suspend fun ledger(before: Long? = null): CoinsResult<CoinsLedgerPage> = asOwner { gateway.ledger(it, before) }
+    suspend fun ledger(before: Long? = null): CoinsResult<CoinsLedgerPage> = asOwner { owner ->
+        gateway.ledger(owner, before).also { if (before == null && it is CoinsResult.Ok) newest = Newest(owner, it.value.entries) }
+    }
 
     /** B-BR-COIN-01, -02. [termsVersion] is the one of the rules that the person read. */
     suspend fun join(termsVersion: String): CoinsResult<CoinsMembership> = membership { owner ->
@@ -86,12 +94,15 @@ class CoinsAccount(
     suspend fun redeem(offerId: String): CoinsResult<CoinsRedemption> = exchangeLock.withLock {
         asOwner { owner ->
             val unanswered = exchanges.load()?.takeIf { it.accountId == owner && it.offerId == offerId }
-            val exchange = unanswered ?: CoinsExchange(owner, offerId, newId())
-            // An operation that a closed app would forget is not sent at all.
-            if (!exchanges.save(exchange)) return@asOwner CoinsResult.Failed(CoinsFailure.UNAVAILABLE)
-            val answer = gateway.redeem(owner, offerId, exchange.operationId)
+            var answer = send(unanswered ?: started(owner, offerId))
             // A closed program refuses before it looks for an earlier exchange, so it says nothing about that one.
             if (unanswered != null && answer == CoinsResult.Failed(CoinsFailure.OFF)) return@asOwner CoinsResult.Failed(CoinsFailure.UNAVAILABLE)
+            if (unanswered != null && answer is CoinsResult.Ok && answer.value.premiumUntil.isBefore(clock())) {
+                // The days of the earlier exchange are over, so the person asks for new ones now. The clock of the
+                // phone only raises the doubt: with a wrong one this would spend twice, so the server answers it.
+                val now = (gateway.wallet(owner) as? CoinsResult.Ok)?.value ?: return@asOwner CoinsResult.Failed(CoinsFailure.UNAVAILABLE)
+                if (now.premiumUntil == null) answer = send(started(owner, offerId))
+            }
             if (answer !is CoinsResult.Failed || !answer.failure.uncertain) exchanges.clear()
             if (answer is CoinsResult.Ok && owner() == owner) {
                 read = null
@@ -100,6 +111,29 @@ class CoinsAccount(
             answer
         }
     }
+
+    /**
+     * The end of Premium of an exchange without an answer that the ledger read
+     * since then shows (B-BR-COIN-16), once: with this the person knows the
+     * result, and the next exchange is a new one. Null when nothing is proven.
+     */
+    suspend fun confirmedExchange(): Instant? = exchangeLock.withLock {
+        val owner = owner() ?: return@withLock null
+        val open = exchanges.load()?.takeIf { it.accountId == owner } ?: return@withLock null
+        val known = open.ledgerBefore ?: return@withLock null
+        val until = newest?.takeIf { it.owner == owner }?.entries
+            ?.filter { it.kind == CoinsLedgerKind.REDEEM && it.sequence > known }?.mapNotNull { it.premiumUntil }?.maxOrNull()
+        until?.also { exchanges.clear() }
+    }
+
+    private fun started(owner: String, offerId: String) = CoinsExchange(
+        owner, offerId, newId(), newest?.takeIf { it.owner == owner }?.let { it.entries.firstOrNull()?.sequence ?: 0 },
+    )
+
+    private suspend fun send(exchange: CoinsExchange): CoinsResult<CoinsRedemption> =
+        // An operation that a closed app would forget is not sent at all.
+        if (exchanges.save(exchange)) gateway.redeem(exchange.accountId, exchange.offerId, exchange.operationId)
+        else CoinsResult.Failed(CoinsFailure.UNAVAILABLE)
 
     private suspend fun membership(call: suspend (String) -> CoinsResult<CoinsMembership>): CoinsResult<CoinsMembership> =
         asOwner { owner ->

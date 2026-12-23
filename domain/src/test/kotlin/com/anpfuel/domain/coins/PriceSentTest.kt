@@ -27,9 +27,9 @@ class PriceSentTest {
             "missions without amount" to facts.copy(missionsBefore = missions.copy(coins = null)) to checking,
             "system camera goes to a person" to facts.copy(externalCamera = true) to checking,
             "station without a pin goes to a person" to facts.copy(stationId = "nopin") to checking,
-            "at the limit of near" to facts.copy(missionsBefore = at(250.0)) to SentCoins.Pending(20),
-            "farther than the visit may be" to facts.copy(missionsBefore = at(251.0)) to checking,
-            "distance not known" to facts.copy(missionsBefore = at(null)) to SentCoins.Pending(20),
+            "near for every accuracy" to facts.copy(missionsBefore = at(150.0)) to SentCoins.Pending(20),
+            "near only with a poor accuracy" to facts.copy(missionsBefore = at(151.0)) to checking,
+            "distance not known" to facts.copy(missionsBefore = at(null)) to checking,
             "the price is still validated" to facts.copy(stillValidating = true) to checking,
             "ten minutes of review" to facts.copy(readAt = NOW.minus(Duration.ofMinutes(10))) to SentCoins.Pending(20),
             "a longer review" to facts.copy(readAt = NOW.minus(Duration.ofMinutes(11))) to checking,
@@ -46,6 +46,15 @@ class PriceSentTest {
             "exactly the rest of the week" to with(wallet(weekCoins = 80)) to SentCoins.Pending(20),
             "two visits still settling fill the day" to
                 with(wallet(visits = List(2) { visit(CoinVisitState.OPEN) })) to checking,
+            "of those two, one earns nothing" to
+                with(wallet(visits = listOf(visit(CoinVisitState.OPEN), visit(CoinVisitState.OPEN, station = "no-location"))))
+                    .copy(unpaid = setOf("no-location")) to SentCoins.Pending(20),
+            "blocked by community trust" to
+                with(wallet(offers = listOf(offer(CoinsExchangeReason.SUSPENDED)))) to SentCoins.None(NoCoinsYet.SUSPENDED),
+            "own station" to with(wallet(ownStations = setOf("a"))) to SentCoins.None(NoCoinsYet.OWN_STATION),
+            "own station without location" to
+                with(wallet(ownStations = setOf("a"))).copy(locationSent = false) to SentCoins.None(NoCoinsYet.OWN_STATION),
+            "the program was turned off" to facts.copy(program = CoinsProgram.Paused(65, 20, true, null)) to null,
             "one still settling leaves room" to with(wallet(visits = listOf(visit(CoinVisitState.OPEN)))) to SentCoins.Pending(20),
             "one settling may use the rest of the week" to
                 with(wallet(weekCoins = 80, visits = listOf(visit(CoinVisitState.OPEN)))) to checking,
@@ -97,6 +106,8 @@ class PriceSentTest {
         assertEquals("a", summary.mission?.stationId)
         assertEquals("b", summary.next?.stationId)
         assertEquals("nopin", PriceSentSummary.of(facts, sent = setOf("b"))?.next?.stationId)
+        val represents = facts.copy(program = joined(wallet(ownStations = setOf("b"))))
+        assertEquals("nopin", PriceSentSummary.of(represents)?.next?.stationId, "B-BR-COIN-07")
         assertEquals(SentVisits(MONTH, 10, 4, 3, 1), summary.visits)
         val plain = PriceSentSummary.of(facts.copy(stationId = "z", goalAfter = null, standingAfter = null))!!
         assertNull(plain.goal ?: plain.visits ?: plain.mission ?: plain.daysWithoutPrice)

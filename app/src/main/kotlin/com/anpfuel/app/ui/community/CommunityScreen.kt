@@ -60,6 +60,7 @@ import com.anpfuel.app.navigation.Routes
 import com.anpfuel.app.ui.coins.CommunityCoinsUiState
 import com.anpfuel.app.ui.coins.CommunityCoinsViewModel
 import com.anpfuel.app.ui.coins.ForumEntryRow
+import com.anpfuel.app.ui.coins.PausedCoinsRow
 import com.anpfuel.app.ui.coins.communityCoins
 import com.anpfuel.app.ui.coins.headerCoins
 import com.anpfuel.app.ui.components.AnpScaffold
@@ -96,7 +97,10 @@ fun CommunityScreen(darkTheme: Boolean, onNavigate: (String) -> Unit,
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, viewModel, coinsViewModel) {
         fun show(visible: Boolean) { viewModel.setForeground(visible); coinsViewModel.setForeground(visible) }
-        val observer = LifecycleEventObserver { _, _ -> show(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+        val observer = LifecycleEventObserver { _, event ->
+            show(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+            if (event == Lifecycle.Event.ON_RESUME) coinsViewModel.onResumed()
+        }
         lifecycle.addObserver(observer)
         show(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         onDispose { lifecycle.removeObserver(observer); show(false) }
@@ -118,6 +122,7 @@ internal fun CommunityFeedContent(state: CommunityFeedUiState, darkTheme: Boolea
     if (showDrivers) {
         CommunityDriversDialog(
             city = state.city,
+            month = withCoins != null,
             onClose = { showDrivers = false },
             onNavigate = { route ->
                 showDrivers = false
@@ -150,6 +155,7 @@ internal fun CommunityFeedContent(state: CommunityFeedUiState, darkTheme: Boolea
                 item {
                     ContributePriceCard(onContribute = { onNavigate(Routes.CAPTURE) })
                 }
+                coins.paused?.let { paused -> item(key = "coins-paused") { PausedCoinsRow(paused) { onNavigate(Routes.COINS_WALLET) } } }
                 if (state.forumEnabled) item {
                     ForumCommunityCard(onExplore = { onNavigate(Routes.FORUM_FEED) })
                 }

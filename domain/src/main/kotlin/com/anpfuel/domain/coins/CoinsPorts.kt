@@ -93,8 +93,17 @@ interface CoinsSnapshotStore {
     fun clear()
 }
 
-/** One exchange that was asked for. [operationId] makes a repetition return the first result (B-BR-COIN-16). */
-data class CoinsExchange(val accountId: String, val offerId: String, val operationId: String) {
+/**
+ * One exchange that was asked for. [operationId] makes a repetition return the
+ * first result (B-BR-COIN-16). A newer exchange than [ledgerBefore], the last
+ * entry of the ledger that the phone knew then, proves that it happened.
+ */
+data class CoinsExchange(
+    val accountId: String,
+    val offerId: String,
+    val operationId: String,
+    val ledgerBefore: Long? = null,
+) {
     init {
         require(accountId.isNotBlank() && offerId.isNotBlank() && operationId.isNotBlank())
     }

@@ -53,6 +53,7 @@ class CommunityVisitsTest {
     @Test
     fun `the tab without the program is the tab of today`() {
         assertEquals(CommunityTab.Today, CommunityTab.of(CoinsProgram.Unavailable, near, standing(), NOW))
+        assertEquals(CommunityTab.Today, CommunityTab.of(CoinsProgram.Paused(65, 20, true, wallet(enabled = false)), near, standing(), NOW))
     }
 
     @Test
@@ -67,6 +68,11 @@ class CommunityVisitsTest {
         val guest = CommunityTab.of(CoinsProgram.NotJoined(false), near, null, NOW) as CommunityTab.WithCoins
         assertEquals("a", guest.board.hero?.stationId)
         assertNull(guest.room ?: guest.exchange ?: guest.guardian ?: guest.standing)
+
+        val represents = joined(wallet(ownStations = setOf("b"), visits = listOf(visit(CoinVisitState.OPEN))))
+        val own = CommunityTab.of(represents, near, null, NOW, setOf("a")) as CommunityTab.WithCoins
+        assertEquals("c", own.board.hero?.stationId, "B-BR-COIN-07: the own station is no mission")
+        assertEquals(EarningRoom.Open(1), own.room)
 
         val stale = CommunityTab.of(joined().copy(lastKnownAt = NOW), null, standing(), NOW) as CommunityTab.WithCoins
         assertNull(stale.room, "yesterday's limits promise nothing")

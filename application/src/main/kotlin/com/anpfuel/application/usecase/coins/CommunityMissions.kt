@@ -9,6 +9,7 @@ import com.anpfuel.domain.coins.MissionList
 import com.anpfuel.domain.coins.MissionQuery
 import com.anpfuel.domain.coins.MonthlyRanking
 import com.anpfuel.domain.coins.OwnStanding
+import com.anpfuel.domain.coins.SentCoins
 import com.anpfuel.domain.coins.SentStation
 import com.anpfuel.domain.coins.StationGuardian
 import com.anpfuel.domain.community.DriverRanking
@@ -28,18 +29,22 @@ class CommunityMissions(
     private val sessions: AuthSessionStore,
     private val clock: () -> Instant = Instant::now,
 ) {
-    private data class Read(val at: Instant, val list: MissionList)
+    /** [cityCode] is null for a list around a position. */
+    private data class Read(val at: Instant, val cityCode: String?, val list: MissionList)
+
+    /** [coins] is null when nothing was told about the visit. */
+    private data class Sent(val at: Instant, val coins: SentCoins?)
 
     private val lock = Any()
     private var read: Read? = null
-    private val sentAt = mutableMapOf<String, Instant>()
+    private val sentStations = mutableMapOf<String, Sent>()
     private var lastSent: SentStation? = null
 
     /** Near [position] when there is one, else in the chosen [city]; null when there is neither. */
     suspend fun missions(position: DeviceLocation?, city: FeedCity?): CoinsResult<MissionList>? {
         val query = position?.let { MissionQuery.Near(it.latitude, it.longitude) } ?: city?.let(MissionQuery::InCity) ?: return null
         val answer = gateway.missions(query)
-        if (answer is CoinsResult.Ok) synchronized(lock) { read = Read(clock(), answer.value) }
+        if (answer is CoinsResult.Ok) synchronized(lock) { read = Read(clock(), city?.code.takeIf { position == null }, answer.value) }
         return answer
     }
 
@@ -47,16 +52,21 @@ class CommunityMissions(
      * The last missions while they still tell the truth about a station. Read
      * them again when a contribution opens: another driver may have been there.
      */
-    fun recentMissions(): MissionList? =
-        synchronized(lock) { read?.takeIf { Duration.between(it.at, clock()) in Duration.ZERO..MISSIONS_VALID }?.list }
+    fun recentMissions(): MissionList? = recent()?.list
+
+    /** Same, only when the list belongs to a person who chose [city]: the one of the city itself, or one around the phone. */
+    fun recentMissions(city: FeedCity?): MissionList? = recent()?.takeIf { it.cityCode == null || it.cityCode == city?.code }?.list
+
+    private fun recent(): Read? =
+        synchronized(lock) { read?.takeIf { Duration.between(it.at, clock()) in Duration.ZERO..MISSIONS_VALID } }
 
     /** A price of this phone was accepted for the station. */
-    fun markSent(stationId: String) = synchronized(lock) { sentAt[stationId] = clock() }
+    fun markSent(stationId: String) = synchronized(lock) { sentStations[stationId] = Sent(clock(), null) }
 
     /** Same, with what the "price sent" screen told the person about the visit. */
     fun markSent(station: SentStation) = synchronized(lock) {
         lastSent = station
-        markSent(station.stationId)
+        sentStations[station.stationId] = Sent(clock(), station.coins)
     }
 
     /** The last station sent, while it is still one of [sent]. */
@@ -66,8 +76,13 @@ class CommunityMissions(
     /** Stations sent just now, which the server may still list. */
     fun sent(): Set<String> = synchronized(lock) {
         val now = clock()
-        sentAt.values.removeAll { Duration.between(it, now) > SENT_VALID }
-        sentAt.keys.toSet()
+        sentStations.values.removeAll { Duration.between(it.at, now) > SENT_VALID }
+        sentStations.keys.toSet()
+    }
+
+    /** Those of [sent] whose visit earns nothing, as the person was told; they take no place of the day (B-BR-COIN-09). */
+    fun unpaid(): Set<String> = synchronized(lock) {
+        sent().filterTo(mutableSetOf()) { sentStations[it]?.coins is SentCoins.None }
     }
 
     suspend fun goal(city: FeedCity): CoinsResult<CityGoal?> = gateway.goal(city)

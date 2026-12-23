@@ -17,6 +17,7 @@ import com.anpfuel.domain.coins.MissionBoard
 import com.anpfuel.domain.coins.MissionList
 import com.anpfuel.domain.coins.SentStation
 import com.anpfuel.domain.coins.coinDay
+import com.anpfuel.domain.coins.ownStationIds
 import com.anpfuel.domain.coins.valueOrNull
 import com.anpfuel.domain.community.FeedCity
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,7 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** Stations with a price from this person today, out of the day limit. */
+/** Places of the day that are used, as [CoinsWallet.stationsToday] counts them. */
 data class DayUse(val stations: Int, val limit: Int)
 
 data class MissionsMapUiState(
@@ -74,6 +75,11 @@ class MissionsMapViewModel @Inject constructor(
         load()
     }
 
+    /** Back from the wallet, a price or another app: balance, day and missions may have changed. */
+    fun onResumed() {
+        if (reading?.isActive != true) load()
+    }
+
     fun load() {
         reading?.cancel()
         list = list ?: community.recentMissions()
@@ -87,7 +93,7 @@ class MissionsMapViewModel @Inject constructor(
             val failure = (answer as? CoinsResult.Failed)?.failure
             val program = program()
             // Offline keeps what the phone knows; only a clear answer closes the screen.
-            val off = failure == CoinsFailure.OFF || program is CoinsProgram.Unavailable && failure?.transient != true
+            val off = failure == CoinsFailure.OFF || !program.isOn && failure?.transient != true
             publish(loading = false, failure = failure ?: CoinsFailure.UNAVAILABLE.takeIf { answer == null }, closed = off)
         }
     }
@@ -122,9 +128,9 @@ class MissionsMapViewModel @Inject constructor(
         closed: Boolean = mutable.value.closed,
     ) {
         val at = now()
-        val board = MissionBoard.of(list, community.sent())
-        val sent = chosen?.let(community::lastSent)
         val program = program()
+        val board = MissionBoard.of(list, community.sent() + program.ownStationIds)
+        val sent = chosen?.let(community::lastSent)
         mutable.value = MissionsMapUiState(
             board = board,
             selected = board.all.firstOrNull { it.stationId == chosen } ?: board.hero,
@@ -138,7 +144,7 @@ class MissionsMapViewModel @Inject constructor(
         )
     }
 
-    private fun CoinsWallet.use(at: Instant) = DayUse(stationsToday(at), limits.dayLimit).takeIf { it.limit > 0 }
+    private fun CoinsWallet.use(at: Instant) = DayUse(stationsToday(at, community.unpaid()), limits.dayLimit).takeIf { it.limit > 0 }
 
     private companion object {
         const val STATION = "stationId"

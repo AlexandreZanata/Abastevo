@@ -43,8 +43,8 @@ data class CommunityMission(
 
     val hasPin: Boolean get() = latitude != null
 
-    /** The visit would be too far to pay (B-BR-COIN-03); false when the distance is not known. */
-    val surelyTooFar: Boolean get() = distanceMeters != null && distanceMeters > CoinsPolicyV1.NEAR_METERS_AT_MOST
+    /** The server calls a visit from here near whatever the accuracy (B-BR-COIN-03); false when the distance is not known. */
+    val surelyNear: Boolean get() = distanceMeters != null && distanceMeters <= CoinsPolicyV1.NEAR_METERS
 
     /** Whole days since the last price, or null when there never was one. */
     fun daysWithoutPrice(today: LocalDate): Int? =

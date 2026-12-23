@@ -22,8 +22,8 @@ object CoinsPolicyV1 {
     const val EXCHANGE_COINS = 100
     const val EXCHANGE_DAYS = 7
 
-    /** B-BR-COIN-03: 150 m from the station plus the reported accuracy, which is at most 100 m. */
-    const val NEAR_METERS_AT_MOST = 250.0
+    /** B-BR-COIN-03: near for every accuracy that the server accepts, which it adds to this. */
+    const val NEAR_METERS = 150.0
 }
 
 /** The life of a visit. CREDITED and CLOSED are final. */
@@ -178,6 +178,8 @@ data class CoinsWallet(
     val premiumUntil: Instant?,
     /** Newest first. */
     val visits: List<CoinVisit>,
+    /** Stations that the account represents and that pay it nothing (B-BR-COIN-07). */
+    val ownStationIds: Set<String> = emptySet(),
 ) {
     init {
         require(balance >= 0 && pendingCoins >= 0)
@@ -186,11 +188,20 @@ data class CoinsWallet(
     /** The exchange that the app presents: the cheapest one of the server. */
     val mainOffer: CoinsOffer? get() = offers.minByOrNull { it.coins }
 
-    /** Visits of today that the server received and still settles; [limits] does not count them yet. */
-    fun settlingVisits(now: Instant): Int = visits.count { it.state == CoinVisitState.OPEN && coinDay(it.receivedAt) == coinDay(now) }
+    /** By the program, or by community trust, which only the reason of the offers tells (B-BR-COIN-15). */
+    val earningSuspended: Boolean get() = membership.suspended || offers.any { it.reason == CoinsExchangeReason.SUSPENDED }
 
-    /** Stations of today with a price from this person, counted or still settling, up to the day limit. */
-    fun stationsToday(now: Instant): Int = (limits.dayVisits + settlingVisits(now)).coerceAtMost(limits.dayLimit)
+    /** Visits of today that the server received and still settles; [limits] does not count them yet. */
+    fun settlingVisits(now: Instant, unpaid: Set<String> = emptySet()): Int =
+        visits.count { it.state == CoinVisitState.OPEN && coinDay(it.receivedAt) == coinDay(now) && it.stationId !in unpaid && it.stationId !in ownStationIds }
+
+    /**
+     * Places of the day that are used, up to the limit: the paid visits and the
+     * ones still settling, except those at the stations of [unpaid], which this
+     * phone knows to earn nothing. Every screen counts the day with this.
+     */
+    fun stationsToday(now: Instant, unpaid: Set<String> = emptySet()): Int =
+        (limits.dayVisits + settlingVisits(now, unpaid)).coerceAtMost(limits.dayLimit)
 }
 
 /** One immutable change of the balance (B-BR-COIN-14). [sequence] is the cursor. */

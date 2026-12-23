@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -76,6 +77,7 @@ internal fun PriceSentScreen(sent: PriceSent, onNextMission: () -> Unit, onDone:
         },
     ) { padding ->
         val scroll = rememberScrollState()
+        val pinned = LocalConfiguration.current.screenHeightDp.dp >= PINNED_FROM
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = AbastevoSpacing.screenGutter)) {
             Column(
                 Modifier.weight(1f).verticalScroll(scroll).padding(top = 22.dp, bottom = AbastevoSpacing.md),
@@ -113,17 +115,28 @@ internal fun PriceSentScreen(sent: PriceSent, onNextMission: () -> Unit, onDone:
                         SentRow(visitsInMonth(visits.visits, visits.month), visitsDetail(visits)) { RoundBadge(Icons.Default.EmojiEvents, size = SENT_BADGE) }
                     }
                 }
-            }
-            PinnedActions(scroll) {
-                if (summary.next != null) {
-                    val go = if (isLargeText) R.string.coins_next_go else R.string.coins_next_mission_go
-                    IconButtonLabel(Icons.Default.Navigation, stringResource(go), onNextMission)
-                    OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { ButtonLabel(stringResource(R.string.coins_done)) }
-                } else {
-                    Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { ButtonLabel(stringResource(R.string.coins_done)) }
+                if (!pinned) {
+                    Column(Modifier.padding(top = AbastevoSpacing.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SentActions(summary.next != null, onNextMission, onDone)
+                    }
                 }
             }
+            if (pinned) PinnedActions(scroll) { SentActions(summary.next != null, onNextMission, onDone) }
         }
+    }
+}
+
+/** On a phone lying on its side pinned buttons would leave no room for the text. */
+private val PINNED_FROM = 480.dp
+
+@Composable
+private fun SentActions(hasNext: Boolean, onNextMission: () -> Unit, onDone: () -> Unit) {
+    if (hasNext) {
+        val go = if (isLargeText) R.string.coins_next_go else R.string.coins_next_mission_go
+        IconButtonLabel(Icons.Default.Navigation, stringResource(go), onNextMission)
+        OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { ButtonLabel(stringResource(R.string.coins_done)) }
+    } else {
+        Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { ButtonLabel(stringResource(R.string.coins_done)) }
     }
 }
 
@@ -193,11 +206,12 @@ internal fun sentCoinsText(coins: SentCoins, long: Boolean = false): Pair<String
         when (coins.why) {
             NoCoinsYet.NOT_JOINED -> R.string.coins_room_join
             NoCoinsYet.NO_LOCATION -> R.string.coins_sent_no_location
+            NoCoinsYet.OWN_STATION -> R.string.coins_reason_own_station
             NoCoinsYet.DAY_FULL -> R.string.coins_room_day_full
             NoCoinsYet.WEEK_FULL -> R.string.coins_room_week_full
             NoCoinsYet.SUSPENDED -> R.string.coins_room_suspended
         },
-    )
+    ).capitalized(appLocale)
 }
 
 @Composable

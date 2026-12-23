@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.coins
 
 import com.anpfuel.app.ui.premium.PremiumStatusCache
+import com.anpfuel.domain.coins.CoinVisitState
 import com.anpfuel.domain.coins.CoinsFailure
 import com.anpfuel.domain.coins.CoinsGateway
 import com.anpfuel.domain.coins.CoinsLedgerEntry
@@ -10,6 +11,9 @@ import com.anpfuel.domain.coins.CoinsMembership
 import com.anpfuel.domain.coins.CoinsMovement
 import com.anpfuel.domain.coins.CoinsRedemption
 import com.anpfuel.domain.coins.CoinsResult
+import com.anpfuel.domain.coins.NoCoinsYet
+import com.anpfuel.domain.coins.SentCoins
+import com.anpfuel.domain.coins.SentStation
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -39,7 +43,7 @@ class CoinsWalletViewModelTest {
     @AfterEach fun cleanup() = Dispatchers.resetMain()
 
     private fun model(gateway: CoinsGateway = phone.server) =
-        CoinsWalletViewModel(phone.account(gateway), phone.location, premium).also { it.now = { phone.now } }
+        CoinsWalletViewModel(phone.account(gateway), phone.missions, phone.location, premium).also { it.now = { phone.now } }
 
     private val CoinsWalletViewModel.wallet get() = state.value.content as CoinsWalletContent.Wallet
 
@@ -235,6 +239,70 @@ class CoinsWalletViewModelTest {
             runCurrent()
         }
         assertEquals(150, phone.server.balance)
+    }
+
+    /** B-BR-COIN-19: the end of the program takes nothing from who took part. */
+    @Test fun `while the program is off a wallet stays to look at and to leave`() = runTest(dispatcher) {
+        phone.server.balance = 120
+        phone.server.enabled = false
+        val vm = model()
+        vm.load()
+        runCurrent()
+        assertTrue(vm.wallet.paused)
+        assertTrue(vm.wallet.joined)
+        assertEquals(120, vm.wallet.balance)
+        assertFalse(vm.wallet.canExchange)
+        assertEquals(4, vm.wallet.movements.size)
+        vm.exchange()
+        runCurrent()
+        assertEquals(120, phone.server.balance)
+        vm.leave()
+        runCurrent()
+        assertFalse(vm.wallet.joined)
+        assertEquals(120, vm.wallet.balance)
+        // Nobody else sees anything about coins.
+        phone.server.balance = 0
+        phone.server.pendingCoins = 0
+        vm.load()
+        runCurrent()
+        assertEquals(CoinsWalletContent.Failed(CoinsFailure.OFF), vm.state.value.content)
+    }
+
+    /** B-BR-COIN-15: the ledger is the proof when the answer of the exchange got lost. */
+    @Test fun `an exchange that the ledger shows is told as done`() = runTest(dispatcher) {
+        phone.server.balance = 250
+        val lossy = object : CoinsGateway by phone.server {
+            override suspend fun redeem(owner: String, offerId: String, operationId: String): CoinsResult<CoinsRedemption> =
+                CoinsResult.Failed(CoinsFailure.OFFLINE).also {
+                    phone.server.redeem(owner, offerId, operationId)
+                    val entry = CoinsLedgerEntry(3, CoinsLedgerKind.REDEEM, -100, 150, null, phone.server.premiumUntil, phone.now)
+                    phone.server.ledger = listOf(entry) + phone.server.ledger
+                }
+        }
+        val vm = model(lossy)
+        vm.load()
+        runCurrent()
+        vm.exchange()
+        runCurrent()
+        assertEquals(CoinsWalletMessage.Exchanged(phone.now.plus(Duration.ofDays(7))), vm.state.value.message)
+        assertEquals(150, vm.wallet.balance)
+        vm.onMessageShown()
+        vm.load()
+        runCurrent()
+        assertNull(vm.state.value.message, "told once")
+    }
+
+    /** B-BR-COIN-09: one way to count the day for the wallet, the tab and the map. */
+    @Test fun `a visit that settles without coins leaves the day free`() = runTest(dispatcher) {
+        phone.server.visits = phone.server.visits.mapIndexed { i, visit -> if (i == 0) visit.copy(state = CoinVisitState.OPEN, coins = 0) else visit }
+        val vm = model()
+        vm.load()
+        runCurrent()
+        assertEquals(2, vm.wallet.stationsToday)
+        phone.missions.markSent(SentStation(phone.server.visits.first().stationId!!, SentCoins.None(NoCoinsYet.NO_LOCATION), null))
+        vm.load()
+        runCurrent()
+        assertEquals(1, vm.wallet.stationsToday)
     }
 
     @Test fun `see more adds the older page and stops at the last`() = runTest(dispatcher) {

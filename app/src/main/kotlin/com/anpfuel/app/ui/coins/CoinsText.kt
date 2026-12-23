@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.coins
 
 import android.text.format.DateFormat
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
@@ -37,6 +38,11 @@ internal fun String.capitalized(locale: Locale): String = replaceFirstChar { it.
 @Composable
 internal fun coinsNumber(value: Int): String = NumberFormat.getIntegerInstance(appLocale).format(value)
 
+/** A count of things; Portuguese says "0 moedas", although Android puts its zero with the singular. */
+@Composable
+internal fun countText(@PluralsRes text: Int, count: Int, vararg more: Any): String =
+    pluralStringResource(text, if (count == 0 && appLocale.language == "pt") 2 else count, count, *more)
+
 /** "sem preço há 9 dias" or "nunca teve preço". */
 @Composable
 internal fun missionAge(mission: CommunityMission, today: LocalDate): String =
@@ -59,7 +65,7 @@ internal fun earningRoomText(room: EarningRoom): String = when (room) {
 @Composable
 internal fun visitsInMonth(visits: Int, month: YearMonth): String {
     val locale = appLocale
-    return pluralStringResource(R.plurals.coins_visits_in_month, visits, visits, month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale))
+    return countText(R.plurals.coins_visits_in_month, visits, month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale))
 }
 
 /** Hoje, Ontem, the weekday of the last days, or the date. */
@@ -91,6 +97,7 @@ internal fun storyText(story: CoinVisitStory): Int = when (story) {
     CoinVisitStory.Checking -> R.string.coins_reason_checking
     is CoinVisitStory.Earned -> when {
         story.inReview -> R.string.coins_reason_in_review
+        story.held -> R.string.coins_reason_held
         story.line == EarningLine.STALE_STATION -> R.string.coins_reason_stale
         story.line == EarningLine.UPDATED_PRICE -> R.string.coins_reason_updated
         story.line == EarningLine.CONFIRMATION -> R.string.coins_reason_confirmed

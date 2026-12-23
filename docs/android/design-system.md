@@ -135,7 +135,10 @@ outlines and indicators.
     around its point.
   - Sheets over the map: the handle and the main actions stay, the text between
     them scrolls; a thin line above the actions says that there is more. A
-    button with an icon starts its second line beside the icon.
+    button with an icon starts its second line beside the icon. "Preço enviado"
+    lower than 480dp, as on a phone on its side, scrolls its actions with the text.
+  - Program off: a wallet keeps one white row of Comunidade, without the coin, the
+    pill or a hero.
   - Monthly ranking: it keeps the bottom bar. Podium blocks are `primary`,
     white with the container outline where a place has no driver. The person has
     a 3dp `primary` ring around the photo on the podium, or a 2dp `primary`
