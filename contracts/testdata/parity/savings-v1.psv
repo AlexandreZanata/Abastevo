@@ -1,0 +1,22 @@
+# rule | input | expected. Prices in thousandths of a real, volumes in millilitres. A row is product:average:lowest:stations.
+city-saving | GASOLINE_REGULAR:6340:5490:210 | GASOLINE_REGULAR;50;42500
+city-saving | DIESEL_S10:6100:5900:210 ETHANOL:4090:3490:210 GASOLINE_REGULAR:6340:5490:210 | GASOLINE_REGULAR;50;42500
+city-saving | DIESEL_S10:6100:5900:210 ETHANOL:4090:3490:210 | ETHANOL;50;30000
+city-saving | GASOLINE_REGULAR:6340:5490:4 ETHANOL:4090:3490:5 | ETHANOL;50;30000
+city-saving | GASOLINE_REGULAR:6340:5490:4 | none
+city-saving | GASOLINE_REGULAR:6340:6340:210 | none
+city-saving | GASOLINE_REGULAR:6340:0:210 | none
+city-saving | GASOLINE_PREMIUM:6900:6100:210 | none
+ethanol-parity | ETHANOL:4090:4090:210 GASOLINE_REGULAR:6340:6340:210 | 645;BELOW
+ethanol-parity | ETHANOL:4200:4200:210 GASOLINE_REGULAR:6000:6000:210 | 700;EVEN
+ethanol-parity | ETHANOL:4500:4500:210 GASOLINE_REGULAR:6000:6000:210 | 750;ABOVE
+ethanol-parity | ETHANOL:4090:4090:210 GASOLINE_REGULAR:6340:6340:4 | none
+ethanol-parity | ETHANOL:4090:4090:210 | none
+detour | 6.09;5.79;40;12;6 | 1200;290;910
+detour | 6,09;5,79;40;12;0 | 1200;0;1200
+detour | 5.79;6.09;40;12;6 | -1200;305;-1505
+detour | 6.09;5.79;40;0;6 | none
+detour | 6.09;5.7999;40;12;6 | none
+tank-cost | 5890;50000 | 29450
+tank-cost | 6190;43750 | 27081
+tank-cost | 5990;13250 | 7937
