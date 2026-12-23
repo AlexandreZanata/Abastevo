@@ -80,6 +80,8 @@ public struct AuthSheetView: View {
                 }
             }
         }
+        // A key shows once. Starting the pages again leaves none of them over it, such as the form for the lost key.
+        .id(shownKey != nil)
         .onAppear { viewModel.beginSignIn() }
         .onDisappear { access.clearError() }
         .onChange(of: viewModel.signIns) { _, _ in
