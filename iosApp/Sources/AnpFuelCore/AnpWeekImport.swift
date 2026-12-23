@@ -90,6 +90,11 @@ public struct AnpStationWeekPrice: Codable, Equatable, Sendable {
         return legal.isEmpty ? cnpj : legal
     }
 
+    /// The registered name, only when it says something the shown name does not.
+    public var secondaryLegalName: String? {
+        StationDossier.secondaryLegalName(legalName?.trimmingCharacters(in: .whitespacesAndNewlines), displayName: displayName)
+    }
+
     public func matches(_ city: Municipality) -> Bool {
         state == city.state && normalizedMunicipality == AnpTextNormalizer.municipality(city.name)
     }

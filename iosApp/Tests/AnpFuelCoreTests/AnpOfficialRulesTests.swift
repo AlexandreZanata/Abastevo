@@ -256,4 +256,18 @@ extension AnpOfficialRulesTests {
         let saved = try JSONEncoder().encode(snapshot)
         XCTAssertEqual(try JSONDecoder().decode(PersistedAppSnapshot.self, from: saved).surveyPreferences, settings)
     }
+
+    func testTheLegalNameIsShownOnlyWhenItSaysSomethingElse() {
+        func legal(_ trade: String?, _ name: String?) -> String? {
+            AnpStationWeekPrice(
+                cnpj: "04218406000104", tradeName: trade, legalName: name, brand: nil, address: "", municipality: "SORRISO",
+                state: .MT, product: .ethanol, priceMilli: 4_190, collectedOnIso: nil
+            ).secondaryLegalName
+        }
+        XCTAssertEqual(legal("Posto Exemplo", " COMERCIO EXEMPLO LTDA "), "COMERCIO EXEMPLO LTDA")
+        XCTAssertNil(legal("Posto  Exemplo", "POSTO EXEMPLO"))
+        XCTAssertNil(legal(nil, "COMERCIO EXEMPLO LTDA"), "it is already the shown name")
+        XCTAssertNil(legal("Posto Exemplo", "  "))
+        XCTAssertNil(legal("Posto Exemplo", nil))
+    }
 }

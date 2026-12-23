@@ -345,7 +345,7 @@ struct TankFillView: View {
     }
 }
 
-private extension View {
+extension View {
     /// The clock is always light, so every full screen starts with the brand's black band.
     func statusBarStrip() -> some View {
         overlay(alignment: .top) { AbastevoTheme.ink.ignoresSafeArea(edges: .top).frame(height: 0) }

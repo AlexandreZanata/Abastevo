@@ -38,7 +38,8 @@ public struct MasterFaqSheetView: View {
 
     public var body: some View {
         NavigationStack {
-            CardPage {
+            CardPage(spacing: 8) {
+                if app.isOfflineSimulation { StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning) }
                 FormField(String(localized: "android.master_explore_hint"), text: Binding(
                     get: { question },
                     set: { input in
@@ -48,12 +49,10 @@ public struct MasterFaqSheetView: View {
                 ))
                 .submitLabel(.search)
                 .onSubmit { ask(question) }
-                Text(String(localized: "questions.hint")).font(.bodySmall).foregroundStyle(.secondary)
                 Button(String(localized: "android.master_explore_ask")) { ask(question) }
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button(String(localized: "android.map_filters")) { adopt(.prices(draft)) }
-                GroupTitle(text: String(localized: "android.master_explore_suggestions"))
+                Text(String(localized: "android.master_explore_suggestions")).font(.titleSmall).accessibilityAddTraits(.isHeader)
                 FlowRow(spacing: 8) {
                     ForEach(examples.indices, id: \.self) { index in
                         let item = examples[index]
@@ -62,6 +61,9 @@ public struct MasterFaqSheetView: View {
                 }
 
                 if let intent { interpretation(intent) }
+
+                Text(String(localized: "questions.hint")).font(.bodySmall).foregroundStyle(.secondary)
+                Button(String(localized: "android.map_filters")) { adopt(.prices(draft)) }
 
                 PageSection {
                     DisclosureGroup(String(localized: "explore.faq")) {
@@ -73,7 +75,7 @@ public struct MasterFaqSheetView: View {
                     .tint(AbastevoTheme.primary(scheme))
                 }
             }
-            .rootPageTitle(String(localized: "android.master_explore_open"))
+            .rootPageTitle(String(localized: "android.master_explore_title"))
             .navigationDestination(item: $submitted) { query in ExplorePriceResults(app: app, query: query) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -144,7 +146,7 @@ public struct MasterFaqSheetView: View {
         Text(String(localized: "android.occurrence_no_guilt")).font(.bodySmall)
         switch kind {
         case .actions:
-            Button(String(localized: "android.master_explore_open_official")) { showingActions = true }
+            Button(String(localized: "android.master_explore_open_official")) { showingActions = true }.buttonStyle(.abastevoText)
         case .assays:
             Text(String(localized: "questions.assayStation"))
             NavigationLink(String(localized: "capture.station")) { ExploreAssaySearch(app: app, initialState: state) }
@@ -364,51 +366,9 @@ private struct ExplorePriceResults: View {
                 PageSection(String(localized: "ev.catalog.scope")) {
                     coverage(results)
                 }
-                PageSection(String(localized: "android.master_explore_results")) {
-                    if results.stations.isEmpty && results.areas.isEmpty {
-                        Text(String(localized: "android.master_explore_no_results")).foregroundStyle(.secondary)
-                    }
-                    ForEach(results.stations) { row in
-                        Button { lookingUp = row.id } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(money(Decimal(row.amountMilliBrl))).font(.titleMedium)
-                                    Text(place(row.ibgeCode, row.state) + " · " + AnpWeekText.day(row.collectedOn))
-                                        .font(.bodySmall)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                AbIcon("chevron_right")
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(String(localized: "capture.station"))
-                        .disabled(lookingUp != nil || app.isOfflineSimulation)
-                        if lookingUp == row.id { ProgressView() }
-                    }
-                    ForEach(results.areas) { row in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(place(row.ibgeCode, row.state)).font(.titleMedium)
-                            if let mean = row.meanMilliBrl { Text(money(mean)) }
-                            Text(money(Decimal(row.minMilliBrl)) + " – " + money(Decimal(row.maxMilliBrl)))
-                                .font(.bodySmall)
-                            LabeledContent(String(localized: "questions.spread"), value: money(Decimal(row.variationMilliBrl)))
-                            LabeledContent(String(localized: "account.export.price_observations"), value: row.observations.formatted())
-                        }
-                    }
-                }
+                rows(results)
             }
-            if loading {
-                ProgressView()
-            } else if app.isOfflineSimulation {
-                Text(String(localized: "identity.offline"))
-            } else if let failure {
-                Text(failure)
-                Button(String(localized: "android.action_retry")) { request(append: false) }
-            } else if results?.cursor != nil {
-                Button(String(localized: "android.master_explore_more")) { request(append: true) }
-            }
+            footer
         }
         .pageTitle(String(localized: "android.master_explore_results"))
         .task(id: ticket) { await load(ticket) }
@@ -424,6 +384,54 @@ private struct ExplorePriceResults: View {
             } else if results == nil {
                 request(append: false)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func rows(_ results: ExploreRanking) -> some View {
+        if results.stations.isEmpty && results.areas.isEmpty {
+            EmptyStateCard(message: String(localized: "android.master_explore_no_results"))
+        } else {
+            Text(String(localized: "android.master_explore_results")).font(.titleSmall).accessibilityAddTraits(.isHeader)
+        }
+        ForEach(results.stations) { row in
+            Button { lookingUp = row.id } label: {
+                FormCard {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(money(Decimal(row.amountMilliBrl))).font(.titleMedium)
+                            Text(place(row.ibgeCode, row.state) + " · " + AnpWeekText.day(row.collectedOn)).font(.bodySmall)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if lookingUp == row.id { ProgressView() } else { AbIcon("chevron_right") }
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(String(localized: "capture.station"))
+            .disabled(lookingUp != nil || app.isOfflineSimulation)
+        }
+        ForEach(results.areas) { row in
+            FormCard(spacing: 4) {
+                Text(place(row.ibgeCode, row.state)).font(.titleMedium)
+                if let mean = row.meanMilliBrl { Text(money(mean)) }
+                Text(money(Decimal(row.minMilliBrl)) + " – " + money(Decimal(row.maxMilliBrl))).font(.bodySmall)
+                LabeledContent(String(localized: "questions.spread"), value: money(Decimal(row.variationMilliBrl)))
+                LabeledContent(String(localized: "account.export.price_observations"), value: row.observations.formatted())
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var footer: some View {
+        if loading {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if app.isOfflineSimulation {
+            StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
+        } else if let failure {
+            ErrorStateView(message: failure) { request(append: false) }
+        } else if results?.cursor != nil {
+            Button(String(localized: "android.master_explore_more")) { request(append: true) }.buttonStyle(.abastevoWideFilled)
         }
     }
 
@@ -544,10 +552,9 @@ private struct ExploreSanctionResults: View {
                 }
             }
             if loading {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity)
             } else if failed || results?.lease.available == false {
-                if failed { Text(String(localized: "android.occurrence_unavailable")) }
-                Button(String(localized: "android.action_retry")) {
+                ErrorStateView(message: String(localized: "android.occurrence_unavailable")) {
                     append = false
                     ticket = UUID()
                 }
@@ -556,6 +563,7 @@ private struct ExploreSanctionResults: View {
                     append = true
                     ticket = UUID()
                 }
+                .buttonStyle(.abastevoWideFilled)
             }
         }
         .pageTitle(ExploreRecordKind.infractions.title)
@@ -618,7 +626,7 @@ private struct ExploreAssaySearch: View {
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(city == nil || StationDossierCodec.normalizedSearch(name).isEmpty || app.isOfflineSimulation)
             }
-            if app.isOfflineSimulation { Text(String(localized: "identity.offline")) }
+            if app.isOfflineSimulation { StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning) }
             ForEach(rows) { station in
                 LinkCard {
                     StationQualityView(viewModel: app, station: station, fuel: app.snapshot.selectedFuel)
@@ -630,12 +638,12 @@ private struct ExploreAssaySearch: View {
                 }
             }
             if loading {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity)
             } else if failure {
-                Text(String(localized: "android.occurrence_unavailable"))
-                Button(String(localized: "android.action_retry")) { search(next: false) }
+                ErrorStateView(message: String(localized: "android.occurrence_unavailable")) { search(next: false) }
             } else if cursor != nil {
                 Button(String(localized: "android.master_explore_more")) { search(next: true) }
+                    .buttonStyle(.abastevoWideFilled)
                     .disabled(app.isOfflineSimulation)
             } else if request != nil && rows.isEmpty {
                 EmptyStateCard(message: String(localized: "android.map_no_results"))

@@ -38,7 +38,8 @@ private struct ExploreHome: View {
         NavigationStack(path: $viewModel.explorePath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if !communitySelected, anp.hasHomeStatus { AnpSyncStatusView(anp: anp) }
+                    // Without a survey the content itself says what is happening.
+                    if !communitySelected, anp.hasHomeStatus, !anp.manifests.isEmpty { AnpSyncStatusView(anp: anp) }
                     if !connection.isOnline, communitySelected || !anp.manifests.isEmpty {
                         StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
                     }
@@ -256,15 +257,14 @@ private struct FirstSurveyCard: View {
     let chooseWeek: () -> Void
 
     var body: some View {
-        if let week = anp.newWeekInTransfer {
-            LoadingStateView(message: String(format: String(localized: "android.onboarding_setup_import"), AnpWeekText.compact(week)))
+        if anp.firstSurvey.holdsCityChoice {
+            FirstSurveyStatus(survey: anp.firstSurvey, retry: { anp.firstRun.retry() }, chooseWeek: chooseWeek)
+        } else if let week = anp.newWeekInTransfer {
+            LoadingStateView(message: FirstSurveyStatus.progressText(FirstSurveyState(phase: .importing, week: week)))
         } else if anp.isCheckingLatest {
             LoadingStateView(message: String(localized: "android.onboarding_survey_finding"))
         } else if let error = anp.syncError {
             ErrorStateView(message: error) { Task { await anp.manualSync() } }
-            Button(String(localized: "android.onboarding_survey_change"), action: chooseWeek)
-                .buttonStyle(.abastevoOutlined)
-                .frame(maxWidth: .infinity)
         } else {
             EmptyStateCard(
                 icon: "calendar_month_outlined",
@@ -660,174 +660,6 @@ private struct BrandBanner: View {
         .frame(maxWidth: .infinity)
         .background(scheme == .dark ? AbastevoTheme.darkElevated : AbastevoTheme.paper, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
         .accessibilityHidden(true)
-    }
-}
-
-/// Android's two steps: the state, then its municipalities. A search also finds a city directly.
-public struct LocationPickerSheetView: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
-    @ObservedObject var viewModel: AppStateViewModel
-    var linkedCity: Municipality?
-    @State private var appliedLink = false
-    @State private var showWeeks = false
-    @State private var query = ""
-    @State private var selectedState: BrazilianState?
-    @State private var resolving = false
-    @State private var failure: String?
-    @State private var lookup: Task<Void, Never>?
-
-    private var hasWeek: Bool { viewModel.anpSurvey.displayWeek != nil }
-
-    private func choose(_ city: Municipality) {
-        lookup?.cancel()
-        resolving = false
-        if viewModel.selectMunicipality(city) { dismiss() }
-        else { failure = viewModel.anpSurvey.displayWeek == nil ? nil : String(localized: "anp.error.save") }
-    }
-
-    private func useDeviceCity() {
-        guard !resolving else { return }
-        failure = nil
-        resolving = true
-        lookup = Task {
-            let city = await viewModel.deviceCity()
-            guard !Task.isCancelled else { return }
-            resolving = false
-            if let city { choose(city) }
-            else { failure = String(localized: "android.onboarding_location_failed") }
-        }
-    }
-
-    private var states: [BrazilianState] {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return BrazilianState.allCases.sorted { $0.fullName < $1.fullName } }
-        return BrazilianState.allCases.filter {
-            $0.fullName.localizedStandardContains(term) || $0.rawValue.caseInsensitiveCompare(term) == .orderedSame
-        }.sorted { $0.fullName < $1.fullName }
-    }
-
-    public var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if !hasWeek {
-                            Text(String(localized: "anp.week.no_downloads_full")).font(.bodyMedium)
-                            Button { showWeeks = true } label: {
-                                Text(String(localized: "android.home_choose_survey_week")).frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.abastevoFilled)
-                        } else if selectedState == nil {
-                            Button(action: useDeviceCity) {
-                                HStack(spacing: 8) {
-                                    if resolving { ProgressView() } else { AbIcon("my_location", size: 20) }
-                                    Text(resolving ? String(localized: "android.onboarding_location_resolving") : String(localized: "android.location_use_current"))
-                                }
-                                .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.abastevoOutlined)
-                            .disabled(resolving)
-                        }
-                        if let failure {
-                            Text(failure).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
-                        }
-                        SearchField(
-                            placeholder: selectedState == nil ? String(localized: "android.location_search_state_hint")
-                                : String(localized: "android.location_search_municipality_hint"),
-                            text: $query
-                        )
-                        Text(selectedState.map { String(format: String(localized: "android.location_municipality_label"), $0.fullName) }
-                             ?? String(localized: "android.location_state_label"))
-                            .font(.titleSmall)
-                            .foregroundStyle(AbastevoTheme.muted(scheme))
-                            .accessibilityAddTraits(.isHeader)
-                        if selectedState == nil, let city = viewModel.selectedMunicipality {
-                            Text(String(format: String(localized: "android.location_current_selection"), city.name, city.state.rawValue))
-                                .font(.bodyMedium)
-                                .foregroundStyle(AbastevoTheme.accent(scheme))
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    results
-                }
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .pageCover(isPresented: $showWeeks) { WeekPickerSheetView(viewModel: viewModel) }
-            .onDisappear { lookup?.cancel() }
-            .onAppear {
-                guard !appliedLink, let linkedCity else { return }
-                appliedLink = true
-                selectedState = linkedCity.state
-                query = linkedCity.name
-            }
-            .rootPageTitle(String(localized: "android.location_picker_title"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton {
-                        if selectedState == nil { dismiss() } else {
-                            selectedState = nil
-                            query = ""
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var results: some View {
-        if viewModel.municipalityCatalog.count == 0 {
-            EmptyStateCard(message: String(localized: "city.search.unavailable")).padding(16)
-        } else if let selectedState {
-            cityRows(viewModel.municipalityCatalog.search(query: query, state: selectedState))
-        } else {
-            let matches = states
-            ForEach(matches) { state in
-                row(state.fullName, detail: state.rawValue, selected: false) {
-                    selectedState = state
-                    query = ""
-                }
-            }
-            if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let cities = viewModel.municipalityCatalog.search(query: query, state: nil)
-                if matches.isEmpty || !cities.isEmpty { cityRows(cities) }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func cityRows(_ cities: [Municipality]) -> some View {
-        if cities.isEmpty {
-            EmptyStateCard(message: String(localized: "android.location_search_no_matches")).padding(16)
-        }
-        ForEach(cities) { city in
-            row(city.name, detail: city.state.fullName, selected: city.ibgeCode == viewModel.selectedMunicipality?.ibgeCode) { choose(city) }
-                .disabled(!hasWeek)
-        }
-    }
-
-    private func row(_ title: String, detail: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 0) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.bodyLarge).foregroundStyle(AbastevoTheme.primary(scheme))
-                        Text(detail).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(scheme))
-                    }
-                    Spacer()
-                    if selected { AbIcon("check").foregroundStyle(AbastevoTheme.accent(scheme)) }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                RowDivider()
-            }
-            .background(AbastevoTheme.cardBackground(scheme))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
