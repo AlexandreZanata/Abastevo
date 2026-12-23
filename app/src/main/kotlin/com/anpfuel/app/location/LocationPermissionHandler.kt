@@ -34,6 +34,11 @@ class LocationPermissionHandler @Inject constructor(
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
 
+    /** An approximate position is never close enough to prove a visit (B-BR-COIN-03). */
+    fun hasPreciseLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
     /**
      * Cached device location from any provider, without requesting a fresh fix.
      * The most recent fix across providers wins; returns null when none exists.

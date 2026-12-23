@@ -63,6 +63,13 @@ class NavigationTabTest {
     }
 
     @Test
+    fun coinsPagesKeepCommunitySelectedAndTheMissionsMapSelectsMap() {
+        assertEquals(NavigationTab.COMMUNITY, NavigationTab.fromRoute(Routes.COINS_WALLET))
+        assertEquals(NavigationTab.COMMUNITY, NavigationTab.fromRoute(Routes.COINS_JOIN))
+        assertEquals(NavigationTab.MAP, NavigationTab.fromRoute(Routes.MISSIONS_MAP))
+    }
+
+    @Test
     fun premiumPagesKeepProfileSelected() {
         assertEquals(NavigationTab.PROFILE, NavigationTab.fromRoute(Routes.PREMIUM))
         assertEquals(NavigationTab.PROFILE, NavigationTab.fromRoute(Routes.PREMIUM_MANAGEMENT))

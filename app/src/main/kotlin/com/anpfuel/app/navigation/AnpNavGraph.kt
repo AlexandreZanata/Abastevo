@@ -153,7 +153,7 @@ fun AnpNavGraph(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (currentRoute != Routes.ENTERPRISE_CONTEXT && !reviewingPrices && (!isMapRoute || !guidance.active)) {
+            if (currentRoute != Routes.ENTERPRISE_CONTEXT && currentRoute != Routes.COINS_JOIN && !reviewingPrices && (!isMapRoute || !guidance.active)) {
                 AbastevoBottomBar(
                     currentRoute = currentRoute,
                     onNavigateToTab = navController::navigateToTabBase,
@@ -240,6 +240,41 @@ fun AnpNavGraph(
                 darkTheme = darkTheme,
                 onNavigate = navController::navigate,
             )
+        }
+        composable(Routes.COINS_WALLET) {
+            com.anpfuel.app.ui.coins.CoinsWalletScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onContribute = { navController.navigate(Routes.CAPTURE) },
+                onSignIn = { navController.navigate(Routes.AUTH) },
+                onJoin = {
+                    navController.navigate(Routes.COINS_JOIN) {
+                        popUpTo(Routes.COINS_WALLET) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable(Routes.COINS_JOIN) {
+            com.anpfuel.app.ui.coins.CoinsJoinScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onSignIn = { navController.navigate(Routes.AUTH) },
+                onJoined = {
+                    navController.navigate(Routes.COINS_WALLET) {
+                        popUpTo(Routes.COINS_JOIN) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable(
+            route = Routes.MISSIONS_MAP,
+            arguments = listOf(navArgument("stationId") { type = NavType.StringType; nullable = true; defaultValue = null }),
+        ) {
+            // Until the mission layer exists on the map engine, a mission leads to the map tab.
+            LaunchedEffect(Unit) {
+                navController.popBackStack()
+                navController.navigateToTabBase(Routes.MAP)
+            }
         }
         composable(Routes.FORUM_FEED) {
             com.anpfuel.app.ui.forum.ForumScreen(
