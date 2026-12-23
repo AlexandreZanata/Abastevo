@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	documentpg "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/document/adapters"
@@ -27,7 +28,7 @@ func TestWorkerReservesExactlyFourSerialSafetySlots(t *testing.T) {
 		t.Fatal(dispatchers, err)
 	}
 	general := dispatchers[0]
-	if general.Kind != "" || len(general.ExcludedKinds) != 16 {
+	if general.Kind != "" || len(general.ExcludedKinds) != 19 {
 		t.Fatal("general dispatcher can steal safety work", general)
 	}
 	seen := map[string]bool{}
@@ -38,7 +39,8 @@ func TestWorkerReservesExactlyFourSerialSafetySlots(t *testing.T) {
 		seen[d.Kind] = true
 	}
 	for _, kind := range general.ExcludedKinds {
-		if !seen[kind] && kind != "quality-import" && kind != "quality-discovery" && kind != "quality-revalidate" && kind != "quality-recompute" && kind != "quality-sanctions-import" && kind != "quality-sanctions-discovery" && kind != "quality-enforcement-import" && kind != "quality-enforcement-discovery" && kind != orgexport.BuildKind && kind != orgexport.CleanupKind && kind != documentpg.SafetyKind {
+		if !seen[kind] && kind != "quality-import" && kind != "quality-discovery" && kind != "quality-revalidate" && kind != "quality-recompute" && kind != "quality-sanctions-import" && kind != "quality-sanctions-discovery" && kind != "quality-enforcement-import" && kind != "quality-enforcement-discovery" && kind != orgexport.BuildKind && kind != orgexport.CleanupKind && kind != documentpg.SafetyKind &&
+			kind != enterprisejobs.BuildKind && kind != enterprisejobs.ReconcileKind && kind != enterprisejobs.RefreshKind {
 			t.Fatal("safety work lost its slot", kind)
 		}
 	}
@@ -84,7 +86,7 @@ func TestWorkerNativeSlotsAreExplicitAndIndependent(t *testing.T) {
 	if e != nil || len(enabled) != 11 || enabled[6].Kind != "quality-import" || enabled[7].Kind != "quality-revalidate" || enabled[8].Kind != "quality-recompute" || enabled[9].Kind != "quality-sanctions-import" || enabled[10].Kind != "quality-sanctions-discovery" {
 		t.Fatal("native slot", enabled, e)
 	}
-	if len(enabled[0].ExcludedKinds) != 16 {
+	if len(enabled[0].ExcludedKinds) != 19 {
 		t.Fatal("general worker can claim source jobs")
 	}
 	for _, kinds := range [][]string{{"foreign"}, {"quality-import", "quality-import"}} {
@@ -214,5 +216,35 @@ func TestDocumentSafetyJobsRunOnTheirOwnSerialSlot(t *testing.T) {
 		if composed, err := documentWorkerHandlers(config); err != nil || len(composed) != 0 {
 			t.Fatal("document safety handler composed without the switch and a bucket", err)
 		}
+	}
+}
+
+// The export and the portal live on the disk of one server. A second worker, or
+// one with these switches off, has no handler for them: if its general lane took
+// the job, three attempts later the job would be dead for the worker that has.
+func TestWorkerWithoutTheExportLeavesItsJobsQueued(t *testing.T) {
+	handlers := map[string]jobs.Handler{}
+	for _, kind := range []string{"evidence-sweep", "account-erasure-reconcile", "privacy-training-reconcile", "privacy-training-sweep", "payment-inbox"} {
+		handlers[kind] = dispatcherHandler(kind)
+	}
+	general := func(native ...string) []string {
+		t.Helper()
+		dispatchers, err := workerDispatchers(nil, handlers, native...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return dispatchers[0].ExcludedKinds
+	}
+	for _, kind := range []string{enterprisejobs.BuildKind, enterprisejobs.ReconcileKind, enterprisejobs.RefreshKind} {
+		if !slices.Contains(general(), kind) {
+			t.Errorf("a worker without a handler for %s would claim it", kind)
+		}
+	}
+	// With the export on, the check runs in the general lane as before.
+	handlers[enterprisejobs.BuildKind] = dispatcherHandler(enterprisejobs.BuildKind)
+	handlers[enterprisejobs.ReconcileKind] = dispatcherHandler(enterprisejobs.ReconcileKind)
+	excluded := general(enterprisejobs.BuildKind)
+	if slices.Contains(excluded, enterprisejobs.ReconcileKind) || !slices.Contains(excluded, enterprisejobs.RefreshKind) {
+		t.Errorf("export on, portal off: general lane excludes %v", excluded)
 	}
 }

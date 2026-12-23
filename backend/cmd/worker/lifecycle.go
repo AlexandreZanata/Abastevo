@@ -25,11 +25,31 @@ func logStarted(ctx context.Context, logger *telemetry.Logger, pushConfigured bo
 	logger.Info(ctx, "worker.started", "worker started", slog.Bool("push_configured", pushConfigured))
 }
 
+// standbyWait is how often a standby is asked whether it is the primary now.
+// Tests shorten it.
+var standbyWait = 10 * time.Second
+
+var errStandby = errors.New("worker: the database is a standby")
+
+// writable is the schema check of a worker. All its work writes, so a standby
+// has none, and its schema counts only once it is promoted.
+func writable(inspect func(context.Context) (migrate.Database, error)) func(context.Context) error {
+	return func(ctx context.Context) error {
+		server, err := inspect(ctx)
+		if server.Recovering {
+			return errStandby
+		}
+		return err
+	}
+}
+
 // waitForSchema blocks until the database answers the schema check. An
-// unreachable database is retried until the process is signaled; a schema
-// verdict is final and refuses to run work.
+// unreachable database is retried until the process is signaled, and a standby
+// until it is promoted, with one line in the log; a schema verdict is final
+// and refuses to run work.
 func waitForSchema(ctx context.Context, logger *telemetry.Logger, check func(context.Context) error) error {
 	var backoff jobs.OutageBackoff
+	standby := false
 	for {
 		attempt, cancel := context.WithTimeout(ctx, schemaCheckTimeout)
 		err := check(attempt)
@@ -39,6 +59,16 @@ func waitForSchema(ctx context.Context, logger *telemetry.Logger, check func(con
 			return nil
 		case ctx.Err() != nil:
 			return ctx.Err()
+		case errors.Is(err, errStandby):
+			if !standby {
+				standby = true
+				logger.Info(ctx, "worker.database-standby", "the database is a standby; work starts when it is promoted")
+			}
+			backoff.Reset()
+			if !sleep(ctx, standbyWait) {
+				return ctx.Err()
+			}
+			continue
 		case !errors.Is(err, migrate.ErrUnreachable):
 			return errors.New("worker: database schema is not compatible")
 		}

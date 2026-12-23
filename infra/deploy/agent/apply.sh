@@ -25,7 +25,12 @@ APPLY_MIGRATE_OUTPUT=""
 APPLY_SCHEMA_CURRENT=""
 APPLY_SCHEMA_DB=""
 APPLY_SCHEMA_TARGET=""
+APPLY_RESUMED=0
 RUNTIME_IMAGE_SET=0
+
+# The API of a standby leaves service when its data are ten minutes old, so a
+# rollout that starts later than this could fail for a reason of the link.
+APPLY_STANDBY_MAX_AGE=300
 
 apply_log() {
     log "apply[$APPLY_STAGE]: $*"
@@ -249,8 +254,41 @@ apply_preflight() {
         || fail "landing archive digest does not match the signed manifest"
 }
 
+# A wrong role or a late standby says nothing about the release: the run ends
+# without a rejection, and without its journal unless it resumed an older one.
+apply_withdraw() {
+    trap - ERR
+    [[ "$APPLY_RESUMED" == "1" ]] || rm -f "$ABASTEVO_STATE_DIR/inflight.json"
+}
+
+apply_wait_standby() {
+    apply_withdraw
+    log "waiting for the standby: $1"
+    exit 0
+}
+
+# Only the server that writes the database may migrate it, and a follower only
+# starts a release whose migrations it already received from the primary.
+apply_role_gate() {
+    local version="$1" standby="$2" age="$3" needed="$4"
+    if [[ "$ABASTEVO_ROLE" == "primary" ]]; then
+        [[ "$standby" == "t" ]] || return 0
+        apply_withdraw
+        fail "ABASTEVO_ROLE is primary, but the database is a standby"
+    fi
+    if [[ "$standby" != "t" ]]; then
+        apply_withdraw
+        fail "ABASTEVO_ROLE is follower, but the database is not a standby"
+    fi
+    (( 10#$version >= 10#$needed )) \
+        || apply_wait_standby "schema $version, the release needs $needed"
+    if [[ -z "$age" ]] || (( age >= APPLY_STANDBY_MAX_AGE )); then
+        apply_wait_standby "its last transaction is ${age:-an unknown number of} seconds old"
+    fi
+}
+
 apply_schema_gate() {
-    local current_floor db_max target_floor job
+    local current_floor db_max target_floor job standby age
     if [[ ! -f "$current_file" ]]; then
         apply_fail "schema" "baseline required"
     fi
@@ -261,15 +299,20 @@ apply_schema_gate() {
     [[ "$target_floor" =~ ^[0-9]{6}$ ]] \
         || apply_fail "schema" "manifest has no schema floor"
     job="schema-${release_sha:0:12}-$(date -u +%H%M%S)"
-    db_max="$(runtime_schema_version "$ABASTEVO_NAMESPACE" "$job" \
-        "$ABASTEVO_DB_IMAGE" "$ABASTEVO_DB_SECRET" "$release_sha" "$ABASTEVO_JOB_TIMEOUT")" \
-        || apply_fail "schema" "schema version job failed"
+    if ! db_max="$(runtime_schema_state "$ABASTEVO_NAMESPACE" "$job" \
+        "$ABASTEVO_DB_IMAGE" "$ABASTEVO_DB_SECRET" "$release_sha" "$ABASTEVO_JOB_TIMEOUT")"; then
+        # A standby is away while it is copied again, which can take an hour.
+        [[ "$ABASTEVO_ROLE" == "primary" ]] || apply_wait_standby "it does not answer"
+        apply_fail "schema" "schema version job failed"
+    fi
+    IFS='|' read -r db_max standby age <<<"$db_max"
     [[ "$db_max" =~ ^[0-9]{6}$ ]] \
         || apply_fail "schema" "database schema version is unavailable"
     local migrations_max
     migrations_max="$(jq -r '.migrations_max' "$manifest_file")"
     [[ "$migrations_max" =~ ^[0-9]{6}$ ]] \
         || apply_fail "schema" "manifest has no migration chain maximum"
+    apply_role_gate "$db_max" "$standby" "$age" "$migrations_max"
     # Versions keep leading zeros; compare in base 10, never as octal.
     (( 10#$current_floor <= 10#$db_max )) \
         || apply_fail "schema" "running floor is above the database schema"
@@ -407,8 +450,10 @@ apply_smoke() {
     local page="$workdir/smoke-consultar.html" index="$workdir/smoke-indice.json" data_release
     smoke_get /health/ready || return 1
     smoke_get / || return 1
-    smoke_get /consultar/ "$page" || return 1
     smoke_get "/v1/stations?limit=1" || return 1
+    # A follower holds no generated pages; its visitors get them from the primary.
+    [[ "$ABASTEVO_ROLE" == "primary" ]] || return 0
+    smoke_get /consultar/ "$page" || return 1
     data_release="$(grep -oE 'data-release="[0-9a-f]{64}"' "$page" | head -n 1 | cut -d'"' -f2)" || return 1
     [[ -n "$data_release" ]] || return 1
     smoke_get "/dados/busca/$data_release/indice.json" "$index" || return 1
@@ -519,13 +564,17 @@ apply_release() {
     trap 'apply_trap $?' ERR
     APPLY_STAGE="preflight"
     apply_preflight
+    [[ ! -f "$ABASTEVO_STATE_DIR/inflight.json" ]] || APPLY_RESUMED=1
     safety_journal
     APPLY_STAGE="schema"
     apply_schema_gate
-    APPLY_STAGE="backup"
-    apply_backup
-    APPLY_STAGE="migrate"
-    apply_migrate
+    # The primary did both, and a standby would refuse the migration.
+    if [[ "$ABASTEVO_ROLE" == "primary" ]]; then
+        APPLY_STAGE="backup"
+        apply_backup
+        APPLY_STAGE="migrate"
+        apply_migrate
+    fi
     APPLY_STAGE="rollout"
     apply_rollout
     APPLY_STAGE="smoke"

@@ -316,7 +316,7 @@ else
     HOST_EDGE_CHANGED=0
     while IFS= read -r f || [[ -n "$f" ]]; do
         case "$f" in
-            infra/caddy/host/*)
+            infra/caddy/host/*|backend/cmd/api/testdata/split_reads.json)
                 HOST_EDGE_CHANGED=1
                 break
                 ;;
@@ -332,6 +332,12 @@ else
         else
             echo "WARNING: host Caddy check not run locally: Docker unavailable" >&2
         fi
+    fi
+    # The tools of the second server: syntax, and the copier between two folders.
+    if grep -q '^infra/deploy/replica/' <<< "$CHANGED_ALL" && runs web; then
+        echo "== second server selection =="
+        for f in infra/deploy/replica/*.sh; do bash -n "$f"; done
+        python3 infra/deploy/replica/tests/test_sync.py
     fi
     # Bounded Rust selection (RST-04): tools-area changes run the frozen
     # Rust gate (fmt, clippy, locked tests). Quick verification itself is

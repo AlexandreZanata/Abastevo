@@ -9811,6 +9811,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/sessions/refresh:
     post:
       summary: Rotate a session family with a refresh token.
@@ -9861,6 +9863,8 @@ paths:
           $ref: '#/components/responses/Gone'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/sessions/revoke:
     post:
       summary: Revoke every session of the caller's account.
@@ -9904,6 +9908,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/providers/login:
     post:
       summary: Sign in with a native Google or Apple identity token.
@@ -10045,6 +10051,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '410':
           $ref: '#/components/responses/Gone'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/providers/unlink:
     post:
       summary: Remove one provider binding from the caller's account.
@@ -10103,6 +10111,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/providers/list:
     post:
       summary: List the caller's verified provider bindings.
@@ -10156,6 +10166,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '410':
           $ref: '#/components/responses/Gone'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/deletion:
     post:
       summary: Delete the caller's FREE account.
@@ -10331,6 +10343,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '410':
           $ref: '#/components/responses/Gone'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/accounts/bindings/list:
     post:
       summary: List the caller's contributor bindings.
@@ -10383,6 +10397,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '410':
           $ref: '#/components/responses/Gone'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/feedback/ratings:
     post:
       summary: Rate a station/fuel with 1-5 personal stars.

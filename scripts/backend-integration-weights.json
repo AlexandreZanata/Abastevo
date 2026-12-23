@@ -200,7 +200,8 @@
  },
  "tests": {
   "./cmd/api": {
-   "TestAPIHelperProcess": 0,
+   "TestAnAPIBesideAStandby": 40,
+      "TestAPIHelperProcess": 0,
    "TestAccountAuthorizationInventoryCoversProductionRouter": 6.8,
    "TestAdminRoutes_ADM01_UnconfiguredReturns404": 0,
    "TestAppleRevocationCompositionLoadsOrRefusesStartup": 0.0,

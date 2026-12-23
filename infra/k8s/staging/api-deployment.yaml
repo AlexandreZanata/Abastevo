@@ -100,6 +100,16 @@
                 }
               },
               {
+                "name": "ANPFUEL_USAGE_DATABASE_URL",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "name": "abastevo-usage-database",
+                    "key": "url",
+                    "optional": true
+                  }
+                }
+              },
+              {
                 "name": "ANPFUEL_ENTERPRISE_ENABLED",
                 "value": "true"
               },

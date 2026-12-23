@@ -171,6 +171,12 @@ unsafe combinations; staging and production require an explicit DSN.
   `ANPFUEL_PUBLIC_WEB_ORIGINS`, `ANPFUEL_METRICS_ADDR` (loopback-only private
   listener; empty disables), `ANPFUEL_MAIL_MODE`,
   `ANPFUEL_GLOBAL_QUOTA_{CHALLENGE,REGISTER,WRITE}`.
+- Beside a [standby](../docs/backend/api.md#on-a-standby-database):
+  `ANPFUEL_USAGE_DATABASE_URL` (absent: `ANPFUEL_DATABASE_URL`) names the
+  database that receives the usage counts, since a standby cannot store them.
+  Name both servers, the own one first, with
+  `target_session_attrs=read-write`: the counts then go to whichever is the
+  primary, also after a promotion.
 - Shutdown: `ANPFUEL_SHUTDOWN_DRAIN_DELAY` (default 10s, 0–30s: readiness turns
   503 while traffic still flows) and `ANPFUEL_SHUTDOWN_TIMEOUT` (default 10s).
   Keep delay + timeout + 5s below the pod's `terminationGracePeriodSeconds`.

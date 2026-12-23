@@ -138,7 +138,33 @@ Only restricted moderation can get a short-lived evidence download (60 s) throug
 
 - `POST /v1/contributors/me/exports`: signed command; 202 export request ID; `GET /v1/contributors/me/exports/{id}` polls until it can issue a private short-lived download. Reauthenticate to download; download audit and expiry 24 h.
 - `POST /v1/contributors/me/deletion-requests`: signed confirmation of deletion intent; 202 request ID; allow owner to see status while key remains active. Revoke contributor writes immediately, finish deletion and key removal through documented workflow. Losing the key prevents cryptographic proof; a support procedure must not disclose unrelated data.
-- `/health/live` and `/health/ready`: operational responses, no config or secrets. Liveness touches no dependency. Readiness pings the database and compares the migration ledger with checksums of the embedded chain computed once at startup. One verdict answers every caller for one second and concurrent callers share the check in flight, so a probe storm costs at most one ping and one ledger read per second. The checks use two connections of their own, so a full request pool never makes the process unready, and share one 1.5-second limit, below the 2 seconds the probe waits. An outage turns readiness to 503 within that second plus the limit. A new process also waits, at most 20 seconds, for its first copy of the positioned stations. `/metrics`: private network only. No public admin HTTP endpoints in MVP; restricted CLI over controlled operator access invokes audited application commands.
+- `/health/live` and `/health/ready`: operational responses, no config or secrets. Liveness touches no dependency. Readiness pings the database and compares the migration ledger with checksums of the embedded chain computed once at startup. One verdict answers every caller for one second and concurrent callers share the check in flight, so a probe storm costs at most one ping and one ledger read per second. The checks use two connections of their own, so a full request pool never makes the process unready, and share one 1.5-second limit, below the 2 seconds the probe waits. An outage turns readiness to 503 within that second plus the limit. A new process also waits, at most 20 seconds, for its first copy of the positioned stations. [On a standby](#on-a-standby-database) it asks for more. `/metrics`: private network only. No public admin HTTP endpoints in MVP; restricted CLI over controlled operator access invokes audited application commands.
+
+## On a standby database
+
+The API may run beside a standby, a copy of the database that follows the
+primary, serves reads and refuses every write. The process finds this out by
+itself and becomes a normal one when the standby is promoted, without a
+restart.
+
+- **Readiness** also requires every migration that the program knows (a primary
+  may be one release behind) and a last applied transaction at most 10 minutes
+  old. A standby that has applied none since it started is not ready: nothing
+  tells how old its data are.
+- **Live conversations** need a primary. The listener logs `forum.stream` with
+  `standby` once, asks again every 10 seconds on the connection it holds, and
+  logs `listening` after a promotion; streams open by then reload.
+- **Usage counts** go to the database named by `ANPFUEL_USAGE_DATABASE_URL`
+  through one connection of its own, opened with the first count. While that
+  database is away they wait in memory, with one `usage.flush_failed` a minute.
+- **Writes** answer the 503 of their module, as in an outage. So do the
+  enforcement and sanction reads that lock their rows.
+- **Which reads it may answer** is in `backend/cmd/api/testdata/split_reads.json`,
+  the one list for the edge and the tests. `TestAnAPIBesideAStandby` asks a
+  primary and a real standby for every example and compares status, cache headers
+  and body; `TestEverySplitReadHasAnExample` fails when a new public read falls
+  under a split path without an example. The weather alerts have no comparison:
+  they come from an outside service and not from the database.
 
 ## Compatibility and cache safety
 
