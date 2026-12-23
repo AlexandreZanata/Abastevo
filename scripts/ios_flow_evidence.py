@@ -57,13 +57,13 @@ OccurrenceExplorer|OccurrenceExplorerViews|OfficialQuality|Filtros e ausência d
 Onboarding|OnboardingAndTermsViews DocumentReader|DomainAndFeatures PublishedDocuments|Primeiro uso, consentimento, cidade e recusa de permissões
 Premium|PremiumPageViews PremiumCards PremiumStoreViews DriverEngagementViews RewardOfferCard RewardedAdPlayer|PremiumStoreBilling PremiumPresentation DriverEngagement AdReward|Recompensa opcional, confirmação do servidor, catálogo Apple, elegibilidade, compra pendente e recusa
 PremiumManagement|PremiumPageViews PremiumStoreViews|PremiumStoreBilling|Restaurar, renovar, cancelar, reembolsar e trocar de conta
-Privacy|TrainingConsentViews AccountExportViews DocumentReader|TrainingConsent AccountDataExport PublishedDocuments|Exportação parcial, revogação e exclusão
+Privacy|PrivacyPageViews TrainingConsentViews AccountExportViews DocumentReader|TrainingConsent AccountDataExport PublishedDocuments|Exportação parcial, revogação e exclusão
 Profile|ProfileHomeView ProfileHeaderModel CommunityDriverViews DriverPhotoEditor|CommunityDriver DriverPhotoCrop OwnerDriverStore|Perfil público, foto removida e acesso de visitante
 ProfileEdit|ProjectContributorViews|CommunitySafetyClient|Editar e reabrir perfil de colaborador
 Quality|StationQualityViews|OfficialQuality|Amostra, fonte, data e falta de resultado
 QualityReports|QualityReportViews StationQualityViews|QualityReports|Denúncia privada, histórico e isolamento do titular
 Saved|SavedPlacesSheetView DriverReminderViews|SavedMapStore SavedMapFile DriverReminders|Favoritos, alerta Premium, importação e restauração
-Settings|ProfileTabViews|DomainAndFeatures|Tema, idioma do sistema, rede, retenção e limpeza
+Settings|SettingsPageViews|DomainAndFeatures|Tema, idioma do sistema, rede, retenção e limpeza
 StationClaim|StationBusinessProfileViews|StationRepresentation|Comprovante privado, titularidade e recusa do servidor
 StationManagement|StationBusinessProfileViews|StationRepresentation|Revisão, resposta e perda da representação
 StationPage|StationDossierViews StationFeedbackCard|StationDossier StationFeedbackJourney|Fontes ANP e comunidade, preço vencido, avaliação e resposta
