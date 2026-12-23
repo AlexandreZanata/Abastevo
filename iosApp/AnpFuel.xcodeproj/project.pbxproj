@@ -436,6 +436,8 @@
 		5CF6E6B75CBE36E9413F65AB /* EvDrivePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98BA30C8B96B1A399B6253A4 /* EvDrivePlan.swift */; };
 		A3ADAF13FF605B607FFCF593 /* RealServerAnswersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D9E585250C20B050770309B /* RealServerAnswersTests.swift */; };
 		6FE85F9C72166D9270797605 /* expected_public_reads.json in Resources */ = {isa = PBXBuildFile; fileRef = D8CFC7E8B7CC110E57EF6827 /* expected_public_reads.json */; };
+		D576DADA8FD9717611651E18 /* HeroLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F6C3A741F6A1CBE92BA0812 /* HeroLook.swift */; };
+		91664F5F5A86DA0606F478A2 /* MenuCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98040C13C90C0874A9D7AB5F /* MenuCards.swift */; };
 		D0906410A95C805A27696BAC /* OwnerDriverStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E459E5942B92815FD8EFE637 /* OwnerDriverStore.swift */; };
 		C559911361442DD946EF38F9 /* PremiumPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BDFA4C7D068879DD0E482CA /* PremiumPresentation.swift */; };
 		4603DE7BFFE1AF8A332B613B /* WeatherAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC640B81D414429CC12C6781 /* WeatherAlert.swift */; };
@@ -918,6 +920,8 @@
 		98BA30C8B96B1A399B6253A4 /* EvDrivePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvDrivePlan.swift; sourceTree = "<group>"; };
 		4D9E585250C20B050770309B /* RealServerAnswersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealServerAnswersTests.swift; sourceTree = "<group>"; };
 		D8CFC7E8B7CC110E57EF6827 /* expected_public_reads.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "expected_public_reads.json"; path = "../backend/cmd/api/testdata/expected_public_reads.json"; sourceTree = SOURCE_ROOT; };
+		8F6C3A741F6A1CBE92BA0812 /* HeroLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeroLook.swift; sourceTree = "<group>"; };
+		98040C13C90C0874A9D7AB5F /* MenuCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuCards.swift; sourceTree = "<group>"; };
 		E459E5942B92815FD8EFE637 /* OwnerDriverStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnerDriverStore.swift; sourceTree = "<group>"; };
 		3BDFA4C7D068879DD0E482CA /* PremiumPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumPresentation.swift; sourceTree = "<group>"; };
 		CC640B81D414429CC12C6781 /* WeatherAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherAlert.swift; sourceTree = "<group>"; };
@@ -1213,6 +1217,8 @@
 			29DC22CEE00DF81218E72BFD,
 			67EF908C7653AC9EF2C8BF3E,
 			FF1ACD9D50F3A2C93D840B2F,
+			8F6C3A741F6A1CBE92BA0812,
+			98040C13C90C0874A9D7AB5F,
 			3B2651EBE45EB7704CEC752E,
 			4B60AB6F124237E0A1943A77,
 			B988A0E19378CC4E2688DC66,
@@ -1854,6 +1860,8 @@
 			7E0A44FFD58D2524E64DACDE,
 			A25B960B23C9849B20C97E47,
 			69C253D9B95AACBCBB577F79,
+			D576DADA8FD9717611651E18,
+			91664F5F5A86DA0606F478A2,
 			343A6569FBCFA3F52D0278E8,
 			ED6514791F4374488F81CE3F,
 			290A76555377B4A9E38BB929,

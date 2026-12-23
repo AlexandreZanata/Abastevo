@@ -20,6 +20,18 @@ extension Font {
         .custom("SourceSans3ExtraLight-Regular", size: size, relativeTo: style)
     }
 
+    enum DisplayWeight: String { case medium = "Medium", semiBold = "SemiBold", bold = "Bold", extraBold = "ExtraBold" }
+
+    /// Title font in a size that is not one of the roles below, as some Android cards ask for.
+    static func display(_ size: CGFloat, _ weight: DisplayWeight = .extraBold) -> Font {
+        manrope(weight.rawValue, size, size >= 21 ? .title2 : size >= 17 ? .title3 : .subheadline)
+    }
+
+    /// Text font in a size that is not one of the roles below.
+    static func text(_ size: CGFloat, bold: Bool = false) -> Font {
+        .custom("SourceSans3ExtraLight-" + (bold ? "Bold" : "Regular"), size: size, relativeTo: size >= 16 ? .body : .subheadline)
+    }
+
     static let displaySmall = manrope("ExtraBold", 34, .largeTitle)
     static let headlineMedium = manrope("Bold", 26, .title)
     static let headlineSmall = manrope("Bold", 22, .title2)
@@ -28,6 +40,7 @@ extension Font {
     static let titleMedium = manrope("SemiBold", 16, .headline)
     static let titleMediumBold = manrope("Bold", 16, .headline)
     static let titleSmall = manrope("SemiBold", 14, .subheadline)
+    static let titleSmallBold = manrope("Bold", 14, .subheadline)
     static let bodyLarge = sourceSans(17, .body)
     static let bodyMedium = sourceSans(15, .subheadline)
     static let bodySmall = sourceSans(13, .footnote)
@@ -65,6 +78,9 @@ extension AbastevoTheme {
     static func divider(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.204, green: 0.208, blue: 0.227) : Color(red: 0.871, green: 0.871, blue: 0.847)
     }
+    static func error(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0xF2B8B5) : errorRed }
+    /// Tracks and placeholders, the only gray fill.
+    static func placeholder(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(hex: 0x2F3033) : Color(hex: 0xEDEDE9) }
     static func hero(_ scheme: ColorScheme) -> Color { scheme == .dark ? darkElevated : ink }
     static func goldAccent(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 1, green: 0.835, blue: 0.31) : Color(red: 0.478, green: 0.353, blue: 0)
@@ -85,6 +101,10 @@ enum AbastevoAppearance {
         bar.backgroundColor = .black
         bar.shadowColor = .clear
         bar.titleTextAttributes = [.foregroundColor: UIColor.white, .font: scaled("Bold", 18, .headline)]
+        // Android's arrow in place of the chevron. The button and the back swipe stay the system's.
+        if let arrow = UIImage(named: "ic_arrow_back")?.withRenderingMode(.alwaysTemplate) {
+            bar.setBackIndicatorImage(arrow, transitionMaskImage: arrow)
+        }
         bar.largeTitleTextAttributes = [.foregroundColor: UIColor.white, .font: scaled("Bold", 26, .title1)]
         let proxy = UINavigationBar.appearance()
         proxy.standardAppearance = bar
@@ -157,6 +177,24 @@ private struct PageTitle: ViewModifier {
             .toolbarBackground(AbastevoTheme.ink, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar { ToolbarItem(placement: .principal) { PageBarTitle(text: title) } }
+    }
+}
+
+/// Title right after the arrow, as Android's page bars. The system would center it.
+private struct PageBarTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.titleLarge)
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // The bar keeps its height, so larger text would be cut.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -307,7 +345,7 @@ struct PageBackButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "chevron.backward").fontWeight(.semibold)
+            AbIcon("arrow_back").frame(minWidth: 32, minHeight: 44).contentShape(Rectangle())
         }
         .tint(.white)
         .accessibilityLabel(String(localized: "android.action_back"))
@@ -420,7 +458,7 @@ extension FuelProduct {
 
 // MARK: - Icons
 
-/// Native system actions grow with Dynamic Type. Retain a fallback for older symbol sets.
+/// Android's icon shape. It grows with Dynamic Type; a name without artwork takes the system symbol.
 struct AbIcon: View {
     let name: String
     @ScaledMetric private var side: CGFloat
@@ -433,22 +471,22 @@ struct AbIcon: View {
     var body: some View {
         Group {
             #if canImport(UIKit)
-            if let symbol = NativeSymbol.actions[name], UIImage(systemName: symbol) != nil {
+            if UIImage(named: "ic_" + name) == nil, let symbol = NativeSymbol.actions[name] {
                 Image(systemName: symbol)
                     .font(.system(size: side * 0.88, weight: .medium))
                     .symbolRenderingMode(.monochrome)
             } else {
-                fallback
+                artwork
             }
             #else
-            fallback
+            artwork
             #endif
         }
         .frame(width: side, height: side)
         .accessibilityHidden(true)
     }
 
-    private var fallback: some View {
+    private var artwork: some View {
         Image(decorative: "ic_" + name)
             .renderingMode(.template)
             .resizable()
@@ -561,7 +599,7 @@ struct ToolRowLabel: View {
     var isDestructive = false
 
     var body: some View {
-        let danger = scheme == .dark ? Color.red : AbastevoTheme.errorRed
+        let danger = AbastevoTheme.error(scheme)
         HStack(spacing: 16) {
             AbIcon(icon).foregroundStyle(isDestructive ? danger : AbastevoTheme.muted(scheme))
             VStack(alignment: .leading, spacing: 2) {
@@ -647,7 +685,7 @@ struct SettingsRowLabel<Trailing: View>: View {
     }
 
     private var tint: Color {
-        destructive ? (scheme == .dark ? .red : AbastevoTheme.errorRed) : AbastevoTheme.primary(scheme)
+        destructive ? (AbastevoTheme.error(scheme)) : AbastevoTheme.primary(scheme)
     }
 }
 
@@ -872,14 +910,15 @@ struct PillButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 if let icon { AbIcon(icon, size: 18) }
                 if let fuel { FuelIcon(fuel, size: 18) }
                 Text(title).font(.labelLarge)
             }
             .foregroundStyle(selected ? AbastevoTheme.onPrimary(scheme) : AbastevoTheme.primary(scheme))
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
+            .padding(.leading, icon == nil && fuel == nil ? 16 : 8)
+            .padding(.trailing, 16)
+            .frame(minHeight: 32)
             .background(selected ? AbastevoTheme.primary(scheme) : .clear, in: Capsule())
             .overlay { if !selected { Capsule().strokeBorder(AbastevoTheme.outline(scheme)) } }
             .frame(minHeight: 44)
