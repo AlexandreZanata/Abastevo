@@ -92,7 +92,7 @@ def exercise(origin, dsn, key):
     errors = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        owner, ana = [browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR",
+        owner, ana = [browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR",
                                           timezone_id="America/Cuiaba").new_page() for _ in range(2)]
         for page in (owner, ana):
             page.on("pageerror", lambda error: errors.append(str(error)))
@@ -194,7 +194,7 @@ def companies(origin, dsn, key):
     errors = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        owner = browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR",
+        owner = browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR",
                                     timezone_id="America/Cuiaba").new_page()
         owner.on("pageerror", lambda error: errors.append(str(error)))
         questions = []
