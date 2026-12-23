@@ -22,6 +22,7 @@ public enum VehicleEditorError: Error, Equatable, Sendable {
     case nameRequired
     case invalidTank
     case invalidBattery
+    case invalidConsumption
     case stationRequired
     case photoInvalid
     case storageUnavailable
@@ -29,17 +30,21 @@ public enum VehicleEditorError: Error, Equatable, Sendable {
 
 public struct VehicleEditorDraft: Equatable, Sendable {
     public var name: String
-    public var propulsion: Propulsion
-    public var fuel: FuelProduct
+    public var propulsion: Propulsion { didSet { keepUsableConsumption() } }
+    public var fuel: FuelProduct { didSet { keepUsableConsumption() } }
     public var tankLiters: String
     public var batteryKwh: String
     public var connector: ChargingConnector?
     public var priceMode: VehiclePriceReferenceMode
     public var stationCNPJ: String?
     public var priceDropAlertEnabled: Bool
+    public var consumption: ConsumptionForm
+
+    /// The consumption values this car can use, grouped by fuel (B-BR-ROAD-07).
+    public var consumptionGroups: [[ConsumptionField]] { ConsumptionField.groups(propulsion: propulsion, fuel: fuel) }
 
     /// A new vehicle starts with empty capacities, as on Android: only typed values are saved.
-    public init(existing: VehicleRecord? = nil, preference: VehiclePricePreference? = nil) {
+    public init(existing: VehicleRecord? = nil, preference: VehiclePricePreference? = nil, locale: Locale = .current) {
         name = existing?.name ?? ""
         propulsion = existing?.propulsion ?? .flex
         fuel = existing?.primaryFuel ?? .gasolineRegular
@@ -53,12 +58,17 @@ public struct VehicleEditorDraft: Equatable, Sendable {
         stationCNPJ = preference?.stationCNPJ
         priceMode = stationCNPJ == nil ? .cheapest : .specific
         priceDropAlertEnabled = preference?.priceDropAlertEnabled ?? false
+        consumption = ConsumptionForm(existing?.consumption, locale: locale)
+    }
+
+    private mutating func keepUsableConsumption() {
+        consumption.keep(only: ConsumptionField.fields(propulsion: propulsion, fuel: fuel))
     }
 
     /// Android `VehicleViewModel.onPropulsionSelected`: a propulsion change clears the inputs the
     /// new propulsion cannot use, so a capacity the person did not type for it is never saved.
     public mutating func selectPropulsion(_ next: Propulsion) {
-        guard next != propulsion else { return }
+        guard !next.isSameChoice(as: propulsion) else { return }
         switch next {
         case .electric:
             tankLiters = ""
@@ -72,6 +82,13 @@ public struct VehicleEditorDraft: Equatable, Sendable {
             connector = nil
         }
         propulsion = next
+    }
+
+    /// Another fuel has other stations and prices, so the chosen station has to be chosen again.
+    public mutating func selectFuel(_ next: FuelProduct) {
+        guard next != fuel else { return }
+        fuel = next
+        stationCNPJ = nil
     }
 
     public func build(existing: VehicleRecord?) throws -> (vehicle: VehicleRecord, preference: VehiclePricePreference) {
@@ -95,6 +112,8 @@ public struct VehicleEditorDraft: Equatable, Sendable {
         } else {
             tank = 0
         }
+        guard consumption.invalid.isEmpty else { throw VehicleEditorError.invalidConsumption }
+        let used = try consumption.build()
         let station: String?
         if propulsion.supportsFuel, priceMode == .specific {
             guard let raw = stationCNPJ, let normalized = BrazilianCNPJ.normalized(raw) else {
@@ -109,7 +128,8 @@ public struct VehicleEditorDraft: Equatable, Sendable {
             primaryFuel: propulsion.supportsFuel ? fuel : .gasolineRegular, tankCapacityMilliLiters: tank,
             batteryCapacityWh: battery, gasolineKmPerLiter: existing?.gasolineKmPerLiter ?? 11.5,
             ethanolKmPerLiter: existing?.ethanolKmPerLiter ?? 8, whPerKm: existing?.whPerKm ?? 160,
-            chargeConnector: propulsion.supportsElectric && connector != .unknown ? connector : nil
+            chargeConnector: propulsion.supportsElectric && connector != .unknown ? connector : nil,
+            consumption: used
         )
         return (vehicle, VehiclePricePreference(
             stationCNPJ: station, priceDropAlertEnabled: propulsion.supportsFuel && priceDropAlertEnabled

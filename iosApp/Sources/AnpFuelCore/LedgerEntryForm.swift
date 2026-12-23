@@ -103,6 +103,21 @@ public struct LedgerEntryForm: Equatable, Sendable {
         self.missedFillBefore = missedFillBefore
     }
 
+    /// The largest toll amount another page may fill in, R$ 100,000.
+    public static let maximumTollCentavos: Int64 = 10_000_000
+
+    /// A toll expense with the amount of a route; nothing is saved before the person confirms.
+    public static func tollExpense(centavos: Int64, vehicleId: String?, occurredAtMillis: Int64) -> LedgerEntryForm? {
+        guard (1...maximumTollCentavos).contains(centavos) else { return nil }
+        return LedgerEntryForm(
+            vehicleId: vehicleId,
+            kind: .expense,
+            occurredAtMillis: occurredAtMillis,
+            totalText: LedgerUnits.formatScaled(centavos, fractionDigits: 2),
+            category: .tolls
+        )
+    }
+
     /// Prefilled text for an existing record (exact values, comma decimals).
     public static func editing(_ record: LedgerEntryRecord) -> LedgerEntryForm {
         func money(_ value: Int64?) -> String {

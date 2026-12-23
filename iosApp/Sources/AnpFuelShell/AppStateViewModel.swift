@@ -106,6 +106,14 @@ public final class AppStateViewModel: ObservableObject {
 
     private let store: IosLocalStore
     let vehicleDetails = VehicleDetailsStore()
+    private var openReferences: VehicleReferences?
+    /// Public consumption, energy and motor oil tables of the current server.
+    var vehicleReferences: VehicleReferences {
+        if let openReferences { return openReferences }
+        let references = VehicleReferences(environment: snapshot.apiEnvironment)
+        openReferences = references
+        return references
+    }
     @Published private(set) var vehicleDetailsRevision = UUID()
     @Published private var vehicleOwnerGeneration = UUID()
     let savedMapStore: SavedMapStore
@@ -636,6 +644,7 @@ public final class AppStateViewModel: ObservableObject {
         snapshot.driverShifts.removeAll { $0.ownerApiOrigin == nil || $0.ownerApiOrigin == previousDriverOrigin }
         premiumStore.invalidate()
         snapshot.apiEnvironment = env
+        openReferences = nil
         refreshSavedMap()
         httpClient.environment = env
         identity.updateEnvironment(env)
