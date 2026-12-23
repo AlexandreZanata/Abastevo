@@ -28,7 +28,7 @@ struct MapControlsCard<Pills: View>: View {
                 sourceToggle
                 pills()
             }
-            if expanded || search.isSearching || status != nil { details }
+            if expanded || search.isSearching || status != nil || needsCity { details }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -100,10 +100,18 @@ struct MapControlsCard<Pills: View>: View {
 
     // MARK: Details
 
+    /// Android starts in Curitiba instead. Here the whole country is on the map, and its stations need a city.
+    private var needsCity: Bool { viewModel.selectedMunicipality == nil }
+
+    /// No station could be read, or a later page of the city is missing.
+    private var stationsFailed: Bool {
+        !needsCity && (viewModel.stationReadState == .unavailable || viewModel.stationPageUnavailable)
+    }
+
     private var status: String? {
         if let status = search.status { return status }
-        guard !expanded else { return nil }
-        if viewModel.stationReadState == .unavailable { return String(localized: "android.map_station_search_failed") }
+        guard !expanded, !needsCity else { return nil }
+        if stationsFailed { return String(localized: "android.map_station_search_failed") }
         return viewModel.directoryCachedAt == nil ? nil : String(localized: "android.server_station_cached")
     }
 
@@ -116,9 +124,14 @@ struct MapControlsCard<Pills: View>: View {
                 if search.isSearching {
                     ProgressView().progressViewStyle(.linear).accessibilityLabel(String(localized: "android.map_search"))
                 }
+                if needsCity {
+                    Button(String(localized: "android.feed_choose_city")) { viewModel.activeSheet = .locationPicker }
+                        .buttonStyle(.abastevoWideOutlined)
+                        .accessibilityIdentifier("map.chooseCity")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, expanded && (status != nil || search.isSearching) ? 10 : 0)
+            .padding(.bottom, expanded && (status != nil || search.isSearching || needsCity) ? 10 : 0)
             ScrollView {
                 if expanded { options }
             }
@@ -149,15 +162,23 @@ struct MapControlsCard<Pills: View>: View {
             .buttonStyle(.abastevoWideOutlined)
             .accessibilityIdentifier("map.route.plan")
             if let cached = viewModel.directoryCachedAt { note(viewModel.cachedLabel(cached)) }
-            if viewModel.stationReadState == .unavailable {
-                Button(String(localized: "android.map_retry")) { viewModel.reloadCityData() }.buttonStyle(.abastevoText)
+            if stationsFailed {
+                Button(String(localized: "android.map_retry"), action: retryStations).buttonStyle(.abastevoText)
             }
             if missing > 0 { missingStations }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The list is the only place that has these stations.
+    private func retryStations() {
+        if viewModel.stationReadState == .unavailable {
+            viewModel.reloadCityData()
+        } else {
+            Task { await viewModel.loadWholeCity() }
+        }
+    }
+
+    /// Only a list can show these stations.
     private var missingStations: some View {
         Button { viewModel.activeSheet = .stations } label: {
             HStack(spacing: 8) {

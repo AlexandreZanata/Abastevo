@@ -2,39 +2,6 @@ import AnpFuelCore
 import MapKit
 import SwiftUI
 
-private struct StationMapGroup: Identifiable {
-    let id: String
-    let coordinate: CLLocationCoordinate2D
-    let stations: [StationRecord]
-
-    var title: String {
-        guard stations.count != 1 else { return StationText.display(stations[0].name) }
-        return String(localized: "android.map_cluster_title", defaultValue: "Cluster (\(stations.count) stations)")
-    }
-
-    static func key(_ station: StationRecord) -> String {
-        "\(station.latitude),\(station.longitude)"
-    }
-
-    static func group(_ rows: [StationRecord]) -> [Self] {
-        Dictionary(grouping: rows, by: key).compactMap { key, rows -> Self? in
-            guard let point = rows.first else { return nil }
-            return Self(
-                id: key, coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
-                stations: rows
-            )
-        }.sorted { $0.id < $1.id }
-    }
-
-    /// Room for every station, about 1.5 km for a single one.
-    static func frame(_ groups: [Self]) -> MapCameraPosition? {
-        let points = groups.map { MKMapPoint($0.coordinate) }
-        guard let left = points.map(\.x).min(), let right = points.map(\.x).max(),
-              let top = points.map(\.y).min(), let bottom = points.map(\.y).max() else { return nil }
-        return .framing(MKMapRect(x: left, y: top, width: right - left, height: bottom - top), margin: 5_000)
-    }
-}
-
 /// A list to choose a station from: the answer of a search, a group on the map or everything in view.
 private struct MapPickerList: Identifiable {
     enum Rows {
@@ -57,12 +24,13 @@ public struct MapRootView: View {
         span: MKCoordinateSpan(latitudeDelta: 42, longitudeDelta: 42)
     ))
     @ObservedObject private var tolls: MapTollsModel
+    @ObservedObject private var session: MapSessionModel
     @StateObject private var search = MapSearchSession()
-    @State private var query = ""
-    @State private var cameraPosition = Self.brazil
+    @State private var query: String
+    @State private var cameraPosition: MapCameraPosition
     /// The camera keeps the stations in view until the person or a choice moves it. MapKit's automatic camera would also
     /// make room for tolls, and each wider view brings more of them.
-    @State private var framesStations = true
+    @State private var framesStations: Bool
     @State private var visibleCamera: MapCamera?
     @State private var visibleRegion: MKCoordinateRegion?
     @State private var filters: MapFilters
@@ -75,41 +43,57 @@ public struct MapRootView: View {
     @State private var selectedEvPlace: ChargingPlace?
     @State private var focusedPrice: FocusedStationPrice?
     @State private var chargerPrice: String?
-    @State private var expanded = false
+    @State private var expanded: Bool
     @State private var picker: MapPickerList?
     @State private var chosen: MapSearchSelection?
     @State private var route: StationRecord?
     @State private var planning = false
     @State private var suggesting = false
     @State private var recentering = false
-    @State private var locationUnavailable = false
+    @State private var notice: MapPositionNotice?
     @AppStorage("map-offline-dismissed") private var dismissedRegions = ""
     @ScaledMetric(relativeTo: .body) private var controlsInset: CGFloat = 124
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var scenePhase
 
+    /// Coming back from another tab continues where the map was (Android keeps its map above the tabs).
     init(viewModel: AppStateViewModel) {
         self.viewModel = viewModel
         let tolls = viewModel.roadCosts.mapTolls
+        let session = viewModel.mapSession
+        let kept = session.keptView(for: viewModel)
         _tolls = ObservedObject(wrappedValue: tolls)
-        _filters = State(initialValue: MapFilters(tolls: tolls.state.isShown))
+        _session = ObservedObject(wrappedValue: session)
+        _filters = State(initialValue: session.filters ?? MapFilters(tolls: tolls.state.isShown))
+        _query = State(initialValue: kept?.query ?? "")
+        _framesStations = State(initialValue: kept?.framesStations ?? true)
+        _visibleCamera = State(initialValue: kept?.camera)
+        _visibleRegion = State(initialValue: kept?.region)
+        _comparison = State(initialValue: kept?.station)
+        _selectedEvPlace = State(initialValue: kept?.charger)
+        _expanded = State(initialValue: kept?.isExpanded ?? false)
+        if let kept, !kept.framesStations, let camera = kept.camera {
+            _cameraPosition = State(initialValue: .camera(camera))
+        } else {
+            _cameraPosition = State(initialValue: Self.brazil)
+        }
     }
 
     private var source: MapStationSource { filters.source }
     private var hasPanel: Bool { comparison != nil || selectedEvPlace != nil }
 
     public var body: some View {
-        let rows = viewModel.sortedStations
-        let stations = visibleStations(rows)
-        let groups = StationMapGroup.group(stations)
-        let chargers = filters.services.showsCharging ? evPinsForMap(stations) : []
-        let missing = rows.filter { MapStationRoute.pin(for: $0) == nil }.count
+        let places = shownPlaces()
+        let groups = pinGroups(places)
+        let framed = cityPins()
+        let missing = viewModel.stations.filter { MapStationRoute.pin(for: $0) == nil }.count
         NavigationStack(path: $viewModel.mapPath) {
             GeometryReader { proxy in
-                mapSurface(groups: groups, chargers: chargers)
+                mapSurface(groups: groups)
                     .overlay(alignment: .bottomTrailing) { floatingButtons }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        bottomPanel(proxy.size, stations: stations, chargers: chargers)
+                        bottomPanel(proxy.size, places: places)
                     }
                     // A fixed place for the controls: opening their details never moves the map.
                     .safeAreaInset(edge: .top, spacing: 0) {
@@ -121,12 +105,15 @@ public struct MapRootView: View {
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .toolbar(.hidden, for: .navigationBar)
-            .onChange(of: groups.map(\.id), initial: true) { _, _ in
-                if framesStations, let all = StationMapGroup.frame(groups) { cameraPosition = all }
+            // Only the stations of the city: the ones around the camera would move the view that asked for them.
+            .onChange(of: framed.map(\.id), initial: true) { _, _ in
+                if framesStations, let all = MapPlaceGroup.frame(framed) { cameraPosition = all }
             }
             .modifier(MapResetTriggers(viewModel: viewModel, reset: resetMap))
+            .modifier(MapVisit(viewModel: viewModel, leave: leaveMap))
+            .onChange(of: scenePhase, initial: true) { _, phase in sceneChanged(phase) }
             .sheet(isPresented: $showFilters, onDismiss: leaveFilters) {
-                filterSheet(chargingGap: viewModel.evCatalog.snapshot != nil && chargers.isEmpty)
+                filterSheet(chargingGap: viewModel.evCatalog.snapshot != nil && !places.contains { $0.symbol == .charging })
             }
             .sheet(item: $picker, onDismiss: finishChoice) { list in pickerSheet(list) }
             .fullScreenCover(item: $route) { station in
@@ -211,11 +198,11 @@ public struct MapRootView: View {
     // MARK: Panels
 
     @ViewBuilder
-    private func bottomPanel(_ size: CGSize, stations: [StationRecord], chargers: [ChargingMapPoint]) -> some View {
+    private func bottomPanel(_ size: CGSize, places: [MapSearchSelection]) -> some View {
         let space = StationPanelSpace(
             height: size.height, compact: size.width < 360 || size.height < 440 || typeSize >= .xxxLarge
         )
-        let openList = { showList(stations: stations, chargers: chargers) }
+        let openList = { showList(places) }
         if let comparison {
             StationMapPanel(
                 viewModel: viewModel, survey: viewModel.anpSurvey, seed: comparison, space: space,
@@ -235,9 +222,10 @@ public struct MapRootView: View {
         }
     }
 
-    private func showList(stations: [StationRecord], chargers: [ChargingMapPoint]) {
-        let places = stations.map(MapSearchSelection.station) + chargers.map { MapSearchSelection.charging($0.place) }
-        picker = MapPickerList(title: String(localized: "android.vehicle_select_station"), rows: .places(places))
+    private func showList(_ places: [MapSearchSelection]) {
+        picker = MapPickerList(
+            title: String(localized: "android.vehicle_select_station"), rows: .places(MapSearchSelection.ordered(places))
+        )
     }
 
     private func pickerSheet(_ list: MapPickerList) -> some View {
@@ -273,7 +261,7 @@ public struct MapRootView: View {
 
     private func finishChoice() {
         guard let place = chosen else {
-            if comparison == nil { selectedPin = nil }
+            if !hasPanel { selectedPin = nil }
             return
         }
         chosen = nil
@@ -285,7 +273,7 @@ public struct MapRootView: View {
             select(station, preserveScale: false)
         case .charging(let charger):
             if !filters.services.showsCharging { filters.services.charging = true }
-            selectedEvPlace = charger
+            select(charger, preserveScale: false)
         case .apple:
             openRoute(to: place)
         }
@@ -357,7 +345,7 @@ public struct MapRootView: View {
         clearSelection()
         tolls.clearSelection()
         framesStations = true
-        cameraPosition = StationMapGroup.frame(StationMapGroup.group(visibleStations(viewModel.sortedStations))) ?? Self.brazil
+        cameraPosition = MapPlaceGroup.frame(cityPins()) ?? Self.brazil
         visibleCamera = nil
         visibleRegion = nil
         query = ""
@@ -366,11 +354,23 @@ public struct MapRootView: View {
         chosen = nil
         route = nil
         planning = false
-        locationUnavailable = false
+        notice = nil
+        session.open(on: viewModel)
+    }
+
+    private func leaveMap() {
+        session.leave(
+            MapKeptView(
+                query: query, camera: visibleCamera, region: visibleRegion, framesStations: framesStations,
+                station: comparison, charger: selectedEvPlace, isExpanded: expanded
+            ),
+            filters: filters, on: viewModel
+        )
     }
 
     private func select(_ station: StationRecord, preserveScale: Bool = true) {
         if comparison?.id != station.id { focusedPrice = nil }
+        chargerPrice = nil
         selectedEvPlace = nil
         comparison = station
         // Without a position the panel is the whole answer, so it opens in full.
@@ -378,33 +378,104 @@ public struct MapRootView: View {
             expanded = true
             return
         }
-        selectedPin = StationMapGroup.key(station)
         expanded = false
-        if preserveScale, let camera = visibleCamera {
-            look(at: .camera(MapCamera(
-                centerCoordinate: CLLocationCoordinate2D(latitude: station.latitude, longitude: station.longitude),
-                distance: camera.distance, heading: camera.heading, pitch: camera.pitch
-            )))
+        selectedPin = chosenPin(pinGroups(shownPlaces()))
+        if preserveScale { center(on: EvCoordinate(latitude: station.latitude, longitude: station.longitude)) }
+    }
+
+    private func select(_ charger: ChargingPlace, preserveScale: Bool = true) {
+        if selectedEvPlace?.id != charger.id { chargerPrice = nil }
+        focusedPrice = nil
+        comparison = nil
+        selectedEvPlace = charger
+        expanded = false
+        guard let point = charger.coordinate else { return }
+        selectedPin = chosenPin(pinGroups(shownPlaces()))
+        if preserveScale { center(on: point) }
+    }
+
+    private func center(on point: EvCoordinate) {
+        guard let camera = visibleCamera else { return }
+        look(at: .camera(MapCamera(
+            centerCoordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
+            distance: camera.distance, heading: camera.heading, pitch: camera.pitch
+        )))
+    }
+
+    /// The place whose panel is open, with or without a pin.
+    private var chosenPlace: MapPinMember? {
+        if let comparison {
+            return MapPinMember(id: comparison.id, kind: .station, latitude: comparison.latitude, longitude: comparison.longitude)
+        }
+        return selectedEvPlace.map { place in
+            MapPinMember(
+                id: place.id, kind: .charger, latitude: place.coordinate?.latitude ?? 0, longitude: place.coordinate?.longitude ?? 0
+            )
+        }
+    }
+
+    private func chosenPin(_ groups: [MapPlaceGroup]) -> String? {
+        guard let chosenPlace else { return nil }
+        return groups.first { $0.pin.holds(chosenPlace) }?.id
+    }
+
+    private func pinChanged(from old: String?, to new: String?, groups: [MapPlaceGroup]) {
+        switch MapPinTap.answer(from: old, to: new, groups: groups.map(\.pin), chosen: chosenPlace) {
+        case .keep: break
+        case .close: clearSelection()
+        case .follow(let pin): selectedPin = pin
+        case .open, .list:
+            guard let group = groups.first(where: { $0.id == new }) else { return }
+            open(group)
+        }
+    }
+
+    private func open(_ group: MapPlaceGroup) {
+        if group.places.count == 1, let only = group.places.first {
+            switch only {
+            case .station(let station): select(station)
+            case .charging(let charger): select(charger)
+            case .apple: break
+            }
+        } else {
+            comparison = nil
+            selectedEvPlace = nil
+            picker = MapPickerList(title: group.title, rows: .places(group.places))
         }
     }
 
     // MARK: Places
 
-    private func visibleStations(_ rows: [StationRecord]) -> [StationRecord] {
+    /// Everything the map and its list hold now, also the stations without a position.
+    private func shownPlaces() -> [MapSearchSelection] {
+        var stations = filtered(viewModel.stations)
+        var known = Set(stations.map(\.id))
+        // The next city belongs to the map as well, like on Android.
+        for station in filtered(session.nearby) where known.insert(station.id).inserted { stations.append(station) }
+        // A search result can be outside of the pages read so far.
+        if let comparison, filters.services.showsFuel, known.insert(comparison.id).inserted { stations.append(comparison) }
+        let chargers = filters.services.showsCharging ? evPinsForMap(stations) : []
+        return stations.map(MapSearchSelection.station) + chargers.map { MapSearchSelection.charging($0.place) }
+    }
+
+    private func filtered(_ rows: [StationRecord]) -> [StationRecord] {
         guard filters.services.showsFuel else { return [] }
-        var pins = rows.filter { row in
-            MapStationRoute.pin(for: row) != nil && (!filters.communityOnly ||
-                viewModel.communityObservation(stationId: row.id, product: viewModel.snapshot.selectedFuel) != nil)
-        }
-        // A search result or an in-progress city page refresh can leave the explicit pin outside the loaded page.
-        if let comparison, MapStationRoute.pin(for: comparison) != nil, !pins.contains(where: { $0.id == comparison.id }) {
-            pins.append(comparison)
-        }
-        return pins
+        guard filters.communityOnly else { return rows }
+        let fuel = viewModel.snapshot.selectedFuel
+        return rows.filter { viewModel.communityObservation(stationId: $0.id, product: fuel) != nil }
+    }
+
+    private func cityPins() -> [StationRecord] {
+        filtered(viewModel.stations).filter { MapStationRoute.pin(for: $0) != nil }
+    }
+
+    private func pinGroups(_ places: [MapSearchSelection]) -> [MapPlaceGroup] {
+        let middle = visibleRegion.map { EvCoordinate(latitude: $0.center.latitude, longitude: $0.center.longitude) }
+        return MapPlaceGroup.make(places, around: middle, chosen: chosenPlace)
     }
 
     /// Admitted charger coordinates inside the visible map region (Android `ChargingMarkersSource`).
-    private func evPinsForMap(_ pinStations: [StationRecord]) -> [ChargingMapPoint] {
+    private func evPinsForMap(_ stations: [StationRecord]) -> [ChargingMapPoint] {
         let center: EvCoordinate
         var latitudeDelta = 0.3
         var longitudeDelta = 0.3
@@ -414,7 +485,7 @@ public struct MapRootView: View {
             longitudeDelta = region.span.longitudeDelta
         } else if let device = viewModel.recentMapCoordinate(at: .now) {
             center = EvCoordinate(latitude: device.latitude, longitude: device.longitude)
-        } else if let station = pinStations.first {
+        } else if let station = stations.first(where: { MapStationRoute.pin(for: $0) != nil }) {
             center = EvCoordinate(latitude: station.latitude, longitude: station.longitude)
         } else {
             return []
@@ -433,23 +504,17 @@ public struct MapRootView: View {
 
     // MARK: Map
 
-    private func mapSurface(groups: [StationMapGroup], chargers: [ChargingMapPoint]) -> some View {
+    private func mapSurface(groups: [MapPlaceGroup]) -> some View {
         Map(position: $cameraPosition, selection: $selectedPin) {
+            // Never before the recenter button, and it never asks for the permission by itself.
+            if session.showsPosition, viewModel.isRouteLocationAuthorized { UserAnnotation() }
             MapTollMarkers(tolls: tolls.state.pins, selected: tolls.state.selection?.id) { toll in
                 clearSelection()
                 tolls.select(toll)
             }
             ForEach(groups) { group in
-                Annotation(group.title, coordinate: group.coordinate, anchor: .bottom) { stationMapPin(group) }
+                Annotation(group.title, coordinate: group.coordinate, anchor: .bottom) { mapPin(group) }
                     .tag(group.id)
-            }
-            .annotationTitles(.hidden)
-            ForEach(chargers) { point in
-                Annotation(
-                    point.place.displayName,
-                    coordinate: CLLocationCoordinate2D(latitude: point.coordinate.latitude, longitude: point.coordinate.longitude),
-                    anchor: .bottom
-                ) { chargerPin(point.place) }
             }
             .annotationTitles(.hidden)
         }
@@ -459,6 +524,8 @@ public struct MapRootView: View {
             visibleCamera = context.camera
             visibleRegion = context.region
             tolls.show(context.region)
+            // The first view holds the whole city already.
+            if !framesStations { session.search(context.region, width: tolls.width, on: viewModel) }
         }
         .onChange(of: cameraPosition.positionedByUser) { _, moved in
             if moved { framesStations = false }
@@ -467,21 +534,9 @@ public struct MapRootView: View {
         .onChange(of: isInFront) { _, front in
             if front, let visibleRegion { tolls.show(visibleRegion) }
         }
-        .onChange(of: selectedPin) { _, id in
-            guard let id, let group = groups.first(where: { $0.id == id }) else {
-                let isListed = comparison.map { MapStationRoute.pin(for: $0) == nil } ?? false
-                if selectedEvPlace == nil, tolls.state.selection == nil, !isListed { clearSelection() }
-                return
-            }
-            selectedEvPlace = nil
-            if let comparison, group.stations.contains(where: { $0.id == comparison.id }) { return }
-            if group.stations.count == 1 {
-                select(group.stations[0])
-            } else {
-                comparison = nil
-                picker = MapPickerList(title: group.title, rows: .places(group.stations.map(MapSearchSelection.station)))
-            }
-        }
+        .onChange(of: selectedPin) { old, new in pinChanged(from: old, to: new, groups: groups) }
+        // More stations can give the group of the open panel another name.
+        .onChange(of: chosenPin(groups), initial: true) { _, pin in if let pin { selectedPin = pin } }
     }
 
     /// A route draws the same tolls on its own map. Only one of the two may open their sheet.
@@ -496,45 +551,29 @@ public struct MapRootView: View {
         return focusedPrice.amount
     }
 
-    private func stationMapPin(_ group: StationMapGroup) -> some View {
-        let selected = selectedPin == group.id && comparison.map { station in group.stations.contains { $0.id == station.id } } == true
-        let price = selected ? visiblePrice : nil
-        return MapPin(kind: .fuel, isSelected: selected, price: price, count: selected ? 1 : group.stations.count)
+    /// The chosen place stands for its whole group until its panel closes.
+    private func mapPin(_ group: MapPlaceGroup) -> some View {
+        let chosen: MapSearchSelection? = group.places.first { $0.id == comparison?.id ?? selectedEvPlace?.id }
+        let price: String? = chosen == nil ? nil : (comparison == nil ? chargerPrice : visiblePrice)
+        let kind: MapPinImage.Kind = chosen?.symbol ?? (group.pin.hasStation ? .fuel : .charging)
+        let title: String = chosen.map { StationText.display($0.title) } ?? group.title
+        return MapPin(kind: kind, isSelected: chosen != nil, price: price, count: chosen == nil ? group.places.count : 1)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(selected ? comparison.map { StationText.display($0.name) } ?? group.title : group.title)
+            .accessibilityLabel(title)
             .accessibilityValue(price ?? "")
-            .accessibilityAddTraits(selected ? [.isSelected, .isButton] : [.isButton])
+            .accessibilityAddTraits(chosen == nil ? [.isButton] : [.isSelected, .isButton])
             .accessibilityAction { selectedPin = group.id }
-    }
-
-    private func chargerPin(_ place: ChargingPlace) -> some View {
-        let selected = selectedEvPlace?.id == place.id
-        return Button {
-            clearSelection()
-            selectedEvPlace = place
-        } label: {
-            MapPin(kind: .charging, isSelected: selected, price: selected ? chargerPrice : nil)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(StationText.display(place.displayName))
-        .accessibilityValue(selected ? chargerPrice ?? "" : "")
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     // MARK: Buttons
 
     private var floatingButtons: some View {
         VStack(alignment: .trailing, spacing: 10) {
-            if locationUnavailable {
-                Text(String(localized: "map.station.location_missing"))
-                    .font(.bodySmall)
-                    .padding(10)
-                    .floatingMapCard(scheme, radius: 12)
-            }
             if !hasPanel {
                 MapRoundButton(icon: "layers", label: String(localized: "android.map_filters")) { showFilters = true }
                     .accessibilityIdentifier("map.layers")
             }
+            if let notice { MapPositionPill(notice: notice) }
             MapRoundButton(icon: "my_location", label: String(localized: "android.map_recenter"), action: recenter)
                 .disabled(recentering)
                 .accessibilityIdentifier("map.recenter")
@@ -545,21 +584,47 @@ public struct MapRootView: View {
     private func recenter() {
         guard let request = viewModel.mapLocationRequest else { return }
         recentering = true
-        locationUnavailable = false
         let city = viewModel.selectedMunicipality?.ibgeCode
         Task {
             defer { recentering = false }
+            let servicesOn = await IosLocationManager.servicesEnabled()
             guard viewModel.mapLocationRequest == request else { return }
+            notice = positionNotice(servicesOn, isReading: true)
+            // With the switch of the phone off nobody answers the question for the permission.
+            guard servicesOn else { return }
             await viewModel.requestMapLocation()
             guard !Task.isCancelled, viewModel.mapLocationRequest == request,
-                  viewModel.selectedMunicipality?.ibgeCode == city else { return }
-            guard let coord = viewModel.recentMapCoordinate(at: .now) else {
-                locationUnavailable = true
+                  viewModel.selectedMunicipality?.ibgeCode == city else {
+                notice = nil
                 return
             }
+            let position = viewModel.recentMapCoordinate(at: .now)
+            notice = positionNotice(servicesOn, isReading: false, hasFix: position != nil)
+            guard let position else { return }
+            session.showsPosition = true
             look(at: .region(MKCoordinateRegion(
-                center: coord, span: MKCoordinateSpan(latitudeDelta: 0.04, longitudeDelta: 0.04)
+                center: position, span: MKCoordinateSpan(latitudeDelta: 0.04, longitudeDelta: 0.04)
             )))
+        }
+    }
+
+    private func positionNotice(_ servicesOn: Bool, isReading: Bool, hasFix: Bool = false) -> MapPositionNotice? {
+        MapPositionNotice.current(servicesOn: servicesOn, access: viewModel.mapLocationAccess, isReading: isReading, hasFix: hasFix)
+    }
+
+    /// Android reads the permission and the switch of the phone again on every return, and stops its marker in the background.
+    private func sceneChanged(_ phase: ScenePhase) {
+        if phase == .background { session.showsPosition = false }
+        guard phase == .active else { return }
+        Task {
+            let servicesOn = await IosLocationManager.servicesEnabled()
+            if recentering {
+                notice = positionNotice(servicesOn, isReading: true)
+            } else if let shown = notice {
+                notice = shown.returned(servicesOn: servicesOn, access: viewModel.mapLocationAccess)
+            } else if !servicesOn {
+                notice = .servicesOff
+            }
         }
     }
 }

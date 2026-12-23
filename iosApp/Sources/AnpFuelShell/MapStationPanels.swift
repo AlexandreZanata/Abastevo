@@ -392,7 +392,7 @@ struct ChargingMapPanel: View {
             subtitle: [String(localized: "android.map_filter_charging"), metres.map(MapPanelText.straightLine)]
                 .compactMap { $0 }.joined(separator: " · "),
             limit: space.limit(expanded: expanded, routable: canRoute), compact: space.compact, routable: canRoute,
-            expanded: $expanded, tab: tab, close: close
+            expanded: $expanded, tab: tab, favorite: favorite, close: close
         ) {
             hero
             if expanded {
@@ -417,6 +417,13 @@ struct ChargingMapPanel: View {
         .pageCover(isPresented: $community, onDismiss: { retry = UUID() }) {
             ChargingCommunitySheet(app: app, place: place)
         }
+    }
+
+    private var favorite: StationPanelFavorite {
+        StationPanelFavorite(
+            isSaved: app.visibleSavedMap.hasStation(place.id),
+            isEnabled: canRoute && app.currentSavedMapScope != nil && CommunityWire.isUuid(place.id)
+        ) { app.toggleSavedCharger(place) }
     }
 
     private func load() async {
@@ -457,6 +464,9 @@ struct ChargingMapPanel: View {
             Text(String(localized: "android.map_sheet_route_unavailable"))
                 .font(.bodySmall)
                 .foregroundStyle(AbastevoTheme.muted(scheme))
+        }
+        if let message = app.savedMapMessage {
+            Text(message).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
         }
     }
 
