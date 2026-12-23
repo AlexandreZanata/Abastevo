@@ -71,7 +71,11 @@ struct ActiveDriveView: View {
                 DriveButton(icon: "list", label: String(localized: "android.map_route_steps"), id: "steps") { showSteps = true }
                     .disabled(coordinator.maneuvers.isEmpty)
             }
-            Button(String(localized: "android.map23_stop")) { coordinator.end() }
+            // Android closes the route with the guidance, and the map is back.
+            Button(String(localized: "android.map23_stop")) {
+                coordinator.stop()
+                close()
+            }
                 .buttonStyle(.abastevoWideFilled)
                 .accessibilityIdentifier("guidance.stop")
         }
