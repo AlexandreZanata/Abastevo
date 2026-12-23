@@ -769,6 +769,10 @@
   text-transform: uppercase;
 }
 
+.admin-list > li > .portal-chip {
+  margin: 0 0.5rem 0.75rem;
+}
+
 .coins-photo {
   max-height: 85vh;
   overflow: auto;

@@ -586,7 +586,9 @@
         <p class="lp-lead">Compare a foto de cada visita com os preços enviados. A foto que vence primeiro aparece primeiro.</p>
       </div>
       <section class="admin-card" id="coins-review-section" aria-labelledby="coins-queue-title" data-tab="Visitas" data-find="analisar foto placa aprovar recusar fraude fila moedas">
-        <h2 id="coins-queue-title" tabindex="-1">Visitas para analisar</h2>
+        <div class="admin-title"><h2 id="coins-queue-title" tabindex="-1">Visitas para analisar</h2><button class="admin-secondary" id="coins-queue-refresh" type="button">Atualizar fila</button></div>
+        <p id="coins-queue-summary"></p>
+        <p id="coins-queue-due" class="admin-badge" hidden></p>
         <p id="coins-queue-status" role="status"></p>
         <p id="coins-queue-error" class="error" role="alert"></p>
         <ul class="admin-list" id="coins-queue-list"></ul>
@@ -650,7 +652,7 @@
         <div class="admin-form" id="team-form"></div>
         <p id="team-form-error" class="error" role="alert"></p>
       </section>
-      <section class="admin-card" aria-labelledby="team-roles-title" data-tab="Cargos" data-find="permissão novo cargo arquivar">
+      <section class="admin-card" aria-labelledby="team-roles-title" data-tab="Cargos" data-find="permissão novo cargo arquivar pronto revisor fotos">
         <h2 id="team-roles-title">Cargos</h2>
         <p>Uma mudança no cargo vale no próximo clique de quem o tem.</p>
         <ul class="admin-list" id="team-roles"></ul>

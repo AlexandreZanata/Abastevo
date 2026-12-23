@@ -1,4 +1,4 @@
-// Roles and people of the backoffice, for the owner (B-BR-BO-01..11).
+// Roles and people of the backoffice, for the owner (B-BR-BO-01..11, -47).
 
 import { errorMessage, isUnauthorized, type AdminApi } from './api.js';
 import { add, button, checkbox, clear, Commands, field, node, when } from './dom.js';
@@ -32,6 +32,13 @@ const PERMISSIONS: Record<string, string> = {
   'usage.read': 'Uso: consultar',
   'audit.read': 'Auditoria: consultar',
 };
+// Roles that most teams need. One exists only after its first use, as a role
+// like any other: the owner may edit or archive it (B-BR-BO-47).
+interface ReadyRole { name: string; about: string; permissions: string[] }
+const READY: ReadyRole[] = [
+  { name: 'Revisor de fotos', about: 'Abre a fila de visitas com moedas, vê a foto de cada uma e decide. Não vê contas nem saldos.', permissions: ['coins.review'] },
+];
+const READY_REASON = 'Cargo pronto criado pelo painel';
 const STATES: Record<string, string> = { INVITED: 'Convite enviado', ACTIVE: 'Ativo', SUSPENDED: 'Suspenso', REMOVED: 'Removido' };
 const MOVES: Record<string, [button: string, question: string, done: string]> = {
   suspend: ['Suspender', 'O acesso termina agora. Suspender', 'Acesso suspenso.'],
@@ -50,6 +57,7 @@ export class TeamView {
   private generation = 0;
   private team: Team = { permissions: [], roles: [], members: [] };
   private readonly commands = new Commands('team-status', 'team-error');
+  private readonly creating = new Map<string, string>();
 
   constructor(private readonly api: AdminApi) {
     button(node('team-actions'), 'Convidar pessoa', () => this.editMember(null), 'btn-dark').setAttribute('data-quick', '4');
@@ -99,6 +107,7 @@ export class TeamView {
         member.access_until === null ? '' : `acesso até ${when(member.access_until)}`].filter(Boolean).join(' · '));
       if (member.state === 'REMOVED') continue;
       const actions = add(row, 'div', '', { class: 'admin-actions' });
+      button(actions, 'Mudar cargos', () => this.changeRoles(member));
       button(actions, 'Editar', () => this.editMember(member));
       button(actions, 'Novo convite', () => this.confirmReason(`Novo convite para ${member.name}`, 'O convite ou a chave atual deixa de funcionar.', (reason) => this.invite(`${TEAM}/members/${member.id}/invite`, { reason })));
       for (const move of member.state === 'SUSPENDED' ? ['reactivate', 'remove'] : ['suspend', 'remove']) {
@@ -106,7 +115,8 @@ export class TeamView {
         button(actions, text, () => this.confirmReason(`${text} ${member.name}`, `${question} ${member.name}?`, (reason) => this.command(`${TEAM}/members/${member.id}/${move}`, { reason }, finished)));
       }
     }
-    if (this.team.roles.length === 0) add(roles, 'li', 'Crie um cargo para dar acesso a alguém.');
+    const ready = this.ready();
+    if (this.team.roles.length + ready.length === 0) add(roles, 'li', 'Crie um cargo para dar acesso a alguém.');
     for (const role of this.team.roles) {
       const row = add(roles, 'li');
       add(row, 'strong', role.name);
@@ -115,6 +125,61 @@ export class TeamView {
       button(actions, 'Editar', () => this.editRole(role));
       button(actions, 'Arquivar', () => this.confirmReason(`Arquivar ${role.name}`, 'Quem tem este cargo perde estas permissões.', (reason) => this.command(`${TEAM}/roles/${role.id}/archive`, { reason }, 'Cargo arquivado.')));
     }
+    for (const role of ready) {
+      const row = add(roles, 'li');
+      add(row, 'strong', role.name);
+      add(row, 'span', ` Cargo pronto, ainda não criado · ${role.about}`);
+      button(add(row, 'div', '', { class: 'admin-actions' }), `Criar “${role.name}”`, () => this.createReady(role));
+    }
+  }
+
+  // What the server offers and nobody created yet.
+  private ready(): ReadyRole[] {
+    const taken = new Set(this.team.roles.map((role) => role.name.toLowerCase()));
+    return READY.filter((role) => !taken.has(role.name.toLowerCase()) && role.permissions.every((code) => this.team.permissions.includes(code)));
+  }
+
+  // Keeps one operation until the answer arrives, so a lost answer never
+  // leaves two roles.
+  private async create(role: ReadyRole): Promise<string> {
+    const known = this.team.roles.find((found) => found.name.toLowerCase() === role.name.toLowerCase());
+    if (known !== undefined) return known.id;
+    const operation = this.creating.get(role.name) ?? crypto.randomUUID();
+    this.creating.set(role.name, operation);
+    const { id } = await this.api.send<{ id: string }>(`${TEAM}/roles`, { name: role.name, permissions: role.permissions, reason: READY_REASON }, operation);
+    this.creating.delete(role.name);
+    this.team.roles.push({ id, name: role.name, permissions: role.permissions, revision: 1, people: 0 });
+    return id;
+  }
+
+  private createReady(role: ReadyRole): void {
+    const ticket = this.generation;
+    void this.commands.run(`${TEAM}/roles`, role, async () => {
+      await this.create(role);
+      if (ticket === this.generation) await this.load('Cargo criado. Use “Mudar cargos” em Pessoas para dar a alguém.');
+    });
+  }
+
+  // One box for each role, the ready ones included.
+  private roleBoxes(form: HTMLElement, held: string[]): () => [ids: string[], ready: ReadyRole[]] {
+    const roles = this.team.roles.map((role): [string, HTMLInputElement] => [role.id, checkbox(form, role.name, held.includes(role.id))]);
+    const ready = this.ready().map((role): [ReadyRole, HTMLInputElement] => [role, checkbox(form, `${role.name} (cargo pronto)`)]);
+    if (roles.length + ready.length === 0) add(form, 'p', 'Nenhum cargo criado. A pessoa fica sem permissões.');
+    const ticked = <T>(boxes: [T, HTMLInputElement][]): T[] => boxes.filter(([, box]) => box.checked).map(([value]) => value);
+    return () => [ticked(roles), ticked(ready)];
+  }
+
+  private changeRoles(member: Member): void {
+    const form = this.openEditor(`Cargos de ${member.name}`);
+    add(form, 'p', 'Marque o que a pessoa pode fazer. Sem nenhum cargo, ela não abre as áreas da equipe.');
+    const chosen = this.roleBoxes(form, member.role_ids);
+    this.finish(form, 'Salvar cargos', (reason) => {
+      if (member.access_until !== null && !(Date.parse(member.access_until) > Date.now())) return 'O acesso desta pessoa já terminou. Use “Editar” e escolha outra data.';
+      const [role_ids, ready] = chosen();
+      const body = { name: member.name, role_ids, account_id: member.account_id ?? '', access_until: member.access_until, reason, revision: member.revision };
+      this.command(`${TEAM}/members/${member.id}/edit`, body, `Cargos de ${member.name} atualizados. Valem no próximo clique da pessoa.`, ready);
+      return null;
+    });
   }
 
   private closeEditor(): void {
@@ -168,8 +233,7 @@ export class TeamView {
     const name = field(form, 'team-name', 'Nome da pessoa', 'input', { maxlength: '60' });
     name.value = member?.name ?? '';
     add(form, 'h3', 'Cargos');
-    if (this.team.roles.length === 0) add(form, 'p', 'Nenhum cargo criado. A pessoa entra sem permissões.');
-    const boxes = this.team.roles.map((role): [string, HTMLInputElement] => [role.id, checkbox(form, role.name, member?.role_ids.includes(role.id))]);
+    const chosen = this.roleBoxes(form, member?.role_ids ?? []);
     const until = field(form, 'team-until', 'Acesso até (opcional)', 'input', { type: 'date' });
     until.value = member?.access_until ? new Date(Date.parse(member.access_until) - 3 * 3_600_000).toISOString().slice(0, 10) : '';
     const account = field(form, 'team-account', 'ID da conta da pessoa no aplicativo (opcional; impede que ela decida os próprios pedidos)', 'input', { maxlength: '36', spellcheck: 'false' });
@@ -180,30 +244,39 @@ export class TeamView {
       if (accountId !== '' && !isUuid(accountId)) return 'O ID da conta não é válido.';
       const invalid = endDateError(until.value);
       if (invalid !== null) return invalid;
+      const [role_ids, ready] = chosen();
       const body = {
-        name: name.value.trim(), role_ids: boxes.filter(([, box]) => box.checked).map(([id]) => id),
+        name: name.value.trim(), role_ids,
         account_id: accountId, access_until: until.value === '' ? null : toEndOfDayIso(until.value), reason,
       };
-      if (member === null) this.invite(`${TEAM}/members`, body);
-      else this.command(`${TEAM}/members/${member.id}/edit`, { ...body, revision: member.revision }, 'Pessoa atualizada.');
+      if (member === null) this.invite(`${TEAM}/members`, body, ready);
+      else this.command(`${TEAM}/members/${member.id}/edit`, { ...body, revision: member.revision }, 'Pessoa atualizada.', ready);
       return null;
     });
   }
 
-  private command(path: string, body: Record<string, unknown>, done: string): void {
+  // Creates the ready roles that a person gets and adds them to the command.
+  private async withReady(body: Record<string, unknown>, ready: ReadyRole[]): Promise<Record<string, unknown>> {
+    if (ready.length === 0) return body;
+    const ids = [...(body.role_ids as string[])];
+    for (const role of ready) ids.push(await this.create(role));
+    return { ...body, role_ids: ids };
+  }
+
+  private command(path: string, body: Record<string, unknown>, done: string, ready: ReadyRole[] = []): void {
     const ticket = this.generation;
-    void this.commands.run(path, body, async (operation) => {
-      await this.api.send(path, body, operation);
+    void this.commands.run(path, { ...body, ready }, async (operation) => {
+      await this.api.send(path, await this.withReady(body, ready), operation);
       if (ticket !== this.generation) return;
       this.closeEditor();
       await this.load(done);
     });
   }
 
-  private invite(path: string, body: Record<string, unknown>): void {
+  private invite(path: string, body: Record<string, unknown>, ready: ReadyRole[] = []): void {
     const ticket = this.generation;
-    void this.commands.run(path, body, async (operation) => {
-      const invited = await this.api.send<{ invitation?: string; expires_at: string }>(path, body, operation);
+    void this.commands.run(path, { ...body, ready }, async (operation) => {
+      const invited = await this.api.send<{ invitation?: string; expires_at: string }>(path, await this.withReady(body, ready), operation);
       if (ticket !== this.generation) return;
       this.closeEditor();
       await this.load();

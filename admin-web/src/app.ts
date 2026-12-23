@@ -131,6 +131,19 @@ function navigate(path: string): void {
   route();
 }
 
+// The owner may change the roles of a person whose panel is open. Each page
+// asks again, so the menu follows on the next click (B-BR-BO-47).
+async function followRoles(): Promise<void> {
+  try {
+    const { owner, permissions } = await api.whoami();
+    if (!api.hasSession() || permissions.join() === access.permissions.join()) return;
+    access = { owner, permissions };
+    route();
+  } catch {
+    // The page that opened says what failed.
+  }
+}
+
 function goLogin(): void {
   api.clearSession();
   overviewView.signOut();
@@ -195,6 +208,7 @@ function route(): void {
   if (api.hasSession() && !opens(window.location.pathname)) {
     window.history.replaceState({}, '', OVERVIEW_PATH);
   }
+  if (api.hasSession() && !access.owner) void followRoles();
   const path = window.location.pathname;
   const simple = api.hasSession() ? SIMPLE_VIEWS[path] : undefined;
   if (simple !== undefined) {

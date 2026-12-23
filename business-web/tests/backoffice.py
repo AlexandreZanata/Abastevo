@@ -241,21 +241,18 @@ def waiting_visit(db, picture, n, driver, minutes, flags, presence="NEAR", unusu
         FROM (SELECT now()-interval '1 hour' t) x""", (visit, fixture_id(driver), capture, station, presence, "external-camera" in flags, flags, minutes))
 
 
-def hire(owner, page, admin, role, name, permissions, account=""):
-    """The owner creates a role and invites one person, who logs in."""
+READY = "Revisor de fotos"
+
+
+def hire(owner, page, admin, role, name, account=""):
+    """The owner invites one person with one role, who logs in. Gives the token
+    that the page of this person sends with every command."""
     menu(owner, "Equipe")
-    owner.get_by_role("button", name="Criar cargo").click()
-    owner.locator("#team-name").fill(role)
-    for label in permissions:
-        owner.get_by_label(label, exact=True).check()
-    owner.locator("#team-reason").fill("Cargo do programa de moedas")
-    owner.get_by_role("button", name="Salvar cargo").click()
-    expect(owner.locator("#team-roles")).to_contain_text(role)
     owner.get_by_role("button", name="Convidar pessoa").click()
     owner.locator("#team-name").fill(name)
     owner.get_by_label(role, exact=True).check()
     owner.locator("#team-account").fill(account)
-    owner.locator("#team-reason").fill("Contratada para analisar visitas")
+    owner.locator("#team-reason").fill("Contratada para o painel")
     owner.get_by_role("button", name="Criar convite").click()
     expect(owner.locator("#team-invited")).to_be_visible()
     page.goto(admin + "/admin/login/")
@@ -264,8 +261,141 @@ def hire(owner, page, admin, role, name, permissions, account=""):
     page.get_by_role("button", name="Criar a minha chave").click()
     expect(page.locator("#personal-key-name")).to_have_text(name)
     page.locator("#personal-key-use").click()
-    page.locator("#login-form button[type=submit]").click()
+    with page.expect_response(lambda answer: answer.url.endswith("/v1/admin/session") and answer.request.method == "POST") as session:
+        page.locator("#login-form button[type=submit]").click()
     expect(page.locator("#session-fingerprint")).to_have_text(name)
+    return session.value.json()["csrf_token"]
+
+
+def give(owner, name, role, on, reason):
+    """The owner changes the roles of a person who already works here."""
+    menu(owner, "Equipe")
+    owner.locator("#team-members > li").filter(has_text=name).get_by_role("button", name="Mudar cargos").click()
+    owner.locator("#team-form").get_by_label(re.compile("^" + role)).set_checked(on)
+    owner.locator("#team-reason").fill(reason)
+    owner.get_by_role("button", name="Salvar cargos").click()
+    expect(owner.locator("#team-status")).to_contain_text("Cargos de " + name + " atualizados")
+
+
+# What the server itself answers to this session, whatever the menu shows.
+ANSWERS = """async ([id, csrf]) => {
+    const call = async (method, path, body) => {
+        const answer = await fetch('/v1/admin/coins/' + path, {method, body: body && JSON.stringify(body),
+            headers: body ? {'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID(), 'X-Admin-CSRF': csrf} : {}});
+        return answer.ok ? answer.status : (await answer.json()).error.code;
+    };
+    const reason = 'tentativa sem permissão';
+    return [await call('GET', 'overview'), await call('GET', 'reviews'), await call('GET', 'reviews/' + id),
+        await call('POST', `reviews/${id}/photo`, {reason}), await call('POST', `reviews/${id}/decide`, {reason, decision: 'approve'})];
+}"""
+REFUSED = ["admin.forbidden"] * 5
+
+
+def compare(page, n):
+    """Opens one visit and its photo."""
+    page.locator("#coins-queue-list > li").filter(has_text="Posto Fictício %d" % n).get_by_role("button").click()
+    page.get_by_role("button", name="Abrir foto").click()
+    expect(page.locator("#coins-case canvas")).to_be_visible()
+
+
+def photo_reviewers(origin, dsn, key):
+    """BUC-BO-10: the owner approves and refuses alone, then hands the photos to
+    people, new and old, and takes them back."""
+    admin = origin.replace("//localhost", "//admin.localhost")
+    errors = []
+    with sync_playwright() as p, psycopg.connect(dsn, autocommit=True) as db:
+        browser = p.chromium.launch(headless=True)
+        collector(db, 41, "lago-2041-0001")
+        for n, minutes, flag in ((51, 90, "similar-photo"), (52, 300, "new-member"), (53, 800, "sample"), (54, 900, "unusual-price"), (55, 1000, "new-member"), (56, 1100, "sample")):
+            waiting_visit(db, board(browser, str(n)), n, 41, minutes, [flag], unusual=flag == "unusual-price")
+        state = lambda n: db.execute("SELECT state,review_state,decided_by FROM coin_visits WHERE id=%s", (fixture_id(n),)).fetchone()
+        owner, nina, otto = [browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000}, locale="pt-BR",
+                                                 timezone_id="America/Cuiaba").new_page() for _ in range(3)]
+        for page in (owner, nina, otto):
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.on("dialog", lambda dialog: dialog.accept())
+
+        # The owner needs no role: the key opens everything.
+        login(owner, admin, key)
+        expect(owner.locator("#overview-list")).to_contain_text("2 vencem em menos de 6 horas")
+        viewports(owner, "overview-photos")
+        menu(owner, "Moedas")
+        expect(owner.locator("#coins-queue-summary")).to_contain_text(re.compile(r"^6 visitas esperam análise\. A mais antiga chegou há 1 h.*A primeira foto vence em 1 h 2\d min\.$"))
+        expect(owner.locator("#coins-queue-due")).to_contain_text("2 fotos vencem em menos de 6 horas")
+        viewports(owner, "coins-warning")
+        compare(owner, 51)
+        owner.get_by_role("button", name="Aprovar visita").click()
+        expect(owner.locator("#coins-queue-status")).to_have_text("Visita aprovada.")
+        expect(owner.locator("#coins-queue-due")).to_contain_text("1 foto vence em menos de 6 horas")
+        compare(owner, 52)
+        owner.locator("#coins-reason").fill("A placa mostra outro preço")
+        owner.get_by_role("button", name="Recusar visita").click()
+        expect(owner.locator("#coins-queue-status")).to_contain_text("Visita recusada")
+        expect(owner.locator("#coins-queue-due")).to_be_hidden()
+        expect(owner.locator("#count-coin-reviews")).to_contain_text("4")
+        assert state(51) == ("PENDING", "APPROVED", "owner") and state(52) == ("CLOSED", "REJECTED", "owner")
+        print("PASS: the owner sees the time left, approves one photo and refuses another")
+
+        # Otto already works here with another role. The server refuses him.
+        menu(owner, "Equipe")
+        owner.get_by_role("button", name="Criar cargo").click()
+        owner.locator("#team-name").fill("Números de uso")
+        owner.get_by_label("Uso: consultar", exact=True).check()
+        owner.locator("#team-reason").fill("Cargo para acompanhar o uso")
+        owner.get_by_role("button", name="Salvar cargo").click()
+        expect(owner.locator("#team-roles")).to_contain_text("Números de uso")
+        otto_token = hire(owner, otto, admin, "Números de uso", "Otto Antigo")
+        link = otto.locator("#main-nav a[data-route='/admin/coins/']")
+        expect(link).to_be_hidden()
+        assert otto.evaluate(ANSWERS, [fixture_id(53), otto_token]) == REFUSED
+        assert state(53)[1] == "WAITING"
+        tab(owner, "Cargos")
+        expect(owner.locator("#team-roles")).to_contain_text("Cargo pronto, ainda não criado")
+        viewports(owner, "team-ready-role")
+        tab(owner, "Pessoas")
+
+        # The ready role reaches a new person in the form of the invitation.
+        nina_token = hire(owner, nina, admin, READY + " (cargo pronto)", "Nina Nova")
+        assert nina.locator("#main-nav a:visible").evaluate_all("links => links.map(a => a.dataset.route)") == ["/admin/overview/", "/admin/stations/", "/admin/coins/"]
+        menu(nina, "Moedas")
+        expect(nina.locator("#coins-account-section")).to_be_hidden()
+        compare(nina, 53)
+        nina.get_by_role("button", name="Aprovar visita").click()
+        expect(nina.locator("#coins-queue-status")).to_have_text("Visita aprovada.")
+        assert state(53)[:2] == ("PENDING", "APPROVED") and state(53)[2].startswith("member:")
+
+        # And the person who already works here, without a new invitation.
+        menu(owner, "Equipe")
+        owner.locator("#team-members > li").filter(has_text="Otto Antigo").get_by_role("button", name="Mudar cargos").click()
+        viewports(owner, "team-change-roles")
+        give(owner, "Otto Antigo", READY, True, "Também vai conferir as fotos")
+        menu(otto, "Início")
+        expect(link).to_be_visible()
+        menu(otto, "Moedas")
+        compare(otto, 54)
+        otto.locator("#coins-reason").fill("A bomba não aparece na foto")
+        otto.get_by_role("button", name="Recusar visita").click()
+        expect(otto.locator("#coins-queue-status")).to_contain_text("Visita recusada")
+        assert state(54)[:2] == ("CLOSED", "REJECTED") and state(54)[2] != state(53)[2]
+        assert db.execute("SELECT count(*) FROM backoffice_roles WHERE name=%s", (READY,)).fetchone()[0] == 1
+        print("PASS: the ready role reaches a new and an existing employee in one short form, and each sees only the review")
+
+        # Taken away, the next request of the open session is refused.
+        nina.get_by_role("button", name="Atualizar fila").click()
+        expect(nina.locator("#coins-queue-list > li")).to_have_count(2)
+        compare(nina, 55)
+        give(owner, "Nina Nova", READY, False, "Outra pessoa assumiu as fotos")
+        nina.get_by_role("button", name="Aprovar visita").click()
+        expect(nina.locator("#coins-detail-error")).to_have_text("Seu cargo não permite esta ação.")
+        assert state(55) == ("PENDING", "WAITING", None)
+        assert nina.evaluate(ANSWERS, [fixture_id(55), nina_token]) == REFUSED
+        menu(nina, "Início")
+        expect(nina.locator("#main-nav a[data-route='/admin/coins/']")).to_be_hidden()
+        roles = db.execute("SELECT jsonb_array_length(before->'role_ids'), COALESCE(jsonb_array_length(after->'role_ids'),0) FROM admin_audit_events WHERE action='admin.team.member-edit' ORDER BY id DESC LIMIT 1").fetchone()
+        assert roles == (1, 0), roles
+        print("PASS: a role taken away stops the open session on the next request and the audit keeps both sides")
+        assert not errors, errors
+        browser.close()
 
 
 def coins(origin, dsn, key):
@@ -292,7 +422,7 @@ def coins(origin, dsn, key):
             page.on("response", lambda response: photos.append(response) if response.url.endswith("/photo") else None)
         login(owner, admin, key)
         expect(owner.locator("#overview-list")).to_contain_text("5Visitas com moedas para analisar")
-        hire(owner, rita, admin, "Análise de moedas", "Rita Revisora", ["Moedas: analisar visitas e abrir fotos"], fixture_id(23))
+        hire(owner, rita, admin, READY + " (cargo pronto)", "Rita Revisora", fixture_id(23))
         assert rita.locator("#main-nav a:visible").evaluate_all("links => links.map(a => a.dataset.route)") == ["/admin/overview/", "/admin/stations/", "/admin/coins/"]
         assert rita.evaluate("id => fetch('/v1/admin/coins/accounts/' + id).then(r => r.status)", fixture_id(21)) == 403
 
@@ -464,6 +594,10 @@ if __name__ == "__main__":
     with disposable_database() as test_dsn:
         run(test_dsn, lambda origin, dsn: (exercise(origin, dsn, admin_key), coins(origin, dsn, admin_key)), hashlib.sha256(admin_key.encode()).hexdigest(),
             {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false", "ANPFUEL_STATION_CLAIMS_ENABLED": "true",
+             **{"ANPFUEL_R2_" + name: value for name, value in STORAGE.items()}})
+    with disposable_database() as test_dsn:
+        run(test_dsn, lambda origin, dsn: photo_reviewers(origin, dsn, admin_key), hashlib.sha256(admin_key.encode()).hexdigest(),
+            {"ANPFUEL_ENTERPRISE_ENABLED": "false", "ANPFUEL_ENTERPRISE_BILLING_ENABLED": "false",
              **{"ANPFUEL_R2_" + name: value for name, value in STORAGE.items()}})
     # Export storage is HTTPS only, so this run has no storage.
     with disposable_database() as test_dsn:

@@ -3,7 +3,7 @@
 
 import { auditActor, auditName } from './audit.js';
 import { errorMessage, isUnauthorized, type AdminApi, type OwnerOverview } from './api.js';
-import { add, clear, node, when } from './dom.js';
+import { add, clear, menuCount, node, when } from './dom.js';
 
 export const OVERVIEW_PATH = '/admin/overview/';
 const AREAS: Record<string, [label: string, path: string]> = {
@@ -44,7 +44,7 @@ export class OverviewView {
   // The counts of the menu stay between pages and leave with the session.
   signOut(): void {
     this.leave();
-    for (const area of Object.keys(AREAS)) this.count(area, 0);
+    for (const area of Object.keys(AREAS)) menuCount(area, 0);
   }
 
   async load(): Promise<void> {
@@ -57,29 +57,23 @@ export class OverviewView {
     await Promise.all([this.work(ticket), audit ? this.actions(ticket) : undefined, owner ? this.month(ticket) : undefined]);
   }
 
-  private count(area: string, count: number): void {
-    const badge = node(`count-${area}`);
-    badge.textContent = String(count);
-    badge.hidden = count === 0;
-    add(badge, 'span', count === 1 ? ' pendência' : ' pendências', { class: 'portal-sr' });
-  }
-
   private async work(ticket: number): Promise<void> {
     node('overview-status').textContent = 'Carregando…';
     try {
-      const { items } = await this.api.read<{ items: { area: string; count: number }[] }>('/v1/admin/overview');
+      const { items } = await this.api.read<{ items: { area: string; count: number; due?: number }[] }>('/v1/admin/overview');
       if (ticket !== this.generation) return;
-      const counts = new Map(items.map((item) => [item.area, item.count]));
+      const areas = new Map(items.map((item) => [item.area, item]));
       const list = node('overview-list');
       let waiting = 0;
       for (const [area, [label, path]] of Object.entries(AREAS)) {
-        const count = counts.get(area) ?? 0;
-        this.count(area, count);
+        const { count, due = 0 } = areas.get(area) ?? { count: 0 };
+        menuCount(area, count);
         if (count === 0) continue;
         waiting += count;
         const open = add<HTMLButtonElement>(add(list, 'li'), 'button', '', { type: 'button' });
         add(open, 'strong', String(count));
-        add(open, 'span', label);
+        const text = add(open, 'span', label);
+        if (due > 0) add(text, 'span', `${number.format(due)} ${due === 1 ? 'vence' : 'vencem'} em menos de 6 horas`, { class: 'portal-chip', 'data-tone': 'wait' });
         open.addEventListener('click', () => this.go(path));
       }
       const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
