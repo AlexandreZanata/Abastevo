@@ -6242,6 +6242,35 @@ paths:
         '429':
           $ref: '#/components/responses/RateLimited'
         '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/community/drivers/monthly:
+    get:
+      summary: List the drivers with the most visits of a calendar month.
+      description: >
+        B-BR-COIN-23. One account, station and day is one visit, whatever the number of fuels.
+        Months and days follow America/Sao_Paulo. National by default; a municipality requires its
+        matching state. The same drivers, names and privacy as the all-time ranking. Sort by
+        descending visits, then alias.
+      operationId: rankMonthlyCommunityDrivers
+      tags: [community]
+      security: []
+      parameters:
+        - {name: month, in: query, description: The current month (default) or one of the 11 before it., schema: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}}
+        - {name: state, in: query, schema: {type: string, pattern: '^[A-Z]{2}$'}}
+        - {name: municipality_code, in: query, schema: {type: string, pattern: '^[0-9]{7}$'}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+      responses:
+        '200':
+          description: Success.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'private, no-store'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommunityMonthlyRanking'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503': {$ref: '#/components/responses/Unavailable'}
   /v1/community/drivers/{public_alias}:
     get:
       summary: Read a public driver profile.
@@ -6448,6 +6477,64 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/CommunitySummaryPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/community/goal:
+    get:
+      summary: Weekly price goal of one city (anonymous).
+      description: >
+        B-BR-COIN-21. Active stations of the city, how many got a validated community price in the
+        current week (Monday to Sunday in America/Sao_Paulo) and the goal: a quarter of them,
+        rounded up, between 5 and all. A city without stations answers zeros.
+      operationId: communityCityGoal
+      tags: [community]
+      security: []
+      parameters:
+        - {name: state, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 2}}
+        - {name: municipality_code, in: query, required: true, schema: {type: string, pattern: '^[0-9]{7}$'}}
+      responses:
+        '200':
+          description: Progress of the week.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'no-store'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommunityCityGoal'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/community/missions:
+    get:
+      summary: Stations that need a price (anonymous, position never stored).
+      description: >
+        B-BR-COIN-22. Active stations without a validated community price in the last 7 days. Send
+        either a position (`lat` and `lon`, nearest first) or a city (`state` and
+        `municipality_code`, by name); both or neither answers 400. The position is never returned,
+        logged or cached.
+      operationId: communityMissions
+      tags: [community]
+      security: []
+      parameters:
+        - {name: lat, in: query, description: Request latitude., schema: {type: number, minimum: -90, maximum: 90}}
+        - {name: lon, in: query, description: Request longitude., schema: {type: number, minimum: -180, maximum: 180}}
+        - {name: radius_m, in: query, description: Search radius in metres; only with a position., schema: {type: integer, minimum: 100, maximum: 15000, default: 3000}}
+        - {name: state, in: query, schema: {type: string, minLength: 2, maxLength: 2}}
+        - {name: municipality_code, in: query, schema: {type: string, pattern: '^[0-9]{7}$'}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+        - {name: cursor, in: query, description: Opaque cursor of the same search., schema: {type: string}}
+      responses:
+        '200':
+          description: One page of stations.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'no-store'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommunityMissionPage'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -8331,6 +8418,29 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/stations/{station_id}/guardian:
+    get:
+      summary: Public guardian of a station, or null (anonymous).
+      description: >
+        B-BR-COIN-24. The driver with the most days with a validated price at the station in the
+        last 30 days, at least 3, only while that driver keeps the title public. Null never says
+        why, also for an unknown station.
+      operationId: getStationGuardian
+      tags: [community]
+      security: []
+      parameters:
+        - {name: station_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The guardian or null.
+          headers:
+            Cache-Control:
+              schema: {type: string, const: 'private, no-store'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StationGuardianView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /v1/stations/{station_id}/profile:
     get:
       summary: Read a station public profile (anonymous).
@@ -15184,6 +15294,266 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminStationRepresentationChanged'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/coins/overview:
+    get:
+      tags:
+      - admin
+      summary: Totals of the coin program
+      description: >
+        Counts only: reviews that can still be decided and coins pending, credited and exchanged.
+      operationId: adminCoinsOverview
+      responses:
+        '200':
+          description: Totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCoinsOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/coins/reviews:
+    get:
+      tags:
+      - admin
+      summary: Visits that wait for a review
+      description: >
+        The first photos to expire come first (B-BR-COIN-11). An expired photo leaves the queue.
+      operationId: adminCoinReviews
+      parameters:
+      - name: cursor
+        in: query
+        schema: {type: string, maxLength: 4096}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '200':
+          description: Bounded queue page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCoinReviewList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/coins/reviews/{id}:
+    get:
+      tags:
+      - admin
+      summary: One visit with its prices and flags
+      description: >
+        `allowed` lists the decisions that would be accepted now. A visit of the app account linked
+        to the reviewer allows none (B-BR-COIN-13).
+      operationId: adminCoinReview
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Visit detail. Storage addresses never appear.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCoinReview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/coins/reviews/{id}/photo:
+    post:
+      tags:
+      - admin
+      summary: Open the photo of a pending visit
+      description: >
+        Audited before the first byte (B-BR-COIN-11). The bytes are compared with the stored
+        SHA-256; a difference answers `503 coins.photo-unavailable`. An expired photo answers 404.
+      operationId: adminCoinReviewPhoto
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminMutationRequest'
+      responses:
+        '200':
+          description: The JPEG, sandboxed and never stored by caches.
+          headers:
+            Cache-Control:
+              schema: {type: string, enum: [no-store]}
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/coins/reviews/{id}/decide:
+    post:
+      tags:
+      - admin
+      summary: Approve a visit, reject it or mark fraud
+      description: >
+        Approval needs a review that still waits and a photo that has not expired. Fraud closes every
+        pending visit of the account, takes back its balance and suspends it (B-BR-COIN-13).
+      operationId: adminCoinReviewDecide
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCoinDecision'
+      responses:
+        '200':
+          description: What changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCoinDecided'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/coins/accounts/{id}:
+    get:
+      tags:
+      - admin
+      summary: Program state of one account
+      description: >
+        Balance, visit counts and suspension, without a station. An account that never joined answers 404.
+      operationId: adminCoinAccount
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Program state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCoinAccount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/admin/coins/accounts/{id}/suspension:
+    post:
+      tags:
+      - admin
+      summary: Suspend earning and exchanging, or lift it
+      description: >
+        Replaces the suspension in force. The balance stays. Nobody changes the account linked to them.
+      operationId: adminCoinAccountSuspension
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: X-Admin-CSRF
+        in: header
+        required: true
+        schema: {type: string}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCoinSuspensionChange'
+      responses:
+        '200':
+          description: Suspension after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCoinSuspensionChanged'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -56066,7 +56436,7 @@ components:
           items:
             $ref: '#/components/schemas/AdminAuditEvent'
         next_cursor: {type: string}
-    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, usage.read, audit.read]}
+    AdminPermission: {type: string, enum: [accounts.read, accounts.benefits, accounts.badges, contributors.read, contributors.manage, forum.read, forum.publish, forum.comments, moderation.read, moderation.decide, moderation.block, claims.read, claims.documents, claims.decide, claims.authority, companies.read, companies.manage, companies.support, coins.review, coins.manage, usage.read, audit.read]}
     AdminOverview:
       type: object
       additionalProperties: false
@@ -56079,7 +56449,7 @@ components:
             additionalProperties: false
             required: [area, count]
             properties:
-              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, pilots]}
+              area: {type: string, enum: [moderation, station-claims, contributors, forum-comments, pilots, coin-reviews]}
               count: {type: integer, minimum: 0}
     AdminTeamRole:
       type: object
@@ -56172,6 +56542,151 @@ components:
         id: {type: string, format: uuid}
         name: {type: string}
         uf: {type: string, maxLength: 2}
+    AdminCoinsOverview:
+      type: object
+      additionalProperties: false
+      required: [waiting_reviews, pending_coins, credited_coins, exchanged_coins]
+      properties:
+        waiting_reviews: {type: integer, minimum: 0}
+        pending_coins: {type: integer, minimum: 0}
+        credited_coins: {type: integer, minimum: 0}
+        exchanged_coins: {type: integer, minimum: 0}
+    AdminCoinFlag: {type: string, enum: [no-station-pin, external-camera, similar-photo, unusual-price, new-member, sample]}
+    AdminCoinPresence: {type: string, enum: [NEAR, FAR, UNKNOWN, NO_PIN]}
+    AdminCoinReviewList:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, station, coins, flags, presence, received_at, photo_until]
+            properties:
+              id: {type: string, format: uuid}
+              station: {$ref: '#/components/schemas/AdminStationLabel'}
+              coins: {type: integer, minimum: 1}
+              flags: {type: array, items: {$ref: '#/components/schemas/AdminCoinFlag'}}
+              presence: {$ref: '#/components/schemas/AdminCoinPresence'}
+              received_at: {type: string, format: date-time}
+              photo_until: {type: string, format: date-time}
+        next_cursor: {type: string}
+    AdminCoinReview:
+      type: object
+      additionalProperties: false
+      required: [id, station, state, review_state, coins, reason, flags, presence, external_camera, received_at, decided_at, photo_until, photo_available, prices, driver, allowed]
+      properties:
+        id: {type: string, format: uuid}
+        station:
+          description: Null after the visit forgot where it was made (B-BR-COIN-20).
+          oneOf:
+          - $ref: '#/components/schemas/AdminStationLabel'
+          - type: 'null'
+        state: {type: string, enum: [PENDING, CREDITED, CLOSED]}
+        review_state: {type: string, enum: [WAITING, APPROVED, REJECTED, FRAUD, EXPIRED]}
+        coins: {type: integer, minimum: 0}
+        reason: {type: [string, 'null'], description: Why a closed visit earned zero.}
+        flags: {type: array, items: {$ref: '#/components/schemas/AdminCoinFlag'}}
+        presence: {$ref: '#/components/schemas/AdminCoinPresence'}
+        external_camera: {type: boolean}
+        received_at: {type: string, format: date-time}
+        decided_at: {type: [string, 'null'], format: date-time}
+        photo_until: {type: string, format: date-time}
+        photo_available: {type: boolean}
+        prices:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [fuel_product, unit, condition, qualifier, amount_milli_brl, counts, unusual]
+            properties:
+              fuel_product: {type: string}
+              unit: {type: string}
+              condition: {type: string}
+              qualifier: {type: string}
+              amount_milli_brl: {type: integer}
+              counts: {type: boolean, description: Still validated and visible.}
+              unusual: {type: boolean, description: Far from the regional mean (B-BR-COIN-06).}
+        driver:
+          type: object
+          additionalProperties: false
+          required: [account_id, public_alias, joined_at, approved_visits, rejected_visits]
+          properties:
+            account_id: {type: [string, 'null'], format: uuid, description: Null without the permission coins.manage.}
+            public_alias: {type: string}
+            joined_at: {type: string, format: date-time}
+            approved_visits: {type: integer, minimum: 0}
+            rejected_visits: {type: integer, minimum: 0}
+        allowed: {type: array, items: {type: string, enum: [approve, reject, fraud]}}
+    AdminCoinDecision:
+      type: object
+      additionalProperties: false
+      required: [decision, reason]
+      properties:
+        decision: {type: string, enum: [approve, reject, fraud]}
+        suspension_days: {type: integer, minimum: 0, maximum: 3650, description: 'Required for fraud and refused for the others; 0 has no end.'}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminCoinDecided:
+      type: object
+      additionalProperties: false
+      required: [id, decision, closed_visits, reversed_coins, suspended, suspended_until]
+      properties:
+        id: {type: string, format: uuid}
+        decision: {type: string, enum: [approve, reject, fraud]}
+        closed_visits: {type: integer, minimum: 0}
+        reversed_coins: {type: integer, minimum: 0}
+        suspended: {type: boolean}
+        suspended_until: {type: [string, 'null'], format: date-time}
+    AdminCoinSuspension:
+      type: [object, 'null']
+      additionalProperties: false
+      required: [active, reason, from, until]
+      properties:
+        active: {type: boolean}
+        reason: {type: string, enum: [fraud, team]}
+        from: {type: string, format: date-time}
+        until: {type: [string, 'null'], format: date-time}
+    AdminCoinAccount:
+      type: object
+      additionalProperties: false
+      required: [account_id, public_alias, account_status, joined_at, left_at, terms_version, balance, pending_coins, visits, suspension]
+      properties:
+        account_id: {type: string, format: uuid}
+        public_alias: {type: string}
+        account_status: {type: string}
+        joined_at: {type: string, format: date-time}
+        left_at: {type: [string, 'null'], format: date-time}
+        terms_version: {type: string}
+        balance: {type: integer, minimum: 0}
+        pending_coins: {type: integer, minimum: 0}
+        visits:
+          type: object
+          additionalProperties: false
+          required: [pending, credited, approved, rejected, fraud]
+          properties:
+            pending: {type: integer, minimum: 0}
+            credited: {type: integer, minimum: 0}
+            approved: {type: integer, minimum: 0}
+            rejected: {type: integer, minimum: 0}
+            fraud: {type: integer, minimum: 0}
+        suspension: {$ref: '#/components/schemas/AdminCoinSuspension'}
+    AdminCoinSuspensionChange:
+      type: object
+      additionalProperties: false
+      required: [action, reason]
+      properties:
+        action: {type: string, enum: [suspend, lift]}
+        days: {type: integer, minimum: 0, maximum: 3650, description: 'Required to suspend and refused to lift; 0 has no end.'}
+        reason: {type: string, minLength: 10, maxLength: 500}
+    AdminCoinSuspensionChanged:
+      type: object
+      additionalProperties: false
+      required: [account_id, suspension]
+      properties:
+        account_id: {type: string, format: uuid}
+        suspension: {$ref: '#/components/schemas/AdminCoinSuspension'}
     AdminModerationItem:
       type: object
       additionalProperties: false
@@ -60149,6 +60664,83 @@ components:
           type: array
           maxItems: 50
           items: {$ref: '#/components/schemas/CommunityDriver'}
+    CommunityMonthlyRanking:
+      type: object
+      additionalProperties: false
+      required: [month, items]
+      properties:
+        month: {type: string, pattern: '^[0-9]{4}-[0-9]{2}$'}
+        items:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [public_alias, public_name, visits, has_photo]
+            properties:
+              public_alias: {$ref: '#/components/schemas/CommunityDriverAlias'}
+              public_name: {type: [string, 'null'], description: Confirmed public name or null., minLength: 2, maxLength: 40}
+              visits: {type: integer, format: int64, minimum: 1}
+              has_photo: {type: boolean}
+    StationGuardianView:
+      type: object
+      additionalProperties: false
+      required: [guardian]
+      properties:
+        guardian:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [public_alias, public_name, days, has_photo]
+          properties:
+            public_alias: {$ref: '#/components/schemas/CommunityDriverAlias'}
+            public_name: {type: [string, 'null'], description: Confirmed public name or null., minLength: 2, maxLength: 40}
+            days: {type: integer, minimum: 3, maximum: 31}
+            has_photo: {type: boolean}
+    CommunityCityGoal:
+      type: object
+      additionalProperties: false
+      required: [state, municipality_code, week_starts_at, week_ends_at, stations, updated, goal, generated_at]
+      properties:
+        state: {type: string, minLength: 2, maxLength: 2}
+        municipality_code: {type: string, pattern: '^[0-9]{7}$'}
+        week_starts_at: {type: string, format: date-time}
+        week_ends_at: {type: string, format: date-time, description: First instant of the next week.}
+        stations: {type: integer, minimum: 0}
+        updated: {type: integer, minimum: 0}
+        goal: {type: integer, minimum: 0}
+        generated_at: {type: string, format: date-time}
+    CommunityMissionPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor, coins, generated_at]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/CommunityMission'}
+        next_cursor: {type: [string, 'null']}
+        coins: {type: [integer, 'null'], description: Coins of a visit to one of these stations; null while the program is off.}
+        generated_at: {type: string, format: date-time}
+    CommunityMission:
+      type: object
+      additionalProperties: false
+      required: [station_id, station_name, station_address, coordinates, distance_m, last_price_day]
+      properties:
+        station_id: {type: string, format: uuid}
+        station_name: {type: string}
+        station_address:
+          type: object
+          description: Published parts of the address.
+          additionalProperties: {type: string}
+        coordinates:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [lat, lon]
+          properties:
+            lat: {type: number}
+            lon: {type: number}
+        distance_m: {type: [number, 'null'], minimum: 0, description: Null without a position.}
+        last_price_day: {type: [string, 'null'], format: date, description: Day in America/Sao_Paulo of the last community price.}
     CommunityDriverPhotoRequest:
       type: object
       additionalProperties: false
