@@ -24,7 +24,29 @@ data class PhotoCapturePermission(
     val ownerScope: String,
     val origin: String,
     val developmentPreview: Boolean = false,
-)
+    /** The server accepted location evidence with this receipt; it is not the band that it derived. */
+    val locationSent: Boolean = false,
+) {
+    /** Only the phone's own camera app gets a window longer than two minutes. */
+    val forSystemCamera: Boolean get() = cameraExpiresAtMillis - issuedAtMillis > 120_000L
+}
+
+/** The current position for a receipt, waiting at most [waitMillis]; null without permission or fix. */
+fun interface PresenceFixSource {
+    suspend fun currentFix(waitMillis: Long): CaptureFix?
+}
+
+/**
+ * B-BR-COIN-03: the fix that goes with a photo receipt, or null when the
+ * request must stay without location. It never throws for a missing fix.
+ */
+fun interface PresenceEvidence {
+    suspend fun fixForReceipt(): CaptureFix?
+
+    companion object {
+        val NONE = PresenceEvidence { null }
+    }
+}
 
 interface PhotoCaptureGate {
     suspend fun authorizeCommunity(stationId: String, clientCaptureId: String): PhotoCapturePermission =
