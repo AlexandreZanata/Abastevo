@@ -751,7 +751,8 @@ class IosAppIntegrityTests(unittest.TestCase):
 
     def test_map_uses_native_shared_selection_and_source_bound_pin(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
-        surface = (shell / "MapTabViews.swift").read_text()
+        # The panels of the map live in their own file.
+        surface = "\n".join((shell / name).read_text() for name in ["MapTabViews.swift", "MapStationPanels.swift"])
         self.assertIn("Map(position: $cameraPosition, selection: $selectedPin)", surface)
         self.assertNotIn(".sheet(item: $selectedEvPlace)", surface)
         self.assertIn("ChargingMapPanel(", surface)
@@ -944,10 +945,12 @@ class IosAppIntegrityTests(unittest.TestCase):
 
     def test_ev_planner_keeps_the_private_preview_and_native_road_constraints(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
-        route = (shell / "ActiveNavigationViews.swift").read_text(encoding="utf-8")
+        route = (shell / "RouteEditorViews.swift").read_text(encoding="utf-8")
         views = (shell / "EvCatalogViews.swift").read_text(encoding="utf-8")
         router = (shell / "EvCatalogModel.swift").read_text(encoding="utf-8")
-        self.assertIn("!shownDestination.staysInApp, coordinator.phase == .preview", route)
+        self.assertIn("if hasRoute { result }", route)
+        self.assertIn("return coordinator.phase == .preview && ", route)
+        self.assertIn("!target.staysInApp, let start = coordinator.origin", route)
         self.assertIn("waypoints: coordinator.stops", route)
         self.assertIn("roads: coordinator.roads", route)
         self.assertIn("selectedVehicle.chargeConnector", views)
@@ -968,7 +971,9 @@ class IosAppIntegrityTests(unittest.TestCase):
         explore = (shell / "ExploreTabViews.swift").read_text(encoding="utf-8")
         maps = (shell / "MapTabViews.swift").read_text(encoding="utf-8")
         self.assertIn("NativeRouteSheetView(viewModel: viewModel, station: station)", explore)
-        self.assertIn("station.pinTier.allowsMapPin", maps)
+        dossier = (IOS_ROOT / "Sources/AnpFuelCore/StationDossier.swift").read_text(encoding="utf-8")
+        self.assertIn("MapStationRoute.pin(for: station)", maps)
+        self.assertIn("station.pinTier.allowsMapPin", dossier)
         view = (shell / "ActiveNavigationViews.swift").read_text(encoding="utf-8")
         guidance = (shell / "NavigationCoordinator.swift").read_text(encoding="utf-8")
         state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")

@@ -1,8 +1,8 @@
 import SwiftUI
 import AnpFuelCore
 
-/// B-BR-IOS-01 on iOS: turn-by-turn navigation without a connection uses the
-/// offline maps the user downloads in Apple Maps (iOS 17+). The app never
+/// Android's `MapDownloadsScreen.kt` for the iPhone (B-BR-IOS-01): turn-by-turn navigation without a
+/// connection uses the offline maps the user downloads in Apple Maps (iOS 17+). The app never
 /// downloads its own regional packages or claims offline availability it
 /// cannot verify; it hands a routable station to Apple Maps.
 public struct MapDownloadsSheetView: View {
@@ -25,44 +25,80 @@ public struct MapDownloadsSheetView: View {
     public var body: some View {
         NavigationStack {
             CardPage(spacing: 16) {
-                HStack(spacing: 14) {
-                    AbIcon("map")
-                        .frame(width: 52, height: 52)
-                        .background(AbastevoTheme.cardBackground(scheme), in: Circle())
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(viewModel.municipalityLabel).font(.titleLarge).accessibilityAddTraits(.isHeader)
-                        Text(String(localized: "map.offline.description")).font(.bodyMedium).foregroundStyle(.secondary)
-                    }
-                }
-                PageSection(String(localized: "map.offline.navigate")) {
-                    Label(String(localized: "map.offline.open_city_instruction"), systemImage: "1.circle")
-                    Label(String(localized: "map.offline.apple_maps"), systemImage: "2.circle")
-                    Label(String(localized: "map.offline.download_area"), systemImage: "3.circle")
-                    Label(String(localized: "map.offline.station_instruction"), systemImage: "4.circle")
-                }
-                if let url = Self.appleMapsURL(for: viewModel.selectedMunicipality) {
-                    Link(destination: url) {
-                        HStack(spacing: 8) {
-                            AbIcon("open_in_new", size: 20)
-                            Text(String(localized: "map.offline.open_city", defaultValue: "Open \(viewModel.municipalityLabel) in Apple Maps"))
+                header
+                DownloadCard {
+                    status
+                    steps
+                    if let url = Self.appleMapsURL(for: viewModel.selectedMunicipality) {
+                        Link(destination: url) {
+                            MapActionLabel(
+                                icon: "open_in_new",
+                                title: String(localized: "map.offline.open_city", defaultValue: "Open \(viewModel.municipalityLabel) in Apple Maps"),
+                                iconSize: 20
+                            )
                         }
+                        .buttonStyle(.abastevoWideFilled)
+                        .accessibilityIdentifier("map.downloads.open")
                     }
+                }
+                Button(String(localized: "android.map_downloads_ok")) { dismiss() }
                     .buttonStyle(.abastevoWideFilled)
-                }
-                PageSection(String(localized: "map.offline.region_packages")) {
-                    Text(String(localized: "map.offline.unavailable"))
-                        .font(.titleMedium)
-                    Text(String(localized: "map.offline.region_description"))
-                        .font(.bodySmall)
-                        .foregroundStyle(.secondary)
-                }
+                    .accessibilityIdentifier("map.downloads.done")
             }
-            .rootPageTitle(String(localized: "map.offline.title"))
+            .rootPageTitle(String(localized: "android.map_downloads"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     PageBackButton { dismiss() }
                 }
             }
         }
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            AbIcon("map")
+                .frame(width: 52, height: 52)
+                .background(scheme == .dark ? Color(hex: 0x2F3033) : AbastevoTheme.paper, in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(viewModel.municipalityLabel).font(.titleLarge).accessibilityAddTraits(.isHeader)
+                Text(String(localized: "android.map_downloads_subtitle")).font(.bodyMedium).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Android says here which package works offline. The iPhone has none of its own.
+    private var status: some View {
+        HStack(alignment: .top, spacing: 12) {
+            AbIcon("sd_storage").foregroundStyle(AbastevoTheme.muted(scheme))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "map.offline.unavailable")).font(.titleMedium)
+                Text(String(localized: "map.offline.description")).font(.bodySmall).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(String(localized: "map.offline.open_city_instruction"), systemImage: "1.circle")
+            Label(String(localized: "map.offline.apple_maps"), systemImage: "2.circle")
+            Label(String(localized: "map.offline.download_area"), systemImage: "3.circle")
+            Label(String(localized: "map.offline.station_instruction"), systemImage: "4.circle")
+        }
+        .font(.bodyMedium)
+    }
+}
+
+/// Android's download card: white, with larger corners than the other cards.
+private struct DownloadCard<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        VStack(alignment: .leading, spacing: 12, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(AbastevoTheme.cardBackground(scheme), in: shape)
+            .overlay { shape.strokeBorder(AbastevoTheme.divider(scheme)) }
     }
 }

@@ -3,6 +3,15 @@ import Foundation
 public enum MapSearchPolicy {
     public static let directoryPageSize = 50
 
+    public enum Outcome: Equatable, Sendable { case empty, route, choose }
+
+    /// Android opens the route of the only match. A match without a position, or more than one, needs a choice.
+    /// `matches` says whether each station or charger can be routed; `places` counts the other addresses.
+    public static func outcome(matches: [Bool], places: Int) -> Outcome {
+        if matches == [true] { return .route }
+        return matches.isEmpty && places == 0 ? .empty : .choose
+    }
+
     /// A trip's destination names its own city, so it is searched without one.
     public static func appleQuery(_ query: String, in municipality: Municipality?) -> String? {
         let clean = StationDossierCodec.normalizedSearch(query)

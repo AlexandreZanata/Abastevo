@@ -21,105 +21,63 @@ enum DriveFormat {
     }
 }
 
-/// A separate surface keeps the stop action reachable while large instructions scroll.
+/// Guidance over the map: the next turn, the camera buttons and what is left (Android `ActiveGuidancePanel`).
 @MainActor
-struct ActiveDriveView<Status: View>: View {
+struct ActiveDriveView: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var coordinator: NavigationCoordinator
     let destination: NavigationDestination
     @Binding var voiceEnabled: Bool
-    @ViewBuilder let status: () -> Status
+    /// This guidance goes somewhere else than the place the driver just chose.
+    let isOtherRoute: Bool
+    let close: () -> Void
     @State private var showSteps = false
 
     var body: some View {
-        VStack(spacing: 8) {
-            GeometryReader { frame in
-                ScrollView {
-                    VStack(spacing: 10) {
-                        instruction
-                        DrivingMap(coordinator: coordinator, destination: destination)
-                        summary
-                    }
-                    .frame(minHeight: max(0, frame.size.height - 4))
-                    .padding(.vertical, 2)
-                }
-                .scrollBounceBehavior(.basedOnSize)
+        DrivingMap(coordinator: coordinator, destination: destination)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                DriveHeader(coordinator: coordinator, destination: destination, close: close)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
             }
-            Button(String(localized: "map.active.stop"), role: .destructive) { coordinator.end() }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                footer.padding(.horizontal, 12).padding(.vertical, 8)
+            }
+            .sheet(isPresented: $showSteps) { RouteStepsSheet(steps: coordinator.maneuvers).abastevoDefaults() }
+            .onChange(of: coordinator.routeRevision) { _, _ in
+                if coordinator.maneuvers.isEmpty { showSteps = false }
+            }
+    }
+
+    private var footer: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 6) {
+                BoundedColumn(limit: 90) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 4) {
+                            estimate
+                            messages
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
+                DriveButton(
+                    icon: voiceEnabled && !coordinator.voiceFailed ? "volume_up" : "volume_off",
+                    label: voiceEnabled ? String(localized: "android.map_guidance_mute") : String(localized: "android.map_guidance_unmute"),
+                    id: "voice"
+                ) { voiceEnabled.toggle() }
+                DriveButton(icon: "list", label: String(localized: "android.map_route_steps"), id: "steps") { showSteps = true }
+                    .disabled(coordinator.maneuvers.isEmpty)
+            }
+            Button(String(localized: "android.map23_stop")) { coordinator.end() }
                 .buttonStyle(.abastevoWideFilled)
                 .accessibilityIdentifier("guidance.stop")
         }
-        .padding(12)
-        .background(AbastevoTheme.screenBackground(scheme))
-        .sheet(isPresented: $showSteps) {
-            NavigationStack {
-                CardPage {
-                    PageSection(destination.title) {
-                        let steps = coordinator.maneuvers
-                        ForEach(steps.indices, id: \.self) { index in
-                            if index != 0 { Divider() }
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(verbatim: "\(index + 1)").font(.bodyMedium.monospacedDigit()).foregroundStyle(.secondary)
-                                Text(steps[index]).fixedSize(horizontal: false, vertical: true)
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("guidance.step.\(index)")
-                        }
-                    }
-                }
-                .rootPageTitle(String(localized: "android.map_route_steps"))
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        PageBackButton { showSteps = false }
-                            .accessibilityIdentifier("guidance.closeSteps")
-                    }
-                }
-            }
-            .abastevoDefaults()
-        }
-        .onChange(of: coordinator.routeRevision) { _, _ in
-            if coordinator.maneuvers.isEmpty { showSteps = false }
-        }
-    }
-
-    private var instruction: some View {
-        EnergiaCard {
-            if case .active(.following) = coordinator.phase, let next = coordinator.progress?.nextManeuver {
-                if let distance = coordinator.progress?.distanceToManeuverMeters, distance > 0 {
-                    Label(DriveFormat.distanceText(distance), systemImage: "signpost.right.and.left.fill")
-                        .font(.title2.bold().monospacedDigit())
-                        .foregroundStyle(AbastevoTheme.accent(scheme))
-                }
-                Text(next.instruction).font(.titleMedium)
-                    .accessibilityIdentifier("guidance.next")
-            } else {
-                Text(destination.title).font(.titleMedium)
-            }
-            status()
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var summary: some View {
-        EnergiaCard {
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    estimate.fixedSize()
-                    Spacer(minLength: 6)
-                    actions
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    estimate
-                    actions
-                }
-            }
-            if let progress = coordinator.progress, coordinator.distance > 0 {
-                ProgressView(value: max(0, min(1, 1 - progress.remainingMeters / coordinator.distance)))
-                    .tint(AbastevoTheme.accent(scheme))
-                    .accessibilityLabel(destination.title)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(AbastevoTheme.primary(scheme))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .routeCard(scheme, shadow: 6)
     }
 
     private var estimate: some View {
@@ -127,21 +85,94 @@ struct ActiveDriveView<Status: View>: View {
             metres: coordinator.progress?.remainingMeters ?? coordinator.distance,
             seconds: coordinator.progress?.remainingSeconds ?? coordinator.travelTime
         ))
-        .font(.titleMedium.monospacedDigit())
+        .font(.titleLarge.monospacedDigit())
         .accessibilityIdentifier("guidance.estimate")
     }
 
-    private var actions: some View {
-        HStack(spacing: 6) {
-            DriveButton(
-                icon: voiceEnabled && !coordinator.voiceFailed ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                label: voiceEnabled ? String(localized: "android.map_guidance_mute") : String(localized: "android.map_guidance_unmute"),
-                id: "voice"
-            ) { voiceEnabled.toggle() }
-            DriveButton(icon: "list.bullet", label: String(localized: "android.map_route_steps"), id: "steps") {
-                showSteps = true
+    @ViewBuilder private var messages: some View {
+        if isOtherRoute { note(String(localized: "android.map_route_stop_first")) }
+        if let message { note(message) }
+        if coordinator.phase == .active(.rerouteFailed), coordinator.liveFix != nil {
+            Button(String(localized: "map.route.calculate")) { coordinator.retry() }.buttonStyle(.abastevoText)
+        }
+        if coordinator.voiceFailed { note(String(localized: "android.map23_voice_unavailable")) }
+        if coordinator.recoveryFailed, !destination.staysInApp { note(String(localized: "map.active.recovery_failed")) }
+    }
+
+    private var message: String? {
+        guard case .active(let state) = coordinator.phase else { return nil }
+        switch state {
+        case .waitingForFix, .following, .arrived: return nil
+        case .weakSignal:
+            return coordinator.liveFix == nil ? String(localized: "android.map23_gps_lost") : String(localized: "android.map23_gps_poor")
+        case .offRoute: return String(localized: "map.active.off_route")
+        case .rerouting: return String(localized: "android.map23_recalculating")
+        case .rerouteFailed: return String(localized: "android.map23_reroute_failed")
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.bodySmall)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// The next turn: its arrow, how far it is and what to do there.
+@MainActor
+private struct DriveHeader: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ObservedObject var coordinator: NavigationCoordinator
+    let destination: NavigationDestination
+    let close: () -> Void
+
+    private var next: NavigationGuidanceManeuver? {
+        coordinator.phase == .active(.following) ? coordinator.progress?.nextManeuver : nil
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            AbIcon(turnIcon, size: 42).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(headline).font(.titleLarge.monospacedDigit())
+                if let next {
+                    Text(next.instruction)
+                        .font(.bodyLarge)
+                        .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                        .accessibilityIdentifier("guidance.next")
+                } else {
+                    Text(destination.title).font(.bodyLarge).lineLimit(2)
+                }
             }
-            .disabled(coordinator.maneuvers.isEmpty)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Android leaves with the system's back button and guidance goes on. The iPhone needs one of its own.
+            PlainIconButton(icon: "expand_more", label: String(localized: "android.action_dismiss"), action: close)
+                .accessibilityIdentifier("guidance.leave")
+        }
+        .foregroundStyle(AbastevoTheme.primary(scheme))
+        .padding(.leading, 16)
+        .padding([.trailing, .vertical], 8)
+        .routeCard(scheme, shadow: 4, dark: 0x2F3033)
+    }
+
+    private var headline: String {
+        if next != nil, let distance = coordinator.progress?.distanceToManeuverMeters, distance > 0 {
+            return DriveFormat.distanceText(distance)
+        }
+        return coordinator.progress == nil
+            ? String(localized: "android.map_host_waiting_fix") : String(localized: "android.map23_next")
+    }
+
+    private var turnIcon: String {
+        guard next != nil else { return "straight" }
+        switch coordinator.nextTurn {
+        case .left: return "turn_left"
+        case .right: return "turn_right"
+        case .uTurn: return "u_turn_left"
+        case .arrive: return "flag"
+        case .straight, nil: return "straight"
         }
     }
 }
@@ -155,78 +186,69 @@ private struct DrivingMap: View {
     @State private var tracking = GuidanceCamera()
 
     var body: some View {
-        VStack(spacing: 8) {
-            Map(position: $camera, interactionModes: [.pan, .zoom, .rotate]) {
-                Marker(destination.title, coordinate: destination.coordinate)
-                ForEach(Array(coordinator.stops.enumerated()), id: \.offset) { _, stop in
-                    Marker(stop.label, coordinate: CLLocationCoordinate2D(latitude: stop.latitude, longitude: stop.longitude))
-                }
-                ForEach(coordinator.driveLines, id: \.self) { line in
-                    MapPolyline(line).stroke(AbastevoTheme.accentLight, lineWidth: 6)
-                }
-                if let fix = coordinator.liveFix {
-                    Annotation(String(localized: "map.active.position"), coordinate: coordinate(fix.point)) {
-                        Image(systemName: "circle.inset.filled")
-                            .font(.title)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.blue, .white)
-                            .shadow(radius: 2)
-                            .accessibilityLabel(String(localized: "map.active.position"))
-                    }
-                }
+        Map(position: $camera, interactionModes: [.pan, .zoom, .rotate]) {
+            RouteLineContent(lines: coordinator.driveLines, stops: coordinator.stops, destination: destination)
+            if let fix = coordinator.liveFix {
+                Annotation(String(localized: "map.active.position"), coordinate: coordinate(fix.point)) { position }
+                    .annotationTitles(.hidden)
             }
-            .mapControls {
-                MapCompass()
-                MapScaleView()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onMapCameraChange(frequency: .onEnd) { change in visible = change.camera }
+        .onChange(of: camera.positionedByUser) { _, manual in
+            if manual { tracking.pan() }
+        }
+        .onChange(of: coordinator.liveFix, initial: true) { _, _ in follow() }
+        .onChange(of: coordinator.routeRevision) { _, _ in
+            switch tracking.mode {
+            case .overview: overview()
+            case .follow: follow()
+            case .free: break
             }
-            .frame(minHeight: 200, maxHeight: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .onMapCameraChange(frequency: .onEnd) { change in visible = change.camera }
-            .onChange(of: camera.positionedByUser) { _, manual in
-                if manual { tracking.pan() }
-            }
-            .onChange(of: coordinator.liveFix, initial: true) { _, _ in follow() }
-            .onChange(of: coordinator.routeRevision) { _, _ in
-                switch tracking.mode {
-                case .overview: overview()
-                case .follow: follow()
-                case .free: break
-                }
-            }
+        }
+        .overlay(alignment: .bottomTrailing) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
                     zoomButtons
                     positioning
-                }.fixedSize()
-                VStack(spacing: 6) {
+                }
+                .fixedSize()
+                VStack(alignment: .trailing, spacing: 6) {
                     HStack(spacing: 6) { zoomButtons }
                     HStack(spacing: 6) { positioning }
                 }
             }
+            .padding(.horizontal, 12)
         }
     }
 
+    private var position: some View {
+        Circle()
+            .fill(Color(hex: 0x0087FF))
+            .frame(width: 20, height: 20)
+            .overlay { Circle().strokeBorder(.white, lineWidth: 3) }
+            .shadow(radius: 2)
+            .accessibilityLabel(String(localized: "map.active.position"))
+    }
+
     @ViewBuilder private var zoomButtons: some View {
-        DriveButton(icon: "minus", label: String(localized: "android.map_guidance_zoom_out"), id: "out") {
+        DriveButton(icon: "remove", label: String(localized: "android.map_guidance_zoom_out"), id: "out") {
             zoom(inward: false)
         }
-        DriveButton(icon: "plus", label: String(localized: "android.map_guidance_zoom_in"), id: "in") {
+        DriveButton(icon: "add", label: String(localized: "android.map_guidance_zoom_in"), id: "in") {
             zoom(inward: true)
         }
     }
 
     @ViewBuilder private var positioning: some View {
-        DriveButton(icon: tracking.courseUp ? "location.north.fill" : "location.north",
-                    label: String(localized: "android.map_guidance_orientation"), id: "orientation") {
+        DriveButton(icon: "explore", label: String(localized: "android.map_guidance_orientation"), id: "orientation") {
             tracking.toggleOrientation()
             follow()
         }
         .disabled(coordinator.liveFix == nil)
         .accessibilityValue(tracking.courseUp ? String(localized: "map.active.course") : String(localized: "map.active.north"))
-        DriveButton(icon: "point.topleft.down.to.point.bottomright.curvepath",
-                    label: String(localized: "android.map_guidance_overview"), id: "overview", action: overview)
-        DriveButton(icon: tracking.follows ? "location.fill" : "location",
-                    label: String(localized: "android.map_guidance_recenter"), id: "center") {
+        DriveButton(icon: "route", label: String(localized: "android.map_guidance_overview"), id: "overview", action: overview)
+        DriveButton(icon: "my_location", label: String(localized: "android.map_guidance_recenter"), id: "center") {
             tracking.recenter()
             follow()
         }
@@ -265,6 +287,7 @@ private struct DrivingMap: View {
     }
 }
 
+/// Android's tonal icon button.
 private struct DriveButton: View {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.colorScheme) private var scheme
@@ -275,11 +298,12 @@ private struct DriveButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 20, weight: .semibold))
+            // The bar has a fixed size, so the icon does not grow with the text.
+            AbIcon(icon)
+                .dynamicTypeSize(.large)
+                .foregroundStyle(AbastevoTheme.onAccentContainer(scheme))
                 .frame(width: 48, height: 48)
-                .background(AbastevoTheme.cardBackground(scheme), in: Circle())
-                .overlay(Circle().stroke(AbastevoTheme.cardBorder(scheme)))
+                .background(AbastevoTheme.accentContainer(scheme), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

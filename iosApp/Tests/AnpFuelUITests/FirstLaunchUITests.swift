@@ -285,7 +285,21 @@ final class FirstLaunchUITests: XCTestCase {
         stop.tap()
         XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
         XCTAssertFalse(center.exists)
-        XCTAssertTrue(app.buttons[text("map.active.choose_origin")].firstMatch.waitForExistence(timeout: 10))
+        let edit = app.buttons["map.route.edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        XCTAssertEqual(edit.label, text("android.map_route_edit"))
+        XCTAssertTrue(app.buttons["map.route.start"].firstMatch.exists)
+        capture(app, "previa")
+        // The turns open over the route and leave it as it was.
+        app.buttons["map.route.steps"].firstMatch.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        capture(app, "previa-manobras")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Destino exemplo"].firstMatch.exists)
+        edit.tap()
+        XCTAssertTrue(app.buttons["map.route.slot.origin"].firstMatch.waitForExistence(timeout: 10))
+        captureWithScroll(app, "editor", parts: 3)
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
     }
 
@@ -296,7 +310,7 @@ final class FirstLaunchUITests: XCTestCase {
         let stop = app.buttons["guidance.stop"].firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 30))
         dismissSystemAlert()
-        XCTAssertTrue(app.staticTexts[text("map.active.weak")].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts[text("android.map23_gps_lost")].firstMatch.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["guidance.next"].firstMatch.exists)
         let orientation = app.buttons["guidance.orientation"].firstMatch
         XCTAssertTrue(orientation.waitForExistence(timeout: 5))
@@ -318,17 +332,21 @@ final class FirstLaunchUITests: XCTestCase {
         dismissSystemAlert()
         stop.tap()
         XCTAssertTrue(stop.waitForNonExistence(timeout: 10))
+        let edit = app.buttons["map.route.edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        edit.tap()
         let electric = app.buttons["ev.fromRoute"].firstMatch
         reach(electric, in: app)
         electric.tap()
         let soc = app.textFields["ev.soc"].firstMatch
         XCTAssertTrue(soc.waitForExistence(timeout: 10))
         let calculate = app.buttons["ev.calculate"].firstMatch
+        // The page starts with the points and roads of the route, as Android's editor does.
+        XCTAssertTrue(app.staticTexts["Parada elétrica"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts[text("android.map22_tolls")].firstMatch.exists)
         capture(app, "veiculo")
         reach(calculate, in: app)
         XCTAssertTrue(calculate.isEnabled)
-        XCTAssertTrue(app.staticTexts["Parada elétrica"].firstMatch.exists)
-        XCTAssertTrue(app.staticTexts[text("android.map22_tolls")].firstMatch.exists)
         capture(app, "itinerario")
         calculate.tap()
         let road = app.staticTexts["ev.road"].firstMatch
@@ -361,7 +379,7 @@ final class FirstLaunchUITests: XCTestCase {
                              extra: ["-AbastevoInterfaceTestData", "-AbastevoInterruptedDrive"])
         let explore = app.buttons[text("android.detour_stations")].firstMatch
         XCTAssertTrue(explore.waitForExistence(timeout: 30))
-        XCTAssertFalse(app.buttons[text("map.active.stop")].firstMatch.exists)
+        XCTAssertFalse(app.buttons["guidance.stop"].firstMatch.exists)
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists)
         tabButton("map", in: app).tap()
         let recovery = app.buttons["map.guidance.recovery"].firstMatch
@@ -378,13 +396,19 @@ final class FirstLaunchUITests: XCTestCase {
         capture(app, "escolha")
         calculate.tap()
         let target = app.staticTexts["Destino de teste"].firstMatch
-        XCTAssertTrue(app.buttons[text("android.action_back")].firstMatch.waitForExistence(timeout: 25))
+        let close = app.buttons["map.route.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 25))
         XCTAssertTrue(target.waitForExistence(timeout: 15))
-        XCTAssertFalse(app.buttons[text("map.active.stop")].firstMatch.exists)
+        capture(app, "previa")
+        app.buttons["map.route.edit"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["guidance.stop"].firstMatch.exists)
         let stop = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Parada exemplo")).firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 10))
-        capture(app, "previa")
-        back(in: app)
+        capture(app, "previa-editor")
+        let closeEditor = app.buttons["map.route.editor.close"].firstMatch
+        closeEditor.tap()
+        XCTAssertTrue(closeEditor.waitForNonExistence(timeout: 10))
+        close.tap()
         XCTAssertTrue(recovery.waitForExistence(timeout: 15))
         recovery.tap()
         XCTAssertTrue(discard.waitForExistence(timeout: 10))
@@ -395,7 +419,7 @@ final class FirstLaunchUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(explore.waitForExistence(timeout: 30))
         tabButton("map", in: app).tap()
-        XCTAssertTrue(app.buttons[text("android.map_search")].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.textFields["map.search"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(recovery.exists)
         XCTAssertFalse(app.buttons[text("map.active.open")].firstMatch.exists)
         capture(app, "descartada")
@@ -409,22 +433,28 @@ final class FirstLaunchUITests: XCTestCase {
         dismissSystemAlert()
         tabButton("map", in: app).tap()
         dismissSystemAlert()
-        for (place, kind) in [("POSTO EXEMPLO NORTE", "station"), ("ELETROPOSTO EXEMPLO CENTRO", "charger")] {
-            let search = app.buttons[text("android.map_search")].firstMatch
-            XCTAssertTrue(search.waitForExistence(timeout: 30))
-            search.tap()
-            let input = app.searchFields.firstMatch
-            XCTAssertTrue(input.waitForExistence(timeout: 15))
-            input.tap()
-            input.typeText(place + "\n")
+        capture(app, "suggestion")
+        let offer = app.buttons["map.region.dismiss"].firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 10))
+        offer.tap()
+        XCTAssertTrue(offer.waitForNonExistence(timeout: 10))
+        let details = app.buttons["map.controls"].firstMatch
+        details.tap()
+        XCTAssertTrue(app.buttons["map.route.plan"].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "controls")
+        details.tap()
+        // Many matches open a list, and the choice opens its panel on the map.
+        for (place, kind) in [("Posto Exemplo Norte", "station"), ("Eletroposto Exemplo Centro", "charger")] {
+            searchMap("EXEMPLO", in: app)
             let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", place)).firstMatch
             XCTAssertTrue(result.waitForExistence(timeout: 15))
+            if kind == "station" { capture(app, "choices") }
             reach(result, in: app)
             result.tap()
-            let expand = app.buttons[text("android.station_expand")].firstMatch
+            let expand = app.buttons[text("android.station_details")].firstMatch
             XCTAssertTrue(expand.waitForExistence(timeout: 20))
             XCTAssertTrue(app.staticTexts[place].firstMatch.waitForExistence(timeout: 10))
-            XCTAssertTrue(search.isHittable)
+            XCTAssertTrue(app.buttons["map.recenter"].firstMatch.isHittable)
             capture(app, kind)
             expand.tap()
             let collapse = app.buttons[text("android.station_collapse")].firstMatch
@@ -434,8 +464,30 @@ final class FirstLaunchUITests: XCTestCase {
             XCTAssertTrue(expand.waitForExistence(timeout: 10))
             app.buttons[text("android.feed_close")].firstMatch.tap()
             XCTAssertTrue(expand.waitForNonExistence(timeout: 10))
-            XCTAssertTrue(app.buttons[text("android.map_filters")].firstMatch.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["map.filters"].firstMatch.waitForExistence(timeout: 10))
         }
+        // The only match goes straight to its route, as on Android.
+        searchMap("EXEMPLO NORTE", in: app)
+        let close = app.buttons["map.route.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 20))
+        dismissSystemAlert()
+        XCTAssertTrue(app.staticTexts["Posto Exemplo Norte"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["map.route.edit"].firstMatch.waitForExistence(timeout: 30))
+        capture(app, "route")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["map.filters"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    /// Writes in the field over the map and searches with the keyboard.
+    @MainActor
+    private func searchMap(_ query: String, in app: XCUIApplication) {
+        let field = app.textFields["map.search"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 30))
+        let clear = app.buttons[text("android.map_clear_search")].firstMatch
+        if clear.exists { clear.tap() }
+        field.tap()
+        field.typeText(query + "\n")
     }
 
     /// Every main screen with an invented survey, stations and prices, to compare with the Android captures.
@@ -574,6 +626,7 @@ final class FirstLaunchUITests: XCTestCase {
     func testInnerMapPagesForVisualReview() throws {
         continueAfterFailure = true
         let app = try launchInner()
+        page("map-downloads", tab: "map", ["android.map_download"], in: app, parts: 2)
         page("saved-places", tab: "map", ["android.map_filters", "map.saved"], in: app, parts: 2)
         page("saved-route", tab: "map", ["android.map_filters", "map.saved", "Abrir · Rota exemplo"], in: app, parts: 2)
         page("charging", tab: "map", ["android.map_filters", "ev.catalog.title"], in: app, parts: 2)
@@ -815,10 +868,21 @@ final class FirstLaunchUITests: XCTestCase {
         for _ in 0..<8 {
             let button = tabButton(tab, in: app)
             if button.exists, button.isHittable { return }
+            if let close = routeClose(in: app) {
+                close.tap()
+                _ = close.waitForNonExistence(timeout: 5)
+                continue
+            }
             let back = app.navigationBars.buttons.element(boundBy: 0)
             guard appears(back, within: 5) else { return }
             back.tap()
         }
+    }
+
+    /// The editor lies over the route, so it leaves first.
+    @MainActor
+    private func routeClose(in app: XCUIApplication) -> XCUIElement? {
+        ["map.route.editor.close", "map.route.close"].map { app.buttons[$0].firstMatch }.first { $0.exists && $0.isHittable }
     }
 
     /// Starts at a tab, taps each button in turn and records the page it reaches. One that could not be opened
@@ -849,6 +913,13 @@ final class FirstLaunchUITests: XCTestCase {
                 return
             }
             guard tapDestination(key, button: button, in: app) else { return }
+        }
+        // A route covers the screen with its map and leaves by its own button, as on Android.
+        if ["trip-route", "mission-navigate", "saved-route"].contains(name) {
+            XCTAssertTrue(app.buttons["map.route.close"].firstMatch.waitForExistence(timeout: 15)
+                || app.buttons["map.route.editor.close"].firstMatch.waitForExistence(timeout: 5), "\(name) must show the way back")
+            captureWithScroll(app, name, parts: parts)
+            return
         }
         let bar = app.navigationBars.firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10), name)

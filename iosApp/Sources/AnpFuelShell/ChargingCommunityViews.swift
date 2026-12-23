@@ -174,13 +174,16 @@ private struct ChargingReportForm: View {
                     .font(.bodySmall)
                     .foregroundStyle(AbastevoTheme.errorRed)
             }
-            Button(editing ? String(localized: "android.charging_community_update") : String(localized: "android.charging_community_save")) {
-                Task { await model.save(app) }
-            }
-            .buttonStyle(.abastevoWideFilled)
-            .disabled(!signedIn || model.isBusy)
-            if editing {
-                Button(String(localized: "android.action_back")) { model.cancelEdit() }
+            FlowRow(spacing: 8, lineSpacing: 8) {
+                Button(editing
+                    ? String(localized: "android.charging_community_update") : String(localized: "android.charging_community_save")) {
+                    Task { await model.save(app) }
+                }
+                .buttonStyle(.abastevoFilled)
+                .disabled(!signedIn || model.isBusy)
+                if editing {
+                    Button(String(localized: "android.action_back")) { model.cancelEdit() }.buttonStyle(.abastevoOutlined)
+                }
             }
             if !signedIn {
                 Text(String(localized: "android.charging_community_sign_in")).font(.bodySmall)

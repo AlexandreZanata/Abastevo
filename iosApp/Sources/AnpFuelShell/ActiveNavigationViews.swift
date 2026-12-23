@@ -4,398 +4,537 @@ import MapKit
 import SwiftUI
 import UIKit
 
+/// A route over the map: its preview, the guidance and the editor (Android `MapRouteOverlay.kt`).
 @MainActor
 struct ActiveNavigationSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject private var coordinator: NavigationCoordinator
-    let destination: NavigationDestination
-    @State private var camera: MapCameraPosition = .automatic
-    @State private var picking: PickedPoint?
+    /// nil opens the editor to choose every point.
+    @State private var target: NavigationDestination?
     @State private var manualOrigin: EvRoutePoint?
+    @State private var camera: MapCameraPosition = .automatic
     @State private var mapCenter: CLLocationCoordinate2D?
-    @State private var savedMessage: String?
-    @State private var isPlanSaved = false
+    @State private var isEditing: Bool
+    @State private var showsSteps = false
 
-    private enum PickedPoint: Identifiable {
-        case origin, stop
-        var id: Self { self }
-    }
-
-    init(viewModel: AppStateViewModel, destination: NavigationDestination) {
+    /// `region` is what the map showed, for a route that has no point yet.
+    init(viewModel: AppStateViewModel, destination: NavigationDestination?, region: MKCoordinateRegion? = nil) {
         self.viewModel = viewModel
-        self.destination = destination
-        _coordinator = ObservedObject(wrappedValue: viewModel.navigation)
         let shown = viewModel.navigation
-        let kept = shown.destination?.id == destination.id ? shown.origin : destination.origin
+        _coordinator = ObservedObject(wrappedValue: shown)
+        _target = State(initialValue: destination)
+        let kept = shown.destination?.id == destination?.id ? shown.origin : destination?.origin
         _manualOrigin = State(initialValue: kept.flatMap { $0.label.isEmpty ? nil : $0 })
+        if let region {
+            _camera = State(initialValue: .region(region))
+            _mapCenter = State(initialValue: region.center)
+        }
+        _isEditing = State(initialValue: !shown.hasSession && destination?.opensEditor ?? true)
     }
 
-    private var shownDestination: NavigationDestination {
+    private var shown: NavigationDestination? {
         if coordinator.hasSession, let active = coordinator.destination { return active }
-        return destination
+        return target
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if coordinator.hasSession {
-                    ActiveDriveView(
-                        coordinator: coordinator, destination: shownDestination,
-                        voiceEnabled: $viewModel.isVoiceGuidanceEnabled
-                    ) {
-                        if shownDestination.id != destination.id {
-                            Text(String(localized: "android.map_route_stop_first")).foregroundStyle(.secondary)
-                        }
-                        status
-                    }
-                } else {
-                    preview
-                }
-            }
-            .rootPageTitle(String(localized: "map.route.navigation"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { dismiss() }
-                }
+        Group {
+            if coordinator.hasSession, let shown {
+                ActiveDriveView(
+                    coordinator: coordinator, destination: shown, voiceEnabled: $viewModel.isVoiceGuidanceEnabled,
+                    isOtherRoute: target.map { $0.id != shown.id } ?? true, close: close
+                )
+            } else {
+                preview
             }
         }
-        .task(id: destination.id) {
-            let otherSession = coordinator.hasSession && coordinator.destination?.id != destination.id
-            coordinator.prepare(destination: destination)
-            coordinator.voiceEnabled = viewModel.isVoiceGuidanceEnabled
-            if !otherSession && coordinator.phase == .idle && destination.isRoutable {
-                plan()
-            }
-            showWholeRoute()
-        }
+        .statusBarStrip()
+        .task(id: target?.id) { open() }
         .onDisappear {
-            if !coordinator.hasSession, coordinator.destination?.id == destination.id, coordinator.phase == .planning {
+            if !coordinator.hasSession, coordinator.destination?.id == target?.id, coordinator.phase == .planning {
                 coordinator.stop()
             }
         }
-        .onChange(of: coordinator.routeRevision) { _, _ in
-            savedMessage = nil
-            isPlanSaved = false
+        .onChange(of: coordinator.routeRevision) { _, _ in showWholeRoute() }
+        .onChange(of: coordinator.hasSession) { _, active in
+            guard !active else { return }
+            if target == nil { target = coordinator.destination }
             showWholeRoute()
         }
-        .onChange(of: coordinator.hasSession) { _, active in
-            if !active { showWholeRoute() }
-        }
         .onChange(of: viewModel.isVoiceGuidanceEnabled) { _, enabled in coordinator.voiceEnabled = enabled }
-        .sheet(item: $picking) { target in
-            NavigationPointPicker(
-                title: target == .origin ? String(localized: "map.active.choose_origin") : String(localized: "android.map22_stop"),
-                mapCenter: mapCenter
-            ) { selected in
-                switch target {
-                case .origin: manualOrigin = selected
-                case .stop: coordinator.visit(coordinator.stops + [selected])
-                }
-                plan()
-            }
+        .sheet(isPresented: $isEditing, onDismiss: { if target == nil, !coordinator.hasSession { close() } }) {
+            RouteEditorSheet(
+                viewModel: viewModel, coordinator: coordinator, target: $target, origin: $manualOrigin, mapCenter: mapCenter
+            )
+            .abastevoDefaults()
         }
+        .sheet(isPresented: $showsSteps) { RouteStepsSheet(steps: coordinator.maneuvers).abastevoDefaults() }
     }
 
     private var preview: some View {
-        CardPage {
-            if coordinator.destination?.id != destination.id && destination.isRoutable {
-                // Another route may have just ended. Never reuse its preview for this station.
-                PageSection(String(localized: "map.route.destination")) {
-                    Text(destination.title).font(.titleMedium)
-                    Button(String(localized: "map.route.calculate")) {
-                        coordinator.prepare(destination: destination)
-                        plan()
-                    }
-                    .buttonStyle(.abastevoWideFilled)
-                }
-            } else if shownDestination.isRoutable {
-                PageSection(String(localized: "map.route.destination")) {
-                    Text(shownDestination.title).font(.titleMedium)
-                    if shownDestination.approximateEntrance {
-                        Label(String(localized: "android.map_route_approximate"), systemImage: "exclamationmark.triangle")
-                            .font(.bodyMedium)
-                    }
-                    routeMap
-                }
-                PageSection {
-                    status
-                    if !coordinator.legs.isEmpty {
-                        Text(DriveFormat.estimate(metres: coordinator.distance, seconds: coordinator.travelTime))
-                            .font(.titleMedium.monospacedDigit())
-                    }
-                    previewControls
-                }
-                if !coordinator.legs.isEmpty {
-                    let instructions = coordinator.maneuvers
-                    PageSection(String(localized: "android.map_route_steps")) {
-                        ForEach(instructions.indices, id: \.self) { index in
-                            Text(instructions[index])
-                        }
-                    }
-                }
-                if !shownDestination.staysInApp { externalNavigation }
-            } else {
-                EmptyStateCard(icon: "location_on_outlined", message: String(localized: "map.route.destination_unverified"))
+        RoutePreviewMap(coordinator: coordinator, destination: target, camera: $camera, center: $mapCenter)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                RoutePreviewHeader(coordinator: coordinator, destination: target, origin: manualOrigin, close: close)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
             }
-        }
-    }
-
-    private var routeMap: some View {
-        Map(position: $camera, interactionModes: [.pan, .zoom, .rotate]) {
-            Marker(shownDestination.title, coordinate: shownDestination.coordinate)
-            ForEach(Array(coordinator.stops.enumerated()), id: \.offset) { _, stop in
-                Marker(stop.label, coordinate: CLLocationCoordinate2D(latitude: stop.latitude, longitude: stop.longitude))
-            }
-            ForEach(coordinator.legs, id: \.self) { leg in
-                MapPolyline(leg.polyline).stroke(AbastevoTheme.accentLight, lineWidth: 6)
-            }
-        }
-        .frame(minHeight: 220)
-        .mapControls {
-            MapCompass()
-            MapScaleView()
-        }
-        .onMapCameraChange(frequency: .onEnd) { mapCenter = $0.region.center }
-        .accessibilityLabel(String(localized: "map.route.preview"))
-    }
-
-    @ViewBuilder private var status: some View {
-        switch coordinator.phase {
-        case .idle, .preview: EmptyView()
-        case .planning: ProgressView(String(localized: "android.map_route_calculating"))
-        case .originUnavailable:
-            if viewModel.isRouteLocationAuthorized {
-                Text(String(localized: "map.route.location_unavailable"))
-            } else {
-                permissionNotice
-            }
-        case .permissionRequested: Text(String(localized: "android.map_route_locating"))
-        case .permissionDenied: permissionNotice
-        case .providerFailed: Text(String(localized: "map.route.failed"))
-        case .active(let state):
-            switch state {
-            case .waitingForFix: ProgressView(String(localized: "android.map_route_locating"))
-            case .following: EmptyView()
-            case .weakSignal: Text(String(localized: "map.active.weak"))
-            case .offRoute: Text(String(localized: "map.active.off_route"))
-            case .rerouting: ProgressView(String(localized: "map.active.rerouting"))
-            case .rerouteFailed:
-                Text(String(localized: "map.active.reroute_failed"))
-                if coordinator.liveFix != nil {
-                    Button(String(localized: "map.route.calculate")) { coordinator.retry() }
-                        .buttonStyle(.abastevoWideOutlined)
-                } else {
-                    Text(String(localized: "map.active.weak"))
-                }
-            case .arrived: Text(String(localized: "android.map_route_arrived")).font(.titleMedium)
-            }
-        }
-        if coordinator.recoveryFailed, !shownDestination.staysInApp {
-            Text(String(localized: "map.active.recovery_failed")).foregroundStyle(.secondary)
-        }
-        if coordinator.voiceFailed {
-            Text(String(localized: "map.active.voice_unavailable"))
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var permissionNotice: some View {
-        Group {
-            Text(String(localized: "map.active.permission"))
-            Button(String(localized: "map.active.open_settings")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-            }
-        }
-    }
-
-    private var previewControls: some View {
-        Group {
-            Text(String(localized: "android.map22_origin") + ": " + (manualOrigin?.label ?? String(localized: "map.active.position")))
-            stopList
-            Button(String(localized: "map.active.choose_origin")) { picking = .origin }
-            if manualOrigin != nil {
-                Button(String(localized: "map.active.position")) {
-                    manualOrigin = nil
-                    plan()
-                }
-            }
-            Button(String(localized: "android.map22_stop")) { picking = .stop }
-                .disabled(coordinator.stops.count >= NavigationCoordinator.maximumStops)
-            roadChoices
-            Button(String(localized: "map.route.calculate"), action: plan)
-                .disabled(coordinator.phase == .planning)
-            if let origin = coordinator.origin, !shownDestination.staysInApp, coordinator.phase == .preview {
-                NavigationLink {
-                    EvPlannerContent(
-                        app: viewModel, ev: viewModel.evCatalog,
-                        preview: EvDriveRoute(origin: origin, waypoints: coordinator.stops,
-                                              destination: shownDestination.point, roads: coordinator.roads)
-                    )
-                    .pageTitle(String(localized: "ev.trip.title"))
-                } label: {
-                    Label(String(localized: "map.ev_route"), systemImage: "bolt.car")
-                }
-                .buttonStyle(.abastevoWideOutlined)
-                .accessibilityIdentifier("ev.fromRoute")
-            }
-            if !coordinator.legs.isEmpty {
-                if !shownDestination.staysInApp {
-                    Button(String(localized: "android.map25_save_route"), action: savePlan)
-                        .disabled(isPlanSaved)
-                    if let savedMessage { Text(savedMessage) }
-                }
-                Toggle(String(localized: "map.route.voice"), isOn: $viewModel.isVoiceGuidanceEnabled)
-                Text(String(localized: "map.active.background_notice"))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-                Button(String(localized: "map.active.start")) {
-                    if let scope = viewModel.currentSavedMapScope { coordinator.start(in: scope) }
-                }
-                .buttonStyle(.abastevoWideFilled)
-                .disabled(viewModel.currentSavedMapScope == nil)
-            }
-        }
-    }
-
-    private var stopList: some View {
-        ForEach(Array(coordinator.stops.enumerated()), id: \.offset) { index, stop in
-            HStack(spacing: 0) {
-                Text(verbatim: "\(index + 1) · \(stop.label)").frame(maxWidth: .infinity, alignment: .leading)
-                stopButton("arrow.up", label: String(localized: "android.map22_move_up"), stop: stop) { move(index, by: -1) }
-                    .disabled(index == 0)
-                stopButton("arrow.down", label: String(localized: "android.map22_move_down"), stop: stop) { move(index, by: 1) }
-                    .disabled(index == coordinator.stops.count - 1)
-                stopButton("xmark", label: String(localized: "android.map25_delete"), stop: stop) {
-                    var stops = coordinator.stops
-                    stops.remove(at: index)
-                    visit(stops)
-                }
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private func stopButton(
-        _ symbol: String, label: String, stop: EvRoutePoint, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) { Image(systemName: symbol).frame(width: 44, height: 44) }
-            .accessibilityLabel(label + " · " + stop.label)
-    }
-
-    private func move(_ index: Int, by offset: Int) {
-        var stops = coordinator.stops
-        guard stops.indices.contains(index), stops.indices.contains(index + offset) else { return }
-        stops.swapAt(index, index + offset)
-        visit(stops)
-    }
-
-    private func visit(_ stops: [EvRoutePoint]) {
-        coordinator.visit(stops)
-        plan()
-    }
-
-    private func savePlan() {
-        guard let start = manualOrigin ?? coordinator.origin else { return }
-        let origin = manualOrigin?.label ?? String(localized: "map.active.position")
-        do {
-            try viewModel.saveRoutePlan(
-                name: String(localized: "android.map25_route_default_name") + " \(origin) → \(shownDestination.title)",
-                points: [start] + coordinator.stops + [shownDestination.point], roads: coordinator.roads
-            )
-            isPlanSaved = true
-            savedMessage = String(localized: "android.map25_msg_trip_saved")
-        } catch SavedMapError.invalidRecord {
-            savedMessage = String(localized: "android.map25_msg_error")
-        } catch {
-            savedMessage = (error as? SavedMapError ?? .localStorage).savedMessage
-        }
-    }
-
-    private var roadChoices: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(String(localized: "android.map22_avoid")).font(.labelLarge).foregroundStyle(.secondary)
-            FlowRow {
-                PillButton(title: String(localized: "android.map22_tolls"), selected: coordinator.roads.avoidsTolls) {
-                    var roads = coordinator.roads
-                    roads.avoidsTolls.toggle()
-                    choose(roads)
-                }
-                PillButton(title: String(localized: "android.map22_motorways"), selected: coordinator.roads.avoidsMotorways) {
-                    var roads = coordinator.roads
-                    roads.avoidsMotorways.toggle()
-                    choose(roads)
-                }
-            }
-            if shownDestination.asksForUnsupportedRoads {
-                Text(String(localized: "map.route.avoid_unsupported")).font(.bodySmall).foregroundStyle(.secondary)
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    private func choose(_ roads: NavigationRoadChoices) {
-        IosHaptics.lightTap()
-        coordinator.avoid(roads)
-        plan()
-    }
-
-    private var externalNavigation: some View {
-        PageSection {
-            Button(String(localized: "map.route.open_apple_maps")) {
-                NavigationCoordinator.mapItem(shownDestination.point).openInMaps(
-                    launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving]
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                RoutePreviewFooter(
+                    viewModel: viewModel, coordinator: coordinator, destination: target, origin: manualOrigin,
+                    plan: plan, edit: { isEditing = true }, steps: { showsSteps = true }, close: close
                 )
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
             }
-            if shownDestination.allowsWaze,
-               let url = URL(string: "https://waze.com/ul?ll=\(shownDestination.latitude),\(shownDestination.longitude)&navigate=yes") {
-                Link(String(localized: "map.route.open_waze"), destination: url)
-            }
-        }
+    }
+
+    private func open() {
+        guard let target else { return }
+        let otherSession = coordinator.hasSession && coordinator.destination?.id != target.id
+        coordinator.prepare(destination: target)
+        coordinator.voiceEnabled = viewModel.isVoiceGuidanceEnabled
+        if !otherSession && coordinator.phase == .idle && target.isRoutable { plan() }
+        showWholeRoute()
     }
 
     private func plan() {
-        coordinator.plan(destination: destination, from: manualOrigin) {
-            await viewModel.requestRouteOrigin()
-        }
+        guard let target else { return }
+        coordinator.prepare(destination: target)
+        coordinator.plan(destination: target, from: manualOrigin) { await viewModel.requestRouteOrigin() }
+    }
+
+    /// Android removes the route from the same map, so this page leaves without an animation.
+    private func close() {
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) { dismiss() }
     }
 
     private func showWholeRoute() {
         if let rect = coordinator.routeRect {
-            camera = .rect(rect)
-        } else if shownDestination.isRoutable {
+            let extra = max(1, max(rect.size.width, rect.size.height) * 0.15)
+            camera = .rect(rect.insetBy(dx: -extra, dy: -extra))
+        } else if let target, target.isRoutable {
             camera = .region(MKCoordinateRegion(
-                center: shownDestination.coordinate,
-                span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)
+                center: target.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)
             ))
         }
     }
 }
 
+private struct RoutePreviewMap: View {
+    @ObservedObject var coordinator: NavigationCoordinator
+    let destination: NavigationDestination?
+    @Binding var camera: MapCameraPosition
+    @Binding var center: CLLocationCoordinate2D?
+
+    var body: some View {
+        Map(position: $camera, interactionModes: [.pan, .zoom, .rotate]) {
+            RouteLineContent(
+                lines: coordinator.driveLines, stops: coordinator.stops, destination: destination,
+                origin: coordinator.legs.isEmpty ? nil : coordinator.origin
+            )
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onMapCameraChange(frequency: .onEnd) { center = $0.region.center }
+        .accessibilityLabel(String(localized: "map.route.preview"))
+    }
+}
+
+/// The road, its stops and its end.
+struct RouteLineContent: MapContent {
+    let lines: [MKPolyline]
+    let stops: [EvRoutePoint]
+    let destination: NavigationDestination?
+    var origin: EvRoutePoint?
+
+    var body: some MapContent {
+        ForEach(lines, id: \.self) { line in
+            // The blue of Android's map, with its darker edge.
+            MapPolyline(line).stroke(Color(hex: 0x055FCD), style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
+            MapPolyline(line).stroke(Color(hex: 0x0087FF), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+        }
+        if let origin {
+            Annotation(origin.label, coordinate: place(origin)) {
+                Circle().fill(.white).frame(width: 14, height: 14)
+                    .overlay { Circle().strokeBorder(AbastevoTheme.ink, lineWidth: 3) }
+            }
+            .annotationTitles(.hidden)
+        }
+        ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
+            Marker(stop.label, monogram: Text((index + 1).formatted()), coordinate: place(stop)).tint(AbastevoTheme.ink)
+        }
+        if let destination {
+            Marker(destination.title, coordinate: destination.coordinate).tint(AbastevoTheme.accentLight)
+        }
+    }
+
+    private func place(_ point: EvRoutePoint) -> CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+    }
+}
+
+/// Where the route goes, over the map.
+private struct RoutePreviewHeader: View {
+    @ObservedObject var coordinator: NavigationCoordinator
+    let destination: NavigationDestination?
+    let origin: EvRoutePoint?
+    let close: () -> Void
+
+    var body: some View {
+        let title = destination?.title ?? String(localized: "android.map22_destination")
+        if coordinator.phase == .active(.arrived), coordinator.destination?.id == destination?.id {
+            RouteHeaderCard(title: String(localized: "android.map_route_arrived"), detail: title, close: close)
+        } else {
+            RouteHeaderCard(
+                title: title,
+                detail: String(localized: "android.map22_origin") + ": " + (origin?.label ?? String(localized: "map.active.position")),
+                close: close
+            )
+        }
+    }
+}
+
+private struct RouteHeaderCard: View {
+    @Environment(\.colorScheme) private var scheme
+    let title: String
+    let detail: String?
+    let close: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.titleLarge)
+                    .lineLimit(2)
+                    .accessibilityAddTraits(.isHeader)
+                if let detail { Text(detail).font(.bodySmall).lineLimit(2) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            PlainIconButton(icon: "close", label: String(localized: "android.action_dismiss"), action: close)
+                .accessibilityIdentifier("map.route.close")
+        }
+        .foregroundStyle(AbastevoTheme.primary(scheme))
+        .padding(.leading, 16)
+        .padding([.trailing, .vertical], 8)
+        .routeCard(scheme, shadow: 4)
+    }
+}
+
+/// The route page while the entrance of a station is checked, or when its position is not good enough for a route.
+struct RouteCheckView: View {
+    @Environment(\.colorScheme) private var scheme
+    let title: String
+    /// nil when there is no position to go to.
+    let point: CLLocationCoordinate2D?
+    let close: () -> Void
+    @State private var camera: MapCameraPosition = .automatic
+
+    var body: some View {
+        Map(position: $camera) {
+            if let point { Marker(title, coordinate: point).tint(AbastevoTheme.accentLight) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            RouteHeaderCard(title: title, detail: nil, close: close).padding(.horizontal, 12).padding(.vertical, 8)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            status
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .routeCard(scheme, shadow: 6)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+        }
+        .statusBarStrip()
+        .onAppear {
+            guard let point else { return }
+            camera = .region(MKCoordinateRegion(center: point, span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)))
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        if point == nil {
+            Text(String(localized: "map.route.destination_unverified")).font(.bodyLarge).foregroundStyle(AbastevoTheme.error(scheme))
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(String(localized: "android.map_route_checking_entrance")).font(.bodyLarge)
+                ProgressView().progressViewStyle(.linear)
+            }
+            .foregroundStyle(AbastevoTheme.primary(scheme))
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+extension View {
+    /// Android's `surfaceContainerHigh`: white, and one step lighter than a card in the dark theme.
+    func routeCard(_ scheme: ColorScheme, shadow: CGFloat, dark: UInt32 = 0x26272A) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return frame(maxWidth: .infinity)
+            .background(scheme == .dark ? Color(hex: dark) : AbastevoTheme.paper, in: shape)
+            .clipShape(shape)
+            .shadow(color: .black.opacity(0.2), radius: shadow, y: 2)
+    }
+}
+
+/// Estimate and actions of the preview. It scrolls past Android's 320 points.
 @MainActor
+private struct RoutePreviewFooter: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var coordinator: NavigationCoordinator
+    let destination: NavigationDestination?
+    let origin: EvRoutePoint?
+    let plan: () -> Void
+    let edit: () -> Void
+    let steps: () -> Void
+    let close: () -> Void
+    @State private var choosesApp = false
+
+    /// Another route may have just ended. Its preview is never this one's.
+    private var isCurrent: Bool { destination != nil && coordinator.destination?.id == destination?.id }
+    private var hasRoute: Bool { isCurrent && coordinator.origin != nil && coordinator.phase != .active(.arrived) }
+    private var isWaiting: Bool {
+        guard isCurrent else { return false }
+        return coordinator.phase == .planning || coordinator.phase == .permissionRequested
+    }
+
+    var body: some View {
+        BoundedColumn(limit: typeSize.isAccessibilitySize ? 420 : 320) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    if isCurrent, coordinator.phase == .active(.arrived) {
+                        Button(String(localized: "android.action_dismiss"), action: close).buttonStyle(.abastevoWideFilled)
+                            .accessibilityIdentifier("map.route.done")
+                    } else {
+                        content
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .foregroundStyle(AbastevoTheme.primary(scheme))
+        .routeCard(scheme, shadow: 6)
+    }
+
+    @ViewBuilder private var content: some View {
+        if hasRoute {
+            Text(DriveFormat.estimate(metres: coordinator.distance, seconds: coordinator.travelTime))
+                .font(.titleLarge.monospacedDigit())
+                .accessibilityIdentifier("map.route.estimate")
+        }
+        RouteStatus(viewModel: viewModel, coordinator: coordinator, destination: destination, isCurrent: isCurrent)
+        if hasRoute {
+            tolls
+            startButton
+        } else if destination?.isRoutable == true, !isWaiting {
+            Button(String(localized: "map.route.calculate"), action: plan)
+                .buttonStyle(.abastevoWideFilled)
+                .accessibilityIdentifier("map.route.calculate")
+        }
+        if let destination, destination.isRoutable, !destination.staysInApp { externalButton(destination) }
+        actions
+        if hasRoute {
+            Text(String(localized: "map.active.background_notice"))
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+        }
+    }
+
+    /// Android's toll row goes here, after the duration line: `RouteTollsSection` takes `coordinator.legs`.
+    @ViewBuilder private var tolls: some View { EmptyView() }
+
+    private var startButton: some View {
+        Button(String(localized: "android.map23_start")) {
+            if let scope = viewModel.currentSavedMapScope { coordinator.start(in: scope) }
+        }
+        .buttonStyle(.abastevoWideFilled)
+        .disabled(viewModel.currentSavedMapScope == nil)
+        .accessibilityIdentifier("map.route.start")
+    }
+
+    private var actions: some View {
+        FlowRow(spacing: 8, lineSpacing: 8) {
+            Button(String(localized: "android.map_route_edit"), action: edit)
+                .buttonStyle(.abastevoOutlined)
+                .accessibilityIdentifier("map.route.edit")
+            if hasRoute, !coordinator.maneuvers.isEmpty {
+                Button(String(localized: "android.map_route_steps"), action: steps)
+                    .buttonStyle(.abastevoText)
+                    .accessibilityIdentifier("map.route.steps")
+            }
+        }
+    }
+
+    // MARK: Other maps app
+
+    private func externalButton(_ destination: NavigationDestination) -> some View {
+        Button(String(localized: "android.map_route_external")) {
+            if waze(destination) == nil { openAppleMaps(destination) } else { choosesApp = true }
+        }
+        .buttonStyle(.abastevoWideOutlined)
+        .accessibilityIdentifier("map.route.external")
+        .confirmationDialog(
+            Text(String(localized: "android.map_route_external")), isPresented: $choosesApp, titleVisibility: .visible
+        ) {
+            Button(String(localized: "map.route.open_apple_maps")) { openAppleMaps(destination) }
+            if let url = waze(destination) {
+                Button(String(localized: "map.route.open_waze")) { UIApplication.shared.open(url) }
+            }
+            Button(String(localized: "android.action_cancel"), role: .cancel) {}
+        }
+    }
+
+    private func waze(_ destination: NavigationDestination) -> URL? {
+        guard destination.allowsWaze else { return nil }
+        return URL(string: "https://waze.com/ul?ll=\(destination.latitude),\(destination.longitude)&navigate=yes")
+    }
+
+    private func openAppleMaps(_ destination: NavigationDestination) {
+        NavigationCoordinator.mapItem(destination.point).openInMaps(
+            launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving]
+        )
+    }
+}
+
+/// What the preview waits for, what went wrong and what the driver has to check.
+@MainActor
+struct RouteStatus: View {
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var coordinator: NavigationCoordinator
+    let destination: NavigationDestination?
+    var isCurrent = true
+
+    var body: some View {
+        if let destination, !destination.isRoutable {
+            failure(String(localized: "map.route.destination_unverified"))
+        } else if isCurrent {
+            phase
+            if coordinator.recoveryFailed, destination?.staysInApp == false {
+                failure(String(localized: "map.active.recovery_failed"))
+            }
+            if destination?.approximateEntrance == true { note(String(localized: "android.map_route_approximate")) }
+            if coordinator.hasRoadNotices { note(String(localized: "ev.trip.road_warning")) }
+            if destination?.asksForUnsupportedRoads == true { note(String(localized: "map.route.avoid_unsupported")) }
+        }
+    }
+
+    @ViewBuilder private var phase: some View {
+        switch coordinator.phase {
+        case .planning: waiting(String(localized: "android.map_route_calculating"))
+        case .permissionRequested: waiting(String(localized: "android.map_route_locating"))
+        case .originUnavailable:
+            if viewModel.isRouteLocationAuthorized {
+                failure(String(localized: "android.map22_fix_error"))
+            } else {
+                denied
+            }
+        case .permissionDenied: denied
+        case .providerFailed: failure(String(localized: "map.route.failed"))
+        case .idle, .preview, .active: EmptyView()
+        }
+    }
+
+    @ViewBuilder private var denied: some View {
+        failure(String(localized: "android.map_route_denied"))
+        Button(String(localized: "map.active.open_settings")) {
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        }
+        .buttonStyle(.abastevoText)
+    }
+
+    private func waiting(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(text).font(.bodyLarge)
+            ProgressView().progressViewStyle(.linear)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func failure(_ text: String) -> some View {
+        Text(text)
+            .font(.bodyLarge)
+            .foregroundStyle(AbastevoTheme.error(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.bodySmall).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Every instruction of the route, over the map. Closing it keeps the destination.
+struct RouteStepsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    let steps: [String]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            MapSheetHeader(
+                title: String(localized: "android.map_route_steps"), closeLabel: String(localized: "android.feed_close"),
+                closeIdentifier: "guidance.closeSteps"
+            ) { dismiss() }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    if steps.isEmpty { Text(String(localized: "android.map_no_results")).font(.bodyLarge) }
+                    ForEach(steps.indices, id: \.self) { index in
+                        Text(verbatim: "\(index + 1). \(steps[index])")
+                            .font(.bodyLarge)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("guidance.step.\(index)")
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+            }
+        }
+        .foregroundStyle(AbastevoTheme.primary(scheme))
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
+        .presentationDetents([.height(480), .large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
+    }
+}
+
+/// Guidance that runs or was cut off, as a pill over the map.
 struct ActiveNavigationResumeButton: View {
     @ObservedObject var navigation: NavigationCoordinator
     let scope: SavedMapScope?
     let resume: (NavigationDestination) -> Void
     @State private var deciding = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if navigation.hasSession, let destination = navigation.destination {
             Button {
                 resume(destination)
             } label: {
-                Label(String(localized: "map.active.open"), systemImage: "location.north.line.fill")
+                MapPillLabel(title: String(localized: "map.active.open")) {
+                    AbIcon("navigation", size: 20).foregroundStyle(AbastevoTheme.accent(scheme))
+                }
             }
-            .buttonStyle(.abastevoOutlined)
+            .buttonStyle(.plain)
         } else if let scope, navigation.recovery != nil || navigation.recoveryFailed {
             Button { deciding = true } label: {
                 if navigation.recoveryFailed {
-                    Label(String(localized: "map.active.recovery_failed"), systemImage: "exclamationmark.triangle")
+                    MapPillLabel(title: String(localized: "map.active.recovery_failed")) {
+                        AbIcon("warning_amber_outlined", size: 20).foregroundStyle(AbastevoTheme.error(scheme))
+                    }
                 } else {
-                    Label(String(localized: "android.map23_resume"), systemImage: "arrow.clockwise.circle")
+                    MapPillLabel(title: String(localized: "android.map23_resume")) {
+                        AbIcon("restore", size: 20).foregroundStyle(AbastevoTheme.accent(scheme))
+                    }
                 }
             }
-            .buttonStyle(.abastevoOutlined)
+            .buttonStyle(.plain)
             .accessibilityIdentifier("map.guidance.recovery")
             .confirmationDialog(
                 Text(navigation.recovery?.destination.label ?? String(localized: "map.active.recovery_failed")),
@@ -412,97 +551,6 @@ struct ActiveNavigationResumeButton: View {
                 Button(String(localized: "android.action_cancel"), role: .cancel) {}
             }
             .onChange(of: scope) { _, _ in deciding = false }
-        }
-    }
-}
-
-@MainActor
-private struct NavigationPointPicker: View {
-    @Environment(\.dismiss) private var dismiss
-    let title: String
-    let mapCenter: CLLocationCoordinate2D?
-    let chose: (EvRoutePoint) -> Void
-    @State private var latitude = ""
-    @State private var longitude = ""
-    @State private var query = ""
-    @State private var results: [EvRoutePoint] = []
-    @State private var loading = false
-    @State private var unavailable = false
-
-    private var term: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    var body: some View {
-        NavigationStack {
-            CardPage {
-                if loading { ProgressView() }
-                if unavailable {
-                    Text(String(localized: "map.active.origin_failed"))
-                }
-                ForEach(Array(results.enumerated()), id: \.offset) { _, point in
-                    Button {
-                        chose(point)
-                        dismiss()
-                    } label: {
-                        SelectorCard(title: point.label) { AbIcon("location_on_outlined") }
-                    }
-                    .buttonStyle(.plain)
-                }
-                if let mapCenter, let point = try? SavedGeoPoint(latitude: mapCenter.latitude, longitude: mapCenter.longitude) {
-                    Button(String(localized: "android.map22_center")) { choose(point) }
-                }
-                FormField(String(localized: "android.map22_latitude"), text: $latitude)
-                    .keyboardType(.numbersAndPunctuation)
-                FormField(String(localized: "android.map22_longitude"), text: $longitude)
-                    .keyboardType(.numbersAndPunctuation)
-                Button(String(localized: "android.map22_coordinates")) {
-                    if let typed { choose(typed) }
-                }
-                .disabled(typed == nil)
-            }
-            .rootPageTitle(title)
-            .searchable(text: $query, prompt: String(localized: "map.active.search_origin"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { dismiss() }
-                }
-            }
-            .task(id: term) {
-                await search(term)
-            }
-        }
-    }
-
-    private var typed: SavedGeoPoint? { try? SavedGeoPoint.parse(latitude: latitude, longitude: longitude) }
-
-    private func choose(_ point: SavedGeoPoint) {
-        chose(NavigationDestination.labelled(point))
-        dismiss()
-    }
-
-    private func search(_ submitted: String) async {
-        results = []
-        unavailable = false
-        loading = submitted.count >= 2
-        guard loading else { return }
-        defer { if submitted == term { loading = false } }
-        do {
-            try await Task.sleep(for: .milliseconds(300))
-            let request = MKLocalSearch.Request()
-            request.naturalLanguageQuery = String(submitted.prefix(160))
-            request.resultTypes = [.address, .pointOfInterest]
-            let response = try await MKLocalSearch(request: request).start()
-            guard !Task.isCancelled, submitted == term else { return }
-            results = response.mapItems.prefix(20).compactMap { item in
-                let coordinate = item.placemark.coordinate
-                let name = item.name ?? ""
-                let address = item.placemark.title ?? ""
-                let label = address.hasPrefix(name) ? address : [name, address].filter { !$0.isEmpty }.joined(separator: " · ")
-                guard CLLocationCoordinate2DIsValid(coordinate), !label.isEmpty else { return nil }
-                return EvRoutePoint(latitude: coordinate.latitude, longitude: coordinate.longitude, label: label)
-            }
-            unavailable = results.isEmpty
-        } catch {
-            if !Task.isCancelled && submitted == term { unavailable = true }
         }
     }
 }

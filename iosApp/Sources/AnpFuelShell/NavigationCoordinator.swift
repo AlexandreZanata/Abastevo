@@ -32,6 +32,8 @@ public struct NavigationDestination: Identifiable {
     let stops: [EvRoutePoint]
     /// The saved route also asked to avoid ferries or unpaved roads.
     let asksForUnsupportedRoads: Bool
+    /// A saved route opens in the editor first, as on Android.
+    let opensEditor: Bool
 
     public init(title: String, latitude: Double, longitude: Double) {
         self.init(title: title, latitude: latitude, longitude: longitude, allowsWaze: false)
@@ -40,7 +42,8 @@ public struct NavigationDestination: Identifiable {
     init(
         title: String, latitude: Double, longitude: Double, allowsWaze: Bool, approximateEntrance: Bool = false,
         roads: NavigationRoadChoices = NavigationRoadChoices(), staysInApp: Bool = false,
-        origin: EvRoutePoint? = nil, stops: [EvRoutePoint] = [], asksForUnsupportedRoads: Bool = false
+        origin: EvRoutePoint? = nil, stops: [EvRoutePoint] = [], asksForUnsupportedRoads: Bool = false,
+        opensEditor: Bool = false
     ) {
         self.title = title
         self.latitude = latitude
@@ -52,6 +55,7 @@ public struct NavigationDestination: Identifiable {
         self.origin = origin
         self.stops = stops
         self.asksForUnsupportedRoads = asksForUnsupportedRoads
+        self.opensEditor = opensEditor
     }
 
     /// A saved plan opens as a new route: only its points and roads to avoid were kept.
@@ -61,7 +65,7 @@ public struct NavigationDestination: Identifiable {
             title: plan.name, latitude: last.latitude, longitude: last.longitude, allowsWaze: false,
             roads: NavigationRoadChoices(avoidsTolls: plan.avoid.contains("TOLL"), avoidsMotorways: plan.avoid.contains("MOTORWAY")),
             origin: Self.labelled(first), stops: plan.points.dropFirst().dropLast().map { Self.labelled($0.point) },
-            asksForUnsupportedRoads: !plan.avoid.isDisjoint(with: ["FERRY", "UNPAVED"])
+            asksForUnsupportedRoads: !plan.avoid.isDisjoint(with: ["FERRY", "UNPAVED"]), opensEditor: true
         )
     }
 
@@ -188,6 +192,17 @@ final class NavigationCoordinator: ObservableObject {
     var distance: Double { routed?.distanceMeters ?? 0 }
     var travelTime: TimeInterval { routed?.expectedTravelTime ?? 0 }
 
+    /// The turn at the start of each step of the route, read from the shape of its road.
+    private var turns: [NavigationTurn?] = []
+
+    var nextTurn: NavigationTurn? {
+        guard let index = progress?.nextManeuver?.index, turns.indices.contains(index) else { return nil }
+        return turns[index]
+    }
+
+    /// Apple Maps wrote a notice about the roads of this route.
+    var hasRoadNotices: Bool { legs.contains { !$0.advisoryNotices.isEmpty } }
+
     var maneuvers: [String] {
         routed?.steps.map(\.instruction).filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? []
     }
@@ -224,6 +239,7 @@ final class NavigationCoordinator: ObservableObject {
             roads = NavigationRoadChoices(avoidsTolls: true)
         }
         install(route, legs: [])
+        turns = [nil, .left, .arrive]
         guidance = run
         hasSession = true
         consume(update)
@@ -488,7 +504,29 @@ final class NavigationCoordinator: ObservableObject {
     private func install(_ route: NavigationGuidanceRoute, legs: [MKRoute]) {
         routed = route
         self.legs = legs
+        turns = legs.flatMap(Self.turns)
         routeRevision = UUID()
+    }
+
+    private static func turns(_ leg: MKRoute) -> [NavigationTurn?] {
+        let shapes = leg.steps.map { ends($0.polyline) }
+        return shapes.indices.map { index in
+            if index == shapes.count - 1 { return .arrive }
+            return index == 0 ? nil : NavigationTurn.between(shapes[index - 1].last, shapes[index].first)
+        }
+    }
+
+    /// Only the two ends of a step show its turns, and a long road has thousands of points.
+    private static func ends(_ line: MKPolyline) -> (first: [EvRoutePoint], last: [EvRoutePoint]) {
+        let points = line.points()
+        let count = line.pointCount
+        func read(_ range: Range<Int>) -> [EvRoutePoint] {
+            range.map { index in
+                let place = points[index].coordinate
+                return EvRoutePoint(latitude: place.latitude, longitude: place.longitude)
+            }
+        }
+        return (read(0..<min(8, count)), read(max(0, count - 8)..<count))
     }
 
     private enum ProviderError: Error { case noRoute }

@@ -45,48 +45,17 @@ public struct SavedPlacesSheetView: View {
         let inventory = viewModel.visibleSavedMap
         NavigationStack {
             CardPage {
-                Text(String(localized: "android.map25_privacy")).font(.bodySmall).foregroundStyle(.secondary)
+                Text(String(localized: "android.map25_privacy")).font(.bodySmall)
                 if let status = message ?? viewModel.tripRecording.problem?.message ?? viewModel.savedMapMessage {
-                    PageNotice(text: status)
+                    Text(status).accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("saved.message")
                 }
                 recording
-                Button(String(localized: "android.map25_import")) {
-                    pickerScope = viewModel.currentSavedMapScope
-                    showImporter = pickerScope != nil
-                }
-                .buttonStyle(.abastevoWideFilled)
-                .disabled(viewModel.currentSavedMapScope == nil || operation != nil)
-                Button(String(localized: "android.map25_export_gpx")) { export(.everything, as: .gpx) }
-                    .disabled(!inventory.hasExportableRecords || operation != nil)
-                Button(String(localized: "android.map25_export_kml")) { export(.everything, as: .kml) }
-                    .disabled(!inventory.hasExportableRecords || operation != nil)
-                if operation != nil { ProgressView().frame(maxWidth: .infinity) }
-                PageSection(String(localized: "android.map25_places")) {
-                    if inventory.places.isEmpty, inventory.legacyPlaces.isEmpty { nothingSaved }
-                    ForEach(inventory.places) { place in
-                        row(title: place.name, subtitle: place.note, selection: .place(place.id))
-                        #if os(iOS)
-                        if let station = place.stationId, CommunityWire.isUuid(station),
-                           let input = PersonalInboxModel.Context(viewModel), input.owner != nil {
-                            FavoriteAlertButton(host: viewModel, model: viewModel.personalInbox,
-                                                input: input, place: place, station: station)
-                                .id(input.owner?.sessionFamilyId)
-                        }
-                        #endif
-                    }
-                    ForEach(inventory.legacyPlaces) { place in
-                        row(title: place.title, subtitle: place.subtitle, selection: .legacyPlace(place.id))
-                    }
-                }
-                PageSection(String(localized: "android.map25_trips")) {
-                    if inventory.trips.isEmpty, inventory.legacyTrips.isEmpty { nothingSaved }
-                    ForEach(inventory.trips) { trip in
-                        row(title: trip.name, subtitle: summary(trip), selection: .trip(trip.id), plan: NavigationDestination(plan: trip))
-                    }
-                    ForEach(inventory.legacyTrips) { trip in
-                        row(title: trip.title, subtitle: legacyTripSummary(trip), selection: .legacyTrip(trip.id))
-                    }
-                }
+                files(canExport: inventory.hasExportableRecords)
+                places(inventory)
+                trips(inventory)
+                Button(String(localized: "android.map_downloads_ok")) { dismiss() }
+                    .buttonStyle(.abastevoWideFilled)
+                    .accessibilityIdentifier("saved.back")
             }
             .rootPageTitle(String(localized: "android.map25_title"))
             .toolbar {
@@ -126,27 +95,82 @@ public struct SavedPlacesSheetView: View {
         .onDisappear { clearPending() }
     }
 
-    private var nothingSaved: some View {
-        Text(String(localized: "android.map25_empty")).foregroundStyle(.secondary)
+    private func heading(_ text: String) -> some View {
+        Text(text).font(.titleMedium).accessibilityAddTraits(.isHeader)
     }
 
-    private var recording: some View {
-        PageSection(String(localized: "android.map25_recording_title")) {
-            Text(String(localized: "map.recording.notice")).font(.bodySmall).foregroundStyle(.secondary)
-            if let points = viewModel.tripRecording.keptPoints {
-                Text(String(format: String(localized: "android.map25_recording_active"), locale: Locale.current, Int64(points)))
-                    .font(.titleMedium.monospacedDigit())
+    private var nothingSaved: some View {
+        Text(String(localized: "android.map25_empty")).font(.bodySmall)
+    }
+
+    @ViewBuilder private var recording: some View {
+        heading(String(localized: "android.map25_recording_title"))
+        Text(String(localized: "map.recording.notice")).font(.bodySmall)
+        if let points = viewModel.tripRecording.keptPoints {
+            Text(String(format: String(localized: "android.map25_recording_active"), locale: Locale.current, Int64(points)))
+                .monospacedDigit()
+            FlowRow(spacing: 8, lineSpacing: 8) {
                 Button(String(localized: "android.map25_record_stop_save")) { finishRecording(save: true) }
-                    .buttonStyle(.abastevoWideFilled)
+                    .buttonStyle(.abastevoFilled)
                 Button(String(localized: "android.map25_record_discard")) { finishRecording(save: false) }
-            } else {
-                Button(String(localized: "android.map25_record_start")) {
-                    message = nil
-                    viewModel.startTripRecording(name: recordingName())
-                }
-                .buttonStyle(.abastevoWideFilled)
-                .disabled(viewModel.currentSavedMapScope == nil)
+                    .buttonStyle(.abastevoOutlined)
             }
+        } else {
+            Button(String(localized: "android.map25_record_start")) {
+                message = nil
+                viewModel.startTripRecording(name: recordingName())
+            }
+            .buttonStyle(.abastevoFilled)
+            .disabled(viewModel.currentSavedMapScope == nil)
+        }
+    }
+
+    private func files(canExport: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FlowRow(spacing: 8, lineSpacing: 8) {
+                Button(String(localized: "android.map25_import")) {
+                    pickerScope = viewModel.currentSavedMapScope
+                    showImporter = pickerScope != nil
+                }
+                .buttonStyle(.abastevoFilled)
+                .disabled(viewModel.currentSavedMapScope == nil || operation != nil)
+                Button(String(localized: "android.map25_export_gpx")) { export(.everything, as: .gpx) }
+                    .buttonStyle(.abastevoOutlined)
+                    .disabled(!canExport || operation != nil)
+                Button(String(localized: "android.map25_export_kml")) { export(.everything, as: .kml) }
+                    .buttonStyle(.abastevoOutlined)
+                    .disabled(!canExport || operation != nil)
+            }
+            if operation != nil { ProgressView().progressViewStyle(.linear) }
+        }
+    }
+
+    @ViewBuilder private func places(_ inventory: SavedMapInventory) -> some View {
+        heading(String(localized: "android.map25_places"))
+        if inventory.places.isEmpty, inventory.legacyPlaces.isEmpty { nothingSaved }
+        ForEach(inventory.places) { place in
+            row(title: place.name, detail: place.note, selection: .place(place.id))
+            #if os(iOS)
+            if let station = place.stationId, CommunityWire.isUuid(station),
+               let input = PersonalInboxModel.Context(viewModel), input.owner != nil {
+                FavoriteAlertButton(host: viewModel, model: viewModel.personalInbox, input: input, place: place, station: station)
+                    .id(input.owner?.sessionFamilyId)
+            }
+            #endif
+        }
+        ForEach(inventory.legacyPlaces) { place in
+            row(title: place.title, detail: place.subtitle, selection: .legacyPlace(place.id))
+        }
+    }
+
+    @ViewBuilder private func trips(_ inventory: SavedMapInventory) -> some View {
+        heading(String(localized: "android.map25_trips"))
+        if inventory.trips.isEmpty, inventory.legacyTrips.isEmpty { nothingSaved }
+        ForEach(inventory.trips) { trip in
+            row(title: trip.name, detail: summary(trip), selection: .trip(trip.id), plan: NavigationDestination(plan: trip))
+        }
+        ForEach(inventory.legacyTrips) { trip in
+            row(title: trip.title, detail: legacyTripSummary(trip), selection: .legacyTrip(trip.id))
         }
     }
 
@@ -164,40 +188,26 @@ public struct SavedPlacesSheetView: View {
     }
 
     private func row(
-        title: String, subtitle: String?, selection: SavedMapStore.Selection, plan: NavigationDestination? = nil
+        title: String, detail: String?, selection: SavedMapStore.Selection, plan: NavigationDestination? = nil
     ) -> some View {
-        HStack(spacing: 4) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.titleMedium)
-                if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle).font(.bodySmall).foregroundStyle(.secondary)
-                }
+        SavedRecordRow(
+            title: title, detail: detail, isBusy: operation != nil,
+            open: plan.map { plan in { route = plan } },
+            export: isLegacyTrip(selection) ? nil : { export(selection, as: .gpx) }
+        ) {
+            do {
+                try viewModel.deleteSavedMap(selection)
+                message = nil
+            } catch {
+                show(error)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let plan {
-                Button { route = plan } label: {
-                    Text(String(localized: "android.map25_open")).font(.labelLarge).frame(minWidth: 44, minHeight: 44)
-                }
-                .accessibilityLabel(String(localized: "android.map25_open") + " · " + title)
-            }
-            if case .legacyTrip = selection { } else {
-                Button { export(selection, as: .gpx) } label: { AbIcon("share_outlined").frame(width: 44, height: 44) }
-                    .disabled(operation != nil)
-                    .accessibilityLabel(String(localized: "android.map25_export_one") + " · " + title)
-            }
-            Button(role: .destructive) {
-                do {
-                    try viewModel.deleteSavedMap(selection)
-                    message = nil
-                } catch {
-                    show(error)
-                }
-            } label: {
-                AbIcon("delete_outline").frame(width: 44, height: 44)
-            }
-            .accessibilityLabel(String(localized: "android.map25_delete") + " · " + title)
         }
-        .buttonStyle(.plain)
+    }
+
+    /// A trip of the first versions has no points to export.
+    private func isLegacyTrip(_ selection: SavedMapStore.Selection) -> Bool {
+        if case .legacyTrip = selection { return true }
+        return false
     }
 
     private func summary(_ trip: SavedMapTrip) -> String {
@@ -321,6 +331,41 @@ public struct SavedPlacesSheetView: View {
         pendingImport = nil
         document = nil
         message = nil
+    }
+}
+
+/// A saved place or trip with Android's text buttons. They go below the name when the text is large.
+private struct SavedRecordRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let title: String
+    let detail: String?
+    let isBusy: Bool
+    let open: (() -> Void)?
+    let export: (() -> Void)?
+    let delete: () -> Void
+
+    private var text: String {
+        [title, detail ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        let layout = typeSize > .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 0))
+        layout {
+            Text(text).font(.bodyLarge).frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 0) {
+                if let open { action(String(localized: "android.map25_open"), perform: open) }
+                if let export { action(String(localized: "android.map25_export_one"), perform: export).disabled(isBusy) }
+                action(String(localized: "android.map25_delete"), perform: delete)
+            }
+            .fixedSize(horizontal: typeSize <= .xxLarge, vertical: false)
+        }
+    }
+
+    private func action(_ name: String, perform: @escaping () -> Void) -> some View {
+        Button(name, action: perform)
+            .buttonStyle(.abastevoText)
+            .accessibilityLabel(name + " · " + title)
     }
 }
 
