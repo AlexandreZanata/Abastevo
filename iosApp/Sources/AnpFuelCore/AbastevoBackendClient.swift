@@ -165,6 +165,15 @@ public enum ApiEnvironment: String, CaseIterable, Codable, Sendable {
 
     public var origin: String { rawValue }
 
+    /// Only a debug build offers the other servers. A released app always talks to the official one.
+    public static var canBeChosen: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }
+
     public var localizedLabel: String {
         switch self {
         case .staging: return String(localized: "origin.official", bundle: CoreLocalization.bundle)

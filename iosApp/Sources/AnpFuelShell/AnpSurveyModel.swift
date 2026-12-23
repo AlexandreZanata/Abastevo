@@ -563,8 +563,7 @@ public final class AnpSurveyModel: ObservableObject {
             return false
         }
         reloadLocal()
-        // Another week chosen elsewhere ends the wait for the first one.
-        if !id.isEmpty, !firstSurvey.isRunning, firstSurvey.phase != .idle, firstSurvey.week?.id != id { firstRun.cancel() }
+        if !id.isEmpty { firstRun.weekChosen(id) }
         return true
     }
 
@@ -751,7 +750,7 @@ public final class AnpSurveyModel: ObservableObject {
 enum AnpWeekText {
     static func compact(_ week: AnpSurveyWeekRef) -> String {
         short(week, language: Locale.current.language.languageCode?.identifier ?? "en")
-            ?? format(startIso: week.startIso, endIso: week.endIso, dateStyle: .abbreviated)
+            ?? abbreviated(startIso: week.startIso, endIso: week.endIso)
     }
 
     /// Android's compact week: "8–14 nov. 2026" and "Nov 8–14, 2026". Other languages keep the system's form.
@@ -776,19 +775,18 @@ enum AnpWeekText {
     }
 
     static func range(startIso: String, endIso: String) -> String {
-        format(startIso: startIso, endIso: endIso, dateStyle: .numeric)
+        AnpCalendar.mediumRange(startIso: startIso, endIso: endIso, locale: .current) ?? "—"
     }
 
     static func day(_ iso: String) -> String {
-        guard let date = AnpCalendar.parseIsoDay(iso) else { return "—" }
-        return date.formatted(Date.FormatStyle(date: .numeric, time: .omitted, timeZone: .gmt))
+        AnpCalendar.mediumDay(iso, locale: .current) ?? "—"
     }
 
-    private static func format(startIso: String, endIso: String, dateStyle: Date.IntervalFormatStyle.DateStyle) -> String {
+    private static func abbreviated(startIso: String, endIso: String) -> String {
         guard let start = AnpCalendar.parseIsoDay(startIso),
               let end = AnpCalendar.parseIsoDay(endIso), start <= end else { return "—" }
         if start == end { return day(startIso) }
-        return (start..<end).formatted(Date.IntervalFormatStyle(date: dateStyle, time: .omitted, timeZone: .gmt))
+        return (start..<end).formatted(Date.IntervalFormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt))
     }
 
     static func bytes(_ count: Int64) -> String {

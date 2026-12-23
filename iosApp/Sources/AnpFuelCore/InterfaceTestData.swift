@@ -146,7 +146,10 @@ public enum InterfaceTestData {
             }
             let digest = AnpSourceFileDigest(url: AnpEndpoints.listingPageUrl, sha256: String(repeating: "0", count: 64), bytes: 1_024)
             _ = try? store.save(
-                entry: AnpSurveyCatalogEntry(week: week, summaryUrl: "", stationUrl: "", publishedOnIso: week.endIso),
+                entry: AnpSurveyCatalogEntry(
+                    week: week, summaryUrl: "", stationUrl: "", publishedOnIso: week.endIso,
+                    operationalNote: age == 0 ? "Aviso de exemplo: nem todas as cidades foram pesquisadas." : nil
+                ),
                 summary: AnpSummaryImport(week: week, averages: averages, quarantinedRows: 0), summarySource: digest,
                 stations: AnpStationImport(stations: rows, quarantinedRows: 0), stationSource: digest, scope: .MT, now: now
             )

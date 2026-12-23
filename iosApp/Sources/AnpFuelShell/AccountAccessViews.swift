@@ -273,11 +273,8 @@ struct AccountReauthenticationSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(String(localized: "android.auth_reauthenticate_title"))
-                .font(.titleMedium)
+                .font(.headlineSmall)
                 .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "android.auth_error_fresh_login"))
-                .font(.bodyMedium)
-                .foregroundStyle(.secondary)
             if access.profile?.hasAccountKey != false {
                 FormField(String(localized: "android.auth_key_label"), text: $access.keyEntry, isSecure: true)
                     .textInputAutocapitalization(.never)

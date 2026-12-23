@@ -526,6 +526,9 @@ public final class AppStateViewModel: ObservableObject {
         followedCity = city
     }
 
+    /// The first city has none before it to go back to.
+    var canUndoCityFollow: Bool { !(previousCityCode ?? "").isEmpty }
+
     func undoCityFollow() {
         guard let previousCityCode, let followedCity, selectedMunicipality == followedCity else { return }
         var next = snapshot

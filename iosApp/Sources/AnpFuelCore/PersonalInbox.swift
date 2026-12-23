@@ -29,6 +29,11 @@ public struct PersonalNotice: Codable, Equatable, Identifiable, Sendable {
     public var read: Bool
     public var weeks: Weeks?
 
+    /// At most three fuels, the largest drops, so that the text also fits a system notification.
+    public static func shortList(_ drops: [Drop], fuel: (Drop) -> String) -> String {
+        drops.prefix(3).map(fuel).joined(separator: ", ")
+    }
+
     public var local: Bool {
         switch content {
         case .week, .city, .vehicle, .weather: return true

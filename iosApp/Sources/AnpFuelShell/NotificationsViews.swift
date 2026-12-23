@@ -209,13 +209,22 @@ private struct WeeklyAlertCard: View {
     }
 }
 
+/// One wording for the list and for the system notification (Android `NotificationTextFormatter`).
+enum PersonalNoticeText {
+    static func money(_ amount: Int64) -> String {
+        AnpPriceRounding.formatBrl(milli: amount, locale: .current)
+    }
+
+    static func cityDrops(_ drops: [PersonalNotice.Drop]) -> String {
+        PersonalNotice.shortList(drops) { drop in
+            String(localized: "android.notifications_city_drop_fuel", defaultValue: "\(drop.fuel.localizedName) \(money(drop.price)) (−\(money(drop.difference)))")
+        }
+    }
+}
+
 private struct PersonalInboxRow: View {
     let item: PersonalNotice
     @Environment(\.colorScheme) private var colorScheme
-
-    private func money(_ amount: Int64) -> String {
-        AnpPriceRounding.formatBrl(milli: amount, locale: .current)
-    }
 
     private var text: (icon: String, title: String, detail: String) {
         switch item.content {
@@ -233,18 +242,15 @@ private struct PersonalInboxRow: View {
             return ("highlight_off_outlined", String(localized: "android.notifications_contribution_rejected_title"),
                     String(localized: "android.notifications_contribution_rejected_body", defaultValue: "\(name). Check My contributions for the reason."))
         case .city(let city, let drops):
-            let detail = drops.map { drop in
-                String(localized: "android.notifications_city_drop_fuel", defaultValue: "\(drop.fuel.localizedName) \(money(drop.price)) (−\(money(drop.difference)))")
-            }.joined(separator: " · ")
             return ("trending_down",
                     String(localized: "android.notifications_city_drop_title", defaultValue: "Fuel got cheaper in \(city.name), \(city.state.rawValue)"),
-                    detail)
+                    PersonalNoticeText.cityDrops(drops))
         case .week(let week):
             return ("calendar_month_outlined", String(localized: "android.notifications_new_week_title"),
                     String(localized: "android.notifications_new_week_body", defaultValue: "Prices for \(AnpWeekText.range(week)) are available."))
         case .vehicle(let name, let price):
             return ("trending_down", String(localized: "android.notifications_vehicle_drop_title"),
-                    String(localized: "android.notifications_vehicle_drop_body", defaultValue: "\(name) is now \(money(price))"))
+                    String(localized: "android.notifications_vehicle_drop_body", defaultValue: "\(name) is now \(PersonalNoticeText.money(price))"))
         case .weather(let alert, let city):
             return (WeatherAlertText.icon(alert.severity), WeatherAlertText.title(alert), WeatherAlertText.body(alert, city: city))
         }

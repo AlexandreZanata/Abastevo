@@ -129,6 +129,42 @@ final class FirstSurveyDownloadTests: XCTestCase {
         XCTAssertEqual(fixture.imported, [latest.id, older.id, older.id])
     }
 
+    /// Android cancels the first download for any week chosen in the list. A failed one held the chosen city for ever.
+    func testAWeekChosenElsewhereEndsTheWait() async {
+        let fixture = Fixture()
+        fixture.failures[latest.id] = 1
+        let download = download(fixture)
+        download.start()
+        let failed = await download.settled()
+        XCTAssertEqual(failed.phase, .failed)
+        XCTAssertTrue(failed.holdsCityChoice)
+
+        download.weekChosen(latest.id)
+        XCTAssertEqual(download.state, FirstSurveyState())
+        XCTAssertFalse(download.state.holdsCityChoice)
+
+        download.start()
+        let ready = await download.settled()
+        download.weekChosen(latest.id)
+        XCTAssertEqual(download.state, ready, "The week of a finished download is no other choice")
+        download.weekChosen(older.id)
+        XCTAssertEqual(download.state.phase, .idle)
+    }
+
+    /// The import itself makes its week the chosen one before it ends.
+    func testARunningDownloadIsNotEndedByTheWeekItInstalls() async {
+        let fixture = Fixture()
+        fixture.endless = [latest.id]
+        let download = download(fixture)
+        download.start()
+        download.weekChosen(latest.id)
+        XCTAssertEqual(download.state.phase, .discovering)
+        await wait { fixture.imported == [self.latest.id] }
+        download.weekChosen(latest.id)
+        XCTAssertEqual(download.state.phase, .importing)
+        download.cancel()
+    }
+
     func testAFailedOrEmptyListIsAskedForAgain() async {
         let fixture = Fixture()
         fixture.catalogFails = true

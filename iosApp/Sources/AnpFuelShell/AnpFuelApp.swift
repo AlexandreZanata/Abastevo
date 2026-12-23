@@ -152,6 +152,7 @@ public struct AbastevoRootView: View {
                 viewModel.trainingConsent.foregrounded()
                 viewModel.anpSurvey.automaticSyncIfDue()
                 viewModel.publicCatalog.syncIfDue()
+                Task { await viewModel.followCityIfDue() }
             } else {
                 #if os(iOS)
                 if phase == .background {

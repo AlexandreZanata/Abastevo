@@ -16,6 +16,7 @@ public struct MasterFaqSheetView: View {
     @State private var showingCharging = false
     @State private var showingActions = false
     @State private var selectedVehicle: String?
+    @StateObject private var connection = ConnectionWatch()
 
     private var examples: [(title: String, text: String)] {
         [
@@ -39,7 +40,9 @@ public struct MasterFaqSheetView: View {
     public var body: some View {
         NavigationStack {
             CardPage(spacing: 8) {
-                if app.isOfflineSimulation { StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning) }
+                if app.isOfflineSimulation || !connection.isOnline {
+                    StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
+                }
                 FormField(String(localized: "android.master_explore_hint"), text: Binding(
                     get: { question },
                     set: { input in
@@ -83,7 +86,11 @@ public struct MasterFaqSheetView: View {
                 }
             }
         }
-        .onAppear { if week == nil { week = survey.displayWeek } }
+        .onAppear {
+            connection.start()
+            if week == nil { week = survey.displayWeek }
+        }
+        .onDisappear { connection.stop() }
         .pageCover(isPresented: $showingActions) {
             if case let .official(.actions, state) = intent {
                 OfficialOccurrenceExplorerView(viewModel: app, initialFilter: OccurrenceFilter(state: state))
@@ -366,9 +373,13 @@ private struct ExplorePriceResults: View {
     @State private var selectedStation: StationRecord?
     @State private var lookingUp: String?
     @State private var lookupFailed = false
+    @StateObject private var connection = ConnectionWatch()
 
     var body: some View {
         CardPage {
+            if app.isOfflineSimulation || !connection.isOnline {
+                StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
+            }
             PageSection {
                 Text(query.fuel.localizedName + " · " + query.fuel.shortUnitLabel).font(.titleMedium)
                 Text(query.city?.displayTitle ?? query.state?.fullName ?? String(localized: "region.brazil"))
@@ -386,6 +397,8 @@ private struct ExplorePriceResults: View {
             footer
         }
         .pageTitle(String(localized: "android.master_explore_results"))
+        .onAppear { connection.start() }
+        .onDisappear { connection.stop() }
         .task(id: ticket) { await load(ticket) }
         .task(id: lookingUp) { if let id = lookingUp { await open(id) } }
         .pageCover(item: $selectedStation) { station in StationDetailSheetView(viewModel: app, station: station) }
@@ -442,7 +455,7 @@ private struct ExplorePriceResults: View {
         if loading {
             ProgressView().frame(maxWidth: .infinity)
         } else if app.isOfflineSimulation {
-            StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
+            EmptyView()
         } else if let failure {
             ErrorStateView(message: failure) { request(append: false) }
         } else if results?.cursor != nil {
@@ -536,9 +549,13 @@ private struct ExploreSanctionResults: View {
     @State private var append = false
     @State private var loading = false
     @State private var failed = false
+    @StateObject private var connection = ConnectionWatch()
 
     var body: some View {
         CardPage {
+            if app.isOfflineSimulation || !connection.isOnline {
+                StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
+            }
             PageSection(String(localized: "region.brazil")) {
                 Text(String(localized: "questions.snapshots"))
                 Text(String(localized: "android.occurrence_no_guilt")).font(.bodySmall)
@@ -582,6 +599,8 @@ private struct ExploreSanctionResults: View {
             }
         }
         .pageTitle(ExploreRecordKind.infractions.title)
+        .onAppear { connection.start() }
+        .onDisappear { connection.stop() }
         .task(id: ticket) { await load(ticket) }
         .onChange(of: app.isOfflineSimulation) { _, _ in
             append = false
@@ -619,6 +638,7 @@ private struct ExploreAssaySearch: View {
     @State private var completed: UUID?
     @State private var loading = false
     @State private var failure = false
+    @StateObject private var connection = ConnectionWatch()
 
     private struct Request: Identifiable {
         let id = UUID()
@@ -641,7 +661,9 @@ private struct ExploreAssaySearch: View {
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(city == nil || StationDossierCodec.normalizedSearch(name).isEmpty || app.isOfflineSimulation)
             }
-            if app.isOfflineSimulation { StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning) }
+            if app.isOfflineSimulation || !connection.isOnline {
+                StatusBanner(text: String(localized: "android.banner_offline"), tone: .warning)
+            }
             ForEach(rows) { station in
                 LinkCard {
                     StationQualityView(viewModel: app, station: station, fuel: app.snapshot.selectedFuel)
@@ -668,6 +690,8 @@ private struct ExploreAssaySearch: View {
         .onChange(of: app.isOfflineSimulation) { _, _ in reset() }
         .task(id: request?.id) { if let request { await load(request) } }
         .pageTitle(ExploreRecordKind.assays.title)
+        .onAppear { connection.start() }
+        .onDisappear { connection.stop() }
     }
 
     private func reset() {

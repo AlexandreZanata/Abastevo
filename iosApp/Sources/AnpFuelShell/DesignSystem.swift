@@ -278,7 +278,8 @@ public struct AbastevoTopChromeBar: View {
 
             if showsCity {
                 Group {
-                    if showsWeek {
+                    // Without a survey on the device there is no week to show.
+                    if showsWeek && anp.displayWeek != nil {
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 0) {
                                 cityButton
