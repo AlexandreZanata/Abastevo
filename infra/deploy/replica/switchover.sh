@@ -54,6 +54,8 @@ old=$(replica "$OLD" status) new=$(replica "$NEW" status)
 # shellcheck disable=SC2016 # evaluated on the server
 image='k get "$API" -o json | jq -c "[.spec.template.spec.containers[].image]"'
 [ "$(on "$OLD" "$image")" = "$(on "$NEW" "$image")" ] || fail "the servers run different releases"
+different=$(comm -3 <(replica "$OLD" settings) <(replica "$NEW" settings) | awk '{ print $1 }' | sort -u | tr '\n' ' ')
+[ -z "$different" ] || fail "not equal on both servers: $different"
 # shellcheck disable=SC2016
 on "$NEW" 'curl -fsS -m 5 "$LOCAL_URL/health/ready"' >/dev/null || fail "the API of $NEW is not ready"
 # shellcheck disable=SC2016

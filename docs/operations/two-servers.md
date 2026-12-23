@@ -63,8 +63,10 @@ two servers for many minutes after a copy of about 800 MB. TCP kept working.
   address with both databases, own server first
   (`@abastevo-temp-db:5432,10.42.0.1:15432/`), and
   `target_session_attrs=read-write`.
-- Every other Secret and ConfigMap is equal on both servers. No server is a
-  backup of them: when both are lost they are lost.
+- Every Secret and ConfigMap is equal on both servers. **Change it on both on the
+  same day.** `abastevo-replica settings` prints a digest of each; a planned
+  change refuses to start while one differs. They are in no backup: when both
+  servers are lost they are lost.
 
 `replica.sh`, `sync.sh` and `link.sh` are installed as
 `/usr/local/sbin/abastevo-replica`, `abastevo-sync` and `abastevo-link`, by hand

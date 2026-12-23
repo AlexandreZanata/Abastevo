@@ -13,6 +13,7 @@
 #   replica.sh edge ROLE       alone, primary or follower: where the edge sends requests
 #   replica.sh schedules on|off   the CronJobs and timers of the primary
 #   replica.sh role ROLE       primary or follower: what the release agent does here
+#   replica.sh settings        names and digests of the Secrets and ConfigMaps
 #   replica.sh takeover        standby: the other server is dead, do everything here
 #   replica.sh last-position   end of the history of a database that was stopped
 #
@@ -202,6 +203,15 @@ takeover() {
   echo "replica: this server does everything now. Point the DNS records here, and never start the database of the other server again: take a new copy there (replica.sh copy)."
 }
 
+# One line for each object, to compare two servers. The digest hides the values;
+# do not publish it, a short value could be guessed from it.
+settings() {
+  k get secret,configmap -o json | jq -r '.items[]
+      | select(.metadata.name | IN("abastevo-replica", "kube-root-ca.crt") | not)
+      | [.kind + "/" + .metadata.name, ([.data, .binaryData] | tojson | @base64)] | @tsv' |
+    while IFS=$'\t' read -r name data; do printf '%s %s\n' "$name" "$(printf %s "$data" | sha256sum | cut -d' ' -f1)"; done | sort
+}
+
 schedules() {
   local suspend=true; [ "$1" = on ] && suspend=false
   for job in $CRONJOBS; do k patch cronjob "$job" -p "{\"spec\":{\"suspend\":$suspend}}" >/dev/null; done
@@ -225,9 +235,9 @@ last-position() {
 }
 
 case "${1:-}" in
-  last-position|open|close|copy|status|follow|promote|takeover|media) "$1" ;;
+  last-position|settings|open|close|copy|status|follow|promote|takeover|media) "$1" ;;
   hold) mkdir -p "$(dirname "$hold")"; touch "$hold"; echo "replica: writes are held" ;;
   unhold) rm -f "$hold"; echo "replica: writes are allowed" ;;
   edge|schedules|role) [ $# = 2 ] || die "$1 needs a value"; "$1" "$2" ;;
-  *) sed -n '2,24p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,25p' "$0" >&2; exit 2 ;;
 esac
