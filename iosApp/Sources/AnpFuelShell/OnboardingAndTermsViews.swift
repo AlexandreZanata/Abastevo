@@ -76,7 +76,7 @@ public struct TermsGateView: View {
 
     private var documents: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TermsDocumentLinks(includeDeletion: false)
+            TermsDocumentLinks()
             Text(String(localized: "android.terms_gate_point_purpose"))
             Text(String(localized: "android.terms_gate_point_community"))
             Text(String(localized: "android.terms_gate_point_privacy"))
@@ -156,7 +156,6 @@ private struct TermsDocumentLinks: View {
     @Environment(\.colorScheme) private var scheme
     @State private var failedAddress: String?
     @State private var selected: PublishedDocuments.Article?
-    let includeDeletion: Bool
 
     static func versions(_ terms: String, _ privacy: String) -> String {
         String(format: String(localized: "android.terms_gate_versions"), terms, privacy)
@@ -168,9 +167,6 @@ private struct TermsDocumentLinks: View {
                      edition: PublishedDocuments.current?.terms)
             document(String(localized: "android.terms_gate_read_privacy"), "https://abastevo.com.br/privacidade/",
                      edition: PublishedDocuments.current?.privacy)
-            if includeDeletion {
-                document(String(localized: "android.privacy_external_deletion"), "https://abastevo.com.br/excluir-conta/")
-            }
             if let failedAddress {
                 TermsFailureText(message: String(format: String(localized: "android.terms_gate_open_failed"), failedAddress))
             }
@@ -225,72 +221,6 @@ extension View {
             let question = String(localized: "android.week_picker_confirm_message", defaultValue: "Download and import ANP data for \(AnpWeekText.range(entry.week))? This may take a few minutes.")
             let note = entry.operationalNote.map { String(localized: "android.week_picker_operational_note", defaultValue: "Note: \($0)") }
             Text([question, note].compactMap { $0 }.joined(separator: "\n\n"))
-        }
-    }
-}
-
-public struct PrivacyDocumentSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject var viewModel: AppStateViewModel
-    @State private var confirming = false
-    @State private var removalFailed = false
-
-    public var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(String(localized: "privacy.controller")).font(.titleSmall)
-                    Text(String(localized: "privacy.policy_summary"))
-                    if let record = viewModel.acceptedTerms {
-                        acceptanceCard(record)
-                    }
-                    EnergiaCard {
-                        Text(String(localized: "android.privacy_rights_heading"))
-                            .font(.titleMedium).accessibilityAddTraits(.isHeader)
-                        Text(String(localized: "android.privacy_rights_body")).textSelection(.enabled)
-                        Button(String(localized: "privacy.ocr_consent")) {
-                            viewModel.activeSheet = .trainingConsent
-                        }
-                    }
-                }
-                .frame(maxWidth: 640, alignment: .leading)
-                .padding(20)
-            }
-            .rootPageTitle(String(localized: "privacy.policy_title"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { dismiss() }
-                }
-            }
-            .alert(String(localized: "android.terms_revoke_title"), isPresented: $confirming) {
-                Button(String(localized: "android.terms_revoke_confirm"), role: .destructive) {
-                    removalFailed = !viewModel.revokeTerms()
-                }
-                Button(String(localized: "android.action_cancel"), role: .cancel) {}
-            } message: {
-                Text(String(localized: "android.terms_revoke_body"))
-            }
-        }
-    }
-
-    private func acceptanceCard(_ record: TermsAcceptance) -> some View {
-        let local = Date(timeIntervalSince1970: TimeInterval(record.acceptedAtMillis) / 1_000)
-            .formatted(date: .abbreviated, time: .shortened)
-        return EnergiaCard {
-            Text(String(localized: "android.terms_record_heading"))
-                .font(.titleMedium).accessibilityAddTraits(.isHeader)
-            Text(String(format: String(localized: "android.terms_record_accepted"), local))
-            Text(TermsDocumentLinks.versions(record.termsVersion, record.privacyVersion))
-                .font(.bodySmall).foregroundStyle(.secondary)
-            TermsDocumentLinks(includeDeletion: true)
-            Button(String(localized: "android.terms_revoke"), role: .destructive) {
-                removalFailed = false
-                confirming = true
-            }
-            .buttonStyle(.abastevoOutlined)
-            if removalFailed {
-                TermsFailureText(message: String(localized: "android.terms_revoke_failed"))
-            }
         }
     }
 }

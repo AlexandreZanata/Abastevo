@@ -186,6 +186,7 @@ class IosAppIntegrityTests(unittest.TestCase):
             "LedgerViews.swift",
             "MapTabViews.swift",
             "OnboardingAndTermsViews.swift",
+            "ProfileHomeView.swift",
             "ProfileTabViews.swift",
         ]
         for fname in expected_shell:
@@ -402,7 +403,9 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertIn("enterprise.purgeOwnedData()", environment)
 
         # The hub is the real flow, wired to the coordinator; the placeholder is gone.
-        profile = (shell / "ProfileTabViews.swift").read_text(encoding="utf-8")
+        profile = "".join(
+            (shell / name).read_text(encoding="utf-8") for name in ("ProfileHomeView.swift", "ProfileTabViews.swift")
+        )
         self.assertNotIn("struct EnterpriseHubSheetView", profile)
         # As on Android: an invitation is always reachable; company mode stays closed without a company.
         self.assertRegex(
@@ -494,7 +497,7 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertEqual(project.count("SWIFT_ACTIVE_COMPILATION_CONDITIONS"), 1)
         self.assertIn("name = Debug;", project.split(flag, 1)[1].split("};", 2)[1])
         guard = "#if DEBUG && targetEnvironment(simulator)\n"
-        for name in ("InterfaceTestData", "InterfaceTestCompany"):
+        for name in ("InterfaceTestData", "InterfaceTestCompany", "InterfaceTestAccount"):
             data = (IOS_ROOT / f"Sources/AnpFuelCore/{name}.swift").read_text(encoding="utf-8")
             self.assertTrue(data.startswith(guard), name)
             self.assertTrue(data.rstrip().endswith("#endif"), name)

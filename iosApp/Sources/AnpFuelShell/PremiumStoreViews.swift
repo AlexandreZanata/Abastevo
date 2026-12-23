@@ -30,8 +30,11 @@ struct PremiumPlan: Identifiable {
 public final class PremiumStoreModel: ObservableObject {
     public enum Phase: Equatable {
         case idle, loading, purchasing, verifying, restoring
-        case message(String)
+        case message(String, next: Next = .none)
     }
+
+    /// The one step that can solve what a message says.
+    public enum Next: Equatable { case none, reload, signIn, restore, refused }
 
     @Published public private(set) var status: PremiumStatusWire?
     @Published private(set) var plans: [PremiumPlan] = []
@@ -65,6 +68,7 @@ public final class PremiumStoreModel: ObservableObject {
     private let onStatus: (PremiumStatusWire?, String, String) -> Void
     private var displayOwner: Owner?
     private var verifiedAt: Date?
+    private var profileReadAt: Date?
     private var generation = UUID()
     private var updates: Task<Void, Never>?
     private var storeRevision = UUID()
@@ -127,6 +131,7 @@ public final class PremiumStoreModel: ObservableObject {
         finished.removeAll()
         displayOwner = nil
         verifiedAt = nil
+        profileReadAt = nil
         approval = nil
         needsVerification = false
         isWorking = false
@@ -140,7 +145,7 @@ public final class PremiumStoreModel: ObservableObject {
         if let displayOwner, displayOwner != owner { invalidate() }
         guard let context = owner else {
             invalidate()
-            phase = .message(String(localized: "android.premium_signed_out_title"))
+            phase = .message(String(localized: "android.premium_signed_out_title"), next: .signIn)
             return
         }
         isWorking = true
@@ -221,6 +226,19 @@ public final class PremiumStoreModel: ObservableObject {
 
     public func refresh(withPlans: Bool = true) async {
         await perform { [self] context in await reload(context, withPlans: withPlans) }
+    }
+
+    func dismissMessage() {
+        if case .message = phase { phase = .idle }
+    }
+
+    /// The profile shows whether Premium is on. It opens often, so it reads the server at most once a minute.
+    func refreshIfStale() async {
+        guard owner != nil, !isOffline(), !isWorking,
+              profileReadAt.map({ -$0.timeIntervalSinceNow > 60 }) ?? true,
+              verifiedAt.map({ -$0.timeIntervalSinceNow > 60 }) ?? true else { return }
+        profileReadAt = Date()
+        await refresh(withPlans: false)
     }
 
     func openRewards(_ id: UUID) {
@@ -340,11 +358,11 @@ public final class PremiumStoreModel: ObservableObject {
             let loaded = try await loadPlans(ids, context: context)
             guard owner == context else { return }
             plans = loaded
-            phase = loaded.isEmpty ? .message(String(localized: "premium.app_store_offline")) : .idle
+            phase = loaded.isEmpty ? .message(String(localized: "premium.app_store_offline"), next: .reload) : .idle
         } catch {
             guard owner == context else { return }
             plans = []
-            phase = .message(String(localized: "premium.app_store_offline"))
+            phase = .message(String(localized: "premium.app_store_offline"), next: .reload)
         }
     }
 
@@ -405,9 +423,9 @@ public final class PremiumStoreModel: ObservableObject {
             switch error as? PremiumApiError {
             case .invalid, .denied, .authRequired:
                 onStatus(nil, context.account, context.origin)
-                phase = .message(String(localized: "premium.session_expired"))
+                phase = .message(String(localized: "premium.session_expired"), next: .signIn)
             default:
-                phase = .message(String(localized: "android.premium_offline"))
+                phase = .message(String(localized: "android.premium_offline"), next: .reload)
             }
             return nil
         }
@@ -420,7 +438,7 @@ public final class PremiumStoreModel: ObservableObject {
             for await event in entries {
                 guard owner == context, !Task.isCancelled else { return false }
                 guard case .verified(let transaction) = event else {
-                    phase = .message(String(localized: "premium.unverified_transaction"))
+                    phase = .message(String(localized: "premium.unverified_transaction"), next: .refused)
                     return false
                 }
                 guard transaction.productType == .autoRenewable else { continue }
@@ -430,9 +448,9 @@ public final class PremiumStoreModel: ObservableObject {
                 ) {
                 case .unrelated:
                     phase = .message(String(localized: "premium.ownership_unknown"))
-                case .unverified: phase = .message(String(localized: "premium.unverified_transaction"))
+                case .unverified: phase = .message(String(localized: "premium.unverified_transaction"), next: .refused)
                 case .otherOwner: phase = .message(String(localized: "premium.other_account"))
-                case .restore: phase = .message(String(localized: "premium.restore_existing"))
+                case .restore: phase = .message(String(localized: "premium.restore_existing"), next: .restore)
                 case .verify:
                     await process([event], kind: .verify, context: context)
                 }
@@ -460,7 +478,7 @@ public final class PremiumStoreModel: ObservableObject {
                 loaded = try await loadPlans(offer.products.map(\.productId), context: context)
             } catch {
                 guard owner == context else { return }
-                phase = .message(String(localized: "premium.app_store_offline"))
+                phase = .message(String(localized: "premium.app_store_offline"), next: .reload)
                 return
             }
             guard owner == context, approval == request else { return }
@@ -543,7 +561,7 @@ public final class PremiumStoreModel: ObservableObject {
                 try await AppStore.sync()
             } catch {
                 guard owner == context else { return }
-                phase = .message(String(localized: "premium.restore_offline"))
+                phase = .message(String(localized: "premium.restore_offline"), next: .reload)
                 return
             }
             var events: [VerificationResult<StoreKit.Transaction>] = []
@@ -573,7 +591,7 @@ public final class PremiumStoreModel: ObservableObject {
             }
         }
         guard !verified.isEmpty else {
-            if unverified { phase = .message(String(localized: "premium.unverified_transaction")) }
+            if unverified { phase = .message(String(localized: "premium.unverified_transaction"), next: .refused) }
             else if kind == .restore {
                 phase = approval != nil || status?.state == "PENDING"
                     ? .idle : .message(String(localized: "premium.no_subscription"))
@@ -597,7 +615,7 @@ public final class PremiumStoreModel: ObservableObject {
             if !catalog.isEmpty {
                 phase = .message(String(localized: "premium.other_account"))
             } else if unverified {
-                phase = .message(String(localized: "premium.unverified_transaction"))
+                phase = .message(String(localized: "premium.unverified_transaction"), next: .refused)
             } else {
                 phase = .message(String(localized: "premium.no_subscription"))
             }
@@ -657,396 +675,11 @@ public final class PremiumStoreModel: ObservableObject {
             phase = kind == .restore && status?.hasPaidSource == true
                 ? .message(String(localized: "android.premium_restore_done")) : .idle
         } else if failure == .authRequired {
-            phase = .message(String(localized: "premium.session_expired"))
+            phase = .message(String(localized: "premium.session_expired"), next: .signIn)
         } else if retry {
             phase = .message(String(localized: "premium.verify_retry"))
         } else {
-            phase = .message(String(localized: "android.premium_purchase_denied"))
+            phase = .message(String(localized: "android.premium_purchase_denied"), next: .refused)
         }
-    }
-}
-
-struct PremiumEntryButton: View {
-    var compact = false
-    var guest = false
-    let action: () -> Void
-
-    var body: some View {
-        GoldEntryCard(
-            title: compact ? String(localized: "premium.title") : String(localized: "android.premium_entry_title"),
-            subtitle: compact ? nil
-                : guest ? String(localized: "android.premium_vehicle_benefit") : String(localized: "android.premium_entry_subtitle"),
-            action: action
-        ) {
-            Image(systemName: "crown.fill").accessibilityHidden(true)
-        }
-    }
-}
-
-struct PremiumGuestOverview: View {
-    @ObservedObject var host: AppStateViewModel
-    @Environment(\.dismiss) private var dismiss
-    let signIn: () -> Void
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                RowsCard {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 12) {
-                            AbIcon("directions_car")
-                            Text(String(localized: "android.premium_vehicle_benefit")).font(.titleLarge)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isHeader)
-                        Text(String(localized: "android.premium_vehicle_benefit_detail")).font(.bodyMedium)
-                        RowDivider()
-                        StorePricePreview(host: host, all: true)
-                        Text(String(localized: "android.premium_signed_out_title")).font(.titleMedium)
-                        Text(String(localized: "android.premium_signed_out_message")).font(.bodyMedium)
-                        Button(action: signIn) {
-                            Text(String(localized: "android.profile_action_sign_in")).frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.abastevoFilled)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                }
-                .padding(16)
-            }
-            .rootPageTitle(String(localized: "premium.title"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { dismiss() }
-                }
-            }
-        }
-    }
-}
-
-public struct PremiumStoreSheetView: View {
-    @ObservedObject var model: PremiumStoreModel
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var rewardSheet = UUID()
-    @State private var confirmingApproval: PremiumApprovalRequest?
-
-    public init(model: PremiumStoreModel) {
-        self.model = model
-    }
-
-    public var body: some View {
-        NavigationStack {
-            CardPage {
-                statusSection
-                RewardOfferCard(model: model)
-                purchaseSection
-                capabilitiesSection
-                GroupTitle(text: String(localized: "android.premium_actions_section_title"))
-                RowsCard {
-                    ToolRow(icon: "refresh", title: String(localized: "android.premium_refresh_status")) {
-                        Task { await model.refresh() }
-                    }
-                    RowDivider()
-                    ToolRow(icon: "credit_card", title: String(localized: "premium.manage_app_store")) {
-                        model.showManageSheet = true
-                    }
-                    RowDivider()
-                    ToolRow(icon: "history", title: String(localized: "android.premium_restore")) {
-                        Task { await model.restore() }
-                    }
-                }
-                .disabled(model.isWorking)
-                Text(String(localized: "premium.cancel_and_delete")).font(.bodySmall).foregroundStyle(.secondary)
-                FlowRow {
-                    if let terms = PublicWebLinks.terms { Link(String(localized: "premium.terms_eula"), destination: terms) }
-                    if let privacy = PublicWebLinks.privacy { Link(String(localized: "premium.privacy_policy"), destination: privacy) }
-                }
-                .buttonStyle(.abastevoText)
-            }
-            .rootPageTitle(String(localized: "premium.title"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { dismiss() }
-                }
-            }
-            .manageSubscriptionsSheet(isPresented: $model.showManageSheet)
-            .confirmationDialog(
-                String(localized: "premium.recheck_title"),
-                isPresented: Binding(get: { confirmingApproval != nil }, set: { if !$0 { confirmingApproval = nil } }),
-                titleVisibility: .visible, presenting: confirmingApproval
-            ) { request in
-                Button(String(localized: "premium.recheck_confirm")) {
-                    Task { await model.recheckApproval(confirmed: request) }
-                }
-                Button(String(localized: "android.action_cancel"), role: .cancel) {}
-            } message: { _ in
-                Text(String(localized: "premium.recheck_detail"))
-            }
-            .onChange(of: model.approval?.id) { _, _ in confirmingApproval = nil }
-            .task {
-                model.openRewards(rewardSheet)
-                if !model.watching { await model.refresh() }
-            }
-            .onDisappear { model.closeRewards(rewardSheet) }
-            .refreshable { await model.refresh() }
-            .onChange(of: model.showManageSheet) { _, shown in
-                if !shown { Task { await model.refresh() } }
-            }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active && !model.isWorking && !model.showManageSheet {
-                    Task { await model.refresh() }
-                }
-            }
-        }
-    }
-
-    private var statusSection: some View {
-        PageSection(String(localized: "android.premium_status_section_title")) {
-            if let status = model.status {
-                Text(Self.stateLabel(status)).font(.titleMedium)
-                if let until = status.validUntil, status.hasPaidSource, let label = Self.dateLabel(until) {
-                    LabeledContent(String(localized: "premium.valid_until"), value: label)
-                }
-                ForEach(Array(status.tiers.enumerated()), id: \.offset) { _, tier in
-                    VStack(alignment: .leading, spacing: 4) {
-                        if tier.source == "ads", let until = tier.validUntil, let label = Self.dateLabel(until) {
-                            Text(String(format: String(localized: "android.premium_ads_earned_until"), label))
-                        } else {
-                            LabeledContent(String(localized: "premium.source"), value: Self.sourceLabel(tier.source))
-                            if let until = tier.validUntil, let label = Self.dateLabel(until) {
-                                LabeledContent(String(localized: "premium.valid_until"), value: label)
-                                    .font(.bodySmall)
-                            }
-                        }
-                    }
-                }
-                Text(String(localized: "android.premium_retained")).font(.bodySmall)
-            }
-            switch model.phase {
-            case .loading:
-                if model.status == nil {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Capsule().fill(.quaternary).frame(maxWidth: 160, minHeight: 18, maxHeight: 18)
-                        Capsule().fill(.quaternary).frame(height: 14)
-                        Capsule().fill(.quaternary).frame(maxWidth: 240, minHeight: 14, maxHeight: 14)
-                    }
-                    .accessibilityHidden(true)
-                }
-                ProgressView(String(localized: "android.premium_loading"))
-            case .verifying:
-                ProgressView(String(localized: "android.premium_purchase_verifying"))
-            case .purchasing:
-                ProgressView(String(localized: "premium.subscribe_app_store"))
-            case .restoring:
-                ProgressView(String(localized: "android.premium_restore"))
-            case .message(let text):
-                Text(text).font(.bodyMedium)
-            case .idle:
-                EmptyView()
-            }
-            if model.needsVerification {
-                Button(String(localized: "android.action_retry")) {
-                    Task { await model.retryVerification() }
-                }
-                .buttonStyle(.abastevoWideOutlined)
-                .disabled(model.isWorking)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var purchaseSection: some View {
-        switch model.availability {
-        case .active:
-            PageSection { Text(String(localized: "premium.active_platforms")) }
-        case .pending:
-            PageSection {
-                if let request = model.approval, let status = model.status, status.state != "PENDING" {
-                    Text(String(localized: "premium.approval_pending"))
-                    if request.matches(status), AppStore.canMakePayments {
-                        Button(String(localized: "premium.recheck_action")) { confirmingApproval = request }
-                            .buttonStyle(.abastevoWideOutlined)
-                            .disabled(model.isWorking || model.needsVerification)
-                    } else {
-                        Text(String(localized: "premium.recheck_blocked"))
-                    }
-                } else {
-                    Text(String(localized: "premium.payment_pending"))
-                }
-            }
-        case .managed:
-            PageSection { Text(String(localized: "android.premium_management_guidance")) }
-        case .unavailable:
-            if model.status != nil {
-                PageSection { Text(String(localized: "premium.iphone_subscription_unavailable")).foregroundStyle(.secondary) }
-            }
-        case .unknown:
-            Button(String(localized: "android.action_retry")) { Task { await model.refresh() } }
-                .buttonStyle(.abastevoWideOutlined)
-                .disabled(model.isWorking)
-        case .available:
-            if !AppStore.canMakePayments {
-                PageSection { Text(String(localized: "premium.restricted")) }
-            } else if model.plans.isEmpty {
-                if !model.isWorking && !model.needsVerification {
-                    Button(String(localized: "android.action_retry")) {
-                        Task { await model.refresh() }
-                    }
-                    .buttonStyle(.abastevoWideOutlined)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 12) {
-                    GroupTitle(text: String(localized: "premium.subscribe_app_store"))
-                    ForEach(model.plans) { plan in
-                        PremiumPlanCard(plan: plan) {
-                            Task { await model.purchase(plan) }
-                        }
-                        .disabled(model.isWorking || model.needsVerification)
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var capabilitiesSection: some View {
-        if let status = model.status, status.isPremiumActive {
-            // Only what this app delivers (B-BR-STORE-13). Nothing here uses the bundle's cloud capabilities.
-            let labels = [
-                ("vehicles.multiple", String(localized: "android.premium_vehicle_benefit")),
-                ("alerts.advanced", String(localized: "android.premium_capability_advanced_alerts")),
-                ("professional.write", String(localized: "android.premium_capability_professional_write")),
-                ("professional.report", String(localized: "android.premium_capability_professional_report")),
-            ].filter { status.capabilities.contains($0.0) }
-            if !labels.isEmpty {
-                PageSection(String(localized: "android.premium_capabilities_title")) {
-                    ForEach(labels, id: \.0) { item in
-                        HStack(spacing: 10) {
-                            AbIcon("check").foregroundStyle(AbastevoTheme.accentLight)
-                            Text(item.1).font(.bodyMedium)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    static func priceLine(_ product: Product) -> String {
-        guard let period = product.subscription?.subscriptionPeriod else {
-            return product.displayPrice
-        }
-        let components: DateComponents
-        let unit: NSCalendar.Unit
-        switch period.unit {
-        case .day:
-            components = DateComponents(day: period.value)
-            unit = .day
-        case .week:
-            components = DateComponents(weekOfMonth: period.value)
-            unit = .weekOfMonth
-        case .month:
-            components = DateComponents(month: period.value)
-            unit = .month
-        case .year:
-            components = DateComponents(year: period.value)
-            unit = .year
-        @unknown default:
-            return product.displayPrice
-        }
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = unit
-        formatter.unitsStyle = .full
-        guard let interval = formatter.string(from: components) else { return product.displayPrice }
-        return String(localized: "premium.price_period", defaultValue: "\(product.displayPrice) / \(interval)")
-    }
-
-    static func stateLabel(_ status: PremiumStatusWire) -> String {
-        if ["ACTIVE", "CANCELED", "GRACE"].contains(status.state) && !status.isPremiumActive {
-            return String(localized: "android.premium_status_unknown")
-        }
-        switch status.state {
-        case "ACTIVE": return String(localized: "android.premium_status_active")
-        case "CANCELED": return String(localized: "android.premium_status_canceled")
-        case "GRACE": return String(localized: "android.premium_status_grace")
-        case "HOLD": return String(localized: "android.premium_status_hold")
-        case "PAUSED": return String(localized: "android.premium_status_paused")
-        case "PENDING": return String(localized: "premium.payment_pending")
-        case "EXPIRED": return String(localized: "android.premium_status_expired")
-        case "REVOKED": return String(localized: "android.premium_status_revoked")
-        case "NONE": return String(localized: "android.premium_status_none")
-        default: return String(localized: "android.premium_status_unknown")
-        }
-    }
-
-    static func sourceLabel(_ source: String) -> String {
-        switch source {
-        case "app_store": return String(localized: "premium.source_app_store")
-        case "play": return String(localized: "premium.source_play")
-        case "web": return String(localized: "premium.source_web")
-        case "admin": return String(localized: "premium.source_admin")
-        case "ads": return String(localized: "premium.source_ads")
-        default: return String(localized: "premium.source_unknown")
-        }
-    }
-
-    static func dateLabel(_ iso: String) -> String? {
-        let precise = ISO8601DateFormatter()
-        precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let plain = ISO8601DateFormatter()
-        plain.formatOptions = [.withInternetDateTime]
-        guard let date = precise.date(from: iso) ?? plain.date(from: iso) else { return nil }
-        return date.formatted(date: .abbreviated, time: .shortened)
-    }
-}
-
-private struct PremiumPlanCard: View {
-    @Environment(\.colorScheme) private var scheme
-    let plan: PremiumPlan
-    let purchase: () -> Void
-
-    var body: some View {
-        let price = PremiumStoreSheetView.priceLine(plan.product)
-        let background = plan.trial ? AbastevoTheme.darkBg : AbastevoTheme.cardBackground(scheme)
-        VStack(alignment: .leading, spacing: 12) {
-            Label(plan.product.displayName, systemImage: "crown.fill")
-                .font(.titleMedium)
-                .foregroundStyle(plan.trial ? Color(red: 1, green: 0.835, blue: 0.31) : Color.primary)
-                .accessibilityAddTraits(.isHeader)
-            if plan.trial {
-                Text(String(localized: "android.premium_trial_title"))
-                    .font(.displaySmall)
-                    .foregroundStyle(AbastevoTheme.accentDark)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Label(String(localized: "android.premium_vehicle_benefit"), systemImage: "car")
-            Text(String(localized: "android.premium_vehicle_benefit_detail")).font(.bodyMedium)
-            Divider()
-            if plan.trial {
-                Text(String(localized: "android.premium_trial_renewal", defaultValue: "Then \(price)"))
-                    .font(.titleLarge)
-                Text(String(localized: "premium.trial_terms")).font(.bodyMedium)
-            } else {
-                Text(price).font(.titleLarge)
-            }
-            Text(String(localized: "premium.store_disclosure")).font(.bodySmall)
-            Button(action: purchase) {
-                Text(plan.trial ? String(localized: "android.premium_trial_start") : String(localized: "android.premium_store_subscribe"))
-                    .font(.titleMedium)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .foregroundStyle(plan.trial || scheme == .dark ? AbastevoTheme.ink : AbastevoTheme.paper)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(plan.trial ? AbastevoTheme.accentDark : AbastevoTheme.accent(scheme))
-            .accessibilityHint(plan.trial ? String(localized: "android.premium_trial_renewal", defaultValue: "Then \(price)") : price)
-        }
-        .foregroundStyle(plan.trial ? Color.white : Color.primary)
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(
-            colors: [plan.trial ? AbastevoTheme.accentDark.opacity(0.12) : Color.clear, Color.clear],
-            startPoint: .topLeading, endPoint: .bottomTrailing
-        ).background(background))
-        .abastevoCardOutline(AbastevoTheme.cardBorder(plan.trial ? .dark : scheme))
     }
 }

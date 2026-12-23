@@ -1,178 +1,6 @@
 import SwiftUI
 import Combine
-#if os(iOS)
-import UIKit
-#endif
 import AnpFuelCore
-
-/// Profile Tab + Auth + Account Management + Vehicles & Ledger + Driver Hub
-/// + Enterprise Suite + Arcade Games + Training Consent + Settings/Help/Privacy.
-public struct ProfileRootView: View {
-    @ObservedObject var viewModel: AppStateViewModel
-    @Environment(\.colorScheme) private var scheme
-
-    private var signedIn: Bool { viewModel.currentAccountIdOrNil != nil }
-
-    public var body: some View {
-        NavigationStack(path: $viewModel.profilePath) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let alias = viewModel.signedInAlias { memberCard(alias) } else { guestCard }
-                    if signedIn {
-                        NavigationLink {
-                            CommunityDriverProfileView(host: viewModel, selected: nil)
-                        } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(String(localized: "android.drivers_photo_entry")).font(.titleSmall)
-                                    Text(String(localized: "android.drivers_photo_entry_account")).font(.bodySmall).foregroundStyle(.secondary)
-                                }
-                            } icon: { Image(systemName: "person.crop.circle") }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(String(localized: "android.premium_section_title"))
-                            .font(.titleSmall)
-                            .foregroundStyle(AbastevoTheme.goldAccent(scheme))
-                            .accessibilityAddTraits(.isHeader)
-                        PremiumEntryButton(guest: !signedIn) { viewModel.activeSheet = .premium }
-                    }
-                    RowsCard {
-                        ToolRow(
-                            icon: "directions_car", title: String(localized: "android.driver_hub_title"),
-                            subtitle: String(localized: "android.driver_hub_profile_subtitle")
-                        ) { viewModel.activeSheet = .driverHub }
-                    }
-                    Button { viewModel.activeSheet = signedIn ? .qualityReportHistory : .qualityReports } label: {
-                        Text(String(localized: "android.quality_reports_own")).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.abastevoOutlined)
-                    appearance
-                    tools
-                    GoldEntryCard(
-                        title: String(localized: "android.contributors_entry_title"),
-                        subtitle: String(localized: "android.contributors_entry_subtitle")
-                    ) {
-                        viewModel.activeSheet = .contributors
-                    } icon: {
-                        AbIcon("person_outlined")
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            }
-            .abastevoScreen()
-        }
-    }
-
-    private var guestCard: some View {
-        EnergiaCard {
-            Text(String(localized: "android.profile_guest_title"))
-                .font(.titleMedium)
-                .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "android.profile_guest_subtitle"))
-                .font(.bodyMedium)
-                .foregroundStyle(AbastevoTheme.muted(scheme))
-            Button { viewModel.activeSheet = .auth } label: {
-                Text(String(localized: "android.profile_action_sign_in")).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.abastevoFilled)
-        }
-    }
-
-    private func memberCard(_ alias: String) -> some View {
-        Button { viewModel.activeSheet = .accountManagement } label: {
-            HStack(spacing: 12) {
-                AbIcon("person_outlined").foregroundStyle(AbastevoTheme.primary(scheme))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(alias)
-                        .font(.titleMedium)
-                        .foregroundStyle(AbastevoTheme.primary(scheme))
-                    Text(String(localized: "android.profile_signed_in_subtitle"))
-                        .font(.bodySmall)
-                        .foregroundStyle(AbastevoTheme.muted(scheme))
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(16)
-            .background(AbastevoTheme.cardBackground(scheme))
-            .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(String(localized: "android.profile_action_manage_account"))
-    }
-
-    private var appearance: some View {
-        let dark = viewModel.snapshot.darkThemeEnabled ?? (scheme == .dark)
-        return SettingsGroup(title: String(localized: "android.profile_appearance_section")) {
-            SettingsSwitchRow(
-                icon: dark ? "dark_mode" : "light_mode", title: String(localized: "android.profile_dark_theme_title"),
-                subtitle: dark ? String(localized: "android.profile_dark_theme_on") : String(localized: "android.profile_dark_theme_off"),
-                isOn: Binding(get: { dark }, set: { viewModel.setTheme(dark: $0) })
-            )
-            // The switch already says whether it is on.
-            .accessibilityLabel(String(localized: "android.profile_dark_theme_title"))
-        }
-    }
-
-    private var tools: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(String(localized: "android.profile_expert_tools_section"))
-                .font(.titleSmall)
-                .padding(.top, 8)
-                .accessibilityAddTraits(.isHeader)
-            RowsCard {
-                tool("settings", String(localized: "android.profile_tool_settings_title"), String(localized: "android.profile_tool_settings_subtitle"), .settings)
-                tool("directions_car", String(localized: "android.profile_tool_vehicles_title"), String(localized: "android.profile_tool_vehicles_subtitle"), .vehiclesLedger)
-                tool("assignment_turned_in", String(localized: "android.profile_tool_contributions_title"), String(localized: "android.profile_tool_contributions_subtitle"), .myContributions)
-                if viewModel.snapshot.surveyPreferences.showHistory {
-                    tool("history", String(localized: "android.profile_tool_history_title"), String(localized: "android.profile_tool_history_subtitle"), .priceHistory)
-                }
-                tool("local_gas_station", String(localized: "android.profile_tool_stations_title"), String(localized: "android.profile_tool_stations_subtitle"), .stations)
-                tool("calendar_month", String(localized: "android.profile_tool_week_picker_title"), String(localized: "android.profile_tool_week_picker_subtitle"), .weekPicker)
-                if signedIn {
-                    tool("person_outlined", String(localized: "android.profile_action_manage_account"), String(localized: "android.profile_signed_in_title"), .accountManagement)
-                }
-                tool("sports_esports", String(localized: "android.games_title"), String(localized: "android.games_profile_subtitle"), .arcadeGames)
-                CompanyModeRow(enterprise: viewModel.enterprise, signedIn: signedIn) { viewModel.activeSheet = .enterpriseHub }
-                RowDivider()
-                tool("business", String(localized: "android.enterprise_invitation_entry"), String(localized: "android.enterprise_invitation_entry_hint"), .enterpriseHub)
-                tool("help_outline", String(localized: "android.profile_tool_help_title"), String(localized: "android.profile_tool_help_subtitle"), .help)
-                ToolRow(
-                    icon: "lock", title: String(localized: "android.profile_tool_privacy_title"),
-                    subtitle: String(localized: "android.profile_tool_privacy_subtitle")
-                ) { viewModel.activeSheet = .privacy }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func tool(_ icon: String, _ title: String, _ subtitle: String, _ destination: AppModalSheet) -> some View {
-        ToolRow(icon: icon, title: title, subtitle: subtitle) { viewModel.activeSheet = destination }
-        RowDivider()
-    }
-}
-
-/// Company mode opens only for an account that already belongs to a company.
-private struct CompanyModeRow: View {
-    @ObservedObject var enterprise: EnterpriseCoordinator
-    let signedIn: Bool
-    let open: () -> Void
-
-    var body: some View {
-        let linked = signedIn && enterprise.entry.isOpen
-        ToolRow(
-            icon: "business", title: String(localized: "android.enterprise_context_entry"),
-            subtitle: linked ? String(localized: "android.enterprise_context_intro") : String(localized: "android.enterprise_context_entry_locked"),
-            locked: !linked, action: open
-        )
-        .onAppear { if signedIn { enterprise.checkEntry() } }
-        .onChange(of: signedIn) { _, value in if value { enterprise.checkEntry() } }
-    }
-}
 
 /// Signed-out access: Sign in with Apple, the account key, verified sign-up and key recovery.
 /// Passwordless e-mail login has retired; an e-mail code only proves the address in a journey.
@@ -196,13 +24,13 @@ public struct AuthSheetView: View {
                         IssuedKeySection(access: access, issued: issued, isWorking: viewModel.isAuthWorking) {
                             access.continueAfterIssuedKey { dismiss() }
                         }
-                        AccountAccessErrorSection(error: access.error)
+                        AccountAccessErrorSection(error: access.error) { access.clearError() }
                         AuthProgress(viewModel: viewModel)
                     }
                 } else {
                     ScrollView {
                         FormCard {
-                            heading
+                            AccountAccessHeading()
                             if case .loggedOut = viewModel.authFlowState {
                                 GoogleSignInControl(viewModel: viewModel, access: access, mode: .login)
                             }
@@ -210,7 +38,7 @@ public struct AuthSheetView: View {
                             NavigationLink {
                                 AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .signUp)
                             } label: {
-                                actionLabel("mail_outline", String(localized: "android.auth_create_with_email"))
+                                IconLabel(title: String(localized: "android.auth_create_with_email"), icon: "mail_outline")
                             }
                             .buttonStyle(.abastevoWideFilled)
                             RowDivider().padding(.vertical, 4)
@@ -220,13 +48,13 @@ public struct AuthSheetView: View {
                             NavigationLink {
                                 AccountKeyLoginView(viewModel: viewModel, access: access)
                             } label: {
-                                actionLabel("vpn_key_outlined", String(localized: "android.auth_key_login"))
+                                IconLabel(title: String(localized: "android.auth_key_login"), icon: "key_outlined")
                             }
                             .buttonStyle(.abastevoWideOutlined)
                             NavigationLink {
                                 AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .recovery)
                             } label: {
-                                actionLabel("lock_reset", String(localized: "android.auth_lost_key"))
+                                IconLabel(title: String(localized: "android.auth_lost_key"), icon: "lock_reset")
                             }
                             .buttonStyle(.abastevoWideOutlined)
                             AuthProgress(viewModel: viewModel)
@@ -249,43 +77,12 @@ public struct AuthSheetView: View {
         // A new key stays on screen until Continue; a swipe must not hide its only display.
         .interactiveDismissDisabled(shownKey != nil || viewModel.isAuthWorking)
     }
-
-    private var heading: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                AbastevoMark(size: 40)
-                Image("abastevo_wordmark")
-                    .renderingMode(scheme == .dark ? .template : .original)
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(.white)
-                    .frame(width: 148)
-                    .accessibilityLabel(String(localized: "android.auth_brand_wordmark"))
-            }
-            Text(String(localized: "android.auth_signup_heading"))
-                .font(.headlineSmall)
-                .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "android.auth_entry_benefits"))
-                .font(.bodyMedium)
-                .foregroundStyle(AbastevoTheme.muted(scheme))
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-    }
-
-    private func actionLabel(_ icon: String, _ title: String) -> some View {
-        HStack(spacing: 8) {
-            AbIcon(icon, size: 20)
-            Text(title)
-        }
-        .frame(maxWidth: .infinity)
-    }
 }
 
 /// Sign-in with the saved account key.
 private struct AccountKeyLoginView: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var access: AccountAccessModel
     @State private var key = ""
@@ -302,23 +99,35 @@ private struct AccountKeyLoginView: View {
                 FormField(String(localized: "android.auth_key_label"), text: $key, isSecure: true)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                Button { viewModel.loginWithAccountKey(key) } label: {
-                    Text(String(localized: "android.auth_key_login")).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.abastevoFilled)
-                .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .submitLabel(.go)
+                    .onSubmit(signIn)
+                Button(String(localized: "android.auth_key_login"), action: signIn)
+                    .buttonStyle(.abastevoWideFilled)
+                    .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 NavigationLink {
                     AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .recovery)
                 } label: {
-                    Text(String(localized: "android.auth_lost_key")).frame(maxWidth: .infinity)
+                    IconLabel(title: String(localized: "android.auth_lost_key"), icon: "lock_reset")
                 }
-                .buttonStyle(.abastevoOutlined)
+                .buttonStyle(.abastevoWideOutlined)
                 AuthProgress(viewModel: viewModel)
+                if !viewModel.isAuthWorking {
+                    Button(String(localized: "android.action_back")) { dismiss() }.buttonStyle(.abastevoWideOutlined)
+                }
             }
-            .padding(16)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
+        .scrollDismissesKeyboard(.interactively)
         .disabled(viewModel.isAuthWorking)
-        .pageTitle(String(localized: "android.auth_key_login"))
+        .pageTitle(String(localized: "android.auth_title"))
+    }
+
+    private func signIn() {
+        guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        viewModel.loginWithAccountKey(key)
     }
 }
 
@@ -326,7 +135,7 @@ private struct AuthProgress: View {
     @ObservedObject var viewModel: AppStateViewModel
 
     var body: some View {
-        if viewModel.isAuthWorking { ProgressView().frame(maxWidth: .infinity) }
+        if viewModel.isAuthWorking { DownloadBar(fraction: nil) }
         if let message = viewModel.authStatusMessage { Text(message).font(.bodyMedium) }
     }
 }
@@ -341,40 +150,10 @@ public struct AccountManagementSheetView: View {
     public var body: some View {
         NavigationStack {
             CardPage(spacing: 16) {
-                if viewModel.currentAccountIdOrNil != nil {
-                    PremiumEntryButton(compact: true) { viewModel.activeSheet = .premium }
-                    RowsCard {
-                        SettingsLink(
-                            icon: "account_circle_outlined", title: String(localized: "android.drivers_photo_entry"),
-                            subtitle: String(localized: "android.drivers_photo_entry_account")
-                        ) { CommunityDriverProfileView(host: viewModel, selected: nil) }
-                        SettingsLink(
-                            icon: "person_outlined", title: String(localized: "android.ledger_sync_title"),
-                            subtitle: String(localized: "android.ledger_sync_explanation")
-                        ) { LedgerSyncView(viewModel: viewModel, ledger: viewModel.ledger) }
-                    }
+                if viewModel.currentAccountIdOrNil == nil {
+                    AccountGuestCard { viewModel.activeSheet = .auth }
                 } else {
-                    FormCard {
-                        HStack(spacing: 12) {
-                            AbIcon("person_outlined")
-                            Text(String(localized: "android.account_guest_title"))
-                                .font(.titleLarge)
-                                .accessibilityAddTraits(.isHeader)
-                        }
-                        Text(String(localized: "android.account_guest_subtitle")).font(.bodyMedium)
-                        Button(String(localized: "android.profile_action_sign_in")) { viewModel.activeSheet = .auth }
-                            .buttonStyle(.abastevoWideFilled)
-                    }
-                }
-                RowsCard {
-                    SettingsLink(
-                        icon: "block", title: String(localized: "android.blocked_users_title"),
-                        subtitle: String(localized: "android.blocked_users_entry_subtitle")
-                    ) {
-                        CommunityBlockedUsersView(model: viewModel.communitySafety) { viewModel.activeSheet = .auth }
-                    }
-                }
-                if viewModel.currentAccountIdOrNil != nil {
+                    AccountEntries(viewModel: viewModel)
                     AccountProfileSection(viewModel: viewModel, access: viewModel.accountAccess)
                     if let keyBackup { AccountKeyCard(access: viewModel.accountAccess, backup: keyBackup) }
                 }
@@ -384,7 +163,7 @@ public struct AccountManagementSheetView: View {
                 if let message = viewModel.authStatusMessage { PageNotice(text: message) }
                 if viewModel.currentAccountIdOrNil != nil {
                     RowsCard {
-                        SettingsRow(icon: "lock", title: String(localized: "android.auth_logout")) { asksSignOut = true }
+                        SettingsRow(icon: "logout", title: String(localized: "android.auth_logout")) { asksSignOut = true }
                         RowDivider()
                         SettingsRow(
                             icon: "delete_outline", title: String(localized: "android.auth_delete_account"),
@@ -404,12 +183,12 @@ public struct AccountManagementSheetView: View {
                 keyBackup = viewModel.currentAccountIdOrNil == nil ? nil : viewModel.authFlow.currentKey()
             }
             .alert(String(localized: "android.auth_delete_title"), isPresented: $confirmDelete) {
-                Button(String(localized: "account.request_deletion_action"), role: .destructive) {
+                Button(String(localized: "android.auth_delete_confirm"), role: .destructive) {
                     viewModel.deleteAccountAndPurge()
                 }
-                Button(String(localized: "android.action_cancel"), role: .cancel) {}
+                Button(String(localized: "android.action_back"), role: .cancel) {}
             } message: {
-                Text([String(localized: "account.deletion_notice"), String(localized: "premium.delete_warning")].joined(separator: "\n\n"))
+                Text([String(localized: "android.auth_delete_copy"), String(localized: "account.deletion_notice"), String(localized: "premium.delete_warning")].joined(separator: "\n\n"))
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -770,219 +549,6 @@ private struct DriverShiftView: View {
     }
 }
 
-public struct SettingsSheetView: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.openURL) private var openURL
-    @ObservedObject var viewModel: AppStateViewModel
-
-    @State private var clearTemporaryFiles = false
-
-    /// Reads the shipped version from Info.plist so the label never drifts from the build.
-    private func bundleValue(_ key: String) -> String {
-        Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "—"
-    }
-
-    public var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    SurveySettingsSections(app: viewModel, survey: viewModel.anpSurvey) {
-                        notifications
-                        SettingsGroup(title: String(localized: "android.settings_language")) { LanguageFlagGrid() }
-                    }
-                    PublicCatalogSettingsSection(app: viewModel, catalog: viewModel.publicCatalog)
-                    SurveyStorageSection(app: viewModel, survey: viewModel.anpSurvey) {
-                        SettingsDivider()
-                        SettingsRow(
-                            icon: "delete_outline", title: String(localized: "settings.clear_cache_and_photos"),
-                            subtitle: String(localized: "settings.disk_use", defaultValue: "Approximate disk usage: \((viewModel.estimatedStorageKb() * 1_024).formatted(.byteCount(style: .file))) (excluded from iCloud backups)"),
-                            destructive: true
-                        ) { clearTemporaryFiles = true }
-                    }
-                    SettingsGroup(title: String(localized: "android.settings_section_account_privacy")) {
-                        SettingsRow(icon: "person_outlined", title: String(localized: "android.auth_account_row")) {
-                            viewModel.activeSheet = viewModel.currentAccountIdOrNil == nil ? .auth : .accountManagement
-                        }
-                        SettingsDivider()
-                        SettingsRow(
-                            icon: "lock", title: String(localized: "android.settings_privacy_title"),
-                            subtitle: String(localized: "android.settings_privacy_subtitle")
-                        ) { viewModel.activeSheet = .privacy }
-                        SettingsDivider()
-                        SettingsRow(icon: "photo_camera_outlined", title: String(localized: "privacy.ocr_consent")) {
-                            viewModel.activeSheet = .trainingConsent
-                        }
-                    }
-                    about
-                    network
-                    Text(String(localized: "settings.build_version", defaultValue: "Abastevo iOS · Version \(bundleValue("CFBundleShortVersionString")) (build \(bundleValue("CFBundleVersion")))"))
-                        .font(.bodySmall)
-                        .foregroundStyle(AbastevoTheme.muted(scheme))
-                        .frame(maxWidth: .infinity)
-                }
-                .padding(16)
-            }
-            .alert(String(localized: "settings.clear_cache_and_photos"), isPresented: $clearTemporaryFiles) {
-                Button(String(localized: "android.action_cancel"), role: .cancel) {}
-                Button(String(localized: "android.settings_clear_cache"), role: .destructive) {
-                    viewModel.clearOfflineCache()
-                }
-            } message: {
-                Text(String(localized: "settings.cache.scope"))
-            }
-            .rootPageTitle(String(localized: "android.settings_title"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { dismiss() }
-                }
-            }
-        }
-    }
-
-    private var notifications: some View {
-        SettingsGroup(title: String(localized: "android.settings_notifications_section")) {
-            SettingsRow(icon: "notifications_active_outlined", title: String(localized: "alerts.title")) {
-                viewModel.activeSheet = .advancedAlerts
-            }
-            #if os(iOS)
-            SettingsDivider()
-            SettingsRow(icon: "notifications_outlined", title: String(localized: "android.settings_open_notification_settings")) {
-                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-            }
-            #endif
-        }
-    }
-
-    private var about: some View {
-        SettingsGroup(title: String(localized: "android.settings_section_about")) {
-            ShareLink(item: String(format: String(localized: "android.settings_share_app_message"), ForumPublicPost.publicHome)) {
-                SettingsRowLabel(icon: "share", title: String(localized: "android.settings_share_app")) {
-                    AbIcon("chevron_right").foregroundStyle(AbastevoTheme.primary(scheme))
-                }
-            }
-            .buttonStyle(.plain)
-            SettingsDivider()
-            SettingsRow(
-                icon: "open_in_new", title: String(localized: "android.settings_anp_attribution_link"),
-                subtitle: String(localized: "android.prices_anp_attribution")
-            ) {
-                if let url = URL(string: OfficialAnpAverage.anpOfficialSourceUrl) { openURL(url) }
-            }
-            SettingsDivider()
-            SettingsRow(icon: "help_outline", title: String(localized: "android.help_screen_title")) {
-                viewModel.activeSheet = .help
-            }
-        }
-    }
-
-    private var network: some View {
-        SettingsGroup(title: String(localized: "settings.network_server")) {
-            Menu {
-                Picker(String(localized: "settings.api_environment"), selection: Binding(
-                    get: { viewModel.snapshot.apiEnvironment },
-                    set: { viewModel.setApiEnvironment($0) }
-                )) {
-                    ForEach(ApiEnvironment.allCases, id: \.self) { env in
-                        Text(env.localizedLabel).tag(env)
-                    }
-                }
-            } label: {
-                SettingsRowLabel(
-                    icon: "storage_outlined", title: String(localized: "settings.api_environment"),
-                    subtitle: viewModel.snapshot.apiEnvironment.localizedLabel
-                ) {
-                    AbIcon("chevron_right").foregroundStyle(AbastevoTheme.primary(scheme))
-                }
-            }
-            .buttonStyle(.plain)
-            .disabled(!viewModel.canSwitchApiEnvironment)
-            if !viewModel.canSwitchApiEnvironment {
-                note(String(localized: "settings.sign_out_to_switch"))
-            }
-            if let error = viewModel.apiEnvironmentError { note(error) }
-            SettingsDivider()
-            SettingsSwitchRow(
-                icon: "cloud_off_outlined", title: String(localized: "settings.offline_simulation"),
-                isOn: $viewModel.isOfflineSimulation
-            )
-        }
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(.bodySmall)
-            .foregroundStyle(AbastevoTheme.muted(scheme))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 54)
-            .padding(.trailing, 16)
-            .padding(.bottom, 12)
-    }
-}
-
-/// Android's flag grid. iOS owns the app language, so a flag opens the app's page in Settings.
-private struct LanguageFlagGrid: View {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.openURL) private var openURL
-
-    private static let flags: [(code: String, artwork: String)] = [
-        ("pt", "ic_flag_br"), ("en", "ic_flag_us"), ("es", "ic_flag_es"), ("fr", "ic_flag_fr"),
-        ("zh", "ic_flag_cn"), ("ru", "ic_flag_ru"), ("de", "ic_flag_de"), ("ja", "ic_flag_jp"),
-    ]
-
-    var body: some View {
-        let current = Bundle.main.preferredLocalizations.first ?? "en"
-        VStack(alignment: .leading, spacing: 10) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                ForEach(Self.flags, id: \.code) { flag in
-                    cell(flag.artwork, name(flag.code), selected: current.hasPrefix(flag.code))
-                }
-            }
-            Text(String(localized: "settings.language.system_hint"))
-                .font(.bodySmall)
-                .foregroundStyle(AbastevoTheme.muted(scheme))
-                .padding(.horizontal, 4)
-        }
-        .padding(12)
-    }
-
-    private func name(_ code: String) -> String {
-        (Locale.current.localizedString(forLanguageCode: code) ?? code).capitalized
-    }
-
-    private func cell(_ artwork: String, _ name: String, selected: Bool) -> some View {
-        Button {
-            #if os(iOS)
-            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            #endif
-        } label: {
-            VStack(spacing: 6) {
-                Image(decorative: artwork)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: 44)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-                Text(name)
-                    .font(.labelSmall)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .foregroundStyle(selected ? AbastevoTheme.primary(scheme) : AbastevoTheme.muted(scheme))
-            }
-            .padding(6)
-            .frame(maxWidth: .infinity)
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(selected ? AbastevoTheme.primary(scheme) : AbastevoTheme.divider(scheme), lineWidth: selected ? 2 : 1)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint(String(localized: "settings.language.system_hint"))
-    }
-}
-
 private struct AnpAttributionLink: View {
     var body: some View {
         if let url = URL(string: OfficialAnpAverage.anpOfficialSourceUrl) {
@@ -1063,144 +629,5 @@ public struct HelpSheetView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
         }
-    }
-}
-
-/// Survey synchronization, preferences and retention, in Android's order.
-@MainActor
-private struct SurveySettingsSections<Middle: View>: View {
-    @ObservedObject var app: AppStateViewModel
-    @ObservedObject var survey: AnpSurveyModel
-    @AppStorage("stations.nearby.radius.km") private var radius = 3
-    @State private var failed = false
-    @ViewBuilder let middle: () -> Middle
-
-    init(app: AppStateViewModel, survey: AnpSurveyModel, @ViewBuilder middle: @escaping () -> Middle) {
-        self.app = app
-        self.survey = survey
-        self.middle = middle
-    }
-
-    private var busy: Bool { survey.isSyncing || survey.isLoadingCatalog }
-
-    var body: some View {
-        SettingsGroup(title: String(localized: "android.settings_sync_section")) {
-            VStack(alignment: .leading, spacing: 8) {
-                Button { Task { await survey.manualSync() } } label: {
-                    HStack(spacing: 8) {
-                        AbIcon("sync", size: 20)
-                        Text(busy ? String(localized: "android.banner_syncing") : String(localized: "android.onboarding_action_sync_now"))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.abastevoFilled)
-                .disabled(busy || app.isOfflineSimulation)
-                AnpSyncStatusView(anp: survey, showVerification: true)
-            }
-            .padding(16)
-            SettingsDivider()
-            SettingsRow(icon: "calendar_month", title: String(localized: "android.settings_change_survey_week")) {
-                app.activeSheet = .weekPicker
-            }
-            .disabled(busy)
-        }
-        SettingsGroup(title: String(localized: "android.settings_preferences_section")) {
-            SettingsSwitchRow(icon: "storefront_outlined", title: String(localized: "android.settings_sync_station_detail"), isOn: choice(\.syncStations))
-            SettingsDivider()
-            SettingsSwitchRow(icon: "download", title: String(localized: "android.settings_auto_download_latest_week"), isOn: choice(\.autoDownloadLatest))
-            SettingsDivider()
-            SettingsSwitchRow(icon: "wifi", title: String(localized: "android.settings_sync_wifi_only"), isOn: choice(\.wifiOnly))
-            SettingsDivider()
-            SettingsSwitchRow(icon: "show_chart", title: String(localized: "android.settings_show_price_history"), isOn: choice(\.showHistory))
-            if failed {
-                Text(String(localized: "anp.error.save")).font(.bodySmall).padding([.horizontal, .bottom], 16)
-            }
-        }
-        .disabled(busy)
-        middle()
-        SettingsGroup(title: String(localized: "android.settings_section_search_data")) {
-            SettingsChoice(
-                title: String(localized: "android.settings_nearest_station_radius"), options: NearbySurveyRule.radii,
-                label: { String(format: String(localized: "android.settings_nearest_station_radius_option"), $0) },
-                selection: Binding(get: { NearbySurveyRule.radii.contains(radius) ? radius : 3 }, set: { radius = $0 })
-            )
-            SettingsDivider()
-            SettingsChoice(
-                title: String(localized: "android.settings_retention_weeks"), options: AnpPreferences.retentionOptions,
-                label: { String(format: String(localized: "android.settings_retention_weeks_option"), $0) },
-                selection: retention
-            )
-            .disabled(busy)
-        }
-    }
-
-    private var retention: Binding<Int> {
-        let saved = choice(\.retentionWeeks)
-        return Binding(get: { app.snapshot.surveyPreferences.stationRetention }, set: { saved.wrappedValue = $0 })
-    }
-
-    private func choice<Value>(_ key: WritableKeyPath<AnpPreferences, Value>) -> Binding<Value> {
-        Binding(
-            get: { app.snapshot.surveyPreferences[keyPath: key] },
-            set: { value in
-                guard !busy else { return }
-                var next = app.snapshot
-                var settings = next.surveyPreferences
-                settings[keyPath: key] = value
-                next.anpPreferences = settings
-                failed = !app.saveSelection(next)
-            }
-        )
-    }
-}
-
-/// What the imported surveys occupy and how to remove them.
-@MainActor
-private struct SurveyStorageSection<Extra: View>: View {
-    @ObservedObject var app: AppStateViewModel
-    @ObservedObject var survey: AnpSurveyModel
-    @State private var cleanupFailed = false
-    @State private var confirmClearAll = false
-    @ViewBuilder let extra: () -> Extra
-
-    init(app: AppStateViewModel, survey: AnpSurveyModel, @ViewBuilder extra: @escaping () -> Extra) {
-        self.app = app
-        self.survey = survey
-        self.extra = extra
-    }
-
-    var body: some View {
-        SettingsGroup(title: String(localized: "android.settings_storage_usage")) {
-            SettingsStat(icon: "bar_chart", title: String(localized: "android.settings_storage_summary_rows"), value: rows(\.averageRowCount))
-            SettingsDivider()
-            SettingsStat(icon: "storefront_outlined", title: String(localized: "android.settings_storage_station_rows"), value: rows(\.stationRowCount))
-            SettingsDivider()
-            SettingsStat(icon: "calendar_month", title: String(localized: "android.settings_storage_week_count"), value: survey.manifests.count.formatted())
-            SettingsDivider()
-            SettingsRow(icon: "storage_outlined", title: String(localized: "android.settings_clear_station_cache")) {
-                cleanupFailed = !survey.clearStationCache()
-            }
-            SettingsDivider()
-            SettingsRow(icon: "delete_outline", title: String(localized: "android.settings_clear_all_cache"), destructive: true) {
-                confirmClearAll = true
-            }
-            if cleanupFailed {
-                Text(String(localized: "anp.error.save")).font(.bodySmall).padding([.horizontal, .bottom], 16)
-            }
-            extra()
-        }
-        .disabled(survey.isSyncing || survey.isLoadingCatalog)
-        .alert(String(localized: "android.settings_clear_all_cache"), isPresented: $confirmClearAll) {
-            Button(String(localized: "android.action_cancel"), role: .cancel) {}
-            Button(String(localized: "android.settings_clear_cache_confirm_action"), role: .destructive) {
-                cleanupFailed = !app.clearImportedSurveys()
-            }
-        } message: {
-            Text(String(localized: "android.settings_clear_cache_confirm"))
-        }
-    }
-
-    private func rows(_ key: KeyPath<AnpWeekManifest, Int>) -> String {
-        survey.manifests.reduce(0) { $0 + $1[keyPath: key] }.formatted()
     }
 }

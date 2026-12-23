@@ -18,7 +18,7 @@ ANDROID = ROOT / "app/src/main/kotlin"
 
 # Screen stem, Swift UI sources, related suites, acceptance case.
 FLOWS = """
-Account|AccountAccessViews AccountExportViews|AccountAccess AccountDataExport|Reautenticar, trocar e-mail, exportar e apagar a conta
+Account|AccountPageViews AccountAccessViews AccountExportViews|AccountAccess AccountDataExport|Reautenticar, trocar e-mail, exportar e apagar a conta
 Auth|AccountAccessViews ProfileTabViews|PortableAuthFlow AccountAccess|Apple, Google, chave, vínculo, cancelamento e recuperação
 BlockedUsers|CommunitySafetyViews|CommunitySafetyClient|Bloquear e desbloquear entre sessões
 Capture|CommunityTabViews ReceiptCameraView|PortableOcrAndFraming PortablePhotoFlow|Câmera real, recusa, OCR, sanitização e falha de envio
@@ -51,19 +51,19 @@ MasterExplore|ExploreQuestionsViews|ExploreQuestions|Dúvidas com e sem semana o
 MonthlyIndicators|LedgerViews LedgerMonthlyExportViews|LedgerLocalAnalysis LedgerServerAnalysis|Mês local, CSV individual e consolidado com expiração
 MyAssets|EnterpriseAssetViews|EnterpriseFieldRecord|Ativos vinculados, medidor e fila
 MyContributions|CommunityTabViews CommunityPublishingViews|CommunityOutbox CommunityWriteWire|Histórico próprio, contagem e reenviar após falha
-Notifications|PersonalInboxView DriverReminderViews AdvancedAlertsView|PersonalInbox DriverReminders AdvancedAlerts|Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta
+Notifications|NotificationsViews PersonalInboxView WeatherAlertViews DriverReminderViews AdvancedAlertsView|PersonalInbox WeatherAlert DriverReminders AdvancedAlerts|Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta
 OccurrenceDetail|OccurrenceExplorerViews|OfficialQuality|Origem, data, abrangência e estabelecimento correto
 OccurrenceExplorer|OccurrenceExplorerViews|OfficialQuality|Filtros e ausência de cobertura
 Onboarding|OnboardingAndTermsViews DocumentReader|DomainAndFeatures PublishedDocuments|Primeiro uso, consentimento, cidade e recusa de permissões
-Premium|PremiumStoreViews DriverEngagementViews RewardOfferCard RewardedAdPlayer|PremiumStoreBilling DriverEngagement AdReward|Recompensa opcional, confirmação do servidor, catálogo Apple, elegibilidade, compra pendente e recusa
-PremiumManagement|PremiumStoreViews|PremiumStoreBilling|Restaurar, renovar, cancelar, reembolsar e trocar de conta
-Privacy|TrainingConsentViews AccountExportViews DocumentReader|TrainingConsent AccountDataExport PublishedDocuments|Exportação parcial, revogação e exclusão
-Profile|ProfileTabViews CommunityDriverViews DriverPhotoEditor|CommunityDriver DriverPhotoCrop|Perfil público, foto removida e acesso de visitante
+Premium|PremiumPageViews PremiumCards PremiumStoreViews DriverEngagementViews RewardOfferCard RewardedAdPlayer|PremiumStoreBilling PremiumPresentation DriverEngagement AdReward|Recompensa opcional, confirmação do servidor, catálogo Apple, elegibilidade, compra pendente e recusa
+PremiumManagement|PremiumPageViews PremiumStoreViews|PremiumStoreBilling|Restaurar, renovar, cancelar, reembolsar e trocar de conta
+Privacy|PrivacyPageViews TrainingConsentViews AccountExportViews DocumentReader|TrainingConsent AccountDataExport PublishedDocuments|Exportação parcial, revogação e exclusão
+Profile|ProfileHomeView ProfileHeaderModel CommunityDriverViews DriverPhotoEditor|CommunityDriver DriverPhotoCrop OwnerDriverStore|Perfil público, foto removida e acesso de visitante
 ProfileEdit|ProjectContributorViews|CommunitySafetyClient|Editar e reabrir perfil de colaborador
 Quality|StationQualityViews|OfficialQuality|Amostra, fonte, data e falta de resultado
 QualityReports|QualityReportViews StationQualityViews|QualityReports|Denúncia privada, histórico e isolamento do titular
 Saved|SavedPlacesSheetView DriverReminderViews|SavedMapStore SavedMapFile DriverReminders|Favoritos, alerta Premium, importação e restauração
-Settings|ProfileTabViews|DomainAndFeatures|Tema, idioma do sistema, rede, retenção e limpeza
+Settings|SettingsPageViews|DomainAndFeatures|Tema, idioma do sistema, rede, retenção e limpeza
 StationClaim|StationBusinessProfileViews|StationRepresentation|Comprovante privado, titularidade e recusa do servidor
 StationManagement|StationBusinessProfileViews|StationRepresentation|Revisão, resposta e perda da representação
 StationPage|StationDossierViews StationFeedbackCard|StationDossier StationFeedbackJourney|Fontes ANP e comunidade, preço vencido, avaliação e resposta

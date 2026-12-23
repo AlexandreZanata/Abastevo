@@ -6,6 +6,7 @@ struct VehicleBackupSection: View {
     @ObservedObject var host: AppStateViewModel
     let scope: AccountDataExportScope
     @Environment(\.scenePhase) private var phase
+    @Environment(\.colorScheme) private var scheme
     @State private var choices: [VehicleBackup.Choice] = []
     @State private var withdrawing = false
     @State private var operation: Task<Void, Never>?
@@ -14,39 +15,56 @@ struct VehicleBackupSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if withdrawing || !choices.isEmpty {
-                FormCard { decision }
-            } else {
-                Button(String(localized: "android.carcloud_review")) { run(.preview) }
-                Button(String(localized: "android.carcloud_stop")) {
-                    notice = nil
-                    withdrawing = true
-                }
+            Button(String(localized: "android.carcloud_review")) { run(.preview) }
+            Button(String(localized: "android.carcloud_stop")) {
+                notice = nil
+                withdrawing = true
             }
             if operation != nil { DownloadBar(fraction: nil) }
             if let notice { Text(notice).font(.bodyLarge) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.abastevoWideOutlined)
         .disabled(operation != nil)
+        .sheet(isPresented: Binding(get: { withdrawing || !choices.isEmpty }, set: { if !$0 { close() } })) {
+            question
+                .abastevoDefaults()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .onChange(of: phase) { _, value in if value != .active { clear() } }
         .onChange(of: host.accountDataExportScope) { _, value in if value != scope { clear() } }
         .onDisappear { clear() }
     }
 
-    /// Which vehicle to copy, or whether to stop. Nothing is sent before one of these buttons.
-    @ViewBuilder
-    private var decision: some View {
-        Text(String(localized: "android.carcloud_title")).font(.titleLarge).accessibilityAddTraits(.isHeader)
-        Text(withdrawing ? String(localized: "android.carcloud_keep") : String(localized: "android.carcloud_scope")).font(.bodyMedium)
-        if withdrawing {
-            Button(String(localized: "android.carcloud_stop")) { run(.withdraw) }.buttonStyle(.abastevoWideFilled)
-        } else {
-            ForEach(choices) { item in
-                let format = item.download ? String(localized: "android.carcloud_restore") : String(localized: "android.carcloud_send")
-                Button(String(format: format, item.car.vehicle.name)) { run(.confirm(item)) }.buttonStyle(.abastevoWideFilled)
+    /// Android's dialog: what will happen, one button for each vehicle or the one that stops the copies.
+    private var question: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(String(localized: "android.carcloud_title")).font(.headlineSmall).accessibilityAddTraits(.isHeader)
+                Text(withdrawing ? String(localized: "android.carcloud_keep") : String(localized: "android.carcloud_scope"))
+                    .font(.bodyMedium)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
+                if withdrawing {
+                    Button(String(localized: "android.carcloud_stop")) { run(.withdraw) }
+                } else {
+                    ForEach(choices) { item in
+                        let format = item.download ? String(localized: "android.carcloud_restore") : String(localized: "android.carcloud_send")
+                        Button(String(format: format, item.car.vehicle.name)) { run(.confirm(item)) }
+                    }
+                }
+                Button(String(localized: "android.action_cancel"), role: .cancel) { close() }
+                    .buttonStyle(.abastevoWideOutlined)
             }
+            .buttonStyle(.abastevoWideFilled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(24)
         }
-        Button(String(localized: "android.action_cancel"), role: .cancel) { clear() }
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
+    }
+
+    private func close() {
+        choices = []
+        withdrawing = false
     }
 
     private func clear() {

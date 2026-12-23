@@ -119,6 +119,7 @@ public enum NativeSymbol {
         "photo_camera": "camera.fill",
         "photo_camera_outlined": "camera",
         "play_arrow": "play.fill",
+        "premium_crown": "crown.fill",
         "priority_high": "exclamationmark",
         "public": "globe",
         "radio_button_checked": "largecircle.fill.circle",

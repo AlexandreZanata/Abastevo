@@ -148,6 +148,8 @@ public final class AppStateViewModel: ObservableObject {
     public var communityGateway: CommunityWriteClient { identity.communityGateway }
     let advancedAlerts = AdvancedAlertsModel()
     let personalInbox = PersonalInboxModel()
+    let profileHeader = ProfileHeaderModel()
+    let weatherAlerts = WeatherAlertModel()
     let engagement = DriverEngagementModel()
     var accountDataExportScope: AccountDataExportScope? {
         isOfflineSimulation ? nil : advancedAlertScope
@@ -659,6 +661,7 @@ public final class AppStateViewModel: ObservableObject {
         advancedAlerts.purge()
         purgeChargingReports()
         personalInbox.purge()
+        profileHeader.purge()
         let previousDriverOrigin = snapshot.apiEnvironment.origin
         snapshot.driverShifts.removeAll { $0.ownerApiOrigin == nil || $0.ownerApiOrigin == previousDriverOrigin }
         premiumStore.invalidate()
@@ -1116,6 +1119,7 @@ public final class AppStateViewModel: ObservableObject {
         advancedAlerts.purge()
         purgeChargingReports()
         personalInbox.purge()
+        profileHeader.purge()
         communitySafety.clear()
         photoCache.purgeAll()
         identity.purgeOwnedData()
@@ -1146,13 +1150,15 @@ public final class AppStateViewModel: ObservableObject {
             case .err(let verdict):
                 viewModel.rehydrateAuth()
                 guard viewModel.currentAccountIdOrNil == ownerId else { return }
-                viewModel.authStatusMessage = verdict == "revendas_renewal"
-                    ? String(localized: "android.auth_error_revendas_renewal") : String(localized: "auth.delete.failed")
+                let refusal = AccountAccessError(verdict: verdict)
+                viewModel.authStatusMessage = [.revendasRenewal, .pautaRenewal].contains(refusal)
+                    ? AccountAccessCopy.message(for: refusal) : String(localized: "auth.delete.failed")
             }
         }
     }
 
     private func finishAccountDeletion(ownerId: String) {
+        UserDefaults.standard.removeObject(forKey: AccountProtection.dismissedKey)
         driverAccounting.purge()
         purgeDriverGps()
         navigation.stop()
@@ -1164,6 +1170,7 @@ public final class AppStateViewModel: ObservableObject {
         advancedAlerts.purge()
         purgeChargingReports()
         personalInbox.purge()
+        profileHeader.purge()
         communitySafety.clear()
         proofSigner.resetKey()
         identity.forgetDeviceIdentity()
@@ -1845,6 +1852,7 @@ public final class AppStateViewModel: ObservableObject {
     public func clearOfflineCache() {
         identity.discardCapture()
         personalInbox.purge()
+        profileHeader.purge()
         photoCache.purgeAll()
         publicReadCache.clear()
         publicCatalog.clear()

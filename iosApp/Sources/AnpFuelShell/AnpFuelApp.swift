@@ -131,6 +131,7 @@ public struct AbastevoRootView: View {
         }
         .task(id: scenePhase == .active && viewModel.hasAcceptedTerms) {
             guard scenePhase == .active, viewModel.hasAcceptedTerms else { return }
+            await viewModel.weatherAlerts.check(on: viewModel)
             await viewModel.personalInbox.evaluateReminders(on: viewModel)
         }
         #endif
@@ -285,7 +286,7 @@ public struct AbastevoRootView: View {
             if viewModel.currentAccountIdOrNil == nil {
                 PremiumGuestOverview(host: viewModel) { viewModel.activeSheet = .auth }
             } else {
-                PremiumStoreSheetView(model: viewModel.premiumStore)
+                PremiumStoreSheetView(model: viewModel.premiumStore) { viewModel.activeSheet = .auth }
             }
         case .vehiclesLedger:
             VehiclesAndLedgerSheetView(viewModel: viewModel)

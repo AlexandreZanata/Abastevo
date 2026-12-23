@@ -431,6 +431,8 @@ struct CommunityDriverProfileView: View {
                 guard !Task.isCancelled, token == generation, context == input else { return }
                 owner = result
                 driver = result.driver
+                let header = host.profileHeader
+                header.record(result.driver, photo: header.knownPhoto(of: result.driver), scope: scope)
             }
         } catch {
             guard !Task.isCancelled, token == generation, context == input else { return }
@@ -496,6 +498,9 @@ struct CommunityDriverProfileView: View {
                 self.owner = result
                 driver = result.driver
                 issue = nil
+                var published: Data?
+                if case .publish(let image) = change { published = image.jpeg }
+                host.profileHeader.record(result.driver, photo: published, scope: result.scope)
             } catch {
                 guard generation == token, owner.scope == context.owner, loaded == context else { return }
                 if error is DriverPhotoRemoved {

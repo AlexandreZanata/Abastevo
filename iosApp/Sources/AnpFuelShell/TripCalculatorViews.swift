@@ -151,7 +151,7 @@ private struct TripAccessCard: View {
     }
 
     @ViewBuilder private var offer: some View {
-        if let plan = trip.teaser { Text(PlanPreview.terms(plan)).font(.text(15, bold: true)) }
+        if let plan = trip.teaser { Text(plan.offer.terms).font(.text(15, bold: true)) }
         Button(
             trip.teaser?.trial == true
                 ? String(localized: "android.premium_offer_try_free") : String(localized: "android.vehicle_view_premium"),

@@ -707,11 +707,19 @@ public final class AbastevoHttpClient: AuthAccountApi {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let received: AuthHttpReply?
+        var received: AuthHttpReply?
         if let exchange = authExchange {
             received = exchange.send(request)
         } else {
+#if DEBUG && targetEnvironment(simulator)
+            if InterfaceTestData.isActive {
+                received = InterfaceTestData.accountReply(path: path)
+            } else {
+                received = sendOverSession(request)
+            }
+#else
             received = sendOverSession(request)
+#endif
         }
         guard let reply = received, reply.body.count <= Self.maxResponseBytes else {
             return .err(PortableAuth.unavailable)
@@ -719,7 +727,7 @@ public final class AbastevoHttpClient: AuthAccountApi {
         if reply.status < 200 || reply.status >= 300 {
             let code = parseErrorCode(reply.body) ?? ""
             let verdict = code.hasPrefix("account.") ? String(code.dropFirst("account.".count)) : PortableAuth.unavailable
-            if verdict == "revendas_renewal", path != "/v1/accounts/deletion" || reply.status != 409 {
+            if ["revendas_renewal", "pauta_renewal"].contains(verdict), path != "/v1/accounts/deletion" || reply.status != 409 {
                 return .err(PortableAuth.unavailable)
             }
             return .err(verdict)

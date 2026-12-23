@@ -539,6 +539,24 @@
 		D8AB5E99DAC33F35C849151F /* EnterpriseReimbursementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19A94708F59C2B7F59986F37 /* EnterpriseReimbursementTests.swift */; };
 		DE1963C2CA04BF503EC52768 /* FirstSurveyDownloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41CF49D14F26EA8B8F3ADD01 /* FirstSurveyDownloadTests.swift */; };
 		C715C4FBFBDA625D1B448DD8 /* ForumTopicCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49F3F6297601F60516A4FE87 /* ForumTopicCheckTests.swift */; };
+		C39A7F37F0536DF15C7B3265 /* InterfaceTestAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 519D11263D29EF82589D86F6 /* InterfaceTestAccount.swift */; };
+		D0906410A95C805A27696BAC /* OwnerDriverStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E459E5942B92815FD8EFE637 /* OwnerDriverStore.swift */; };
+		C559911361442DD946EF38F9 /* PremiumPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BDFA4C7D068879DD0E482CA /* PremiumPresentation.swift */; };
+		4603DE7BFFE1AF8A332B613B /* WeatherAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC640B81D414429CC12C6781 /* WeatherAlert.swift */; };
+		FBDC7FA53A154F8D21DB78AA /* WeatherAlertClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80AF1C38199EF8BC169C71A0 /* WeatherAlertClient.swift */; };
+		8774C1B3924C1D4C47A21A5E /* AccountPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEBA67FE5A897AC730DFD2A6 /* AccountPageViews.swift */; };
+		343A6569FBCFA3F52D0278E8 /* NotificationsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B2651EBE45EB7704CEC752E /* NotificationsViews.swift */; };
+		2E6BD0A5D6EFCF44026D898D /* PremiumCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3007C1BA23C5637D2C1F3193 /* PremiumCards.swift */; };
+		E59D496E0B83E4ED1126C3DA /* PremiumPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69BE7C4E784D6B67A54AF399 /* PremiumPageViews.swift */; };
+		8FA43E6978B1B3989590AFCB /* PrivacyPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30DDB9D8B729E2CB8BBDF444 /* PrivacyPageViews.swift */; };
+		ABCC9177A5B77C152FAB6786 /* ProfileHeaderModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D8E149B06AE6C3F24DC0C11 /* ProfileHeaderModel.swift */; };
+		FE9AA7426CCF365FE0CBBCC9 /* ProfileHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5EC3E9907F827C6524BB5B3 /* ProfileHomeView.swift */; };
+		D0099C4EF68059240EBDD14E /* SettingsPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46547C17576E43E1FC65CC96 /* SettingsPageViews.swift */; };
+		ED6514791F4374488F81CE3F /* WeatherAlertModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B60AB6F124237E0A1943A77 /* WeatherAlertModel.swift */; };
+		290A76555377B4A9E38BB929 /* WeatherAlertViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B988A0E19378CC4E2688DC66 /* WeatherAlertViews.swift */; };
+		B57F10D8978FB440E007FDE0 /* OwnerDriverStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 592F95A3B43A082FE5FDD142 /* OwnerDriverStoreTests.swift */; };
+		3060AAFBFC5A46291CA177AC /* PremiumPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3F7E602A2E61282DBBCB674 /* PremiumPresentationTests.swift */; };
+		FF17197106F29392232D8874 /* WeatherAlertTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79F1A3432F99FE8DDA1DFFC5 /* WeatherAlertTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1112,6 +1130,24 @@
 		19A94708F59C2B7F59986F37 /* EnterpriseReimbursementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnterpriseReimbursementTests.swift; sourceTree = "<group>"; };
 		41CF49D14F26EA8B8F3ADD01 /* FirstSurveyDownloadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstSurveyDownloadTests.swift; sourceTree = "<group>"; };
 		49F3F6297601F60516A4FE87 /* ForumTopicCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForumTopicCheckTests.swift; sourceTree = "<group>"; };
+		519D11263D29EF82589D86F6 /* InterfaceTestAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfaceTestAccount.swift; sourceTree = "<group>"; };
+		E459E5942B92815FD8EFE637 /* OwnerDriverStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnerDriverStore.swift; sourceTree = "<group>"; };
+		3BDFA4C7D068879DD0E482CA /* PremiumPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumPresentation.swift; sourceTree = "<group>"; };
+		CC640B81D414429CC12C6781 /* WeatherAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherAlert.swift; sourceTree = "<group>"; };
+		80AF1C38199EF8BC169C71A0 /* WeatherAlertClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherAlertClient.swift; sourceTree = "<group>"; };
+		EEBA67FE5A897AC730DFD2A6 /* AccountPageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountPageViews.swift; sourceTree = "<group>"; };
+		3B2651EBE45EB7704CEC752E /* NotificationsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationsViews.swift; sourceTree = "<group>"; };
+		3007C1BA23C5637D2C1F3193 /* PremiumCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumCards.swift; sourceTree = "<group>"; };
+		69BE7C4E784D6B67A54AF399 /* PremiumPageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumPageViews.swift; sourceTree = "<group>"; };
+		30DDB9D8B729E2CB8BBDF444 /* PrivacyPageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyPageViews.swift; sourceTree = "<group>"; };
+		0D8E149B06AE6C3F24DC0C11 /* ProfileHeaderModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileHeaderModel.swift; sourceTree = "<group>"; };
+		B5EC3E9907F827C6524BB5B3 /* ProfileHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileHomeView.swift; sourceTree = "<group>"; };
+		46547C17576E43E1FC65CC96 /* SettingsPageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPageViews.swift; sourceTree = "<group>"; };
+		4B60AB6F124237E0A1943A77 /* WeatherAlertModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherAlertModel.swift; sourceTree = "<group>"; };
+		B988A0E19378CC4E2688DC66 /* WeatherAlertViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherAlertViews.swift; sourceTree = "<group>"; };
+		592F95A3B43A082FE5FDD142 /* OwnerDriverStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnerDriverStoreTests.swift; sourceTree = "<group>"; };
+		B3F7E602A2E61282DBBCB674 /* PremiumPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumPresentationTests.swift; sourceTree = "<group>"; };
+		79F1A3432F99FE8DDA1DFFC5 /* WeatherAlertTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherAlertTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1333,6 +1369,11 @@
 			54AC948544C2F003C55E96E8,
 			EEE6141060A378A31CE43E5A,
 			5D563757162AF559BBCD3840,
+			519D11263D29EF82589D86F6,
+			E459E5942B92815FD8EFE637,
+			3BDFA4C7D068879DD0E482CA,
+			CC640B81D414429CC12C6781,
+			80AF1C38199EF8BC169C71A0,
 		); path = AnpFuelCore; sourceTree = "<group>"; };
 		75554FF80EAC9DF02D5876DB /* AnpFuelShell */ = {isa = PBXGroup; children = (
 			912F4E40081F5007CF1C6D59,
@@ -1478,6 +1519,16 @@
 			6069D5A3A1627411B7921EF8,
 			944EB62C2AC3596CEB79FDFE,
 			0DBF66F3FD0BDABF4D2A3103,
+			EEBA67FE5A897AC730DFD2A6,
+			3B2651EBE45EB7704CEC752E,
+			3007C1BA23C5637D2C1F3193,
+			69BE7C4E784D6B67A54AF399,
+			30DDB9D8B729E2CB8BBDF444,
+			0D8E149B06AE6C3F24DC0C11,
+			B5EC3E9907F827C6524BB5B3,
+			46547C17576E43E1FC65CC96,
+			4B60AB6F124237E0A1943A77,
+			B988A0E19378CC4E2688DC66,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -1685,6 +1736,9 @@
 			19A94708F59C2B7F59986F37,
 			41CF49D14F26EA8B8F3ADD01,
 			49F3F6297601F60516A4FE87,
+			592F95A3B43A082FE5FDD142,
+			B3F7E602A2E61282DBBCB674,
+			79F1A3432F99FE8DDA1DFFC5,
 		); path = AnpFuelCoreTests; sourceTree = "<group>"; };
 		36346FB9597BEF1B90036200 /* AnpFuelUITests */ = {isa = PBXGroup; children = (
 			507C1D680D5BB702445FED4F,
@@ -2070,6 +2124,11 @@
 			7FCE8B3E1A211B0BF2FCBC52,
 			2B1CF9739359B04EE9658E3F,
 			15A3BC7A52C411BA90EFDBED,
+			C39A7F37F0536DF15C7B3265,
+			D0906410A95C805A27696BAC,
+			C559911361442DD946EF38F9,
+			4603DE7BFFE1AF8A332B613B,
+			FBDC7FA53A154F8D21DB78AA,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		AD6DDB77B0D78A2D25806034 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			B7D2E2DD83BFFC27B6409CDC,
@@ -2214,6 +2273,16 @@
 			BFEE4778F120B227FD425EED,
 			0C1EDC68580C33458E98766D,
 			8D419325D08B6DDF4E6A8AA5,
+			8774C1B3924C1D4C47A21A5E,
+			343A6569FBCFA3F52D0278E8,
+			2E6BD0A5D6EFCF44026D898D,
+			E59D496E0B83E4ED1126C3DA,
+			8FA43E6978B1B3989590AFCB,
+			ABCC9177A5B77C152FAB6786,
+			FE9AA7426CCF365FE0CBBCC9,
+			D0099C4EF68059240EBDD14E,
+			ED6514791F4374488F81CE3F,
+			290A76555377B4A9E38BB929,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,
@@ -2333,6 +2402,9 @@
 			D8AB5E99DAC33F35C849151F,
 			DE1963C2CA04BF503EC52768,
 			C715C4FBFBDA625D1B448DD8,
+			B57F10D8978FB440E007FDE0,
+			3060AAFBFC5A46291CA177AC,
+			FF17197106F29392232D8874,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		4376DFC8685B1B5EC6348672 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			0AE9EBC38AC06CE3B4916B93,

@@ -42,11 +42,21 @@ struct PlanTeaser: Equatable {
     let freeMonth: Bool
 }
 
+/// Plans of the App Store outside the purchase page.
 @MainActor
 enum PlanPreview {
     static func teaser(_ host: AppStateViewModel) async -> PlanTeaser? {
         let plan = preferred(await load(host))
-        return plan.map { PlanTeaser(line: terms($0), freeMonth: $0.trial) }
+        return plan.map { PlanTeaser(line: $0.offer.terms, freeMonth: $0.trial) }
+    }
+
+    static func offers(_ host: AppStateViewModel) async -> [PremiumOffer] {
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive {
+            return [PremiumOffer(id: "example", price: InterfaceTestData.premiumPrice, period: .month, trial: false)]
+        }
+        #endif
+        return await load(host).map(\.offer)
     }
 
     static func load(_ host: AppStateViewModel) async -> [PremiumPlan] {
@@ -81,11 +91,6 @@ enum PlanPreview {
             return period.unit == .month && period.value == 1
         } ?? plans.first
     }
-
-    static func terms(_ plan: PremiumPlan) -> String {
-        let line = PremiumStoreSheetView.priceLine(plan.product)
-        return plan.trial ? String(format: String(localized: "android.premium_store_trial_then"), line) : line
-    }
 }
 
 @MainActor
@@ -107,7 +112,7 @@ struct StorePricePreview: View {
         VStack(alignment: .leading, spacing: 8) {
             if request.active {
                 ForEach(plans) { plan in
-                    Text(PlanPreview.terms(plan)).font(.titleSmall)
+                    Text(plan.offer.terms).font(.titleSmall)
                 }
             }
         }
@@ -169,7 +174,7 @@ struct ExploreDriverPrompt<Otherwise: View>: View {
                     icon: "directions_car_outlined",
                     title: String(localized: "android.home_premium_offer_title"),
                     text: String(localized: "android.home_premium_offer_body"),
-                    price: PlanPreview.terms(plan),
+                    price: plan.offer.terms,
                     actionLabel: plan.trial ? String(localized: "android.premium_offer_try_free")
                         : String(localized: "android.vehicle_view_premium"),
                     closeLabel: String(localized: "android.home_premium_offer_close"),
