@@ -1,13 +1,12 @@
 import unittest
 
-from scripts.ios_flow_evidence import ANDROID_ONLY, TESTS, matrix, outcomes, test_results as parse_xcode
+from scripts.ios_flow_evidence import TESTS, matrix, outcomes, test_results as parse_xcode
 
 
 class FlowEvidenceTests(unittest.TestCase):
     def test_matches_files_for_current_checkout(self):
-        screens, rows = matrix()
-        self.assertEqual(set(screens), set(rows) | ANDROID_ONLY)
-        self.assertFalse(set(rows) & ANDROID_ONLY)
+        screens, rows, missing = matrix()
+        self.assertEqual(set(screens), set(rows) | missing)
         self.assertTrue(all(paths and manual for paths, _, manual in rows.values()))
 
     def test_serial_parallel_skipped_and_retries(self):

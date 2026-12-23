@@ -1,0 +1,2995 @@
+{
+  "languages": {
+    "en": "values",
+    "pt-BR": "values-pt-rBR",
+    "es": "values-es",
+    "de": "values-de",
+    "fr": "values-fr",
+    "ja": "values-ja",
+    "ru": "values-ru",
+    "zh-Hans": "values-zh-rCN"
+  },
+  "units": {
+    "app-start": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/AnpFuelApplication.kt",
+        "app/src/main/kotlin/com/anpfuel/app/MainActivity.kt",
+        "app/src/main/kotlin/com/anpfuel/app/viewmodel/**"
+      ],
+      "ios": [
+        "AnpFuelShell/AnpFuelApp",
+        "AnpFuelShell/AppStateViewModel"
+      ]
+    },
+    "terms": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/terms/**"
+      ],
+      "ios": [
+        "AnpFuelShell/OnboardingAndTermsViews",
+        "AnpFuelShell/DocumentReader",
+        "AnpFuelCore/PublishedDocuments"
+      ]
+    },
+    "onboarding": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/onboarding/**"
+      ],
+      "screens": [
+        "Onboarding"
+      ],
+      "ios": [
+        "AnpFuelShell/OnboardingAndTermsViews",
+        "AnpFuelShell/DocumentReader",
+        "AnpFuelShell/OnboardingViews",
+        "AnpFuelShell/LocationPickerView"
+      ],
+      "suites": [
+        "DomainAndFeatures",
+        "PublishedDocuments"
+      ],
+      "acceptance": "Primeiro uso, consentimento, cidade e recusa de permissões."
+    },
+    "header-and-tabs": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/header/**",
+        "app/src/main/kotlin/com/anpfuel/app/navigation/**"
+      ],
+      "ios": [
+        "AnpFuelShell/AnpFuelApp",
+        "AnpFuelShell/AbastevoStyle",
+        "AnpFuelShell/DesignSystem",
+        "AnpFuelShell/OpenPages",
+        "AnpFuelShell/CardPage",
+        "AnpFuelCore/PageStack"
+      ],
+      "reviewed": {
+        "change": "c90441f9fe9e",
+        "as": "pending",
+        "why": "The coins button in the header of the home page."
+      }
+    },
+    "design": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/theme/**",
+        "app/src/main/kotlin/com/anpfuel/app/ui/designsystem/**"
+      ],
+      "ios": [
+        "AnpFuelShell/AbastevoStyle",
+        "AnpFuelShell/DesignSystem",
+        "AnpFuelShell/HeroLook"
+      ],
+      "reviewed": {
+        "change": "85d74f91ee39",
+        "as": "pending",
+        "why": "The gold colors of the coins."
+      }
+    },
+    "shared-parts": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/components/**",
+        "app/src/main/kotlin/com/anpfuel/app/ui/model/**",
+        "app/src/main/kotlin/com/anpfuel/app/ui/accessibility/**",
+        "app/src/main/kotlin/com/anpfuel/app/mapper/**"
+      ],
+      "ios": [
+        "AnpFuelShell/AbastevoStyle",
+        "AnpFuelShell/DesignSystem",
+        "AnpFuelShell/CardPage",
+        "AnpFuelShell/MenuCards",
+        "AnpFuelShell/AppNotice",
+        "AnpFuelShell/HomeStatusViews",
+        "AnpFuelShell/StationListViews"
+      ]
+    },
+    "home": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/home/**"
+      ],
+      "screens": [
+        "Home"
+      ],
+      "ios": [
+        "AnpFuelShell/ExploreTabViews",
+        "AnpFuelShell/HomeSavingsCard",
+        "AnpFuelShell/DriverEngagementViews",
+        "AnpFuelShell/HomeStatusViews",
+        "AnpFuelShell/DetourSheetView",
+        "AnpFuelShell/AppNotice",
+        "AnpFuelShell/HeroLook"
+      ],
+      "suites": [
+        "CitySavingsRule",
+        "DetourSavings",
+        "DriverEngagement",
+        "PublicWebLinks"
+      ],
+      "acceptance": "Tela pequena, texto grande, desvio, compartilhamento e link público."
+    },
+    "stations": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsViewModel.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationsListSummary.kt"
+      ],
+      "screens": [
+        "Stations"
+      ],
+      "ios": [
+        "AnpFuelShell/StationsPageView",
+        "AnpFuelShell/StationListViews"
+      ],
+      "suites": [
+        "AnpOfficialRules",
+        "DomainAndFeatures"
+      ],
+      "acceptance": "Pesquisa, distância, falta de sinal e ordenação."
+    },
+    "station-page": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/**"
+      ],
+      "screens": [
+        "StationPage"
+      ],
+      "ios": [
+        "AnpFuelShell/StationPageViews",
+        "AnpFuelShell/StationFeedbackCard",
+        "AnpFuelShell/StationDossierModel",
+        "AnpFuelShell/StationDossierViews"
+      ],
+      "suites": [
+        "StationPageState",
+        "StationFeedbackJourney"
+      ],
+      "acceptance": "Fontes ANP e comunidade, preço vencido, avaliação e resposta.",
+      "reviewed": {
+        "change": "976d5fcaedcb",
+        "as": "pending",
+        "why": "The guardian of the station under the community prices."
+      }
+    },
+    "station-profile": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/stationprofile/**",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/ClaimStatusUiMapper.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/ManagementActionUiMapper.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/stations/StationProfileUiMapper.kt"
+      ],
+      "screens": [
+        "StationProfile",
+        "StationClaim",
+        "StationManagement"
+      ],
+      "ios": [
+        "AnpFuelShell/StationBusinessProfileViews"
+      ],
+      "suites": [
+        "StationRepresentation"
+      ],
+      "acceptance": "Página pública sem dados de representantes. Comprovante privado, titularidade e recusa do servidor. Revisão, resposta e perda da representação."
+    },
+    "suggest-station": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/suggest/**"
+      ],
+      "screens": [
+        "SuggestStation"
+      ],
+      "ios": [
+        "AnpFuelShell/StationSuggestionViews"
+      ],
+      "suites": [
+        "StationIntake"
+      ],
+      "acceptance": "Sugestão, identificação fiscal, recibo e cancelamento."
+    },
+    "city": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/location/**",
+        "app/src/main/kotlin/com/anpfuel/app/location/**"
+      ],
+      "screens": [
+        "LocationPicker"
+      ],
+      "ios": [
+        "AnpFuelShell/ExploreTabViews",
+        "AnpFuelShell/LocationPickerView"
+      ],
+      "suites": [
+        "PortableLocation",
+        "LocationSignals"
+      ],
+      "acceptance": "Cidade manual, localização negada e mudança de cidade.",
+      "reviewed": {
+        "change": "6b6363a50ef7",
+        "as": "not for iOS",
+        "why": "Only the photo receipt asks for this position; it is pending under contribution"
+      }
+    },
+    "weeks": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/weekpicker/**"
+      ],
+      "screens": [
+        "WeekPicker"
+      ],
+      "ios": [
+        "AnpFuelShell/AnpWeekViews",
+        "AnpFuelShell/WeekPickerViews",
+        "AnpFuelShell/AnpSurveyModel"
+      ],
+      "suites": [
+        "AnpSurveyCatalog",
+        "AnpXlsxImport"
+      ],
+      "acceptance": "Importar, atualizar, cancelar e reabrir sem internet."
+    },
+    "price-history": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/history/**"
+      ],
+      "screens": [
+        "History"
+      ],
+      "ios": [
+        "AnpFuelShell/AnpWeekViews",
+        "AnpFuelShell/PriceHistoryViews"
+      ],
+      "suites": [
+        "AnpOfficialRules"
+      ],
+      "acceptance": "Série por cidade e produto, semanas faltantes."
+    },
+    "questions": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/master/**"
+      ],
+      "screens": [
+        "MasterExplore"
+      ],
+      "ios": [
+        "AnpFuelShell/ExploreQuestionsViews"
+      ],
+      "suites": [
+        "ExploreQuestions"
+      ],
+      "acceptance": "Dúvidas com e sem semana ou cidade disponível."
+    },
+    "occurrences": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/occurrence/**"
+      ],
+      "screens": [
+        "OccurrenceExplorer",
+        "OccurrenceDetail"
+      ],
+      "ios": [
+        "AnpFuelShell/OccurrenceExplorerViews"
+      ],
+      "suites": [
+        "OfficialQuality"
+      ],
+      "acceptance": "Filtros e ausência de cobertura. Origem, data, abrangência e estabelecimento correto."
+    },
+    "quality": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/quality/QualityScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/quality/QualityViewModel.kt"
+      ],
+      "screens": [
+        "Quality"
+      ],
+      "ios": [
+        "AnpFuelShell/StationQualityViews"
+      ],
+      "suites": [
+        "OfficialQuality"
+      ],
+      "acceptance": "Amostra, fonte, data e falta de resultado."
+    },
+    "quality-reports": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/quality/**"
+      ],
+      "screens": [
+        "QualityReports"
+      ],
+      "ios": [
+        "AnpFuelShell/QualityReportViews",
+        "AnpFuelShell/StationQualityViews"
+      ],
+      "suites": [
+        "QualityReports"
+      ],
+      "acceptance": "Denúncia privada, histórico e isolamento do titular."
+    },
+    "community": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/community/**",
+        "app/src/main/kotlin/com/anpfuel/app/community/**"
+      ],
+      "screens": [
+        "Community"
+      ],
+      "ios": [
+        "AnpFuelShell/CommunityFeedViews",
+        "AnpFuelShell/CommunityDriverViews",
+        "AnpFuelShell/DriverPhotoEditor",
+        "AnpFuelShell/CommunityPriceActionsRow",
+        "AnpFuelShell/CommunityPricesModel",
+        "AnpFuelShell/MyContributionsViews"
+      ],
+      "suites": [
+        "CommunityFeedRules",
+        "CommunityPriceActions",
+        "CommunityDriver",
+        "DriverRankingActions",
+        "ObservationActions"
+      ],
+      "acceptance": "Ranking, voto repetido, publicação própria e denúncia.",
+      "reviewed": {
+        "change": "1dbd0fdc8931",
+        "as": "pending",
+        "why": "The ranking of the month with its podium and the dialog with all drivers, while the coins program is on."
+      }
+    },
+    "contribution": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/capture/**",
+        "app/src/main/kotlin/com/anpfuel/app/location/CaptureFix.kt"
+      ],
+      "screens": [
+        "Capture"
+      ],
+      "ios": [
+        "AnpFuelShell/ContributionFlowModel",
+        "AnpFuelShell/ContributionFlowViews",
+        "AnpFuelShell/ContributionStationPickerViews",
+        "AnpFuelShell/ContributionCameraViews",
+        "AnpFuelShell/BoardCameraSession",
+        "AnpFuelShell/BoardVision",
+        "AnpFuelShell/ContributionReviewViews",
+        "AnpFuelShell/ReceiptCameraView",
+        "AnpFuelShell/CommunityPublishingViews"
+      ],
+      "suites": [
+        "ContributionFlow",
+        "FuelBoardOcr",
+        "PortableOcrAndFraming",
+        "PortablePhotoFlow"
+      ],
+      "acceptance": "Câmera real, recusa, OCR, sanitização e falha de envio.",
+      "reviewed": {
+        "change": "e022c55c9fff",
+        "as": "pending",
+        "why": "The photo receipt of a member of the coins program carries the position of the phone, looked for while the camera is open."
+      }
+    },
+    "my-contributions": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/profile/MyContributionsScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/profile/ContributionStatusCard.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/profile/ContributionStatusViewModel.kt"
+      ],
+      "screens": [
+        "MyContributions"
+      ],
+      "ios": [
+        "AnpFuelShell/MyContributionsViews",
+        "AnpFuelShell/CommunityPublishingViews"
+      ],
+      "suites": [
+        "ContributionFlow",
+        "CommunityOutbox",
+        "CommunityWriteWire"
+      ],
+      "acceptance": "Histórico próprio, contagem e reenviar após falha."
+    },
+    "coins": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/coins/**"
+      ],
+      "screens": [
+        "CoinsJoin",
+        "CoinsWallet",
+        "MissionsMap",
+        "PriceSent"
+      ],
+      "ios": []
+    },
+    "forum": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumFeedViewModel.kt"
+      ],
+      "screens": [
+        "Forum"
+      ],
+      "ios": [
+        "AnpFuelShell/ForumFeedView",
+        "AnpFuelShell/ForumFilterSheet",
+        "AnpFuelShell/ForumLook"
+      ],
+      "suites": [
+        "ForumJourneys",
+        "ForumLive"
+      ],
+      "acceptance": "Paginação, busca, escopo regional e reconexão."
+    },
+    "forum-topic": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/forum/**"
+      ],
+      "screens": [
+        "ForumDetail"
+      ],
+      "ios": [
+        "AnpFuelShell/ForumArticleView",
+        "AnpFuelShell/ForumConversationViews",
+        "AnpFuelShell/ForumComposer",
+        "AnpFuelShell/ForumDiscussionModel",
+        "AnpFuelShell/ForumLook"
+      ],
+      "suites": [
+        "ForumJourneys",
+        "ForumLive"
+      ],
+      "acceptance": "Respostas, reações, edição e exclusão pelo titular."
+    },
+    "forum-form": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumTopicFormScreen.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumTopicFormViewModel.kt"
+      ],
+      "screens": [
+        "ForumTopicForm"
+      ],
+      "ios": [
+        "AnpFuelShell/ForumTopicForm"
+      ],
+      "suites": [
+        "ForumTopicCheck",
+        "ForumJourneys"
+      ],
+      "acceptance": "Nova publicação, moderação, revisão e conflito."
+    },
+    "blocked-users": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/safety/**"
+      ],
+      "screens": [
+        "BlockedUsers"
+      ],
+      "ios": [
+        "AnpFuelShell/CommunitySafetyViews",
+        "AnpFuelShell/CommunitySafetyViewModel"
+      ],
+      "suites": [
+        "CommunitySafetyClient"
+      ],
+      "acceptance": "Bloquear e desbloquear entre sessões."
+    },
+    "contributors": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/contributors/**"
+      ],
+      "screens": [
+        "Contributors",
+        "Claim",
+        "ProfileEdit"
+      ],
+      "ios": [
+        "AnpFuelShell/ContributorsPage",
+        "AnpFuelShell/ContributorPortrait",
+        "AnpFuelShell/ProjectContributorViews",
+        "AnpFuelShell/HeroLook"
+      ],
+      "suites": [
+        "ContributorCredits",
+        "CommunitySafetyClient"
+      ],
+      "acceptance": "Créditos, links e atribuição. Validar a titularidade de um perfil de colaborador. Editar e reabrir perfil de colaborador."
+    },
+    "map": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/**"
+      ],
+      "screens": [
+        "Map"
+      ],
+      "ios": [
+        "AnpFuelShell/MapTabViews",
+        "AnpFuelShell/ActiveNavigationViews",
+        "AnpFuelShell/ActiveDriveView",
+        "AnpFuelShell/NavigationCoordinator",
+        "AnpFuelShell/EvCatalogViews",
+        "AnpFuelShell/EvCatalogModel",
+        "AnpFuelShell/MapControlsViews",
+        "AnpFuelShell/MapDiscoverySearchViews",
+        "AnpFuelShell/MapFiltersViews",
+        "AnpFuelShell/MapPanelLook",
+        "AnpFuelShell/MapPlaceGroups",
+        "AnpFuelShell/MapPositionPill",
+        "AnpFuelShell/MapSearchViews",
+        "AnpFuelShell/MapSessionModel",
+        "AnpFuelShell/MapStationPanels",
+        "AnpFuelShell/RouteEditorViews"
+      ],
+      "suites": [
+        "MapSearch",
+        "NavigationGuidance",
+        "GuidanceRecovery",
+        "SavedMapStore",
+        "EvTripPlanning"
+      ],
+      "acceptance": "MapKit, pino ativo, recarga, desvio, retomada e voz.",
+      "reviewed": {
+        "change": "773b4fc9d684",
+        "as": "not for iOS",
+        "why": "Only the missions map takes the pins and the camera; it comes with the coins"
+      }
+    },
+    "navigation": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/Guidance*",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/LocalGuidanceVoice.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/RouteCurrentFix.kt"
+      ],
+      "ios": [
+        "AnpFuelShell/ActiveNavigationViews",
+        "AnpFuelShell/ActiveNavigationLocation",
+        "AnpFuelShell/ActiveDriveView",
+        "AnpFuelShell/NavigationCoordinator"
+      ]
+    },
+    "map-downloads": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapDownloads*",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapRegion*",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapEngineActivationObserver.kt"
+      ],
+      "screens": [
+        "MapDownloads"
+      ],
+      "ios": [
+        "AnpFuelShell/OfflineNavigationViews"
+      ],
+      "suites": [
+        "NavigationGuidance"
+      ],
+      "acceptance": "Apple Maps com região baixada, em modo avião."
+    },
+    "saved-places": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/Saved*",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/FavoriteWatchAction.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/TripRecordingService.kt"
+      ],
+      "screens": [
+        "Saved"
+      ],
+      "ios": [
+        "AnpFuelShell/SavedPlacesSheetView",
+        "AnpFuelShell/DriverReminderViews",
+        "AnpFuelShell/TripRecordingCoordinator"
+      ],
+      "suites": [
+        "SavedMapStore",
+        "SavedMapFile",
+        "DriverReminders"
+      ],
+      "acceptance": "Favoritos, alerta Premium, importação e restauração."
+    },
+    "charging": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/charging/**",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/EvTrip*",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/ChargingMarkersSource.kt"
+      ],
+      "screens": [
+        "ChargingExplore"
+      ],
+      "ios": [
+        "AnpFuelShell/EvCatalogViews",
+        "AnpFuelShell/EvCatalogModel",
+        "AnpFuelShell/EvExploreViews",
+        "AnpFuelShell/HomeChargingViews"
+      ],
+      "suites": [
+        "EvCatalog",
+        "EvTripPlanning"
+      ],
+      "acceptance": "Filtros, conectores, alcance, rota e dados ausentes."
+    },
+    "charging-community": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/charging/ChargingCommunity*"
+      ],
+      "screens": [
+        "ChargingCommunity"
+      ],
+      "ios": [
+        "AnpFuelShell/ChargingCommunityViews",
+        "AnpFuelShell/ChargingCommunityModel"
+      ],
+      "suites": [
+        "ChargingReports"
+      ],
+      "acceptance": "Relato, correção, recusa e reenvio sem duplicação."
+    },
+    "trip-calculator": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/roadcost/Trip*",
+        "app/src/main/kotlin/com/anpfuel/app/ui/roadcost/PlannedRoute.kt"
+      ],
+      "screens": [
+        "TripCalculator"
+      ],
+      "ios": [
+        "AnpFuelShell/TripCalculatorViews",
+        "AnpFuelShell/RoadCostModels",
+        "AnpFuelShell/RoadCostViews"
+      ],
+      "suites": [
+        "RoadCostState",
+        "RoadCostToll",
+        "RoadCostData"
+      ],
+      "acceptance": "Rota real com pedágios e conta Premium."
+    },
+    "tolls": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/roadcost/**",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapTollLayer.kt"
+      ],
+      "ios": [
+        "AnpFuelShell/RouteTollsSection",
+        "AnpFuelShell/TollDetailSheet",
+        "AnpFuelShell/MapTollMarkers",
+        "AnpFuelShell/RoadCostModels",
+        "AnpFuelShell/RoadCostViews"
+      ]
+    },
+    "vehicles": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/vehicle/**"
+      ],
+      "screens": [
+        "Vehicle"
+      ],
+      "ios": [
+        "AnpFuelShell/VehicleEditorViews",
+        "AnpFuelShell/LedgerViews",
+        "AnpFuelShell/GarageCards",
+        "AnpFuelShell/VehicleConsumptionViews",
+        "AnpFuelShell/VehicleBackupSection"
+      ],
+      "suites": [
+        "VehicleEditing",
+        "VehicleBackup"
+      ],
+      "acceptance": "Limites, híbrido leve, elétrico, foto e alerta."
+    },
+    "ledger": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/ledger/**"
+      ],
+      "screens": [
+        "LedgerEntries"
+      ],
+      "ios": [
+        "AnpFuelShell/LedgerViews",
+        "AnpFuelShell/LedgerEntryForms",
+        "AnpFuelShell/LedgerMonthViews",
+        "AnpFuelShell/LedgerCoordinator"
+      ],
+      "suites": [
+        "LedgerModels",
+        "LedgerMath"
+      ],
+      "acceptance": "Cadastro, edição e exclusão sem perder centavos."
+    },
+    "ledger-sync": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/sync/**"
+      ],
+      "screens": [
+        "LedgerSync"
+      ],
+      "ios": [
+        "AnpFuelShell/LedgerViews",
+        "AnpFuelShell/VehicleBackupSection",
+        "AnpFuelShell/LedgerSyncViews",
+        "AnpFuelShell/LedgerCoordinator"
+      ],
+      "suites": [
+        "LedgerSync",
+        "VehicleBackup",
+        "DriverCloudVehicle"
+      ],
+      "acceptance": "Duas contas e aparelhos, expiração, revogação e conflito."
+    },
+    "monthly": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/monthly/**"
+      ],
+      "screens": [
+        "MonthlyIndicators"
+      ],
+      "ios": [
+        "AnpFuelShell/LedgerViews",
+        "AnpFuelShell/LedgerMonthlyExportViews",
+        "AnpFuelShell/LedgerMonthViews",
+        "AnpFuelShell/LedgerServerAnalysisViews"
+      ],
+      "suites": [
+        "LedgerLocalAnalysis",
+        "LedgerServerAnalysis"
+      ],
+      "acceptance": "Mês local, CSV individual e consolidado com expiração."
+    },
+    "driver-hub": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/driver/DriverHub*",
+        "app/src/main/kotlin/com/anpfuel/app/ui/driver/work/MotorOilQuality.kt"
+      ],
+      "screens": [
+        "DriverHub"
+      ],
+      "ios": [
+        "AnpFuelShell/ProfileTabViews",
+        "AnpFuelShell/DriverServerReportsView",
+        "AnpFuelShell/MotorOilViews"
+      ],
+      "suites": [
+        "DriverServerReports"
+      ],
+      "acceptance": "Conferir receita e relatório com conta vinculada."
+    },
+    "driver-work": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/driver/**"
+      ],
+      "screens": [
+        "DriverWork"
+      ],
+      "ios": [
+        "AnpFuelShell/DriverGpsControls",
+        "AnpFuelShell/DriverAccountingViews",
+        "AnpFuelShell/DriverWorkViews",
+        "AnpFuelShell/DriverWorkCards",
+        "AnpFuelShell/DriverWorkModel",
+        "AnpFuelShell/DriverGpsCoordinator",
+        "AnpFuelShell/DriverAccountingModel"
+      ],
+      "suites": [
+        "DriverGpsDistance",
+        "DriverAccounting"
+      ],
+      "acceptance": "Turno manual, perda de sinal, tela bloqueada e parada."
+    },
+    "profile": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/profile/**"
+      ],
+      "screens": [
+        "Profile"
+      ],
+      "ios": [
+        "AnpFuelShell/ProfileHomeView",
+        "AnpFuelShell/ProfileHeaderModel",
+        "AnpFuelShell/CommunityDriverViews",
+        "AnpFuelShell/DriverPhotoEditor",
+        "AnpFuelShell/ProfileTabViews",
+        "AnpFuelShell/MenuCards"
+      ],
+      "suites": [
+        "CommunityDriver",
+        "DriverPhotoCrop",
+        "OwnerDriverStore"
+      ],
+      "acceptance": "Perfil público, foto removida e acesso de visitante."
+    },
+    "account": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/account/**"
+      ],
+      "screens": [
+        "Account"
+      ],
+      "ios": [
+        "AnpFuelShell/AccountPageViews",
+        "AnpFuelShell/AccountAccessViews",
+        "AnpFuelShell/AccountExportViews",
+        "AnpFuelShell/AccountAccessModel"
+      ],
+      "suites": [
+        "AccountAccess",
+        "AccountDataExport"
+      ],
+      "acceptance": "Reautenticar, trocar e-mail, exportar e apagar a conta."
+    },
+    "sign-in": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/auth/**",
+        "app/credential-google/src/main/java/com/anpfuel/app/ui/auth/GoogleIdentity.java"
+      ],
+      "screens": [
+        "Auth"
+      ],
+      "ios": [
+        "AnpFuelShell/AccountAccessViews",
+        "AnpFuelShell/ProfileTabViews",
+        "AnpFuelShell/AccountAccessModel",
+        "AnpFuelShell/AccountKeyCard",
+        "AnpFuelShell/IdentityCoordinator"
+      ],
+      "suites": [
+        "PortableAuthFlow",
+        "AccountAccess"
+      ],
+      "acceptance": "Apple, Google, chave, vínculo, cancelamento e recuperação."
+    },
+    "premium": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/premium/**",
+        "app/src/ads/kotlin/com/anpfuel/app/ads/**",
+        "app/src/noAds/kotlin/com/anpfuel/app/ads/**",
+        "app/ads-admob/src/main/java/com/anpfuel/app/ads/**"
+      ],
+      "screens": [
+        "Premium"
+      ],
+      "ios": [
+        "AnpFuelShell/PremiumPageViews",
+        "AnpFuelShell/PremiumCards",
+        "AnpFuelShell/PremiumStoreViews",
+        "AnpFuelShell/DriverEngagementViews",
+        "AnpFuelShell/RewardOfferCard",
+        "AnpFuelShell/RewardedAdPlayer"
+      ],
+      "suites": [
+        "PremiumStoreBilling",
+        "PremiumPresentation",
+        "DriverEngagement",
+        "AdReward"
+      ],
+      "acceptance": "Recompensa opcional, confirmação do servidor, catálogo Apple, elegibilidade, compra pendente e recusa."
+    },
+    "premium-management": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumManagementScreen.kt"
+      ],
+      "screens": [
+        "PremiumManagement"
+      ],
+      "ios": [
+        "AnpFuelShell/PremiumPageViews",
+        "AnpFuelShell/PremiumStoreViews"
+      ],
+      "suites": [
+        "PremiumStoreBilling"
+      ],
+      "acceptance": "Restaurar, renovar, cancelar, reembolsar e trocar de conta."
+    },
+    "privacy": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/privacy/**",
+        "app/src/main/kotlin/com/anpfuel/app/settings/**"
+      ],
+      "screens": [
+        "Privacy"
+      ],
+      "ios": [
+        "AnpFuelShell/PrivacyPageViews",
+        "AnpFuelShell/TrainingConsentViews",
+        "AnpFuelShell/AccountExportViews",
+        "AnpFuelShell/DocumentReader",
+        "AnpFuelShell/TrainingConsentModel"
+      ],
+      "suites": [
+        "TrainingConsent",
+        "AccountDataExport",
+        "PublishedDocuments"
+      ],
+      "acceptance": "Exportação parcial, revogação e exclusão."
+    },
+    "settings": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/settings/**",
+        "app/src/main/kotlin/com/anpfuel/app/locale/**"
+      ],
+      "screens": [
+        "Settings"
+      ],
+      "ios": [
+        "AnpFuelShell/SettingsPageViews",
+        "AnpFuelShell/HomeStatusViews"
+      ],
+      "suites": [
+        "DomainAndFeatures"
+      ],
+      "acceptance": "Tema, idioma do sistema, rede, retenção e limpeza."
+    },
+    "help": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/help/**"
+      ],
+      "screens": [
+        "Help"
+      ],
+      "ios": [
+        "AnpFuelShell/ProfileTabViews"
+      ],
+      "suites": [
+        "PublicWebLinks"
+      ],
+      "acceptance": "Ajuda, termos, privacidade e contato."
+    },
+    "games": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/games/**"
+      ],
+      "screens": [
+        "Games"
+      ],
+      "ios": [
+        "AnpFuelShell/ArcadeGamesViews",
+        "AnpFuelShell/ArcadePlay",
+        "AnpFuelShell/ArcadeScene"
+      ],
+      "suites": [
+        "ArcadeGames"
+      ],
+      "acceptance": "Controles, pausa, retomada e pontuação."
+    },
+    "notifications": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/notifications/**",
+        "app/src/main/kotlin/com/anpfuel/app/notification/**"
+      ],
+      "screens": [
+        "Notifications"
+      ],
+      "ios": [
+        "AnpFuelShell/NotificationsViews",
+        "AnpFuelShell/PersonalInboxView",
+        "AnpFuelShell/WeatherAlertViews",
+        "AnpFuelShell/DriverReminderViews",
+        "AnpFuelShell/AdvancedAlertsView",
+        "AnpFuelShell/WeatherAlertModel",
+        "AnpFuelShell/WeeklyNoticeSheet",
+        "AnpFuelShell/AdvancedAlertsModel"
+      ],
+      "suites": [
+        "PersonalInbox",
+        "WeatherAlert",
+        "DriverReminders",
+        "AdvancedAlerts"
+      ],
+      "acceptance": "Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta."
+    },
+    "update-notice": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/home/HomeUpdateNotice.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/home/UpdateNoticeDialog.kt",
+        "app/src/main/kotlin/com/anpfuel/app/update/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/UpdateNoticeRule.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/UpdateNoticeStore.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/AppReleaseHttpClient.kt"
+      ],
+      "ios": []
+    },
+    "new-week-push": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/push/**"
+      ],
+      "ios": []
+    },
+    "company": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/**",
+        "app/src/main/kotlin/com/anpfuel/app/ui/profile/CompanyModeEntryViewModel.kt"
+      ],
+      "screens": [
+        "EnterpriseContext"
+      ],
+      "ios": [
+        "AnpFuelShell/EnterpriseHubViews",
+        "AnpFuelShell/EnterpriseTrackingView",
+        "AnpFuelShell/EnterprisePanelCard",
+        "AnpFuelShell/EnterpriseContextViews",
+        "AnpFuelShell/EnterpriseCoordinator",
+        "AnpFuelShell/EnterpriseConnection",
+        "AnpFuelShell/EnterpriseStatusViews",
+        "AnpFuelShell/EnterpriseFieldActions",
+        "AnpFuelShell/EnterpriseSignOutView"
+      ],
+      "suites": [
+        "EnterpriseAccessWire",
+        "EnterpriseTrackingPolicy",
+        "EnterpriseTrackingSession",
+        "EnterpriseTrackingOperation",
+        "EnterpriseTrackingSampler",
+        "EnterpriseTrackingJournal",
+        "EnterpriseTrackingDelivery",
+        "EnterpriseTransport"
+      ],
+      "acceptance": "Política da empresa, histórico privado e interrupções. Validar permissões e coleta no aparelho."
+    },
+    "company-invitation": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseInvitation*"
+      ],
+      "screens": [
+        "EnterpriseInvitation"
+      ],
+      "ios": [
+        "AnpFuelShell/EnterpriseHubViews",
+        "AnpFuelShell/EnterprisePanelCard",
+        "AnpFuelShell/EnterpriseInvitationView"
+      ],
+      "suites": [
+        "EnterpriseAccessWire"
+      ],
+      "acceptance": "Convite válido, usado, expirado e revogado. Pedido de piloto e consulta após aprovação."
+    },
+    "company-sync": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterpriseSync*",
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/ReviewNextStep.kt"
+      ],
+      "screens": [
+        "EnterpriseSync"
+      ],
+      "ios": [
+        "AnpFuelShell/EnterpriseSyncViews",
+        "AnpFuelShell/EnterpriseStatusViews"
+      ],
+      "suites": [
+        "EnterpriseTransport",
+        "EnterpriseQueue"
+      ],
+      "acceptance": "Falha de rede, ordem dos comandos, bloqueio e remoção."
+    },
+    "company-trips": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/trip/**",
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/CostTripPicker.kt"
+      ],
+      "screens": [
+        "Trip"
+      ],
+      "ios": [
+        "AnpFuelShell/EnterpriseTripViews",
+        "AnpFuelShell/EnterpriseTripLifecycleViews",
+        "AnpFuelShell/EnterpriseMissionViews",
+        "AnpFuelShell/EnterpriseTripFieldViews",
+        "AnpFuelShell/EnterpriseTripReviewViews"
+      ],
+      "suites": [
+        "EnterpriseTripLifecycle",
+        "EnterpriseRoutePlan"
+      ],
+      "acceptance": "Missão, rota, pausa, ocorrência, retorno e encerramento."
+    },
+    "company-tracking": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/tracking/**"
+      ],
+      "ios": [
+        "AnpFuelShell/EnterpriseTrackingView"
+      ]
+    },
+    "company-checklists": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/checklist/**"
+      ],
+      "screens": [
+        "ChecklistRun"
+      ],
+      "ios": [
+        "AnpFuelShell/EnterpriseChecklistsView",
+        "AnpFuelShell/EnterpriseReturnChecklistView"
+      ],
+      "suites": [
+        "EnterpriseReturnChecklist"
+      ],
+      "acceptance": "Saída, retorno e foto obrigatória com recibo."
+    },
+    "company-fuelings": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fueling/**"
+      ],
+      "screens": [
+        "Fueling"
+      ],
+      "ios": [
+        "AnpFuelShell/EnterpriseFuelingsView",
+        "AnpFuelShell/EnterpriseFuelingChangeViews"
+      ],
+      "suites": [
+        "EnterpriseFueling"
+      ],
+      "acceptance": "Autorização, registro, correção e cancelamento."
+    },
+    "company-expenses": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/expense/**",
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/attachment/**"
+      ],
+      "screens": [
+        "Expense"
+      ],
+      "ios": [
+        "AnpFuelShell/EnterpriseExpensesView",
+        "AnpFuelShell/ReceiptCameraView"
+      ],
+      "suites": [
+        "EnterpriseExpenseReview"
+      ],
+      "acceptance": "Comprovante, correção e exclusão."
+    },
+    "company-reimbursements": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/expense/OwnReimbursement*"
+      ],
+      "screens": [
+        "OwnReimbursement"
+      ],
+      "ios": [
+        "AnpFuelShell/EnterpriseMemberViews",
+        "AnpFuelShell/EnterpriseMemberActions"
+      ],
+      "suites": [
+        "EnterpriseReimbursement"
+      ],
+      "acceptance": "Pagamento parcial e total, histórico e troca de empresa."
+    },
+    "company-assets": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/fleet/**"
+      ],
+      "screens": [
+        "MyAssets"
+      ],
+      "ios": [
+        "AnpFuelShell/EnterpriseAssetViews"
+      ],
+      "suites": [
+        "EnterpriseFieldRecord"
+      ],
+      "acceptance": "Ativos vinculados, medidor e fila."
+    },
+    "company-notices": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/notice/**"
+      ],
+      "screens": [
+        "CompanyNotice"
+      ],
+      "ios": [
+        "AnpFuelShell/EnterpriseNoticeViews"
+      ],
+      "suites": [
+        "EnterpriseCompanyNotice"
+      ],
+      "acceptance": "Aviso de registro devolvido e recusado, mais de uma página e troca de empresa."
+    },
+    "rules-official-prices": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/valueobject/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/event/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/exception/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/state/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/sync/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/price/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/sync/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/ranking/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/readiness/**",
+        "application/src/main/kotlin/com/anpfuel/application/mapper/**",
+        "application/src/main/kotlin/com/anpfuel/application/sync/**",
+        "application/src/main/kotlin/com/anpfuel/application/port/**",
+        "data/src/main/kotlin/com/anpfuel/data/parser/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/Anp*",
+        "data/src/main/kotlin/com/anpfuel/data/remote/WeekCatalogPocMarkdown.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/ranking/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/importing/**",
+        "data/src/main/kotlin/com/anpfuel/data/worker/Sync*",
+        "data/src/main/kotlin/com/anpfuel/data/worker/WeeklyImportEventPublisher.kt",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/Anp*",
+        "data/src/main/kotlin/com/anpfuel/data/repository/**",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/**"
+      ],
+      "ios": [
+        "AnpFuelCore/AnpDownloadStore",
+        "AnpFuelCore/AnpOfficialInsights",
+        "AnpFuelCore/AnpSurveyCatalog",
+        "AnpFuelCore/AnpSurveyClient",
+        "AnpFuelCore/AnpWeekImport",
+        "AnpFuelCore/AnpXlsxReader",
+        "AnpFuelCore/DomainModels",
+        "AnpFuelCore/FirstSurveyDownload",
+        "AnpFuelCore/AmountHeadline",
+        "AnpFuelShell/AnpSurveyModel"
+      ],
+      "suites": [
+        "AnpOfficialRules",
+        "AnpSurveyCatalog",
+        "AnpXlsxImport",
+        "DomainAndFeatures",
+        "FirstSurveyDownload",
+        "AmountHeadline"
+      ]
+    },
+    "rules-savings": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/CitySavingsRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/DetourSavings.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/NearestBestPriceStationRule.kt",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/station/**"
+      ],
+      "ios": [
+        "AnpFuelCore/CitySavingsRule",
+        "AnpFuelCore/DetourSavings"
+      ],
+      "suites": [
+        "CitySavingsRule",
+        "DetourSavings"
+      ]
+    },
+    "rules-engagement": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/DriverEngagementRule.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/DriverEngagementStore.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/HomeBenefitsVisibilityStore.kt",
+        "app/src/main/kotlin/com/anpfuel/app/review/**"
+      ],
+      "ios": [
+        "AnpFuelCore/DriverEngagement",
+        "AnpFuelShell/DriverEngagementViews"
+      ],
+      "suites": [
+        "DriverEngagement"
+      ]
+    },
+    "rules-vehicles": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/TankFillCostRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/VehicleFuelProductRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/MaxRegisteredVehiclesRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/DriverEfficiency.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/vehicleeconomy/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/energy/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/Vehicle.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/TankFillCostEstimate.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/valueobject/TankCapacity.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/valueobject/BatteryCapacity.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/valueobject/Propulsion.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/premium/VehicleAdmission.kt",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/vehicle/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/roadcost/VehicleReference*",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/EstimatedEfficiencyPreferenceStore.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/HomeEnergyChoicePreferenceStore.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/HomeVehiclePresenceStore.kt",
+        "data/src/main/kotlin/com/anpfuel/data/repository/Vehicle*",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/VehicleMapper.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/media/VehiclePhotoStore.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/TankFillUseCase",
+        "AnpFuelCore/VehicleAdmission",
+        "AnpFuelCore/VehicleConsumption",
+        "AnpFuelCore/VehicleEditing",
+        "AnpFuelCore/VehicleReferences",
+        "AnpFuelCore/FuelEconomyCatalog",
+        "AnpFuelCore/HomeEnergy",
+        "AnpFuelCore/HomeChargingState",
+        "AnpFuelCore/ConsumptionForm",
+        "AnpFuelCore/VehicleBackup"
+      ],
+      "suites": [
+        "TankFillUseCase",
+        "VehicleConsumption",
+        "VehicleEditing",
+        "VehicleReferences",
+        "VehicleBackup",
+        "HomeChargingState"
+      ]
+    },
+    "rules-city": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/Municipality*",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/IntelligentSearchRankingRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/MinimumSearchLengthRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/NominatimRateLimitRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/GeoDistanceRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/EmptyMunicipalityResultRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/PortableLocation.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/Municipality*",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/ReverseGeocodeResult.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/valueobject/Municipality*",
+        "domain/src/main/kotlin/com/anpfuel/domain/valueobject/DeviceLocation.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/valueobject/GeoCoordinates.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/valueobject/BrazilianState.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/valueobject/BrazilianRegion.kt",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/location/**",
+        "application/src/main/kotlin/com/anpfuel/application/portable/PortableLocation*",
+        "data/src/main/kotlin/com/anpfuel/data/local/catalog/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/fts/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/location/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/Nominatim*",
+        "data/src/main/kotlin/com/anpfuel/data/remote/Geocode*",
+        "data/src/main/kotlin/com/anpfuel/data/remote/AddressGeocode*",
+        "data/src/main/kotlin/com/anpfuel/data/repository/Municipality*",
+        "data/src/main/kotlin/com/anpfuel/data/repository/ReverseGeocode*",
+        "data/src/main/kotlin/com/anpfuel/data/repository/AddressGeocode*",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/Geocode*",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/AddressGeocode*",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/Nominatim*",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/MunicipalityCatalogMapper.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/PortableLocation",
+        "AnpFuelCore/PortableLocationRecovery",
+        "AnpFuelCore/LocationSignals",
+        "AnpFuelCore/IosPlatformServices"
+      ],
+      "suites": [
+        "PortableLocation",
+        "PortableLocationRecovery",
+        "LocationSignals"
+      ]
+    },
+    "rules-stations": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/discovery/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/profile/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/StationAddress*",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/StationPriceOrderingRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/StationDetail*",
+        "domain/src/main/kotlin/com/anpfuel/domain/valueobject/Cnpj.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/ServerStationPorts.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/Station*",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/directory/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/intake/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/profile/**",
+        "data/src/main/kotlin/com/anpfuel/data/repository/Directory*",
+        "data/src/main/kotlin/com/anpfuel/data/repository/CanonicalStationNames.kt",
+        "data/src/main/kotlin/com/anpfuel/data/repository/StationPriceRepositoryImpl.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/Directory*",
+        "data/src/main/kotlin/com/anpfuel/data/remote/StationIntakeHttpClient.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/profile/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/BackendStationPriceHttpClient.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/BackendPriceGroupsJsonCodec.kt",
+        "data/src/main/kotlin/com/anpfuel/data/profile/**",
+        "data/src/main/kotlin/com/anpfuel/data/worker/DirectorySyncWorker.kt",
+        "data/src/main/kotlin/com/anpfuel/data/repository/BackendPriceRepositories.kt",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/BackendCnpjMapper.kt",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/WireFuelMapper.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/PublicCatalog",
+        "AnpFuelCore/PublicReadCache",
+        "AnpFuelCore/StationDossier",
+        "AnpFuelCore/StationIntake",
+        "AnpFuelCore/StationPageState",
+        "AnpFuelCore/StationRepresentation",
+        "AnpFuelCore/StationScreenRules",
+        "AnpFuelCore/StationText",
+        "AnpFuelShell/PublicCatalogModel",
+        "AnpFuelShell/PublicReadFallback"
+      ],
+      "suites": [
+        "PublicReadCache",
+        "StationDossier",
+        "StationIntake",
+        "StationPageState",
+        "StationRepresentation",
+        "StationScreenRules"
+      ]
+    },
+    "rules-contribution": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/contribution/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/ContributionStalenessRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/PortablePhoto.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/ContributionDraft.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/PhotoContributionContext.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/ContributionOutboxPorts.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/exception/ContributionPhotoUnavailable.kt",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/capture/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/contribution/**",
+        "application/src/main/kotlin/com/anpfuel/application/portable/PortablePhoto*",
+        "application/src/main/kotlin/com/anpfuel/application/portable/PortableOutbox.kt",
+        "application/src/main/kotlin/com/anpfuel/application/portable/PortableSyncState.kt",
+        "application/src/main/kotlin/com/anpfuel/application/portable/PortablePorts.kt",
+        "data/src/main/kotlin/com/anpfuel/data/repository/RoomContributionOutboxRepository.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/Photo*",
+        "data/src/main/kotlin/com/anpfuel/data/remote/ContributionUploadHttpClient.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/media/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/outbox/**",
+        "data/src/main/kotlin/com/anpfuel/data/worker/Contribution*",
+        "application/src/main/kotlin/com/anpfuel/application/port/PhotoCaptureGate.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/ContributionFlow",
+        "AnpFuelCore/CommunityOutbox",
+        "AnpFuelCore/CommunityWriteClient",
+        "AnpFuelCore/PortablePhoto",
+        "AnpFuelCore/PortablePhotoFlow",
+        "AnpFuelCore/PortableOutboxAndSync"
+      ],
+      "suites": [
+        "ContributionFlow",
+        "CommunityOutbox",
+        "CommunityWriteWire",
+        "PortablePhoto",
+        "PortablePhotoFlow",
+        "PortableOutboxAndSync"
+      ]
+    },
+    "rules-price-board": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/FuelBoard*",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/LiveBoardZoom.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/PortablePriceOcr.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/ocr/**"
+      ],
+      "ios": [
+        "AnpFuelCore/FuelBoardOcr",
+        "AnpFuelCore/PortableOcrAndFraming",
+        "AnpFuelShell/BoardVision",
+        "AnpFuelShell/BoardCameraSession"
+      ],
+      "suites": [
+        "FuelBoardOcr",
+        "PortableOcrAndFraming"
+      ]
+    },
+    "rules-community": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/community/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/feedback/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/PortableFeedback.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/PortableText.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/Community*",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/FeedbackPorts.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/BackendPriceCacheRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/BackendPriceGroups.kt",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/community/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/feedback/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/CityCommunityFeedHttpClient.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/Community*",
+        "data/src/main/kotlin/com/anpfuel/data/remote/FeedbackHttpClient.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/DriverDirectoryHttpClient.kt",
+        "data/src/main/kotlin/com/anpfuel/data/repository/CommunityFeedCacheStore.kt",
+        "data/src/main/kotlin/com/anpfuel/data/repository/FeedbackRepositories.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/media/DriverPhoto*"
+      ],
+      "ios": [
+        "AnpFuelCore/CommunityAvatar",
+        "AnpFuelCore/CommunityDriverDirectory",
+        "AnpFuelCore/CommunityFeedRules",
+        "AnpFuelCore/CommunityPriceActions",
+        "AnpFuelCore/CommunityPriceList",
+        "AnpFuelCore/FeedbackDisplay",
+        "AnpFuelCore/FeedbackFlow",
+        "AnpFuelCore/PortableFeedback",
+        "AnpFuelCore/PortableText",
+        "AnpFuelCore/StationFeedbackJourney",
+        "AnpFuelCore/ObservationActions",
+        "AnpFuelCore/DriverPhotoCrop"
+      ],
+      "suites": [
+        "CommunityDriver",
+        "CommunityFeedRules",
+        "CommunityPriceActions",
+        "CommunityPriceList",
+        "FeedbackDisplay",
+        "FeedbackFlow",
+        "FeedbackLifecycle",
+        "PortableFeedback",
+        "PortableText",
+        "StationFeedbackJourney",
+        "ObservationActions",
+        "DriverPhotoCrop",
+        "DriverRankingActions"
+      ]
+    },
+    "rules-forum": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/forum/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/ForumGateway.kt",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/forum/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/forum/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/forum/**",
+        "data/src/main/kotlin/com/anpfuel/data/repository/ForumRepository.kt",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/ForumMapper.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/ForumJourneys",
+        "AnpFuelCore/ForumLive",
+        "AnpFuelCore/ForumSending",
+        "AnpFuelCore/ForumTopicCheck"
+      ],
+      "suites": [
+        "ForumJourneys",
+        "ForumLive",
+        "ForumSending",
+        "ForumTopicCheck"
+      ]
+    },
+    "rules-safety": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/safety/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/safety/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/safety/**"
+      ],
+      "ios": [
+        "AnpFuelCore/CommunitySafetyClient"
+      ],
+      "suites": [
+        "CommunitySafetyClient"
+      ]
+    },
+    "rules-account": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/account/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/AccountInput.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/PortableAccountBinding.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/PortableAnonymousProof.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/PortableAuth.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/PortableIdTime.kt",
+        "application/src/main/kotlin/com/anpfuel/application/portable/PortableAuthFlow.kt",
+        "application/src/main/kotlin/com/anpfuel/application/portable/GoogleSignInGateway.kt",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/identity/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/auth/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/AnonymousProofHttpClient.kt",
+        "data/src/main/kotlin/com/anpfuel/data/repository/OwnerLocalErasure.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/AccountAccessError",
+        "AnpFuelCore/AccountDataExport",
+        "AnpFuelCore/AccountProviderLogin",
+        "AnpFuelCore/AccountPublicName",
+        "AnpFuelCore/PendingPublicName",
+        "AnpFuelCore/DeviceIdentityFlow",
+        "AnpFuelCore/PortableAnonymousProof",
+        "AnpFuelCore/PortableAuth",
+        "AnpFuelCore/PortableAuthFlow",
+        "AnpFuelCore/PortableIdTime",
+        "AnpFuelCore/SignedRequestTransport",
+        "AnpFuelCore/IosLocalStore"
+      ],
+      "suites": [
+        "AccountAccess",
+        "AccountDataExport",
+        "PendingPublicName",
+        "PortableAnonymousProof",
+        "PortableAuth",
+        "PortableAuthFlow",
+        "PortableIdTime",
+        "PublicName",
+        "SignedRequestTransport"
+      ],
+      "reviewed": {
+        "change": "2271efadc094",
+        "as": "pending",
+        "why": "A renewal without a connection is not a server failure, and the life of a session counts from its arrival, so a wrong phone clock neither ends nor keeps it."
+      }
+    },
+    "rules-privacy": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/legal/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/Training*",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/legal/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/privacy/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/Terms*",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/Training*",
+        "data/src/main/kotlin/com/anpfuel/data/remote/TrainingConsentHttpClient.kt",
+        "data/src/main/kotlin/com/anpfuel/data/worker/TrainingConsentRevocationWorker.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/TrainingConsent",
+        "AnpFuelCore/PublishedDocuments"
+      ],
+      "suites": [
+        "TrainingConsent",
+        "PublishedDocuments"
+      ]
+    },
+    "rules-premium": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/premium/PremiumStatus.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/premium/CurrentGrant.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/premium/StoreBilling.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/premium/AdReward.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/premium/PremiumBounds.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/Premium*",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/AdRewardGateway.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/PublicStoreCatalogGateway.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/StorePurchaseGateway.kt",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/premium/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/premium/**",
+        "data/src/main/kotlin/com/anpfuel/data/billing/**",
+        "data/src/main/kotlin/com/anpfuel/data/repository/PremiumStoresImpl.kt",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/PremiumMapper.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/PremiumPresentation",
+        "AnpFuelCore/PremiumStoreBilling",
+        "AnpFuelCore/AdReward",
+        "AnpFuelShell/PremiumStoreViews"
+      ],
+      "suites": [
+        "PremiumPresentation",
+        "PremiumStoreBilling",
+        "AdReward"
+      ],
+      "reviewed": {
+        "change": "0c59f6e31b53",
+        "as": "pending",
+        "why": "Premium earned with coins (source `coins`) is not a purchase: the subscription offer stays open. iOS knows only the source `ads`."
+      }
+    },
+    "rules-ledger": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/premium/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/Ledger*",
+        "domain/src/main/kotlin/com/anpfuel/domain/portable/PortableMoney.kt",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/ledger/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/ledger/**",
+        "data/src/main/kotlin/com/anpfuel/data/repository/Ledger*",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/LedgerSync*",
+        "data/src/main/kotlin/com/anpfuel/data/worker/LedgerSync*",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/Ledger*"
+      ],
+      "ios": [
+        "AnpFuelCore/Ledger*",
+        "AnpFuelCore/PortableMoney"
+      ],
+      "suites": [
+        "LedgerEntryWrite",
+        "LedgerLocalAnalysis",
+        "LedgerMath",
+        "LedgerMissingBasis",
+        "LedgerModels",
+        "LedgerServerAnalysis",
+        "LedgerSync",
+        "PortableMoney"
+      ]
+    },
+    "rules-driver": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/driver/**",
+        "application/src/main/kotlin/com/anpfuel/application/driver/**",
+        "data/src/main/kotlin/com/anpfuel/data/repository/Driver*",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/DriverHttpCodec.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/DriverAccounting",
+        "AnpFuelCore/DriverAccountingOutbox",
+        "AnpFuelCore/DriverCloudVehicle",
+        "AnpFuelCore/DriverGpsDistance",
+        "AnpFuelCore/DriverHubAccess",
+        "AnpFuelCore/DriverServerReports",
+        "AnpFuelCore/DriverShiftClock",
+        "AnpFuelCore/DriverWorkLog",
+        "AnpFuelCore/OwnerDriverStore"
+      ],
+      "suites": [
+        "DriverAccounting",
+        "DriverCloudVehicle",
+        "DriverGpsDistance",
+        "DriverHubAccess",
+        "DriverServerReports",
+        "DriverShiftClock",
+        "DriverWorkLog",
+        "OwnerDriverStore"
+      ]
+    },
+    "rules-motor-oil": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/motoroil/**"
+      ],
+      "ios": [
+        "AnpFuelCore/MotorOil"
+      ],
+      "suites": [
+        "VehicleReferences"
+      ]
+    },
+    "rules-road-costs": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/roadcost/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/roadcost/**",
+        "application/src/main/kotlin/com/anpfuel/application/port/RoadCostPreferences.kt",
+        "data/src/main/kotlin/com/anpfuel/data/roadcost/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/RoadCostPreferenceStore.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/RoadCost*"
+      ],
+      "suites": [
+        "RoadCostData",
+        "RoadCostRouteMatcher",
+        "RoadCostState",
+        "RoadCostToll"
+      ]
+    },
+    "rules-map": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/map/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/routing/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/mapsaved/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/guidance/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/saved/**",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/MapDiscoveryResponseCodec.kt",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/MapPoiCodec.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/GuidanceCamera",
+        "AnpFuelCore/GuidanceRecovery",
+        "AnpFuelCore/MapAreaSearch",
+        "AnpFuelCore/MapPresentation",
+        "AnpFuelCore/MapSearchPolicy",
+        "AnpFuelCore/MapStationLayer",
+        "AnpFuelCore/NavigationGuidance",
+        "AnpFuelCore/SavedMapFile",
+        "AnpFuelCore/SavedMapModel",
+        "AnpFuelCore/SavedMapStore",
+        "AnpFuelCore/SavedTrackRecording",
+        "AnpFuelCore/StrictSavedXML"
+      ],
+      "suites": [
+        "GuidanceRecovery",
+        "MapPresentation",
+        "MapSearch",
+        "MapStationLayer",
+        "NavigationGuidance",
+        "SavedMapFile",
+        "SavedMapStore"
+      ]
+    },
+    "rules-charging": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/charging/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/ev/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/charging/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/ev/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/charging/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/charging/**",
+        "data/src/main/kotlin/com/anpfuel/data/repository/Charging*",
+        "data/src/main/kotlin/com/anpfuel/data/repository/RoomEvCandidateSource.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/ChargingPendingStore.kt",
+        "data/src/main/kotlin/com/anpfuel/data/worker/ChargingObservationWorker.kt",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/ChargingSourceAttributionJson.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/ChargingReports",
+        "AnpFuelCore/EvChargingCatalog",
+        "AnpFuelCore/EvDrivePlan",
+        "AnpFuelCore/EvTripPlanning"
+      ],
+      "suites": [
+        "ChargingReports",
+        "EvCatalog",
+        "EvTripPlanning"
+      ]
+    },
+    "rules-quality": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/quality/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/occurrence/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/Quality*",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/OccurrenceGateway.kt",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/quality/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/quality/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/occurrence/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/quality/**",
+        "data/src/main/kotlin/com/anpfuel/data/repository/DurableQualityReports.kt",
+        "data/src/main/kotlin/com/anpfuel/data/worker/QualityReportWorker.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/OfficialOccurrences",
+        "AnpFuelCore/OfficialQuality",
+        "AnpFuelCore/QualityPublicRead",
+        "AnpFuelCore/QualityReportJournal",
+        "AnpFuelCore/QualityReports"
+      ],
+      "suites": [
+        "OfficialQuality",
+        "QualityReports"
+      ]
+    },
+    "rules-questions": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/exploration/**"
+      ],
+      "ios": [
+        "AnpFuelCore/ExploreQuestions"
+      ],
+      "suites": [
+        "ExploreQuestions"
+      ]
+    },
+    "rules-notifications": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/notification/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/weather/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/PriceDropDetectionRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/FavoriteTarget.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/PriceDropAlertNotification.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/PriceDrop*",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/alert/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/notification/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/notifications/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/notifications/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/roadcost/WeatherAlertsHttpClient.kt",
+        "data/src/main/kotlin/com/anpfuel/data/repository/PriceDrop*",
+        "data/src/main/kotlin/com/anpfuel/data/notification/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/PriceDrop*",
+        "data/src/main/kotlin/com/anpfuel/data/worker/AccountNotificationWorker.kt",
+        "data/src/main/kotlin/com/anpfuel/data/worker/PriceDropEvaluationWorker.kt",
+        "data/src/main/kotlin/com/anpfuel/data/worker/WeatherAlertWorker.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/PersonalInbox",
+        "AnpFuelCore/WeatherAlert",
+        "AnpFuelCore/WeatherAlertClient",
+        "AnpFuelCore/AdvancedAlerts",
+        "AnpFuelCore/AdvancedAlertStore",
+        "AnpFuelCore/DriverReminders"
+      ],
+      "suites": [
+        "PersonalInbox",
+        "WeatherAlert",
+        "AdvancedAlerts",
+        "DriverReminders"
+      ]
+    },
+    "rules-contributors": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/contributor/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/repository/Contributor*",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/contributor/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/contributor/**",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/ContributorsMapper.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/ContributorCredits",
+        "AnpFuelCore/ProjectContributors"
+      ],
+      "suites": [
+        "ContributorCredits",
+        "CommunitySafetyClient"
+      ]
+    },
+    "rules-games": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/games/**"
+      ],
+      "ios": [
+        "AnpFuelCore/ArcadeGames"
+      ],
+      "suites": [
+        "ArcadeGames"
+      ]
+    },
+    "rules-share-links": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/share/**"
+      ],
+      "ios": [
+        "AnpFuelCore/PublicWebLinks"
+      ],
+      "suites": [
+        "PublicWebLinks"
+      ]
+    },
+    "rules-prices-format": {
+      "android": [
+        "application/src/main/kotlin/com/anpfuel/application/format/**",
+        "app/src/main/kotlin/com/anpfuel/app/mapper/PriceFormatter.kt",
+        "app/src/main/kotlin/com/anpfuel/app/mapper/DistanceFormatter.kt",
+        "app/src/main/kotlin/com/anpfuel/app/mapper/LedgerValueFormatter.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/valueobject/PriceAmount.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/DomainModels",
+        "AnpFuelCore/LedgerExactMath",
+        "AnpFuelCore/AmountHeadline"
+      ],
+      "suites": [
+        "DomainAndFeatures",
+        "AmountHeadline"
+      ]
+    },
+    "rules-settings": {
+      "android": [
+        "application/src/main/kotlin/com/anpfuel/application/usecase/settings/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/onboarding/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/navigation/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/network/**",
+        "application/src/main/kotlin/com/anpfuel/application/error/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/feature/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/OnboardingCompletionRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/rule/AppStartDestinationRule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/UserPreferences.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/StorageUsage.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/model/AppStartDestination.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/preferences/**",
+        "data/src/main/kotlin/com/anpfuel/data/repository/UserPreferencesRepositoryImpl.kt",
+        "data/src/main/kotlin/com/anpfuel/data/repository/StorageStatsRepositoryImpl.kt",
+        "data/src/main/kotlin/com/anpfuel/data/repository/CacheRepositoryImpl.kt",
+        "data/src/main/kotlin/com/anpfuel/data/repository/NetworkConnectivityRepositoryImpl.kt",
+        "data/src/main/kotlin/com/anpfuel/data/worker/RetentionCleanupWorker.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/IosLocalStore",
+        "AnpFuelCore/FirstSurveyDownload",
+        "AnpFuelShell/AppStateViewModel"
+      ],
+      "suites": [
+        "DomainAndFeatures",
+        "FirstSurveyDownload"
+      ]
+    },
+    "rules-coins": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/coins/**",
+        "application/src/main/kotlin/com/anpfuel/application/usecase/coins/**",
+        "data/src/main/kotlin/com/anpfuel/data/coins/**",
+        "data/src/main/kotlin/com/anpfuel/data/remote/coins/**"
+      ],
+      "ios": []
+    },
+    "network": {
+      "android": [
+        "data/src/main/kotlin/com/anpfuel/data/remote/OkHttpClientFactory.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/ApiEnvironment.kt",
+        "data/src/main/kotlin/com/anpfuel/data/remote/interceptor/**"
+      ],
+      "ios": [
+        "AnpFuelCore/AbastevoBackendClient",
+        "AnpFuelCore/PublicReadRepetition"
+      ],
+      "suites": [
+        "PublicReadCache"
+      ]
+    },
+    "rules-company": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/**"
+      ],
+      "ios": [
+        "AnpFuelCore/EnterpriseCompanyAccess",
+        "AnpFuelCore/EnterpriseCompanyNotices",
+        "AnpFuelCore/EnterpriseCompanyReport",
+        "AnpFuelCore/EnterpriseCompanyStatus",
+        "AnpFuelCore/EnterpriseDataMode",
+        "AnpFuelCore/EnterpriseEntry",
+        "AnpFuelCore/EnterpriseOwnList",
+        "AnpFuelCore/EnterpriseValues"
+      ],
+      "suites": [
+        "EnterpriseAccessWire",
+        "EnterpriseCompanyNotice",
+        "EnterpriseCompanyReport",
+        "EnterpriseEntry"
+      ]
+    },
+    "rules-company-trips": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/trip/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/route/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/trip/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/route/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/trip/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/route/**"
+      ],
+      "ios": [
+        "AnpFuelCore/EnterpriseMissions",
+        "AnpFuelCore/EnterpriseTripEvents",
+        "AnpFuelCore/EnterpriseTripLifecycle",
+        "AnpFuelCore/EnterpriseTripTimeline",
+        "AnpFuelCore/EnterpriseReturnedTrip",
+        "AnpFuelCore/EnterpriseRoutePlan",
+        "AnpFuelCore/EnterpriseIncidents"
+      ],
+      "suites": [
+        "EnterpriseMission",
+        "EnterpriseTripLifecycle",
+        "EnterpriseRoutePlan"
+      ]
+    },
+    "rules-company-tracking": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/tracking/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/tracking/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/tracking/**"
+      ],
+      "ios": [
+        "AnpFuelCore/EnterpriseTracking*"
+      ],
+      "suites": [
+        "EnterpriseTrackingBatch",
+        "EnterpriseTrackingBuffer",
+        "EnterpriseTrackingDelivery",
+        "EnterpriseTrackingJournal",
+        "EnterpriseTrackingOperation",
+        "EnterpriseTrackingPolicy",
+        "EnterpriseTrackingSampler",
+        "EnterpriseTrackingSession"
+      ]
+    },
+    "rules-company-fuelings": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/fueling/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/agreement/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/fueling/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/agreement/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/fueling/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/agreement/**"
+      ],
+      "ios": [
+        "AnpFuelCore/EnterpriseFueling",
+        "AnpFuelCore/EnterpriseFuelingChanges"
+      ],
+      "suites": [
+        "EnterpriseFueling"
+      ]
+    },
+    "rules-company-expenses": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/expense/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/attachment/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/expense/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/attachment/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/expense/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/attachment/**"
+      ],
+      "ios": [
+        "AnpFuelCore/EnterpriseExpenseReview",
+        "AnpFuelCore/EnterpriseReimbursements"
+      ],
+      "suites": [
+        "EnterpriseExpenseReview",
+        "EnterpriseReimbursement"
+      ]
+    },
+    "rules-company-records": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/fleet/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/maintenance/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/meter/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/fleet/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/checklist/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/fleet/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/checklist/**"
+      ],
+      "ios": [
+        "AnpFuelCore/EnterpriseChecklistRuns",
+        "AnpFuelCore/EnterpriseMeterReadings",
+        "AnpFuelCore/EnterpriseReturnChecklist"
+      ],
+      "suites": [
+        "EnterpriseChecklistRun",
+        "EnterpriseFieldRecord",
+        "EnterpriseReturnChecklist"
+      ]
+    },
+    "rules-company-sync": {
+      "android": [
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/sync/**",
+        "domain/src/main/kotlin/com/anpfuel/domain/enterprise/review/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/sync/**",
+        "application/src/main/kotlin/com/anpfuel/application/enterprise/queue/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/protectedqueue/**",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/EnterpriseOperation*",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/EnterpriseQueueDiscoveryPage.kt",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/ProtectedDeviceWork.kt"
+      ],
+      "ios": [
+        "AnpFuelCore/EnterpriseCanonicalJson",
+        "AnpFuelCore/EnterpriseDeviceSync",
+        "AnpFuelCore/EnterpriseDeviceWork",
+        "AnpFuelCore/EnterpriseOperations",
+        "AnpFuelCore/EnterpriseQueue",
+        "AnpFuelCore/EnterpriseReviewNextStep",
+        "AnpFuelCore/EnterpriseReviewResults"
+      ],
+      "suites": [
+        "EnterpriseCanonicalJson",
+        "EnterpriseDeviceWork",
+        "EnterpriseOperation",
+        "EnterpriseQueue",
+        "EnterpriseReviewResults",
+        "EnterpriseTransport"
+      ]
+    },
+    "android-wiring": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/di/**",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapAppModule.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapDiscoveryModule.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/map/MapSheetModule.kt",
+        "app/src/main/kotlin/com/anpfuel/app/ui/enterprise/EnterprisePresentationModule.kt",
+        "domain/src/main/kotlin/com/anpfuel/domain/DomainModule.kt",
+        "application/src/main/kotlin/com/anpfuel/application/ApplicationModule.kt",
+        "data/src/main/kotlin/com/anpfuel/data/DataModule.kt",
+        "data/src/main/kotlin/com/anpfuel/data/di/**"
+      ],
+      "android_only": "Hilt modules only connect classes; Swift passes its objects by hand"
+    },
+    "android-storage": {
+      "android": [
+        "data/src/main/kotlin/com/anpfuel/data/local/dao/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/entity/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/map/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/model/**",
+        "data/src/main/kotlin/com/anpfuel/data/local/AnpFuelDatabase.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/AnpFuelDatabaseMigrations.kt",
+        "data/src/main/kotlin/com/anpfuel/data/mapper/EntityDomainMapper.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/saved/SavedEntities.kt",
+        "data/src/main/kotlin/com/anpfuel/data/local/saved/SavedDao.kt",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/EnterpriseDatabase.kt",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/RoomEnterprisePersistence.kt"
+      ],
+      "android_only": "Tables and migrations of Room; iOS keeps its own protected files"
+    },
+    "android-map-engine": {
+      "android": [
+        "maps/engine/src/main/**",
+        "data/src/main/kotlin/com/anpfuel/data/map/**",
+        "data/src/main/kotlin/com/anpfuel/data/worker/MapDownload*"
+      ],
+      "android_only": "The CoMaps engine and its map files; iOS uses Apple Maps"
+    },
+    "android-placeholder": {
+      "android": [
+        "app/src/main/kotlin/com/anpfuel/app/ui/placeholder/**"
+      ],
+      "android_only": "No screen of the app opens it"
+    },
+    "android-company-vault": {
+      "android": [
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/AtomicEnterpriseVaultFiles.kt",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/AndroidEnterpriseVaultKeys.kt",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/EnterpriseVault*",
+        "data/src/main/kotlin/com/anpfuel/data/enterprise/ProtectedEnterprisePersistence.kt",
+        "data/src/main/kotlin/com/anpfuel/data/worker/EnterpriseVaultMaintenanceWorker.kt",
+        "data/src/main/kotlin/com/anpfuel/data/worker/EnterpriseOperationWorker.kt"
+      ],
+      "android_only": "Android Keystore vault and WorkManager jobs; iOS uses Data Protection and its own queue"
+    }
+  },
+  "only_android_examples": {
+    "Both apps have the rule; the Swift tests use values of their own instead of these rows.": [
+      "account/account-*.json",
+      "api/community-price-valid.json",
+      "api/forum-*-valid.json",
+      "api/station-list-valid.json",
+      "driver-suite/driver-unit-v1.psv",
+      "enterprise/exact-values-v1.psv",
+      "enterprise/time-v1.psv",
+      "enterprise/expense/expense-v1.psv",
+      "enterprise/fleet/asset-v1.psv",
+      "enterprise/fueling/fueling-v1.psv",
+      "enterprise/meter/*.psv",
+      "enterprise/checklist/incident-v1.psv",
+      "enterprise/trip/logbook-v1.psv",
+      "enterprise/trip/mission-v3.psv",
+      "enterprise/trip/trip-*.psv",
+      "ev/exact-v1.csv",
+      "map/stations-staging-sample.json",
+      "premium/financial-v1.json"
+    ],
+    "Not known yet whether the iPhone needs the rule: on Android only one use case of company work reads it.": [
+      "enterprise/agreement/*.psv",
+      "enterprise/commerce/announced-price-v1.psv",
+      "enterprise/maintenance/maintenance-due-v1.psv",
+      "enterprise/stock/stock-valuation-v1.psv",
+      "enterprise/trip/handover-v1.psv"
+    ],
+    "No page of Android uses the rule: it waits in the domain module.": [
+      "enterprise/document/document-v1.psv",
+      "enterprise/fiscal/fiscal-v1.psv",
+      "enterprise/intelligence/kpi-findings-v1.psv",
+      "enterprise/route/suggestions-v1.psv",
+      "enterprise/trip/stops-v1.psv",
+      "ev/tariff-v1.csv"
+    ],
+    "Packages and places of the offline map of Android; the iPhone uses Apple Maps.": [
+      "map/assertions-response-v1.json",
+      "map/dist-kotlin-v1/distribution.json",
+      "map/native-map-manifest-v1.json",
+      "map/package-path-vectors-v1.json",
+      "map/poi-assertions-v1.json"
+    ],
+    "Addresses and old records of the Android app.": [
+      "anp-source/source-v1.json",
+      "compat/legacy-deltas.json"
+    ]
+  },
+  "items": [
+    {
+      "unit": "terms",
+      "state": "different",
+      "what": "Who refuses the terms stays on the page of the terms.",
+      "why": "An iPhone app cannot close itself",
+      "texts": [
+        "terms_gate_decline"
+      ]
+    },
+    {
+      "unit": "header-and-tabs",
+      "state": "pending",
+      "risk": "low",
+      "since": "94d00dd00",
+      "what": "The coins button in the header of the home page."
+    },
+    {
+      "unit": "header-and-tabs",
+      "state": "different",
+      "what": "Pages that open over a tab have the arrow of the system and return to the page that asked for them.",
+      "why": "iOS navigation",
+      "texts": [
+        "map_unavailable"
+      ]
+    },
+    {
+      "unit": "design",
+      "state": "pending",
+      "what": "The gold colors of the coins.",
+      "risk": "low",
+      "since": "5b6b9df0a"
+    },
+    {
+      "unit": "shared-parts",
+      "state": "different",
+      "what": "Names of the states come from the list in the code; errors of a download come from the page of the week.",
+      "why": "The names are the same words in all eight languages; the download of iOS has its own steps",
+      "texts": [
+        "state_name_*",
+        "error_*",
+        "info_sync_up_to_date",
+        "a11y_*",
+        "source_badge_unknown",
+        "anp_official_url",
+        "auth_brand_tagline"
+      ]
+    },
+    {
+      "unit": "home",
+      "state": "pending",
+      "risk": "low",
+      "since": "94d00dd00",
+      "what": "The home page opens the coins program and gives the update notice its place before the rating card."
+    },
+    {
+      "unit": "home",
+      "state": "different",
+      "what": "VoiceOver reads the parts of a price card and says what the button of the savings does.",
+      "why": "VoiceOver reads the visible texts",
+      "ios_texts": [
+        "android.home_savings_action"
+      ]
+    },
+    {
+      "unit": "stations",
+      "state": "different",
+      "what": "The source of the price is a switch over the list.",
+      "why": "Same choice, other place",
+      "ios_texts": [
+        "android.map_sheet_price_source"
+      ]
+    },
+    {
+      "unit": "station-page",
+      "state": "pending",
+      "risk": "low",
+      "since": "74bc0b488",
+      "what": "The guardian of the station under the community prices.",
+      "fixtures": [
+        "api/community-guardian-valid.json"
+      ]
+    },
+    {
+      "unit": "station-page",
+      "state": "different",
+      "what": "The page shows the registry with its sources, and answers to comments.",
+      "why": "More than Android shows; nothing of Android is missing",
+      "texts": [
+        "community_pending_p04",
+        "server_station_quality_unknown",
+        "station_feedback_*",
+        "station_page_feedback_queued"
+      ],
+      "ios_texts": [
+        "android.server_station_approximate_address"
+      ]
+    },
+    {
+      "unit": "suggest-station",
+      "state": "different",
+      "what": "State and city come from the list of cities instead of a typed code.",
+      "why": "The iPhone never asks for an IBGE code",
+      "texts": [
+        "suggest_*"
+      ]
+    },
+    {
+      "unit": "city",
+      "state": "pending",
+      "risk": "low",
+      "since": "0da435363",
+      "what": "A state without any city with prices says so instead of an empty list.",
+      "texts": [
+        "location_empty_state"
+      ]
+    },
+    {
+      "unit": "city",
+      "state": "different",
+      "what": "A city chosen from a page returns to that page; Android goes to Explore.",
+      "why": "iOS navigation: a page returns to the one that opened it"
+    },
+    {
+      "unit": "weeks",
+      "state": "different",
+      "what": "The page checks again and shows each step of the download.",
+      "why": "iOS may stop a download in the background, so the page offers it again",
+      "ios_texts": [
+        "android.action_verify_again",
+        "android.sync_progress_importing"
+      ]
+    },
+    {
+      "unit": "price-history",
+      "state": "not applicable",
+      "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
+      "why": "The system shows them",
+      "texts": [
+        "history_week_label",
+        "home_location_format"
+      ]
+    },
+    {
+      "unit": "occurrences",
+      "state": "different",
+      "what": "The filter of the period and the note about the company stay on the page.",
+      "why": "They explain a filter of the server that iOS shows",
+      "ios_texts": [
+        "android.occurrence_*"
+      ]
+    },
+    {
+      "unit": "quality-reports",
+      "state": "different",
+      "what": "The date comes from the picker of the system.",
+      "why": "System pickers",
+      "texts": [
+        "quality_reports_*"
+      ]
+    },
+    {
+      "unit": "community",
+      "state": "pending",
+      "risk": "medium",
+      "since": "861de2df6",
+      "what": "The ranking of the month with its podium and the dialog with all drivers, while the coins program is on.",
+      "fixtures": [
+        "api/community-monthly-valid.json",
+        "api/community-standing-valid.json"
+      ]
+    },
+    {
+      "unit": "community",
+      "state": "different",
+      "what": "The reasons of a report appear in the sheet of the system.",
+      "why": "System action sheet",
+      "texts": [
+        "community_*"
+      ],
+      "ios_texts": [
+        "android.feed_community_source"
+      ]
+    },
+    {
+      "unit": "contribution",
+      "state": "pending",
+      "risk": "medium",
+      "since": "07c61ce73",
+      "what": "The photo receipt of a member of the coins program carries the position of the phone, looked for while the camera is open."
+    },
+    {
+      "unit": "contribution",
+      "state": "pending",
+      "risk": "low",
+      "since": "0da435363",
+      "what": "Messages for contributions turned off by the server and for a photo that still needs its station.",
+      "texts": [
+        "capture_*"
+      ]
+    },
+    {
+      "unit": "my-contributions",
+      "state": "different",
+      "what": "A record shows its state without the number of tries.",
+      "why": "The number helps nobody",
+      "texts": [
+        "profile_contributions_*"
+      ]
+    },
+    {
+      "unit": "coins",
+      "state": "pending",
+      "risk": "high",
+      "since": "5b6b9df0a",
+      "what": "The whole coins program: join, wallet, missions map, price sent, monthly missions and the photo with its place. The program is still off on the server.",
+      "texts": [
+        "coins_*"
+      ]
+    },
+    {
+      "unit": "forum-topic",
+      "state": "different",
+      "what": "The state of a topic and the order of the answers are menus of the system, and a shared text carries the address of the site.",
+      "why": "System menus; the Google Play address is of no use on an iPhone",
+      "texts": [
+        "app_share_url",
+        "forum_social_disabled_notice"
+      ],
+      "ios_texts": [
+        "android.forum_sort_label"
+      ]
+    },
+    {
+      "unit": "forum-form",
+      "state": "pending",
+      "risk": "low",
+      "since": "0da435363",
+      "what": "The counters of the title and the text, and a topic that no longer exists.",
+      "texts": [
+        "forum_topic_*"
+      ]
+    },
+    {
+      "unit": "map",
+      "state": "different",
+      "what": "Apple Maps draws the map and computes the routes: no packages to download, no way around ferries or unpaved roads, no warnings of the engine, and at most 400 pins at once.",
+      "why": "The iPhone uses MapKit instead of the CoMaps engine, so there is nothing to download and fewer route options",
+      "texts": [
+        "map22_*",
+        "map_mobile_download_*",
+        "map_no_package",
+        "map_route_*",
+        "map_filter_fuel_charging"
+      ],
+      "ios_texts": [
+        "android.map22_unselected",
+        "android.search_min_chars_hint"
+      ]
+    },
+    {
+      "unit": "map",
+      "state": "different",
+      "what": "Without a city the map shows Brazil and offers the choice of a city; the last view returns when the map opens again; a location that is off is named before one that is refused.",
+      "why": "MapKit keeps no map alive in the background and starts without a city"
+    },
+    {
+      "unit": "map",
+      "state": "different",
+      "what": "The title of a group of stations in Russian names the stations without counting them.",
+      "why": "The noun changes with the number in Russian",
+      "differs": [
+        "map_cluster_title"
+      ]
+    },
+    {
+      "unit": "navigation",
+      "state": "different",
+      "what": "Apple computes the guidance, and the page asks for the location with the words of iOS.",
+      "why": "MapKit has no offline route; iOS shows its own permission dialog and its own indicator",
+      "texts": [
+        "map22_error",
+        "map23_*"
+      ],
+      "ios_texts": [
+        "android.map23_resume"
+      ]
+    },
+    {
+      "unit": "map-downloads",
+      "state": "different",
+      "what": "No page to manage map packages; one card offers the offline map of Apple Maps.",
+      "why": "Regional packages need the Android map engine",
+      "texts": [
+        "map_*"
+      ],
+      "kinds": [
+        "loading"
+      ]
+    },
+    {
+      "unit": "saved-places",
+      "state": "pending",
+      "risk": "low",
+      "since": "0da435363",
+      "what": "Messages after saving or removing a favorite, and for a file with items deleted before.",
+      "texts": [
+        "map25_msg_*"
+      ]
+    },
+    {
+      "unit": "saved-places",
+      "state": "different",
+      "what": "A recorded track shows how many points it has, and the notice of a recording names the iPhone.",
+      "why": "iOS shows its own location indicator",
+      "texts": [
+        "map25_recording_notice"
+      ],
+      "ios_texts": [
+        "android.map25_points"
+      ]
+    },
+    {
+      "unit": "charging",
+      "state": "different",
+      "what": "The planner uses the national catalog and Apple roads, and names each missing datum on its own.",
+      "why": "Apple Maps has no offline roads, so there is no offline corridor to check",
+      "texts": [
+        "ev_*",
+        "charging_explore_detail_access"
+      ],
+      "ios_texts": [
+        "android.charging_explore_offline"
+      ]
+    },
+    {
+      "unit": "trip-calculator",
+      "state": "different",
+      "what": "A turning mark instead of a bar while the route is computed; several vehicles appear in the sheet of the system.",
+      "why": "System parts"
+    },
+    {
+      "unit": "ledger",
+      "state": "different",
+      "what": "An entry opens as a page, dates come from the picker of the system, and an old reading without a unit is only marked.",
+      "why": "System pickers; no iPhone has readings from before the unit was stored",
+      "texts": [
+        "ledger_entry_*",
+        "ledger_review_*"
+      ],
+      "ios_texts": [
+        "android.vehicle_premium_required_message"
+      ]
+    },
+    {
+      "unit": "ledger-sync",
+      "state": "different",
+      "what": "The compared versions stand beside each other.",
+      "why": "The conflict card compares where Android cancels",
+      "texts": [
+        "ledger_sync_*"
+      ]
+    },
+    {
+      "unit": "monthly",
+      "state": "not applicable",
+      "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
+      "why": "The system shows them",
+      "texts": [
+        "monthly_export_title"
+      ]
+    },
+    {
+      "unit": "driver-hub",
+      "state": "different",
+      "what": "Pages of the vehicles without a spoken position.",
+      "why": "VoiceOver says the position by itself",
+      "texts": [
+        "driver_hub_*"
+      ]
+    },
+    {
+      "unit": "account",
+      "state": "pending",
+      "risk": "low",
+      "since": "165d0575a",
+      "what": "The confirmation of a deletion says that the coins are erased too."
+    },
+    {
+      "unit": "account",
+      "state": "not applicable",
+      "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
+      "why": "The system shows them",
+      "texts": [
+        "auth_google"
+      ]
+    },
+    {
+      "unit": "sign-in",
+      "state": "pending",
+      "risk": "medium",
+      "since": "450ba2a74",
+      "what": "A refused sign-in that says whether the phone has no connection or the server is down, for how many minutes to wait, and that another account is open here. The message stands below its field, and the typed key survives a lost connection.",
+      "texts": [
+        "auth_error_email_login_retired",
+        "auth_error_google_*",
+        "auth_error_other_account",
+        "auth_error_server",
+        "auth_error_too_many_minutes",
+        "auth_working"
+      ]
+    },
+    {
+      "unit": "sign-in",
+      "state": "pending",
+      "what": "The confirmation of a deletion says that the coins are erased too.",
+      "risk": "low",
+      "since": "165d0575a"
+    },
+    {
+      "unit": "sign-in",
+      "state": "different",
+      "what": "The unsent work of a company: Android keeps it after the sign-out for the next sign-in of the same account; iOS erases it after a warning.",
+      "why": "Open decision of the owner (ROADMAP, iOS app); the iPhone keeps no private file without a live session",
+      "texts": [
+        "sign_out_*"
+      ]
+    },
+    {
+      "unit": "sign-in",
+      "state": "different",
+      "what": "Sign in with Apple stands beside Google, and Face ID or the code of the iPhone protects the account key.",
+      "why": "App Store rule 4.8 asks for it; the system dialog replaces the page of Android",
+      "texts": [
+        "account_key_unlock_copy"
+      ]
+    },
+    {
+      "unit": "premium",
+      "state": "pending",
+      "risk": "low",
+      "since": "450ba2a74",
+      "what": "A purchase page that never waits forever for the store, and a restore that was cut short is offered again."
+    },
+    {
+      "unit": "premium",
+      "state": "different",
+      "what": "Purchase, restore and management use the App Store, with its wording and its approval by a parent.",
+      "why": "Apple sells subscriptions only through StoreKit",
+      "texts": [
+        "premium_*"
+      ]
+    },
+    {
+      "unit": "premium-management",
+      "state": "different",
+      "what": "The subscription is managed in the App Store.",
+      "why": "Apple sells subscriptions only through StoreKit"
+    },
+    {
+      "unit": "privacy",
+      "state": "different",
+      "what": "The rights of a person are translated in the languages where Android still shows English.",
+      "why": "The better text stays; Android can follow",
+      "differs": [
+        "privacy_rights_body"
+      ]
+    },
+    {
+      "unit": "settings",
+      "state": "different",
+      "what": "The language is chosen in the page of the app in the Settings of the iPhone, and there is no switch for map downloads.",
+      "why": "iOS owns the language of each app, and no map is downloaded",
+      "texts": [
+        "settings_allow_mobile_map_downloads"
+      ]
+    },
+    {
+      "unit": "games",
+      "state": "not applicable",
+      "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
+      "why": "The system shows them",
+      "texts": [
+        "games_*"
+      ]
+    },
+    {
+      "unit": "notifications",
+      "state": "different",
+      "what": "Texts about notification settings name the iPhone, and the system groups the notices.",
+      "why": "iOS has one permission for the app and no notification channels",
+      "texts": [
+        "weather_channel_*",
+        "weather_switch_subtitle",
+        "weekly_alert_*",
+        "notifications_more_updates",
+        "notifications_empty_title",
+        "notice_error"
+      ]
+    },
+    {
+      "unit": "update-notice",
+      "state": "pending",
+      "risk": "medium",
+      "since": "01b6bd02e",
+      "what": "One dialog on the home page that names what is new and opens the store, never blocks the app and waits before it comes again.",
+      "texts": [
+        "update_notice_*"
+      ]
+    },
+    {
+      "unit": "new-week-push",
+      "state": "different",
+      "what": "No push message about a new survey week; the app checks when it opens and when iOS lets it run.",
+      "why": "A push needs Apple Push Notification service with its own key and server part (ROADMAP, iOS app)"
+    },
+    {
+      "unit": "company",
+      "state": "different",
+      "what": "The protection of the company data has no dialog of its own to unlock or to start again.",
+      "why": "Data Protection of iOS unlocks the files together with the iPhone",
+      "texts": [
+        "enterprise_protection_*",
+        "enterprise_context_next"
+      ]
+    },
+    {
+      "unit": "company-invitation",
+      "state": "pending",
+      "risk": "medium",
+      "since": "450ba2a74",
+      "what": "A lost connection keeps the typed code and an answer on its way keeps its operation."
+    },
+    {
+      "unit": "company-invitation",
+      "state": "different",
+      "what": "The page also offers the panel of the company on the web.",
+      "why": "More than Android shows"
+    },
+    {
+      "unit": "company-sync",
+      "state": "pending",
+      "risk": "low",
+      "since": "0da435363",
+      "what": "Details of an unsent record: state of its file, preserved retry, old records and storage almost full.",
+      "texts": [
+        "enterprise_sync_*"
+      ]
+    },
+    {
+      "unit": "company-trips",
+      "state": "pending",
+      "risk": "medium",
+      "since": "0da435363",
+      "what": "The route of a company trip: notice of arrival at a stop, a new version of the plan, editing locked while the vehicle moves, and the button that asks for maintenance.",
+      "texts": [
+        "enterprise_route_*",
+        "enterprise_mgmt_*",
+        "enterprise_agreement_*"
+      ]
+    },
+    {
+      "unit": "company-trips",
+      "state": "pending",
+      "risk": "low",
+      "since": "0da435363",
+      "what": "Refusals of a trip step that name the cause, and a message when receipts, incidents or expenses of the trip cannot be read.",
+      "texts": [
+        "enterprise_trips_*",
+        "enterprise_missions_*",
+        "enterprise_incident_unavailable",
+        "enterprise_trip_closing_*"
+      ]
+    },
+    {
+      "unit": "company-tracking",
+      "state": "pending",
+      "risk": "high",
+      "since": "0da435363",
+      "what": "Company trip tracking: start, stop, permission, recording, interruptions and what this phone recorded. The iPhone says that it records nothing. Comes after the acceptance of the tracking on Android.",
+      "texts": [
+        "enterprise_tracking_*"
+      ]
+    },
+    {
+      "unit": "company-checklists",
+      "state": "pending",
+      "risk": "low",
+      "since": "0da435363",
+      "what": "Checklist messages for a failed refresh, a checklist already in progress and an item that needs a photo.",
+      "texts": [
+        "enterprise_checklists_*"
+      ]
+    },
+    {
+      "unit": "company-fuelings",
+      "state": "pending",
+      "risk": "low",
+      "since": "0da435363",
+      "what": "A fueling saved without its receipt photo says so.",
+      "texts": [
+        "enterprise_fuelings_saved_receipt_not_saved"
+      ]
+    },
+    {
+      "unit": "company-fuelings",
+      "state": "not applicable",
+      "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
+      "why": "The system shows them",
+      "texts": [
+        "enterprise_fuelings_back_*",
+        "enterprise_fuelings_loading"
+      ]
+    },
+    {
+      "unit": "company-expenses",
+      "state": "pending",
+      "risk": "medium",
+      "since": "0da435363",
+      "what": "Receipt photo: hints about sharpness and light, values read on the phone and offered for the amount and the discount, and the picture before it is saved.",
+      "texts": [
+        "enterprise_receipts_*"
+      ]
+    },
+    {
+      "unit": "company-expenses",
+      "state": "not applicable",
+      "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
+      "why": "The system shows them",
+      "texts": [
+        "enterprise_expenses_*"
+      ]
+    },
+    {
+      "unit": "company-assets",
+      "state": "not applicable",
+      "what": "Texts of back buttons, loading lines and formats that iOS draws with parts of the system.",
+      "why": "The system shows them",
+      "texts": [
+        "enterprise_assets_back_*"
+      ]
+    },
+    {
+      "unit": "rules-contribution",
+      "state": "pending",
+      "risk": "medium",
+      "since": "07c61ce73",
+      "what": "The photo receipt sends the position of the phone, and a refused position never costs the photo."
+    },
+    {
+      "unit": "rules-account",
+      "state": "pending",
+      "risk": "high",
+      "since": "d1c5b0d69",
+      "what": "A renewal without a connection is not a server failure, and the life of a session counts from its arrival, so a wrong phone clock neither ends nor keeps it."
+    },
+    {
+      "unit": "rules-premium",
+      "state": "pending",
+      "risk": "high",
+      "since": "dbfa13197",
+      "what": "Premium earned with coins (source `coins`) is not a purchase: the subscription offer stays open. iOS knows only the source `ads`.",
+      "fixtures": [
+        "parity/premium-coins-v1.psv"
+      ]
+    },
+    {
+      "unit": "rules-coins",
+      "state": "pending",
+      "risk": "high",
+      "since": "5b6b9df0a",
+      "what": "Rules, requests and answers of the coins program.",
+      "fixtures": [
+        "api/coins-*"
+      ]
+    }
+  ],
+  "look": {
+    "theme/Color Ink": "AnpFuelShell/DesignSystem ink",
+    "theme/Color Paper": "AnpFuelShell/DesignSystem paper",
+    "theme/Color Mist": "AnpFuelShell/DesignSystem mist",
+    "theme/Color EnergiaDarkTokens.Background": "AnpFuelShell/DesignSystem darkBg",
+    "theme/Color EnergiaDarkTokens.Surface": "AnpFuelShell/DesignSystem darkSurface",
+    "theme/Color AbastevoChrome.ChromeControl": "AnpFuelShell/DesignSystem chromeControl",
+    "theme/Color AbastevoAccent.Light.accent": "AnpFuelShell/DesignSystem accentLight",
+    "theme/Color AbastevoAccent.Dark.accent": "AnpFuelShell/DesignSystem accentDark",
+    "theme/Color EnergiaLightTokens.Tertiary": "AnpFuelShell/HomeStatusViews WarningColors.accent light",
+    "theme/Color EnergiaDarkTokens.Tertiary": "AnpFuelShell/HomeStatusViews WarningColors.accent dark",
+    "theme/Color EnergiaLightTokens.Error": "AnpFuelShell/AbastevoStyle error light",
+    "theme/Color EnergiaLightTokens.Primary": "AnpFuelShell/AbastevoStyle primary light",
+    "theme/Color EnergiaLightTokens.OnPrimary": "AnpFuelShell/AbastevoStyle onPrimary light",
+    "theme/Color EnergiaLightTokens.OnSurfaceVariant": "AnpFuelShell/AbastevoStyle muted light",
+    "theme/Color EnergiaLightTokens.ErrorContainer": "AnpFuelShell/AbastevoStyle errorContainer light",
+    "theme/Color EnergiaLightTokens.OnErrorContainer": "AnpFuelShell/AbastevoStyle onErrorContainer light",
+    "theme/Color EnergiaLightTokens.Outline": "AnpFuelShell/AbastevoStyle outline light",
+    "theme/Color EnergiaLightTokens.OutlineVariant": "AnpFuelShell/AbastevoStyle divider light",
+    "theme/Color EnergiaLightTokens.SurfaceVariant": "AnpFuelShell/AbastevoStyle placeholder light",
+    "theme/Color EnergiaDarkTokens.Primary": "AnpFuelShell/AbastevoStyle primary dark",
+    "theme/Color EnergiaDarkTokens.OnPrimary": "AnpFuelShell/AbastevoStyle onPrimary dark",
+    "theme/Color EnergiaDarkTokens.OnSurfaceVariant": "AnpFuelShell/AbastevoStyle muted dark",
+    "theme/Color EnergiaDarkTokens.ErrorContainer": "AnpFuelShell/AbastevoStyle errorContainer dark",
+    "theme/Color EnergiaDarkTokens.OnErrorContainer": "AnpFuelShell/AbastevoStyle onErrorContainer dark",
+    "theme/Color EnergiaDarkTokens.Outline": "AnpFuelShell/AbastevoStyle outline dark",
+    "theme/Color EnergiaDarkTokens.OutlineVariant": "AnpFuelShell/AbastevoStyle divider dark",
+    "theme/Color EnergiaDarkTokens.Error": "AnpFuelShell/AbastevoStyle error dark",
+    "theme/Color EnergiaDarkTokens.SurfaceVariant": "AnpFuelShell/AbastevoStyle placeholder dark",
+    "theme/Color AbastevoAccent.Light.container": "AnpFuelShell/AbastevoStyle accentContainer light",
+    "theme/Color AbastevoAccent.Light.onContainer": "AnpFuelShell/AbastevoStyle onAccentContainer light",
+    "theme/Color AbastevoAccent.Dark.container": "AnpFuelShell/AbastevoStyle accentContainer dark",
+    "theme/Color AbastevoAccent.Dark.onContainer": "AnpFuelShell/AbastevoStyle onAccentContainer dark",
+    "theme/Color AbastevoChrome.Dark.hero": "AnpFuelShell/AbastevoStyle hero dark",
+    "theme/Color AbastevoChrome.Light.hero": "AnpFuelShell/AbastevoStyle hero light",
+    "theme/Color AbastevoChrome.Light.contentMuted": "AnpFuelShell/AbastevoStyle chromeMuted",
+    "theme/Color EnergiaLightTokens.PrimaryContainer": "AnpFuelShell/HomeStatusViews primaryContainer light",
+    "theme/Color EnergiaLightTokens.TertiaryContainer": "AnpFuelShell/HomeStatusViews WarningColors.fill light",
+    "theme/Color EnergiaLightTokens.OnTertiaryContainer": "AnpFuelShell/HomeStatusViews WarningColors.text light",
+    "theme/Color EnergiaDarkTokens.PrimaryContainer": "AnpFuelShell/HomeStatusViews primaryContainer dark",
+    "theme/Color EnergiaDarkTokens.TertiaryContainer": "AnpFuelShell/HomeStatusViews WarningColors.fill dark",
+    "theme/Color EnergiaDarkTokens.OnTertiaryContainer": "AnpFuelShell/HomeStatusViews WarningColors.text dark",
+    "theme/PremiumColors Light.accent": "AnpFuelShell/AbastevoStyle goldAccent light",
+    "theme/PremiumColors Dark.accent": "AnpFuelShell/AbastevoStyle goldAccent dark",
+    "theme/Color FuelProductTint.GASOLINE_PREMIUM_GRADE light": "AnpFuelCore/DomainModels tintHexLight.gasolinePremiumGrade",
+    "theme/Color FuelProductTint.GASOLINE_PREMIUM_GRADE dark": "AnpFuelCore/DomainModels tintHexDark.gasolinePremiumGrade",
+    "theme/Color FuelProductTint.ETHANOL light": "AnpFuelCore/DomainModels tintHexLight.ethanol",
+    "theme/Color FuelProductTint.ETHANOL dark": "AnpFuelCore/DomainModels tintHexDark.ethanol",
+    "theme/Color FuelProductTint.GASOLINE_REGULAR light": "AnpFuelCore/DomainModels tintHexLight.gasolineRegular",
+    "theme/Color FuelProductTint.GASOLINE_REGULAR dark": "AnpFuelCore/DomainModels tintHexDark.gasolineRegular",
+    "theme/Color FuelProductTint.GASOLINE_PREMIUM light": "AnpFuelCore/DomainModels tintHexLight.gasolinePremium",
+    "theme/Color FuelProductTint.GASOLINE_PREMIUM dark": "AnpFuelCore/DomainModels tintHexDark.gasolinePremium",
+    "theme/Color FuelProductTint.DIESEL_S500 light": "AnpFuelCore/DomainModels tintHexLight.dieselS500",
+    "theme/Color FuelProductTint.DIESEL_S500 dark": "AnpFuelCore/DomainModels tintHexDark.dieselS500",
+    "theme/Color FuelProductTint.DIESEL_S10 light": "AnpFuelCore/DomainModels tintHexLight.dieselS10",
+    "theme/Color FuelProductTint.DIESEL_S10 dark": "AnpFuelCore/DomainModels tintHexDark.dieselS10",
+    "theme/Color FuelProductTint.CNG light": "AnpFuelCore/DomainModels tintHexLight.cng",
+    "theme/Color FuelProductTint.CNG dark": "AnpFuelCore/DomainModels tintHexDark.cng",
+    "theme/Color FuelProductTint.LPG_P13 light": "AnpFuelCore/DomainModels tintHexLight.lpgP13",
+    "theme/Color FuelProductTint.LPG_P13 dark": "AnpFuelCore/DomainModels tintHexDark.lpgP13",
+    "theme/Type displaySmall": "AnpFuelShell/AbastevoStyle displaySmall",
+    "theme/Type headlineMedium": "AnpFuelShell/AbastevoStyle headlineMedium",
+    "theme/Type headlineSmall": "AnpFuelShell/AbastevoStyle headlineSmall",
+    "theme/Type titleLarge": "AnpFuelShell/AbastevoStyle titleLarge",
+    "theme/Type titleMedium": "AnpFuelShell/AbastevoStyle titleMedium",
+    "theme/Type titleSmall": "AnpFuelShell/AbastevoStyle titleSmall",
+    "theme/Type bodyLarge": "AnpFuelShell/AbastevoStyle bodyLarge",
+    "theme/Type bodyMedium": "AnpFuelShell/AbastevoStyle bodyMedium",
+    "theme/Type bodySmall": "AnpFuelShell/AbastevoStyle bodySmall",
+    "theme/Type labelLarge": "AnpFuelShell/AbastevoStyle labelLarge",
+    "theme/Type labelMedium": "AnpFuelShell/AbastevoStyle labelMedium",
+    "theme/Type labelSmall": "AnpFuelShell/AbastevoStyle labelSmall",
+    "theme/Shape small": "AnpFuelShell/DesignSystem AbastevoButtonStyle.radius",
+    "theme/Shape medium": "AnpFuelShell/DesignSystem abastevoCardOutline.cornerRadius",
+    "theme/Spacing controlMinHeight": "AnpFuelShell/DesignSystem AbastevoButtonStyle.minHeight"
+  }
+}

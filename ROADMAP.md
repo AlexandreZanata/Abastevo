@@ -188,8 +188,11 @@ The organic growth and multilingual items follow
 
 ## iOS app
 
+What Android has and the iPhone app lacks is in the
+[parity register](docs/ios/parity.md): `python3 scripts/ios_parity pending`.
+Here stands the other work of the iPhone app.
+
 - **iOS device and staging acceptance.** Exercise the [iOS journey contracts](iosApp/PARITY.md) against staging and on physical iPhone and iPad. Record evidence for signed owner and company flows, accessibility and languages, background location and voice, local notifications, camera media, Keychain, Sign in with Apple, and StoreKit.
-- **Company trip tracking on iOS.** The rules and the pages exist. Start, stop, permission and recording do not, and the app tells the driver that it records nothing. Build it after the acceptance of the Android tracking.
 - **Unsent company work at the sign out (owner decision).** iOS deletes it after a warning; Android keeps it for the next sign-in. Choose one rule for both apps.
 - **iOS corrections without a test.** Many small corrections of the parity work with Android were only read against the Kotlin code. Add tests when their pages change. On a compact iPhone simulator the first tap after a long first load of the map was lost; look for it on a real device.
 - **Server-wide forum text search.** Provide a cursor-based public search over published forum text. The iOS search currently covers the titles and excerpts loaded into the feed.
