@@ -105,6 +105,9 @@ outlines and indicators.
   field holds the city (green pin) and, as a light chip at its right end, the
   survey week. On Explore, the fuel cards identify ANP as the source. The
   full attribution is available in history and station details.
+  While Abastevo Coins is on, Comunidade shows a `control` pill with the small
+  coin and the balance ("Participar" before joining) instead of the profile
+  button; the name gets smaller before it is cut.
 - **Top app bar** (`AnpTopAppBar`): solid chrome with white title and icons.
 - **Bottom bar** (`AbastevoBottomBar`): solid chrome extending under the
   gesture area, no hairline. The selected tab sits in a light pill with a
@@ -118,6 +121,13 @@ outlines and indicators.
   explanation, a light filled action). The forum follows as one white
   tappable row card: black icon badge, title, one line and a chevron. No
   accent tint.
+- **Abastevo Coins** (`ui/coins`): the coin is a drawing
+  (`ic_abastevo_coin`, below 40dp `ic_abastevo_coin_small`), always beside a
+  text that says the same. Gold belongs to the coin and the progress bar
+  (`CoinsColors`); waiting coins use a clock and amber text. The nearest
+  mission uses the dark green community hero, the balance and the invitation
+  use `hero` black, everything else is a white outlined card. Without the
+  program Comunidade has none of this.
 - **Week picker**: one card says what every week contains; each week is a
   white card with a calendar badge (black once downloaded), the date, an
   "Atual" tag for the latest week and a black "Baixar" action or an outlined
