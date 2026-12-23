@@ -100,14 +100,17 @@ part of this channel.
 
 `verifyReleaseApkSize` measures the unsigned APK; the signature adds about 33 KB.
 Android keeps `resources.arsc` and the native libraries without compression, so a
-text costs its full length in every language. One rule in `app/build.gradle.kts`
-keeps waste out:
+text costs its full length in every language. Two rules in `app/build.gradle.kts`
+keep waste out:
 
 - `resourceConfigurations` lists the eight languages of the app. The map engine
   and the AndroidX and Google libraries translate their own texts into about 90
   others, 5 MB that no screen shows. `zh-rTW` stays only because Android puts a
   phone's Traditional Chinese first when the APK has a resource in it; without
   one, a phone with Traditional Chinese and then English would open in English.
+- `noCompress` protects the files that the map engine reads in place from the APK.
+  Its JSON files are taken by name from the engine itself, so the JSON of the app
+  is compressed. A shipped JSON file must not have the name of an engine file.
 
 To see where the bytes are, compare `unzip -v` of two release APKs, and
 `aapt2 dump resources` of both for the texts.

@@ -271,7 +271,13 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("txt", "bin", "html", "png", "json", "mwm", "ttf", "sdf", "ui", "config", "csv", "spv", "obj")
+        // The map engine reads its assets in place from the APK, so they must be stored. JSON goes by the names that the
+        // engine has: the app reads its own, such as the municipality catalog, as streams, and it compresses seven times.
+        noCompress += listOf("txt", "bin", "html", "png", "mwm", "ttf", "sdf", "ui", "config", "csv", "spv", "obj")
+        noCompress += fileTree("$resolvedSdkDir/assets") {
+            include("**/*.json")
+            exclude("abastevo-map-licenses/**")
+        }.map { it.name }.toSet()
     }
 
     // B-BR-LOCALE-01: Settings switches among all eight languages without
