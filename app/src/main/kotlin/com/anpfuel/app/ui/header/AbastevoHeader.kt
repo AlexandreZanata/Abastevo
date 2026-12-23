@@ -273,7 +273,7 @@ data class HeaderCoins(val balance: Int?, val onClick: () -> Unit)
 private const val PILL_MAX_FONT_SCALE = 1.3f
 
 @Composable
-private fun HeaderCoinsPill(coins: HeaderCoins) {
+internal fun HeaderCoinsPill(coins: HeaderCoins) {
     val chrome = LocalAbastevoChromeColors.current
     val description = coins.balance?.let {
         stringResource(R.string.coins_pill_open, pluralStringResource(R.plurals.coins_balance, it, it))

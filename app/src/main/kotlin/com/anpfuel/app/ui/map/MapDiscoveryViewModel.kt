@@ -173,6 +173,9 @@ class MapDiscoveryViewModel @Inject constructor(
     private var tollsOnRoute: List<Toll> = emptyList()
     private var tollsByUuid: Map<String, Toll> = emptyMap()
     private var stationPins: List<MapOverlayMarker> = emptyList()
+
+    /** Stations that the open missions map draws itself; null while it is closed. */
+    private var missionPins: Set<String>? = null
     /**
      * City the camera was last explicitly moved to. Resume, recomposition,
      * refresh and marker reloads must never move the camera: only a genuine
@@ -314,6 +317,8 @@ class MapDiscoveryViewModel @Inject constructor(
      * and readiness would otherwise reset the camera to the stored/default one.
      */
     private fun moveCameraToCity(latitude: Double, longitude: Double) {
+        // The missions map already shows the station that the person asked for.
+        if (missionPins != null) return
         cameraStore?.save(MapCamera(latitude, longitude, 13))
         engine.setViewport(latitude, longitude, 13)
     }
@@ -666,7 +671,30 @@ class MapDiscoveryViewModel @Inject constructor(
     }
 
     private fun pushPins() {
-        engine.setOverlayMarkers(stationPins + tollsByUuid.values.map { it.toMarker() })
+        engine.setOverlayMarkers(stationPins.filter { it.uuid !in missionPins.orEmpty() } + tollsByUuid.values.map { it.toMarker() })
+    }
+
+    /**
+     * The missions map is open. It draws the stations of [drawn] with its own
+     * markers, so the engine leaves them out; while it cannot place them,
+     * [focus] is the focused pin of the engine.
+     */
+    fun showMissions(drawn: Set<String>, focus: MapOverlayMarker?) {
+        missionPins = drawn
+        pushPins()
+        _ui.update { it.copy(searchFocus = focus) }
+    }
+
+    /** Gives the map back with all its pins and nothing selected. */
+    fun hideMissions() {
+        missionPins = null
+        pushPins()
+        clearSelection()
+    }
+
+    /** A zoom where the streets around a mission can be read; the current one stays when it already allows that. */
+    fun showStreetsAround(latitude: Double, longitude: Double) {
+        if (engine.currentCamera()?.zoom !in MISSION_ZOOMS) engine.setViewport(latitude, longitude, MISSION_ZOOM)
     }
 
     private fun onTollSelected(toll: Toll) {
@@ -1004,6 +1032,9 @@ private object NoopServerStationCache : ServerStationCache {
     override suspend fun loadDetail(stationId: String): ServerStation? = null
     override suspend fun clear() = Unit
 }
+
+private const val MISSION_ZOOM = 14
+private val MISSION_ZOOMS = 12..16
 
 private fun ServerStation.toMarker(): MapOverlayMarker? {
     val lat = latitude ?: return null
