@@ -4,6 +4,7 @@ import CoreTransferable
 import PhotosUI
 import UniformTypeIdentifiers
 
+/// The contributor ranking over the tabs. It closes with an X, as on Android, because it covers the page behind it.
 struct DriverRankingPage: View {
     @Environment(\.dismiss) private var dismiss
     let host: AppStateViewModel
@@ -13,7 +14,13 @@ struct DriverRankingPage: View {
             CommunityDriverRankingView(host: host)
                 .environment(\.isRootPage, true)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { PageBackButton { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: {
+                            AbIcon("close").frame(minWidth: 32, minHeight: 44).contentShape(Rectangle())
+                        }
+                        .tint(.white)
+                        .accessibilityLabel(String(localized: "android.feed_close"))
+                    }
                 }
         }
     }
@@ -21,6 +28,7 @@ struct DriverRankingPage: View {
 
 @MainActor
 struct CommunityDriverRankingView: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var host: AppStateViewModel
     @State private var area: CommunityDriverArea
     @State private var pendingArea: CommunityDriverArea?
@@ -50,54 +58,16 @@ struct CommunityDriverRankingView: View {
 
     var body: some View {
         CardPage {
+            areaSelector
             NavigationLink {
                 CommunityDriverProfileView(host: host, selected: nil)
             } label: {
-                HStack(spacing: 8) {
-                    AbIcon("account_circle_outlined", size: 20)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(String(localized: "android.drivers_mine"))
-                        Text(String(localized: "android.drivers_photo_entry_hint")).font(.bodySmall).foregroundStyle(.secondary)
-                    }
-                }
+                IconLabel(title: String(localized: "android.drivers_mine"), icon: "person")
             }
-            FlowRow { filters }
-            VStack(alignment: .leading, spacing: 8) {
-                if let city = query.city {
-                    Text(area == .city ? city.displayTitle : area == .state ? city.state.fullName : String(localized: "android.drivers_brazil"))
-                        .font(.titleMedium).accessibilityAddTraits(.isHeader)
-                } else {
-                    Button(String(localized: "android.feed_choose_city")) { chooseCity(for: .city) }
-                }
-                Text(String(localized: "android.drivers_rules")).font(.bodyMedium).foregroundStyle(.secondary)
-            }
-            Group {
-                if loaded != query {
-                    ProgressView()
-                } else if failed {
-                    DriverFailureView { retry = UUID() }
-                } else if rows.isEmpty {
-                    EmptyStateCard(icon: "emoji_events_outlined", message: String(localized: "android.drivers_empty"))
-                } else {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, driver in
-                        LinkCard {
-                            CommunityDriverProfileView(host: host, selected: driver)
-                        } label: {
-                            HStack(spacing: 12) {
-                                Text((index + 1).formatted()).font(.titleMedium.monospacedDigit())
-                                DriverPortrait(driver: driver, environment: query.environment, small: true)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(driver.shownName).font(.titleMedium)
-                                    Text(String(localized: "android.drivers_count", defaultValue: "Verified prices · \(driver.contributions.formatted())"))
-                                        .font(.bodyMedium).foregroundStyle(.secondary)
-                                }
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-            }
+            .buttonStyle(.abastevoWideFilled)
+            results
         }
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
         .pageTitle(String(localized: "android.drivers_ranking"))
         .onChange(of: host.selectedMunicipality) { _, city in
             area = city == nil ? .brazil : (pendingArea ?? .city)
@@ -105,6 +75,63 @@ struct CommunityDriverRankingView: View {
         }
         .task(id: query) { await refresh(query) }
         .refreshable { await refresh(query) }
+    }
+
+    private var areaSelector: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FlowRow { filters }
+            if let city = query.city {
+                Text(area == .city ? city.displayTitle : area == .state ? city.state.fullName : String(localized: "android.drivers_brazil"))
+                    .font(.titleMedium)
+                    .accessibilityAddTraits(.isHeader)
+            } else {
+                Button(String(localized: "android.feed_choose_city")) { chooseCity(for: .city) }
+            }
+            Text(String(localized: "android.drivers_rules"))
+                .font(.bodyMedium)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+        }
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        if loaded != query {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if failed {
+            DriverFailureView { retry = UUID() }
+        } else if rows.isEmpty {
+            Text(String(localized: "android.drivers_empty")).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+        } else {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, driver in
+                NavigationLink {
+                    CommunityDriverProfileView(host: host, selected: driver)
+                } label: {
+                    row(index + 1, driver)
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func row(_ position: Int, _ driver: CommunityDriver) -> some View {
+        HStack(spacing: 10) {
+            Text(position.formatted()).font(.titleMedium.monospacedDigit())
+            DriverPortrait(driver: driver, environment: query.environment, small: true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(driver.shownName).font(.titleSmall)
+                Text(String(localized: "android.drivers_count", defaultValue: "Verified prices · \(driver.contributions.formatted())"))
+                    .font(.bodyMedium)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            AbIcon("chevron_right")
+        }
+        .foregroundStyle(AbastevoTheme.primary(scheme))
+        .padding(12)
+        .background(AbastevoTheme.cardBackground(scheme))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+        .contentShape(Rectangle())
     }
 
     private var filters: some View {
@@ -163,6 +190,7 @@ private struct DriverFailureView: View {
 }
 
 private struct DriverPortrait: View {
+    @Environment(\.colorScheme) private var scheme
     let driver: CommunityDriver
     let environment: ApiEnvironment
     let small: Bool
@@ -174,12 +202,11 @@ private struct DriverPortrait: View {
             if let photo {
                 Image(decorative: photo, scale: 1).resizable().scaledToFill()
             } else {
-                Image(systemName: "person.fill").font(.system(size: side / 2))
-                    .foregroundStyle(.secondary)
+                AbIcon("person", size: side / 2).foregroundStyle(AbastevoTheme.onAccentContainer(scheme))
             }
         }
         .frame(width: side, height: side)
-        .background(.secondary.opacity(0.12))
+        .background(AbastevoTheme.accentContainer(scheme))
         .clipShape(Circle())
         .accessibilityHidden(true)
         .task(id: driver) {
@@ -205,6 +232,7 @@ private struct SelectedDriverPhoto: Transferable {
 
 @MainActor
 struct CommunityDriverProfileView: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var host: AppStateViewModel
     let selected: CommunityDriver?
     @State private var loaded: Context?
@@ -247,74 +275,38 @@ struct CommunityDriverProfileView: View {
                 alias: selected?.alias, offline: host.isOfflineSimulation, retry: retry)
     }
 
+    /// Steps that take the place of the profile and go back to it.
+    private var isInStep: Bool { editing != nil || preview != nil || confirmingRemoval }
+
     var body: some View {
         CardPage {
             if loaded != context || preparing || writing {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity)
             } else if issue == .signIn {
                 Button(String(localized: "android.profile_action_sign_in")) { host.activeSheet = .auth }
+                    .buttonStyle(.abastevoWideFilled)
             } else if issue == .network {
                 DriverFailureView { retry = UUID() }
             } else if let editing {
                 DriverPhotoEditor(source: editing, use: finishCrop, cancel: discardEdit)
             } else if let preview {
-                Image(preview.image, scale: 1, label: Text(String(localized: "android.drivers_preview")))
-                    .resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 320)
-                Text(String(localized: "android.drivers_notice"))
-                Button(String(localized: "android.drivers_publish")) { confirm(.publish(preview.photo)) }
-                    .buttonStyle(.abastevoWideFilled)
-                Button(String(localized: "android.action_cancel"), role: .cancel) { self.preview = nil }
+                publishStep(preview)
+            } else if confirmingRemoval {
+                removalStep
             } else if let driver {
-                VStack(spacing: 12) {
-                    DriverPortrait(driver: driver, environment: context.environment, small: false)
-                        .id(generation)
-                    Text(driver.shownName).font(.titleMedium)
-                    Text(driver.contributions.formatted()).font(.largeTitle.monospacedDigit())
-                    Text(String(localized: "android.drivers_total"))
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
-                if let owner, owner.scope == context.owner {
-                    if issue == .photo {
-                        Text(String(localized: "android.drivers_photo_error")).foregroundStyle(.red)
-                    } else if issue == .removed {
-                        Text(String(localized: "android.drivers_photo_removed")).foregroundStyle(.red)
-                    }
-                    Button(String(localized: "android.drivers_pick")) {
-                        pickedFor = generation
-                        picking = true
-                    }
-                    .buttonStyle(.abastevoWideFilled)
-                    if driver.hasPhoto {
-                        Button(String(localized: "android.drivers_remove"), role: .destructive) { confirmingRemoval = true }
-                    }
-                } else if selected != nil && driver.hasPhoto {
-                    Button(String(localized: "android.drivers_report")) {
-                        if let scope = host.accountDataExportScope {
-                            reporting = ReportTarget(driver: driver, scope: scope)
-                        } else {
-                            host.activeSheet = .auth
-                        }
-                    }
-                }
+                profile(driver)
             }
         }
+        .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
         .privacySensitive()
         .pageTitle(pageTitle)
         #if os(iOS)
-        .navigationBarBackButtonHidden(writing || preparing || preview != nil || editing != nil)
+        .navigationBarBackButtonHidden(writing || preparing || isInStep)
         #endif
         .toolbar {
-            if (editing != nil || preview != nil) && !writing && !preparing {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "android.action_cancel")) { discardEdit() }
-                }
+            if isInStep && !writing && !preparing {
+                ToolbarItem(placement: .cancellationAction) { PageBackButton { discardEdit() } }
             }
-        }
-        .confirmationDialog(String(localized: "android.drivers_remove_confirm"), isPresented: $confirmingRemoval, titleVisibility: .visible) {
-            Button(String(localized: "android.drivers_remove"), role: .destructive) { confirm(.remove) }
-            Button(String(localized: "android.action_cancel"), role: .cancel) {}
         }
         .sheet(item: $reporting) { target in
             DriverPhotoReportSheet(host: host, driver: target.driver, scope: target.scope) { retry = UUID() }
@@ -333,7 +325,75 @@ struct CommunityDriverProfileView: View {
         }
     }
 
+    // MARK: - Pages
+
+    private func publishStep(_ preview: Preview) -> some View {
+        VStack(spacing: 12) {
+            Image(preview.image, scale: 1, label: Text(String(localized: "android.drivers_preview")))
+                .resizable()
+                .scaledToFit()
+                .frame(height: 232)
+                .frame(maxWidth: .infinity)
+            Text(String(localized: "android.drivers_notice")).frame(maxWidth: .infinity, alignment: .leading)
+            Button(String(localized: "android.drivers_publish")) { confirm(.publish(preview.photo)) }
+                .buttonStyle(.abastevoWideFilled)
+            Button(String(localized: "android.action_cancel")) { discardEdit() }
+        }
+    }
+
+    private var removalStep: some View {
+        VStack(spacing: 12) {
+            Text(String(localized: "android.drivers_remove_confirm")).frame(maxWidth: .infinity, alignment: .leading)
+            Button(String(localized: "android.drivers_remove")) { confirm(.remove) }
+                .buttonStyle(.abastevoWideFilled)
+            Button(String(localized: "android.action_cancel")) { discardEdit() }
+        }
+    }
+
+    @ViewBuilder
+    private func profile(_ driver: CommunityDriver) -> some View {
+        VStack(spacing: 12) {
+            DriverPortrait(driver: driver, environment: context.environment, small: false)
+                .id(generation)
+            Text(driver.shownName).font(.titleMedium)
+            Text(driver.contributions.formatted()).font(.displaySmall.monospacedDigit())
+            Text(String(localized: "android.drivers_total"))
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(20)
+        .background(AbastevoTheme.cardBackground(scheme))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+        .accessibilityElement(children: .combine)
+        if let owner, owner.scope == context.owner {
+            if issue == .photo {
+                Text(String(localized: "android.drivers_photo_error")).foregroundStyle(AbastevoTheme.error(scheme))
+            } else if issue == .removed {
+                Text(String(localized: "android.drivers_photo_removed")).foregroundStyle(AbastevoTheme.error(scheme))
+            }
+            Button(String(localized: "android.drivers_pick")) {
+                pickedFor = generation
+                picking = true
+            }
+            .buttonStyle(.abastevoWideFilled)
+            if driver.hasPhoto {
+                Button(String(localized: "android.drivers_remove")) { confirmingRemoval = true }
+            }
+        } else if selected != nil && driver.hasPhoto {
+            Button { report(driver) } label: { IconLabel(title: String(localized: "android.drivers_report"), icon: "flag") }
+        }
+    }
+
+    private func report(_ driver: CommunityDriver) {
+        if let scope = host.accountDataExportScope {
+            reporting = ReportTarget(driver: driver, scope: scope)
+        } else {
+            host.activeSheet = .auth
+        }
+    }
+
     private var pageTitle: String {
+        if confirmingRemoval { return String(localized: "android.drivers_remove") }
         if editing != nil { return String(localized: "android.drivers_crop") }
         if preview != nil { return String(localized: "android.drivers_preview") }
         return selected == nil ? String(localized: "android.drivers_mine") : String(localized: "android.drivers_public")
@@ -458,6 +518,7 @@ struct CommunityDriverProfileView: View {
 /// B-BR-DRIVER-PHOTO-02: one reason and no text. The result stays on this sheet.
 @MainActor
 private struct DriverPhotoReportSheet: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var host: AppStateViewModel
     let driver: CommunityDriver
@@ -474,38 +535,39 @@ private struct DriverPhotoReportSheet: View {
             CardPage {
                 if let outcome {
                     Text(message(outcome))
+                    Button(String(localized: "android.action_back")) { close() }
+                        .buttonStyle(.abastevoWideFilled)
                 } else {
-                    Text(String(localized: "android.drivers_report_prompt"))
-                    FlowRow {
-                        ForEach(DriverPhotoReportReason.allCases, id: \.self) { choice in
-                            PillButton(title: label(choice), selected: reason == choice) { reason = choice }
-                        }
-                    }
-                    if failed {
-                        Text(String(localized: "android.drivers_error")).foregroundStyle(AbastevoTheme.errorRed)
-                    }
-                    if sending { ProgressView() }
+                    form
                 }
             }
             .disabled(sending)
+            .background(AbastevoTheme.cardBackground(scheme).ignoresSafeArea())
             .rootPageTitle(String(localized: "android.drivers_report"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(outcome == nil ? String(localized: "android.action_cancel") : String(localized: "android.feed_close")) {
-                        dismiss()
-                        if outcome == .gone { onGone() }
-                    }
-                    .disabled(sending)
-                }
-                if outcome == nil {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(String(localized: "android.safety_report_send"), action: send)
-                            .disabled(sending || reason == nil)
-                    }
-                }
-            }
         }
         .interactiveDismissDisabled(sending || outcome == .gone)
+    }
+
+    @ViewBuilder
+    private var form: some View {
+        Text(String(localized: "android.drivers_report_prompt"))
+        VStack(spacing: 0) {
+            ForEach(DriverPhotoReportReason.allCases, id: \.self) { choice in
+                ChoiceRow(title: label(choice), selected: reason == choice) { reason = choice }
+            }
+        }
+        if failed { Text(String(localized: "android.drivers_error")).foregroundStyle(AbastevoTheme.error(scheme)) }
+        Button(action: send) {
+            if sending { ProgressView() } else { Text(String(localized: "android.safety_report_send")) }
+        }
+        .buttonStyle(.abastevoWideFilled)
+        .disabled(sending || reason == nil)
+        Button(String(localized: "android.action_cancel")) { close() }
+    }
+
+    private func close() {
+        dismiss()
+        if outcome == .gone { onGone() }
     }
 
     private func label(_ reason: DriverPhotoReportReason) -> String {

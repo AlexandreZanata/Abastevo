@@ -198,7 +198,11 @@ public enum InterfaceTestData {
                     municipalityCode: city, product: .gasolineRegular, amountMilli: place.gasolineMilli - 100,
                     condition: .standard, confirmations: 2 - index, disputes: 0, helpfulCount: 0, notHelpfulCount: 0,
                     observedAtLabel: ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: Double(observed))),
-                    observedEpochSeconds: observed, hasPhotoEvidence: false, ratingsAverage: index == 0 ? 4.5 : nil,
+                    observedEpochSeconds: observed, hasPhotoEvidence: false,
+                    contribution: CommunityContributionReference(
+                        observationId: "00000000-0000-4000-8000-00000000010\(index)", decisionSequence: 1
+                    ),
+                    ratingsAverage: index == 0 ? 4.5 : nil,
                     ratingsCount: index == 0 ? 8 : nil, stationLegalName: index == 0 ? "COMÉRCIO EXEMPLO LTDA" : nil
                 ),
                 expiresAtEpochSeconds: seconds + 82_800
@@ -228,6 +232,8 @@ public enum InterfaceTestData {
             body = ["items": posts(), "snapshot": "example", "fetched_at": time(0)]
         } else if path.contains("/v1/forum/posts/"), path.hasSuffix("/comments") {
             body = ["items": comments()]
+        } else if let credits = credits(path: path) {
+            body = credits
         } else if path.hasSuffix("/v1/charging/observations/history") {
             body = ["items": chargingReports()]
         } else if let post = posts().first(where: { path.hasSuffix($0["id"] as? String ?? "-") }) {
