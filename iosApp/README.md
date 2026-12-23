@@ -37,7 +37,7 @@ The [iOS workflow](../.github/workflows/ios.yml) runs these checks for ready pul
 
 ## Running on a simulator or device
 
-1. In Xcode, choose the `AnpFuel` scheme and an iPhone or iPad simulator, then press Run. A fresh install uses `https://abastevo.com.br`. The app reopens the last selected environment. Change it in Settings while signed out with no retained account key.
+1. In Xcode, choose the `AnpFuel` scheme and an iPhone or iPad simulator, then press Run. A fresh install uses `https://abastevo.com.br`. A debug build reopens the last selected environment. Change it in Settings while signed out with no retained account key. A release build has no such choice and always uses the official service.
 2. For a physical build, configure your Apple Developer team in Signing & Capabilities. Device acceptance uses the provisioned Sign in with Apple capability, associated domains and the `com.anpfuel.app` identifier.
 3. For Premium, configure the App Store channel on the backend and sign in with a Sandbox Apple Account on the device. The app displays the products in the server's `app_store` offer using StoreKit's current prices and periods. [Store billing integration](../docs/backend/payments/store-billing-integration.md)
 4. Verify the owner routes and receipts against the staging configuration. Run the physical-device cases in the parity contract, especially Keychain reinstall, camera and media expiry, notifications, location permission, lock-screen guidance and driver distance, voice, Apple Maps offline routing, Apple sign-in, StoreKit and accessibility.

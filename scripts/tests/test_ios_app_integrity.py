@@ -522,6 +522,25 @@ class IosAppIntegrityTests(unittest.TestCase):
                 if "InterfaceTest" in text:
                     self.assertTrue(depth, f"{path.name}:{number}")
 
+    def test_developer_controls_are_absent_from_released_builds(self):
+        # Another server also deletes the private data of this device, and Android offers neither control.
+        controls = dict.fromkeys(("settings.network_server", "setApiEnvironment(", "$viewModel.isOfflineSimulation"), 0)
+        for path in (IOS_ROOT / "Sources/AnpFuelShell").rglob("*.swift"):
+            debug = []
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                text = line.strip()
+                if text.startswith("#if"):
+                    debug.append(text == "#if DEBUG")
+                elif text.startswith("#else") and debug:
+                    debug[-1] = False
+                elif text.startswith("#endif"):
+                    debug.pop()
+                for name in controls:
+                    if name in text and "func " not in text:
+                        controls[name] += 1
+                        self.assertTrue(any(debug), f"{path.name}:{number}")
+        self.assertTrue(all(controls.values()), controls)
+
     def test_ledger_uses_a_selected_vehicle_exact_rules_and_real_sync_routes(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         core = IOS_ROOT / "Sources/AnpFuelCore"

@@ -356,6 +356,22 @@ extension DomainAndFeaturesTests {
         XCTAssertEqual(next.load().localeCode, "es")
     }
 
+    /// A released app has no control to leave a test server, so it never starts on one that an older version saved.
+    func testAReleasedAppReturnsToTheOfficialServer() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        for server in ApiEnvironment.allCases {
+            try IosLocalStore(directory: directory).saveChecked(
+                PersistedAppSnapshot(selectedMunicipalityCode: "5107925", apiEnvironment: server)
+            )
+            XCTAssertEqual(IosLocalStore(directory: directory, keepsChosenServer: true).load().apiEnvironment, server)
+            let released = IosLocalStore(directory: directory, keepsChosenServer: false).load()
+            XCTAssertEqual(released.apiEnvironment, .staging)
+            XCTAssertEqual(released.selectedMunicipalityCode, "5107925")
+        }
+        XCTAssertTrue(ApiEnvironment.canBeChosen, "The interface tests of debug builds use the offline server")
+    }
+
     func testTermsStorageFailureCannotOpenTheGateOrRemoveAnUnrelatedDirectory() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

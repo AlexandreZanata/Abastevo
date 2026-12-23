@@ -52,7 +52,9 @@ public struct SettingsSheetView: View {
                         }
                     }
                     about
+                    #if DEBUG
                     network
+                    #endif
                     Text(String(localized: "settings.build_version", defaultValue: "Abastevo iOS · Version \(bundleValue("CFBundleShortVersionString")) (build \(bundleValue("CFBundleVersion")))"))
                         .font(.bodySmall)
                         .foregroundStyle(AbastevoTheme.muted(scheme))
@@ -118,6 +120,8 @@ public struct SettingsSheetView: View {
         }
     }
 
+    #if DEBUG
+    /// Developer controls. Android has none, and a driver must never leave the official server by mistake.
     private var network: some View {
         SettingsGroup(title: String(localized: "settings.network_server")) {
             Menu {
@@ -160,6 +164,7 @@ public struct SettingsSheetView: View {
             .padding(.trailing, 16)
             .padding(.bottom, 12)
     }
+    #endif
 }
 
 /// Android's flag grid. iOS owns the app language, so a flag opens the app's page in Settings.

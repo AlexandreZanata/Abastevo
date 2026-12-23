@@ -98,6 +98,7 @@ public struct PersistedAppSnapshot: Codable, Equatable, Sendable {
 
 public final class IosLocalStore {
     private let fileUrl: URL
+    private let keepsChosenServer: Bool
     private let lock = NSLock()
     private static let oldForumSampleIDs: Set<String> = [
         "11111111-1111-4111-8111-111111111111",
@@ -105,7 +106,8 @@ public final class IosLocalStore {
         "33333333-3333-4333-8333-333333333333",
     ]
 
-    public init(directory: URL? = nil) {
+    public init(directory: URL? = nil, keepsChosenServer: Bool = ApiEnvironment.canBeChosen) {
+        self.keepsChosenServer = keepsChosenServer
         let baseDir = directory ?? Self.defaultDirectory()
         try? FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
         Self.excludeFromBackup(baseDir)
@@ -153,6 +155,8 @@ public final class IosLocalStore {
             fallback.ledgerParticipation = paused
             return fallback
         }
+        // Older released versions could save a test server, and nothing in the app leads back from it.
+        if !keepsChosenServer { decoded.apiEnvironment = .staging }
         decoded.savedPlaces.removeAll { $0.id == "sp-1" && $0.stationId == "st-3550308-001" }
         decoded.savedTrips.removeAll { $0.id == "trip-1" }
         decoded.stationComments.removeAll { !$0.isOwn }
