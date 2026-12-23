@@ -324,8 +324,9 @@ export function mountCompany(doc: Document, browser: Window, session: SessionPor
   }
   browser.addEventListener('popstate', () => {
     const next = route(browser.location.pathname, browser.location.search);
-    // The same page with another section keeps what is on the screen.
-    if (JSON.stringify(next) === JSON.stringify(target)) { sections.follow(); return; }
+    // The same company with another section keeps what is on the screen. With
+    // no company open the list is asked again.
+    if (JSON.stringify(next) === JSON.stringify(target) && sections.follow()) return;
     target = next;
     void controller.navigate(target);
   });

@@ -119,12 +119,13 @@ export function mountSections(doc: Document, browser: Window) {
       draw();
       doc.dispatchEvent(new Event('portal:reset'));
     },
-    /** The address changed in the same company: only the section follows. */
-    follow(): void {
-      if (!ready) return;
+    /** The address changed in the same company: only the section follows. False with no company open. */
+    follow(): boolean {
+      if (!ready) return false;
       current = entries.has(requested()) && !entries.get(requested())!.panel.hidden ? requested() : '';
       draw();
       focus(current ? entries.get(current)!.title : el('page-title'));
+      return true;
     },
     /** Opens the section of a title, also when it is inside another one. */
     open(id: string): void {
