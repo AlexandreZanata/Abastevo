@@ -222,6 +222,9 @@ public enum InterfaceTestData {
 
     public static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(argument) }
 
+    /// Invented price of the Premium card, which otherwise needs the App Store.
+    public static let premiumPrice = "R$ 12,34"
+
     /// The invented answer to a public read; every other route stays unavailable.
     static func reply(to url: URL) throws -> Data {
         let path = url.path

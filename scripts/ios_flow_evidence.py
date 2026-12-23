@@ -55,8 +55,8 @@ Notifications|NotificationsViews PersonalInboxView WeatherAlertViews DriverRemin
 OccurrenceDetail|OccurrenceExplorerViews|OfficialQuality|Origem, data, abrangência e estabelecimento correto
 OccurrenceExplorer|OccurrenceExplorerViews|OfficialQuality|Filtros e ausência de cobertura
 Onboarding|OnboardingAndTermsViews DocumentReader|DomainAndFeatures PublishedDocuments|Primeiro uso, consentimento, cidade e recusa de permissões
-Premium|PremiumStoreViews DriverEngagementViews RewardOfferCard RewardedAdPlayer|PremiumStoreBilling DriverEngagement AdReward|Recompensa opcional, confirmação do servidor, catálogo Apple, elegibilidade, compra pendente e recusa
-PremiumManagement|PremiumStoreViews|PremiumStoreBilling|Restaurar, renovar, cancelar, reembolsar e trocar de conta
+Premium|PremiumPageViews PremiumCards PremiumStoreViews DriverEngagementViews RewardOfferCard RewardedAdPlayer|PremiumStoreBilling PremiumPresentation DriverEngagement AdReward|Recompensa opcional, confirmação do servidor, catálogo Apple, elegibilidade, compra pendente e recusa
+PremiumManagement|PremiumPageViews PremiumStoreViews|PremiumStoreBilling|Restaurar, renovar, cancelar, reembolsar e trocar de conta
 Privacy|TrainingConsentViews AccountExportViews DocumentReader|TrainingConsent AccountDataExport PublishedDocuments|Exportação parcial, revogação e exclusão
 Profile|ProfileHomeView ProfileHeaderModel CommunityDriverViews DriverPhotoEditor|CommunityDriver DriverPhotoCrop OwnerDriverStore|Perfil público, foto removida e acesso de visitante
 ProfileEdit|ProjectContributorViews|CommunitySafetyClient|Editar e reabrir perfil de colaborador

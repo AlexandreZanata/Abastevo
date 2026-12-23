@@ -51,6 +51,19 @@ final class PremiumPresentationTests: XCTestCase {
         XCTAssertNil(try status("NONE").adEarnedUntil)
     }
 
+    func testOnlyAccessFromAnotherStoreIsActiveElsewhere() throws {
+        func active(_ sources: [String]) throws -> Bool {
+            let tiers = sources.map { #"{"tier":"premium","source":"\#($0)"}"# }.joined(separator: ",")
+            return try status("ACTIVE", tiers: "[\(tiers)]").isActiveElsewhere
+        }
+        XCTAssertTrue(try active(["play"]))
+        XCTAssertTrue(try active(["web", "ads"]))
+        XCTAssertFalse(try active(["app_store", "web"]))
+        XCTAssertFalse(try active(["ads"]))
+        XCTAssertFalse(try active([]))
+        XCTAssertFalse(try status("NONE", capabilities: "[]").isActiveElsewhere)
+    }
+
     func testKeptRecordsAreExplainedOnlyWithoutActivePremium() throws {
         XCTAssertFalse(try status("ACTIVE").explainsKeptRecords)
         XCTAssertTrue(try status("EXPIRED").explainsKeptRecords)

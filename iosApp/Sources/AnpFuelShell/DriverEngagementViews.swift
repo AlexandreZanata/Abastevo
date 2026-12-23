@@ -34,8 +34,18 @@ final class DriverEngagementModel: ObservableObject {
     }
 }
 
+/// Plans of the App Store outside the purchase page.
 @MainActor
-private enum PlanPreview {
+enum PlanPreview {
+    static func offers(_ host: AppStateViewModel) async -> [PremiumOffer] {
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive {
+            return [PremiumOffer(id: "example", price: InterfaceTestData.premiumPrice, period: .month, trial: false)]
+        }
+        #endif
+        return await load(host).map(\.offer)
+    }
+
     static func load(_ host: AppStateViewModel) async -> [PremiumPlan] {
         guard !host.isOfflineSimulation, !host.isAuthWorking, AppStore.canMakePayments else { return [] }
         if host.currentAccountIdOrNil != nil {
@@ -68,11 +78,6 @@ private enum PlanPreview {
             return period.unit == .month && period.value == 1
         } ?? plans.first
     }
-
-    static func terms(_ plan: PremiumPlan) -> String {
-        let line = PremiumStoreSheetView.priceLine(plan.product)
-        return plan.trial ? String(format: String(localized: "android.premium_store_trial_then"), line) : line
-    }
 }
 
 @MainActor
@@ -94,7 +99,7 @@ struct StorePricePreview: View {
         VStack(alignment: .leading, spacing: 8) {
             if request.active {
                 ForEach(plans) { plan in
-                    Text(PlanPreview.terms(plan)).font(.titleSmall)
+                    Text(plan.offer.terms).font(.titleSmall)
                 }
             }
         }
@@ -158,7 +163,7 @@ struct ExploreDriverPrompt: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Label(String(localized: "android.home_premium_offer_title"), systemImage: "crown.fill").font(.titleMedium)
                         Text(String(localized: "android.home_premium_offer_body")).font(.bodyMedium)
-                        Text(PlanPreview.terms(plan)).font(.titleSmall)
+                        Text(plan.offer.terms).font(.titleSmall)
                         Button(plan.trial ? String(localized: "android.premium_offer_try_free") : String(localized: "android.vehicle_view_premium")) {
                             dismissPlan(request.day)
                             host.activeSheet = .premium

@@ -172,7 +172,7 @@ public struct AccountManagementSheetView: View {
         NavigationStack {
             CardPage(spacing: 16) {
                 if viewModel.currentAccountIdOrNil != nil {
-                    PremiumEntryButton(compact: true) { viewModel.activeSheet = .premium }
+                    GoldEntryCard(title: String(localized: "android.premium_section_title")) { viewModel.activeSheet = .premium } icon: { AbIcon("premium_crown") }
                     RowsCard {
                         SettingsLink(
                             icon: "account_circle_outlined", title: String(localized: "android.drivers_photo_entry"),

@@ -45,6 +45,11 @@ extension PremiumStatusWire {
         return validUntil
     }
 
+    /// Bought or granted outside the App Store, where this app can neither change nor cancel it.
+    public var isActiveElsewhere: Bool {
+        hasPaidSource && !tiers.isEmpty && !tiers.contains { $0.source == "app_store" }
+    }
+
     public var adEarnedUntil: String? { tiers.first { $0.source == "ads" }?.validUntil }
 
     public var explainsKeptRecords: Bool { state != "ACTIVE" && retainedDataAccess }
