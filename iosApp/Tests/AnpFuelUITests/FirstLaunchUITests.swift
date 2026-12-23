@@ -531,7 +531,7 @@ final class FirstLaunchUITests: XCTestCase {
             capture(app, "driver-shift")
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
-        visit("android.premium_entry_title", name: "premium", in: app)
+        visit("android.premium_section_title", name: "premium", id: "profile.premium", in: app, parts: 2)
         visit("android.profile_tool_help_title", name: "help", in: app) {
             for id in ["help.contact", "help.terms", "help.deletion"] {
                 reach(app.descendants(matching: .any).matching(identifier: id).firstMatch, in: app)
@@ -941,11 +941,11 @@ final class FirstLaunchUITests: XCTestCase {
         }
         // Explore shows its own shortcuts only after a survey, so the stations page opens from Profile.
         for key in [
-            "android.contributors_entry_title", "android.premium_entry_title", "android.profile_tool_settings_title",
-            "android.profile_tool_stations_title",
+            "android.contributors_entry_title", "android.profile_tool_settings_title", "android.profile_tool_stations_title",
         ] {
             open(key, in: app)
         }
+        open("android.premium_section_title", id: "profile.premium", in: app)
         XCTAssertEqual(app.state, .runningForeground)
     }
 
@@ -969,11 +969,18 @@ final class FirstLaunchUITests: XCTestCase {
         tab.tap()
     }
 
+    /// The button whose label starts with this copy. A card whose title joins two texts has an identifier instead.
+    @MainActor
+    private func destination(_ title: String, id: String?, in app: XCUIApplication) -> XCUIElement {
+        if let id { return app.buttons[id].firstMatch }
+        return app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+    }
+
     /// Opens a destination whose button starts with this copy, records it and returns.
     @MainActor
-    private func open(_ key: String, in app: XCUIApplication) {
+    private func open(_ key: String, id: String? = nil, in app: XCUIApplication) {
         let title = text(key)
-        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        let button = destination(title, id: id, in: app)
         reach(button, in: app)
         button.tap()
         let close = app.buttons[text("android.action_back")].firstMatch
@@ -1010,9 +1017,11 @@ final class FirstLaunchUITests: XCTestCase {
 
     /// Opens a page, records it from the top, runs the extra steps and returns.
     @MainActor
-    private func visit(_ key: String, name: String, in app: XCUIApplication, parts: Int = 1, then steps: () -> Void = {}) {
+    private func visit(
+        _ key: String, name: String, id: String? = nil, in app: XCUIApplication, parts: Int = 1, then steps: () -> Void = {}
+    ) {
         let title = text(key)
-        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        let button = destination(title, id: id, in: app)
         reach(button, in: app)
         guard tapDestination(key, button: button, in: app) else { return }
         XCTAssertTrue(app.buttons[text("android.action_back")].firstMatch.waitForExistence(timeout: 10), title)

@@ -65,6 +65,7 @@ public final class PremiumStoreModel: ObservableObject {
     private let onStatus: (PremiumStatusWire?, String, String) -> Void
     private var displayOwner: Owner?
     private var verifiedAt: Date?
+    private var profileReadAt: Date?
     private var generation = UUID()
     private var updates: Task<Void, Never>?
     private var storeRevision = UUID()
@@ -127,6 +128,7 @@ public final class PremiumStoreModel: ObservableObject {
         finished.removeAll()
         displayOwner = nil
         verifiedAt = nil
+        profileReadAt = nil
         approval = nil
         needsVerification = false
         isWorking = false
@@ -221,6 +223,15 @@ public final class PremiumStoreModel: ObservableObject {
 
     public func refresh(withPlans: Bool = true) async {
         await perform { [self] context in await reload(context, withPlans: withPlans) }
+    }
+
+    /// The profile shows whether Premium is on. It opens often, so it reads the server at most once a minute.
+    func refreshIfStale() async {
+        guard owner != nil, !isOffline(), !isWorking,
+              profileReadAt.map({ -$0.timeIntervalSinceNow > 60 }) ?? true,
+              verifiedAt.map({ -$0.timeIntervalSinceNow > 60 }) ?? true else { return }
+        profileReadAt = Date()
+        await refresh(withPlans: false)
     }
 
     func openRewards(_ id: UUID) {

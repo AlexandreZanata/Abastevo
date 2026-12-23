@@ -20637,52 +20637,52 @@
     "android.contributors_entry_subtitle": {
       "extractionState": "manual",
       "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffentliche Profile, GitHub und Rollen"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public profiles, GitHub links and roles"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Perfiles públicos, GitHub y roles"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profils publics, GitHub et rôles"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "公開プロフィール、GitHub、役割"
+            "value": "Profiles, roles and GitHub"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Perfis públicos, GitHub e papéis"
+            "value": "Perfis, funções e GitHub"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfiles, funciones y GitHub"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile, Rollen und GitHub"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profils, rôles et GitHub"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロフィール・役割・GitHub"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Публичные профили, GitHub и роли"
+            "value": "Профили, роли и GitHub"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "公开资料、GitHub 和角色"
+            "value": "资料、角色与 GitHub"
           }
         }
       }
@@ -21905,60 +21905,6 @@
           }
         }
       }
-    },
-    "android.driver_hub_profile_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shifts, earnings, costs and private results"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turnos, ganhos, custos e resultados privados"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turnos, ingresos, costos y resultados privados"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schichten, Einnahmen, Kosten und private Ergebnisse"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Services, revenus, coûts et résultats privés"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "勤務、収入、費用、非公開の実績"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Приватные смены, заработок, расходы и результаты"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "私人班次、收入、成本与结果"
-          }
-        }
-      },
-      "comment": "Android resource: driver_hub_profile_subtitle"
     },
     "android.driver_hub_quick_charge": {
       "extractionState": "manual",
@@ -86568,49 +86514,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your data stays accessible without Premium."
+            "value": "Your data stays accessible."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seus dados continuam acessíveis sem o Premium."
+            "value": "Seus dados continuam acessíveis."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tus datos siguen accesibles sin Premium."
+            "value": "Tus datos siguen accesibles."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ihre Daten bleiben ohne Premium zugänglich."
+            "value": "Ihre Daten bleiben zugänglich."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vos données restent accessibles sans Premium."
+            "value": "Vos données restent accessibles."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premiumがなくてもデータは利用できます。"
+            "value": "データは引き続き利用できます。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ваши данные остаются доступны без Premium."
+            "value": "Ваши данные остаются доступны."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有 Premium 时您的数据仍可访问。"
+            "value": "您的数据仍可访问。"
           }
         }
       }
@@ -87053,53 +86999,52 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Premium plan"
+            "value": "Premium inactive"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nenhum plano Premium"
+            "value": "Premium inativo"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin plan Premium"
+            "value": "Premium inactivo"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kein Premium-Tarif"
+            "value": "Premium inaktiv"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune offre Premium"
+            "value": "Premium inactif"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Premium プランなし"
+            "value": "Premium 未加入"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нет плана Premium"
+            "value": "Premium не активен"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无 Premium 方案"
+            "value": "Premium 未激活"
           }
         }
-      },
-      "comment": "Android resource: premium_status_none"
+      }
     },
     "android.premium_status_paused": {
       "extractionState": "manual",
@@ -87322,49 +87267,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subscribe"
+            "value": "Subscribe to Premium"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Assinar"
+            "value": "Assinar Premium"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suscribirse"
+            "value": "Suscribirse a Premium"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abonnieren"
+            "value": "Premium abonnieren"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "S’abonner"
+            "value": "S’abonner à Premium"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "登録する"
+            "value": "Premium に登録"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Оформить"
+            "value": "Оформить Premium"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "订阅"
+            "value": "订阅 Premium"
           }
         }
       }
@@ -88782,19 +88727,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Puede solicitar acceso, corrección, revocación o eliminación sin aceptar el entrenamiento. Escriba a ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109, Brasil, a la atención de Privacidade — Abastevo. Nunca incluya contraseñas ni claves privadas."
+            "value": "You may request access, correction, revocation or deletion without accepting training. Write to ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109, Brazil, addressed to Privacy — Abastevo. Never include passwords or private keys."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sie können Auskunft, Berichtigung, Widerruf oder Löschung verlangen, ohne dem Training zuzustimmen. Schreiben Sie an ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109, Brasilien, zu Händen von Privacidade — Abastevo. Geben Sie niemals Passwörter oder private Schlüssel an."
+            "value": "You may request access, correction, revocation or deletion without accepting training. Write to ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109, Brazil, addressed to Privacy — Abastevo. Never include passwords or private keys."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vous pouvez demander l’accès, la rectification, la révocation ou la suppression sans accepter l’entraînement. Écrivez à ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109, Brésil, à l’attention de Privacidade — Abastevo. N’incluez jamais de mots de passe ni de clés privées."
+            "value": "You may request access, correction, revocation or deletion without accepting training. Write to ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109, Brazil, addressed to Privacy — Abastevo. Never include passwords or private keys."
           }
         },
         "ja": {
@@ -88806,17 +88751,16 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вы можете запросить доступ, исправление, отзыв согласия или удаление, не соглашаясь на обучение. Напишите по адресу: ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109, Бразилия, с пометкой «Privacidade — Abastevo». Никогда не указывайте пароли или закрытые ключи."
+            "value": "You may request access, correction, revocation or deletion without accepting training. Write to ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109, Brazil, addressed to Privacy — Abastevo. Never include passwords or private keys."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "您无需同意训练即可申请访问、更正、撤回或删除。请致信 ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109, 巴西，收件人：Privacidade — Abastevo。切勿包含密码或私钥。"
+            "value": "You may request access, correction, revocation or deletion without accepting training. Write to ZAFLAS INOVA SIMPLES (I.S.), CNPJ 67.852.667/0001-93, Rua Florenca, 922, Mont Serrat, Sorriso/MT, CEP 78891-109, Brazil, addressed to Privacy — Abastevo. Never include passwords or private keys."
           }
         }
-      },
-      "comment": "Android resource: privacy_rights_body"
+      }
     },
     "android.privacy_rights_heading": {
       "extractionState": "manual",
@@ -89302,59 +89246,6 @@
         }
       },
       "comment": "Android resource: profile_action_sign_in"
-    },
-    "android.profile_appearance_section": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Appearance"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aparência"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apariencia"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Darstellung"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apparence"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "外観"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Оформление"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "外观"
-          }
-        }
-      }
     },
     "android.profile_backup_hide": {
       "extractionState": "manual",
@@ -89888,112 +89779,6 @@
         }
       },
       "comment": "Android resource: profile_contributions_state_queued"
-    },
-    "android.profile_dark_theme_off": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Off"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desativado"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desactivado"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aus"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Désactivé"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "オフ"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выключена"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已关闭"
-          }
-        }
-      }
-    },
-    "android.profile_dark_theme_on": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ativado"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activado"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activé"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "オン"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Включена"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已开启"
-          }
-        }
-      }
     },
     "android.profile_dark_theme_title": {
       "extractionState": "manual",
@@ -90792,112 +90577,6 @@
         }
       }
     },
-    "android.profile_signed_in_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Free account active. Manage sign-in, providers and deletion in Account."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conta gratuita ativa. Gerencie login, provedores e exclusão em Conta."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuenta gratuita activa. Gestiona acceso, proveedores y eliminación en Cuenta."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kostenloses Konto aktiv. Anmeldung, Anbieter und Löschung unter Konto verwalten."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compte gratuit actif. Gérez la connexion, les fournisseurs et la suppression dans Compte."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無料アカウントが有効です。ログイン、認証サービス、削除はアカウント画面で管理します。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Бесплатный аккаунт активен. В разделе аккаунта доступны вход, провайдеры и удаление."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "免费账户已启用。在账户中管理登录、认证服务及删除。"
-          }
-        }
-      }
-    },
-    "android.profile_signed_in_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Signed in"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conectado"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sesión iniciada"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Angemeldet"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connecté"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ログイン済み"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вход выполнен"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已登录"
-          }
-        }
-      }
-    },
     "android.profile_tool_contributions_subtitle": {
       "extractionState": "manual",
       "localizations": {
@@ -91319,59 +90998,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐私"
-          }
-        }
-      }
-    },
-    "android.profile_tool_settings_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offline cache, Wi-Fi sync, notifications and theme"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cache offline, sincronização Wi-Fi, notificações e tema"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Caché sin conexión, sincronización Wi-Fi, avisos y tema"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offline-Cache, WLAN-Synchronisierung, Hinweise und Design"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cache hors ligne, synchronisation Wi-Fi, notifications et thème"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "オフライン保存、Wi-Fi同期、通知、テーマ"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Офлайн-кэш, синхронизация по Wi-Fi, уведомления и тема"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "离线缓存、Wi-Fi同步、通知及主题"
           }
         }
       }
@@ -98682,19 +98308,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search radius for Cheapest near me"
+            "value": "Search radius for \"Cheapest near me\""
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Distância de busca do Mais barato perto de mim"
+            "value": "Distância de busca do \"Mais barato perto de mim\""
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Radio de búsqueda de Más barato cerca de mí"
+            "value": "Radio de búsqueda de \"Más barato cerca de mí\""
           }
         },
         "de": {
@@ -98727,8 +98353,7 @@
             "value": "“查找附近最便宜”的搜索半径"
           }
         }
-      },
-      "comment": "Android resource: settings_nearest_station_radius"
+      }
     },
     "android.settings_nearest_station_radius_option": {
       "extractionState": "manual",
@@ -177308,6 +176933,377 @@
           "stringUnit": {
             "state": "translated",
             "value": "您所选城市的 INMET 预警。应用会在打开时检查，并在 iOS 允许时于后台检查。不会使用您的位置。"
+          }
+        }
+      }
+    },
+    "android.profile_activity_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My activity"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minha atividade"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mi actividad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Aktivität"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mon activité"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マイアクティビティ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Моя активность"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的动态"
+          }
+        }
+      }
+    },
+    "android.profile_default_driver_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Driver"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motorista"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conductor"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fahrer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conducteur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドライバー"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Водитель"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "司机"
+          }
+        }
+      }
+    },
+    "android.profile_plan_free": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free plan"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plano gratuito"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan gratuito"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kostenloser Tarif"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offre gratuite"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無料プラン"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бесплатный план"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费方案"
+          }
+        }
+      }
+    },
+    "android.profile_preferences_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferences"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferências"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferencias"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Préférences"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "偏好设置"
+          }
+        }
+      }
+    },
+    "android.profile_premium_explore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explore the benefits"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conheça os benefícios"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conoce los beneficios"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorteile entdecken"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Découvrir les avantages"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "特典を見る"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Посмотреть преимущества"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "了解权益"
+          }
+        }
+      }
+    },
+    "android.profile_premium_manage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage subscription"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerenciar assinatura"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestionar suscripción"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abo verwalten"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gérer l’abonnement"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定期購入を管理"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управление подпиской"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理订阅"
+          }
+        }
+      }
+    },
+    "android.profile_status_connected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectado"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectado"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbunden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecté"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続中"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключено"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已连接"
           }
         }
       }
