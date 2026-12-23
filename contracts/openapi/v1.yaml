@@ -18395,7 +18395,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseAdvanceGive
       summary: Record money given to an employee before the expenses
-      description: Requires fresh proof. Records money that was already given and moves none. An advance is never a cost. The day is today or before. The beneficiary receives 409 SELF_APPROVAL.
+      description: Requires fresh proof. Records money that was already given and moves none. An advance is never a cost. The day is today or before in the time zone of the company; another one returns 422 with given_on and AFTER_TODAY or TOO_EARLY. The beneficiary receives 409 SELF_APPROVAL.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -18579,7 +18579,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseAdvanceReturn
       summary: Record money that the employee gave back
-      description: Requires fresh proof. The amount is at most the open one and the day is between the day of the advance and today.
+      description: Requires fresh proof. The amount is at most the open one and the day is between the day of the advance and today in the time zone of the company; another one returns 422 with returned_on and AFTER_TODAY or TOO_EARLY.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -18938,7 +18938,7 @@ paths:
       - enterprise-organizations
       operationId: enterprisePayablePay
       summary: Record a payment that was made to the supplier
-      description: Requires fresh proof. Records money that was already paid and moves none. The amount is at most what remains. The day goes from the oldest expense to today. A stale revision or a cancelled payable returns 409 CONFLICT.
+      description: Requires fresh proof. Records money that was already paid and moves none. The amount is at most what remains. The day goes from the oldest expense to today in the time zone of the company; another one returns 422 with paid_on and AFTER_TODAY or TOO_EARLY. A stale revision or a cancelled payable returns 409 CONFLICT.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -19297,7 +19297,7 @@ paths:
       - enterprise-organizations
       operationId: enterpriseReimbursementPay
       summary: Record an external payment to an employee
-      description: Requires fresh proof. Records a payment that already happened elsewhere and moves no money. The amount is at most the remaining one and the day is between the reporting day and today. The beneficiary receives 409 SELF_APPROVAL. A stale revision returns 409 CONFLICT.
+      description: Requires fresh proof. Records a payment that already happened elsewhere and moves no money. The amount is at most the remaining one and the day is between the reporting day and today in the time zone of the company; another one returns 422 with paid_on and AFTER_TODAY or TOO_EARLY. The beneficiary receives 409 SELF_APPROVAL. A stale revision returns 409 CONFLICT.
       security:
       - CompanySessionCookie: []
       x-abastevo-organization:
@@ -52961,6 +52961,7 @@ components:
       - account_id
       - organization
       - employee_id
+      - time_zone
       - permissions
       - scoped_permissions
       - invitation_grants
@@ -52976,6 +52977,13 @@ components:
           description: The requesting membership's own employee record (immutable for that membership, EDR-054). The
             Android app writes it only as the driver of its own trip.start (EMP-TRIP-005, EDR-244); it grants nothing
             and the list never carries it.
+        time_zone:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Additive B-BR-EMP-846 field. IANA time zone of the company. Its calendar decides which day is
+            today for advances, returns and payments. The list never carries it.
+          example: America/Manaus
         permissions:
           type: array
           uniqueItems: true
@@ -53079,6 +53087,7 @@ components:
         account_id: 7b0e2a54-0000-4000-8000-000000000101
         organization: {id: 7b0e2a54-0000-4000-8000-000000000001, name: Synthetic company, membership_id: 7b0e2a54-0000-4000-8000-000000000601}
         employee_id: 7b0e2a54-0000-4000-8000-000000000501
+        time_zone: America/Manaus
         permissions:
         - idn.employee.read
         scoped_permissions:

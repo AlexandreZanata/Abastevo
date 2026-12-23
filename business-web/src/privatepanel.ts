@@ -4,7 +4,8 @@ import { type Authority, isUuid, may, validOrganization } from './model.js';
 interface Context {
   authority: Authority | null; busy: boolean; message: string;
 }
-type Work<T> = (base: string, signal: AbortSignal, received: () => void) => Promise<Partial<T> & { message: string }>;
+export type PanelState<T> = Context & T;
+export type Work<T> = (base: string, signal: AbortSignal, received: () => void) => Promise<Partial<T> & { message: string }>;
 
 // A selected company owns the entire request lifetime. A command may be
 // retried only before its acknowledgement. Its follow-up read never sends

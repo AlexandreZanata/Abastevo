@@ -173,6 +173,18 @@ func DelegationValidation(field, reason string) error {
 	return Unavailable
 }
 
+// EntryDayValidation exposes only the frozen refusals of the day of a payment,
+// an advance or a return (B-BR-EMP-846), never the day itself.
+func EntryDayValidation(field, reason string) error {
+	switch field {
+	case "given_on", "returned_on", "paid_on":
+		if reason == "AFTER_TODAY" || reason == "TOO_EARLY" {
+			return fieldFailure{field, reason}
+		}
+	}
+	return Unavailable
+}
+
 // UnitDuplicate accepts only the source-owned active uniqueness fields.
 func UnitDuplicate(field string) error {
 	if field != "name" && field != "code" {

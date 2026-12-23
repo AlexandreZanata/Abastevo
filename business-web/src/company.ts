@@ -1,4 +1,5 @@
 import { ApiError, type CompanyTransport } from './api.js';
+import { knownZone } from './companyday.js';
 import { type MembershipSource } from './controller.js';
 import { type Authority, type InvitationGrant, type MembershipSnapshot, type Organization, type OrganizationState, isDataMode, isUuid, record, validOrganization } from './model.js';
 
@@ -101,6 +102,6 @@ export class CurrentMemberships implements MembershipSource {
     // The company API rechecks every private read and command independently.
     const usable = (key: string) => selected.dataMode !== 'PILOT' || !/^(gps|route|doc)\./.test(key);
     const permissions = (raw.permissions as string[]).filter(usable), scoped = ((raw.scoped_permissions ?? []) as string[]).filter(usable);
-    return { accountId, organization: selected, permissions, ...(scoped.length ? { scoped } : {}), invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
+    return { accountId, organization: selected, permissions, ...(scoped.length ? { scoped } : {}), ...(knownZone(raw.time_zone) ? { timeZone: raw.time_zone } : {}), invitationGrants: raw.invitation_grants.map(g => ({ ...g })), invitationValidityDays: Number(raw.invitation_validity_days) };
   }
 }

@@ -160,9 +160,11 @@ class Synthetic:
         return error(404, "NOT_FOUND")
 
 
-def session(browser, origin, api, errors):
-    context = browser.new_context(viewport={"width": 1440, "height": 1000}, accept_downloads=True)
+def session(browser, origin, api, errors, now=None, **device):
+    context = browser.new_context(viewport={"width": 1440, "height": 1000}, accept_downloads=True, **device)
     page = context.new_page()
+    if now:
+        page.clock.set_fixed_time(now)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("dialog", lambda dialog: dialog.accept())
 

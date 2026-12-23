@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	expense "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/expense/domain"
@@ -144,8 +145,11 @@ func (f AdvanceFacts) Admit(in AdvanceInput) (int64, error) {
 	switch in.Kind {
 	case Given:
 		amount, ok := advanceAmount(in.Amount)
-		if !ok || !f.Active || !methodKnown(in.Method) || !dayBetween(firstAdvanceDay, in.Day, f.Today) {
+		if !ok || !f.Active || !methodKnown(in.Method) {
 			return 0, review.ErrInvalid
+		}
+		if err := admitDay(firstAdvanceDay, in.Day, f.Today); err != nil {
+			return 0, err
 		}
 		return amount, nil
 	case Settlement:
@@ -156,8 +160,11 @@ func (f AdvanceFacts) Admit(in AdvanceInput) (int64, error) {
 		return amount, nil
 	case Returned:
 		amount, ok := advanceAmount(in.Amount)
-		if !ok || amount > f.Open || !methodKnown(in.Method) || !dayBetween(f.GivenOn, in.Day, f.Today) {
+		if !ok || amount > f.Open || !methodKnown(in.Method) {
 			return 0, review.ErrInvalid
+		}
+		if err := admitDay(f.GivenOn, in.Day, f.Today); err != nil {
+			return 0, err
 		}
 		return amount, nil
 	case AdvanceReversal:
@@ -198,6 +205,27 @@ func advanceAmount(raw string) (int64, bool) {
 		return 0, false
 	}
 	return amounts.CompanyCentavos(), amounts.CompanyCentavos() > 0
+}
+
+// A day outside its limits is refused by name, so that the person corrects it
+// and not the rest of the entry (B-BR-EMP-846). Both are ErrInvalid.
+var (
+	ErrDayAfterToday = fmt.Errorf("%w: day after today", review.ErrInvalid)
+	ErrDayTooEarly   = fmt.Errorf("%w: day before its record", review.ErrInvalid)
+)
+
+// admitDay judges the day of money that already changed hands. Today is the day
+// of the company, in its own time zone.
+func admitDay(first, day, today string) error {
+	switch {
+	case dayBetween(first, day, today):
+		return nil
+	case !dayBetween(day, day, day):
+		return review.ErrInvalid
+	case day > today:
+		return ErrDayAfterToday
+	}
+	return ErrDayTooEarly
 }
 
 // dayBetween reports a real calendar day inside both limits. Canonical days of
