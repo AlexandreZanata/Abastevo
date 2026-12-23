@@ -15,6 +15,7 @@ import com.anpfuel.domain.coins.CoinsLedgerPage
 import com.anpfuel.domain.coins.CoinsLimits
 import com.anpfuel.domain.coins.CoinsMembership
 import com.anpfuel.domain.coins.CoinsOffer
+import com.anpfuel.domain.coins.CoinsPolicyV1
 import com.anpfuel.domain.coins.CoinsRedemption
 import com.anpfuel.domain.coins.CoinsResult
 import com.anpfuel.domain.coins.CoinsWallet
@@ -157,7 +158,7 @@ class InMemoryCoins(private val now: Instant = Instant.parse("2026-12-22T13:00:0
     }
 
     companion object {
-        const val TERMS = "coins-terms-1"
+        const val TERMS = CoinsPolicyV1.TERMS_VERSION
         const val OFFER = "premium-7d"
         private const val PRICE = 100
     }

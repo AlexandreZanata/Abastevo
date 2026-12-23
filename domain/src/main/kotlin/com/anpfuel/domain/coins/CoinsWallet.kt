@@ -10,11 +10,17 @@ import java.time.Instant
  * this version does not know becomes UNKNOWN and never opens anything.
  */
 object CoinsPolicyV1 {
+    /** The program terms that the rules inside this app version explain. Joining records it. */
+    const val TERMS_VERSION = "coins-terms-v1"
     const val STALE_STATION_COINS = 20
     const val UPDATED_PRICE_COINS = 10
     const val CONFIRMATION_COINS = 5
     const val STATION_STALE_DAYS = 7
     const val RELEASE_HOURS = 48
+    const val DAY_VISITS = 3
+    const val WEEK_COINS = 100
+    const val EXCHANGE_COINS = 100
+    const val EXCHANGE_DAYS = 7
 }
 
 /** The life of a visit. CREDITED and CLOSED are final. */

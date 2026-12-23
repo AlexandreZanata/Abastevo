@@ -6,6 +6,14 @@ import java.time.temporal.ChronoUnit
 
 /** What the program shows to this person now. */
 sealed interface CoinsProgram {
+    /** There is a wallet to open: a member, or someone who left and still has coins. */
+    val hasWallet: Boolean
+        get() = when (this) {
+            is Joined -> true
+            is NotJoined -> wallet != null && (wallet.balance > 0 || wallet.pendingCoins > 0)
+            Unavailable -> false
+        }
+
     /** Off, older server or not known yet: the app says nothing about coins. */
     data object Unavailable : CoinsProgram
 
