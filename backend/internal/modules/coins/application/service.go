@@ -31,6 +31,9 @@ type Service struct {
 	// Sampled draws the 1-in-10 review sample (B-BR-COIN-10). Nil uses the
 	// operating system's random source.
 	Sampled func() bool
+	// Distance measures from a station pin of any quality to a position, or
+	// says that there is no pin. Only Presence needs it.
+	Distance func(ctx context.Context, stationID string, latitude, longitude float64) (meters float64, pinned bool, err error)
 }
 
 // On reports whether drivers can join, earn and exchange now.

@@ -17,6 +17,10 @@ import (
 // PolicyVersion names the frozen rule set below.
 const PolicyVersion = "coins-v1"
 
+// CurrentTermsVersion names the program terms that a driver accepts by
+// joining (B-BR-COIN-01). A new text of the terms needs a new value here.
+const CurrentTermsVersion = "coins-terms-v1"
+
 // Amounts of the policy (table of the product document).
 const (
 	CoinsStaleStation = 20

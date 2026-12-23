@@ -51,6 +51,9 @@ type Limits struct {
 	WeekCoins    int       `json:"week_coins"`
 	WeekLimit    int       `json:"week_limit"`
 	WeekResetsAt time.Time `json:"week_resets_at"`
+	// DayVisitsLeft and WeekCoinsLeft are what still pays, never negative.
+	DayVisitsLeft int `json:"day_visits_left"`
+	WeekCoinsLeft int `json:"week_coins_left"`
 }
 
 // FirstExchange is the progress of B-BR-COIN-15.
@@ -208,6 +211,19 @@ type Store interface {
 	Settle(ctx context.Context, now time.Time, batch int, sampled func() bool) (int, error)
 	Release(ctx context.Context, now time.Time, batch int) (ReleaseResult, error)
 	Forget(ctx context.Context, now time.Time, batch int) (int, error)
+
+	// Joined reports whether the contributor belongs to an active account
+	// that is in the program now.
+	Joined(ctx context.Context, contributorID string) (bool, error)
+	// AccountData reads the program data of a contributor's account for its
+	// data export; nil when there is none.
+	AccountData(ctx context.Context, contributorID string, now time.Time) (*AccountData, error)
+}
+
+// Position is the phone's fix of one receipt. It lives only for the call.
+type Position struct {
+	domain.Fix
+	Latitude, Longitude float64
 }
 
 // ReleaseResult counts what one release pass did.

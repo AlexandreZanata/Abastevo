@@ -35,6 +35,23 @@ SELECT id FROM accounts WHERE id = sqlc.arg(account_id)::uuid AND status <> 'del
 -- name: Member :one
 SELECT * FROM coin_accounts WHERE account_id = sqlc.arg(account_id)::uuid;
 
+-- name: JoinedContributor :one
+-- Only a contributor of a joined, active account gets a presence band on its
+-- photo receipt (B-BR-COIN-03).
+SELECT EXISTS (
+    SELECT 1 FROM account_contributor_bindings b
+    JOIN accounts a ON a.id = b.account_id AND a.status = 'active'
+    JOIN coin_accounts m ON m.account_id = b.account_id AND m.left_at IS NULL
+    WHERE b.contributor_id = sqlc.arg(contributor_id)::text)::boolean AS joined;
+
+-- name: AccountOfContributor :one
+SELECT account_id FROM account_contributor_bindings WHERE contributor_id = sqlc.arg(contributor_id)::text;
+
+-- name: Installations :many
+-- The data export says when each phone joined, never its digest.
+SELECT first_seen_at FROM coin_installations WHERE account_id = sqlc.arg(account_id)::uuid
+ORDER BY first_seen_at, installation_digest;
+
 -- name: AccountCreatedAt :one
 SELECT created_at FROM accounts WHERE id = sqlc.arg(account_id)::uuid;
 
@@ -99,7 +116,7 @@ ORDER BY sequence DESC LIMIT sqlc.arg(row_limit)::int;
 
 -- name: VisitPage :many
 SELECT v.id, v.station_id, COALESCE(s.display_name, '')::text AS station_name, v.received_at, v.state, v.coins,
-       v.reason, v.review_state, v.release_at, v.closed_at
+       v.reason, v.review_state, v.release_at, v.closed_at, v.presence, v.external_camera
 FROM coin_visits v LEFT JOIN directory_stations s ON s.id = v.station_id
 WHERE v.account_id = sqlc.arg(account_id)::uuid
   AND (sqlc.narg(before_at)::timestamptz IS NULL

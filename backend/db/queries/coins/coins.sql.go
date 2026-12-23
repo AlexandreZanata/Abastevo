@@ -22,6 +22,17 @@ func (q *Queries) AccountCreatedAt(ctx context.Context, accountID pgtype.UUID) (
 	return created_at, err
 }
 
+const accountOfContributor = `-- name: AccountOfContributor :one
+SELECT account_id FROM account_contributor_bindings WHERE contributor_id = $1::text
+`
+
+func (q *Queries) AccountOfContributor(ctx context.Context, contributorID string) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, accountOfContributor, contributorID)
+	var account_id pgtype.UUID
+	err := row.Scan(&account_id)
+	return account_id, err
+}
+
 const addToBalance = `-- name: AddToBalance :one
 UPDATE coin_accounts SET balance = balance + $1::int, updated_at = $2::timestamptz
 WHERE account_id = $3::uuid
@@ -336,6 +347,49 @@ func (q *Queries) InstallationOwner(ctx context.Context, installationDigest stri
 	var account_id pgtype.UUID
 	err := row.Scan(&account_id)
 	return account_id, err
+}
+
+const installations = `-- name: Installations :many
+SELECT first_seen_at FROM coin_installations WHERE account_id = $1::uuid
+ORDER BY first_seen_at, installation_digest
+`
+
+// The data export says when each phone joined, never its digest.
+func (q *Queries) Installations(ctx context.Context, accountID pgtype.UUID) ([]pgtype.Timestamptz, error) {
+	rows, err := q.db.Query(ctx, installations, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.Timestamptz
+	for rows.Next() {
+		var first_seen_at pgtype.Timestamptz
+		if err := rows.Scan(&first_seen_at); err != nil {
+			return nil, err
+		}
+		items = append(items, first_seen_at)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const joinedContributor = `-- name: JoinedContributor :one
+SELECT EXISTS (
+    SELECT 1 FROM account_contributor_bindings b
+    JOIN accounts a ON a.id = b.account_id AND a.status = 'active'
+    JOIN coin_accounts m ON m.account_id = b.account_id AND m.left_at IS NULL
+    WHERE b.contributor_id = $1::text)::boolean AS joined
+`
+
+// Only a contributor of a joined, active account gets a presence band on its
+// photo receipt (B-BR-COIN-03).
+func (q *Queries) JoinedContributor(ctx context.Context, contributorID string) (bool, error) {
+	row := q.db.QueryRow(ctx, joinedContributor, contributorID)
+	var joined bool
+	err := row.Scan(&joined)
+	return joined, err
 }
 
 const ledgerOperation = `-- name: LedgerOperation :one
@@ -982,7 +1036,7 @@ func (q *Queries) VisitOwner(ctx context.Context, id pgtype.UUID) (pgtype.UUID, 
 
 const visitPage = `-- name: VisitPage :many
 SELECT v.id, v.station_id, COALESCE(s.display_name, '')::text AS station_name, v.received_at, v.state, v.coins,
-       v.reason, v.review_state, v.release_at, v.closed_at
+       v.reason, v.review_state, v.release_at, v.closed_at, v.presence, v.external_camera
 FROM coin_visits v LEFT JOIN directory_stations s ON s.id = v.station_id
 WHERE v.account_id = $1::uuid
   AND ($2::timestamptz IS NULL
@@ -998,16 +1052,18 @@ type VisitPageParams struct {
 }
 
 type VisitPageRow struct {
-	ID          pgtype.UUID        `json:"id"`
-	StationID   pgtype.UUID        `json:"station_id"`
-	StationName string             `json:"station_name"`
-	ReceivedAt  pgtype.Timestamptz `json:"received_at"`
-	State       string             `json:"state"`
-	Coins       int32              `json:"coins"`
-	Reason      pgtype.Text        `json:"reason"`
-	ReviewState string             `json:"review_state"`
-	ReleaseAt   pgtype.Timestamptz `json:"release_at"`
-	ClosedAt    pgtype.Timestamptz `json:"closed_at"`
+	ID             pgtype.UUID        `json:"id"`
+	StationID      pgtype.UUID        `json:"station_id"`
+	StationName    string             `json:"station_name"`
+	ReceivedAt     pgtype.Timestamptz `json:"received_at"`
+	State          string             `json:"state"`
+	Coins          int32              `json:"coins"`
+	Reason         pgtype.Text        `json:"reason"`
+	ReviewState    string             `json:"review_state"`
+	ReleaseAt      pgtype.Timestamptz `json:"release_at"`
+	ClosedAt       pgtype.Timestamptz `json:"closed_at"`
+	Presence       string             `json:"presence"`
+	ExternalCamera bool               `json:"external_camera"`
 }
 
 func (q *Queries) VisitPage(ctx context.Context, arg VisitPageParams) ([]VisitPageRow, error) {
@@ -1035,6 +1091,8 @@ func (q *Queries) VisitPage(ctx context.Context, arg VisitPageParams) ([]VisitPa
 			&i.ReviewState,
 			&i.ReleaseAt,
 			&i.ClosedAt,
+			&i.Presence,
+			&i.ExternalCamera,
 		); err != nil {
 			return nil, err
 		}

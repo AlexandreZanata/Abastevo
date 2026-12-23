@@ -133,6 +133,8 @@ func (s *Store) Wallet(ctx context.Context, p app.Principal, now time.Time, enab
 			Limits: app.Limits{
 				DayVisits: int(usage.DayVisits), DayLimit: domain.DailyVisits, DayResetsAt: dayEnd,
 				WeekCoins: int(usage.WeekCoins), WeekLimit: domain.WeeklyCoins, WeekResetsAt: weekEnd,
+				DayVisitsLeft: max(0, domain.DailyVisits-int(usage.DayVisits)),
+				WeekCoinsLeft: max(0, domain.WeeklyCoins-int(usage.WeekCoins)),
 			},
 			FirstExchange: app.FirstExchange{
 				Ready: facts.FirstExchangeReady(now), AccountReadyAt: facts.AccountCreatedAt.Add(domain.FirstExchangeAge),
@@ -170,17 +172,21 @@ func visitPage(ctx context.Context, q *qcoins.Queries, accountID string, after a
 	}
 	visits := make([]app.VisitView, 0, len(rows))
 	for _, r := range rows {
-		view := app.VisitView{
-			ID: idText(r.ID), StationID: idText(r.StationID), StationName: r.StationName, ReceivedAt: r.ReceivedAt.Time.UTC(),
-			State: domain.State(r.State), Coins: int(r.Coins), Reason: domain.Reason(r.Reason.String),
-			InReview: r.ReviewState == string(domain.ReviewWaiting), ClosedAt: instant(r.ClosedAt),
-		}
-		if view.State == domain.Pending {
-			view.ReleaseAt = instant(r.ReleaseAt)
-		}
-		visits = append(visits, view)
+		visits = append(visits, visitView(r))
 	}
 	return visits, nil
+}
+
+func visitView(r qcoins.VisitPageRow) app.VisitView {
+	view := app.VisitView{
+		ID: idText(r.ID), StationID: idText(r.StationID), StationName: r.StationName, ReceivedAt: r.ReceivedAt.Time.UTC(),
+		State: domain.State(r.State), Coins: int(r.Coins), Reason: domain.Reason(r.Reason.String),
+		InReview: r.ReviewState == string(domain.ReviewWaiting), ClosedAt: instant(r.ClosedAt),
+	}
+	if view.State == domain.Pending {
+		view.ReleaseAt = instant(r.ReleaseAt)
+	}
+	return view
 }
 
 // VisitPage reads visits of the owner, newest first.
@@ -196,6 +202,17 @@ func (s *Store) VisitPage(ctx context.Context, p app.Principal, after app.VisitC
 	return visits, nil
 }
 
+func ledgerEntries(rows []qcoins.LedgerPageRow) []app.LedgerEntry {
+	entries := make([]app.LedgerEntry, 0, len(rows))
+	for _, r := range rows {
+		entries = append(entries, app.LedgerEntry{
+			Sequence: r.Sequence, Kind: r.Kind, Coins: int(r.Coins), Balance: int(r.BalanceAfter), VisitID: idText(r.VisitID),
+			Offer: r.Offer.String, PremiumUntil: instant(r.PremiumUntil), At: r.CreatedAt.Time.UTC(),
+		})
+	}
+	return entries
+}
+
 // LedgerPage reads entries of the owner, newest first.
 func (s *Store) LedgerPage(ctx context.Context, p app.Principal, before int64, limit int) ([]app.LedgerEntry, error) {
 	var entries []app.LedgerEntry
@@ -204,13 +221,7 @@ func (s *Store) LedgerPage(ctx context.Context, p app.Principal, before int64, l
 		if err != nil {
 			return err
 		}
-		entries = make([]app.LedgerEntry, 0, len(rows))
-		for _, r := range rows {
-			entries = append(entries, app.LedgerEntry{
-				Sequence: r.Sequence, Kind: r.Kind, Coins: int(r.Coins), Balance: int(r.BalanceAfter), VisitID: idText(r.VisitID),
-				Offer: r.Offer.String, PremiumUntil: instant(r.PremiumUntil), At: r.CreatedAt.Time.UTC(),
-			})
-		}
+		entries = ledgerEntries(rows)
 		return nil
 	})
 	if err != nil {

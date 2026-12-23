@@ -248,7 +248,15 @@ func TestErasureRacesWithEveryWriter(t *testing.T) {
 		race(func() error { _, err := w.service.Settle(ctx, 100); return err })
 		race(func() error { _, err := w.service.Release(ctx, 100); return err })
 		race(func() error { _, err := w.record(late); return err })
-		race(func() error { _, err := w.service.Redeem(ctx, p, newID(t), domain.OfferWeek); return err }, domain.ErrUnauthorized)
+		race(func() error {
+			_, err := w.service.Redeem(ctx, p, newID(t), domain.OfferWeek)
+			// The fraud decision of this race may suspend the account first.
+			var refusal *app.ExchangeRefusal
+			if errors.As(err, &refusal) && refusal.Reason == domain.ExchangeSuspended {
+				return nil
+			}
+			return err
+		}, domain.ErrUnauthorized)
 		race(func() error {
 			_, err := w.decide(app.Decision{VisitID: due, Action: app.Fraud})
 			return err
