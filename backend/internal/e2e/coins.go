@@ -38,7 +38,9 @@ func (o Operator) CoinsPast(ctx context.Context, account string, visits int) err
 }
 
 // coinsClock moves one deadline of the account's waiting visits to now and
-// asks the worker for a pass.
+// asks the worker for a pass. Wait for its result with holds and not with the
+// wallet: a wallet read locks the account, and a pass skips a locked account
+// until the next minute.
 func (o Operator) coinsClock(t T, account, change string) {
 	t.Helper()
 	if _, err := o.Pool.Exec(t.Context(), "UPDATE coin_visits SET "+change+" WHERE account_id = $1 AND closed_at IS NULL", account); err != nil {
@@ -154,13 +156,13 @@ func abastevoCoins(t T, target *Target) {
 	Eventually(t, 30*time.Second, "the validated price made no visit", func() bool { return wallet().Size("visits") == 5 })
 	wallet().Is("visits.0.state", "OPEN", "visits.0.station_id", stationID(5), "visits.0.coins", 0, "balance", 80)
 	target.Operator.coinsClock(t, m.ID, "settle_after = now()")
-	Eventually(t, 30*time.Second, "the visit did not settle", func() bool { return wallet().Number("pending_visits") == 1 })
+	target.Operator.holds(t, "the visit did not settle", "coin_visits WHERE account_id = $1 AND state = 'PENDING'", m.ID)
 	wallet().Is("visits.0.state", "PENDING", "visits.0.coins", 20, "visits.0.in_review", true, "balance", 80, "pending_coins", 20,
 		"limits.day_visits", 1, "limits.day_visits_left", 2, "limits.week_coins_left", 80)
 
 	// Nobody reviews in time and two days pass: a new member still gets paid.
 	target.Operator.coinsClock(t, m.ID, "review_deadline = now(), release_at = now()")
-	Eventually(t, 30*time.Second, "the coins were not credited", func() bool { return wallet().Number("balance") == 100 })
+	target.Operator.holds(t, "the coins were not credited", "coin_accounts WHERE account_id = $1 AND balance = 100", m.ID)
 	wallet().Is("visits.0.state", "CREDITED", "visits.0.in_review", false, "pending_coins", 0, "first_exchange.ready", true,
 		"first_exchange.visits", 5, "offers.0.available", true, "offers.0.reason", "ok")
 
