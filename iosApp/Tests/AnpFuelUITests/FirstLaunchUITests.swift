@@ -496,7 +496,7 @@ final class FirstLaunchUITests: XCTestCase {
         captureWithScroll(app, "community", parts: 2)
         app.swipeDown()
         app.swipeDown()
-        visit("android.community_action_contribute", name: "capture", in: app, parts: 2) { photographPrices(in: app) }
+        visit("android.community_hero_cta", name: "capture", in: app, parts: 2) { photographPrices(in: app) }
         visit("android.forum_card_title", name: "forum", in: app) {
             let post = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Cinco hábitos")).firstMatch
             XCTAssertTrue(post.waitForExistence(timeout: 20))
