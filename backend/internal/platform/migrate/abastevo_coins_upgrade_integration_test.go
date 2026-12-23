@@ -18,7 +18,7 @@ import (
 	dbmigrations "github.com/AlexandreZanata/brazil-fuel-prices/backend/db/migrations"
 )
 
-// 000383-000385 (B-BR-COIN-01..20) add the coin tables, the presence band and
+// 000391-000393 (B-BR-COIN-01..20) add the coin tables, the presence band and
 // the coin time. A failed upgrade leaves no object of its own file behind, a
 // retry applies over existing accounts, invalid rows are refused, the ledger
 // is append-only and the triggers erase only the deleted account.
@@ -26,7 +26,7 @@ func TestAbastevoCoinsMigrationRecovery(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	dsn := freshDB(t, testDSN(t))
-	upgrades := []string{"000383_abastevo_coins.sql", "000384_photo_capture_presence.sql", "000385_premium_coin_time.sql"}
+	upgrades := []string{"000391_abastevo_coins.sql", "000392_photo_capture_presence.sql", "000393_premium_coin_time.sql"}
 	files, err := fs.Glob(dbmigrations.Files, "*.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestAccountDeletionWorksBetweenTheCoinsMigrations(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	add("000382")
+	add("000390")
 	conn, err := pgx.Connect(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -196,7 +196,7 @@ func TestAccountDeletionWorksBetweenTheCoinsMigrations(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	for n, version := range []string{"000382", "000383", "000384", "000385"} {
+	for n, version := range []string{"000390", "000391", "000392", "000393"} {
 		add(version)
 		account := fmt.Sprintf("00000000-0000-4000-8000-00000000038%d", n)
 		if _, err := conn.Exec(ctx, `INSERT INTO accounts(id,alias,status) VALUES ($1::uuid,'synthetic-'||$1::text,'active')`, account); err != nil {
