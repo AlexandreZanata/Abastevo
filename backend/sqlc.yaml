@@ -771,6 +771,7 @@ sql:
       - db/migrations/000163_forum_comment_review_queue.sql
       - db/migrations/000164_forum_reactions_live_events.sql
       - db/migrations/000262_forum_post_landing_route.sql
+      - db/migrations/000390_forum_post_schedules.sql
     gen:
       go:
         package: forum

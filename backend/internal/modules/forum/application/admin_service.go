@@ -51,19 +51,15 @@ type SourceWithMetrics struct {
 
 // AdminStore defines the storage methods required by AdminService.
 type AdminStore interface {
+	publicationStore
+	ScheduleStore
 	AdminListPosts(ctx context.Context, filter AdminListFilter) ([]domain.Post, *string, error)
 	GetPostByID(ctx context.Context, id string) (*domain.Post, error)
-	GetSourceByID(ctx context.Context, id string) (*domain.Source, error)
 	ListAllSourcesWithMetrics(ctx context.Context) ([]SourceWithMetrics, error)
 	CreateDraftTx(ctx context.Context, tx pgx.Tx, post *domain.Post) error
 	GetPostTx(ctx context.Context, tx pgx.Tx, id string) (*domain.Post, error)
-	GetPostForUpdateTx(ctx context.Context, tx pgx.Tx, id string) (*domain.Post, error)
 	UpdateEditorialTx(ctx context.Context, tx pgx.Tx, post *domain.Post, expectedRevision int) error
-	PublishEditorialTx(ctx context.Context, tx pgx.Tx, id string, publishedAt time.Time, seq int64) error
 	RejectPostTx(ctx context.Context, tx pgx.Tx, id string, expectedRevision int, now time.Time) error
-	SetPostVisibilityTx(ctx context.Context, tx pgx.Tx, id string, visibility domain.Visibility, updatedAt time.Time) error
-	BumpFeedRevisionTx(ctx context.Context, tx pgx.Tx, now time.Time) (int64, error)
-	RecordForumChangeTx(ctx context.Context, tx pgx.Tx, rec domain.ChangeRecord) error
 }
 
 // MutationRunner executes an audited administrative mutation inside a transaction.
@@ -513,74 +509,10 @@ func (s *AdminService) PublishPost(ctx context.Context, m adminapp.Mutation, id 
 			return adminapp.MutationResult{}, nil, err
 		}
 
-		if current.Revision != expectedRevision {
-			return adminapp.MutationResult{}, nil, domain.ErrRevisionMismatch
-		}
-
-		if !domain.CanTransition(current.PublicationState, domain.StatePublished) {
-			return adminapp.MutationResult{}, nil, domain.ErrInvalidTransition
-		}
-
-		// Verify source rights for every source-backed publication kind.
-		if current.Kind == domain.KindEditorial || current.Kind == domain.KindNews || current.Kind == domain.KindBulletin {
-			src, err := s.Store.GetSourceByID(ctx, current.SourceID)
-			if err != nil {
-				return adminapp.MutationResult{}, nil, domain.ErrMissingSource
-			}
-			if src.RightsStatus != domain.RightsApproved || !src.PublicationEnabled || (src.ReviewExpiresAt != nil && src.ReviewExpiresAt.Before(now)) {
-				return adminapp.MutationResult{}, nil, domain.ErrMissingRights
-			}
-		}
-
-		seq, err := s.Store.BumpFeedRevisionTx(ctx, tx, now)
-		if err != nil {
-			return adminapp.MutationResult{}, nil, err
-		}
-
-		if err := s.Store.PublishEditorialTx(ctx, tx, id, now, seq); err != nil {
-			return adminapp.MutationResult{}, nil, err
-		}
-
-		if current.Kind == domain.KindBulletin && current.SupersedesPostID != nil && *current.SupersedesPostID != "" {
-			previous, err := s.Store.GetPostForUpdateTx(ctx, tx, *current.SupersedesPostID)
-			if err != nil {
-				return adminapp.MutationResult{}, nil, err
-			}
-			if previous.Kind != domain.KindBulletin ||
-				current.BulletinGroupKey == nil || previous.BulletinGroupKey == nil ||
-				*current.BulletinGroupKey != *previous.BulletinGroupKey {
-				return adminapp.MutationResult{}, nil, domain.ErrInvalidTransition
-			}
-			if err := s.Store.SetPostVisibilityTx(ctx, tx, previous.ID, domain.VisibilityHidden, now); err != nil {
-				return adminapp.MutationResult{}, nil, err
-			}
-		}
-
 		beforeAudit := current.AuditView()
-
-		current.PublicationState = domain.StatePublished
-		current.FirstPublicationSeq = seq
-		current.FirstPublishedAt = &now
-		current.LocalUpdatedAt = now
-		current.Revision = current.Revision + 1
-
-		priorStateStr := string(beforeAudit.PublicationState)
-		changeRec := domain.ChangeRecord{
-			TargetType:     "POST",
-			TargetID:       current.ID,
-			Revision:       current.Revision,
-			Action:         "PUBLISH",
-			ActorKind:      "ADMIN",
-			ActorAccountID: nil,
-			AdminAuditRef:  &m.Key,
-			PolicyVersion:  1,
-			ReasonCode:     "editorial_publish",
-			PriorState:     &priorStateStr,
-			NewState:       string(domain.StatePublished),
-			CreatedAt:      now,
-		}
-
-		if err := s.Store.RecordForumChangeTx(ctx, tx, changeRec); err != nil {
+		if err := publishTx(ctx, tx, s.Store, current, publication{
+			revision: expectedRevision, actor: "ADMIN", auditRef: m.Key, reason: "editorial_publish", at: now,
+		}); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
 
@@ -597,7 +529,7 @@ func (s *AdminService) PublishPost(ctx context.Context, m adminapp.Mutation, id 
 				After:      afterJSON,
 			},
 		}
-		if current.Kind == domain.KindBulletin && current.SupersedesPostID != nil && *current.SupersedesPostID != "" {
+		if supersedes(current) {
 			events = append(events, adminapp.AuditEvent{
 				Action:     "admin.forum.post.supersede",
 				TargetType: "forum_post",
@@ -767,6 +699,9 @@ func (s *AdminService) RejectPost(ctx context.Context, m adminapp.Mutation, id s
 		}
 
 		if err := s.Store.RejectPostTx(ctx, tx, id, current.Revision, now); err != nil {
+			return adminapp.MutationResult{}, nil, err
+		}
+		if _, err := s.Store.DeleteOpenScheduleTx(ctx, tx, id); err != nil {
 			return adminapp.MutationResult{}, nil, err
 		}
 

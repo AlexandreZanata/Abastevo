@@ -154,6 +154,28 @@ deferred extensions. Their absence is not a reason to delay editorial reading.
   The web body follows the Android formatting rules and stays plain escaped
   text. Hidden, removed and rejected posts leave the next export and release.
   News, bulletins, topics and comments are not projected until SEO-13.
+  A change of the feed revision asks for the export check within one minute,
+  when no export or portal build is already waiting or running. Edits made
+  during a build join the next one. The scheduled check every six hours stays
+  as the recovery path.
+- **B-BR-FOR-20 — Scheduled publication.** An administrator who may publish can
+  give an unpublished `EDITORIAL`, `NEWS` or `BULLETIN` post a future date, at
+  most one year ahead, and a format: `NEWS`, `REPORT` or `ARTICLE`. The format
+  only organizes the agenda and never leaves the panel. A `TOPIC` belongs to a
+  person and waits for review, not for a date. At most 200 posts wait.
+  - Scheduling approves one revision. A later edit or visibility change stops
+    the publication until somebody schedules the new text.
+  - At its date the worker publishes with the checks of the manual action:
+    revision, state and source rights. The normal delay is up to one minute.
+    After an outage the late posts go out in date order; none is skipped.
+  - A post goes out once, also with two workers or after a restart.
+  - A refused publication stays in the agenda with its reason, and never holds
+    the other posts. A temporary failure tries again every minute.
+  - Cancelling removes the date and keeps the draft. Publishing or rejecting by
+    hand ends the schedule.
+  - The public feed, the web and the app show nothing about a waiting post.
+  - Scheduling and cancelling are audited. The publication itself is recorded
+    as `SYSTEM` with the reference of the action that approved it.
 
 - **User safety.** Reporting a topic in the app, reporting a user and
   blocking a user follow the
@@ -208,6 +230,11 @@ Author edits and removals of comments and topics use the private owner read and 
     ranked as relevant, can switch to recent or most liked, expands answers on
     demand and, while the post stays open, sees counts update and a "new
     replies" control when moderated replies are published.
+12. **BUC-FOR-12 Schedule a publication.** Administrator opens the agenda, writes
+    a post, picks its format, day and time in Brasília time, and sees it under
+    that day. They can edit, move, publish now or cancel it. At the date it
+    becomes public without anybody present, then reaches the web forum. A late
+    or refused post is marked in the agenda with what to do.
 
 ## Launch decisions
 

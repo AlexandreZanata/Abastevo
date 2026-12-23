@@ -1,0 +1,205 @@
+package application_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	adminapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/admin/application"
+	forumapp "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/application"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/forum/domain"
+	"github.com/jackc/pgx/v5"
+)
+
+func (m *mockAdminStore) SaveScheduleTx(_ context.Context, _ pgx.Tx, schedule domain.PostSchedule) error {
+	m.schedules[schedule.PostID] = &schedule
+	return nil
+}
+
+func (m *mockAdminStore) DeleteOpenScheduleTx(_ context.Context, _ pgx.Tx, id string) (bool, error) {
+	schedule, ok := m.schedules[id]
+	if !ok || schedule.State == domain.SchedulePublished {
+		return false, nil
+	}
+	delete(m.schedules, id)
+	return true, nil
+}
+
+func (m *mockAdminStore) CountOpenSchedulesTx(context.Context, pgx.Tx, string) (int, error) {
+	return m.openSchedules, nil
+}
+
+func (m *mockAdminStore) ListAgenda(context.Context, bool, int) ([]forumapp.AgendaEntry, error) {
+	return nil, nil
+}
+
+func (m *mockAdminStore) FinishScheduleTx(_ context.Context, _ pgx.Tx, id string, state domain.ScheduleState, code string, _ time.Time) error {
+	if schedule, ok := m.schedules[id]; ok && schedule.State != domain.SchedulePublished {
+		schedule.State, schedule.FailureCode = state, code
+	}
+	return nil
+}
+
+const agendaPost = "44444444-4444-4444-8444-444444444444"
+
+var agendaNow = time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+
+func agendaService(t *testing.T) (*forumapp.AdminService, *mockAdminStore, *mockRunner) {
+	t.Helper()
+	store, runner := newMockAdminStore(), &mockRunner{}
+	store.sources["source"] = &domain.Source{ID: "source", RightsStatus: domain.RightsApproved, PublicationEnabled: true}
+	store.posts[agendaPost] = &domain.Post{
+		ID: agendaPost, Kind: domain.KindEditorial, Category: domain.CategoryFuels, Title: "Preço", BodyText: "texto reservado",
+		SourceID: "source", PublicationState: domain.StateDraft, Visibility: domain.VisibilityVisible, Revision: 3,
+	}
+	cfg := domain.DefaultConfig()
+	cfg.AdminEnabled = true
+	return &forumapp.AdminService{Store: store, Runner: runner, Config: cfg, Clock: func() time.Time { return agendaNow }}, store, runner
+}
+
+func agendaMutation() adminapp.Mutation {
+	return adminapp.Mutation{Reason: "agenda do fórum", Key: "33333333-3333-4333-8333-333333333333"}
+}
+
+func scheduleInput() forumapp.SchedulePostInput {
+	return forumapp.SchedulePostInput{ID: agendaPost, ExpectedRevision: 3, PublishAt: agendaNow.Add(time.Hour), Format: "REPORT"}
+}
+
+func TestSchedulePostApprovesOneRevisionAndIsAudited(t *testing.T) {
+	service, store, runner := agendaService(t)
+	entry, err := service.SchedulePost(context.Background(), agendaMutation(), scheduleInput())
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := store.schedules[agendaPost]
+	if saved == nil || saved.ApprovedRevision != 3 || saved.State != domain.ScheduleWaiting || saved.AuditRef != agendaMutation().Key {
+		t.Fatalf("saved schedule: %+v", saved)
+	}
+	if entry.PostID != agendaPost || !entry.PublishAt.Equal(agendaNow.Add(time.Hour)) || entry.Format != domain.FormatReport {
+		t.Fatalf("entry: %+v", entry)
+	}
+	if store.posts[agendaPost].PublicationState != domain.StateDraft || len(store.changes) != 0 {
+		t.Fatal("scheduling must not publish")
+	}
+	if len(runner.lastEvents) != 1 || runner.lastEvents[0].Action != "admin.forum.post.schedule" || strings.Contains(string(runner.lastEvents[0].After), "reservado") {
+		t.Fatalf("audit: %+v", runner.lastEvents)
+	}
+}
+
+func TestSchedulePostRefusals(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change func(*forumapp.AdminService, *mockAdminStore, *forumapp.SchedulePostInput)
+		want   error
+	}{
+		"another revision": {func(_ *forumapp.AdminService, _ *mockAdminStore, in *forumapp.SchedulePostInput) {
+			in.ExpectedRevision = 2
+		}, domain.ErrRevisionMismatch},
+		"a past date": {func(_ *forumapp.AdminService, _ *mockAdminStore, in *forumapp.SchedulePostInput) {
+			in.PublishAt = agendaNow
+		}, domain.ErrInvalidSchedule},
+		"unknown format": {func(_ *forumapp.AdminService, _ *mockAdminStore, in *forumapp.SchedulePostInput) { in.Format = "VIDEO" }, domain.ErrInvalidSchedule},
+		"missing post":   {func(_ *forumapp.AdminService, _ *mockAdminStore, in *forumapp.SchedulePostInput) { in.ID = "none" }, domain.ErrPostNotFound},
+		"published post": {func(_ *forumapp.AdminService, s *mockAdminStore, _ *forumapp.SchedulePostInput) {
+			s.posts[agendaPost].PublicationState = domain.StatePublished
+		}, domain.ErrInvalidTransition},
+		"topic of a person": {func(_ *forumapp.AdminService, s *mockAdminStore, _ *forumapp.SchedulePostInput) {
+			s.posts[agendaPost].Kind = domain.KindTopic
+		}, domain.ErrInvalidPostKind},
+		"source without rights": {func(_ *forumapp.AdminService, s *mockAdminStore, _ *forumapp.SchedulePostInput) {
+			s.sources["source"].RightsStatus = domain.RightsPending
+		}, domain.ErrMissingRights},
+		"full agenda": {func(_ *forumapp.AdminService, s *mockAdminStore, _ *forumapp.SchedulePostInput) {
+			s.openSchedules = domain.MaxWaitingSchedules
+		}, domain.ErrAgendaFull},
+		"forum administration off": {func(service *forumapp.AdminService, _ *mockAdminStore, _ *forumapp.SchedulePostInput) {
+			service.Config.AdminEnabled = false
+		}, domain.ErrForumDisabled},
+	} {
+		service, store, _ := agendaService(t)
+		in := scheduleInput()
+		tc.change(service, store, &in)
+		if _, err := service.SchedulePost(context.Background(), agendaMutation(), in); !errors.Is(err, tc.want) {
+			t.Errorf("%s: got %v, want %v", name, err, tc.want)
+		}
+		if len(store.schedules) != 0 {
+			t.Errorf("%s: a refused request left a schedule", name)
+		}
+	}
+}
+
+func TestUnscheduleKeepsTheDraft(t *testing.T) {
+	service, store, _ := agendaService(t)
+	ctx := context.Background()
+	if err := service.UnschedulePost(ctx, agendaMutation(), agendaPost); !errors.Is(err, domain.ErrScheduleNotFound) {
+		t.Fatalf("nothing to cancel: %v", err)
+	}
+	if _, err := service.SchedulePost(ctx, agendaMutation(), scheduleInput()); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.UnschedulePost(ctx, agendaMutation(), agendaPost); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.schedules) != 0 || store.posts[agendaPost].PublicationState != domain.StateDraft {
+		t.Fatal("cancelling must remove only the date")
+	}
+}
+
+func TestManualDecisionEndsTheSchedule(t *testing.T) {
+	ctx := context.Background()
+	service, store, _ := agendaService(t)
+	if _, err := service.SchedulePost(ctx, agendaMutation(), scheduleInput()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.PublishPost(ctx, agendaMutation(), agendaPost, 3); err != nil {
+		t.Fatal(err)
+	}
+	if store.schedules[agendaPost].State != domain.SchedulePublished || store.changes[0].ActorKind != "ADMIN" {
+		t.Fatalf("published by hand: %+v %+v", store.schedules[agendaPost], store.changes)
+	}
+
+	service, store, _ = agendaService(t)
+	if _, err := service.SchedulePost(ctx, agendaMutation(), scheduleInput()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.RejectPost(ctx, agendaMutation(), agendaPost, 3); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.schedules) != 0 {
+		t.Fatal("a rejected post keeps no date")
+	}
+}
+
+// A source that cannot be read is an outage. Telling it apart matters at the
+// date: a missing right ends the schedule, an outage tries again.
+func TestPublishPostReportsAnUnreadableSourceAsAnOutage(t *testing.T) {
+	service, store, _ := agendaService(t)
+	outage := errors.New("connection reset")
+	service.Store = sourceOutage{store, outage}
+	if _, err := service.PublishPost(context.Background(), agendaMutation(), agendaPost, 3); !errors.Is(err, outage) || errors.Is(err, domain.ErrMissingSource) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+type sourceOutage struct {
+	*mockAdminStore
+	err error
+}
+
+func (s sourceOutage) GetSourceByID(context.Context, string) (*domain.Source, error) {
+	return nil, s.err
+}
+
+func TestAgendaAnswerNeverCarriesTheText(t *testing.T) {
+	raw, err := json.Marshal(forumapp.AgendaEntry{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, private := range []string{"body", "excerpt", "author", "audit"} {
+		if strings.Contains(string(raw), private) {
+			t.Errorf("agenda entry exposes %q: %s", private, raw)
+		}
+	}
+}

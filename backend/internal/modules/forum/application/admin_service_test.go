@@ -19,13 +19,17 @@ type mockAdminStore struct {
 	sources      map[string]*domain.Source
 	changes      []domain.ChangeRecord
 	feedRevision int64
+	schedules    map[string]*domain.PostSchedule
+	// openSchedules is how many other posts already wait.
+	openSchedules int
 }
 
 func newMockAdminStore() *mockAdminStore {
 	return &mockAdminStore{
-		posts:   make(map[string]*domain.Post),
-		sources: make(map[string]*domain.Source),
-		changes: make([]domain.ChangeRecord, 0),
+		posts:     make(map[string]*domain.Post),
+		sources:   make(map[string]*domain.Source),
+		changes:   make([]domain.ChangeRecord, 0),
+		schedules: make(map[string]*domain.PostSchedule),
 	}
 }
 

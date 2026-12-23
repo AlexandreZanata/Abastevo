@@ -9,3 +9,8 @@ SELECT count(*) FROM forum_comments WHERE publication_state = 'PENDING_REVIEW' A
 
 -- name: CountWaitingPilots :one
 SELECT count(*) FROM org_platform_index WHERE pilot AND NOT approved AND state = 'PENDING_SETUP';
+
+-- name: CountForumAgendaProblems :one
+-- A refused publication, or a date the worker should have met already.
+SELECT count(*) FROM forum_post_schedules
+WHERE state = 'FAILED' OR (state = 'SCHEDULED' AND publish_at < now() - interval '5 minutes');

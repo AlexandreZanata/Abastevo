@@ -9,6 +9,19 @@ import (
 	"context"
 )
 
+const countForumAgendaProblems = `-- name: CountForumAgendaProblems :one
+SELECT count(*) FROM forum_post_schedules
+WHERE state = 'FAILED' OR (state = 'SCHEDULED' AND publish_at < now() - interval '5 minutes')
+`
+
+// A refused publication, or a date the worker should have met already.
+func (q *Queries) CountForumAgendaProblems(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countForumAgendaProblems)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPendingContributors = `-- name: CountPendingContributors :one
 
 SELECT count(*) FROM contributor_claims WHERE state = 'PENDING' AND expires_at > now()
