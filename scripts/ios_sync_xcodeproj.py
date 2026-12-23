@@ -24,6 +24,9 @@ PROJECT = IOS_ROOT / "AnpFuel.xcodeproj" / "project.pbxproj"
 FOLDERS = ("Sources/AnpFuelCore", "Sources/AnpFuelShell", "Tests/AnpFuelCoreTests", "Tests/AnpFuelUITests")
 # Fixtures of the test bundle: the shared contract examples, and the answers that the backend records from its real process.
 FIXTURES = ("contracts/testdata", "backend/cmd/api/testdata")
+# Data files of the Android app that project.yml also puts in an iOS bundle.
+SHARED_ASSETS = "data/src/main/assets"
+SHARED_ASSET_TARGETS = (("AnpFuel", "App"), ("AnpFuelCoreTests", "AnpFuelCoreTests"))
 RESOURCE_FOLDERS = (
     ("App", "App", "AnpFuel"),
     ("Sources/AnpFuelCore", "Sources/AnpFuelCore", "AnpFuelCore"),
@@ -145,12 +148,16 @@ def register_catalog(text: str, catalog: Path, group_folder: Path, phase: str) -
     return append_to_list(text, phase, "files", f"{build} /* {name} in Resources */")
 
 
-def configured_contract_fixtures() -> list[str]:
+def configured_resources(target: str, folders: tuple[str, ...]) -> list[str]:
     project = (IOS_ROOT / "project.yml").read_text(encoding="utf-8")
-    test_target = re.search(r"(?ms)^  AnpFuelCoreTests:\n(.*?)(?=^\S|^  \S|\Z)", project)
-    if test_target is None:
-        raise SystemExit("AnpFuelCoreTests target is missing from project.yml")
-    paths = re.findall(rf"(?m)^      - path: (\.\./(?:{'|'.join(FIXTURES)})/[^\n]+)\n        buildPhase: resources$", test_target.group(1))
+    section = re.search(rf"(?ms)^  {re.escape(target)}:\n(.*?)(?=^\S|^  \S|\Z)", project)
+    if section is None:
+        raise SystemExit(f"{target} target is missing from project.yml")
+    return re.findall(rf"(?m)^      - path: (\.\./(?:{'|'.join(folders)})/[^\n]+)\n        buildPhase: resources$", section.group(1))
+
+
+def configured_contract_fixtures() -> list[str]:
+    paths = configured_resources("AnpFuelCoreTests", FIXTURES)
     names: set[str] = set()
     for relative in paths:
         fixture = (IOS_ROOT / relative).resolve()
@@ -188,6 +195,35 @@ def register_contract_fixture(text: str, relative: str, phase: str) -> str:
             f"\t\t{build} /* {name} in Resources */ = {{isa = PBXBuildFile; fileRef = {ref} /* {name} */; }};\n",
         )
     text = append_to_list(text, group_id(text, "AnpFuelCoreTests"), "children", f"{ref} /* {name} */")
+    return append_to_list(text, phase, "files", f"{build} /* {name} in Resources */")
+
+
+def register_shared_asset(text: str, relative: str, target: str, group: str) -> str:
+    """One file reference for the project and one build file for each target that bundles it."""
+    if not (IOS_ROOT / relative).resolve().is_file():
+        raise SystemExit(f"missing shared asset: {relative}")
+    name = Path(relative).name
+    existing = re.search(rf'(?m)^\t\t([A-F0-9]{{24}}) /\* {re.escape(name)} \*/ = .*path = "{re.escape(relative)}";', text)
+    ref = existing.group(1) if existing else object_id("file", relative)
+    if existing is None:
+        file_type = "text.json" if name.endswith(".json") else "text"
+        text = insert_before(
+            text,
+            "/* End PBXFileReference section */",
+            f'\t\t{ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = {file_type}; '
+            f'name = "{name}"; path = "{relative}"; sourceTree = SOURCE_ROOT; }};\n',
+        )
+        text = append_to_list(text, group_id(text, group), "children", f"{ref} /* {name} */")
+    text, phase = resources_phase_for(text, target)
+    start, end = list_bounds(text, phase, "files")
+    if f"/* {name} in Resources */" in text[start:end]:
+        return text
+    build = object_id("build", f"{target}:{relative}")
+    text = insert_before(
+        text,
+        "/* End PBXBuildFile section */",
+        f"\t\t{build} /* {name} in Resources */ = {{isa = PBXBuildFile; fileRef = {ref} /* {name} */; }};\n",
+    )
     return append_to_list(text, phase, "files", f"{build} /* {name} in Resources */")
 
 
@@ -236,6 +272,12 @@ def sync(text: str) -> tuple[str, list[str]]:
         if updated != text:
             added.append(relative)
             text = updated
+    for target, group in SHARED_ASSET_TARGETS:
+        for relative in configured_resources(target, (SHARED_ASSETS,)):
+            updated = register_shared_asset(text, relative, target, group)
+            if updated != text:
+                added.append(f"{relative} in {target}")
+                text = updated
     return text, added
 
 

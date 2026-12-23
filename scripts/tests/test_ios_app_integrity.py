@@ -54,6 +54,27 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertIn("PublishedDocuments.json in Resources", pbx)
         self.assertIn("Resources/PublishedDocuments.json", (IOS_ROOT / "project.yml").read_text(encoding="utf-8"))
 
+    def test_road_costs_ship_the_android_seeds_and_pictograms(self):
+        project = (IOS_ROOT / "AnpFuel.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+        manifest = (IOS_ROOT / "project.yml").read_text(encoding="utf-8")
+        for name in ("tolls", "operators"):
+            asset = ROOT / f"data/src/main/assets/road-costs/{name}.seed"
+            self.assertTrue(json.loads(asset.read_text(encoding="utf-8"))[name])
+            self.assertFalse(any(IOS_ROOT.rglob(asset.name)))
+            source_path = "../" + asset.relative_to(ROOT).as_posix()
+            self.assertIn(f'path = "{source_path}"; sourceTree = SOURCE_ROOT;', project)
+            # The app and its core tests, which read every shipped row.
+            self.assertEqual(manifest.count(f"path: {source_path}"), 2)
+            self.assertEqual(len(re.findall(rf"^\s*[A-F0-9]{{24}} /\* {name}\.seed in Resources \*/,", project, re.M)), 2)
+        artwork = IOS_ROOT / "Assets.xcassets/Artwork"
+        for kind in ("plaza", "free_flow"):
+            symbol = f"abastevo-toll-{kind.replace('_', '-')}"
+            for name, source in (
+                (f"ic_map_toll_{kind}", ROOT / f"docs/assets/map-icons/ic_map_toll_{kind}.svg"),
+                (f"ic_map_toll_{kind}_selected", ROOT / f"maps/style/symbols/{symbol}-selected.svg"),
+            ):
+                self.assertEqual((artwork / f"{name}.imageset/{name}.svg").read_bytes(), source.read_bytes())
+
     def test_city_picker_and_onboarding_share_the_android_ibge_asset(self):
         asset = ROOT / "data/src/main/assets/ibge_municipalities.json"
         rows = json.loads(asset.read_text(encoding="utf-8"))
