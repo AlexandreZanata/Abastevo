@@ -43,6 +43,25 @@ final class RouteFuelRuleTests: XCTestCase {
         XCTAssertEqual(fuel.basis, .measured)
     }
 
+    func testThePriceIsTheOneOfTheVehicleCard() throws {
+        let city = Municipality(ibgeCode: "4106902", name: "Curitiba", state: .PR)
+        let week = try juneWeek()
+        func station(_ cnpj: String, _ milli: Int64) -> AnpStationWeekPrice {
+            AnpStationWeekPrice(
+                cnpj: cnpj, tradeName: "POSTO EXEMPLO", legalName: nil, brand: "BRANCA", address: "RUA MODELO, 1",
+                municipality: "CURITIBA", state: .PR, product: .cng, priceMilli: milli, collectedOnIso: week.startIso
+            )
+        }
+        let rows = AnpWeekRows(week: week, averages: [], stations: [
+            station("00000000000101", 4_590), station("00000000000102", 4_290),
+        ])
+        func price(_ product: FuelProduct, station: String? = nil) -> RouteFuelPrice? {
+            RouteFuelRule.price(of: product, station: station, city: city, rows: rows)
+        }
+        XCTAssertEqual(price(.cng), RouteFuelPrice(unitMilli: 4_290, municipality: "Curitiba", week: week))
+        XCTAssertNil(price(.ethanol))
+    }
+
     func testTheCarsOwnTableAnswersWhenNothingWasMeasured() throws {
         let gasoline = car(table: RouteFuelTable(cityTenths: 121, highwayTenths: 147))
         let trip = try XCTUnwrap(try estimate(100_000, gasoline))
@@ -54,6 +73,18 @@ final class RouteFuelRuleTests: XCTestCase {
         let errand = try XCTUnwrap(try estimate(30_000, gasoline))
         XCTAssertEqual(errand.kmPerLitre, "12.1")
         XCTAssertEqual(errand.basis, .city)
+    }
+
+    func testTheTableIsTheOneOfTheFuelTheCarRunsOn() throws {
+        let own = try VehicleConsumption(
+            ethanol: RoadEfficiency(cityTenths: 83, highwayTenths: 102),
+            gasoline: RoadEfficiency(cityTenths: 121, highwayTenths: nil)
+        )
+        XCTAssertEqual(RouteFuelTable(own, for: .ethanol), RouteFuelTable(cityTenths: 83, highwayTenths: 102))
+        XCTAssertEqual(RouteFuelTable(own, for: .gasolinePremium), RouteFuelTable(cityTenths: 121, highwayTenths: nil))
+        XCTAssertNil(RouteFuelTable(own, for: .dieselS10))
+        XCTAssertNil(RouteFuelTable(own, for: .cng))
+        XCTAssertNil(RouteFuelTable(nil, for: .ethanol))
     }
 
     func testOnePublishedRoadAnswersForTheOtherAndAMeasuredValueWins() throws {

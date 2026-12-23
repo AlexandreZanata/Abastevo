@@ -330,6 +330,18 @@ Android references are `VehicleAdmissionRule`, `BatteryCapacity`, `LedgerDraft`,
 
 Android references: `DriverGpsLifecycle`, `DriverGpsService`, `DriverWorkViewModel`, `DriverWorkShiftTransition`, `DriverOutbox` and `DriverHttpCodec`. Accept only after a physical GPS shift, permission and restart tests, plus staging enrollment, signed accounting success, replay, conflict, lapse and owner isolation.
 
+## B-BR-IOS-ROAD / BUC-IOS-ROAD — Tolls, route costs and the trip calculator
+
+- Follow Android B-BR-ROAD-01..12 and B-BR-MAP-TOLL-01. Money is integer centavos. A price nobody published stays missing and is never zero, a gantry charged by distance is listed but never added, and Saturday and Sunday use the weekend price where one is published.
+- The app ships the same `tolls.seed` and `operators.seed` as Android, taken by reference from `data/src/main/assets/road-costs`. `GET /v1/road-costs/tolls` and `/operators` are asked for at most once a day with their `ETag`; the newer of the seed and the saved copy answers, so tolls work without a connection. Saved copies and choices live in the app's folder that backups leave out.
+- Tolls are matched on the device against the MapKit polyline of the planned route, both ways. The route is never sent. The list shows the total for the chosen vehicle class, what the total leaves out, the fuel of the person's own vehicle when consumption, fuel and city price are known, the free-flow deadline and the operator's own payment page. Abastevo never takes a toll payment.
+- The expense button opens the ledger form with the total filled in. Nothing is saved until the person saves it.
+- Toll pins show from zoom 9, at most 150 nearest the center, and the tolls of a planned route at any zoom. They are never grouped with stations and never show a price. A pin opens its own sheet with prices, source, date, confirmation status and the operator's help number, which the phone asks before calling.
+- The trip calculator needs the server capability `professional.report`. A failed check says it could not be verified and offers another try, and never opens the calculator. Signed out, it offers the App Store plan and sign-in. Cities and distances come from `/v1/road-costs/cities` and `/v1/road-costs/trip`; only the two municipality codes are sent.
+- Differences: MapKit has no zoom level, so it is worked out from the visible span and the width of the map. Choosing between several vehicles uses the system's action sheet. Premium is sold by StoreKit only. Freight is not in the Android app, so it is not here either.
+
+Android references: `ui/roadcost`, `MapTollLayer`, `RouteTollsViewModel`, `TripCalculatorViewModel` and `domain/roadcost`. `RoadCost*Tests` replay the Kotlin cases and `contracts/testdata`. Accept after a real route with tolls, a call to an operator and the calculator with a Premium account on a physical iPhone.
+
 ## B-BR-IOS-PREMIUM / BUC-STORE-01..04 — App Store Premium
 
 - The [store billing contract](../docs/product/payments/store-billing.md) applies. The Premium sheet reads `POST /v1/premium/status`, shows the App Store products listed in its `app_store` offer with StoreKit's localized price and period, and purchases with the offer's `account_binding` as `appAccountToken`.

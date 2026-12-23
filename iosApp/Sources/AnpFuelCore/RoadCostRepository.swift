@@ -139,7 +139,7 @@ public actor RoadCostRepository: RoadCostReading {
 
     public func cities() async throws -> [RoadCity] {
         try await serial {
-            try await self.fresh(Self.citiesName, route: Self.citiesName, query: [], parse: RoadCostJson.cities)
+            try await self.fresh(Self.citiesName, route: Self.citiesName, query: []) { try RoadCostJson.cities($0) }
         }
     }
 
@@ -149,7 +149,7 @@ public actor RoadCostRepository: RoadCostReading {
             try await self.fresh(
                 "\(RoadCostStore.tripPrefix)\(from)-\(to)", route: "trip",
                 query: [URLQueryItem(name: "from", value: from), URLQueryItem(name: "to", value: to)],
-                parse: RoadCostJson.trip
+                parse: { try RoadCostJson.trip($0) }
             )
         }
     }

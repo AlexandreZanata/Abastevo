@@ -112,6 +112,14 @@ public enum RouteFuelRule {
         return nil
     }
 
+    /// The same published price the vehicle card uses, for any fuel unit. `station` is the one the person prefers.
+    public static func price(
+        of product: FuelProduct, station: String?, city: Municipality, rows: AnpWeekRows
+    ) -> RouteFuelPrice? {
+        TankFillUseCase.officialUnitPrice(rows: rows, city: city, product: product, station: station)
+            .map { RouteFuelPrice(unitMilli: $0.unitMilli, municipality: city.name, week: rows.week) }
+    }
+
     private static func consumption(of car: RouteFuelCar) -> Consumption? {
         if let measured = car.measured {
             return Consumption(
@@ -145,5 +153,20 @@ public enum RouteFuelRule {
         let rest = hundredths % 100
         if rest == 0 { return "\(whole)" }
         return rest % 10 == 0 ? "\(whole).\(rest / 10)" : "\(whole).\(rest < 10 ? "0" : "")\(rest)"
+    }
+}
+
+extension RouteFuelTable {
+    /// The car's own consumption with the fuel it runs on.
+    public init?(_ own: VehicleConsumption?, for product: FuelProduct) {
+        let road: RoadEfficiency?
+        switch product {
+        case .ethanol: road = own?.ethanol
+        case .gasolineRegular, .gasolinePremium, .gasolinePremiumGrade: road = own?.gasoline
+        case .dieselS10, .dieselS500: road = own?.diesel
+        case .cng, .lpgP13: road = nil
+        }
+        guard let road else { return nil }
+        self.init(cityTenths: road.cityTenths, highwayTenths: road.highwayTenths)
     }
 }
