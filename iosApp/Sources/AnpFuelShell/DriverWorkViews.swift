@@ -153,7 +153,7 @@ private struct ShiftCard: View {
                     DriverGpsControls(viewModel: viewModel, shiftId: shift.id, isShiftRunning: clock.state == .running)
                 }
             } else {
-                FormField(String(localized: "driver.start_odometer"), text: $startKm).decimalKeyboard()
+                FormField(String(localized: "driver.start_odometer"), text: $startKm).decimalKeyboard().accessibilityIdentifier("driver_start_km")
                 Button(String(localized: "driver.work.start")) {
                     if model.start(vehicleId: vehicleId, odometer: startKm) {
                         startKm = ""
@@ -205,7 +205,7 @@ private struct ShiftCard: View {
             )
         }
         if basis == .odometer || !hasGps {
-            FormField(String(localized: "driver.work.end_km"), text: $endKm).decimalKeyboard()
+            FormField(String(localized: "driver.work.end_km"), text: $endKm).decimalKeyboard().accessibilityIdentifier("driver_end_km")
         }
         Button(String(localized: "driver.end_shift")) {
             if model.end(odometer: endKm, basis: hasGps ? basis : .odometer) {

@@ -27,6 +27,7 @@ public enum InterfaceTestData {
         snapshot.vehicles = [
             VehicleRecord(name: "Carro exemplo", propulsion: .flex, primaryFuel: .gasolineRegular, tankCapacityMilliLiters: 50_000)
         ]
+        if arguments.contains(vehicleRecordsArgument) { addVehicleRecords(to: &snapshot, now: now) }
         if arguments.contains("-AbastevoElectricDrive") {
             snapshot.vehicles = [
                 VehicleRecord(name: "Elétrico exemplo", propulsion: .electric, primaryFuel: .gasolineRegular,
@@ -37,6 +38,7 @@ public enum InterfaceTestData {
         installWeeks(now: now)
         installPlaces(now: now)
         installChargers(now: now)
+        installVehicleReferences(now: now)
         installNotices(nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
         let map = SavedMapStore(directory: store.savedMapDirectory)
         installTrips(in: map, nowMillis: Int64(now.timeIntervalSince1970 * 1_000))
