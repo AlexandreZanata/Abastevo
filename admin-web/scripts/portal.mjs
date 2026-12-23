@@ -10,6 +10,7 @@ const GROUPS = [
   { label: 'Revisar', links: [
     link('moderation', 'Moderação', 'flag', { count: 'count-moderation', find: 'denúncia abuso ocultar retirar conteúdo' }),
     link('stations', 'Postos', 'pin', { count: 'count-station-claims', find: 'estação combustível representante dono procuração cnpj' }),
+    link('coins', 'Moedas', 'coin', { count: 'count-coin-reviews', find: 'visita foto placa preço aprovar recusar fraude saldo' }),
     link('forum', 'Fórum', 'chat', { count: 'count-forum-comments', find: 'comunidade artigo publicação comentário' }),
     link('contributors', 'Contribuidores', 'check', { count: 'count-contributors', find: 'github código colaborador' }),
   ] },

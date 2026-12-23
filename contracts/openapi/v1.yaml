@@ -15681,6 +15681,7 @@ paths:
       summary: Totals of the coin program
       description: >
         Counts only: reviews that can still be decided and coins pending, credited and exchanged.
+        `enabled` is the switch of this server (B-BR-COIN-19); no route changes it.
       operationId: adminCoinsOverview
       responses:
         '200':
@@ -57182,8 +57183,9 @@ components:
     AdminCoinsOverview:
       type: object
       additionalProperties: false
-      required: [waiting_reviews, pending_coins, credited_coins, exchanged_coins]
+      required: [enabled, waiting_reviews, pending_coins, credited_coins, exchanged_coins]
       properties:
+        enabled: {type: boolean, description: Whether the program is on; visits already made are reviewed either way.}
         waiting_reviews: {type: integer, minimum: 0}
         pending_coins: {type: integer, minimum: 0}
         credited_coins: {type: integer, minimum: 0}
