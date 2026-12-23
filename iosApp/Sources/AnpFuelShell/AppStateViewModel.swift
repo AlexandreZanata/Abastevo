@@ -100,12 +100,22 @@ public final class AppStateViewModel: ObservableObject {
 
     // Navigation paths per tab (reset on tab re-tap per B-BR-NAV-01/02)
     @Published public var explorePath = NavigationPath()
+    /// Explore shows community prices instead of the ANP week. The header then hides the week.
+    @Published var exploreShowsCommunity = false
     @Published public var communityPath = NavigationPath()
     @Published public var mapPath = NavigationPath()
     @Published public var profilePath = NavigationPath()
 
     private let store: IosLocalStore
     let vehicleDetails = VehicleDetailsStore()
+    private var openReferences: VehicleReferences?
+    /// Public consumption, energy and motor oil tables of the current server.
+    var vehicleReferences: VehicleReferences {
+        if let openReferences { return openReferences }
+        let references = VehicleReferences(environment: snapshot.apiEnvironment)
+        openReferences = references
+        return references
+    }
     @Published private(set) var vehicleDetailsRevision = UUID()
     @Published private var vehicleOwnerGeneration = UUID()
     let savedMapStore: SavedMapStore
@@ -562,6 +572,9 @@ public final class AppStateViewModel: ObservableObject {
         return PhotoStationChoices(matches: result.matches, accuracy: result.accuracy, city: selectedMunicipality)
     }
 
+    /// The message about the followed city is gone; the city stays.
+    func cityFollowShown() { followedCity = nil }
+
     private func stopCityFollow() {
         suppressCityFollow = true
         cityChoiceGeneration = UUID()
@@ -636,6 +649,7 @@ public final class AppStateViewModel: ObservableObject {
         snapshot.driverShifts.removeAll { $0.ownerApiOrigin == nil || $0.ownerApiOrigin == previousDriverOrigin }
         premiumStore.invalidate()
         snapshot.apiEnvironment = env
+        openReferences = nil
         refreshSavedMap()
         httpClient.environment = env
         identity.updateEnvironment(env)

@@ -96,14 +96,23 @@ public enum Propulsion: String, CaseIterable, Codable, Identifiable, Sendable {
 
     public var localizedLabel: String {
         switch self {
-        case .combustion: return String(localized: "android.vehicle_propulsion_ice", bundle: CoreLocalization.bundle)
-        case .flex: return String(localized: "vehicle.propulsion.flex", bundle: CoreLocalization.bundle)
+        case .combustion, .flex: return String(localized: "android.vehicle_propulsion_ice", bundle: CoreLocalization.bundle)
         case .hybrid: return String(localized: "android.vehicle_propulsion_hev", bundle: CoreLocalization.bundle)
         case .mildHybrid: return String(localized: "android.vehicle_propulsion_mhev", bundle: CoreLocalization.bundle)
         case .plugInHybrid: return String(localized: "android.vehicle_propulsion_phev", bundle: CoreLocalization.bundle)
         case .electric: return String(localized: "android.vehicle_propulsion_bev", bundle: CoreLocalization.bundle)
         }
     }
+
+    /// The five choices of the form, in Android's order. A flex engine is a combustion engine there; the stored
+    /// value stays, because it also says that the same tank takes ethanol and gasoline.
+    public static let formChoices: [Propulsion] = [.flex, .electric, .plugInHybrid, .hybrid, .mildHybrid]
+
+    public func isSameChoice(as other: Propulsion) -> Bool {
+        self == other || (isCombustionOnly && other.isCombustionOnly)
+    }
+
+    private var isCombustionOnly: Bool { self == .combustion || self == .flex }
 
     public var supportsFuel: Bool { self != .electric }
     public var supportsElectric: Bool { self == .electric || self == .plugInHybrid }
@@ -912,6 +921,9 @@ public struct VehicleRecord: Codable, Equatable, Identifiable, Sendable {
     public let ethanolKmPerLiter: Double
     public let whPerKm: Int64
     public let chargeConnector: ChargingConnector?
+    /// B-BR-ROAD-07 typed or Inmetro consumption. It stays on the device. Nil on records saved by older versions:
+    /// `gasolineKmPerLiter`, `ethanolKmPerLiter` and `whPerKm` are their fixed defaults, never a value of the car.
+    public let consumption: VehicleConsumption?
 
     public init(
         id: String = UUID().uuidString.lowercased(),
@@ -923,7 +935,8 @@ public struct VehicleRecord: Codable, Equatable, Identifiable, Sendable {
         gasolineKmPerLiter: Double = 11.5,
         ethanolKmPerLiter: Double = 8.0,
         whPerKm: Int64 = 160,
-        chargeConnector: ChargingConnector? = nil
+        chargeConnector: ChargingConnector? = nil,
+        consumption: VehicleConsumption? = nil
     ) {
         self.id = id
         self.name = name
@@ -935,6 +948,24 @@ public struct VehicleRecord: Codable, Equatable, Identifiable, Sendable {
         self.ethanolKmPerLiter = ethanolKmPerLiter
         self.whPerKm = whPerKm
         self.chargeConnector = chargeConnector
+        self.consumption = consumption?.forPropulsion(propulsion)
+    }
+
+    /// An unreadable consumption is dropped instead of losing the vehicle and everything saved with it.
+    public init(from decoder: Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try row.decode(String.self, forKey: .id), name: try row.decode(String.self, forKey: .name),
+            propulsion: try row.decode(Propulsion.self, forKey: .propulsion),
+            primaryFuel: try row.decode(FuelProduct.self, forKey: .primaryFuel),
+            tankCapacityMilliLiters: try row.decode(Int64.self, forKey: .tankCapacityMilliLiters),
+            batteryCapacityWh: try row.decode(Int64.self, forKey: .batteryCapacityWh),
+            gasolineKmPerLiter: try row.decode(Double.self, forKey: .gasolineKmPerLiter),
+            ethanolKmPerLiter: try row.decode(Double.self, forKey: .ethanolKmPerLiter),
+            whPerKm: try row.decode(Int64.self, forKey: .whPerKm),
+            chargeConnector: try row.decodeIfPresent(ChargingConnector.self, forKey: .chargeConnector),
+            consumption: (try? row.decodeIfPresent(VehicleConsumption.self, forKey: .consumption)) ?? nil
+        )
     }
 
     public func ethanolBreakEvenRatio() -> Double {

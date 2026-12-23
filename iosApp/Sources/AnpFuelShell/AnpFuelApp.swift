@@ -203,7 +203,11 @@ public struct AbastevoRootView: View {
                     anp: viewModel.anpSurvey,
                     isOffline: viewModel.isOfflineSimulation,
                     signedInAlias: viewModel.signedInAlias,
-                    showsCity: viewModel.selectedTab != .profile,
+                    // Without a city Explore asks for one in the page; Community asks in this field.
+                    showsCity: viewModel.selectedTab == .community
+                        || (viewModel.selectedTab == .explore && viewModel.selectedMunicipality != nil),
+                    showsWeek: viewModel.selectedTab != .explore || !viewModel.exploreShowsCommunity,
+                    showsProfile: viewModel.selectedTab != .profile,
                     onLocationTap: { viewModel.activeSheet = .locationPicker },
                     onWeekTap: { showsWeeks = true },
                     onNotificationsTap: { viewModel.activeSheet = .personalInbox },
@@ -230,6 +234,8 @@ public struct AbastevoRootView: View {
                 onSelectTab: { viewModel.selectTab($0) }
             )
         }
+        // Explore has no field of its own, so a keyboard there belongs to a sheet above it and must not move the page.
+        .ignoresSafeArea(viewModel.selectedTab == .explore ? .keyboard : [], edges: .bottom)
         .environment(\.tabOpener, TabOpener(closesPages: false, open: { openTab($0) }))
     }
 
