@@ -3,6 +3,7 @@
 # its part in a planned change of the primary. Runs as root on that server.
 #
 #   replica.sh open            primary: let the other server copy the database
+#   replica.sh close           primary: the other server left for good
 #   replica.sh copy            standby: take the first copy into the empty volume
 #   replica.sh status          both: role, position and delay, as JSON
 #   replica.sh follow          a primary that was stopped cleanly becomes standby
@@ -61,6 +62,17 @@ SQL
   [ "$(echo 'select count(*) from pg_hba_file_rules where error is not null' | sql)" = 0 ] || die "pg_hba.conf has an error"
   new_slot
   echo "replica: $PEER_SERVER may copy this database"
+}
+
+close() {
+  # The other server left for good: nothing here may wait for it any longer.
+  [ "$(in_recovery)" = f ] || die "this database is a standby"
+  [ "$(echo "select count(*) from pg_stat_replication where usename = 'abastevo_replica'" | sql)" = 0 ] || die "$PEER_SERVER still copies this database; stop its database first"
+  sql >/dev/null <<SQL
+select pg_drop_replication_slot(slot_name) from pg_replication_slots where slot_name = '$PEER_SERVER';
+alter role abastevo_replica nologin password null;
+SQL
+  echo "replica: this server is alone; open lets another one copy again"
 }
 
 copy() {
@@ -213,9 +225,9 @@ last-position() {
 }
 
 case "${1:-}" in
-  last-position|open|copy|status|follow|promote|takeover|media) "$1" ;;
+  last-position|open|close|copy|status|follow|promote|takeover|media) "$1" ;;
   hold) mkdir -p "$(dirname "$hold")"; touch "$hold"; echo "replica: writes are held" ;;
   unhold) rm -f "$hold"; echo "replica: writes are allowed" ;;
   edge|schedules|role) [ $# = 2 ] || die "$1 needs a value"; "$1" "$2" ;;
-  *) sed -n '2,23p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,24p' "$0" >&2; exit 2 ;;
 esac

@@ -2,17 +2,22 @@
 # Copies the files of the primary server to this one. Runs on the follower as
 # root every two minutes (abastevo-sync.timer); on the primary it does nothing.
 #
-#   sync.sh          release state, private photos, company portal; the rest once a day
-#   sync.sh --all    everything now (before a planned change of the primary)
+#   sync.sh          release state and private photos; the rest once a day
+#   sync.sh --all    everything now, with the portal (before a planned change of the primary)
 #
 # A pointer is switched only after everything it names is here. The portal has
-# about 180,000 files, so its tree is read only when its pointer has changed.
+# about 180,000 files and reading them loads the disk of the primary, so a timer
+# run only asks which release is current. A copy that is no longer current leaves
+# this server, because the primary may have withdrawn it. Without a copy the
+# worker of a new primary builds the portal again from the database.
+# COPY_PORTAL=yes copies every new release.
 # Settings: /etc/abastevo-replica.env.
 set -euo pipefail
 # shellcheck source=replica.env.example
 . "${ABASTEVO_REPLICA_ENV:-/etc/abastevo-replica.env}"
 umask 022
-exec 9>/run/abastevo-sync.lock; flock -n 9 || exit 0
+mode=${1:-}; [ -z "$mode" ] || [ "$mode" = --all ] || { echo "usage: sync.sh [--all]" >&2; exit 64; }
+exec 9>"${SYNC_LOCK:-/run/abastevo-sync.lock}"; flock -n 9 || { echo "sync: another copy runs"; [ -z "$mode" ]; exit; }
 grep -qx 'ABASTEVO_ROLE=follower' "$AGENT_ENV" || { echo "sync: this server is not the follower"; exit 0; }
 mkdir -p "$SYNC_STATE" "$FILES_ROOT"
 tmp=$(mktemp -d "$FILES_ROOT/.sync.XXXXXX"); sha=""; ok=false
@@ -55,14 +60,19 @@ portal() {
   target=$(pointer $root/current)
   [[ $target =~ ^releases/[0-9a-f]{64}$ ]] || { echo "sync: unexpected portal pointer" >&2; return 1; }
   [ "$(readlink "$here/current" 2>/dev/null || true)" != "$target" ] || return 0
+  if [ "$mode" != --all ] && [ "${COPY_PORTAL:-no}" != yes ]; then
+    [ ! -L "$here/current" ] || { rm -f "$here/current" "$here/retained"; rm -rf "$here/releases" "$here/retained-generations"; echo "sync: the portal copy was no longer current and left"; }
+    return 0
+  fi
   # Portal pages name hashed files of the landing: that release must be here first.
-  [ "$(jq -r .sha /var/lib/abastevo-deploy/current.json 2>/dev/null || true)" = "$sha" ] || { echo "sync: the portal waits for release $sha"; return 0; }
-  install -d -o 65532 -g 65532 -m 755 "$FILES_ROOT/enterprise"; install -d -o 65532 -g 65532 -m 700 "$here" "$here/releases" "$here/retained-generations"
+  [ "$(jq -r .sha "${DEPLOYED_STATE:-/var/lib/abastevo-deploy/current.json}" 2>/dev/null || true)" = "$sha" ] || { echo "sync: the portal waits for release $sha"; [ "$mode" != --all ]; return; }
+  local owner=${PORTAL_OWNER:-65532}
+  install -d -o "$owner" -g "$owner" -m 755 "$FILES_ROOT/enterprise"; install -d -o "$owner" -g "$owner" -m 700 "$here" "$here/releases" "$here/retained-generations"
   name=${target#releases/}
   if [ ! -d "$here/releases/$name" ]; then
     pull "$root/$target/" "$root/releases/.sync-$name/"
     # The primary may have withdrawn it meanwhile: only a pointer that still names it is followed.
-    [ "$(pointer $root/current)" = "$target" ] || { rm -rf "$here/releases/.sync-$name"; echo "sync: the portal changed during the copy"; return 0; }
+    [ "$(pointer $root/current)" = "$target" ] || { rm -rf "$here/releases/.sync-$name"; echo "sync: the portal changed during the copy; run again"; [ "$mode" != --all ]; return; }
     mv "$here/releases/.sync-$name" "$here/releases/$name"
   fi
   retained=$(pointer $root/retained || true)
@@ -93,7 +103,7 @@ previous_portal() {
 
 daily() {
   local mark="$SYNC_STATE/daily"
-  [ "${1:-}" = --all ] || [ -z "$(find "$mark" -mmin -1380 2>/dev/null)" ] || return 0
+  [ "$mode" = --all ] || [ -z "$(find "$mark" -mmin -1380 2>/dev/null)" ] || return 0
   local part
   # What a pointer names comes before the folder that holds the pointer.
   for part in map-dist/ enterprise/portal/map/ enterprise/portal/map-dist/ enterprise/export/ registry-sync/ opencnpj/ backups/daily/; do
@@ -103,12 +113,12 @@ daily() {
   done
   # This server's own agent expires these; the copy only adds the ones of before its time.
   mkdir -p "$FILES_ROOT/web/landing/retained-assets"; pull web/landing/retained-assets/ web/landing/retained-assets/
-  if [ "${1:-}" = --all ]; then previous_portal; fi
+  if [ "$mode" = --all ]; then previous_portal; fi
   touch "$mark"; echo "sync: daily files are here"
 }
 
 release_state
 photos
 portal
-daily "${1:-}"
+daily
 ok=true
