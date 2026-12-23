@@ -181,7 +181,7 @@ struct StationFeedbackCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(value.formatted()) ★")
+                .accessibilityLabel(Text(verbatim: "\(value.formatted()) ★"))
                 .accessibilityAddTraits(value == selectedStars ? .isSelected : [])
             }
         }
