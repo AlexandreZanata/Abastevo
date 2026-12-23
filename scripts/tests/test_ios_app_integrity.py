@@ -629,10 +629,21 @@ class IosAppIntegrityTests(unittest.TestCase):
         driver = profile.split("public struct DriverHubSheetView: View {", 1)[1].split(
             "public struct SettingsSheetView", 1
         )[0]
-        self.assertIn("selection: $driverVehicleId", driver)
-        self.assertIn("PortableMoney.parseBrlCentavos", driver)
-        self.assertNotIn('"driver-vehicle"', driver)
-        self.assertNotIn("Double(cleaned)", driver)
+        # The hub hands the chosen vehicle to the shift page, which never makes one up.
+        self.assertIn("DriverWorkView(viewModel: viewModel, vehicleId: vehicle.id)", driver)
+        work = "".join(
+            (shell / name).read_text(encoding="utf-8")
+            for name in ("DriverWorkViews.swift", "DriverWorkCards.swift", "DriverWorkModel.swift")
+        )
+        self.assertIn("model.start(vehicleId: vehicleId, odometer: startKm)", work)
+        self.assertIn("host.startDriverShift(vehicleId: vehicleId, startOdometerKm: km)", work)
+        log = (IOS_ROOT / "Sources/AnpFuelCore/DriverWorkLog.swift").read_text(encoding="utf-8")
+        self.assertIn("LedgerUnits.parseScaled(", log)
+        # Worked minutes come from the shift clock; lost time only counts after the driver's review.
+        self.assertIn("minutes: closed.activeMinutes", work)
+        for text in (driver, work, log):
+            self.assertNotIn('"driver-vehicle"', text)
+            self.assertNotIn("Double(", text)
 
         state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")
         self.assertIn("startedAtLabel: Date().ISO8601Format()", state)

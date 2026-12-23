@@ -2,6 +2,7 @@ import AnpFuelCore
 import SwiftUI
 
 /// Shift, earnings, costs, goals and services of one vehicle, in Android's order.
+@MainActor
 struct DriverWorkView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel

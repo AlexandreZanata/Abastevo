@@ -31,7 +31,7 @@ final class DriverWorkModel: ObservableObject {
         guard let host else { return }
         let current = host.driverGpsScope
         if scope == current, isLoaded {
-            checkpoint()
+            if let shift = activeShift, clock(of: shift) == nil { recoverShift() } else { checkpoint() }
             return
         }
         stopCheckpoints()
