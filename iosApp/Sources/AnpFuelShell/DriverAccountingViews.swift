@@ -105,7 +105,7 @@ struct DriverAccountingView: View {
                     CardPicker(String(localized: "driver.sync.platform"), selection: $platform) {
                         Text(String(localized: "driver.sync.select_platform")).tag(nil as DriverPlatform?)
                         ForEach(DriverPlatform.allCases, id: \.rawValue) { platform in
-                            Text(platformLabel(platform)).tag(Optional(platform))
+                            Text(DriverWorkText.platform(platform)).tag(Optional(platform))
                         }
                     }
                     Toggle(String(localized: "driver.sync.itemized"), isOn: $detailed)
@@ -175,15 +175,6 @@ struct DriverAccountingView: View {
         guard let timestamp = shift.endedAtLabel, let date = ISO8601DateFormatter().date(from: timestamp) else { return name }
         let closed = date.formatted(date: .abbreviated, time: .shortened)
         return String(localized: "driver.sync.shift_choice", defaultValue: "\(name) · \(closed)")
-    }
-
-    private func platformLabel(_ platform: DriverPlatform) -> String {
-        switch platform {
-        case .uber: return "Uber"
-        case .ninetyNine: return "99"
-        case .inDrive: return "inDrive"
-        case .other: return String(localized: "driver.sync.other_platform")
-        }
     }
 
     private func stateLabel(_ state: DriverOutboxState) -> String {
