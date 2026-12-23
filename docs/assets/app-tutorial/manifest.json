@@ -1700,6 +1700,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/CoinsWalletScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
@@ -1755,6 +1756,7 @@
           ],
           "sources": [
             "app/src/main/kotlin/com/anpfuel/app/ui/account/AccountScreen.kt",
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/CoinsWalletScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityDriversDialog.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumComponents.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/premium/PremiumEntry.kt",
@@ -1918,6 +1920,7 @@
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt"
           ],
           "sources": [
+            "app/src/main/kotlin/com/anpfuel/app/ui/coins/CommunityCoinsSection.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/community/CommunityScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumScreen.kt",
             "app/src/main/kotlin/com/anpfuel/app/ui/forum/ForumSocial.kt"
