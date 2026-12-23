@@ -184,7 +184,10 @@ stations and city lists stay cheap even when the edge does not cache.
   that this process accepts drops them all before its own answer leaves, except
   a counted page view, a challenge and a renewed session (`unseenWrite`). So an
   erased account, a hidden photo or the reader's own post is right in the next
-  read; a change by the worker shows within 5 s. Never add a path whose answer
+  read; a change by the worker shows within 5 s. Behind the monthly ranking and
+  the own place stands one count of the whole month for each process
+  (B-BR-COIN-23, `driverprofile/adapters/tally.go`): one database connection at
+  a time, renewed a minute after it began and only while somebody reads. Never add a path whose answer
   depends on who asks. The bodies carry `generated_at` and no app keeps an
   `ETag` for them, so they get no `304`.
 - Identical concurrent misses run once. The reader who runs it may leave while

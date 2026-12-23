@@ -11,27 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const monthlyDrivers = `-- name: MonthlyDrivers :many
+const monthVisits = `-- name: MonthVisits :many
 
 WITH reporters AS (
     SELECT o.contributor_ref,
-        array_agg(DISTINCT o.station_id::text || ' ' || (o.received_at AT TIME ZONE 'America/Sao_Paulo')::date::text) AS visits
+        array_agg(DISTINCT o.station_id::text || ' ' || (o.received_at AT TIME ZONE 'America/Sao_Paulo')::date::text
+            || ' ' || COALESCE(s.state::text, '') || ' ' || COALESCE(s.municipality_code, '')) AS visits
     FROM community_observations o
-    WHERE o.received_at >= $2::timestamptz AND o.received_at < $3::timestamptz
+    JOIN directory_stations s ON s.id = o.station_id
+    WHERE o.received_at >= $1::timestamptz AND o.received_at < $2::timestamptz
       AND o.hidden_at IS NULL AND o.deleted_at IS NULL
-      AND ($4::text = '' OR o.station_id = ANY (ARRAY(
-          SELECT s.id FROM directory_stations s
-          WHERE s.state = $4::text AND ($5::text = '' OR s.municipality_code = $5::text))))
       AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id = o.id
            ORDER BY d.sequence DESC LIMIT 1) = 'VALIDATED'
     GROUP BY o.contributor_ref
 )
-SELECT driver.alias, driver.public_name, count(DISTINCT v.visit)::bigint AS visits,
-    EXISTS (SELECT 1 FROM community_driver_photos p
-            WHERE p.account_id = driver.account_id AND p.state = 'active') AS has_photo
+SELECT driver.account_id::text AS account_id, driver.alias, area.area::text AS area, count(DISTINCT v.visit)::bigint AS visits
 FROM reporters r
 CROSS JOIN LATERAL (
-    SELECT a.id AS account_id, a.display_name AS public_name, n.alias
+    SELECT a.id AS account_id, n.alias
     FROM identity_contributors i
     JOIN account_contributor_bindings b ON b.contributor_id = i.id::text
     JOIN accounts a ON a.id = b.account_id AND a.status = 'active'
@@ -40,24 +37,20 @@ CROSS JOIN LATERAL (
     LIMIT 1
 ) driver
 CROSS JOIN LATERAL unnest(r.visits) AS v(visit)
-GROUP BY driver.account_id, driver.alias, driver.public_name
-ORDER BY visits DESC, driver.alias
-LIMIT $1::int
+CROSS JOIN LATERAL (SELECT substr(v.visit, 49) AS area) area -- after the station and the day
+GROUP BY driver.account_id, driver.alias, area.area
 `
 
-type MonthlyDriversParams struct {
-	MaxRows    int32              `json:"max_rows"`
+type MonthVisitsParams struct {
 	MonthStart pgtype.Timestamptz `json:"month_start"`
 	MonthEnd   pgtype.Timestamptz `json:"month_end"`
-	Uf         string             `json:"uf"`
-	City       string             `json:"city"`
 }
 
-type MonthlyDriversRow struct {
-	Alias      string      `json:"alias"`
-	PublicName pgtype.Text `json:"public_name"`
-	Visits     int64       `json:"visits"`
-	HasPhoto   bool        `json:"has_photo"`
+type MonthVisitsRow struct {
+	AccountID string `json:"account_id"`
+	Alias     string `json:"alias"`
+	Area      string `json:"area"`
+	Visits    int64  `json:"visits"`
 }
 
 // Monthly ranking and station guardian (B-BR-COIN-23, -24,
@@ -67,25 +60,68 @@ type MonthlyDriversRow struct {
 // LIMIT 1 keeps the owner of a contributor (at most one) an index lookup per
 // contributor: the planner underestimates the prices of a period and would
 // otherwise compare every account with every one of them.
-func (q *Queries) MonthlyDrivers(ctx context.Context, arg MonthlyDriversParams) ([]MonthlyDriversRow, error) {
-	rows, err := q.db.Query(ctx, monthlyDrivers,
-		arg.MaxRows,
-		arg.MonthStart,
-		arg.MonthEnd,
-		arg.Uf,
-		arg.City,
-	)
+// Every visit of the month, added up for each account and city: the board of
+// Brazil, of every state and of every city comes from this one read
+// (domain.MonthBoard). The area is "state municipality_code".
+func (q *Queries) MonthVisits(ctx context.Context, arg MonthVisitsParams) ([]MonthVisitsRow, error) {
+	rows, err := q.db.Query(ctx, monthVisits, arg.MonthStart, arg.MonthEnd)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []MonthlyDriversRow
+	var items []MonthVisitsRow
 	for rows.Next() {
-		var i MonthlyDriversRow
+		var i MonthVisitsRow
 		if err := rows.Scan(
+			&i.AccountID,
+			&i.Alias,
+			&i.Area,
+			&i.Visits,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const publicDrivers = `-- name: PublicDrivers :many
+SELECT a.id::text AS account_id, n.alias, a.display_name AS public_name,
+    EXISTS (SELECT 1 FROM community_driver_photos p
+            WHERE p.account_id = a.id AND p.state = 'active') AS has_photo
+FROM accounts a
+JOIN community_driver_aliases n ON n.account_id = a.id
+WHERE a.id = ANY ($1::uuid[]) AND a.status = 'active'
+  AND EXISTS (SELECT 1 FROM account_contributor_bindings b
+              JOIN identity_contributors i ON i.id::text = b.contributor_id AND i.status = 'active' AND i.deleted_at IS NULL
+              WHERE b.account_id = a.id)
+`
+
+type PublicDriversRow struct {
+	AccountID  string      `json:"account_id"`
+	Alias      string      `json:"alias"`
+	PublicName pgtype.Text `json:"public_name"`
+	HasPhoto   bool        `json:"has_photo"`
+}
+
+// What the board shows of its drivers now. An account that left the ranking
+// after the count has no row.
+func (q *Queries) PublicDrivers(ctx context.Context, accounts []pgtype.UUID) ([]PublicDriversRow, error) {
+	rows, err := q.db.Query(ctx, publicDrivers, accounts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PublicDriversRow
+	for rows.Next() {
+		var i PublicDriversRow
+		if err := rows.Scan(
+			&i.AccountID,
 			&i.Alias,
 			&i.PublicName,
-			&i.Visits,
 			&i.HasPhoto,
 		); err != nil {
 			return nil, err

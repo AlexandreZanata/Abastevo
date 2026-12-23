@@ -11,108 +11,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const monthlyStanding = `-- name: MonthlyStanding :one
-WITH reporters AS (
-    SELECT o.contributor_ref,
-        array_agg(DISTINCT o.station_id::text || ' ' || (o.received_at AT TIME ZONE 'America/Sao_Paulo')::date::text
-            || CASE WHEN s.state = $2::text AND s.municipality_code = $3::text THEN ' 2'
-                    WHEN s.state = $2::text THEN ' 1' ELSE ' 0' END) AS visits
-    FROM community_observations o
-    JOIN directory_stations s ON s.id = o.station_id
-    WHERE o.received_at >= $4::timestamptz AND o.received_at < $5::timestamptz
-      AND o.hidden_at IS NULL AND o.deleted_at IS NULL
-      AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id = o.id
-           ORDER BY d.sequence DESC LIMIT 1) = 'VALIDATED'
-    GROUP BY o.contributor_ref
-), drivers AS (
-    SELECT driver.account_id, driver.alias, count(DISTINCT v.visit) AS brazil,
-        count(DISTINCT v.visit) FILTER (WHERE right(v.visit, 1) IN ('1', '2')) AS state,
-        count(DISTINCT v.visit) FILTER (WHERE right(v.visit, 1) = '2') AS city
-    FROM reporters r
-    CROSS JOIN LATERAL (
-        SELECT a.id AS account_id, n.alias
-        FROM identity_contributors i
-        JOIN account_contributor_bindings b ON b.contributor_id = i.id::text
-        JOIN accounts a ON a.id = b.account_id AND a.status = 'active'
-        JOIN community_driver_aliases n ON n.account_id = a.id
-        WHERE i.attribution_token = r.contributor_ref AND i.status = 'active' AND i.deleted_at IS NULL
-        LIMIT 1
-    ) driver
-    CROSS JOIN LATERAL unnest(r.visits) AS v(visit)
-    GROUP BY driver.account_id, driver.alias
-), places AS (
-    SELECT account_id, brazil, state, city,
-        row_number() OVER by_brazil AS brazil_place, lag(brazil) OVER by_brazil AS brazil_above,
-        row_number() OVER by_state AS state_place, lag(state) OVER by_state AS state_above,
-        row_number() OVER by_city AS city_place, lag(city) OVER by_city AS city_above
-    FROM drivers
-    WINDOW by_brazil AS (ORDER BY brazil DESC, alias), by_state AS (ORDER BY state DESC, alias), by_city AS (ORDER BY city DESC, alias)
-)
-SELECT brazil::bigint AS brazil, brazil_place::bigint AS brazil_place, COALESCE(brazil_above, 0)::bigint AS brazil_above,
-    state::bigint AS state, state_place::bigint AS state_place, COALESCE(state_above, 0)::bigint AS state_above,
-    city::bigint AS city, city_place::bigint AS city_place, COALESCE(city_above, 0)::bigint AS city_above
-FROM places WHERE account_id = $1::uuid
-`
-
-type MonthlyStandingParams struct {
-	Owner      pgtype.UUID        `json:"owner"`
-	Uf         string             `json:"uf"`
-	City       string             `json:"city"`
-	MonthStart pgtype.Timestamptz `json:"month_start"`
-	MonthEnd   pgtype.Timestamptz `json:"month_end"`
-}
-
-type MonthlyStandingRow struct {
-	Brazil      int64 `json:"brazil"`
-	BrazilPlace int64 `json:"brazil_place"`
-	BrazilAbove int64 `json:"brazil_above"`
-	State       int64 `json:"state"`
-	StatePlace  int64 `json:"state_place"`
-	StateAbove  int64 `json:"state_above"`
-	City        int64 `json:"city"`
-	CityPlace   int64 `json:"city_place"`
-	CityAbove   int64 `json:"city_above"`
-}
-
-// One pass ranks the city, the state and Brazil. A visit ends with its area:
-// 2 is the city, 1 the rest of the state and 0 the rest of Brazil. No row means
-// that the public ranking leaves the account out.
-func (q *Queries) MonthlyStanding(ctx context.Context, arg MonthlyStandingParams) (MonthlyStandingRow, error) {
-	row := q.db.QueryRow(ctx, monthlyStanding,
-		arg.Owner,
-		arg.Uf,
-		arg.City,
-		arg.MonthStart,
-		arg.MonthEnd,
-	)
-	var i MonthlyStandingRow
-	err := row.Scan(
-		&i.Brazil,
-		&i.BrazilPlace,
-		&i.BrazilAbove,
-		&i.State,
-		&i.StatePlace,
-		&i.StateAbove,
-		&i.City,
-		&i.CityPlace,
-		&i.CityAbove,
-	)
-	return i, err
-}
-
 const ownMonthVisits = `-- name: OwnMonthVisits :one
 
 SELECT count(DISTINCT v.visit)::bigint AS brazil,
-    (count(DISTINCT v.visit) FILTER (WHERE v.state = $1::text))::bigint AS state,
-    (count(DISTINCT v.visit) FILTER (WHERE v.state = $1::text AND v.municipality_code = $2::text))::bigint AS city
+    (count(DISTINCT v.visit) FILTER (WHERE v.in_state))::bigint AS state,
+    (count(DISTINCT v.visit) FILTER (WHERE v.in_city))::bigint AS city,
+    (count(DISTINCT v.visit) FILTER (WHERE v.ranked))::bigint AS ranked_brazil,
+    (count(DISTINCT v.visit) FILTER (WHERE v.ranked AND v.in_state))::bigint AS ranked_state,
+    (count(DISTINCT v.visit) FILTER (WHERE v.ranked AND v.in_city))::bigint AS ranked_city,
+    COALESCE((SELECT n.alias FROM community_driver_aliases n JOIN accounts a ON a.id = n.account_id
+              WHERE a.id = $1::uuid AND a.status = 'active'), '')::text AS alias
 FROM (
-    SELECT s.state, s.municipality_code,
+    SELECT COALESCE(s.state = $2::text, false) AS in_state,
+        COALESCE(s.state = $2::text AND s.municipality_code = $3::text, false) AS in_city,
+        i.status = 'active' AND i.deleted_at IS NULL AS ranked,
         o.station_id::text || ' ' || (o.received_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS visit
     FROM account_contributor_bindings b
     JOIN identity_contributors i ON i.id::text = b.contributor_id
     JOIN community_observations o ON o.contributor_ref = i.attribution_token
     JOIN directory_stations s ON s.id = o.station_id
-    WHERE b.account_id = $3::uuid
+    WHERE b.account_id = $1::uuid
       AND o.received_at >= $4::timestamptz AND o.received_at < $5::timestamptz
       AND o.hidden_at IS NULL AND o.deleted_at IS NULL
       AND (SELECT d.to_state FROM community_observation_decisions d WHERE d.observation_id = o.id
@@ -121,34 +39,47 @@ FROM (
 `
 
 type OwnMonthVisitsParams struct {
+	Owner      pgtype.UUID        `json:"owner"`
 	Uf         string             `json:"uf"`
 	City       string             `json:"city"`
-	Owner      pgtype.UUID        `json:"owner"`
 	MonthStart pgtype.Timestamptz `json:"month_start"`
 	MonthEnd   pgtype.Timestamptz `json:"month_end"`
 }
 
 type OwnMonthVisitsRow struct {
-	Brazil int64 `json:"brazil"`
-	State  int64 `json:"state"`
-	City   int64 `json:"city"`
+	Brazil       int64  `json:"brazil"`
+	State        int64  `json:"state"`
+	City         int64  `json:"city"`
+	RankedBrazil int64  `json:"ranked_brazil"`
+	RankedState  int64  `json:"ranked_state"`
+	RankedCity   int64  `json:"ranked_city"`
+	Alias        string `json:"alias"`
 }
 
 // Own monthly place of one account (B-BR-COIN-25,
 // docs/product/community/coins.md). Visits, eligibility and order are those of
-// MonthlyDrivers and StationLeader (monthly.sql).
-// Visits of the account, also those of a contributor that the public ranking
-// leaves out.
+// MonthVisits and StationLeader (monthly.sql).
+// Visits of the account now, also those of a contributor that the public
+// ranking leaves out. The ranked ones count for the place; without an alias or
+// a ranked visit there is none.
 func (q *Queries) OwnMonthVisits(ctx context.Context, arg OwnMonthVisitsParams) (OwnMonthVisitsRow, error) {
 	row := q.db.QueryRow(ctx, ownMonthVisits,
+		arg.Owner,
 		arg.Uf,
 		arg.City,
-		arg.Owner,
 		arg.MonthStart,
 		arg.MonthEnd,
 	)
 	var i OwnMonthVisitsRow
-	err := row.Scan(&i.Brazil, &i.State, &i.City)
+	err := row.Scan(
+		&i.Brazil,
+		&i.State,
+		&i.City,
+		&i.RankedBrazil,
+		&i.RankedState,
+		&i.RankedCity,
+		&i.Alias,
+	)
 	return i, err
 }
 

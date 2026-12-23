@@ -436,7 +436,8 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		cfg.PriceRankingCacheEntries, time.Duration(cfg.PriceRankingCacheTTLSeconds)*time.Second)
 	communityPrices := communityread.NewReader(pool.Underlying())
 	communityhttp.FeedHandler{Read: communityPrices.Feed, Summary: communityPrices.CitySummary, Secrets: cfg.CursorSecret}.RegisterRoutes(router)
-	registerCommunityMissions(router, pool.Underlying(), cfg.CursorSecret, cfg.CoinsEnabled)
+	monthlyVisits := newMonthlyVisits(pool.Underlying())
+	registerCommunityMissions(router, pool.Underlying(), cfg.CursorSecret, cfg.CoinsEnabled, monthlyVisits)
 	directory := directoryhttp.Handler{Stations: stations, Secrets: cfg.CursorSecret}
 	if nearby != nil {
 		directory.Pages = nearby
@@ -1235,7 +1236,7 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 		},
 	}
 	registerCommunitySafety(router, safetyDeps, newSafetyStore(safetyDeps))
-	registerDriverProfiles(router, safetyDeps, cfg.R2)
+	registerDriverProfiles(router, safetyDeps, cfg.R2, monthlyVisits)
 
 	// B-BR-FOR-18 live conversations: one LISTEN connection per process feeds
 	// the open SSE streams; no websocket, broker or polling (B-BR-FOR-16).

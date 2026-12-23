@@ -211,6 +211,10 @@ These reads work with the program on or off and never show a balance.
   or without a photo, and the driver does not need to have joined. Eligibility,
   public names, tie-breaking and privacy follow
   [public drivers](public-drivers.md). The all-time ranking does not change.
+  The server counts a month once for all readers and serves that count for about
+  a minute, at most two, or ten to twenty for a month that ended. A name, a photo
+  and the right to be listed are always those of now, so a suspended or deleted
+  account leaves the list at once.
 - **B-BR-COIN-24 — Station guardian.** The account with the most days with a
   visit at a station in the last 30 days, at least 3, counted as in
   B-BR-COIN-23. Eligibility and ties are those of public drivers. The title
@@ -227,8 +231,11 @@ These reads work with the program on or off and never show a balance.
   visit has no place, and an area without a visit has none either. An account
   that the public ranking leaves out gets its visits and no place. The titles
   come from the 50 stations where the account has the most days. The answer
-  never names another driver, and the read works with the program on or off. One
-  account reads it at most 30 times at once and then every ten seconds.
+  never names another driver, and the read works with the program on or off. The
+  own visits are counted for each answer and compared with the shared count of
+  B-BR-COIN-23: a new visit moves the driver at once, and a visit of somebody
+  else shows with the ranking. One account reads it at most 30 times at once and
+  then every ten seconds.
 
 ## Use cases
 
@@ -276,8 +283,8 @@ signed also need the device signature, like a purchase verification.
 | `POST /v1/admin/coins/accounts/{id}/suspension` | Suspends or lifts a suspension |
 
 With [two servers](../../operations/two-servers.md) the primary answers every
-route of this table, and the live copy none: a driver must see the own change on
-the next read. `/guardian` lies below `/v1/stations/`, whose other reads go to
+route of this table, and the live copy none: a driver must see the own change,
+such as a new visit in the own place, on the next read. `/guardian` lies below `/v1/stations/`, whose other reads go to
 both servers, so the edge and `split_reads.json` name it as an exception
 (B-BR-COIN-24). While the copy waits for a promotion its worker makes, settles
 and releases no visit.

@@ -20,8 +20,9 @@ import (
 
 // registerCommunityMissions serves the city goal, the missions, the monthly
 // ranking and the station guardian (B-BR-COIN-21..24). They work with the coin
-// program on or off; enabled only lets the missions state the amount.
-func registerCommunityMissions(r chi.Router, pool *pgxpool.Pool, cursorSecret []byte, enabled bool) {
+// program on or off; enabled only lets the missions state the amount. visits is
+// the count of the month that the own place of an account uses too.
+func registerCommunityMissions(r chi.Router, pool *pgxpool.Pool, cursorSecret []byte, enabled bool, visits *drivers.Tally) {
 	missions := communityhttp.MissionsHandler{Reads: communityread.NewReader(pool), Secrets: cursorSecret, Now: time.Now, Week: coinsdomain.WeekBounds}
 	if enabled {
 		amount := coinsdomain.CoinsStaleStation
@@ -29,7 +30,7 @@ func registerCommunityMissions(r chi.Router, pool *pgxpool.Pool, cursorSecret []
 	}
 	missions.RegisterRoutes(r)
 	titles := coinsadapters.NewStore(pool, nil)
-	drivers.MonthlyHandler{Pool: pool, Now: time.Now, ShowsGuardian: titles.ShowsGuardian}.RegisterRoutes(r)
+	drivers.MonthlyHandler{Pool: pool, Now: time.Now, Count: visits.Month, ShowsGuardian: titles.ShowsGuardian}.RegisterRoutes(r)
 }
 
 // addCoinReviews connects the review of coin visits to the backoffice

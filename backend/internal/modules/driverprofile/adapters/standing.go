@@ -27,8 +27,10 @@ type StandingHandler struct {
 	Now  func() time.Time
 	// Session resolves (family_id, access_token) to the live account.
 	Session func(ctx context.Context, family, access string) (string, error)
-	// Reads bounds one account: a place in Brazil counts every visit of the
-	// month. Nil sets no bound.
+	// Count gives the board of a month; a Tally shares it with the ranking.
+	Count func(context.Context, domain.Month) (*domain.MonthBoard, error)
+	// Reads bounds one account: the titles ask about up to maxOwnStations
+	// stations. Nil sets no bound.
 	Reads *readlimit.Allowance[string]
 }
 
@@ -103,24 +105,21 @@ func (h StandingHandler) read(ctx context.Context, account, state, city string) 
 	if err != nil {
 		return ownStanding{}, err
 	}
-	start, end := pgtype.Timestamptz{Time: month.Start, Valid: true}, pgtype.Timestamptz{Time: month.End, Valid: true}
 	q := db.New(database.PerValue{Querier: h.Pool})
-	own, err := q.OwnMonthVisits(ctx, db.OwnMonthVisitsParams{Uf: state, City: city, Owner: owner, MonthStart: start, MonthEnd: end})
+	own, err := q.OwnMonthVisits(ctx, db.OwnMonthVisitsParams{Uf: state, City: city, Owner: owner, MonthStart: stamp(month.Start), MonthEnd: stamp(month.End)})
 	if err != nil {
 		return ownStanding{}, err
 	}
 	view := ownStanding{Month: month.Label, City: areaStanding{Visits: own.City}, State: areaStanding{Visits: own.State},
 		Brazil: areaStanding{Visits: own.Brazil}, GuardianOf: []guardianTitle{}}
-	if own.Brazil > 0 { // without a visit there is no place to look for
-		rank, err := q.MonthlyStanding(ctx, db.MonthlyStandingParams{Uf: state, City: city, MonthStart: start, MonthEnd: end, Owner: owner})
-		switch {
-		case err == nil:
-			view.City = ranked(rank.CityPlace, rank.City, rank.CityAbove)
-			view.State = ranked(rank.StatePlace, rank.State, rank.StateAbove)
-			view.Brazil = ranked(rank.BrazilPlace, rank.Brazil, rank.BrazilAbove)
-		case !errors.Is(err, pgx.ErrNoRows):
+	if own.Alias != "" && own.RankedBrazil > 0 { // the ranking has this driver
+		board, err := h.Count(ctx, month)
+		if err != nil {
 			return ownStanding{}, err
 		}
+		view.City = ranked(board, domain.Area{State: state, City: city}, own.Alias, own.RankedCity)
+		view.State = ranked(board, domain.Area{State: state}, own.Alias, own.RankedState)
+		view.Brazil = ranked(board, domain.Area{}, own.Alias, own.RankedBrazil)
 	}
 	view.GuardianOf, err = h.titles(ctx, q, owner, now)
 	return view, err
@@ -128,20 +127,21 @@ func (h StandingHandler) read(ctx context.Context, account, state, city string) 
 
 // ranked gives no place to an area without a visit, and nobody is above the
 // first place.
-func ranked(place, visits, above int64) areaStanding {
-	area := areaStanding{Visits: visits}
+func ranked(board *domain.MonthBoard, area domain.Area, alias string, visits int64) areaStanding {
+	standing := areaStanding{Visits: visits}
 	if visits > 0 {
-		area.Place = &place
+		place, above := board.Place(area, alias, visits)
+		standing.Place = &place
 		if place > 1 {
-			area.VisitsAbove = &above
+			standing.VisitsAbove = &above
 		}
 	}
-	return area
+	return standing
 }
 
 // titles lists the stations that the account leads, public or not.
 func (h StandingHandler) titles(ctx context.Context, q *db.Queries, owner pgtype.UUID, now time.Time) ([]guardianTitle, error) {
-	since := pgtype.Timestamptz{Time: now.Add(-domain.GuardianWindow), Valid: true}
+	since := stamp(now.Add(-domain.GuardianWindow))
 	stations, err := q.OwnStationDays(ctx, db.OwnStationDaysParams{Owner: owner, Since: since, MinDays: domain.GuardianDays, MaxRows: maxOwnStations})
 	if err != nil {
 		return nil, err
