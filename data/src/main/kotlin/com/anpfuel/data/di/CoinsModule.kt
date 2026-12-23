@@ -2,13 +2,17 @@ package com.anpfuel.data.di
 
 import com.anpfuel.application.port.PresenceEvidence
 import com.anpfuel.application.port.PresenceFixSource
+import com.anpfuel.application.portable.AuthFlow
 import com.anpfuel.application.portable.AuthSessionStore
 import com.anpfuel.application.usecase.coins.CoinsAccount
 import com.anpfuel.application.usecase.coins.CommunityMissions
 import com.anpfuel.application.usecase.coins.JoinedPresenceEvidence
 import com.anpfuel.data.coins.CoinsInstallationStore
-import com.anpfuel.data.coins.CoinsOffGateway
 import com.anpfuel.data.coins.CoinsSnapshotPreferences
+import com.anpfuel.data.remote.ApiEnvironment
+import com.anpfuel.data.remote.OkHttpClientFactory
+import com.anpfuel.data.remote.PhotoProofTransport
+import com.anpfuel.data.remote.coins.CoinsClosedMemory
 import com.anpfuel.domain.coins.CoinsGateway
 import com.anpfuel.domain.coins.CoinsInstallation
 import com.anpfuel.domain.coins.CoinsSnapshotStore
@@ -17,17 +21,28 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Named
 import javax.inject.Singleton
 
-/** Abastevo Coins. Both gateways answer "off" until their HTTP client exists. */
+/** Abastevo Coins (docs/product/community/coins.md). */
 @Module
 @InstallIn(SingletonComponent::class)
 object CoinsModule {
+    /** One instance, so that every caller shares the memory of a program that is off. */
     @Provides
-    fun provideCoinsGateway(off: CoinsOffGateway): CoinsGateway = off
+    @Singleton
+    fun provideCoinsClients(
+        @Named("apiOrigin") environment: ApiEnvironment,
+        proof: PhotoProofTransport,
+        auth: AuthFlow,
+    ): CoinsClosedMemory =
+        CoinsClosedMemory.create(OkHttpClientFactory.create(maxRetries = 0), environment.origin, proof, auth)
 
     @Provides
-    fun provideCommunityMissionsGateway(off: CoinsOffGateway): CommunityMissionsGateway = off
+    fun provideCoinsGateway(clients: CoinsClosedMemory): CoinsGateway = clients
+
+    @Provides
+    fun provideCommunityMissionsGateway(clients: CoinsClosedMemory): CommunityMissionsGateway = clients
 
     @Provides
     fun provideCoinsInstallation(store: CoinsInstallationStore): CoinsInstallation = store

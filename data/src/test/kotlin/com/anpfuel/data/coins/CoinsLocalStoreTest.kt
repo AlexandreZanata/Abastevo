@@ -1,16 +1,8 @@
 package com.anpfuel.data.coins
 
-import com.anpfuel.domain.coins.CoinsFailure
-import com.anpfuel.domain.coins.CoinsResult
 import com.anpfuel.domain.coins.CoinsSnapshot
-import com.anpfuel.domain.coins.MissionQuery
-import com.anpfuel.domain.community.DriverArea
-import com.anpfuel.domain.community.DriverRanking
-import com.anpfuel.domain.community.FeedCity
-import com.anpfuel.domain.valueobject.BrazilianState
 import java.time.Instant
 import java.util.UUID
-import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -60,16 +52,5 @@ class CoinsLocalStoreTest {
         assertNull(CoinsSnapshotPreferences({ error("disk") }, { error("disk") }).apply { save(snapshot); clear() }.load("a"))
         store.clear()
         assertNull(value)
-    }
-
-    @Test
-    fun `without the client every route answers like an older server`() = runTest {
-        val gateway = CoinsOffGateway()
-        val city = FeedCity("5107925", BrazilianState.MATO_GROSSO, "Sorriso")
-        listOf<CoinsResult<*>>(
-            gateway.wallet("a"), gateway.ledger("a", null), gateway.join("a", "id", "terms"), gateway.leave("a"),
-            gateway.showGuardian("a", true), gateway.redeem("a", "offer", "op"), gateway.missions(MissionQuery.InCity(city)),
-            gateway.goal(city), gateway.monthlyRanking(DriverRanking(DriverArea.CITY, city)), gateway.guardian("s"), gateway.standing("a", city),
-        ).forEach { assertEquals(CoinsResult.Failed(CoinsFailure.OFF), it) }
     }
 }

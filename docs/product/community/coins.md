@@ -285,6 +285,14 @@ commands an hour, from all its phones together.
 | 429 | `coins.quota` with `Retry-After` |
 | 503 | `coins.off`, `coins.unavailable` |
 
+The Android clients are in `data/remote/coins`. They map every code to one
+failure of the app; a code, a status or an answer that they do not know counts as
+"unavailable" and never as a success. A 404, a 405 or `coins.off` means that the
+program is off, and that answer is kept for ten minutes, so a closed program costs
+one request for each route and not one for each return to a screen. The server
+refuses with `coins.off` before it looks for an earlier exchange, so after a lost
+answer the app keeps the operation ID and reports the result as unknown.
+
 Reviews need the permission `coins.review`; account state and suspension need
 `coins.manage` ([backoffice](../backoffice.md)).
 

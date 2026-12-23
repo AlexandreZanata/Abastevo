@@ -58,7 +58,7 @@ class CommunityMissions(
         sentAt.keys.toSet()
     }
 
-    suspend fun goal(city: FeedCity): CoinsResult<CityGoal> = gateway.goal(city)
+    suspend fun goal(city: FeedCity): CoinsResult<CityGoal?> = gateway.goal(city)
 
     suspend fun monthlyRanking(area: DriverRanking): CoinsResult<MonthlyRanking> = gateway.monthlyRanking(area)
 

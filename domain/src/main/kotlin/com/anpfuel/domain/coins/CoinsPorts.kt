@@ -66,7 +66,9 @@ interface CoinsGateway {
 /** Community reads that also work without joining. An older server answers OFF. */
 interface CommunityMissionsGateway {
     suspend fun missions(query: MissionQuery): CoinsResult<MissionList>
-    suspend fun goal(city: FeedCity): CoinsResult<CityGoal>
+
+    /** Null for a city without an active station, which has nothing to reach. */
+    suspend fun goal(city: FeedCity): CoinsResult<CityGoal?>
 
     /** The current month of [area]. */
     suspend fun monthlyRanking(area: DriverRanking): CoinsResult<MonthlyRanking>
