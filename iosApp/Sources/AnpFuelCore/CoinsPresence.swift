@@ -31,6 +31,12 @@ public struct PresenceFix: Equatable, Sendable, CustomStringConvertible {
             && (0...100).contains(accuracyMeters) && (0...Self.maxAge).contains(age)
     }
 
+    /// The one to remember after this answer: a position too coarse for a receipt never hides a better one that still serves.
+    public func keeping(_ known: PresenceFix?, at now: Date) -> PresenceFix {
+        guard let known, known.isEligible(at: now), !(0...100).contains(accuracyMeters) else { return self }
+        return known
+    }
+
     /// The server derives a band from it and keeps nothing else.
     var evidence: [String: Any] {
         [

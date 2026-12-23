@@ -533,6 +533,20 @@ final class CoinsPresenceTests: XCTestCase {
         XCTAssertEqual(sent, limit)
     }
 
+    /// The network often answers after the GPS with hundreds of metres, which no receipt accepts.
+    func testAPositionTooCoarseForAReceiptNeverHidesABetterOneOfTheLastMinute() {
+        func fix(_ accuracy: Double, age: TimeInterval, simulated: Bool = false) -> PresenceFix {
+            PresenceFix(latitude: -12.5, longitude: -55.7, accuracyMeters: accuracy, capturedAt: now - age, sourceIsKnown: true, isSimulated: simulated)
+        }
+        let good = fix(8, age: 30)
+        XCTAssertEqual(fix(800, age: 1).keeping(good, at: now), good)
+        XCTAssertEqual(fix(-1, age: 1).keeping(good, at: now), good, "A negative accuracy is no position")
+        XCTAssertEqual(fix(90, age: 1).keeping(good, at: now), fix(90, age: 1), "The newest one that serves")
+        XCTAssertEqual(fix(800, age: 1).keeping(fix(8, age: 61), at: now), fix(800, age: 1), "The better one is too old")
+        XCTAssertEqual(fix(800, age: 1).keeping(nil, at: now), fix(800, age: 1), "It still sorts the missions")
+        XCTAssertEqual(fix(8, age: 1, simulated: true).keeping(good, at: now), fix(8, age: 1, simulated: true), "A simulated one is never covered up")
+    }
+
     func testAFixThatArrivesDuringTheWaitGoesUnlessTheAccountLeft() async {
         store.snapshot = member
         onSleep = { self.source.fix = self.good }

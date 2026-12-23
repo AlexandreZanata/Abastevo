@@ -114,7 +114,7 @@ final class CoinsLocation: NSObject, CoinsLocating, PresenceFixSource, @preconcu
                 latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude, accuracyMeters: fix.horizontalAccuracy,
                 capturedAt: fix.timestamp, sourceIsKnown: fix.sourceInformation != nil,
                 isSimulated: fix.sourceInformation?.isSimulatedBySoftware == true
-            )
+            ).keeping(newestFix, at: .now)
         }
         readAgain(after: Self.pause)
     }
