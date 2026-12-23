@@ -7,11 +7,11 @@ import android.os.Looper
 import android.util.Log
 import android.view.MotionEvent
 import android.view.View
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import app.organicmaps.sdk.util.Config
 import app.organicmaps.sdk.Framework
+import app.organicmaps.sdk.Map as NativeMap
 import app.organicmaps.sdk.MapViewHelper
 import app.organicmaps.sdk.OrganicMaps
 import app.organicmaps.sdk.PlacePageActivationListener
@@ -193,12 +193,18 @@ class ComapsMapEngine(
 
     override fun liveView(): MapLiveView? {
         val center = liveScreenCenter() ?: return null
-        val scale = try {
-            Framework.nativeGetDrawScale()
+        return try {
+            val mode = LocationState.getMode()
+            MapLiveView(
+                center,
+                Framework.nativeGetDrawScale(),
+                cameraEpoch,
+                follows = mode == LocationState.FOLLOW || mode == LocationState.FOLLOW_AND_ROTATE,
+                waits = mode == LocationState.PENDING_POSITION,
+            )
         } catch (_: Exception) {
-            return null
+            null
         }
-        return MapLiveView(center, scale, cameraEpoch)
     }
 
     override fun setSurfaceTouchObserver(observer: ((MapSurfaceTouch) -> Unit)?) {
@@ -234,14 +240,11 @@ class ComapsMapEngine(
         if (initialized && renderingReady) applyStationFrame(frame)
     }
 
-    override fun nudge(place: MapCenter?, shift: Int, surface: IntSize) {
-        if (guiding || !initialized || !renderingReady || surface.width < 100 || surface.height < 100) return
-        fun visible(rect: IntRect) = Framework.nativeSetVisibleRect(rect.left, rect.top, rect.right, rect.bottom)
-        if (place != null) {
-            visible(nudgedRect(shift, surface))
-            Framework.nativeZoomToPoint(place.latitude, place.longitude, KEEP_STATION_ZOOM, false)
-        }
-        if (shift == 0) visible(stationFrame?.bounds ?: IntRect(IntOffset.Zero, surface))
+    override fun scrollDown(pixels: Double) {
+        if (guiding || !initialized || !renderingReady) return
+        NativeMap.onScroll(0.0, pixels)
+        // A scroll that arrives as the render thread goes to sleep waits there; a message always wakes it.
+        Framework.nativeStopLocationFollow()
     }
 
     private fun applyStationFrame(frame: StationViewport) {

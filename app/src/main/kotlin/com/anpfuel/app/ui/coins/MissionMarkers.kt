@@ -62,9 +62,9 @@ internal fun markedMissions(state: MissionsMapUiState): List<CommunityMission> {
 }
 
 /**
- * The coin markers over the map. The engine only draws the pins of its symbol
- * atlas, so these follow the camera like the price of a focused station does
- * (B-BR-MAP-FOCUS-02). [positions] is read while placing: moving the map only
+ * The coin markers over the map while it rests. The engine only draws the pins
+ * of its symbol atlas, so a MarkerTracker finds the places of these
+ * (B-BR-MAP-MISSION-01). [positions] is read while placing: a new place only
  * places again. A station without a known position has no marker.
  */
 @Composable
