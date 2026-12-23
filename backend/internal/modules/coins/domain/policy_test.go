@@ -84,3 +84,19 @@ func TestSuspensionPeriods(t *testing.T) {
 		}
 	}
 }
+
+// The city goal counts Monday 00:00 to Monday 00:00 in Brasília (B-BR-COIN-21).
+func TestWeekBounds_COIN21(t *testing.T) {
+	monday := time.Date(2026, 12, 21, 3, 0, 0, 0, time.UTC)
+	for name, tc := range map[string]struct{ at, start time.Time }{
+		"first instant":      {monday, monday},
+		"last instant":       {monday.Add(7*24*time.Hour - 1), monday},
+		"Sunday night":       {monday.Add(-time.Second), monday.Add(-7 * 24 * time.Hour)},
+		"week over New Year": {time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC), monday.Add(7 * 24 * time.Hour)},
+	} {
+		start, end := WeekBounds(tc.at)
+		if !start.Equal(tc.start) || !end.Equal(tc.start.Add(7*24*time.Hour)) {
+			t.Errorf("%s: %s to %s", name, start, end)
+		}
+	}
+}

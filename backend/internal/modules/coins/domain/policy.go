@@ -104,6 +104,13 @@ func CoinWeek(at time.Time) (monday, next time.Time) {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC), time.Date(y, m, d+7, 0, 0, 0, 0, zone).UTC()
 }
 
+// WeekBounds returns the instants at which the coin week of at starts and ends.
+func WeekBounds(at time.Time) (start, end time.Time) {
+	_, end = CoinWeek(at)
+	_, start = CoinWeek(at.Add(-7 * 24 * time.Hour))
+	return start, end
+}
+
 // ValidID reports whether s is a canonical lower-case UUID.
 func ValidID(s string) bool {
 	if len(s) != 36 || s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' || strings.ToLower(s) != s {

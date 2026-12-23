@@ -86,18 +86,12 @@ func (r *Reader) Feed(ctx context.Context, f application.FeedFilter) ([]FeedItem
 		if value := kernel.PublicStationLegalName(row.StationLegalName.String); row.StationLegalName.Valid && value != "" {
 			legal = &value
 		}
-		var address map[string]any
-		if err := json.Unmarshal(row.StationAddress, &address); err != nil {
+		address, err := publicAddress(row.StationAddress)
+		if err != nil {
 			return nil, "", err
 		}
-		publicAddress := map[string]string{}
-		for _, key := range []string{"street", "number", "complement", "district", "postal_code", "municipio", "uf"} {
-			if value, ok := address[key].(string); ok && value != "" {
-				publicAddress[key] = value
-			}
-		}
 		items = append(items, FeedItem{Contribution: contribution, StationID: uuidString(row.StationID), StationName: kernel.PublicStationName(row.DisplayName, ""),
-			StationLegalName: legal, StationAddress: publicAddress,
+			StationLegalName: legal, StationAddress: address,
 			FuelProduct: row.FuelProduct, Unit: row.Unit, AmountMilliBrl: row.AmountMilliBrl.Int64,
 			Currency: "BRL", Source: "COMMUNITY", Condition: "STANDARD", Confidence: confidence,
 			UpdatedAt: row.AnchorReceivedAt.Time, ExpiresAt: row.ExpiresAt.Time,
@@ -105,4 +99,19 @@ func (r *Reader) Feed(ctx context.Context, f application.FeedFilter) ([]FeedItem
 			RatingsCount: int(row.RatingsCount), RatingsAvg: avg})
 	}
 	return items, next, nil
+}
+
+// publicAddress keeps the published parts of a stored station address.
+func publicAddress(raw []byte) (map[string]string, error) {
+	var stored map[string]any
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		return nil, err
+	}
+	address := map[string]string{}
+	for _, key := range []string{"street", "number", "complement", "district", "postal_code", "municipio", "uf"} {
+		if value, ok := stored[key].(string); ok && value != "" {
+			address[key] = value
+		}
+	}
+	return address, nil
 }
