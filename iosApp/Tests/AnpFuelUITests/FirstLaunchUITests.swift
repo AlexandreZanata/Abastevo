@@ -636,6 +636,20 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(app.buttons[text("android.community_report_wrong_station")].firstMatch.waitForNonExistence(timeout: 10))
 
         page("account-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
+        page("account-forum-topic", tab: "community", ["android.forum_card_title", "*Qual app vocês usam"], in: app)
+        let more = app.navigationBars.buttons[text("android.safety_more_actions")].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 20))
+        more.tap()
+        let reportTopic = app.buttons[text("android.safety_report_topic")].firstMatch
+        XCTAssertTrue(reportTopic.waitForExistence(timeout: 10))
+        reportTopic.tap()
+        let send = app.buttons[text("android.forum_report_submit")].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        capture(app, "account-forum-report")
+        let cancel = app.buttons[text("android.action_cancel")].firstMatch
+        reach(cancel, in: app)
+        cancel.tap()
+        XCTAssertTrue(send.waitForNonExistence(timeout: 10))
         page("account-article", tab: "community", ["android.forum_card_title", "*Cinco hábitos"], in: app)
         let hint = text("android.forum_comment_composer_hint")
         let composer = app.descendants(matching: .any)
