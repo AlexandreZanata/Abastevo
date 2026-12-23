@@ -1,5 +1,6 @@
 package com.anpfuel.data.remote.coins
 
+import com.anpfuel.data.remote.coins.CoinsHttpClient.Companion.read
 import com.anpfuel.domain.coins.CityGoal
 import com.anpfuel.domain.coins.CoinsResult
 import com.anpfuel.domain.coins.CommunityMissionsGateway
@@ -46,9 +47,10 @@ class CommunityMissionsHttpClient internal constructor(
     }
 
     override suspend fun standing(owner: String, city: FeedCity): CoinsResult<OwnStanding> = CoinsHttpClient.ownedResult(proofs, owner) {
-        val body = proofs.session(owner)
-        cityQuery(city).forEach { (name, value) -> body.put(name, value) }
-        CoinsJson.standing(http.post("/v1/community/drivers/standing", body))
+        proofs.read(owner) { body ->
+            cityQuery(city).forEach { (name, value) -> body.put(name, value) }
+            CoinsJson.standing(http.post("/v1/community/drivers/standing", body))
+        }
     }
 
     private fun cityQuery(city: FeedCity) = mapOf("state" to city.state.abbreviation, "municipality_code" to city.code)

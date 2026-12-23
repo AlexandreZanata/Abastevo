@@ -26,7 +26,7 @@ internal class CoinsServerFixture {
     private var signedAnswer = JSONObject()
 
     private val proofs = object : CoinsOwnerProofs {
-        override suspend fun session(owner: String): JSONObject {
+        override suspend fun session(owner: String, rejected: String?): JSONObject {
             if (owner != active) throw StoreOwnerChanged()
             return JSONObject().put("family_id", "family").put("access_token", "secret-access")
         }

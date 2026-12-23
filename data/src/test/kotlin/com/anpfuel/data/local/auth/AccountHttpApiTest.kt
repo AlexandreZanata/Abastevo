@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.json.JSONObject
 import org.junit.jupiter.api.Test
@@ -218,6 +219,8 @@ class AccountHttpApiTest {
         val down = refused.requestCode("case-01@example.invalid")
         check(down is AuthApiResult.Err)
         assertEquals(PortableAuth.UNAVAILABLE, down.verdict)
+        assertTrue(down.offline)
+        assertFalse(html.offline || bad.offline, "a server that answered is not a missing network")
     }
 
     @Test

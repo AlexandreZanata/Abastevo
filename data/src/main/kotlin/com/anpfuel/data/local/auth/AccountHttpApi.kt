@@ -44,7 +44,7 @@ class AccountHttpApi(
         val res = post("/v1/accounts/email/codes", JSONObject().put("email", email))
         return when (res) {
             is HttpResult.Ok -> AuthApiResult.Ok(Unit)
-            is HttpResult.Err -> AuthApiResult.Err(res.verdict)
+            is HttpResult.Err -> res.refusal()
         }
     }
 
@@ -98,7 +98,7 @@ class AccountHttpApi(
             JSONObject().put("email", email).put("code", code),
         )
         return when (res) {
-            is HttpResult.Err -> AuthApiResult.Err(res.verdict)
+            is HttpResult.Err -> res.refusal()
             is HttpResult.Ok -> {
                 val body = res.body
                 val session = body.optJSONObject("session")?.let(::parseSession)
@@ -111,7 +111,7 @@ class AccountHttpApi(
     override fun createKeyAccount(username: String): AuthApiResult<AuthFlow.KeyIssued> {
         val res = post("/v1/accounts/keys", JSONObject().put("username", username))
         return when (res) {
-            is HttpResult.Err -> AuthApiResult.Err(res.verdict)
+            is HttpResult.Err -> res.refusal()
             is HttpResult.Ok -> {
                 val name = res.body.optString("username", "")
                 val key = res.body.optString("account_key", "")
@@ -124,7 +124,7 @@ class AccountHttpApi(
     override fun loginWithKey(accountKey: String): AuthApiResult<KeyLogin> {
         val res = post("/v1/accounts/keys/login", JSONObject().put("account_key", accountKey))
         return when (res) {
-            is HttpResult.Err -> AuthApiResult.Err(res.verdict)
+            is HttpResult.Err -> res.refusal()
             is HttpResult.Ok -> {
                 val session = res.body.optJSONObject("session")?.let(::parseSession)
                     ?: return AuthApiResult.Err(PortableAuth.UNAVAILABLE)
@@ -144,7 +144,7 @@ class AccountHttpApi(
             JSONObject().put("family_id", familyId).put("refresh_token", refreshToken),
         )
         return when (res) {
-            is HttpResult.Err -> AuthApiResult.Err(res.verdict)
+            is HttpResult.Err -> res.refusal()
             is HttpResult.Ok -> {
                 val session = res.body.optJSONObject("session")?.let(::parseSession)
                     ?: return AuthApiResult.Err(PortableAuth.UNAVAILABLE)
@@ -160,7 +160,7 @@ class AccountHttpApi(
         )
         return when (res) {
             is HttpResult.Ok -> AuthApiResult.Ok(Unit)
-            is HttpResult.Err -> AuthApiResult.Err(res.verdict)
+            is HttpResult.Err -> res.refusal()
         }
     }
 
@@ -181,7 +181,7 @@ class AccountHttpApi(
         )
         return when (res) {
             is HttpResult.Ok -> AuthApiResult.Ok(Unit)
-            is HttpResult.Err -> AuthApiResult.Err(res.verdict)
+            is HttpResult.Err -> res.refusal()
         }
     }
 
@@ -194,7 +194,7 @@ class AccountHttpApi(
         )
         return when (res) {
             is HttpResult.Ok -> AuthApiResult.Ok(Unit)
-            is HttpResult.Err -> AuthApiResult.Err(res.verdict)
+            is HttpResult.Err -> res.refusal()
         }
     }
 
@@ -239,7 +239,7 @@ class AccountHttpApi(
 
     private fun <T : Any> postParsed(path: String, payload: JSONObject, decode: (JSONObject) -> T?): AuthApiResult<T> =
         when (val result = post(path, payload)) {
-            is HttpResult.Err -> AuthApiResult.Err(result.verdict)
+            is HttpResult.Err -> result.refusal()
             is HttpResult.Ok -> {
                 val decoded = try {
                     decode(result.body)
@@ -252,7 +252,9 @@ class AccountHttpApi(
 
     private sealed interface HttpResult {
         data class Ok(val body: JSONObject) : HttpResult
-        data class Err(val verdict: String) : HttpResult
+        data class Err(val verdict: String, val offline: Boolean = false) : HttpResult {
+            fun refusal() = AuthApiResult.Err(verdict, offline)
+        }
     }
 
     private fun post(path: String, body: JSONObject): HttpResult {
@@ -264,7 +266,7 @@ class AccountHttpApi(
         val response = try {
             client.newCall(request).execute()
         } catch (_: IOException) {
-            return HttpResult.Err(PortableAuth.UNAVAILABLE)
+            return HttpResult.Err(PortableAuth.UNAVAILABLE, offline = true)
         } catch (_: Exception) {
             return HttpResult.Err(PortableAuth.UNAVAILABLE)
         }
