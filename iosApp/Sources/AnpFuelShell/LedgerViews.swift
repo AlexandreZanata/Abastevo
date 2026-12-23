@@ -636,13 +636,18 @@ struct LedgerEntryEditorView: View {
 
     init(
         viewModel: AppStateViewModel, ledger: LedgerCoordinator, existing: LedgerEntryRecord?,
-        vehicleId: String? = nil, kind: LedgerEntryKind = .refuel, opensSegment: Bool = false
+        vehicleId: String? = nil, kind: LedgerEntryKind = .refuel, opensSegment: Bool = false, tollCentavos: Int64? = nil
     ) {
         self._viewModel = ObservedObject(wrappedValue: viewModel)
         self._ledger = ObservedObject(wrappedValue: ledger)
         self.existing = existing
         let nowMillis = Int64(Date().timeIntervalSince1970 * 1000)
         var base = existing.map { LedgerEntryForm.editing($0) } ?? LedgerEntryForm(kind: kind, occurredAtMillis: nowMillis)
+        if let tollCentavos, let toll = LedgerEntryForm.tollExpense(
+            centavos: tollCentavos, vehicleId: vehicleId, occurredAtMillis: nowMillis
+        ) {
+            base = toll
+        }
         if opensSegment { base.opensOdometerSegment = true }
         self._form = State(initialValue: base)
         self._occurredAt = State(initialValue: Date(timeIntervalSince1970: TimeInterval(base.occurredAtMillis) / 1000))
@@ -798,6 +803,20 @@ struct LedgerEntryEditorView: View {
         case .failure(let error):
             errorText = error.localizedDescription
         }
+    }
+}
+
+/// The expense form with the toll amount of a route filled in. The person reviews it and saves it.
+struct TollExpenseView: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    let vehicleId: String
+    let centavos: Int64
+
+    var body: some View {
+        LedgerEntryEditorView(
+            viewModel: viewModel, ledger: viewModel.ledger, existing: nil,
+            vehicleId: vehicleId, kind: .expense, tollCentavos: centavos
+        )
     }
 }
 

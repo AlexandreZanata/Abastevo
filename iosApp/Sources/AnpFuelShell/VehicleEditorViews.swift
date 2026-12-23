@@ -18,6 +18,7 @@ extension VehicleEditorError {
         case .nameRequired: return String(localized: "android.vehicle_validation_name_required")
         case .invalidTank: return String(localized: "android.vehicle_validation_tank_capacity")
         case .invalidBattery: return String(localized: "android.vehicle_validation_battery_capacity")
+        case .invalidConsumption: return ConsumptionText.invalid(RoadEfficiency.tenthsRange)
         case .stationRequired: return String(localized: "android.vehicle_validation_station_required")
         case .photoInvalid: return String(localized: "vehicle.photo_invalid")
         case .storageUnavailable: return String(localized: "vehicle.storage_unavailable")
@@ -47,6 +48,9 @@ struct VehicleEditorView: View {
     @State private var savedPhoto: Data?
     @State private var context: VehicleEditorContext?
     @State private var issue: String?
+    /// The refused field. Typing clears it, as on Android.
+    @State private var refused: VehicleEditorError?
+    @State private var searchesModel = false
     @State private var loaded = false
     @State private var loadingPhoto = false
     @State private var showPermissionsHint = false
@@ -56,28 +60,19 @@ struct VehicleEditorView: View {
     var body: some View {
         CardPage(spacing: 16) {
             if loaded {
-                FormField(String(localized: "android.vehicle_name_hint"), text: $draft.name)
-                titled(String(localized: "android.vehicle_propulsion_label")) {
-                    FlowRow {
-                        // A change clears the inputs it cannot use, as Android's editor does.
-                        ForEach(Propulsion.allCases) { propulsion in
-                            PillButton(title: propulsion.localizedLabel, selected: draft.propulsion == propulsion) {
-                                draft.selectPropulsion(propulsion)
-                            }
-                        }
-                    }
-                }
-                if draft.propulsion.supportsFuel {
-                    FormField(String(localized: "android.vehicle_tank_capacity_hint"), text: $draft.tankLiters).decimalKeyboard()
-                }
+                identityFields
                 if draft.propulsion.supportsElectric { batteryFields }
                 photoSection
                 if draft.propulsion.supportsFuel {
                     titled(String(localized: "android.vehicle_fuel_product_label")) {
-                        FuelSelectorMenu(selected: draft.fuel) { draft.fuel = $0 }
+                        FuelSelectorMenu(selected: draft.fuel) { draft.selectFuel($0) }
                     }
-                    alertPreferences
                 }
+                ConsumptionSection(
+                    form: $draft.consumption, groups: draft.consumptionGroups, isElectric: draft.propulsion == .electric,
+                    showsInvalid: refused == .invalidConsumption
+                ) { searchesModel = true }
+                if draft.propulsion.supportsFuel { alertPreferences }
                 ActionCardButton(title: String(localized: "android.vehicle_save"), icon: "check", kind: .primary, action: save)
                     .disabled(saving || loadingPhoto || pickerItem != processedItem || context != viewModel.vehicleEditorContext)
                 ActionCardButton(title: String(localized: "android.action_cancel"), icon: "close", kind: .destructive) { dismiss() }
@@ -92,6 +87,15 @@ struct VehicleEditorView: View {
         }
         .disabled(saving)
         .onDisappear { saveTask?.cancel() }
+        .onChange(of: draft) { _, _ in refused = nil }
+        .sheet(isPresented: $searchesModel) {
+            ModelSearchSheet(
+                client: viewModel.vehicleReferences.fuelEconomy, isOffline: viewModel.isOfflineSimulation,
+                propulsion: draft.propulsion, fuel: draft.fuel
+            ) { model, edition in
+                draft.consumption.pick(model, edition: edition, fields: draft.consumptionGroups.flatMap { $0 }, locale: locale)
+            }
+        }
         .pageTitle(existing == nil ? String(localized: "android.vehicle_add") : String(localized: "android.vehicle_edit"))
         .task { load() }
         .task(id: pickerItem) { await preparePhoto(pickerItem) }
@@ -107,9 +111,35 @@ struct VehicleEditorView: View {
         }
     }
 
+    private func message(_ error: VehicleEditorError) -> String? { refused == error ? error.message : nil }
+
+    @ViewBuilder
+    private var identityFields: some View {
+        CheckedField(label: String(localized: "android.vehicle_name_hint"), text: $draft.name, error: message(.nameRequired))
+        titled(String(localized: "android.vehicle_propulsion_label")) {
+            FlowRow {
+                // A change clears the inputs it cannot use, as Android's editor does.
+                ForEach(Propulsion.formChoices) { propulsion in
+                    PillButton(title: propulsion.localizedLabel, selected: draft.propulsion.isSameChoice(as: propulsion)) {
+                        draft.selectPropulsion(propulsion)
+                    }
+                }
+            }
+        }
+        if draft.propulsion.supportsFuel {
+            CheckedField(
+                label: String(localized: "android.vehicle_tank_capacity_hint"), text: $draft.tankLiters, error: message(.invalidTank)
+            )
+            .decimalKeyboard()
+        }
+    }
+
     @ViewBuilder
     private var batteryFields: some View {
-        FormField(String(localized: "android.vehicle_battery_capacity_hint"), text: $draft.batteryKwh).decimalKeyboard()
+        CheckedField(
+            label: String(localized: "android.vehicle_battery_capacity_hint"), text: $draft.batteryKwh, error: message(.invalidBattery)
+        )
+        .decimalKeyboard()
         titled(String(localized: "android.vehicle_charge_connector_label")) {
             FlowRow {
                 ForEach(ChargingConnector.vehicleChoices, id: \.self) { option in
@@ -133,21 +163,7 @@ struct VehicleEditorView: View {
                 }
             }
         }
-        if draft.priceMode == .specific {
-            let choices = stationChoices
-            CardPicker(String(localized: "android.vehicle_select_station"), selection: $draft.stationCNPJ) {
-                Text(String(localized: "android.vehicle_select_station")).tag(nil as String?)
-                if let chosen = draft.stationCNPJ, !choices.contains(where: { $0.id == chosen }) {
-                    Text(chosen).tag(Optional(chosen))
-                }
-                ForEach(choices) { station in
-                    Text(station.name + " · " + station.id).tag(Optional(station.id))
-                }
-            }
-            if choices.isEmpty && draft.stationCNPJ == nil {
-                Text(String(localized: "android.map_no_results")).foregroundStyle(.secondary)
-            }
-        }
+        if draft.priceMode == .specific { stationPicker }
         FormCard {
             Toggle(isOn: $draft.priceDropAlertEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -179,22 +195,48 @@ struct VehicleEditorView: View {
 
     private struct StationChoice: Identifiable {
         let id: String
-        let name: String
+        let title: String
     }
 
+    private var stationPicker: some View {
+        let choices = stationChoices
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "android.vehicle_select_station")).font(.titleSmall).accessibilityAddTraits(.isHeader)
+            if anp.readingStations {
+                ProgressView().frame(maxWidth: .infinity)
+            } else if choices.isEmpty {
+                Text(String(localized: "android.stations_empty")).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(scheme))
+            } else {
+                ForEach(choices) { station in
+                    VehicleStationRow(title: station.title, selected: draft.stationCNPJ == station.id) {
+                        draft.stationCNPJ = station.id
+                    }
+                }
+            }
+            if let error = message(.stationRequired) {
+                Text(error).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
+            }
+        }
+    }
+
+    /// The city's stations with this week's official price. A station saved before stays in the list without a price.
     private var stationChoices: [StationChoice] {
         guard let city = viewModel.selectedMunicipality else { return [] }
         var seen = Set<String>()
         var choices: [StationChoice] = []
-        for row in anp.displayStations where row.product == draft.fuel && row.matches(city) {
+        let rows = anp.displayStations.filter { $0.product == draft.fuel && $0.matches(city) }
+        for row in rows.sorted(by: { ($0.priceMilli, $0.displayName) < ($1.priceMilli, $1.displayName) }) {
             guard let cnpj = BrazilianCNPJ.normalized(row.cnpj), seen.insert(cnpj).inserted else { continue }
-            choices.append(StationChoice(id: cnpj, name: row.displayName))
+            choices.append(StationChoice(id: cnpj, title: String(
+                format: String(localized: "android.vehicle_station_option_format"),
+                row.displayName, AbastevoTheme.formatBrlMilli(row.priceMilli)
+            )))
         }
-        for station in viewModel.sortedStations where station.municipalityCode == city.ibgeCode {
-            guard let cnpj = BrazilianCNPJ.normalized(station.cnpj), seen.insert(cnpj).inserted else { continue }
-            choices.append(StationChoice(id: cnpj, name: station.name))
+        if let chosen = draft.stationCNPJ, !seen.contains(chosen) {
+            let known = viewModel.sortedStations.first { BrazilianCNPJ.normalized($0.cnpj) == chosen }
+            choices.insert(StationChoice(id: chosen, title: known?.name ?? chosen), at: 0)
         }
-        return choices.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return choices
     }
 
     private var photoSection: some View {
@@ -245,7 +287,7 @@ struct VehicleEditorView: View {
         let current = viewModel.vehicleEditorContext
         do {
             let details = try existing.map { try viewModel.vehicleDetails.load(id: $0.id, scope: current.scope) }
-            var next = VehicleEditorDraft(existing: existing, preference: details?.preference)
+            var next = VehicleEditorDraft(existing: existing, preference: details?.preference, locale: locale)
             let separator = locale.decimalSeparator == "." ? "." : ","
             next.tankLiters = next.tankLiters.replacingOccurrences(of: ",", with: separator)
             next.batteryKwh = next.batteryKwh.replacingOccurrences(of: ",", with: separator)
@@ -290,6 +332,13 @@ struct VehicleEditorView: View {
 
     private func save() {
         guard let context, !saving, !loadingPhoto, pickerItem == processedItem else { return }
+        do {
+            _ = try draft.build(existing: existing)
+        } catch {
+            refused = error as? VehicleEditorError
+            IosHaptics.warning()
+            return
+        }
         guard existing == nil, !viewModel.snapshot.vehicles.isEmpty else {
             commit(context)
             return
@@ -310,6 +359,34 @@ struct VehicleEditorView: View {
         case .failure(let error):
             issue = error.localizedDescription
         }
+    }
+}
+
+/// One station and its price; the chosen one has a thicker, dark border.
+private struct VehicleStationRow: View {
+    @Environment(\.colorScheme) private var scheme
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        Button(action: action) {
+            Text(title)
+                .font(.bodyMedium)
+                .multilineTextAlignment(.leading)
+                .foregroundStyle(AbastevoTheme.primary(scheme))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .background(AbastevoTheme.cardBackground(scheme), in: shape)
+                .overlay {
+                    shape.strokeBorder(selected ? AbastevoTheme.primary(scheme) : AbastevoTheme.divider(scheme), lineWidth: selected ? 2 : 1)
+                }
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
