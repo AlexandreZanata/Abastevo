@@ -31,13 +31,18 @@ public enum CommunityItemStatus: String, Codable, Sendable {
     case refused = "REFUSED"
     case expired = "EXPIRED"
     case unconfirmed = "UNCONFIRMED"
+    /// Stopped by its owner before the server took it. It stays in the private list and is never sent.
+    case cancelled = "CANCELLED"
 
     public var isTerminal: Bool {
         switch self {
-        case .accepted, .refused, .expired: return true
+        case .accepted, .refused, .expired, .cancelled: return true
         case .draft, .pending, .unconfirmed: return false
         }
     }
+
+    /// The server will never take this item, so its form opens again with what the person wrote.
+    public var reopensForm: Bool { isTerminal && self != .accepted }
 }
 
 /// Photo evidence authorized by `POST /v1/photo-captures` and captured inside its camera window.
@@ -308,6 +313,22 @@ public enum CommunityOutbox {
         next.status = .expired
         next.lastCode = code
         return next
+    }
+
+    public static func isCancellable(_ item: CommunityOutboxItem) -> Bool {
+        item.status == .pending || item.status == .draft
+    }
+
+    /// A command the server already answered cannot be cancelled here.
+    public static func cancel(_ items: [CommunityOutboxItem], id: String) -> [CommunityOutboxItem] {
+        return items.map { item in
+            guard item.id == id, isCancellable(item) else { return item }
+            var next = item
+            next.status = .cancelled
+            next.lastCode = nil
+            next.nextEligibleMillis = 0
+            return next
+        }
     }
 
     public static func waitForSignIn(_ item: CommunityOutboxItem) -> CommunityOutboxItem {

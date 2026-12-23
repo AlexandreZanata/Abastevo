@@ -116,15 +116,17 @@ struct EnterpriseFuelingChangeView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var enterprise: EnterpriseCoordinator
     let request: EnterpriseFuelingChangeRequest
+    let onSaved: () -> Void
     @State private var quantity: String
     @State private var paid: String
     @State private var fill: EnterpriseFuelingFill
     @State private var reason = ""
     @State private var error: String?
 
-    init(enterprise: EnterpriseCoordinator, request: EnterpriseFuelingChangeRequest) {
+    init(enterprise: EnterpriseCoordinator, request: EnterpriseFuelingChangeRequest, onSaved: @escaping () -> Void) {
         self.enterprise = enterprise
         self.request = request
+        self.onSaved = onSaved
         let values = request.decision.values
         // The edit format has no thousands separator, so the field can be parsed again.
         _quantity = State(initialValue: LedgerUnits.formatScaled(
@@ -161,7 +163,7 @@ struct EnterpriseFuelingChangeView: View {
         ForEach(EnterpriseFuelingFill.allCases, id: \.rawValue) { option in
             ChoiceRow(title: option.fieldTitle, selected: fill == option) { fill = option }
         }
-        if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+        if let error { Text(error).enterpriseError() }
         Button(String(localized: "android.enterprise_fuelings_change_sign_correction")) {
             sign(.correction(quantity: quantity, paid: paid, fill: fill))
         }
@@ -175,7 +177,7 @@ struct EnterpriseFuelingChangeView: View {
         Text(String(localized: "android.enterprise_fuelings_change_cancellation_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
         Text(String(localized: "android.enterprise_fuelings_change_cancellation_copy"))
         FormField(String(localized: "android.enterprise_fuelings_change_cancellation_reason"), text: $reason)
-        if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+        if let error { Text(error).enterpriseError() }
         Button(String(localized: "android.enterprise_fuelings_change_sign_cancellation")) { sign(.cancellation(reason: reason)) }
             .buttonStyle(.abastevoWideFilled)
             .accessibilityIdentifier("enterprise-fueling-cancellation-sign")
@@ -183,7 +185,9 @@ struct EnterpriseFuelingChangeView: View {
 
     private func sign(_ form: EnterpriseFuelingChangeForm) {
         switch enterprise.changeFueling(request.binding, decision: request.decision, form: form) {
-        case .success: dismiss()
+        case .success:
+            onSaved()
+            dismiss()
         case .failure(let failure): error = failure.message
         }
     }

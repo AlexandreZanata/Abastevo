@@ -11,7 +11,7 @@ struct DocumentReader: View {
         NavigationStack {
             ScrollViewReader { reader in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 14) {
                         ForEach(article.blocks.indices, id: \.self) { index in
                             block(article.blocks[index])
                                 .fixedSize(horizontal: false, vertical: true)

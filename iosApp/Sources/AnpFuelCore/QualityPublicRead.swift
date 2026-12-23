@@ -206,6 +206,9 @@ public struct QualityPublicReader {
     }
 
     private func fetch(url: URL, cached: QualityPublicCache.Entry?, ticket: UUID) async throws -> Read {
+#if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive { return Read(body: try InterfaceTestData.reply(to: url), etag: nil, stale: false, shouldSave: false) }
+#endif
         if offline { return try retained(cached) }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")

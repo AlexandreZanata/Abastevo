@@ -62,6 +62,12 @@ targets:
         buildPhase: resources
       - path: ../data/src/main/assets/ibge_municipalities.json
         buildPhase: resources
+      - path: ../data/src/main/assets/road-costs/tolls.seed
+        buildPhase: resources
+      - path: ../data/src/main/assets/road-costs/operators.seed
+        buildPhase: resources
+      - path: ../data/src/main/assets/road-costs/vehicles.seed
+        buildPhase: resources
     dependencies:
       - target: AnpFuelCore
     settings:
@@ -247,6 +253,10 @@ targets:
       - path: ../contracts/testdata/api/driver-earnings-page-request-invalid.json
         buildPhase: resources
       - path: ../data/src/main/assets/ibge_municipalities.json
+        buildPhase: resources
+      - path: ../data/src/main/assets/road-costs/tolls.seed
+        buildPhase: resources
+      - path: ../data/src/main/assets/road-costs/operators.seed
         buildPhase: resources
     dependencies:
       - target: AnpFuelCore

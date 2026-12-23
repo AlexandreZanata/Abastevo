@@ -58,18 +58,25 @@ final class MapSearchTests: XCTestCase {
         XCTAssertNil(MapSearchPolicy.coordinate(latitude: 0, longitude: 181))
     }
 
-    func testAdmittedChargersMatchSelectedCityAndFiltersWithoutFabricatingLocation() {
+    func testAdmittedChargersMatchEveryCityAndFiltersWithoutFabricatingLocation() {
         let local = charger(id: "first", municipality: "SAO PAULO", uf: "SP", access: .publicAccess)
         let other = charger(id: "second", municipality: "Santo André", uf: "SP", access: .publicAccess)
         let privatePoint = charger(id: "third", municipality: "São Paulo", uf: "SP", access: .unknown)
         let results = MapSearchPolicy.chargingMatches(
-            [local, other, privatePoint], query: "gamma", municipality: city, filter: ChargingFilter(publicOnly: true)
+            [other, local, privatePoint], query: "gamma", municipality: city, filter: ChargingFilter(publicOnly: true)
         )
-        XCTAssertEqual(results.map(\.id), [local.id])
+        XCTAssertEqual(results.map(\.id), [local.id, other.id], "The chosen city comes first, the road beyond it after.")
         XCTAssertNil(results.first?.coordinate)
         XCTAssertTrue(MapSearchPolicy.chargingMatches(
             [local], query: "g", municipality: city, filter: ChargingFilter()
         ).isEmpty)
+        XCTAssertEqual(MapSearchPolicy.chargingMatches(
+            [other, local], query: "gamma", municipality: nil, filter: ChargingFilter()
+        ).map(\.id), [other.id, local.id], "Without a city the order of the catalog stays.")
+        let away = (0..<60).map { charger(id: "away-\($0)", municipality: "Santo André", uf: "SP", access: .publicAccess) }
+        let full = MapSearchPolicy.chargingMatches(away + [local], query: "gamma", municipality: city, filter: ChargingFilter())
+        XCTAssertEqual(full.count, MapSearchPolicy.directoryPageSize)
+        XCTAssertEqual(full.first?.id, local.id, "The limit never cuts off the chosen city.")
     }
 
     private func charger(id: String, municipality: String, uf: String, access: ChargingAccess) -> ChargingPlace {

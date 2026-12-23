@@ -35,6 +35,9 @@ final class PersonalInboxModel: ObservableObject {
     @Published private(set) var context: Context?
     @Published private(set) var rows: [PersonalNotice] = []
     @Published private(set) var busy = false
+    /// The server is only being told what was read, so the list can go on being used.
+    @Published private(set) var isMarking = false
+    private var marking: Task<Void, Never>?
     @Published private(set) var stale = false
     @Published private(set) var storageError = false
     @Published private(set) var markFailed = false
@@ -99,23 +102,29 @@ final class PersonalInboxModel: ObservableObject {
         }
     }
 
-    func record(on host: AppStateViewModel, update: (inout PersonalInboxState, Int64) -> Void) {
-        guard let input = Context(host) else { return }
+    /// Returns the deliveries it started, for a caller that must stay awake until they end.
+    @discardableResult
+    func record(
+        on host: AppStateViewModel, update: (inout PersonalInboxState, Int64) -> Void
+    ) -> [Task<Void, Never>] {
+        guard let input = Context(host) else { return [] }
         prepare(input)
         let timestamp = now
         let known = Set(state.local.map(\.id))
         update(&state, timestamp)
         persist()
+        var deliveries: [Task<Void, Never>] = []
         #if os(iOS)
-        guard !storageError else { return }
+        guard !storageError else { return [] }
         let token = generation
         for item in state.local where !known.contains(item.id) {
-            Task { [weak self, weak host] in
+            deliveries.append(Task { [weak self, weak host] in
                 guard let self, let host else { return }
                 await self.postLocal(item, host: host, token: token)
-            }
+            })
         }
         #endif
+        return deliveries
     }
 
     private func current(_ host: AppStateViewModel, _ token: UUID) -> Bool {
@@ -172,6 +181,15 @@ final class PersonalInboxModel: ObservableObject {
         }
     }
 
+    /// One request at a time, in the order of the taps. The model outlives the page that was left.
+    func markInBackground(_ row: PersonalNotice, on host: AppStateViewModel) {
+        let previous = marking
+        marking = Task { [weak self] in
+            await previous?.value
+            await self?.mark(row, on: host)
+        }
+    }
+
     /// Nil covers every local and account item. Commit local reads independently of network failures.
     func mark(_ row: PersonalNotice?, on host: AppStateViewModel) async {
         guard !busy, let context, Context(host) == context, row?.read != true else { return }
@@ -191,7 +209,11 @@ final class PersonalInboxModel: ObservableObject {
         guard !context.offline else { markFailed = true; return }
         let token = generation
         busy = true
-        defer { if token == generation { busy = false } }
+        isMarking = true
+        defer {
+            isMarking = false
+            if token == generation { busy = false }
+        }
         do {
             try await host.communityGateway.markPersonalInbox(
                 scope: owner, id: row?.id, operation: UUID().uuidString.lowercased()
@@ -220,8 +242,12 @@ extension PersonalInboxModel {
     func schedule(on host: AppStateViewModel) {
         guard host.hasAcceptedTerms, !host.isOfflineSimulation, let input = Context(host) else { return }
         prepare(input)
-        guard input.owner != nil || settings.enabled || host.anpSurvey.automaticRefreshEnabled else { return }
+        guard needsRefresh(host, input) else { return }
         enqueueRefresh()
+    }
+
+    private func needsRefresh(_ host: AppStateViewModel, _ input: Context) -> Bool {
+        input.owner != nil || settings.enabled || host.anpSurvey.automaticRefreshEnabled || host.weatherAlerts.isOn
     }
 
     private func enqueueRefresh() {
@@ -236,9 +262,11 @@ extension PersonalInboxModel {
         guard UIApplication.shared.isProtectedDataAvailable else { enqueueRefresh(); return }
         guard let input = Context(host) else { return }
         prepare(input)
-        guard input.owner != nil || settings.enabled || host.anpSurvey.automaticRefreshEnabled else { return }
+        guard needsRefresh(host, input) else { return }
         enqueueRefresh()
         guard !busy, !ProcessInfo.processInfo.isLowPowerModeEnabled, batteryAllowsRefresh() else { return }
+        // The system may end this run early, and a storm cannot wait for the survey.
+        await host.weatherAlerts.check(on: host)
         await host.anpSurvey.checkAutomaticSurvey()
         guard !Task.isCancelled, context == input, Context(host) == input else { return }
         await evaluateReminders(on: host)
@@ -297,7 +325,11 @@ extension PersonalInboxModel {
         case .city(let city, let drops):
             guard city == host.selectedMunicipality else { return }
             title = String(localized: "android.notifications_city_drop_title", defaultValue: "Fuel got cheaper in \(city.name), \(city.state.rawValue)")
-            message = drops.map { $0.fuel.localizedName }.joined(separator: " · ")
+            message = PersonalNoticeText.cityDrops(drops)
+        case .weather(let alert, let city):
+            guard host.weatherAlerts.reserveRing(alert) else { return }
+            title = WeatherAlertText.title(alert)
+            message = WeatherAlertText.body(alert, city: city)
         default: return // Vehicles use the existing per-vehicle alert path.
         }
         _ = await present(id: item.id, title: title, body: message, host: host, token: token)
@@ -312,7 +344,7 @@ extension PersonalInboxModel {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        let identifier = "personal-inbox." + IosDeviceProofSigner.sha256Hex(Data(id.utf8))
+        let identifier = Self.deliveryIdentifier(id)
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         do {
             try await center.add(request)
@@ -323,6 +355,10 @@ extension PersonalInboxModel {
             }
             return true
         } catch { return false }
+    }
+
+    static func deliveryIdentifier(_ id: String) -> String {
+        "personal-inbox." + IosDeviceProofSigner.sha256Hex(Data(id.utf8))
     }
 
     private func cleanDelivery() {
@@ -337,226 +373,6 @@ extension PersonalInboxModel {
     }
 }
 #endif
-
-@MainActor
-struct PersonalInboxView: View {
-    @ObservedObject var host: AppStateViewModel
-    @ObservedObject var model: PersonalInboxModel
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
-    @State private var topic: ForumPublicPost?
-    @State private var weekly: PersonalNotice?
-    @State private var targetFailed = false
-    @State private var opening = false
-    @State private var openTask: Task<Void, Never>?
-
-    private var input: PersonalInboxModel.Context? { PersonalInboxModel.Context(host) }
-
-    var body: some View {
-        NavigationStack {
-            CardPage {
-                if let input, input == model.context {
-                    #if os(iOS)
-                    ReminderControls(host: host, model: model, input: input)
-                        .id(input.owner?.sessionFamilyId ?? "guest")
-                    #endif
-                    if model.stale && !model.busy {
-                        NoticeRow(
-                            text: String(localized: "android.notifications_not_refreshed"),
-                            actionLabel: String(localized: "android.action_retry")
-                        ) { Task { await model.refresh(on: host) } }
-                    }
-                    if model.storageError {
-                        Text(String(localized: "inbox.storage_error"))
-                        if !model.stale {
-                            Button(String(localized: "android.action_retry")) { Task { await model.refresh(on: host) } }
-                        }
-                    }
-                    if model.markFailed {
-                        Text(String(localized: "android.notifications_mark_failed"))
-                            .font(.bodySmall)
-                            .foregroundStyle(AbastevoTheme.errorRed)
-                    }
-                    if targetFailed { Text(String(localized: "android.forum_unavailable_hint")) }
-                    if model.busy || opening { ProgressView().frame(maxWidth: .infinity) }
-                    if model.rows.isEmpty && !model.busy && !model.stale {
-                        EmptyStateCard(
-                            icon: "notifications_active_outlined", message: String(localized: "android.notifications_empty_title"),
-                            hint: String(localized: "android.notifications_empty_hint"),
-                            actionLabel: String(localized: "android.notifications_settings"), action: openSystemSettings
-                        )
-                    }
-                    ForEach(model.rows) { row in
-                        Button {
-                            openTask = Task { await open(row, scope: input) }
-                        } label: {
-                            PersonalInboxRow(item: row)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(model.busy || opening)
-                    }
-                    if model.next != nil {
-                        Button(String(localized: "android.feed_load_more")) {
-                            Task { await model.refresh(on: host, more: true) }
-                        }.disabled(model.busy || opening)
-                    }
-                    if input.owner == nil {
-                        NoticeRow(
-                            text: String(localized: "android.notifications_sign_in_hint"),
-                            actionLabel: String(localized: "android.notifications_sign_in_action")
-                        ) { host.activeSheet = .auth }
-                    }
-                } else if input == nil && !host.isAuthWorking {
-                    Button(String(localized: "android.notifications_sign_in_action")) { host.activeSheet = .auth }
-                } else {
-                    ProgressView().frame(maxWidth: .infinity)
-                }
-            }
-            .privacySensitive()
-            .rootPageTitle(String(localized: "android.notifications_screen_title"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { dismiss() }
-                }
-                ToolbarItemGroup(placement: .primaryAction) {
-                    if model.hasUnread, input != nil, input == model.context {
-                        Button { Task { await model.mark(nil, on: host) } } label: { AbIcon("check") }
-                            .disabled(model.busy || opening)
-                            .accessibilityLabel(String(localized: "android.notifications_mark_all_read"))
-                    }
-                    Button { host.activeSheet = .settings } label: { AbIcon("settings_outlined") }
-                        .accessibilityLabel(String(localized: "android.nav_settings"))
-                }
-            }
-            .refreshable { await model.refresh(on: host) }
-            .sheet(item: $weekly) { WeeklyNoticeSheet(host: host, notice: $0) }
-            .task(id: input) {
-                openTask?.cancel()
-                topic = nil
-                weekly = nil
-                targetFailed = false
-                await model.refresh(on: host)
-            }
-            .navigationDestination(isPresented: Binding(
-                get: { topic != nil && input != nil && input == model.context },
-                set: { if !$0 { topic = nil } }
-            )) {
-                if let topic, input != nil, input == model.context {
-                    ForumPostDetailView(viewModel: host, post: topic)
-                }
-            }
-        }
-        .onDisappear { openTask?.cancel() }
-    }
-
-    private func openSystemSettings() {
-        #if os(iOS)
-        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-        #endif
-    }
-
-    private func open(_ row: PersonalNotice, scope: PersonalInboxModel.Context) async {
-        guard !opening, input == scope, model.context == scope else { return }
-        opening = true
-        targetFailed = false
-        defer { opening = false }
-        await model.mark(row, on: host)
-        guard !Task.isCancelled, input == scope, model.context == scope,
-              model.rows.contains(where: { $0.id == row.id }) else { return }
-        switch row.content {
-        case .reply(let id, _, _):
-            do {
-                let post = try await host.socialReadClient().personalReplyTopic(id: id)
-                guard !Task.isCancelled, input == scope, model.context == scope else { return }
-                guard !host.communitySafety.isLocallyHidden(ForumDiscussionModel.postReference(id)) else {
-                    targetFailed = true
-                    return
-                }
-                topic = post
-            } catch {
-                if !Task.isCancelled && input == scope { targetFailed = true }
-            }
-        case .decision:
-            host.activeSheet = .myContributions
-        case .city, .week:
-            weekly = row
-        case .vehicle:
-            host.selectTab(.explore)
-            host.activeSheet = nil
-        }
-    }
-}
-
-private struct PersonalInboxRow: View {
-    let item: PersonalNotice
-    @Environment(\.colorScheme) private var colorScheme
-
-    private func money(_ amount: Int64) -> String {
-        AnpPriceRounding.formatBrl(milli: amount, locale: .current)
-    }
-
-    private var text: (icon: String, title: String, detail: String) {
-        switch item.content {
-        case .reply(_, let title, let author):
-            let detail = author.isEmpty
-                ? String(localized: "android.notifications_forum_reply_body_anonymous", defaultValue: "Someone replied to “\(title)”")
-                : String(localized: "android.notifications_forum_reply_body", defaultValue: "\(author) replied to “\(title)”")
-            return ("forum_outlined", String(localized: "android.notifications_forum_reply_title"), detail)
-        case .decision(let station, let fuel, let accepted):
-            let name = [fuel?.localizedName, station].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-            if accepted {
-                return ("check_circle", String(localized: "android.notifications_contribution_validated_title"),
-                        String(localized: "android.notifications_contribution_validated_body", defaultValue: "\(name) is now confirmed by the community."))
-            }
-            return ("error_outline", String(localized: "android.notifications_contribution_rejected_title"),
-                    String(localized: "android.notifications_contribution_rejected_body", defaultValue: "\(name). Check My contributions for the reason."))
-        case .city(let city, let drops):
-            let detail = drops.map { drop in
-                String(localized: "android.notifications_city_drop_fuel", defaultValue: "\(drop.fuel.localizedName) \(money(drop.price)) (−\(money(drop.difference)))")
-            }.joined(separator: " · ")
-            return ("trending_down",
-                    String(localized: "android.notifications_city_drop_title", defaultValue: "Fuel got cheaper in \(city.name), \(city.state.rawValue)"),
-                    detail)
-        case .week(let week):
-            return ("calendar_month_outlined", String(localized: "android.notifications_new_week_title"),
-                    String(localized: "android.notifications_new_week_body", defaultValue: "Prices for \(AnpWeekText.range(week)) are available."))
-        case .vehicle(let name, let price):
-            return ("trending_down", String(localized: "android.notifications_vehicle_drop_title"),
-                    String(localized: "android.notifications_vehicle_drop_body", defaultValue: "\(name) is now \(money(price))"))
-        }
-    }
-
-    var body: some View {
-        let label = text
-        RowsCard {
-            HStack(alignment: .top, spacing: 12) {
-                AbIcon(label.icon, size: 20)
-                    .foregroundStyle(item.read ? AbastevoTheme.primary(colorScheme) : AbastevoTheme.onPrimary(colorScheme))
-                    .padding(10)
-                    .background(item.read ? .clear : AbastevoTheme.primary(colorScheme), in: Circle())
-                    .overlay { if item.read { Circle().strokeBorder(AbastevoTheme.divider(colorScheme)) } }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 8) {
-                        Text(label.title).font(.titleSmall).fontWeight(item.read ? .semibold : .bold).lineLimit(2)
-                        if !item.read {
-                            Circle().fill(AbastevoTheme.accent(colorScheme)).frame(width: 8, height: 8)
-                                .accessibilityLabel(String(localized: "android.notifications_unread"))
-                        }
-                    }
-                    Text(label.detail).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(colorScheme)).lineLimit(3)
-                    Text(Date(timeIntervalSince1970: Double(item.created) / 1_000), style: .relative)
-                        .font(.labelMedium)
-                        .foregroundStyle(AbastevoTheme.muted(colorScheme))
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(16)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
 
 #if os(iOS)
 extension PersonalInboxModel {
@@ -655,7 +471,9 @@ extension PersonalInboxModel {
     func openReminder(_ id: String, on host: AppStateViewModel) -> PublicWebLinks.Destination? {
         guard let input = Context(host) else { return nil }
         prepare(input)
-        if id == identifier("month"), settings.monthly {
+        if !id.hasPrefix("personal-inbox.driver.") {
+            host.activeSheet = .personalInbox
+        } else if id == identifier("month"), settings.monthly {
             host.activeSheet = .vehiclesLedger
         } else if id == identifier("week"), settings.mileage != nil {
             host.activeSheet = .personalInbox

@@ -148,6 +148,8 @@ final class PublicReadCacheTests: XCTestCase {
         XCTAssertEqual(cache.directory(origin: origin, municipalityCode: "5107925")?.stations, [station])
         XCTAssertEqual(cache.directory(origin: origin, municipalityCode: "5107925")?.savedAtEpochSeconds, 50)
         XCTAssertNil(cache.directory(origin: origin, municipalityCode: "5103403"))
+        cache.saveDirectory(origin: origin, municipalityCode: "5103403", stations: Array(repeating: station, count: 601))
+        XCTAssertEqual(cache.directory(origin: origin, municipalityCode: "5103403")?.stations.count, PublicReadCache.maxStations)
         for index in 0..<(PublicReadCache.maxDirectories + 2) {
             cache.saveDirectory(origin: origin, municipalityCode: "code-\(index)", stations: [])
         }

@@ -229,6 +229,43 @@ final class EnterpriseReturnChecklistTests: XCTestCase {
         XCTAssertNil(held.returnChecklists, "another membership never reads this book")
     }
 
+    /// Android keeps one open check per vehicle; two open trips never share or replace a check.
+    func testEveryOpenTripKeepsItsOwnReturnCheck() throws {
+        let first = trip()
+        let second = trip(id: "7b0e2a54-0000-4000-8000-000000009915")
+        var book = EnterpriseReturnChecklistBook(membershipId: member, enrollmentId: enrollment)
+        try book.remember(applicable())
+        var draft = try book.start(trip: first, nowMillis: now)
+        try draft.update(position: 1, answer: .ok, note: "", nowMillis: now)
+        try draft.update(position: 2, answer: .ok, note: "", nowMillis: now)
+        let envelope = EnterpriseEnvelope(partition: try partition(), membershipId: member, enrollmentId: enrollment,
+                                          operationId: runID, declared: .at(epochMillis: now, zone: .gmt))
+        let command = try draft.complete(envelope: envelope, nowMillis: now)
+        try book.replace(draft, trip: first)
+        XCTAssertEqual(book.bound(to: first), book)
+
+        var other = book.bound(to: second)
+        XCTAssertNil(other.draft)
+        let started = try other.start(trip: second, nowMillis: now)
+        XCTAssertEqual(other.draft, started)
+        XCTAssertEqual(other.bound(to: first).draft, draft)
+        XCTAssertEqual(other.bound(to: first).bound(to: second).draft, started)
+        XCTAssertEqual(other.completion(operationId: command.operationId)?.tripId, first.id)
+        XCTAssertNil(other.completion(operationId: operation))
+        let reopened = try JSONDecoder().decode(EnterpriseReturnChecklistBook.self, from: JSONEncoder().encode(other))
+        XCTAssertEqual(reopened, other)
+
+        // The receipt of a kept check stays while its own trip is open.
+        var held = EnterprisePartitionSnapshot(partition: try partition(), membershipId: member)
+        held.trips = [first, second]
+        held.returnChecklists = other
+        var receipt = EnterpriseQueueItem(operation: command, kind: .checklist, summary: "Fixture", createdAtMillis: now)
+        receipt.status = .accepted
+        XCTAssertFalse(EnterpriseQueue.canDismiss(receipt, in: held))
+        held.trips = [second]
+        XCTAssertTrue(EnterpriseQueue.canDismiss(receipt, in: held))
+    }
+
     func testProtectedSnapshotKeepsBoundRunAndQueueAcrossRestartAndPurge() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
