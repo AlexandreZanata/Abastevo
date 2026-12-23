@@ -7,17 +7,24 @@ public struct EvChargingExploreSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @State private var showingSuggestion = false
+    /// The vehicle whose card opened the page. The page then carries its name, as on Android.
+    @State private var vehicleId: String?
+
+    private var vehicle: VehicleRecord? {
+        viewModel.snapshot.vehicles.first { $0.id == vehicleId }
+    }
 
     public var body: some View {
         NavigationStack {
-            EvExploreContent(app: viewModel, ev: viewModel.evCatalog) { showingSuggestion = true }
-                .rootPageTitle(String(localized: "android.charging_explore_title"))
+            EvExploreContent(app: viewModel, ev: viewModel.evCatalog, vehicle: vehicle) { showingSuggestion = true }
+                .rootPageTitle(vehicle?.name ?? String(localized: "android.charging_explore_title"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         PageBackButton { dismiss() }
                     }
                 }
         }
+        .onFirstAppear { vehicleId = viewModel.evCatalog.takeOpeningVehicle() }
         .pageCover(isPresented: $showingSuggestion) {
             SuggestStationSheetView(viewModel: viewModel, chargingSite: true)
         }
@@ -27,11 +34,14 @@ public struct EvChargingExploreSheetView: View {
 struct EvExploreContent: View {
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var ev: EvCatalogModel
+    let vehicle: VehicleRecord?
     let addSite: () -> Void
     @State private var visibleLimit = 100
 
-    /// Android opens this page from a vehicle and answers for its plug. The iPhone does so when only one car has a plug.
+    /// Android opens this page from a vehicle and answers for its plug. Opened from the map, the iPhone does so when
+    /// only one car has a plug.
     private var vehicleConnector: ChargingConnector? {
+        if let vehicle { return vehicle.chargeConnector }
         let plugs = app.snapshot.vehicles.filter { $0.propulsion.supportsElectric }.compactMap(\.chargeConnector)
         return plugs.count == 1 ? plugs.first : nil
     }
@@ -46,7 +56,7 @@ struct EvExploreContent: View {
                 label: String(localized: "ev.catalog.scope"), options: EvCatalogScope.allCases.map { ($0, $0.label) }, selection: $ev.scope
             )
             EvExploreFilters(filter: $ev.filter)
-            EvCatalogRefresh(app: app, ev: ev)
+            EvCatalogRefresh(app: app, ev: ev, vehicle: vehicle)
             if ev.isLoading || (ev.snapshot == nil && ev.isRefreshing) {
                 ProgressView().controlSize(.large).frame(maxWidth: .infinity).padding(.vertical, 24)
             } else if places.isEmpty {
@@ -155,6 +165,7 @@ private struct EvExploreFilters: View {
 private struct EvCatalogRefresh: View {
     @ObservedObject var app: AppStateViewModel
     @ObservedObject var ev: EvCatalogModel
+    let vehicle: VehicleRecord?
 
     var body: some View {
         if let progress = ev.refreshProgress {
@@ -176,9 +187,9 @@ private struct EvCatalogRefresh: View {
         }
     }
 
-    /// Android opens this page from a vehicle. Here it offers the cars that charge.
+    /// For the vehicle that opened the page. Opened from the map, it offers the cars that charge.
     @ViewBuilder private var homeCharging: some View {
-        let cars = app.snapshot.vehicles.filter(\.propulsion.supportsElectric)
+        let cars = vehicle.map { [$0] } ?? app.snapshot.vehicles.filter(\.propulsion.supportsElectric)
         if cars.count > 1 {
             HomeChargingChoice(app: app, cars: cars)
         } else if let car = cars.first {
