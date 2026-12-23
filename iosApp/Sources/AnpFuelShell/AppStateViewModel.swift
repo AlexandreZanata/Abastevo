@@ -1489,25 +1489,24 @@ public final class AppStateViewModel: ObservableObject {
         vehicleDetailsRevision = UUID()
     }
 
-    public func removeVehicles(_ vehicleIds: Set<String>) {
-        var next = snapshot
-        for id in vehicleIds where !snapshot.hasOpenShift(vehicleId: id) {
-            do {
-                try ledger.removeEstimatedEfficiency(for: [id])
-                try vehicleDetails.remove(id: id)
-                anpSurvey.cancelVehiclePriceDrop(vehicleId: id)
-                next.vehicles.removeAll { $0.id == id }
-            } catch {
-                bannerMessage = VehicleEditorError.storageUnavailable.message
-            }
-        }
+    /// False when a write failed. The vehicles then stay with their photo and price alert, and the garage says so.
+    @discardableResult
+    public func removeVehicles(_ vehicleIds: Set<String>) -> Bool {
+        let (next, removed) = snapshot.removingVehicles(vehicleIds)
         do {
+            // The list is written first: a full phone refuses that write before any photo is gone.
             try store.saveChecked(next)
-            snapshot = next
-            driverGPS.verifyOwner()
+            for id in removed { try vehicleDetails.remove(id: id) }
         } catch {
-            bannerMessage = VehicleEditorError.storageUnavailable.message
+            store.save(snapshot)
+            return false
         }
+        snapshot = next
+        for id in removed { anpSurvey.cancelVehiclePriceDrop(vehicleId: id) }
+        // A number left behind belongs to an identifier that no vehicle uses again. Logout erases it.
+        try? ledger.removeEstimatedEfficiency(for: removed)
+        driverGPS.verifyOwner()
+        return true
     }
 
     /// Logout and account deletion purge the departing owner's photos and preferences at this

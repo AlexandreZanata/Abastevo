@@ -27,6 +27,8 @@ public enum LedgerFormError: String, Error, Equatable, Sendable {
     case tariffInvalid = "tariff-invalid"
     case stationInvalid = "station-invalid"
     case recordInvalid = "record-invalid"
+    /// The write failed. The form keeps what was typed.
+    case notSaved = "not-saved"
 
     public var localizedMessage: String {
         switch self {
@@ -48,6 +50,7 @@ public enum LedgerFormError: String, Error, Equatable, Sendable {
         case .tariffInvalid: return String(localized: "android.ledger_entry_validation_tariff", bundle: CoreLocalization.bundle)
         case .stationInvalid: return String(localized: "android.ledger_entry_validation_station", bundle: CoreLocalization.bundle)
         case .recordInvalid: return String(localized: "ledger.form.invalidRecord", bundle: CoreLocalization.bundle)
+        case .notSaved: return String(localized: "ledger.form.notSaved", bundle: CoreLocalization.bundle)
         }
     }
 }
@@ -86,7 +89,7 @@ public struct LedgerEntryForm: Equatable, Sendable {
         totalText: String = "",
         unitPriceText: String = "",
         fill: LedgerFill = .full,
-        category: LedgerExpenseCategory = .maintenance,
+        category: LedgerExpenseCategory = .other,
         energyKwhText: String = "",
         socStartText: String = "",
         socEndText: String = "",
@@ -119,24 +122,26 @@ public struct LedgerEntryForm: Equatable, Sendable {
     public static let maximumTollCentavos: Int64 = 10_000_000
 
     /// A toll expense with the amount of a route; nothing is saved before the person confirms.
-    public static func tollExpense(centavos: Int64, vehicleId: String?, occurredAtMillis: Int64) -> LedgerEntryForm? {
+    public static func tollExpense(
+        centavos: Int64, vehicleId: String?, occurredAtMillis: Int64, separator: String = ","
+    ) -> LedgerEntryForm? {
         guard (1...maximumTollCentavos).contains(centavos) else { return nil }
         return LedgerEntryForm(
             vehicleId: vehicleId,
             kind: .expense,
             occurredAtMillis: occurredAtMillis,
-            totalText: LedgerUnits.formatScaled(centavos, fractionDigits: 2),
+            totalText: LedgerUnits.formatScaled(centavos, fractionDigits: 2, separator: separator),
             category: .tolls
         )
     }
 
-    /// Prefilled text for an existing record (exact values, comma decimals).
-    public static func editing(_ record: LedgerEntryRecord) -> LedgerEntryForm {
+    /// Prefilled text for an existing record: exact values, without grouping signs. See `LedgerUnits.inputSeparator`.
+    public static func editing(_ record: LedgerEntryRecord, separator: String = ",") -> LedgerEntryForm {
         func money(_ value: Int64?) -> String {
-            value.map { LedgerUnits.formatScaled($0, fractionDigits: 2) } ?? ""
+            value.map { LedgerUnits.formatScaled($0, fractionDigits: 2, separator: separator) } ?? ""
         }
         func milli(_ value: Int64?) -> String {
-            value.map { LedgerUnits.formatScaled($0, fractionDigits: 3) } ?? ""
+            value.map { LedgerUnits.formatScaled($0, fractionDigits: 3, separator: separator) } ?? ""
         }
         var form = LedgerEntryForm(
             vehicleId: record.vehicleId,
@@ -214,10 +219,10 @@ public struct LedgerEntryForm: Equatable, Sendable {
         let odometerField = Self.field(odometerKmText) { LedgerUnits.parseKilometres($0, maximumMetres: maxOdometer) }
         if odometerField.isInvalid { return .failure(.odometerInvalid) }
         let odometer = odometerField.value
+        if let refusal = Self.refusal(of: kind, for: vehicle.propulsion) { return .failure(refusal) }
         let record: LedgerEntryRecord
         switch kind {
         case .refuel:
-            guard vehicle.propulsion.supportsFuel else { return .failure(.refuelUnavailable) }
             guard let chosen = fuel ?? LedgerFuel.from(vehicleFuel: vehicle.primaryFuel) else {
                 return .failure(.fuelRequired)
             }
@@ -242,7 +247,6 @@ public struct LedgerEntryForm: Equatable, Sendable {
                 opensOdometerSegment: opensOdometerSegment, missedFillBefore: missedFillBefore
             )
         case .charge:
-            guard vehicle.propulsion.supportsElectric else { return .failure(.chargeUnavailable) }
             let energyField = Self.field(energyKwhText, LedgerUnits.parseWh(fromKwh:))
             if energyField.isInvalid { return .failure(.energyInvalid) }
             let totalField = Self.field(totalText, LedgerUnits.parseCentavos)

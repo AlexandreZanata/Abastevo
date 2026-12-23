@@ -107,7 +107,9 @@ public struct AbastevoRootView: View {
                 .fullScreenCover(item: $viewModel.navigationDestination) { destination in
                     ActiveNavigationSheetView(viewModel: viewModel, destination: destination).abastevoDefaults()
                 }
-                .holdsPages(at: PagePlace(app: viewModel, level: 0) { AnyView(sheetDestination($0)) })
+                .holdsPages(at: PagePlace(app: viewModel, level: 0) { page in
+                    AnyView(sheetDestination(page).modifier(AppNotice(viewModel: viewModel)))
+                })
                 .environment(\.tabOpener, TabOpener(open: { openTab($0) }))
             }
         }
@@ -135,6 +137,7 @@ public struct AbastevoRootView: View {
         .onChange(of: viewModel.activeSheet) { _, sheet in
             if sheet != .locationPicker { linkedCity = nil }
         }
+        .onChange(of: viewModel.bannerMessage) { _, message in AppNotice.announce(message) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 viewModel.recheckTerms()
@@ -221,6 +224,7 @@ public struct AbastevoRootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .modifier(AppNotice(viewModel: viewModel))
 
             AbastevoBottomTabBar(
                 selectedTab: viewModel.selectedTab,

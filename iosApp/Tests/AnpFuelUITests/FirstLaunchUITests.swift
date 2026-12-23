@@ -999,11 +999,14 @@ final class FirstLaunchUITests: XCTestCase {
         page("form", tab: "explore", [garage, "Carro exemplo"], in: app, parts: 3)
         searchSheet("consumption-search", opensWith: app.buttons[text("android.consumption_find")].firstMatch,
                     field: "consumption_search", query: "onix", finds: "onix", in: app)
+        page("vehicle-charging", tab: "explore", [garage, "android.charging_explore_title"], in: app, parts: 2)
         page("entries", tab: "explore", [garage, "android.ledger_entries_title"], in: app, parts: 2)
         page("entry-form", tab: "explore", [garage, "android.ledger_entries_title", "android.ledger_entry_add_refuel"], in: app, parts: 3)
         page("month-records", tab: "explore", [garage, "android.ledger_entries_title", "android.monthly_open"], in: app, parts: 3)
 
         page("driver-choice", tab: "profile", ["android.driver_hub_title"], in: app, parts: 2)
+        page("driver-refuel-refused", tab: "profile", ["android.driver_hub_title", "Elétrico exemplo", "android.driver_hub_quick_refuel"],
+             in: app, parts: 2)
         page("driver-work", tab: "profile", ["android.driver_hub_title", "Carro exemplo", "android.driver_hub_open_work"], in: app, parts: 6)
         searchSheet("motor-oil", opensWith: app.buttons["motor_oil"].firstMatch,
                     field: "motor_oil_search", query: "modelo", finds: "Óleo Modelo", in: app)

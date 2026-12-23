@@ -544,7 +544,7 @@ class IosAppIntegrityTests(unittest.TestCase):
         hub = profile.split("public struct DriverHubSheetView: View {", 1)[1].split("private struct DriverAccessCard", 1)[0]
         self.assertIn("vehicles.count == 1 ? vehicles.first : vehicles.first { $0.id == chosenVehicleId }", hub)
         self.assertEqual(hub.count("existing: nil, vehicleId: vehicle.id"), 2)
-        self.assertIn(".disabled(ledgerVehicleId == nil)", editor)
+        self.assertIn("EntryFormActions(isDisabled: ledgerVehicleId == nil, save: save, cancel: { dismiss() })", editor)
         self.assertNotIn('?? "default"', views)
         # Indicators come only from the exact Core port of Android MonthlyIndicators; the former
         # "unavailable" placeholder is gone and every unknown result keeps its reason.
@@ -554,6 +554,11 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertIn("LedgerCoordinator.reasonLabel(reason)", views)
         coordinator = (shell / "LedgerCoordinator.swift").read_text(encoding="utf-8")
         self.assertIn("try LedgerIndicators.monthly(", coordinator)
+        # An entry is saved, changed or deleted only by a write that reports its failure.
+        entries = coordinator.split("// MARK: - Entries", 1)[1]
+        self.assertNotIn("host.persist()", entries)
+        self.assertNotIn("host.snapshot.ledgerEntries =", entries)
+        self.assertIn("if let existing, !ledger.delete(existing) {", editor)
         form = (core / "LedgerEntryForm.swift").read_text(encoding="utf-8")
         self.assertIn("guard let vehicleId, let vehicle = vehicles.first(where: { $0.id == vehicleId }) else {", form)
         self.assertNotIn("Double(", form)

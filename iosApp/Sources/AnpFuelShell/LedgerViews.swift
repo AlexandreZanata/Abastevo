@@ -137,6 +137,7 @@ struct LedgerHomeView: View {
     @State private var signsIn = false
     @State private var teaser: PlanTeaser?
     @State private var premiumContext: VehicleEditorContext?
+    @State private var removalFailed = false
 
     private var hasRoom: Bool { viewModel.snapshot.vehicles.count < VehicleAdmissionRule.technicalCeiling }
 
@@ -153,6 +154,8 @@ struct LedgerHomeView: View {
                             SkeletonCard(height: 150)
                             SkeletonCard(height: 150)
                         }
+                    } else if removalFailed {
+                        ErrorStateView(message: VehicleEditorError.storageUnavailable.message) { removalFailed = false }
                     } else {
                         garage
                     }
@@ -185,7 +188,9 @@ struct LedgerHomeView: View {
                 isPresented: Binding(get: { pendingVehicle != nil }, set: { if !$0 { pendingVehicle = nil } }),
                 presenting: pendingVehicle
             ) { vehicle in
-                Button(String(localized: "android.vehicle_delete"), role: .destructive) { viewModel.removeVehicles([vehicle.id]) }
+                Button(String(localized: "android.vehicle_delete"), role: .destructive) {
+                    removalFailed = !viewModel.removeVehicles([vehicle.id])
+                }
                 Button(String(localized: "android.action_cancel"), role: .cancel) {}
             } message: { _ in
                 Text(String(localized: "android.vehicle_delete_confirm"))
@@ -214,7 +219,7 @@ struct LedgerHomeView: View {
                 VehicleCard(
                     viewModel: viewModel, vehicle: vehicle,
                     edit: { page = .edit(vehicle.id) }, openRecords: { page = .records(vehicle.id) },
-                    openCharging: { viewModel.activeSheet = .evExplore }, delete: { askDeletion(of: vehicle) }
+                    openCharging: { openCharging(for: vehicle) }, delete: { askDeletion(of: vehicle) }
                 )
             }
             if !hasRoom {
@@ -229,6 +234,11 @@ struct LedgerHomeView: View {
                 icon: "receipt_long", title: String(localized: "ledger.cloud_export"), subtitle: syncSubtitle
             ) { page = .allRecords }
         }
+    }
+
+    private func openCharging(for vehicle: VehicleRecord) {
+        viewModel.evCatalog.prepare(for: vehicle)
+        viewModel.activeSheet = .evExplore
     }
 
     private func askDeletion(of vehicle: VehicleRecord) {
@@ -348,6 +358,7 @@ private struct VehicleRecordsView: View {
         .pageTitle(vehicle.name)
         .navigationDestination(item: $page) { destination($0) }
         .ledgerEntryDeletion($pendingDelete, ledger: ledger)
+        .onFirstAppear { ledger.dismissEntryIssue() }
         .alert(String(localized: "android.ledger_entry_reset_title"), isPresented: $confirmsNewSegment) {
             // The segment belongs to a reading, so it starts with the next record.
             Button(String(localized: "android.vehicle_save")) { page = .add(mainKind, opensSegment: true) }
@@ -401,6 +412,7 @@ private struct VehicleRecordsView: View {
                         edit: { page = .edit(entry.id) }, delete: { pendingDelete = entry }, gap: { gapEntry = entry }
                     )
                 }
+                LedgerEntryIssueLine(ledger: ledger)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -419,12 +431,13 @@ private struct VehicleRecordsView: View {
     }
 
     /// iOS queues by itself once the cloud copy is on, so a waiting entry leads to that choice or to its conflict.
+    /// So does an entry of a dataset that is paused, or one that could not be queued.
     private func queue(_ entry: LedgerEntryRecord) {
-        if ledger.status(of: entry) == .localOnly, ledger.syncState?.enabled == true {
+        if ledger.status(of: entry) == .localOnly, let dataset = entry.dataset, ledger.canResolve(dataset) {
             ledger.syncNow()
-        } else {
-            page = .sync
+            if ledger.status(of: entry) != .localOnly { return }
         }
+        page = .sync
     }
 
     @ViewBuilder
@@ -526,10 +539,12 @@ private struct AllLedgerRecordsView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                LedgerEntryIssueLine(ledger: ledger)
             }
         }
         .pageTitle(String(localized: "ledger.cloud_export"))
         .ledgerEntryDeletion($pendingDelete, ledger: ledger)
+        .onFirstAppear { ledger.dismissEntryIssue() }
     }
 }
 
@@ -553,6 +568,21 @@ private extension View {
             Button(String(localized: "android.action_cancel"), role: .cancel) {}
         } message: { _ in
             Text(String(localized: "android.ledger_entry_delete_message"))
+        }
+    }
+}
+
+/// Android closes the list of entries with the reason a change was not kept.
+private struct LedgerEntryIssueLine: View {
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var ledger: LedgerCoordinator
+
+    var body: some View {
+        if let issue = ledger.entryIssue {
+            Text(issue)
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.error(scheme))
+                .accessibilityIdentifier("ledger_entry_issue")
         }
     }
 }
@@ -592,6 +622,7 @@ struct LedgerEntryRow: View {
     }
 }
 
+@MainActor
 struct LedgerEntryEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
@@ -616,9 +647,11 @@ struct LedgerEntryEditorView: View {
         self._ledger = ObservedObject(wrappedValue: ledger)
         self.existing = existing
         let nowMillis = Int64(Date().timeIntervalSince1970 * 1000)
-        var base = existing.map { LedgerEntryForm.editing($0) } ?? LedgerEntryForm(kind: kind, occurredAtMillis: nowMillis)
+        let separator = LedgerUnits.inputSeparator(.current)
+        var base = existing.map { LedgerEntryForm.editing($0, separator: separator) }
+            ?? LedgerEntryForm(kind: kind, occurredAtMillis: nowMillis)
         if let tollCentavos, let toll = LedgerEntryForm.tollExpense(
-            centavos: tollCentavos, vehicleId: vehicleId, occurredAtMillis: nowMillis
+            centavos: tollCentavos, vehicleId: vehicleId, occurredAtMillis: nowMillis, separator: separator
         ) {
             base = toll
         }
@@ -628,6 +661,9 @@ struct LedgerEntryEditorView: View {
         self._form = State(initialValue: base)
         self._occurredAt = State(initialValue: Date(timeIntervalSince1970: TimeInterval(base.occurredAtMillis) / 1000))
         self._ledgerVehicleId = State(initialValue: existing?.vehicleId ?? vehicleId)
+        // The driver hub offers a refuel for every car, so an electric one hears at once that it takes no fuel.
+        let vehicle = existing == nil ? viewModel.snapshot.vehicles.first { $0.id == vehicleId } : nil
+        self._refused = State(initialValue: vehicle.flatMap { LedgerEntryForm.refusal(of: base.kind, for: $0.propulsion) })
     }
 
     private var selectedVehicle: VehicleRecord? {
@@ -668,13 +704,12 @@ struct LedgerEntryEditorView: View {
                 case .odometer: EmptyView()
                 }
                 LedgerCommonFields(form: $form, errors: errors)
-                if let general = errors.text(.vehicleRequired, .refuelUnavailable, .chargeUnavailable, .kindUnsupported, .recordInvalid) {
+                if let general = errors.text(.vehicleRequired, .refuelUnavailable, .chargeUnavailable, .kindUnsupported, .recordInvalid, .notSaved) {
                     errorLine(general)
                 }
             }
             extras
-            EntryFormActions(isDisabled: false, save: save, cancel: { dismiss() })
-                .disabled(ledgerVehicleId == nil)
+            EntryFormActions(isDisabled: ledgerVehicleId == nil, save: save, cancel: { dismiss() })
             if existing != nil {
                 Button(String(localized: "ledger.delete_entry"), role: .destructive) { confirmDelete = true }
                     .buttonStyle(.abastevoText)
@@ -684,10 +719,11 @@ struct LedgerEntryEditorView: View {
         .pageTitle(existing == nil ? String(localized: "android.ledger_entry_add_title") : String(localized: "android.ledger_entry_edit_title"))
         .alert(String(localized: "android.ledger_entry_delete_confirm"), isPresented: $confirmDelete) {
             Button(String(localized: "android.vehicle_delete"), role: .destructive) {
-                if let existing {
-                    ledger.delete(existing)
+                if let existing, !ledger.delete(existing) {
+                    refused = .notSaved
+                } else {
+                    dismiss()
                 }
-                dismiss()
             }
             Button(String(localized: "android.action_cancel"), role: .cancel) {}
         } message: {

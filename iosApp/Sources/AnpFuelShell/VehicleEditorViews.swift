@@ -56,6 +56,10 @@ struct VehicleEditorView: View {
     @State private var showPermissionsHint = false
     @State private var saving = false
     @State private var saveTask: Task<Void, Never>?
+    @State private var asksPremium = false
+    @State private var showPremium = false
+    @State private var signsIn = false
+    @State private var teaser: PlanTeaser?
 
     var body: some View {
         CardPage(spacing: 16) {
@@ -98,7 +102,12 @@ struct VehicleEditorView: View {
         }
         .pageTitle(existing == nil ? String(localized: "android.vehicle_add") : String(localized: "android.vehicle_edit"))
         .task { load() }
+        .task(id: loaded) { await hintDeniedNotices() }
         .task(id: pickerItem) { await preparePhoto(pickerItem) }
+        .modifier(GaragePremiumOffer(
+            viewModel: viewModel, isAsking: $asksPremium, isOpen: $showPremium, signsIn: $signsIn, teaser: teaser,
+            open: {}, returned: returnedFromPremium
+        ))
         .onChange(of: viewModel.vehicleEditorContext) { _, _ in
             dismiss()
         }
@@ -243,13 +252,13 @@ struct VehicleEditorView: View {
         titled(String(localized: "android.vehicle_photo_label")) {
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(AbastevoTheme.cardBackground(scheme))
+                    .fill(AbastevoTheme.placeholder(scheme))
                     .frame(width: 96, height: 96)
                     .overlay {
                         if loadingPhoto {
                             ProgressView().accessibilityLabel(String(localized: "android.vehicle_photo_label"))
                         } else if let photo = displayedPhoto {
-                            VehiclePhotoPreview(data: photo)
+                            VehiclePhotoPreview(data: photo, fills: true)
                         } else {
                             AbIcon("directions_car").foregroundStyle(AbastevoTheme.muted(scheme))
                         }
@@ -262,7 +271,7 @@ struct VehicleEditorView: View {
                     }
                     .buttonStyle(.abastevoOutlined)
                     if displayedPhoto != nil {
-                        Button(String(localized: "android.vehicle_remove_photo"), role: .destructive) {
+                        Button(String(localized: "android.vehicle_remove_photo")) {
                             pickerItem = nil
                             photoChoice = .remove
                         }
@@ -299,6 +308,13 @@ struct VehicleEditorView: View {
         } catch {
             issue = VehicleEditorError.storageUnavailable.message
         }
+    }
+
+    /// An alert that is on looks active, although the phone refuses its notices.
+    private func hintDeniedNotices() async {
+        guard loaded, draft.priceDropAlertEnabled else { return }
+        let denied = await viewModel.anpSurvey.priceDropNoticesAreDenied()
+        if denied, draft.priceDropAlertEnabled, context == viewModel.vehicleEditorContext { showPermissionsHint = true }
     }
 
     private func preparePhoto(_ choice: PhotosPickerItem?) async {
@@ -348,7 +364,29 @@ struct VehicleEditorView: View {
             defer { saving = false }
             await viewModel.ledger.refreshPremiumProof()
             guard !Task.isCancelled, context == viewModel.vehicleEditorContext else { return }
+            guard !needsPremium else {
+                teaser = await PlanPreview.teaser(viewModel)
+                asksPremium = !Task.isCancelled && context == viewModel.vehicleEditorContext
+                return
+            }
             commit(context)
+        }
+    }
+
+    /// The slot can be lost while the form is open. The offer then covers the form, and what was typed stays.
+    private var needsPremium: Bool {
+        switch viewModel.ledger.admissionForNewVehicle() {
+        case .premiumRequired, .hostedAuthorityRequired: return true
+        case .accept, .capacityExceeded: return false
+        }
+    }
+
+    private func returnedFromPremium() {
+        if signsIn {
+            signsIn = false
+            viewModel.activeSheet = .auth
+        } else {
+            Task { await viewModel.ledger.refreshPremiumProof() }
         }
     }
 
@@ -423,7 +461,7 @@ struct VehicleThumbnail: View {
 
 struct VehiclePhotoPreview: View {
     let data: Data
-    /// A thumbnail crops the photo to its square; the form shows the whole photo.
+    /// The square of a vehicle crops the photo. Other places show it whole.
     var fills = false
 
     var body: some View {

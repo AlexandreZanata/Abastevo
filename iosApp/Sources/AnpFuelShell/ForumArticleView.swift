@@ -52,6 +52,7 @@ public struct ForumPostDetailView: View {
         }
         .pageTitle(String(localized: "android.forum_detail_title"))
         .toolbar { barItems }
+        .onFirstAppear { safety.dismissNotice() }
         .modifier(ForumArticleReads(viewModel: viewModel, safety: safety, discussion: discussion))
         .task(id: viewModel.forumScreenScope) {
             editing = nil

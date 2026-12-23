@@ -238,14 +238,22 @@ struct FormField: View {
     private let prompt: String
     private let axis: Axis
     private let isSecure: Bool
+    private let prefix: String?
+    private let suffix: String?
 
-    /// `prompt` is the example shown while an empty field is being edited.
-    init(_ label: String, text: Binding<String>, prompt: String = "", axis: Axis = .horizontal, isSecure: Bool = false) {
+    /// `prompt` is the example shown while an empty field is being edited. `prefix` and `suffix` are a unit the
+    /// label already names, so only the eye needs them.
+    init(
+        _ label: String, text: Binding<String>, prompt: String = "", axis: Axis = .horizontal, isSecure: Bool = false,
+        prefix: String? = nil, suffix: String? = nil
+    ) {
         self.label = label
         _text = text
         self.prompt = prompt
         self.axis = axis
         self.isSecure = isSecure
+        self.prefix = prefix
+        self.suffix = suffix
     }
 
     var body: some View {
@@ -260,6 +268,7 @@ struct FormField: View {
         }
         .focused($isFocused)
         .textFieldStyle(.plain)
+        .modifier(FieldUnits(prefix: floats ? prefix : nil, suffix: floats ? suffix : nil))
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(minHeight: 52)
@@ -297,6 +306,24 @@ struct FormField: View {
         caption
             .padding(.horizontal, 12)
             .alignmentGuide(.top) { $0[VerticalAlignment.center] }
+    }
+}
+
+private struct FieldUnits: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    let prefix: String?
+    let suffix: String?
+
+    func body(content: Content) -> some View {
+        HStack(spacing: 4) {
+            if let prefix { unit(prefix) }
+            content
+            if let suffix { unit(suffix) }
+        }
+    }
+
+    private func unit(_ text: String) -> some View {
+        Text(verbatim: text).foregroundStyle(AbastevoTheme.muted(scheme)).accessibilityHidden(true)
     }
 }
 

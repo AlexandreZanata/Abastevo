@@ -209533,6 +209533,59 @@
           }
         }
       }
+    },
+    "android.ledger_sync_resolved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choice applied. Queued changes still await server acknowledgement."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha aplicada. As alterações na fila ainda aguardam confirmação do servidor."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elección aplicada. Los cambios en cola aún esperan confirmación del servidor."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswahl angewendet. Änderungen warten noch auf die Serverbestätigung."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choix appliqué. Les modifications attendent encore un accusé du serveur."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択を適用しました。送信待ちの変更はまだサーバー確認待ちです。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбор применён. Изменения в очереди ещё ожидают подтверждения сервера."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择已应用。队列中的更改仍等待服务器确认。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

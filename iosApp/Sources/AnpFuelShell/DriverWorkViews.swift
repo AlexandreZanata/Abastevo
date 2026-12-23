@@ -33,6 +33,10 @@ struct DriverWorkView: View {
                     MotorOilCard(viewModel: viewModel)
                     FinishedShifts(shifts: finishedShifts)
                 }
+            } else if model.loadFailed {
+                unreadablePage
+            } else {
+                ProgressView().frame(maxWidth: .infinity).accessibilityLabel(String(localized: "android.a11y_loading"))
             }
         }
         .id(ownerKey)
@@ -71,6 +75,18 @@ struct DriverWorkView: View {
         }
         Button(String(localized: "android.driver_removed_return")) { dismiss() }
             .buttonStyle(.abastevoWideFilled)
+    }
+
+    /// The message may be closed, so the page keeps the ways to go on.
+    @ViewBuilder
+    private var unreadablePage: some View {
+        Button(String(localized: "android.action_retry")) {
+            model.clearMessage()
+            model.open()
+        }
+        .buttonStyle(.abastevoWideFilled)
+        Button(String(localized: "android.driver_removed_return")) { dismiss() }
+            .buttonStyle(.abastevoWideOutlined)
     }
 }
 
