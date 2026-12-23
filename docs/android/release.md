@@ -96,6 +96,22 @@ Publication reads back GitHub asset digests before exposing a draft. Existing
 published assets are immutable to this workflow. AAB generation and iOS are not
 part of this channel.
 
+### APK size
+
+`verifyReleaseApkSize` measures the unsigned APK; the signature adds about 33 KB.
+Android keeps `resources.arsc` and the native libraries without compression, so a
+text costs its full length in every language. One rule in `app/build.gradle.kts`
+keeps waste out:
+
+- `resourceConfigurations` lists the eight languages of the app. The map engine
+  and the AndroidX and Google libraries translate their own texts into about 90
+  others, 5 MB that no screen shows. `zh-rTW` stays only because Android puts a
+  phone's Traditional Chinese first when the APK has a resource in it; without
+  one, a phone with Traditional Chinese and then English would open in English.
+
+To see where the bytes are, compare `unzip -v` of two release APKs, and
+`aapt2 dump resources` of both for the texts.
+
 Run release-rule tests without signing secrets:
 
 ```sh
@@ -136,7 +152,9 @@ per-language splits by default, so a phone in English received only the
 English strings and every other flag fell back to English (found on Play
 3.1.60). The app therefore keeps all languages in the base APK
 (`android { bundle { language { enableSplit = false } } }` in
-`app/build.gradle.kts`). The string resources add well under 1 MB.
+`app/build.gradle.kts`). The build also names the languages to keep
+([APK size](#apk-size)); a new flag in Settings needs its qualifier there, and
+`locale_contract.py` fails without it.
 
 Three checks keep the contract:
 

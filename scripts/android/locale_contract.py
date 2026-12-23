@@ -7,7 +7,8 @@ touching the system language. Google Play installs an App Bundle as
 per-language splits by default, so a phone in English receives only the
 English strings: picking another flag then restarts the screen in English.
 The app therefore ships every language in its base APK, and each supported
-tag must have its own string resources.
+tag must have its own string resources and pass the language filter of the
+build, which drops the languages that only libraries translate.
 
 Three checks keep this true:
 - `check_source(root)` runs in quick-verify on the source tree;
@@ -41,6 +42,8 @@ _LANGUAGE_BLOCK = re.compile(
     re.DOTALL,
 )
 
+_LANGUAGE_FILTER = re.compile(r'\bresourceConfigurations\s*\+=\s*setOf\(([^)]*)\)')
+
 
 def supported_tags(source: str) -> list[str]:
     """Tags of the flags offered in Settings, in their declared order."""
@@ -66,6 +69,12 @@ def bundle_keeps_languages(gradle: str) -> bool:
     return _LANGUAGE_BLOCK.search(gradle) is not None
 
 
+def kept_languages(gradle: str) -> set[str]:
+    """Qualifiers that the build keeps from the app and its libraries; empty without a filter."""
+    found = _LANGUAGE_FILTER.search(gradle)
+    return set(re.findall(r'"([^"]+)"', found.group(1))) if found else set()
+
+
 def check_source(root: Path = ROOT) -> list[str]:
     """Return every contract violation in the source tree (empty when it holds)."""
     problems = []
@@ -76,7 +85,14 @@ def check_source(root: Path = ROOT) -> list[str]:
             'Play would install only the device language (B-BR-LOCALE-01)',
         )
     tags = supported_tags((root / SUPPORTED_LOCALE).read_text(encoding='utf-8'))
+    kept = kept_languages(gradle)
     for tag in tags:
+        qualifier = resource_dir(tag).partition('-')[2] or 'en'
+        if qualifier not in kept:
+            problems.append(
+                f'{tag}: {APP_BUILD} resourceConfigurations lacks "{qualifier}"; '
+                'the build would drop this language (B-BR-LOCALE-01)',
+            )
         strings = root / RESOURCES / resource_dir(tag) / 'strings.xml'
         if not strings.is_file():
             problems.append(f'{tag}: {strings.relative_to(root)} is missing')

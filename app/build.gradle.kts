@@ -124,6 +124,10 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = automatedVersionCode?.toInt() ?: 4
         versionName = automatedVersionName ?: "3.1.0"
+        // B-BR-LOCALE-01: the languages of SupportedLocale.kt. Libraries bring about 90 more, which the app never shows,
+        // and resources.arsc is stored without compression: docs/android/release.md#apk-size. zh-rTW is not offered, but
+        // Android needs a resource in it to put Traditional Chinese first, which opens the app in Chinese.
+        resourceConfigurations += setOf("en", "pt-rBR", "es", "fr", "de", "ja", "ru", "zh-rCN", "zh-rTW")
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"$googleServerClientId\"")
         buildConfigField("boolean", "PLAY_STORE_BUILD", (androidDistribution == "play").toString())
         buildConfigField("String", "FIREBASE_APP_ID", "\"$firebaseAppId\"")

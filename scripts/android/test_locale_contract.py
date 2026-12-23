@@ -46,6 +46,31 @@ class LocaleContract(unittest.TestCase):
         self.assertEqual(locale_contract.resource_dir('zh-CN'), 'values-zh-rCN')
         self.assertEqual(locale_contract.resource_dir('ja'), 'values-ja')
 
+    def test_language_filter_keeps_every_language_of_the_app(self):
+        gradle = (locale_contract.ROOT / locale_contract.APP_BUILD).read_text(encoding='utf-8')
+        kept = locale_contract.kept_languages(gradle)
+        self.assertLessEqual({'en', 'pt-rBR', 'es', 'fr', 'zh-rCN', 'ru', 'de', 'ja'}, kept)
+        # A phone that lists Traditional Chinese before English opens in Chinese only while the APK has such a resource.
+        self.assertIn('zh-rTW', kept)
+        self.assertEqual(locale_contract.kept_languages('android { }'), set())
+
+    def test_language_dropped_by_the_filter_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for relative in (locale_contract.APP_BUILD, locale_contract.SUPPORTED_LOCALE):
+                (root / relative).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(locale_contract.ROOT / relative, root / relative)
+            for tag in locale_contract.supported_tags((root / locale_contract.SUPPORTED_LOCALE).read_text()):
+                strings = root / locale_contract.RESOURCES / locale_contract.resource_dir(tag) / 'strings.xml'
+                strings.parent.mkdir(parents=True, exist_ok=True)
+                strings.write_text('<resources/>')
+            gradle = root / locale_contract.APP_BUILD
+            gradle.write_text(gradle.read_text().replace('"ja", ', '', 1))
+            problems = locale_contract.check_source(root)
+            self.assertEqual(len(problems), 1)
+            self.assertIn('ja: ', problems[0])
+            self.assertIn('B-BR-LOCALE-01', problems[0])
+
     def test_missing_gradle_rule_or_language_resources_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
