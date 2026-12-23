@@ -118,7 +118,8 @@ funcionário" is found, "Novo" is not.
    Add a missing icon to `shell.mjs`: one line of 1.8, 24 by 24.
 3. In the build, write the files of `PORTAL_FILES` next to the other assets and
    load `portal.css` before the portal's own stylesheet and `portal.js` before
-   its own script.
+   its own script. Put `fontHints` of `site-chrome.mjs` before the stylesheets:
+   without it a first visit keeps the system font.
 4. Give each page an element with an id, one title and one sentence. Show one
    page at a time and set `aria-current` on its link.
 5. Hide the links the session may not open and mark the denied parts of a page

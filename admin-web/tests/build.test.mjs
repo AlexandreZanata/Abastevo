@@ -48,6 +48,13 @@ test('build: dist has pages, fingerprinted assets, noindex and fonts', () => {
       const html = fs.readFileSync(path.join(outDir, rel), 'utf8');
       assert.ok(html.includes(`id="${id}"`), `${rel} has #${id}`);
     }
+    // The fonts are optional on first paint: without the hint a first visit keeps the system font.
+    for (const rel of ['login/index.html', 'overview/index.html', '404.html']) {
+      const html = fs.readFileSync(path.join(outDir, rel), 'utf8');
+      const hints = [...html.matchAll(/<link rel="preload" as="font" type="font\/woff2" href="\/admin\/([^"]+)" crossorigin>/g)];
+      assert.equal(hints.length, 2, `${rel} asks for both fonts early`);
+      for (const [, file] of hints) assert.ok(fs.existsSync(path.join(outDir, file)), `${rel} hint ${file}`);
+    }
     // Fonts copied from landing, hash-verified
     const css = fs.readFileSync(path.join(outDir, 'assets', result.cssName), 'utf8');
     const references = [...css.matchAll(/url\(['"]?\/admin(\/assets\/fonts\/[^)'"\s]+\.woff2)['"]?\)/g)];

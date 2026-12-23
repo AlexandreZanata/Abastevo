@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { PORTAL_FILES, portalFile } from '../../landing/scripts/portal/shell.mjs';
+import { fontHints } from '../../landing/scripts/site-chrome.mjs';
 import { renderShell } from './portal.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -183,6 +184,7 @@ export function build(options = {}) {
       }
       let html = fs.readFileSync(srcPath, 'utf8');
       if (srcRel === 'app/index.html') html = renderShell(html);
+      html = html.replace('  <link rel="stylesheet"', () => `${fontHints(`${ASSETS_URL}/fonts`).map((hint) => `  ${hint}\n`).join('')}  <link rel="stylesheet"`);
       html = html.replaceAll(`"${ASSETS_URL}/styles.css"`, `"${ASSETS_URL}/${cssName}"`);
       html = html.replaceAll(`"${ASSETS_URL}/admin.css"`, `"${ASSETS_URL}/${adminCssName}"`);
       for (const [file, fingerprintedName] of [...fingerprinted, ...portalAssets]) {
