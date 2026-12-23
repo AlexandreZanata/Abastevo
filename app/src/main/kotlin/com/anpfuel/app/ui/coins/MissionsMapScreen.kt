@@ -208,7 +208,10 @@ internal fun MissionsMapScreen(
             coins = headerCoins(state.program, onNavigate),
             onSelect = viewModel::select,
             onInformPrice = onInformPrice,
-            onRoute = onRoute,
+            onRoute = {
+                discovery.leaveMissionsForRoute()
+                onRoute(it)
+            },
             onShowMarkers = { attempt++ },
             onRetry = viewModel::load,
             onDone = onDone,

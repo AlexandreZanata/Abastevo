@@ -165,7 +165,9 @@ another engine. It exists only while the Abastevo Coins program answers.
   screen reader. A mission without a point has no marker and no route.
 - Opening it never asks for the location. Without a permission the missions are
   those of the chosen city, without a distance.
-- Leaving it gives the map back with all pins and nothing selected.
+- Leaving it gives the map back with all pins and nothing selected. The camera
+  then goes to a city that was chosen meanwhile, except when the person leaves
+  with a route.
 
 ### B-BR-MAP-OVERLAY-01 — No redraw flash
 

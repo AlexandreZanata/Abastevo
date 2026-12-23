@@ -176,6 +176,10 @@ class MapDiscoveryViewModel @Inject constructor(
 
     /** Stations that the open missions map draws itself; null while it is closed. */
     private var missionPins: Set<String>? = null
+
+    /** The city chosen meanwhile, which the map goes to when the missions map closes. */
+    private var heldCityMove: Pair<Double, Double>? = null
+
     /**
      * City the camera was last explicitly moved to. Resume, recomposition,
      * refresh and marker reloads must never move the camera: only a genuine
@@ -318,7 +322,10 @@ class MapDiscoveryViewModel @Inject constructor(
      */
     private fun moveCameraToCity(latitude: Double, longitude: Double) {
         // The missions map already shows the station that the person asked for.
-        if (missionPins != null) return
+        if (missionPins != null) {
+            heldCityMove = latitude to longitude
+            return
+        }
         cameraStore?.save(MapCamera(latitude, longitude, 13))
         engine.setViewport(latitude, longitude, 13)
     }
@@ -690,6 +697,15 @@ class MapDiscoveryViewModel @Inject constructor(
         missionPins = null
         pushPins()
         clearSelection()
+        heldCityMove?.let { (latitude, longitude) -> moveCameraToCity(latitude, longitude) }
+        heldCityMove = null
+    }
+
+    /** A route decides where the map goes next; choosing the city again still leads to it. */
+    fun leaveMissionsForRoute() {
+        if (heldCityMove == null) return
+        heldCityMove = null
+        lastViewportCityCode = null
     }
 
     /** A zoom where the streets around a mission can be read; the current one stays when it already allows that. */
