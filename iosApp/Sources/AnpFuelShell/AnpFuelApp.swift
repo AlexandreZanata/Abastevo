@@ -148,6 +148,7 @@ public struct AbastevoRootView: View {
                 viewModel.premiumStore.foregrounded()
                 viewModel.sendChargingReports()
                 viewModel.driverGPS.verifyOwner()
+                viewModel.driverWork.checkpoint()
                 viewModel.navigation.foregrounded()
                 viewModel.driverAccounting.foregrounded()
                 viewModel.configureTrainingConsent()

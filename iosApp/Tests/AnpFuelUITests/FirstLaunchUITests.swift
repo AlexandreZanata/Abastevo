@@ -830,6 +830,78 @@ final class FirstLaunchUITests: XCTestCase {
         }
     }
 
+    /// The garage, its records and the driver page with invented entries, and the sheets of the road costs references.
+    @MainActor
+    func testVehiclePagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launchWithRecords(prefix: "garagem", extra: ["-AbastevoVehicleRecords"])
+        let garage = "android.nav_vehicles"
+        page("garage", tab: "explore", [garage], in: app, parts: 2)
+        page("form-electric", tab: "explore", [garage, "Elétrico exemplo"], in: app, parts: 3)
+        page("form", tab: "explore", [garage, "Carro exemplo"], in: app, parts: 3)
+        searchSheet("consumption-search", opensWith: app.buttons[text("android.consumption_find")].firstMatch,
+                    field: "consumption_search", query: "onix", finds: "onix", in: app)
+        page("entries", tab: "explore", [garage, "android.ledger_entries_title"], in: app, parts: 2)
+        page("entry-form", tab: "explore", [garage, "android.ledger_entries_title", "android.ledger_entry_add_refuel"], in: app, parts: 3)
+        page("month-records", tab: "explore", [garage, "android.ledger_entries_title", "android.monthly_open"], in: app, parts: 3)
+
+        page("driver-choice", tab: "profile", ["android.driver_hub_title"], in: app, parts: 2)
+        page("driver-work", tab: "profile", ["android.driver_hub_title", "Carro exemplo", "android.driver_hub_open_work"], in: app, parts: 6)
+        searchSheet("motor-oil", opensWith: app.buttons["motor_oil"].firstMatch,
+                    field: "motor_oil_search", query: "modelo", finds: "Óleo Modelo", in: app)
+        verifyDriverShift(in: app)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// A shift starts with its odometer, pauses, and closes only with a final reading.
+    @MainActor
+    private func verifyDriverShift(in app: XCUIApplication) {
+        let first = app.textFields["driver_start_km"].firstMatch
+        let start = app.buttons[text("driver.work.start")].firstMatch
+        reach(first, in: app)
+        XCTAssertFalse(start.isEnabled, "A shift needs its first odometer")
+        first.tap()
+        first.typeText("45620")
+        reach(start, in: app)
+        start.tap()
+        let pause = app.buttons[text("driver.work.pause")].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: 10))
+        captureWithScroll(app, "driver-running", parts: 2)
+        reach(pause, in: app)
+        pause.tap()
+        XCTAssertTrue(app.buttons[text("driver.work.resume")].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "driver-paused")
+        let last = app.textFields["driver_end_km"].firstMatch
+        let finish = app.buttons[text("driver.end_shift")].firstMatch
+        reach(last, in: app)
+        XCTAssertFalse(finish.isEnabled, "A shift needs its last odometer")
+        last.tap()
+        last.typeText("45650")
+        reach(finish, in: app)
+        finish.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "The next shift can start")
+        capture(app, "driver-closed")
+    }
+
+    /// Opens a sheet with a search field, searches and closes it with its own button.
+    @MainActor
+    private func searchSheet(_ name: String, opensWith button: XCUIElement, field: String, query: String, finds result: String,
+                             in app: XCUIApplication) {
+        // The page was captured to its end, so the button is above.
+        scroll(to: button, tries: 12) { app.swipeDown() }
+        reach(button, in: app)
+        button.tap()
+        let search = app.textFields[field].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), name)
+        search.tap()
+        search.typeText(query)
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", result)).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 10), name)
+        capture(app, name)
+        app.buttons[text("android.feed_close")].firstMatch.tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 10), name)
+    }
+
     /// The company and signed-in pages with an invented account, company and records, to compare with the Android captures.
     @MainActor
     private func verifyCompanyInvitation(in app: XCUIApplication, hub: String) {

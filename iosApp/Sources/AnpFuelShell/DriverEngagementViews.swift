@@ -36,20 +36,9 @@ final class DriverEngagementModel: ObservableObject {
     }
 }
 
-/// The price line of the plan offered first, and whether it starts with a free month.
-struct PlanTeaser: Equatable {
-    let line: String
-    let freeMonth: Bool
-}
-
 /// Plans of the App Store outside the purchase page.
 @MainActor
 enum PlanPreview {
-    static func teaser(_ host: AppStateViewModel) async -> PlanTeaser? {
-        let plan = preferred(await load(host))
-        return plan.map { PlanTeaser(line: $0.offer.terms, freeMonth: $0.trial) }
-    }
-
     static func offers(_ host: AppStateViewModel) async -> [PremiumOffer] {
         #if DEBUG && targetEnvironment(simulator)
         if InterfaceTestData.isActive {

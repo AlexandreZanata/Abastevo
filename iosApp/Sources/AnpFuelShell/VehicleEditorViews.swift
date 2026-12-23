@@ -189,7 +189,7 @@ struct VehicleEditorView: View {
         if showPermissionsHint {
             Text(String(localized: "android.notification_permission_denied_hint"))
                 .font(.bodySmall)
-                .foregroundStyle(AbastevoTheme.errorRed)
+                .foregroundStyle(AbastevoTheme.error(scheme))
         }
     }
 
@@ -203,7 +203,7 @@ struct VehicleEditorView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(String(localized: "android.vehicle_select_station")).font(.titleSmall).accessibilityAddTraits(.isHeader)
             if anp.readingStations {
-                ProgressView().frame(maxWidth: .infinity)
+                SkeletonGroup { SkeletonBlock() }
             } else if choices.isEmpty {
                 Text(String(localized: "android.stations_empty")).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(scheme))
             } else {
@@ -214,7 +214,7 @@ struct VehicleEditorView: View {
                 }
             }
             if let error = message(.stationRequired) {
-                Text(error).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
+                Text(error).font(.bodySmall).foregroundStyle(AbastevoTheme.error(scheme))
             }
         }
     }

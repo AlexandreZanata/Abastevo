@@ -309,6 +309,14 @@ struct LedgerHomeView: View {
     }
 }
 
+/// The records of one vehicle for the pages outside the garage.
+struct VehicleEntriesPage: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    let vehicle: VehicleRecord
+
+    var body: some View { VehicleRecordsView(viewModel: viewModel, ledger: viewModel.ledger, vehicle: vehicle) }
+}
+
 /// One vehicle's records, as Android's Lançamentos: quick actions, efficiency, month and one card per entry.
 private struct VehicleRecordsView: View {
     @Environment(\.colorScheme) private var scheme
@@ -550,6 +558,7 @@ private extension View {
 }
 
 struct LedgerEntryRow: View {
+    @Environment(\.colorScheme) private var scheme
     let entry: LedgerEntryRecord
     let vehicles: [VehicleRecord]
     let status: LedgerRecordSyncStatus
@@ -575,9 +584,9 @@ struct LedgerEntryRow: View {
 
     private var statusColor: Color {
         switch status {
-        case .conflict, .refused: return AbastevoTheme.errorRed
-        case .reviewRequired, .paused: return AbastevoTheme.warningLight
-        case .synced: return AbastevoTheme.accentLight
+        case .conflict, .refused: return AbastevoTheme.error(scheme)
+        case .reviewRequired, .paused: return scheme == .dark ? AbastevoTheme.warningDark : AbastevoTheme.warningLight
+        case .synced: return AbastevoTheme.accent(scheme)
         default: return .secondary
         }
     }

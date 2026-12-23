@@ -815,14 +815,27 @@ struct RowDivider: View {
 
 struct GroupTitle: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.groupTitleFont) private var font
     let text: String
 
     var body: some View {
         Text(text)
-            .font(.titleSmall)
+            .font(font)
             .foregroundStyle(AbastevoTheme.primary(scheme))
             .padding(.horizontal, 4)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct GroupTitleFontKey: EnvironmentKey {
+    static let defaultValue: Font = .titleSmall
+}
+
+extension EnvironmentValues {
+    /// Android's driver hub writes its group titles one size larger.
+    var groupTitleFont: Font {
+        get { self[GroupTitleFontKey.self] }
+        set { self[GroupTitleFontKey.self] = newValue }
     }
 }
 
