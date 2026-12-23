@@ -272,6 +272,12 @@ public struct CommunityFeedRefresh: Equatable, Sendable {
         failures += 1
     }
 
+    /// Saved prices are on the screen. They are as old as their last good read.
+    public mutating func showedSaved(from date: Date) { lastRead = date }
+
+    /// Earlier failures no longer hold the next read.
+    public mutating func resume() { failures = 0 }
+
     public func isDue(at now: Date) -> Bool {
         guard failures < Self.maxFailures else { return false }
         if failures > 0, let lastAttempt {

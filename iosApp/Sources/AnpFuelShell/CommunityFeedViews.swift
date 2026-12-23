@@ -2,11 +2,40 @@ import SwiftUI
 import AnpFuelCore
 
 /// The Community tab. B-BR-FOR-01: contributing a price comes first, the forum second, the feed last.
+@MainActor
 public struct CommunityRootView: View {
+    /// A change of any of these starts the reads again.
+    private struct Reads: Equatable {
+        let isOpen: Bool
+        let place: CommunityPriceList.Place?
+        let isOffline: Bool
+        let fuel: FuelProduct
+        let order: FeedSortOrder
+    }
+
     @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject private var prices: CommunityPricesModel
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
     @State private var showsRules = false
+
+    init(viewModel: AppStateViewModel) {
+        self.viewModel = viewModel
+        self.prices = viewModel.communityPrices
+    }
+
+    private var reads: Reads {
+        let origin = viewModel.snapshot.apiEnvironment.origin
+        return Reads(
+            isOpen: scenePhase == .active,
+            place: viewModel.selectedMunicipality.map { CommunityPriceList.Place(origin: origin, city: $0) },
+            isOffline: viewModel.isOfflineSimulation, fuel: prices.list.fuel, order: prices.list.order
+        )
+    }
+
+    private var order: Binding<FeedSortOrder> {
+        Binding(get: { prices.list.order }, set: { prices.select($0) })
+    }
 
     public var body: some View {
         NavigationStack(path: $viewModel.communityPath) {
@@ -23,23 +52,19 @@ public struct CommunityRootView: View {
                     .buttonStyle(.abastevoWideOutlined)
                     feedHeading
                     VStack(spacing: 8) {
-                        CommunitySortMenu(order: $viewModel.feedSortOrder)
-                        FuelSelectorMenu(selected: viewModel.snapshot.selectedFuel) { viewModel.selectFuel($0) }
+                        CommunitySortMenu(order: order)
+                        FuelSelectorMenu(selected: prices.list.fuel) { prices.select($0) }
                     }
-                    CommunityPriceFeed(viewModel: viewModel)
+                    CommunityPriceFeed(viewModel: viewModel, prices: prices)
                     rulesButton
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
             .abastevoScreen()
-            .refreshable { await viewModel.refreshCommunityPrices() }
-            .task(id: scenePhase) {
-                guard scenePhase == .active else { return }
-                while !Task.isCancelled {
-                    await viewModel.refreshCommunityFeedIfDue()
-                    try? await Task.sleep(for: .seconds(15))
-                }
+            .refreshable { await prices.refresh(viewModel) }
+            .task(id: reads) {
+                if reads.isOpen { await prices.follow(viewModel) }
             }
             .alert(String(localized: "android.community_rules_title"), isPresented: $showsRules) {
                 Button(String(localized: "android.feed_close"), role: .cancel) {}
@@ -68,7 +93,7 @@ public struct CommunityRootView: View {
                     .foregroundStyle(AbastevoTheme.muted(scheme))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { Task { await viewModel.refreshCommunityPrices() } } label: {
+            Button { Task { await prices.refresh(viewModel) } } label: {
                 AbIcon("refresh").frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -79,7 +104,7 @@ public struct CommunityRootView: View {
     }
 
     private var isLoading: Bool {
-        viewModel.selectedMunicipality != nil && viewModel.communityReadState == .loading
+        viewModel.selectedMunicipality != nil && prices.list.isLoading
     }
 
     private var rulesButton: some View {
@@ -167,31 +192,32 @@ private struct CommunitySortMenu: View {
 private struct CommunityPriceFeed: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
+    @ObservedObject var prices: CommunityPricesModel
 
     var body: some View {
-        let items = viewModel.visibleCommunityFeed
+        let list = prices.list
+        let items = list.prices.map(\.observation)
         let layout = CommunityFeedLayout(
             hasCity: viewModel.selectedMunicipality != nil, itemCount: items.count,
-            loading: viewModel.communityReadState == .loading, failed: viewModel.communityReadFailed,
-            stale: viewModel.communityIsStale
+            loading: list.isLoading, failed: list.hasFailed, stale: list.isStale(at: Date())
         )
         if layout.showsCachedHint {
             Text(String(localized: "android.feed_cached_hint"))
                 .font(.bodySmall)
                 .foregroundStyle(AbastevoTheme.muted(scheme))
         }
-        if viewModel.communityTrimmed { restart(String(localized: "android.feed_restart_list")) }
-        if viewModel.hasNewCommunityPrices { restart(String(localized: "android.feed_new_updates")) }
+        if list.isTrimmed { restart(String(localized: "android.feed_restart_list")) }
+        if list.hasNewPrices { restart(String(localized: "android.feed_new_updates")) }
         if let failure = layout.failure { unavailable(failure) }
         if let placeholder = layout.placeholder { waiting(placeholder) }
         ForEach(items) { observation in
             CommunityPriceCard(viewModel: viewModel, observation: observation)
         }
-        if !items.isEmpty, viewModel.nextCommunityCursor != nil { loadMore }
+        if !items.isEmpty, list.nextCursor != nil { loadMore }
     }
 
     private func restart(_ title: String) -> some View {
-        Button(title) { Task { await viewModel.refreshCommunityPrices() } }.buttonStyle(.abastevoWideOutlined)
+        Button(title) { Task { await prices.refresh(viewModel) } }.buttonStyle(.abastevoWideOutlined)
     }
 
     private func unavailable(_ failure: CommunityFeedLayout.Failure) -> some View {
@@ -200,7 +226,7 @@ private struct CommunityPriceFeed: View {
             hint: failure == .savedPrices
                 ? String(localized: "android.feed_cached_hint") : String(localized: "android.feed_unavailable_hint"),
             actionLabel: String(localized: "android.feed_retry")
-        ) { Task { await viewModel.refreshCommunityPrices() } }
+        ) { Task { await prices.refresh(viewModel) } }
     }
 
     @ViewBuilder
@@ -225,15 +251,15 @@ private struct CommunityPriceFeed: View {
     }
 
     private var loadMore: some View {
-        Button { Task { await viewModel.loadMoreCommunity() } } label: {
-            if viewModel.isLoadingMoreCommunity {
+        Button { Task { await prices.loadMore(viewModel) } } label: {
+            if prices.list.isLoadingMore {
                 ProgressView()
             } else {
                 Text(String(localized: "android.feed_load_more"))
             }
         }
         .buttonStyle(.abastevoWideOutlined)
-        .disabled(viewModel.isLoadingMoreCommunity)
+        .disabled(prices.list.isLoadingMore)
         .accessibilityLabel(String(localized: "android.feed_load_more"))
     }
 }
