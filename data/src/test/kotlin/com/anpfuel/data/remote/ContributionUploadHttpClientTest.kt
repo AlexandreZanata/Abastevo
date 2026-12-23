@@ -110,10 +110,22 @@ class ContributionUploadHttpClientTest {
     }
     @Test fun `verifying completion retries through saved status without uploading again`() = runTest {
         coEvery { proof.post("/v1/uploads/$upload/complete",any(),any(),owner) } returns status("VERIFYING")
-        assertThrows(IOException::class.java) { kotlinx.coroutines.runBlocking { gateway().submit("row",1,payload(),"a") } }
+        coEvery { proof.get("/v1/uploads/$upload",owner) } returns status("VERIFYING")
+        val waiting = runCatching { gateway().submit("row",1,payload(),"a") }.exceptionOrNull()
+        assertTrue(waiting is IOException)
+        assertEquals("contribution.media-verifying", waiting?.message)
         coEvery { proof.get("/v1/uploads/$upload",owner) } returns status("READY")
         assertEquals(ContributionRemoteStatus.RECEIVED,gateway().submit("row",1,payload(),"b").status)
         assertEquals(1,puts.size)
+    }
+    /** The server checks a photo in a second; WorkManager would wait 30 of them. */
+    @Test fun `a photo that is ready a moment later is sent in the same attempt`() = runTest {
+        coEvery { proof.post("/v1/uploads/$upload/complete",any(),any(),owner) } returns status("VERIFYING")
+        coEvery { proof.get("/v1/uploads/$upload",owner) } returnsMany listOf(status("VERIFYING"), status("READY"))
+        assertEquals(ContributionRemoteStatus.RECEIVED,gateway().submit("row",1,payload(),"a").status)
+        assertEquals(1,puts.size)
+        coVerify(exactly=1) { proof.post("/v1/uploads/$upload/complete",any(),any(),owner) }
+        assertTrue(testScheduler.currentTime <= 3_000)
     }
     @Test fun `expired receipt refuses upload and put failure never posts observation`() = runTest {
         val doc = JSONObject(payload()).getJSONObject("photo_capture").put("expires_at_millis",now-1)
