@@ -358,12 +358,12 @@ public final class PremiumStoreModel: ObservableObject {
             let loaded = try await loadPlans(ids, context: context)
             guard owner == context else { return }
             plans = loaded
-            phase = loaded.isEmpty ? .message(String(localized: "premium.app_store_offline"), next: .reload) : .idle
         } catch {
             guard owner == context else { return }
             plans = []
-            phase = .message(String(localized: "premium.app_store_offline"), next: .reload)
         }
+        // Without plans the page already says so, with its own button to try again.
+        phase = .idle
     }
 
     private func loadPlans(_ ids: [String], context: Owner) async throws -> [PremiumPlan] {
@@ -530,6 +530,9 @@ public final class PremiumStoreModel: ObservableObject {
                 switch result {
                 case .success(let event):
                     await process([event], kind: .verify, context: context)
+                    if owner == context, phase == .idle, status?.isPremiumActive == true {
+                        phase = .message(String(localized: "premium.purchase_verified"))
+                    }
                 case .pending:
                     approval = attempt
                     verifiedAt = nil
