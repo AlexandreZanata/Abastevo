@@ -80,7 +80,7 @@ private struct ExploreHome: View {
             return PassingMessage(
                 id: "city-" + city.ibgeCode,
                 text: String(localized: "android.home_city_followed", defaultValue: "Showing \(city.name), \(city.state.rawValue), where you are now"),
-                actionLabel: String(localized: "android.home_city_followed_undo"),
+                actionLabel: viewModel.canUndoCityFollow ? String(localized: "android.home_city_followed_undo") : nil,
                 action: { viewModel.undoCityFollow() }, shown: { viewModel.cityFollowShown() }
             )
         }
@@ -218,9 +218,7 @@ private struct ExploreHome: View {
     private var shortcuts: some View {
         FlowRow {
             PillButton(title: String(localized: "android.nav_location"), icon: "location_on_outlined") { viewModel.activeSheet = .locationPicker }
-            if viewModel.snapshot.surveyPreferences.showHistory {
-                PillButton(title: String(localized: "android.nav_history"), icon: "history") { viewModel.activeSheet = .priceHistory }
-            }
+            PillButton(title: String(localized: "android.nav_history"), icon: "history") { viewModel.activeSheet = .priceHistory }
             PillButton(title: String(localized: "android.nav_stations"), icon: "local_gas_station_outlined") { viewModel.activeSheet = .stations }
             PillButton(title: String(localized: "android.nav_vehicles"), icon: "directions_car_outlined") { viewModel.activeSheet = .vehiclesLedger }
             PillButton(title: String(localized: "android.nav_settings"), icon: "settings_outlined") { viewModel.activeSheet = .settings }
@@ -542,8 +540,9 @@ private struct VehicleTankCarousel: View {
                     HStack(alignment: .top, spacing: 12) {
                         ForEach(loaded.cards) { row in
                             card(row, city: request.city, week: request.week)
+                                // 85% of the screen, as on Android. The row leaves 16 points at each side of it.
                                 .containerRelativeFrame(.horizontal) { width, _ in
-                                    loaded.cards.count == 1 ? width : width * 0.85
+                                    loaded.cards.count == 1 ? width : min(width, (width + 32) * 0.85)
                                 }
                         }
                     }
