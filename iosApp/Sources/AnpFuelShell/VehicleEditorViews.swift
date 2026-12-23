@@ -251,7 +251,7 @@ struct VehicleEditorView: View {
                         } else if let photo = displayedPhoto {
                             VehiclePhotoPreview(data: photo)
                         } else {
-                            AbIcon("directions_car", size: 36).foregroundStyle(AbastevoTheme.muted(scheme))
+                            AbIcon("directions_car").foregroundStyle(AbastevoTheme.muted(scheme))
                         }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -395,21 +395,27 @@ struct VehicleThumbnail: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     let vehicleId: String
+    var size: CGFloat = 88
     @State private var photo: Data?
+
+    private struct Request: Equatable {
+        let vehicleId: String
+        let revision: UUID
+    }
 
     var body: some View {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(AbastevoTheme.screenBackground(scheme))
-            .frame(width: 88, height: 88)
+            .fill(AbastevoTheme.placeholder(scheme))
+            .frame(width: size, height: size)
             .overlay {
                 if let photo {
-                    VehiclePhotoPreview(data: photo)
+                    VehiclePhotoPreview(data: photo, fills: true)
                 } else {
-                    AbIcon("directions_car", size: 36).foregroundStyle(AbastevoTheme.muted(scheme))
+                    AbIcon("directions_car").foregroundStyle(AbastevoTheme.muted(scheme))
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .task(id: vehicleId) {
+            .task(id: Request(vehicleId: vehicleId, revision: viewModel.vehicleDetailsRevision)) {
                 photo = (try? viewModel.vehicleDetails.load(id: vehicleId, scope: viewModel.vehicleEditorContext.scope))?.jpeg
             }
     }
@@ -417,6 +423,8 @@ struct VehicleThumbnail: View {
 
 struct VehiclePhotoPreview: View {
     let data: Data
+    /// A thumbnail crops the photo to its square; the form shows the whole photo.
+    var fills = false
 
     var body: some View {
         #if canImport(UIKit)
@@ -432,8 +440,8 @@ struct VehiclePhotoPreview: View {
 
     private func preview(_ image: Image) -> some View {
         image.resizable()
-            .scaledToFit()
-            .frame(maxHeight: 200)
+            .aspectRatio(contentMode: fills ? .fill : .fit)
+            .frame(maxHeight: fills ? nil : 200)
             .clipShape(.rect(cornerRadius: 10))
             .accessibilityLabel(String(localized: "android.vehicle_photo_content"))
     }
