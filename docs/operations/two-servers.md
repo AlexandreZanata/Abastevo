@@ -72,12 +72,15 @@ after a merge.
 
 ## Add a follower
 
-1. Host: k3s of the same version and flags with NodePorts on loopback, Caddy,
-   firewall closed except SSH and, for the other server, the link ports.
+1. Host: k3s of the same version and flags with NodePorts on loopback, the host
+   Caddy with its certificates and `peers/follower.caddy`, the tools and units of
+   the operator with the primary's timers disabled. Firewall: SSH, the link ports
+   for the other server, and 443 for the ranges of `cloudflare-ranges.caddy`.
 2. Link, keys and settings above, on both.
 3. Namespace, Secrets and ConfigMaps piped from one server to the other, never
    written to a disk or a log; manifests with the database, API and storage at 0
-   replicas and the CronJobs suspended.
+   replicas and the CronJobs suspended. `abastevo-regions` is too large for
+   `kubectl apply`: use `create`.
 4. Primary: `abastevo-replica open`. It adds the replication role, one
    `pg_hba.conf` line and a slot, and reloads; the database does not restart.
 5. Follower: `abastevo-replica copy`, then API and web tier to 1.
