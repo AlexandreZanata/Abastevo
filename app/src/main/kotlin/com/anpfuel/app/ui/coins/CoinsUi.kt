@@ -1,6 +1,7 @@
 package com.anpfuel.app.ui.coins
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -109,6 +110,7 @@ internal fun CoinsCard(
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -116,7 +118,7 @@ internal fun CoinsCard(
         modifier = modifier.fillMaxWidth(),
         shape = AnpContainerDefaults.containerShape(),
         colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = MaterialTheme.colorScheme.onSurface),
-        border = AnpContainerDefaults.borderStroke(containerColor),
+        border = border ?: AnpContainerDefaults.borderStroke(containerColor),
     ) {
         Column(
             Modifier
