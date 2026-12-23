@@ -8,6 +8,7 @@ struct EnterpriseInvitationView: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
     var openSignIn: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
     @StateObject private var connection = EnterpriseConnection()
     @State private var code = ""
     @State private var consented = false
@@ -39,7 +40,17 @@ struct EnterpriseInvitationView: View {
         }
         .pageTitle(String(localized: "android.enterprise_invitation_title"))
         .onAppear { connection.watch() }
-        .onDisappear { connection.stop() }
+        .onDisappear {
+            connection.stop()
+            // An offer or an answer belongs to this visit; the next one starts with an empty code.
+            enterprise.restartInvitation()
+        }
+        .onChange(of: phase) { _, value in
+            if value == .background {
+                code = ""
+                consented = false
+            }
+        }
     }
 
     // MARK: - Steps

@@ -91,6 +91,8 @@ public final class EnterpriseCoordinator: ObservableObject {
     private var wakeTask: Task<Void, Never>?
     private var invitationCode: String?
     private var invitationDecision: (accept: Bool, operationId: String)?
+    /// Renewed at every restart, so a late answer never shows on another visit.
+    private var invitationVisit = UUID()
 
     init(sessions: AuthFlowSessionSource, identity: IdentityCoordinator, store: EnterprisePartitionStore = EnterprisePartitionStore()) {
         let exchange = UrlSessionSignedExchange()
@@ -1785,6 +1787,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         }
         let client = companyClient()
         let token = generation
+        let visit = invitationVisit
         invitationBusy = true
         Task { [weak self] in
             let result: Result<EnterpriseInvitationPreview, Error>
@@ -1793,7 +1796,7 @@ public final class EnterpriseCoordinator: ObservableObject {
             } catch {
                 result = .failure(error)
             }
-            guard let self, self.generation == token else { return }
+            guard let self, self.generation == token, self.invitationVisit == visit else { return }
             self.invitationBusy = false
             switch result {
             case .success(let preview):
@@ -1820,6 +1823,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         invitationBusy = true
         let client = companyClient()
         let token = generation
+        let visit = invitationVisit
         Task { [weak self] in
             let result: Result<EnterpriseInvitationAcknowledgement, Error>
             do {
@@ -1833,6 +1837,11 @@ public final class EnterpriseCoordinator: ObservableObject {
                 result = .failure(error)
             }
             guard let self, self.generation == token else { return }
+            guard self.invitationVisit == visit else {
+                // The page was left, but the company may already be there: the list is read again.
+                if accept { self.contextsLoaded = false }
+                return
+            }
             self.invitationBusy = false
             switch result {
             case .success(let ack):
@@ -1859,6 +1868,7 @@ public final class EnterpriseCoordinator: ObservableObject {
     }
 
     public func restartInvitation() {
+        invitationVisit = UUID()
         invitationCode = nil
         invitationPreview = nil
         invitationResult = nil
