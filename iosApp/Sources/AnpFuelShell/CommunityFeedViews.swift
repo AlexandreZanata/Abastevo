@@ -18,6 +18,8 @@ public struct CommunityRootView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
     @State private var showsRules = false
+    /// Grows with each pull, so that the coins are read again.
+    @State private var coinsAttempt = 0
 
     init(viewModel: AppStateViewModel) {
         self.viewModel = viewModel
@@ -41,15 +43,7 @@ public struct CommunityRootView: View {
         NavigationStack(path: $viewModel.communityPath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    ContributePriceCard {
-                        IosHaptics.lightTap()
-                        viewModel.activeSheet = .capturePrice
-                    }
-                    ForumEntryCard { viewModel.activeSheet = .forumFeed }
-                    Button { viewModel.activeSheet = .driverRanking } label: {
-                        IconLabel(title: String(localized: "android.drivers_ranking"), icon: "emoji_events")
-                    }
-                    .buttonStyle(.abastevoWideOutlined)
+                    entries
                     feedHeading
                     VStack(spacing: 8) {
                         CommunitySortMenu(order: order)
@@ -63,7 +57,12 @@ public struct CommunityRootView: View {
                 .padding(.vertical, 12)
             }
             .abastevoScreen()
-            .refreshable { await prices.refresh(viewModel) }
+            .refreshable {
+                coinsAttempt += 1
+                await prices.refresh(viewModel)
+            }
+            .modifier(CommunityCoinsReads(host: viewModel, attempt: coinsAttempt))
+            .modifier(LatePriceSentCover(host: viewModel))
             .task(id: reads) {
                 if reads.isOpen { await prices.follow(viewModel) }
             }
@@ -72,6 +71,31 @@ public struct CommunityRootView: View {
             } message: {
                 Text(rules)
             }
+        }
+    }
+
+    /// The program changes the way into the tab only while the server offers it.
+    @ViewBuilder
+    private var entries: some View {
+        if let tab = viewModel.coins.community.tab {
+            CommunityCoinsSection(host: viewModel, tab: tab)
+            CoinsEntryRow(
+                icon: "forum_outlined", title: String(localized: "android.forum_card_title"),
+                detail: String(localized: "android.forum_card_description"), hint: String(localized: "android.forum_card_cta")
+            ) { viewModel.activeSheet = .forumFeed }
+        } else {
+            ContributePriceCard {
+                IosHaptics.lightTap()
+                viewModel.activeSheet = .capturePrice
+            }
+            if let paused = viewModel.coins.community.paused {
+                PausedCoinsRow(holding: paused) { viewModel.activeSheet = .coinsWallet }
+            }
+            ForumEntryCard { viewModel.activeSheet = .forumFeed }
+            Button { viewModel.activeSheet = .driverRanking } label: {
+                IconLabel(title: String(localized: "android.drivers_ranking"), icon: "emoji_events")
+            }
+            .buttonStyle(.abastevoWideOutlined)
         }
     }
 

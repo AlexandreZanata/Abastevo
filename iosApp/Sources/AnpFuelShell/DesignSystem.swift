@@ -246,6 +246,7 @@ public struct AbastevoTopChromeBar: View {
     /// Android hides the week while community prices are shown, because they belong to no survey week.
     var showsWeek = true
     var showsProfile = true
+    var coins: HeaderCoins?
     let onLocationTap: UnitAction
     let onWeekTap: UnitAction
     let onNotificationsTap: UnitAction
@@ -269,7 +270,9 @@ public struct AbastevoTopChromeBar: View {
                 Spacer(minLength: 0)
                 roundButton("notifications_outlined", action: onNotificationsTap)
                     .accessibilityLabel(String(localized: "android.notifications_screen_title"))
-                if showsProfile {
+                if let coins {
+                    CoinsPill(balance: coins.balance, action: coins.open)
+                } else if showsProfile {
                     roundButton("person_outlined", action: onProfileTap)
                         .accessibilityLabel(String(localized: "android.nav_profile"))
                         .accessibilityValue(Text(signedInAlias ?? ""))

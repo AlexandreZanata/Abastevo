@@ -32,11 +32,19 @@ public struct CapturePriceSheetView: View {
     }
 
     public var body: some View {
-        NavigationStack { page }
+        NavigationStack {
+            if let sent = flow.celebration.sent {
+                PriceSentView(sent: sent, goToNext: { viewModel.coins.goToNextMission(after: sent.stationId) }, done: { finish() }) {
+                    viewModel.activeSheet = .coinsJoin
+                }
+            } else {
+                page
+            }
+        }
             .preference(key: HidesTabBar.self, value: flow.isReviewing)
             .interactiveDismissDisabled(flow.hasDraft)
             .modifier(ContributionLifecycle(viewModel: viewModel, flow: flow))
-            .modifier(ContributionResult(identity: viewModel.identity, submitted: flow.submitted, done: { finish() }))
+            .modifier(ContributionResult(identity: viewModel.identity, flow: flow, done: { finish() }))
             .alert(String(localized: "capture.close_draft"), isPresented: $asksToClose) {
                 Button(String(localized: "capture.discard"), role: .destructive) {
                     flow.changeStation()
@@ -164,6 +172,8 @@ private struct ContributionLifecycle: ViewModifier {
         content
             .onAppear { flow.appear() }
             .onDisappear { flow.leave() }
+            .task { await flow.celebration.captureOpened() }
+            .onChange(of: flow.isReviewing ? flow.target?.id : nil, initial: true) { _, _ in flow.prepareCelebration() }
             .task(id: phase) {
                 if phase == .active { await flow.watchStations() }
             }
@@ -449,19 +459,23 @@ private struct ResumeCaptureSheet: View {
 @MainActor
 private struct ContributionResult: ViewModifier {
     @ObservedObject var identity: IdentityCoordinator
-    let submitted: [String]
+    @ObservedObject var flow: ContributionFlowModel
     let done: () -> Void
     @State private var isClosed = false
 
+    private var submitted: [String] { flow.submitted }
     private var outcome: ContributionOutcome { ContributionOutcome.resolve(submitted, in: identity.outboxItems) }
+    /// The celebration of Abastevo Coins says it instead.
+    private var isShown: Bool { !submitted.isEmpty && !isClosed && !flow.celebration.isWaiting && flow.celebration.sent == nil }
 
     func body(content: Content) -> some View {
         content
-            .alert(title, isPresented: Binding(get: { !submitted.isEmpty && !isClosed }, set: { if !$0 { isClosed = true } })) {
+            .alert(title, isPresented: Binding(get: { isShown }, set: { if !$0, isShown { isClosed = true } })) {
                 Button(String(localized: "android.capture_back_community"), action: done)
             } message: {
                 Text(message)
             }
+            .onChange(of: outcome) { _, news in if !submitted.isEmpty { flow.celebrate(news) } }
             .task(id: outcome.isFinal && !submitted.isEmpty) {
                 // The coordinator sends and retries on its own. Once the server has the prices, ask how they are doing.
                 if outcome.isFinal && !submitted.isEmpty { await identity.refreshAcceptedStatuses() }

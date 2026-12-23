@@ -13,6 +13,13 @@ public struct CommunityDriver: Codable, Equatable, Identifiable, Sendable {
     public var shownName: String { publicName ?? alias }
     public var id: String { alias }
 
+    /// "Ana L." becomes AL. A public code has no initials.
+    public var initials: String? {
+        let letters = (publicName ?? "").split(whereSeparator: \.isWhitespace).compactMap { word in word.first { $0.isLetter || $0.isNumber } }
+        guard let first = letters.first else { return nil }
+        return ([first] + letters.dropFirst().suffix(1)).map { String($0).uppercased() }.joined()
+    }
+
     private enum CodingKeys: String, CodingKey {
         case alias = "public_alias", contributions, hasPhoto = "has_photo", publicName = "public_name"
     }

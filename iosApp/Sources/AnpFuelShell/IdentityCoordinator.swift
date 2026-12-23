@@ -476,14 +476,16 @@ public final class IdentityCoordinator: ObservableObject {
     }
 
     /// Requests a two-minute camera window for evidence; nil keeps the photo as local OCR input only.
-    public func authorizePhotoCapture(stationId: String) async -> PhotoCaptureGrant? {
+    /// `fix` is the position of a member of Abastevo Coins (B-BR-COIN-03).
+    public func authorizePhotoCapture(stationId: String, fix: PresenceFix? = nil) async -> PhotoCaptureGrant? {
         guard !isOfflineProbe(), CommunityWire.isUuid(stationId), let owner = transport.ownerScope() else { return nil }
         let currentOrigin = origin
         do {
             let grant = try await client.authorizePhotoCapture(
                 stationId: stationId,
                 clientCaptureId: UUID().uuidString.lowercased(),
-                expectedOwnerScope: owner
+                expectedOwnerScope: owner,
+                fix: fix
             )
             guard origin == currentOrigin, owner == transport.ownerScope() else { return nil }
             identityNotice = nil
