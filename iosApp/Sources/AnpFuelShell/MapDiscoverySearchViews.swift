@@ -136,7 +136,7 @@ struct MapDiscoverySearchSheet: View {
         NavigationStack {
             CardPage {
                 if let scope = activeScope, destination != nil || scope.municipalityCode == viewModel.selectedMunicipality?.ibgeCode {
-                    let chargers = viewModel.selectedMunicipality.map { chargingMatches(scope: scope, city: $0) } ?? []
+                    let chargers = chargingMatches(scope: scope, city: viewModel.selectedMunicipality)
                     MapSearchResults(
                         viewModel: viewModel, stations: stations, apple: apple, scope: scope,
                         showStations: showStations && destination == nil,
@@ -175,13 +175,13 @@ struct MapDiscoverySearchSheet: View {
                     await apple.load(scope: scope, city: nil)
                     return
                 }
-                guard let scope = activeScope, let city = viewModel.selectedMunicipality,
-                      scope.municipalityCode == city.ibgeCode else {
+                let city = viewModel.selectedMunicipality
+                guard let scope = activeScope, scope.municipalityCode == city?.ibgeCode else {
                     apple.cancel()
                     return
                 }
                 async let local: Void = apple.load(scope: scope, city: city)
-                if showStations {
+                if showStations, city != nil {
                     await stations.load(scope, host: viewModel, reset: true, debounce: true)
                 }
                 if !Task.isCancelled, scope == activeScope {
@@ -203,15 +203,15 @@ struct MapDiscoverySearchSheet: View {
         refreshID = UUID()
     }
 
-    private func chargingMatches(scope: StationCatalogSearchModel.Scope, city: Municipality) -> [ChargingPlace] {
+    private func chargingMatches(scope: StationCatalogSearchModel.Scope, city: Municipality?) -> [ChargingPlace] {
         guard showCharging else { return [] }
         return MapSearchPolicy.chargingMatches(
             viewModel.evCatalog.places, query: scope.query, municipality: city, filter: viewModel.evCatalog.filter
         )
     }
 
-    private func focusSingleMatch(scope: StationCatalogSearchModel.Scope, city: Municipality) {
-        if showStations {
+    private func focusSingleMatch(scope: StationCatalogSearchModel.Scope, city: Municipality?) {
+        if showStations, city != nil {
             guard stations.isCurrent(scope), stations.failure == nil || stations.showsLoadedFallback, stations.cursor == nil else { return }
         }
         let fuelMatches = showStations ? stations.rows : []
