@@ -26,8 +26,11 @@ struct QualityReportHistoryView: View {
     }
 }
 
+/// The reader's own reports about fuel quality, block by block as Android's `QualityReportsScreen`. With a station it
+/// carries the form; without one it is the history only.
 @MainActor
 struct QualityReportScreen: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @ObservedObject var viewModel: AppStateViewModel
@@ -62,29 +65,31 @@ struct QualityReportScreen: View {
     }
 
     var body: some View {
-        CardPage {
-            Text(String(localized: "android.quality_reports_note"))
-                .font(.bodyMedium)
-                .foregroundStyle(.secondary)
-            if input.active {
-                if let scope = input.scope {
-                    if stateScope == scope {
-                        ownerSections(scope: scope)
-                    } else {
-                        ProgressView()
-                    }
-                } else {
-                    Button(String(localized: "android.quality_reports_login")) { viewModel.activeSheet = .auth }
-                        .buttonStyle(.abastevoWideFilled)
+        CardPage(spacing: 16) {
+            FormCard {
+                Text(String(localized: "android.quality_reports_note"))
+                    .font(.bodyMedium)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
+                Button(String(localized: "android.quality_reports_anp")) { showAnp = true }.buttonStyle(.abastevoText)
+                if browserFailed {
+                    Text(String(localized: "android.quality_reports_browser_failed"))
+                        .font(.bodyMedium)
+                        .foregroundStyle(AbastevoTheme.error(scheme))
                 }
             }
-            Button(String(localized: "android.quality_reports_anp")) { showAnp = true }
-            if browserFailed {
-                PageNotice(text: String(localized: "android.quality_reports_browser_failed"), isError: true)
+            if input.active {
+                if let scope = input.scope {
+                    if stateScope == scope { ownerSections(scope: scope) } else { progress }
+                } else {
+                    FormCard {
+                        Button(String(localized: "android.quality_reports_login")) { viewModel.activeSheet = .auth }
+                            .buttonStyle(.abastevoWideFilled)
+                    }
+                }
             }
         }
         .privacySensitive()
-        .pageTitle(target == nil ? String(localized: "quality.reports.history") : String(localized: "android.quality_reports_title"))
+        .pageTitle(String(localized: "android.quality_reports_title"))
         .task(id: input) { await resume() }
         .confirmationDialog(String(localized: "android.quality_reports_confirm_title"), isPresented: $showConfirmation) {
             if let command = confirmation, let scope = input.scope, input.active, stateScope == scope {
@@ -104,105 +109,128 @@ struct QualityReportScreen: View {
         }
     }
 
+    private var progress: some View {
+        ProgressView().progressViewStyle(.linear).accessibilityLabel(String(localized: "android.a11y_loading"))
+    }
+
     @ViewBuilder
     private func ownerSections(scope: QualityReportScope) -> some View {
-        if busy { ProgressView() }
-        if received { PageNotice(text: String(localized: "android.quality_reports_received")) }
-        if let error { PageNotice(text: errorLabel(error), isError: true) }
-        if pending {
-            PageSection {
+        let isBlocked = busy || pending || input.offline
+        if busy { progress }
+        if let error {
+            FormCard { Text(errorLabel(error)).foregroundStyle(AbastevoTheme.error(scheme)) }
+        }
+        if pending || received { delivery(scope: scope) }
+        if target != nil || selected != nil { formSection.disabled(isBlocked) }
+        HStack(spacing: 8) {
+            Text(String(localized: "android.quality_reports_own"))
+                .font(.titleMedium)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            Button { Task { await readPage(scope: scope, after: nil) } } label: {
+                AbIcon("refresh").frame(width: 48, height: 48).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "android.quality_reports_refresh"))
+            .disabled(busy || input.offline)
+        }
+        if reports.isEmpty && hasLoaded && !busy { QualityReportsEmpty(viewModel: viewModel, isHistoryOnly: target == nil) }
+        ForEach(reports) { report in
+            Button { Task { await select(report.id, scope: scope) } } label: {
+                QualityReportRow(report: report, isSelected: report.id == selected?.id)
+            }
+            .buttonStyle(.plain)
+            .disabled(isBlocked)
+        }
+        if let cursor {
+            Button(String(localized: "android.quality_reports_more")) { Task { await readPage(scope: scope, after: cursor) } }
+                .disabled(isBlocked)
+        }
+    }
+
+    /// A report that waits for the server, or the receipt of one that arrived.
+    private func delivery(scope: QualityReportScope) -> some View {
+        FormCard {
+            if pending {
                 Text(String(localized: "android.quality_reports_pending"))
                 if let retryAt {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Button(String(localized: "android.action_retry")) { Task { await sendPending(scope: scope) } }
+                            .buttonStyle(.abastevoWideFilled)
                             .disabled(busy || input.offline || retryAt > context.date)
                     }
                 }
             }
-        }
-        if target != nil || selected != nil {
-            formSection.disabled(busy || pending || input.offline)
-        }
-        Group {
-            GroupTitle(text: String(localized: "quality.reports.history"))
-            Button(String(localized: "android.quality_reports_refresh")) { Task { await readPage(scope: scope, after: nil) } }
-                .disabled(busy || input.offline)
-            if reports.isEmpty && hasLoaded {
-                EmptyStateCard(message: String(localized: "android.quality_reports_empty"))
-                if target == nil {
-                    Text(String(localized: "android.quality_reports_empty_how")).foregroundStyle(.secondary)
-                    NavigationLink(String(localized: "android.quality_reports_choose_station")) {
-                        QualityReportStationPicker(viewModel: viewModel)
-                    }
-                    .buttonStyle(.abastevoWideFilled)
-                } else {
-                    Text(String(localized: "android.quality_reports_empty_here")).foregroundStyle(.secondary)
-                }
-            }
-            ForEach(reports) { report in
-                Button {
-                    Task { await select(report.id, scope: scope) }
-                } label: {
-                    FormCard(spacing: 5) {
-                        Text(statusLabel(report.status)).font(.titleMedium)
-                        if let product = FuelProduct.fromWireCode(report.fuel) { Text(product.localizedName) }
-                        Text(QualityDisplay.date(report.occurredOn)).font(.bodySmall)
-                        if !report.text.isEmpty { Text(report.text).lineLimit(3) }
-                    }
-                }
-                .buttonStyle(.plain)
-                .disabled(busy || pending || input.offline)
-            }
-            if let cursor {
-                Button(String(localized: "android.quality_reports_more")) { Task { await readPage(scope: scope, after: cursor) } }
-                    .disabled(busy || input.offline)
-            }
+            if received { Text(String(localized: "android.quality_reports_received")) }
         }
     }
 
     private var formSection: some View {
         let editable = selected.map { Self.editableStatuses.contains($0.status) } ?? true
         let canAppeal = selected.map { Self.appealableStatuses.contains($0.status) } ?? false
-        let canWithdraw = selected.map { Self.withdrawableStatuses.contains($0.status) } ?? false
-        let kind: QualityReportKind? = selected?.kind ?? target.map { $0.sample == nil ? .experience : .linkReview }
-        return PageSection {
-            if let kind {
-                Text(kind == .experience ? String(localized: "android.quality_reports_experience") : String(localized: "android.quality_reports_link"))
-                    .font(.titleMedium)
-            }
+        return FormCard {
+            Text(selected == nil && target?.sample != nil ? String(localized: "android.quality_reports_link")
+                 : String(localized: "android.quality_reports_experience"))
+                .font(.titleMedium)
+                .accessibilityAddTraits(.isHeader)
             if let selected {
-                Text(statusLabel(selected.status))
-                Text(String(localized: "android.quality_reports_claim")).foregroundStyle(.secondary)
-                if let reason = selected.reviewReason { Text(reasonLabel(reason)).foregroundStyle(.secondary) }
-            }
-            if editable {
-                FormField(String(localized: "android.quality_reports_day"), text: $openedDay)
-                    .keyboardType(.numbersAndPunctuation)
-                ChipPicker(
-                    title: String(localized: "android.quality_reports_experience"), values: QualityReportSymptom.allCases,
-                    selection: $symptom, label: symptomLabel
-                )
-            }
-            if editable || canAppeal {
-                FormField(String(localized: "android.quality_reports_text"), text: $reportText, axis: .vertical)
-                    .lineLimit(3...8)
-                Text(String(localized: "android.quality_reports_text_limit")).font(.bodySmall).foregroundStyle(.secondary)
-            }
-            if editable {
-                Button(selected == nil ? String(localized: "android.quality_reports_submit") : String(localized: "android.quality_reports_edit")) {
-                    request(selected == nil ? .submit : .edit)
+                QualityReportStatusPill(status: selected.status)
+                Group {
+                    Text(String(localized: "android.quality_reports_claim"))
+                    if let reason = selected.reviewReason { Text(reasonLabel(reason)) }
                 }
-                .buttonStyle(.abastevoWideFilled)
+                .font(.bodyMedium)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
             }
-            if canAppeal {
-                Button(String(localized: "android.quality_reports_appeal")) { request(.appeal) }
+            if editable { experienceFields }
+            if editable || canAppeal {
+                VStack(alignment: .leading, spacing: 4) {
+                    FormField(String(localized: "android.quality_reports_text"), text: $reportText, axis: .vertical).lineLimit(3...8)
+                    Text(String(localized: "android.quality_reports_text_limit"))
+                        .font(.bodySmall)
+                        .foregroundStyle(AbastevoTheme.muted(scheme))
+                        .padding(.horizontal, 16)
+                }
             }
-            if canWithdraw {
-                Button(String(localized: "android.quality_reports_withdraw"), role: .destructive) { request(.withdraw) }
+            formActions(editable: editable, canAppeal: canAppeal)
+        }
+    }
+
+    /// Android asks for the ISO day in a text field. The iPhone's date picker writes the same value.
+    @ViewBuilder
+    private var experienceFields: some View {
+        DatePicker(String(localized: "quality.reports.day"), selection: dayBinding, in: ...Date(), displayedComponents: .date)
+            .environment(\.timeZone, .gmt)
+        FlowRow {
+            ForEach(QualityReportSymptom.allCases) { option in
+                PillButton(title: QualityReportText.symptom(option), selected: symptom == option) { symptom = option }
             }
-            if selected != nil && target != nil {
-                Button(String(localized: "android.quality_reports_new")) { resetForm() }
+        }
+    }
+
+    private var dayBinding: Binding<Date> {
+        Binding(
+            get: { AnpCalendar.parseIsoDay(openedDay) ?? Date() },
+            set: { openedDay = QualityReportCommand.dayUTC($0) }
+        )
+    }
+
+    @ViewBuilder
+    private func formActions(editable: Bool, canAppeal: Bool) -> some View {
+        if editable {
+            Button(selected == nil ? String(localized: "android.quality_reports_submit") : String(localized: "android.quality_reports_edit")) {
+                request(selected == nil ? .submit : .edit)
             }
+            .buttonStyle(.abastevoWideFilled)
+        }
+        if canAppeal {
+            Button(String(localized: "android.quality_reports_appeal")) { request(.appeal) }
+        }
+        if let selected, Self.withdrawableStatuses.contains(selected.status) {
+            Button(String(localized: "android.quality_reports_withdraw")) { request(.withdraw) }
+        }
+        if selected != nil && target != nil {
+            Button(String(localized: "android.quality_reports_new")) { resetForm() }.buttonStyle(.abastevoText)
         }
     }
 
@@ -370,25 +398,6 @@ struct QualityReportScreen: View {
         }
     }
 
-    private func symptomLabel(_ symptom: QualityReportSymptom) -> String {
-        switch symptom {
-        case .starting: return String(localized: "android.quality_reports_starting")
-        case .performance: return String(localized: "android.quality_reports_performance")
-        case .consumption: return String(localized: "android.quality_reports_consumption")
-        case .other: return String(localized: "android.quality_reports_other")
-        }
-    }
-
-    private func statusLabel(_ status: String) -> String {
-        switch status {
-        case "PENDING_REVIEW": return String(localized: "android.quality_reports_status_pending")
-        case "REVIEWED": return String(localized: "android.quality_reports_status_reviewed")
-        case "HIDDEN": return String(localized: "android.quality_reports_status_hidden")
-        case "WITHDRAWN": return String(localized: "android.quality_reports_status_withdrawn")
-        default: return String(localized: "android.quality_reports_status_unknown")
-        }
-    }
-
     private func reasonLabel(_ reason: String) -> String {
         switch reason {
         case "TRIAGE": return String(localized: "android.quality_reports_reason_triage")
@@ -410,6 +419,113 @@ struct QualityReportScreen: View {
         case .notFound: return String(localized: "android.quality_reports_missing")
         case .quota: return String(localized: "android.quality_reports_quota")
         case .unavailable: return String(localized: "android.quality_reports_failed")
+        }
+    }
+}
+
+private enum QualityReportText {
+    static func symptom(_ symptom: QualityReportSymptom) -> String {
+        switch symptom {
+        case .starting: return String(localized: "android.quality_reports_starting")
+        case .performance: return String(localized: "android.quality_reports_performance")
+        case .consumption: return String(localized: "android.quality_reports_consumption")
+        case .other: return String(localized: "android.quality_reports_other")
+        }
+    }
+
+    static func status(_ status: String) -> String {
+        switch status {
+        case "PENDING_REVIEW": return String(localized: "android.quality_reports_status_pending")
+        case "REVIEWED": return String(localized: "android.quality_reports_status_reviewed")
+        case "HIDDEN": return String(localized: "android.quality_reports_status_hidden")
+        case "WITHDRAWN": return String(localized: "android.quality_reports_status_withdrawn")
+        default: return String(localized: "android.quality_reports_status_unknown")
+        }
+    }
+}
+
+private struct QualityReportStatusPill: View {
+    @Environment(\.colorScheme) private var scheme
+    let status: String
+
+    var body: some View {
+        Text(QualityReportText.status(status))
+            .font(.labelMedium)
+            .foregroundStyle(AbastevoTheme.primary(scheme))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(AbastevoTheme.divider(scheme), in: Capsule())
+    }
+}
+
+private struct QualityReportRow: View {
+    @Environment(\.colorScheme) private var scheme
+    let report: QualityReport
+    let isSelected: Bool
+
+    private var subject: String? {
+        FuelProduct.fromWireCode(report.fuel).map { $0.localizedName + " · " + QualityReportText.symptom(report.symptom) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    day.frame(maxWidth: .infinity, alignment: .leading)
+                    QualityReportStatusPill(status: report.status)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    day
+                    QualityReportStatusPill(status: report.status)
+                }
+            }
+            if let subject { Text(subject).font(.bodyMedium).foregroundStyle(AbastevoTheme.muted(scheme)) }
+            if !report.text.isEmpty { Text(report.text).font(.bodyLarge).lineLimit(4).multilineTextAlignment(.leading) }
+            Text(String(localized: "android.quality_reports_claim")).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
+        }
+        .foregroundStyle(AbastevoTheme.primary(scheme))
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(isSelected ? AbastevoTheme.accentContainer(scheme) : AbastevoTheme.cardBackground(scheme))
+        .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var day: some View { Text(QualityDisplay.date(report.occurredOn)).font(.titleSmall) }
+}
+
+/// Says that a report belongs to a station, and leads to one when the page has none.
+@MainActor
+private struct QualityReportsEmpty: View {
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject var viewModel: AppStateViewModel
+    let isHistoryOnly: Bool
+
+    var body: some View {
+        RowsCard {
+            VStack(spacing: 12) {
+                AbIcon("rate_review_outlined")
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
+                    .frame(width: 56, height: 56)
+                    .background(AbastevoTheme.divider(scheme), in: Circle())
+                Text(String(localized: "android.quality_reports_empty")).font(.titleMedium)
+                Text(isHistoryOnly ? String(localized: "android.quality_reports_empty_how")
+                     : String(localized: "android.quality_reports_empty_here"))
+                    .font(.bodyMedium)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
+                if isHistoryOnly {
+                    NavigationLink {
+                        QualityReportStationPicker(viewModel: viewModel)
+                    } label: {
+                        IconLabel(title: String(localized: "android.quality_reports_choose_station"), icon: "local_gas_station", size: 24)
+                    }
+                    .buttonStyle(.abastevoWideFilled)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(16)
         }
     }
 }

@@ -66,7 +66,7 @@ Saved|SavedPlacesSheetView DriverReminderViews|SavedMapStore SavedMapFile Driver
 Settings|ProfileTabViews|DomainAndFeatures|Tema, idioma do sistema, rede, retenção e limpeza
 StationClaim|StationBusinessProfileViews|StationRepresentation|Comprovante privado, titularidade e recusa do servidor
 StationManagement|StationBusinessProfileViews|StationRepresentation|Revisão, resposta e perda da representação
-StationPage|StationDossierViews StationFeedbackCard|StationDossier StationFeedbackJourney|Fontes ANP e comunidade, preço vencido, avaliação e resposta
+StationPage|StationPageViews StationFeedbackCard|StationPageState StationFeedbackJourney|Fontes ANP e comunidade, preço vencido, avaliação e resposta
 StationProfile|StationBusinessProfileViews|StationRepresentation|Página pública sem dados de representantes
 Stations|StationsPageView|AnpOfficialRules DomainAndFeatures|Pesquisa, distância, falta de sinal e ordenação
 SuggestStation|StationSuggestionViews|StationIntake|Sugestão, identificação fiscal, recibo e cancelamento
