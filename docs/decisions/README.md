@@ -30,5 +30,6 @@ supersedes it, never by editing history.
 | [029](029-push-delivery-from-the-vps-through-fcm.md) | Push sent from our server through Firebase Cloud Messaging, no push vendor |
 | [030](030-abastevo-commercial-api.md) | Abastevo Commercial API, developer portal and billing boundary |
 | [031](031-road-cost-data-and-calculation-pricing.md) | Road-cost data, its rights and the price of a calculation |
+| [033](033-abastevo-coins.md) | Abastevo Coins: Premium days for useful price visits, never trust |
 
 Enterprise-suite decisions are recorded in [enterprise/decisions.md](../enterprise/decisions.md).

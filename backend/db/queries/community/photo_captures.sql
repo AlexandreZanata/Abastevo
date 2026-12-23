@@ -1,7 +1,7 @@
 -- name: InsertPhotoCapture :one
 INSERT INTO community_photo_captures
-(id, contributor_ref, key_id, client_capture_id, station_id, issued_at, camera_expires_at, expires_at, policy_version)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+(id, contributor_ref, key_id, client_capture_id, station_id, issued_at, camera_expires_at, expires_at, policy_version, presence_band)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
 ON CONFLICT (contributor_ref, client_capture_id) DO UPDATE SET client_capture_id = EXCLUDED.client_capture_id
 WHERE community_photo_captures.key_id = EXCLUDED.key_id AND community_photo_captures.station_id = EXCLUDED.station_id
 RETURNING *;

@@ -9,6 +9,7 @@ import (
 	application "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/community/application"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func photoCaptureModel(row community.CommunityPhotoCapture) application.PhotoCapture {
@@ -18,6 +19,7 @@ func photoCaptureModel(row community.CommunityPhotoCapture) application.PhotoCap
 		IssuedAt: row.IssuedAt.Time, CameraExpiresAt: row.CameraExpiresAt.Time,
 		ExpiresAt: row.ExpiresAt.Time, PolicyVersion: row.PolicyVersion,
 		EvidenceSessionID: uuidString(row.EvidenceSessionID), CapturedAt: row.CapturedAt.Time,
+		PresenceBand: row.PresenceBand.String,
 	}
 }
 
@@ -35,6 +37,7 @@ func (s *Store) InsertPhotoCapture(ctx context.Context, receipt application.Phot
 		ClientCaptureID: receipt.ClientCaptureID, StationID: station,
 		IssuedAt: pgTime(receipt.IssuedAt), CameraExpiresAt: pgTime(receipt.CameraExpiresAt),
 		ExpiresAt: pgTime(receipt.ExpiresAt), PolicyVersion: receipt.PolicyVersion,
+		PresenceBand: pgtype.Text{String: receipt.PresenceBand, Valid: receipt.PresenceBand != ""},
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return application.PhotoCapture{}, application.ErrConflict

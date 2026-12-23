@@ -134,6 +134,12 @@ type PremiumAdTicket struct {
 	CreditedMinutes   int32              `json:"credited_minutes"`
 }
 
+type PremiumCoinBalance struct {
+	AccountID  pgtype.UUID        `json:"account_id"`
+	ValidUntil pgtype.Timestamptz `json:"valid_until"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
 type SubscriptionOperation struct {
 	AccountID   pgtype.UUID        `json:"account_id"`
 	OperationID pgtype.UUID        `json:"operation_id"`

@@ -116,7 +116,7 @@ data class AdRewardPollPolicy(val interval: Duration, val attempts: Int) {
     }
 }
 
-/** Sources that a user paid for or was granted; ads are not one of them (B-BR-ADS-06). */
+/** Sources that a user paid for or was granted; ads and coins are not (B-BR-ADS-06, B-BR-COIN-16). */
 private val paidSources = setOf(PremiumSource.PLAY, PremiumSource.APP_STORE, PremiumSource.WEB, PremiumSource.ADMIN)
 
 /**
@@ -126,6 +126,12 @@ private val paidSources = setOf(PremiumSource.PLAY, PremiumSource.APP_STORE, Pre
 val PremiumStatus.hasPaidSource: Boolean
     get() = canUsePaidCapabilities &&
         (tiers.isEmpty() || tiers.any { it.source in paidSources || it.source == PremiumSource.UNKNOWN })
+
+private val earnedSources = setOf(PremiumSource.ADS, PremiumSource.COINS)
+
+/** Active access that comes only from time earned with ads or coins. */
+val PremiumStatus.onlyEarned: Boolean
+    get() = canUsePaidCapabilities && tiers.isNotEmpty() && tiers.all { it.source in earnedSources }
 
 /** Active access that comes only from ad-earned time. */
 val PremiumStatus.onlyAdEarned: Boolean

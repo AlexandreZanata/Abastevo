@@ -54,6 +54,8 @@ var (
 	ErrStale        = errors.New("subscription: stale verification")
 	ErrNotFound     = errors.New("subscription: purchase unavailable")
 	ErrQuota        = errors.New("subscription: admission exhausted")
+	// ErrCoinBank refuses coin time past its limit (B-BR-COIN-16).
+	ErrCoinBank = errors.New("subscription: coin time bank full")
 )
 
 // Store providers that issue in-app purchases (B-BR-STORE-01).
@@ -87,6 +89,8 @@ type Snapshot struct {
 	AdminValidUntil   time.Time
 	// AdValidUntil is the ad-earned end (B-BR-ADS-06); zero when none.
 	AdValidUntil time.Time
+	// CoinValidUntil is the coin-earned end (B-BR-COIN-16); zero when none.
+	CoinValidUntil time.Time
 	// Tiers carries admin grant tier metadata (source "admin").
 	Tiers []TierStatus
 }
@@ -134,15 +138,15 @@ func Evaluate(s *Snapshot, now time.Time, live bool) Status {
 	}
 	if s.Retired {
 		result.Reason = "purchase-retired"
-		return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
+		return mergeAdmin(mergeCoins(mergeAds(mergeWeb(result, s, now), s, now), s, now), s, now)
 	}
 	if s.VerifiedAt.IsZero() || now.Before(s.VerifiedAt) || now.Sub(s.VerifiedAt) >= ProofFreshness {
 		result.Reason = "proof-stale"
-		return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
+		return mergeAdmin(mergeCoins(mergeAds(mergeWeb(result, s, now), s, now), s, now), s, now)
 	}
 	if !now.Before(s.ValidUntil) {
 		result.Reason = "access-expired"
-		return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
+		return mergeAdmin(mergeCoins(mergeAds(mergeWeb(result, s, now), s, now), s, now), s, now)
 	}
 	switch s.State {
 	case Active, Canceled, Grace:
@@ -157,7 +161,17 @@ func Evaluate(s *Snapshot, now time.Time, live bool) Status {
 	default:
 		result.Reason = "state-ineligible"
 	}
-	return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
+	return mergeAdmin(mergeCoins(mergeAds(mergeWeb(result, s, now), s, now), s, now), s, now)
+}
+
+// laterEnd is the end of the merged access. Only a source that gives access
+// has a say: without one, current is the date of a purchase that was refunded,
+// is on hold or lost its proof, and a client would keep Premium until then.
+func laterEnd(current *time.Time, until time.Time, active bool) *time.Time {
+	if active && current != nil && !until.After(*current) {
+		return current
+	}
+	return &until
 }
 
 func mergeWeb(result Status, s *Snapshot, now time.Time) Status {
@@ -182,9 +196,7 @@ func mergeWeb(result Status, s *Snapshot, now time.Time) Status {
 		result.Reason = "verified-web"
 	}
 	until := s.WebValidUntil.UTC()
-	if result.ValidUntil == nil || until.After(*result.ValidUntil) {
-		result.ValidUntil = &until
-	}
+	result.ValidUntil = laterEnd(result.ValidUntil, until, hadPlay)
 	result.Tiers = append(result.Tiers, TierStatus{Tier: "PRO", Source: "web", ValidUntil: &until})
 	return result
 }
@@ -219,10 +231,7 @@ func mergeAdmin(result Status, s *Snapshot, now time.Time) Status {
 	if unbounded {
 		result.ValidUntil = nil
 	} else if !s.AdminValidUntil.IsZero() {
-		until := s.AdminValidUntil.UTC()
-		if result.ValidUntil == nil || until.After(*result.ValidUntil) {
-			result.ValidUntil = &until
-		}
+		result.ValidUntil = laterEnd(result.ValidUntil, s.AdminValidUntil.UTC(), hadAny)
 	}
 	result.Tiers = append(result.Tiers, s.Tiers...)
 	return result

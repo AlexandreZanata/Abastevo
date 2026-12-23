@@ -24,6 +24,14 @@ type RawInventory struct {
 	Contributor  ContributorView  `json:"contributor"`
 	Observations []RawObservation `json:"observations"`
 	Trust        RawTrust         `json:"trust"`
+	Coins        *RawCoins        `json:"coins,omitempty"`
+}
+
+// RawCoins is the Abastevo Coins data of the contributor's account with its
+// owner reference (B-BR-COIN-20). The coins module owns the shape.
+type RawCoins struct {
+	OwnerRef string          `json:"-"`
+	Data     json.RawMessage `json:"data"`
 }
 
 // RawObservation is one fact candidate with its owner reference.
@@ -46,6 +54,8 @@ type Inventory struct {
 	Contributor  ContributorView   `json:"contributor"`
 	Observations []ObservationView `json:"observations"`
 	Trust        TrustView         `json:"trust"`
+	// Coins is absent for an account without program data.
+	Coins json.RawMessage `json:"coins,omitempty"`
 }
 
 // ContributorView carries the owner's identity profile: status and
@@ -152,6 +162,9 @@ func redact(raw RawInventory, req domain.Request) Inventory {
 			continue
 		}
 		out.Observations = append(out.Observations, o.View)
+	}
+	if raw.Coins != nil && raw.Coins.OwnerRef == req.ContributorRef {
+		out.Coins = raw.Coins.Data
 	}
 	if out.Observations == nil {
 		out.Observations = []ObservationView{}

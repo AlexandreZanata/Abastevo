@@ -138,6 +138,34 @@ class AdRewardTest {
         assertEquals(PurchaseEligibility.MANAGED_IN_STORE, adsAndPlay.purchaseEligibility())
     }
 
+    /** B-BR-COIN-16: coin time is not a purchase and does not close one. */
+    @Test
+    fun `coin time keeps the purchase and the ads open`() {
+        assertEquals(PremiumSource.COINS, PremiumSource.parse("coins"))
+        val coins = PremiumTier("PRO", PremiumSource.COINS, "2026-12-27T15:00:00Z")
+        val playOffer = StoreOffer(
+            provider = StoreProvider.PLAY,
+            products = listOf(StoreProduct("abastevo_premium", listOf("monthly"))),
+            accountBinding = "0".repeat(64),
+            managementUrl = PremiumStatus.MANAGEMENT_URL,
+        )
+        listOf(listOf(coins), adsOnly.tiers + coins).forEach { tiers ->
+            val earned = adsOnly.copy(tiers = tiers, storeOffers = listOf(playOffer))
+            assertTrue(earned.canUsePaidCapabilities)
+            assertTrue(earned.onlyEarned)
+            assertFalse(earned.hasPaidSource)
+            assertFalse(earned.onlyAdEarned, "the screen shows the end of the coin time")
+            assertEquals(PurchaseEligibility.AVAILABLE, earned.purchaseEligibility())
+            assertTrue(AdRewardRules.offerVisible(true, true, earned, offer))
+        }
+        listOf(PremiumSource.PLAY, PremiumSource.APP_STORE, PremiumSource.WEB, PremiumSource.ADMIN, PremiumSource.UNKNOWN).forEach {
+            val paid = adsOnly.copy(tiers = listOf(coins, PremiumTier("PRO", it, null)))
+            assertFalse(paid.onlyEarned, it.name)
+            assertTrue(paid.hasPaidSource, it.name)
+        }
+        assertFalse(none.onlyEarned)
+    }
+
     @Test
     fun `the ad-earned end is read only from an ads tier`() {
         assertEquals(Instant.parse("2026-12-20T15:00:00Z"), adsOnly.adEarnedUntil)

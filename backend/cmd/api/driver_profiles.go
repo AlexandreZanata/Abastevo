@@ -47,6 +47,15 @@ func registerDriverProfiles(r chi.Router, d safetyDeps, cfg *config.R2Config) {
 			}}, nil
 		},
 	}.RegisterRoutes(r)
+	drivers.StandingHandler{
+		Pool: d.Pool, Now: time.Now,
+		Session: func(ctx context.Context, family, access string) (string, error) {
+			owner, err := d.Accounts.ValidateAccess(ctx, family, access)
+			return owner, driverAuthError(err)
+		},
+		// Thirty screens at once, then one every ten seconds per account.
+		Reads: readlimit.NewAllowance[string](30, 10*time.Second, nil),
+	}.RegisterRoutes(r)
 }
 
 func driverAuthError(err error) error {

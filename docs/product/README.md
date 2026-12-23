@@ -26,6 +26,7 @@ code and its tests are the final word on what ships today.
 
 - [Community experience](community/experience.md), [community-first validation](community/community-first.md), [metrics](community/metrics.md).
 - [Moderation](community/moderation.md), [safety: report and block](community/safety.md).
+- [Abastevo Coins](community/coins.md): rewards for useful price visits (off by default).
 - [Terms text shown to users (pt-BR)](community/terms-pt-br.md): user-facing copy, intentionally in Portuguese.
 - [Forum contract](forum/contract.md) and [forum policies](forum/policies.md).
 

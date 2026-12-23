@@ -278,6 +278,11 @@ var expectedReads = []string{
 	"/v1/forum/categories",
 	"/v1/forum/posts",
 	"/v1/community/drivers/ranking",
+	"/v1/community/drivers/monthly",
+	"/v1/community/goal?state=MT&municipality_code=5107925",
+	"/v1/community/missions?state=MT&municipality_code=5107925",
+	"/v1/community/missions?lat=-12.54&lon=-55.71&radius_m=2000&limit=1",
+	"/v1/stations/a0000000-0000-4000-8000-000000000001/guardian",
 	"/v1/contributors",
 	"/v1/stations?limit=0",
 	"/v1/stations/a0000000-0000-4000-8000-0000000000ff",
@@ -285,7 +290,8 @@ var expectedReads = []string{
 }
 
 // ownClock lists values that each answer or each server makes for itself.
-var ownClock = map[string]bool{"next_cursor": true, "trace_id": true, "generated_at": true, "evaluated_at": true, "fetched_at": true, "policy_version": true}
+var ownClock = map[string]bool{"next_cursor": true, "trace_id": true, "generated_at": true, "evaluated_at": true, "fetched_at": true, "policy_version": true,
+	"month": true, "week_starts_at": true, "week_ends_at": true}
 
 func comparableBody(value any) any {
 	switch v := value.(type) {
