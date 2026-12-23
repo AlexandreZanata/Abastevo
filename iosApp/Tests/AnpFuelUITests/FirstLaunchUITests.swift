@@ -704,6 +704,7 @@ final class FirstLaunchUITests: XCTestCase {
         page("trip-finish", tab: "profile", trip + ["android.enterprise_trips_finish"], in: app)
         let mission = [hub, "android.enterprise_trips_open", "android.enterprise_missions_open"]
         page("mission", tab: "profile", mission, in: app, parts: 2)
+        verifyMissionDecline(in: app)
         page("mission-navigate", tab: "profile", mission + ["android.enterprise_route_navigate"], in: app)
         verifyReturnedTrip(in: app)
         verifySignOutQuestion(in: app)
@@ -714,7 +715,9 @@ final class FirstLaunchUITests: XCTestCase {
     @MainActor
     private func verifyCompanyMemberPages(in app: XCUIApplication) {
         page("reimbursements", tab: "profile", [hub, "android.enterprise_reimbursements_open"], in: app, parts: 2)
-        XCTAssertTrue(app.descendants(matching: .any)["enterprise-reimbursement-total"].firstMatch.exists)
+        let total = app.descendants(matching: .any)["enterprise-reimbursement-total"].firstMatch
+        scroll(to: total, tries: 8) { app.swipeDown() }
+        XCTAssertTrue(total.exists)
         page("notices", tab: "profile", [hub, "android.enterprise_notices_open"], in: app, parts: 2)
         page("home-again", tab: "profile", [hub], in: app)
         let change = app.buttons["enterprise-context-switch"].firstMatch
@@ -726,6 +729,21 @@ final class FirstLaunchUITests: XCTestCase {
         reach(close, in: app)
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+    }
+
+    /// The mission on the screen can be declined only with a reason, and a cancel changes nothing.
+    @MainActor
+    private func verifyMissionDecline(in app: XCUIApplication) {
+        let decline = app.buttons["enterprise-mission-decline"].firstMatch
+        reach(decline, in: app)
+        decline.tap()
+        let save = app.buttons["enterprise-mission-save-decline"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertFalse(save.isEnabled, "A decline without a reason must not be possible")
+        capture(app, "mission-decline")
+        app.buttons[text("android.enterprise_trips_cancel")].firstMatch.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(decline.waitForExistence(timeout: 10))
     }
 
     /// The company returned the finished trip: the reason, who acts next and the note that answers it.
