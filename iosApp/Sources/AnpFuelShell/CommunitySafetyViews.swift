@@ -279,23 +279,19 @@ struct CommunityBlockedUsersView: View {
             if case .unblocked? = model.notice { Text(String(localized: "android.blocked_users_unblocked")) }
             if let error { Text(error).foregroundStyle(AbastevoTheme.error(scheme)) }
             switch model.blockList {
-            case .signedOut:
-                EmptyStateCard(
-                    icon: "person_off_outlined", message: String(localized: "android.blocked_users_sign_in"),
-                    actionLabel: String(localized: "android.profile_action_sign_in"), action: onSignIn
-                )
+            case .signedOut: signInCard
             case .idle, .loading:
                 SkeletonGroup {
                     SkeletonCard(height: 72)
                     SkeletonCard(height: 72)
                 }
-            case .failed(let failure):
+            // The server refused the session, so another try would fail as well.
+            case .failed(let failure) where failure.needsSignIn: signInCard
+            case .failed:
                 EmptyStateCard(
                     message: String(localized: "android.blocked_users_load_error"),
                     actionLabel: String(localized: "android.action_retry")
-                ) {
-                    if failure.needsSignIn { onSignIn() } else { Task { await model.refreshBlockedUsers() } }
-                }
+                ) { Task { await model.refreshBlockedUsers() } }
             case .loaded(let users):
                 if users.isEmpty {
                     EmptyStateCard(
@@ -313,6 +309,7 @@ struct CommunityBlockedUsersView: View {
             }
         }
         .pageTitle(String(localized: "android.blocked_users_title"))
+        .onFirstAppear { model.dismissNotice() }
         .task(id: model.ownerGeneration) { await model.refreshBlockedUsers() }
         .alert(unblockTitle, isPresented: showsUnblock, presenting: pending) { user in
             Button(String(localized: "android.blocked_users_unblock"), action: { unblock(user) })
@@ -327,6 +324,13 @@ struct CommunityBlockedUsersView: View {
         }
     }
 
+    private var signInCard: some View {
+        EmptyStateCard(
+            icon: "person_off_outlined", message: String(localized: "android.blocked_users_sign_in"),
+            actionLabel: String(localized: "android.profile_action_sign_in"), action: onSignIn
+        )
+    }
+
     private func row(_ user: CommunityBlockedUser) -> some View {
         HStack(spacing: 12) {
             AbIcon("person_off_outlined").foregroundStyle(AbastevoTheme.muted(scheme))
@@ -339,6 +343,7 @@ struct CommunityBlockedUsersView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(String(localized: "android.blocked_users_unblock")) {
                 error = nil
+                model.dismissNotice()
                 pending = user
             }
             .buttonStyle(.abastevoOutlined)

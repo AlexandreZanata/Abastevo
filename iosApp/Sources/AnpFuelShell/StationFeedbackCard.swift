@@ -97,6 +97,8 @@ struct StationFeedbackCard: View {
             commentSection
             StationCommentComposer(viewModel: app, station: station)
         }
+        // The notice belongs to one visit. The model lives with the app and would show it at the next station.
+        .onFirstAppear { safety.dismissNotice() }
         .task(id: readID) {
             comments = []
             cursor = nil
