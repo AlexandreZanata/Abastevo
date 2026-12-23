@@ -568,24 +568,6 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-public enum StationSortOrder: String, CaseIterable, Codable, Identifiable, Sendable {
-    case lowestPrice = "LOWEST_PRICE"
-    case mostRecent = "MOST_RECENT"
-    case distance = "DISTANCE"
-    case name = "NAME"
-
-    public var id: String { rawValue }
-
-    public var localizedLabel: String {
-        switch self {
-        case .lowestPrice: return String(localized: "station.order.lowest", bundle: CoreLocalization.bundle)
-        case .mostRecent: return String(localized: "android.forum_sort_recent", bundle: CoreLocalization.bundle)
-        case .distance: return String(localized: "station.order.closest", bundle: CoreLocalization.bundle)
-        case .name: return String(localized: "station.order.name", bundle: CoreLocalization.bundle)
-        }
-    }
-}
-
 public enum FeedSortOrder: String, CaseIterable, Codable, Identifiable, Sendable {
     case recent = "RECENT"
     case cheapest = "CHEAPEST"

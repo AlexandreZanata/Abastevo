@@ -700,7 +700,8 @@ final class FirstLaunchUITests: XCTestCase {
         page("suggest-station", tab: "explore", ["android.nav_stations", "android.suggest_open_action"], in: app, parts: 2)
         page("questions", tab: "explore", ["android.nav_stations", "android.master_explore_open"], in: app)
         page("questions-answer", tab: "explore", ["android.nav_stations", "android.master_explore_open", "questions.high"], in: app, parts: 2)
-        page("quality", tab: "explore", ["android.nav_stations", "explore.quality"], in: app)
+        let actions = ["android.nav_stations", "android.master_explore_open", "questions.actions", "android.master_explore_open_official"]
+        page("quality", tab: "explore", actions, in: app)
         app.buttons[text("android.occurrence_timeline")].firstMatch.tap()
         capture(app, "occurrence-timeline")
         app.buttons[text("android.occurrence_filter_type")].firstMatch.tap()
@@ -718,6 +719,7 @@ final class FirstLaunchUITests: XCTestCase {
         page("records-all", tab: "explore", ["android.nav_vehicles", "ledger.cloud_export"], in: app, parts: 2)
         page("records-sync", tab: "explore", ["android.nav_vehicles", "ledger.cloud_export", "android.ledger_sync_title"], in: app, parts: 3)
         page("records-analysis", tab: "explore", ["android.nav_vehicles", "ledger.cloud_export", "ledger.server.analysis"], in: app)
+        page("settings", tab: "explore", ["android.nav_settings"], in: app, parts: 2)
         page("alerts", tab: "explore", ["android.nav_settings", "alerts.title"], in: app)
         page("training-consent", tab: "explore", ["android.nav_settings", "privacy.ocr_consent"], in: app)
         page("drivers", tab: "community", ["android.drivers_ranking"], in: app)

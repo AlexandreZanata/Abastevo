@@ -115,7 +115,6 @@ struct AnpStationRow: View {
 private struct DirectoryStationRow: View {
     @Environment(\.colorScheme) private var scheme
     let station: StationRecord
-    let price: CommunityPriceObservation?
     let action: () -> Void
 
     var body: some View {
@@ -124,21 +123,12 @@ private struct DirectoryStationRow: View {
                 AbastevoMark(size: 30).frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(station.name).font(.bodyLarge).foregroundStyle(AbastevoTheme.primary(scheme))
+                    if let legal = station.secondaryLegalName { Text(legal).font(.bodySmall) }
                     if let promotion = station.ownerPromotionText { Text(promotion).font(.bodySmall) }
                     if !address.isEmpty { Text(address).font(.bodyMedium) }
                     Text(station.pinTier.directoryLabel).font(.labelSmall)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let price {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(AbastevoTheme.formatBrlMilli(price.amountMilli))
-                            .font(.titleMedium)
-                            .foregroundStyle(AbastevoTheme.primary(scheme))
-                            .fixedSize()
-                        Text(String(localized: "station.price.confirmations_short", defaultValue: "Confirmations: \(price.confirmations.formatted())"))
-                            .font(.labelSmall)
-                    }
-                }
             }
             .foregroundStyle(AbastevoTheme.muted(scheme))
             .multilineTextAlignment(.leading)
@@ -200,44 +190,45 @@ struct SearchField: View {
     }
 }
 
-/// Opt-in notice when the week's official price of one fuel falls.
+/// Opt-in notice when the week's official price of the chosen fuel falls, among the notification settings.
 struct AnpPriceAlertToggle: View {
     @Environment(\.colorScheme) private var scheme
-    @ObservedObject var anp: AnpSurveyModel
-    let fuel: FuelProduct
+    @ObservedObject var app: AppStateViewModel
     @State private var problem: String?
 
+    private var fuel: FuelProduct { app.snapshot.selectedFuel }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle(isOn: Binding(
-                get: { anp.isAlertEnabled(fuel) },
-                set: { enabled in
-                    Task {
-                        let allowed = await anp.setAlert(fuel, enabled: enabled)
-                        problem = enabled && !allowed ? String(localized: "anp.alert.settings_permission") : nil
-                    }
-                }
-            )) {
-                Text(String(localized: "anp.alert.toggle", defaultValue: "Notify me when the ANP price for \(fuel.localizedName) falls"))
-                    .font(.bodyMedium)
-            }
-            if let problem { Text(problem).font(.bodySmall).foregroundStyle(AbastevoTheme.error(scheme)) }
+        SettingsSwitchRow(
+            icon: "trending_down",
+            title: String(localized: "anp.alert.toggle", defaultValue: "Notify me when the ANP price for \(fuel.localizedName) falls"),
+            subtitle: problem,
+            isOn: Binding(get: { app.anpSurvey.isAlertEnabled(fuel) }, set: { change($0) })
+        )
+    }
+
+    private func change(_ enabled: Bool) {
+        Task {
+            let allowed = await app.anpSurvey.setAlert(fuel, enabled: enabled)
+            problem = enabled && !allowed ? String(localized: "anp.alert.settings_permission") : nil
         }
     }
 }
 
-/// Every public station of the city, with the current community price of the chosen fuel.
+/// The public stations of the city that the survey rows above do not show, in the order of the server.
 @MainActor
 struct StationDirectorySection: View {
     @ObservedObject var viewModel: AppStateViewModel
     @Environment(\.colorScheme) private var scheme
     @StateObject private var search = StationCatalogSearchModel()
     let query: String
+    let shownCnpjs: [String]
     let open: (StationRecord) -> Void
 
-    init(viewModel: AppStateViewModel, query: String, open: @escaping (StationRecord) -> Void) {
+    init(viewModel: AppStateViewModel, query: String, shownCnpjs: [String], open: @escaping (StationRecord) -> Void) {
         self.viewModel = viewModel
         self.query = query
+        self.shownCnpjs = shownCnpjs
         self.open = open
     }
 
@@ -248,24 +239,21 @@ struct StationDirectorySection: View {
     var body: some View {
         let searching = !scope.query.isEmpty
         let current = search.isCurrent(scope)
-        let rows = searching ? (current ? viewModel.sortStationRows(search.rows) : []) : viewModel.sortedStations
+        let listed = searching ? (current ? search.rows : []) : viewModel.stations
+        let rows = StationDirectoryVisibility.additional(listed, besides: shownCnpjs)
         VStack(alignment: .leading, spacing: 12) {
-            if viewModel.selectedMunicipality != nil {
+            if viewModel.selectedMunicipality != nil, !rows.isEmpty || listed.isEmpty || hasMore(searching: searching) {
                 Text(String(localized: "android.server_stations_title"))
                     .font(.titleMedium)
                     .foregroundStyle(AbastevoTheme.primary(scheme))
                     .accessibilityAddTraits(.isHeader)
-                sortMenu
-                status(searching: searching, current: current, isEmpty: rows.isEmpty)
+                status(searching: searching, current: current, isEmpty: listed.isEmpty)
                 if !searching, let cachedAt = viewModel.directoryCachedAt {
                     Text(String(localized: "android.server_station_cached") + " " + viewModel.cachedLabel(cachedAt))
                         .font(.bodySmall)
                         .foregroundStyle(AbastevoTheme.error(scheme))
                 }
-                if viewModel.sortOrder == .distance && viewModel.recentMapCoordinate(at: .now) == nil {
-                    Text(String(localized: "explore.stations.sort_by_location")).font(.bodySmall)
-                }
-                ForEach(rows) { station in row(station) }
+                ForEach(rows) { station in DirectoryStationRow(station: station) { open(station) } }
                 more(searching: searching, current: current)
             }
         }
@@ -275,21 +263,10 @@ struct StationDirectorySection: View {
         }
     }
 
-    private var sortMenu: some View {
-        Menu {
-            Picker(String(localized: "android.home_filter_title"), selection: $viewModel.sortOrder) {
-                ForEach(StationSortOrder.allCases) { order in
-                    Text(order.localizedLabel).tag(order)
-                }
-            }
-        } label: {
-            SelectorCard(title: viewModel.sortOrder.localizedLabel) {
-                AbIcon("filter_list").foregroundStyle(AbastevoTheme.muted(scheme))
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(String(localized: "android.home_filter_title"))
-        .accessibilityValue(viewModel.sortOrder.localizedLabel)
+    /// The title stays while the server still has stations to give, even when every loaded one shows above.
+    private func hasMore(searching: Bool) -> Bool {
+        if searching { return search.isLoading || search.cursor != nil || search.failure != nil }
+        return viewModel.nextStationCursor != nil || viewModel.isLoadingMoreStations || viewModel.stationPageUnavailable
     }
 
     @ViewBuilder
@@ -358,12 +335,5 @@ struct StationDirectorySection: View {
 
     private func next(_ action: @escaping () -> Void) -> some View {
         Button(String(localized: "android.server_stations_load_more"), action: action).buttonStyle(.abastevoWideOutlined)
-    }
-
-    private func row(_ station: StationRecord) -> some View {
-        DirectoryStationRow(
-            station: station,
-            price: viewModel.communityObservation(stationId: station.id, product: viewModel.snapshot.selectedFuel)
-        ) { open(station) }
     }
 }
