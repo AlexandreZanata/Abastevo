@@ -493,7 +493,6 @@
 		1CEB175214B3162172998B68 /* operators.seed in Resources */ = {isa = PBXBuildFile; fileRef = 86601D8A29E01B567EF8C4D8 /* operators.seed */; };
 		ED001D4B153262AEE07C1DB5 /* tolls.seed in Resources */ = {isa = PBXBuildFile; fileRef = BB3E827375524FB4DF9F9F21 /* tolls.seed */; };
 		48FD3D987DFD52C5A87A02BB /* operators.seed in Resources */ = {isa = PBXBuildFile; fileRef = 86601D8A29E01B567EF8C4D8 /* operators.seed */; };
-		195E90DA43C7FC598E09B842 /* HomeChargingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3437B64C52CA49015479E92C /* HomeChargingViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1021,7 +1020,6 @@
 		2FBFE12294155CACFD755AC0 /* RoadCostTollTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoadCostTollTests.swift; sourceTree = "<group>"; };
 		BB3E827375524FB4DF9F9F21 /* tolls.seed */ = {isa = PBXFileReference; lastKnownFileType = text; name = "tolls.seed"; path = "../data/src/main/assets/road-costs/tolls.seed"; sourceTree = SOURCE_ROOT; };
 		86601D8A29E01B567EF8C4D8 /* operators.seed */ = {isa = PBXFileReference; lastKnownFileType = text; name = "operators.seed"; path = "../data/src/main/assets/road-costs/operators.seed"; sourceTree = SOURCE_ROOT; };
-		3437B64C52CA49015479E92C /* HomeChargingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeChargingViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1349,7 +1347,6 @@
 			57CB8660D015608A85C9A2C3,
 			944EB62C2AC3596CEB79FDFE,
 			0DBF66F3FD0BDABF4D2A3103,
-			3437B64C52CA49015479E92C,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -2038,7 +2035,6 @@
 			9FDD43518CDD8830091C37BC,
 			0C1EDC68580C33458E98766D,
 			8D419325D08B6DDF4E6A8AA5,
-			195E90DA43C7FC598E09B842,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,
