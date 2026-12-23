@@ -41,9 +41,9 @@ func (s *Store) CoinValidUntil(ctx context.Context, tx pgx.Tx, accountID string)
 	return until.Time.UTC(), nil
 }
 
-// OtherPremiumActive reports whether a store, the web or the team gives the
-// account Premium now. A store purchase counts until its end even when its
-// proof is stale. Time earned with ads or coins does not count.
+// OtherPremiumActive reports whether a store, the web, the team or ads give
+// the account Premium now. A store purchase counts until its end even when its
+// proof is stale. Coin time does not count, because it is added to.
 func (s *Store) OtherPremiumActive(ctx context.Context, tx pgx.Tx, accountID string, now time.Time) (bool, error) {
 	q := qsub.New(tx)
 	if err := lockCoinOwner(ctx, q, accountID); err != nil {
@@ -54,6 +54,13 @@ func (s *Store) OtherPremiumActive(ctx context.Context, tx pgx.Tx, accountID str
 		return false, domain.ErrUnavailable
 	}
 	if store {
+		return true, nil
+	}
+	ads, err := q.AdBalance(ctx, uid(accountID))
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, domain.ErrUnavailable
+	}
+	if ads.Valid && ads.Time.After(now) {
 		return true, nil
 	}
 	web, _, err := webGrants(ctx, tx, accountID, now)

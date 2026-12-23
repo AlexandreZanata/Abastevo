@@ -101,7 +101,7 @@ func TestCoinTimeUnlocksPremiumUntilItsEnd(t *testing.T) {
 	}
 }
 
-// Every source but ads refuses an exchange, up to its own end.
+// B-BR-COIN-16: every other source refuses an exchange, ad time too, up to its own end.
 func TestOtherPremiumActive(t *testing.T) {
 	pool := freshDB(t)
 	store := NewStore(pool)
@@ -127,9 +127,12 @@ func TestOtherPremiumActive(t *testing.T) {
 	}
 	web := seedOwner(t, pool)
 	createWebGrant(t, payadapters.NewStore(pool), web.AccountID, "coin-web-grant")
-	ads := seedOwner(t, pool)
-	if _, err := pool.Exec(ctx, `INSERT INTO premium_ad_balances(account_id,valid_until,updated_at) VALUES($1,$2,$2)`, ads.AccountID, now.Add(time.Hour)); err != nil {
-		t.Fatal(err)
+	ads := func(until time.Time) string {
+		p := seedOwner(t, pool)
+		if _, err := pool.Exec(ctx, `INSERT INTO premium_ad_balances(account_id,valid_until,updated_at) VALUES($1,$2,$2)`, p.AccountID, until); err != nil {
+			t.Fatal(err)
+		}
+		return p.AccountID
 	}
 	for _, c := range []struct {
 		name, account string
@@ -145,7 +148,8 @@ func TestOtherPremiumActive(t *testing.T) {
 		{"web", web.AccountID, true},
 		{"team without an end", admin(nil), true},
 		{"team until now", admin(now), false},
-		{"ads", ads.AccountID, false},
+		{"ads", ads(now.Add(time.Hour)), true},
+		{"ads until now", ads(now), false},
 	} {
 		// The web grant starts after now, at its own settlement.
 		at := now

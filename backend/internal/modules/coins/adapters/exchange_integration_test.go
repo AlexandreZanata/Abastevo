@@ -88,23 +88,25 @@ func TestExchangeRules(t *testing.T) {
 	}
 	w.at(noon)
 
-	// Premium of the team or a store refuses; the balance stays and the
+	// Premium of the team, a store or ads refuses; the balance stays and the
 	// exchange works again afterwards. Leaving does not take the coins away.
-	granted, buyer := w.rich(), w.rich()
+	granted, buyer, watcher := w.rich(), w.rich(), w.rich()
 	w.exec(`INSERT INTO entitlement_grants(id,account_id,tier,policy_version,state,start_at,end_at,reason) VALUES($1,$2,'PRO',1,'ACTIVE',$3,$4,'synthetic grant')`,
 		newID(t), granted.AccountID, noon.Add(-day), noon.Add(day))
 	w.exec(`INSERT INTO subscription_purchases(token_digest,account_id,environment,package_name,product_id,base_plan_id,state,valid_until,verified_at)
 		VALUES(repeat('a',64),$1,'test','com.anpfuel','synthetic.premium','monthly','CANCELED',$2,$3)`, buyer.AccountID, noon.Add(day), noon.Add(-20*day))
+	w.exec(`INSERT INTO premium_ad_balances(account_id,valid_until,updated_at) VALUES($1,$2,$3)`, watcher.AccountID, noon.Add(day), noon)
 	refused("team grant", granted, domain.ExchangePremiumActive)
 	refused("canceled purchase with a stale proof", buyer, domain.ExchangePremiumActive)
-	if w.balance(granted) != 100 || w.balance(buyer) != 100 {
+	refused("ad time", watcher, domain.ExchangePremiumActive)
+	if w.balance(granted) != 100 || w.balance(buyer) != 100 || w.balance(watcher) != 100 {
 		t.Fatal("a refused exchange took coins")
 	}
 	w.at(noon.Add(day))
 	if _, err := w.service.Leave(ctx, granted); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []app.Principal{granted, buyer} {
+	for _, p := range []app.Principal{granted, buyer, watcher} {
 		if _, err := redeem(p); err != nil {
 			t.Fatalf("after the other Premium ended: %v", err)
 		}
@@ -216,7 +218,8 @@ func (w *world) programRows(account string) int {
 		+(SELECT count(*) FROM premium_coin_balances WHERE account_id=$1)`, account)
 }
 
-// B-BR-COIN-20: deletion wins or waits, and nothing is written after it.
+// B-BR-COIN-20, BUC-COIN-07: deletion wins or waits, and nothing is written
+// after it.
 func TestErasureRacesWithEveryWriter(t *testing.T) {
 	w := newWorld(t)
 	keeper := w.rich()

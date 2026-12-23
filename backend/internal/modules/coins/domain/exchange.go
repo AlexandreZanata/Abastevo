@@ -49,7 +49,7 @@ type ExchangeFacts struct {
 	// Suspended: the program suspended the account, or community trust blocked
 	// the driver.
 	Suspended bool
-	// OtherPremium: a store, the web or the team gives Premium now.
+	// OtherPremium: a store, the web, the team or ads give Premium now.
 	OtherPremium bool
 	// CoinUntil is the current coin-earned end; zero when there is none.
 	CoinUntil time.Time
