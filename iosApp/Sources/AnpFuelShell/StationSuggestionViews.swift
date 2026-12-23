@@ -337,6 +337,7 @@ struct StationCorrectionEntry: View {
     @ObservedObject var app: AppStateViewModel
     let dossier: StationDossier
     @State private var opened: Context?
+    @State private var asksSignIn = false
 
     private struct Context: Identifiable {
         let id = UUID()
@@ -355,9 +356,16 @@ struct StationCorrectionEntry: View {
         }
         .buttonStyle(.abastevoWideOutlined)
         .disabled(app.isAuthWorking)
-        .sheet(item: $opened) { context in
-            StationCorrectionForm(app: app, dossier: dossier, scope: context.scope)
+        .sheet(item: $opened, onDismiss: signIn) { context in
+            StationCorrectionForm(app: app, dossier: dossier, scope: context.scope) { asksSignIn = true }
         }
+    }
+
+    /// The page opens once the sheet is gone.
+    private func signIn() {
+        guard asksSignIn else { return }
+        asksSignIn = false
+        app.activeSheet = .auth
     }
 }
 
@@ -368,6 +376,7 @@ private struct StationCorrectionForm: View {
     @ObservedObject var app: AppStateViewModel
     let dossier: StationDossier
     let scope: AccountDataExportScope
+    let onSignIn: () -> Void
 
     private enum Action {
         case history
@@ -414,8 +423,8 @@ private struct StationCorrectionForm: View {
                     if let failure { Text(failure).foregroundStyle(AbastevoTheme.error(scheme)) }
                     if needsSignIn {
                         Button(String(localized: "android.notifications_sign_in_action")) {
+                            onSignIn()
                             dismiss()
-                            app.activeSheet = .auth
                         }
                     }
                     if !needsSignIn && !forbidden {

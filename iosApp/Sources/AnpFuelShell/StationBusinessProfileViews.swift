@@ -562,7 +562,6 @@ private struct StationClaimView: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var viewModel: AppStateViewModel
     @StateObject private var model: StationRepresentationModel
-    @State private var showSignIn = false
     @State private var showManagement = false
     @State private var importing = false
     @State private var exporting = false
@@ -580,7 +579,7 @@ private struct StationClaimView: View {
         CardPage {
             Text(String(localized: "android.station_claim_explanation"))
             Text(String(localized: "android.station_claim_privacy"))
-            StationRepresentationStatus(model: model) { showSignIn = true }
+            StationRepresentationStatus(model: model) { viewModel.activeSheet = .auth }
             if !model.signInRequired { request }
             Button(String(localized: "android.station_claim_refresh")) { Task { await model.refresh() } }
                 .disabled(model.busy)
@@ -606,7 +605,6 @@ private struct StationClaimView: View {
             await model.refresh()
         }
         .onChange(of: scenePhase) { _, phase in returned(phase) }
-        .pageCover(isPresented: $showSignIn) { AuthSheetView(viewModel: viewModel) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
             guard let target = importClaim else { return }
             importClaim = nil
@@ -719,7 +717,6 @@ private struct StationClaimDetails: View {
 private struct StationManagementView: View {
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var model: StationRepresentationModel
-    @State private var showSignIn = false
 
     private static let written: [StationBusinessField] = [.openingHours, .phone, .website, .description]
 
@@ -727,7 +724,7 @@ private struct StationManagementView: View {
         CardPage {
             Text(String(localized: "android.station_management_server"))
             Text(String(localized: "android.station_management_canonical"))
-            StationRepresentationStatus(model: model) { showSignIn = true }
+            StationRepresentationStatus(model: model) { viewModel.activeSheet = .auth }
             Button(String(localized: "android.station_claim_refresh")) { Task { await model.refreshManagement() } }
                 .buttonStyle(.abastevoOutlined)
                 .disabled(model.busy)
@@ -739,7 +736,6 @@ private struct StationManagementView: View {
         }
         .pageTitle(String(localized: "android.station_management_title"))
         .task { await model.refreshManagement() }
-        .pageCover(isPresented: $showSignIn) { AuthSheetView(viewModel: viewModel) }
     }
 
     private var profile: some View {

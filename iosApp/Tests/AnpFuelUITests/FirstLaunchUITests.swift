@@ -638,6 +638,13 @@ final class FirstLaunchUITests: XCTestCase {
             let signIn = app.buttons[text("android.forum_sign_in_to_participate")].firstMatch
             reach(signIn, in: app)
             capture(app, "forum-sign-in")
+            signIn.tap()
+            let withKey = app.buttons[text("android.auth_key_login")].firstMatch
+            XCTAssertTrue(withKey.waitForExistence(timeout: 10))
+            capture(app, "forum-sign-in-page")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(withKey.waitForNonExistence(timeout: 10))
+            XCTAssertTrue(signIn.waitForExistence(timeout: 10), "Back returns to the topic that asked for the sign-in")
             app.navigationBars.buttons.element(boundBy: 0).tap()
             let filters = app.buttons[text("android.forum_filters")].firstMatch
             XCTAssertTrue(filters.waitForExistence(timeout: 10))

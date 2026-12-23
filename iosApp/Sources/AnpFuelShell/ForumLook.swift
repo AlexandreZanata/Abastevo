@@ -148,18 +148,18 @@ struct ForumCategoryTabs: View {
 }
 
 /// One post of the feed: avatar, author, kind and category, title, excerpt and actions.
-struct ForumPostRow<Destination: View>: View {
+struct ForumPostRow: View {
     @Environment(\.colorScheme) private var scheme
     let post: ForumPublicPost
     let label: String
-    @ViewBuilder let destination: () -> Destination
+    let open: () -> Void
 
     var body: some View {
         let author = ForumAuthor(post: post)
         HStack(alignment: .top, spacing: 12) {
             ForumAvatar(author: author)
             VStack(alignment: .leading, spacing: 4) {
-                NavigationLink(destination: destination) {
+                Button(action: open) {
                     VStack(alignment: .leading, spacing: 4) {
                         ForumAuthorLine(author: author, publishedAt: post.firstPublishedAt)
                         Text(label).font(.labelMedium).foregroundStyle(AbastevoTheme.muted(scheme))
@@ -184,7 +184,7 @@ struct ForumPostRow<Destination: View>: View {
                 .accessibilityElement(children: .combine)
                 HStack {
                     if post.commentsEnabled != false {
-                        NavigationLink(destination: destination) { ForumActionIcon(name: "chat_bubble_outline") }
+                        Button(action: open) { ForumActionIcon(name: "chat_bubble_outline") }
                             .buttonStyle(.plain)
                             .accessibilityLabel(String(localized: "android.forum_action_comment"))
                     }

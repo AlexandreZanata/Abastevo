@@ -251,6 +251,7 @@ struct CommunityDriverProfileView: View {
     @State private var writing = false
 
     @State private var reporting: ReportTarget?
+    @State private var asksSignIn = false
 
     private enum Issue { case signIn, network, photo, removed }
     private struct ReportTarget: Identifiable {
@@ -308,8 +309,10 @@ struct CommunityDriverProfileView: View {
                 ToolbarItem(placement: .cancellationAction) { PageBackButton { discardEdit() } }
             }
         }
-        .sheet(item: $reporting) { target in
-            DriverPhotoReportSheet(host: host, driver: target.driver, scope: target.scope) { retry = UUID() }
+        .sheet(item: $reporting, onDismiss: signIn) { target in
+            DriverPhotoReportSheet(
+                host: host, driver: target.driver, scope: target.scope, onSignIn: { asksSignIn = true }, onGone: { retry = UUID() }
+            )
         }
         .photosPicker(isPresented: $picking, selection: $selection, matching: .images, preferredItemEncoding: .current)
         .task(id: context) {
@@ -382,6 +385,13 @@ struct CommunityDriverProfileView: View {
         } else if selected != nil && driver.hasPhoto {
             Button { report(driver) } label: { IconLabel(title: String(localized: "android.drivers_report"), icon: "flag") }
         }
+    }
+
+    /// The page opens once the report sheet is gone.
+    private func signIn() {
+        guard asksSignIn else { return }
+        asksSignIn = false
+        host.activeSheet = .auth
     }
 
     private func report(_ driver: CommunityDriver) {
@@ -528,6 +538,7 @@ private struct DriverPhotoReportSheet: View {
     @ObservedObject var host: AppStateViewModel
     let driver: CommunityDriver
     let scope: AccountDataExportScope
+    let onSignIn: () -> Void
     let onGone: () -> Void
 
     @State private var reason: DriverPhotoReportReason?
@@ -611,8 +622,8 @@ private struct DriverPhotoReportSheet: View {
                 outcome = result
             } catch {
                 if (error as? CommunityWriteError) == .signInRequired || host.accountDataExportScope != scope {
+                    onSignIn()
                     dismiss()
-                    host.activeSheet = .auth
                 } else {
                     failed = true
                 }

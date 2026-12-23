@@ -564,7 +564,7 @@ public struct MapRootView: View {
     }
 }
 
-/// A new city, server or account starts the map again.
+/// A new city or server starts the map again, and so does an account that leaves.
 private struct MapResetTriggers: ViewModifier {
     @ObservedObject var viewModel: AppStateViewModel
     let reset: () -> Void
@@ -573,7 +573,10 @@ private struct MapResetTriggers: ViewModifier {
         content
             .onChange(of: viewModel.selectedMunicipality?.ibgeCode) { _, _ in reset() }
             .onChange(of: viewModel.snapshot.apiEnvironment) { _, _ in reset() }
-            .onChange(of: viewModel.currentAccountIdOrNil) { _, _ in reset() }
+            .onChange(of: viewModel.currentAccountIdOrNil) { old, new in
+                // The sign-in may lie over a page of the map.
+                if !AccountChange.keepsWork(from: old, to: new) { reset() }
+            }
     }
 }
 

@@ -29,7 +29,15 @@ public final class AppStateViewModel: ObservableObject {
     private var cityChoiceGeneration = UUID()
     public let municipalityCatalog: MunicipalityCatalog
     @Published public var selectedTab: AppTab = .explore
-    @Published public var activeSheet: AppModalSheet?
+    /// The pages over the tabs. A page that only reaches the screen changes nothing to draw.
+    var openPages = PageStack<AppModalSheet>() {
+        willSet { if newValue.pages != openPages.pages { objectWillChange.send() } }
+    }
+    /// The page on top. Setting one opens it over the page that asked for it; nil closes only that one.
+    public var activeSheet: AppModalSheet? {
+        get { openPages.top }
+        set { if let newValue { openPages.open(newValue) } else { openPages.closeTop() } }
+    }
     @Published public var selectedStation: StationRecord?
     @Published public var sortOrder: StationSortOrder = .lowestPrice
     @Published public var feedSortOrder: FeedSortOrder = .recent {
@@ -450,7 +458,7 @@ public final class AppStateViewModel: ObservableObject {
         acceptedTerms = nil
         identity.discardCapture()
         clearMapLocation()
-        activeSheet = nil
+        openPages.close(from: 1)
         selectedStation = nil
         navigation.stop()
         navigation.refreshRecovery(in: nil)
@@ -1846,7 +1854,7 @@ public final class AppStateViewModel: ObservableObject {
         guard removed else { return false }
         // The introduction starts its own download again.
         anpSurvey.firstRun.cancel()
-        activeSheet = nil
+        openPages.closeAll()
         skippedSetup = false
         return true
     }

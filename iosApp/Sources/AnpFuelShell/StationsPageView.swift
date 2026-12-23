@@ -27,6 +27,9 @@ struct StationsPageView: View {
         let week: String?
         let radius: Int
         let offline: Bool
+
+        /// The owner is also empty while a sign-in runs, which must not close the station it was opened from.
+        var list: Scope { Scope(owner: nil, city: city, week: week, radius: radius, offline: offline) }
     }
 
     private var scope: Scope {
@@ -76,11 +79,15 @@ struct StationsPageView: View {
             }
         }
         .onChange(of: query) { _, _ in limit = 30 }
-        .onChange(of: scope) { _, _ in
+        .onChange(of: scope) { old, new in
             cancelLookup()
-            limit = 30
             route = nil
+            guard old.list != new.list else { return }
+            limit = 30
             details = nil
+        }
+        .onChange(of: app.currentAccountIdOrNil) { old, new in
+            if !AccountChange.keepsWork(from: old, to: new) { details = nil }
         }
         .onChange(of: anp.displayStations) { _, _ in cancelLookup() }
         .onChange(of: phase) { _, state in if state == .background { cancelLookup() } }
