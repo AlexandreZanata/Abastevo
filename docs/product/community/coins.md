@@ -1,0 +1,248 @@
+# Abastevo Coins: rewards for useful price visits
+
+Owner decision, 2026-12-22: a signed-in driver who joins the program earns
+coins for photographing the price board of a station that needed a price, and
+exchanges coins for Premium days. This document owns the rules. Prices,
+evidence and consensus keep the rules of
+[community pricing](../../backend/community-pricing.md), and the Premium bundle
+keeps those of the [store billing contract](../payments/store-billing.md).
+
+The server never reads a coin when it computes a price, a trust tier, a
+moderation decision or a ranking. The program is off until
+`ANPFUEL_COINS_ENABLED=true` (B-BR-COIN-19).
+
+## Vocabulary
+
+| Term | Meaning |
+|---|---|
+| Visit | One photo receipt (`photo_capture_id`) of a joined account with at least one `VALIDATED` price. Several fuels on one board are one visit. |
+| Coin day, coin week | Calendar day and Monday-to-Sunday week in `America/Sao_Paulo`, from the server's receipt of the visit. |
+| Review | A person of the team compares the photo with the prices while the photo exists. |
+| Coin | A whole number in the program's own ledger. It is not money. |
+
+## Amounts (policy `coins-v1`)
+
+| Visit | Coins |
+|---|---:|
+| The station had no community price in the last 7 days | 20 |
+| A price changed, or the last one for that fuel is more than 24 hours old | 10 |
+| First independent confirmation: same price, another account, own photo | 5 |
+| Anything else, including a tap on "confirm" without a photo | 0 |
+
+100 coins buy 7 days of Premium.
+
+## Joining
+
+- **B-BR-COIN-01 — Joining is a choice.** Contributing never needs the program,
+  an account or a location. A signed account joins with one explicit command
+  that records the terms version in force and the time, and may leave at any
+  time. Another version is refused. Leaving stops earning and location checks at
+  once and keeps the balance. Joining again starts a new period: only a receipt
+  issued in the current period can become a visit.
+- **B-BR-COIN-02 — One account per installation.** Joining sends a random
+  installation identifier that the app creates for this program and shares
+  between the accounts of that phone. The server keeps only its SHA-256 digest.
+  A digest belongs to one account: a second account of the same installation is
+  refused with `coins.device-in-use`, also after the first one leaves. An
+  account may move to a new phone. Reinstalling creates a new identifier, so
+  this is a barrier and not proof; reviews and B-BR-COIN-13 cover the rest.
+
+## A valid visit
+
+- **B-BR-COIN-03 — Near the station.** For a joined account the photo receipt
+  request may carry the existing location evidence. The server verifies it with
+  the frozen location rules, measures the distance to the station pin and keeps
+  only a band on the receipt: `NEAR`, `FAR` or `UNKNOWN`. Coordinates, distance
+  and accuracy are never stored or logged. `NEAR` needs a `VERIFIED` fix within
+  150 m of the pin plus the reported accuracy (at most 100 m). A station whose
+  pin does not exist gives `NO_PIN`. For an account that did not join, the
+  server stores no band. A failure to derive the band never refuses the receipt.
+- **B-BR-COIN-04 — What the visit needs.** `FAR` gives no coins (`too-far`) and
+  a missing or `UNKNOWN` band gives no coins (`no-location`). `NO_PIN` goes to
+  review (`no-station-pin`). A photo from the system camera, recognized by the
+  ten-minute receipt, goes to review (`external-camera`). Only prices still
+  `VALIDATED` and visible count; without one the visit gives no coins
+  (`price-removed`).
+- **B-BR-COIN-05 — New photo.** Repeated bytes are already refused by the
+  evidence rules. A photo whose difference hash is within 4 bits of another
+  receipt's photo that is still remembered goes to review (`similar-photo`).
+- **B-BR-COIN-06 — Unusual price.** A row whose regional signal is `DEVIANT`
+  (more than 25% from the regional mean) sends the visit to review
+  (`unusual-price`). It is never refused for that alone.
+- **B-BR-COIN-07 — Own station.** An account that holds a station
+  representation, active or suspended, earns nothing at that station
+  (`own-station`). A visit made or decided during a suspension of B-BR-COIN-13
+  earns nothing (`suspended`), and neither does one of an account whose
+  community trust is `BLOCKED` (`blocked`).
+- **B-BR-COIN-08 — Amount.** The server waits 10 minutes after the visit's first
+  validated price, so the other fuels of the board arrive, and then decides
+  once. It compares the visit with the validated, visible observations that
+  other receipts sent before it and takes the highest line of the table that
+  applies. The age belongs to the fuel, whatever the payment condition; a change
+  compares the exact price of the same fuel, unit and condition. A confirmation
+  counts only when exactly one person reported that price in the last 24 hours
+  and that person is another account; the driver's own report or one without an
+  account gives none. A visit without a line gives zero (`recent-price`). The
+  amount never changes afterwards, except to zero.
+- **B-BR-COIN-09 — Limits.** An account is paid for at most 3 visits a day, one
+  a day at the same station, 2 a week at the same station and 100 coins a week.
+  Pending and credited visits count. The visit that crosses the weekly limit is
+  cut to what is left. A visit over a limit stays valid and earns zero
+  (`daily-limit`, `station-limit`, `weekly-limit`). Concurrent visits cannot
+  cross a limit.
+
+## Review and release
+
+- **B-BR-COIN-10 — Who is reviewed.** A visit that would earn coins needs a
+  review while the account has fewer than 5 approved visits (`new-member`), when
+  a rule above flags it, and in a 1-in-10 sample that the contributor cannot
+  predict (`sample`).
+- **B-BR-COIN-11 — Photo window.** The photo exists for at most 24 hours, and
+  the program never extends that. The queue shows the first photos to expire
+  first. Opening a photo needs `coins.review`, is audited before the first byte,
+  is `no-store` and never shows a storage address. When the photo expires
+  without a decision, a visit flagged by B-BR-COIN-04, -05 or -06 closes with
+  zero coins (`review-expired`), and a visit that was only `new-member` or
+  `sample` continues to B-BR-COIN-12, because the team's delay is not the
+  driver's fault. It does not count as approved.
+- **B-BR-COIN-12 — Release.** Coins stay pending for 48 hours from the receipt
+  of the visit. They are released earlier when another joined account, near the
+  same station and with its own photo, sends the same price for one of the same
+  fuels, unless a review is still waiting. A confirming photo that was rejected,
+  marked as fraud, sent during a suspension or by a blocked driver, or found
+  similar without an approval, does not release. A dispute of the visit's prices
+  that is still open, for any reason except `PRICE_CHANGED`, holds the release
+  until the team closes the moderation case of that price. If every price of the
+  visit stops being `VALIDATED` and visible, the visit closes with zero coins
+  (`price-removed`).
+- **B-BR-COIN-13 — Decisions.** The team approves a visit, rejects it as an
+  honest mistake (zero coins, no other effect) or marks fraud. Fraud closes
+  every pending visit of the account, takes back the remaining balance and
+  suspends earning and exchanging for a stated number of days or without an end.
+  A visit is credited only while no suspension lasts. Premium time already
+  received stays. Nobody decides a visit of the app account linked to them.
+  Every decision is audited in the same transaction and a closed visit never
+  reopens.
+
+## Balance and exchange
+
+- **B-BR-COIN-14 — Ledger.** Every change of the balance is one immutable entry
+  (`EARN`, `REDEEM`, `REVERSAL`) written with the change itself. A visit is
+  credited at most once. The balance equals the sum of the entries and is never
+  negative.
+- **B-BR-COIN-15 — First exchange.** The account must be at least 14 days old
+  and have 5 credited visits on 3 different days (`first-exchange`). A balance
+  below the price of the offer is refused (`insufficient-balance`), and so is an
+  exchange during a suspension (`suspended`). Leaving the program does not
+  prevent an exchange.
+- **B-BR-COIN-16 — Exchange.** A signed command with an operation ID exchanges
+  100 coins for 7 days. Ledger entry and Premium time commit together, and a
+  repeated operation returns the first result. Time is added to the later of now
+  and the current coin-earned end, at most 31 days ahead (`premium-bank-full`).
+  While the account has Premium from a store, the web or the team, the exchange
+  is refused (`premium-active`), so that coins are not spent on days the driver
+  already has. Coin time is a source `coins` of the same PRO bundle in the
+  status read. It does not extend, replace or end another source, does not use
+  the free month and is not a purchase.
+- **B-BR-COIN-17 — Not money.** Coins are never sold, transferred, exchanged for
+  cash or drawn by lot, and no ranking gives a prize. They do not expire while
+  `coins-v1` is in force. The team may end the program with notice.
+
+## Trust, privacy and operation
+
+- **B-BR-COIN-18 — Trust and freedom.** Coins, joining, leaving and exchanging
+  never change trust, validation, consensus, moderation or any ranking, and no
+  free feature needs them.
+- **B-BR-COIN-19 — Off by default.** With `ANPFUEL_COINS_ENABLED` unset or
+  false, the wallet answers `enabled: false`, join and exchange answer `503
+  coins.off`, no band is stored and no visit is created. Turning the program off
+  stops new visits; visits already pending still finish and the balance stays.
+  The owner turns it on after the privacy policy, the Play Data safety form and
+  the program terms describe it.
+- **B-BR-COIN-20 — Retention and deletion.** A visit forgets its station and its
+  receipt 90 days after it was made; the ledger keeps the amount and the time. A
+  visit that still waits at that age closes with zero coins first (`expired`).
+  Deleting the account erases its program data in the same transaction. The
+  account's data export includes it.
+
+## Community reads
+
+These reads work with the program on or off and never show a balance.
+
+- **B-BR-COIN-21 — City goal.** For one city: the active stations, how many got
+  a validated community price in the current coin week and the weekly goal,
+  which is a quarter of the active stations, rounded up, between 5 and all of
+  them.
+- **B-BR-COIN-22 — Missions.** Active stations without a community price in the
+  last 7 days, nearest first when the request has a position and by name in a
+  chosen city. The position follows the rules of the nearby read and is not
+  stored. Each station carries its pin, its distance when a position was sent
+  and the day of its last community price, or none. The answer says the amount
+  of the first line of the table only while the program is on.
+- **B-BR-COIN-23 — Monthly ranking.** Public drivers by number of visits in a
+  calendar month of `America/Sao_Paulo`, for Brazil, a state or a city. One
+  account, station and day is one visit, whatever the number of fuels, and the
+  driver does not need to have joined. Eligibility, public names, tie-breaking
+  and privacy follow [public drivers](public-drivers.md). The all-time ranking
+  does not change.
+- **B-BR-COIN-24 — Station guardian.** The account with the most days with a
+  validated visit at a station in the last 30 days, at least 3. The title
+  connects a named driver to a place, so it is public only for a joined account
+  that turned it on, and turning it off takes effect on the next read. When the
+  leader did not turn it on, the station shows no guardian and nothing about the
+  reason. A representative is never the guardian of their own station.
+- **B-BR-COIN-25 — Own standing.** A signed account reads its own place for one
+  city and the current month: visits, place in the city, the state and Brazil,
+  how many visits the place above has, and the stations it is the guardian of
+  with the days counted, also when the public title is off. An account without a
+  visit has no place. An account that the public ranking leaves out gets its
+  visits and no place. The answer never names another driver, and the read works
+  with the program on or off.
+
+## Use cases
+
+- **BUC-COIN-01 — Join.** Signed driver → reads the rules → allows location →
+  joins → the wallet shows zero coins and the limits of the week.
+- **BUC-COIN-02 — Earn.** Joined driver at a station without a recent price →
+  photographs the board → prices validated → 20 coins pending → the team
+  approves → another driver confirms or 48 hours pass → coins credited.
+- **BUC-COIN-03 — No coins, still useful.** The driver has no location or
+  repeats a recent price → the price is published as always and the wallet says
+  why the visit earned zero.
+- **BUC-COIN-04 — Exchange.** Balance of 100, account of 14 days, 5 credited
+  visits on 3 days → 7 days of Premium → the balance shows zero.
+- **BUC-COIN-05 — Review.** Team member opens the queue → opens the photo → sees
+  the prices sent and the flags → approves, rejects or marks fraud.
+- **BUC-COIN-06 — Two accounts, one phone.** The second account cannot join and
+  keeps contributing without coins.
+- **BUC-COIN-07 — Leave or delete.** Leaving keeps the balance. Deleting the
+  account erases everything here.
+
+## HTTP API
+
+The [OpenAPI contract](../../../contracts/openapi/v1.yaml) owns the shapes. Owner
+routes are `POST` with the session proof in the body and `no-store`; those marked
+signed also need the device signature, like a purchase verification.
+
+| Route | Result |
+|---|---|
+| `POST /v1/coins/wallet` | Program state, balance, pending coins, limits, first-exchange progress, offers and the latest visits with reasons |
+| `POST /v1/coins/ledger` | Balance entries, newest first, by cursor |
+| `POST /v1/coins/join` (signed) | Joins with `installation_id` and `terms_version` |
+| `POST /v1/coins/leave` (signed) | Leaves |
+| `POST /v1/coins/settings` (signed) | Turns the public guardian title on or off |
+| `POST /v1/coins/redeem` (signed) | Exchanges one offer with an `operation_id` |
+| `GET /v1/community/goal` | City goal |
+| `GET /v1/community/missions` | Stations that need a price |
+| `GET /v1/community/drivers/monthly` | Monthly ranking by visits |
+| `GET /v1/stations/{station_id}/guardian` | Public guardian or `null` |
+| `POST /v1/community/drivers/standing` | Own monthly place, visits and guardian titles, with the session proof and `no-store` |
+| `GET /v1/admin/coins/overview` | Waiting reviews, coins pending, credited and exchanged |
+| `GET /v1/admin/coins/reviews`, `GET /v1/admin/coins/reviews/{id}` | Queue and detail |
+| `POST /v1/admin/coins/reviews/{id}/photo` | Audited photo |
+| `POST /v1/admin/coins/reviews/{id}/decide` | Approve, reject or fraud |
+| `GET /v1/admin/coins/accounts/{id}` | Program state of one account |
+| `POST /v1/admin/coins/accounts/{id}/suspension` | Suspends or lifts a suspension |
+
+Reviews need the permission `coins.review`; account state and suspension need
+`coins.manage` ([backoffice](../backoffice.md)).
