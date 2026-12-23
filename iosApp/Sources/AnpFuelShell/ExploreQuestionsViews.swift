@@ -232,54 +232,69 @@ public struct MasterFaqSheetView: View {
         draft.cityChoices = []
     }
 
+    /// Android's blocks: the button for one plug-in vehicle, chips for several, or the way to add one.
     @ViewBuilder
     private func charging(_ connector: ChargingConnector?, current: ChargingCurrent?, publicOnly: Bool) -> some View {
         let vehicles = app.snapshot.vehicles.filter { $0.propulsion.supportsElectric && $0.batteryCapacityWh > 0 }
         let vehicle = vehicles.count == 1 ? vehicles.first : vehicles.first { $0.id == selectedVehicle }
-        PageSection(String(localized: "android.master_explore_choose_vehicle")) {
-            if let current { Text(current == .ac ? String(localized: "ev.catalog.ac") : String(localized: "ev.catalog.dc")) }
-            if publicOnly { Text(String(localized: "android.charging_explore_public_only")) }
-            if vehicles.isEmpty {
-                Text(String(localized: "ev.trip.register_vehicle"))
+        if vehicles.isEmpty {
+            FormCard(spacing: 8) {
+                Text(String(localized: "android.master_explore_add_vehicle_message")).font(.bodyMedium)
                 Button(String(localized: "android.master_explore_add_vehicle")) { showingGarage = true }
-            } else {
+                    .buttonStyle(.abastevoText)
+            }
+        } else if vehicles.count > 1 {
+            GroupTitle(text: String(localized: "android.master_explore_choose_vehicle"))
+            FlowRow(spacing: 8) {
                 ForEach(vehicles) { candidate in
-                    Button {
+                    PillButton(title: candidate.name, selected: candidate.id == vehicle?.id) {
                         selectedVehicle = candidate.id
-                    } label: {
-                        Label(candidate.name, systemImage: vehicle?.id == candidate.id ? "checkmark.circle.fill" : "circle")
-                    }
-                }
-                if let vehicle {
-                    Text(vehicle.chargeConnector?.label ?? ChargingConnector.unknown.label)
-                    if let connector {
-                        Text(connector.label)
-                        if vehicle.chargeConnector == connector {
-                            Button(String(localized: "android.master_explore_open_charging")) {
-                                app.evCatalog.filter = ChargingFilter(connector: connector, current: current, publicOnly: publicOnly)
-                                app.evCatalog.scope = .country
-                                showingCharging = true
-                            }
-                        } else {
-                            Text(String(localized: "questions.connectorMismatch"))
-                            Button(String(localized: "android.charging_explore_connector_label")) {
-                                adopt(.charging(nil, current, publicOnly))
-                                selectedVehicle = vehicle.id
-                            }
-                            Button(String(localized: "android.enterprise_assets_kind_vehicle")) { showingGarage = true }
-                        }
-                    } else {
-                        Text(String(localized: "android.charging_explore_connector_label"))
-                        ForEach(ChargingConnector.vehicleChoices) { choice in
-                            Button(choice.label) {
-                                adopt(.charging(choice, current, publicOnly))
-                                selectedVehicle = vehicle.id
-                            }
+                        if let connector, candidate.chargeConnector == connector {
+                            openCharging(connector, current: current, publicOnly: publicOnly)
                         }
                     }
                 }
             }
         }
+        if let vehicle {
+            if let connector, vehicle.chargeConnector == connector {
+                Button(String(localized: "android.master_explore_open_charging")) {
+                    openCharging(connector, current: current, publicOnly: publicOnly)
+                }
+                .buttonStyle(.abastevoWideFilled)
+            } else {
+                connectorChoice(vehicle, asked: connector, current: current, publicOnly: publicOnly)
+            }
+        }
+    }
+
+    /// The question named no connector, or not the one of the vehicle.
+    private func connectorChoice(
+        _ vehicle: VehicleRecord, asked connector: ChargingConnector?, current: ChargingCurrent?, publicOnly: Bool
+    ) -> some View {
+        PageSection(String(localized: "android.charging_explore_connector_label")) {
+            Text(vehicle.chargeConnector?.label ?? ChargingConnector.unknown.label)
+            if let current { Text(current == .ac ? String(localized: "ev.catalog.ac") : String(localized: "ev.catalog.dc")) }
+            if publicOnly { Text(String(localized: "android.charging_explore_public_only")) }
+            if connector != nil {
+                Text(String(localized: "questions.connectorMismatch"))
+                Button(String(localized: "android.enterprise_assets_kind_vehicle")) { showingGarage = true }
+            }
+            FlowRow(spacing: 8) {
+                ForEach(ChargingConnector.vehicleChoices) { choice in
+                    PillButton(title: choice.label, selected: choice == connector) {
+                        adopt(.charging(choice, current, publicOnly))
+                        selectedVehicle = vehicle.id
+                    }
+                }
+            }
+        }
+    }
+
+    private func openCharging(_ connector: ChargingConnector, current: ChargingCurrent?, publicOnly: Bool) {
+        app.evCatalog.filter = ChargingFilter(connector: connector, current: current, publicOnly: publicOnly)
+        app.evCatalog.scope = .country
+        showingCharging = true
     }
 
     private func faqRow(q: String, a: String) -> some View {
