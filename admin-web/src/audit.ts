@@ -1,0 +1,57 @@
+// Plain names for what the audit records. An action without a name shows its
+// code, so nothing is hidden.
+
+import type { AuditEvent } from './api.js';
+
+const NAMES: Record<string, string> = {
+  'admin.login': 'Entrada no painel',
+  'admin.login.failed': 'Entrada recusada',
+  'admin.logout': 'Saída do painel',
+  'admin.grant.create': 'Benefício concedido',
+  'admin.grant.revoke': 'Benefício revogado',
+  'admin.staff.assign': 'Papel atribuído',
+  'admin.staff.revoke': 'Papel retirado',
+  'admin.team.accept': 'Convite aceito',
+  'admin.team.member-invite': 'Pessoa convidada',
+  'admin.team.member-reinvite': 'Novo convite para a pessoa',
+  'admin.team.member-edit': 'Acesso da pessoa editado',
+  'admin.team.member-suspend': 'Acesso da pessoa suspenso',
+  'admin.team.member-reactivate': 'Acesso da pessoa reativado',
+  'admin.team.member-remove': 'Pessoa removida da equipe',
+  'admin.team.role-create': 'Cargo criado',
+  'admin.team.role-edit': 'Cargo editado',
+  'admin.team.role-archive': 'Cargo arquivado',
+  'admin.station-claim.document': 'Documento de posto aberto',
+  'admin.station-claim.decide': 'Pedido de posto decidido',
+  'admin.station-representation.state': 'Representação de posto alterada',
+  'admin.moderation.decide': 'Denúncia decidida',
+  'admin.moderation.block': 'Contribuidor bloqueado',
+  'admin.organization.approve': 'Empresa liberada',
+  'admin.organization.suspend': 'Empresa suspensa',
+  'admin.organization.reactivate': 'Empresa reativada',
+  'admin.support.request': 'Suporte pediu autorização',
+  'admin.support.view': 'Suporte consultou quantidades',
+  'admin.pauta.affiliate': 'Cadastro de afiliado alterado',
+  'admin.forum.post.create': 'Rascunho criado no fórum',
+  'admin.forum.post.edit': 'Publicação do fórum editada',
+  'admin.forum.post.publish': 'Publicação do fórum no ar',
+  'admin.forum.post.reject': 'Publicação do fórum rejeitada',
+  'admin.forum.post.hide': 'Publicação do fórum ocultada',
+  'admin.forum.post.unhide': 'Publicação do fórum exibida',
+  'admin.forum.comment.publish': 'Comentário do fórum aprovado',
+  'admin.forum.comment.reject': 'Comentário do fórum rejeitado',
+  'contributor.claim.approve': 'Vínculo de contribuidor aprovado',
+  'contributor.claim.reject': 'Vínculo de contribuidor rejeitado',
+  'contributor.github.link': 'Conta vinculada ao GitHub',
+  'contributor.profile.hide': 'Perfil de contribuidor ocultado',
+  'contributor.profile.unhide': 'Perfil de contribuidor exibido',
+};
+
+export function auditName(action: string): string {
+  return NAMES[action] ?? action;
+}
+
+// Without a session nobody was recognised yet: a failed entry or a new key.
+export function auditActor(event: AuditEvent): string {
+  return event.member_name || (event.session_id ? 'Dono' : 'Sem sessão');
+}
