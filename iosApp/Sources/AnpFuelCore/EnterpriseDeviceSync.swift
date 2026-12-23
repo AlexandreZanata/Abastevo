@@ -89,6 +89,9 @@ public struct EnterpriseReferenceMeter: Codable, Equatable, Sendable, Identifiab
     public let modulus: Int64?
     public let segmentId: String
     public let installedAt: String
+
+    /// A replaced counter keeps the meter and opens a new segment, so both name one choice.
+    public var choiceId: String { id + "/" + segmentId }
 }
 
 /// The minimised asset of the member's reference feed; a read copy decided again at intake.

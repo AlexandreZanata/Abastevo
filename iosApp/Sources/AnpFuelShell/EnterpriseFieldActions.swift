@@ -27,7 +27,7 @@ extension EnterpriseCoordinator {
     ) -> Result<Void, AppValidationError> {
         do {
             let current = try writableCompany()
-            guard current.partition == expectedPartition, let original = snapshot?.openTrip, original.id == tripId else {
+            guard current.partition == expectedPartition, let original = snapshot?.openTrip(id: tripId) else {
                 throw AppValidationError(String(localized: "android.enterprise_trips_refusal_not_open"))
             }
             let now = Self.nowMillis()
@@ -179,6 +179,6 @@ extension EnterpriseCoordinator {
         let paused = held.queue.filter { wanted.contains($0.id) && $0.status == .exhausted }.map(\.id)
             + held.attachments.filter { wanted.contains($0.ownerOperationId) && $0.status == .exhausted }.map(\.id)
         for id in paused { retryNow(id) }
-        deliverNow()
+        deliverNow(asked: true)
     }
 }

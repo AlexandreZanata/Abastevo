@@ -293,7 +293,7 @@ final class AdvancedAlertNotificationPresenter: NSObject, ObservableObject, UNUs
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
         let id = response.notification.request.identifier
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier, id.hasPrefix("personal-inbox.driver.") else { return }
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier, id.hasPrefix("personal-inbox.") else { return }
         await MainActor.run { self.openedReminder = id }
     }
 

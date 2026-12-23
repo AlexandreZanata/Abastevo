@@ -29,12 +29,16 @@ public final class AppStateViewModel: ObservableObject {
     private var cityChoiceGeneration = UUID()
     public let municipalityCatalog: MunicipalityCatalog
     @Published public var selectedTab: AppTab = .explore
-    @Published public var activeSheet: AppModalSheet?
-    @Published public var selectedStation: StationRecord?
-    @Published public var sortOrder: StationSortOrder = .lowestPrice
-    @Published public var feedSortOrder: FeedSortOrder = .recent {
-        didSet { if oldValue != feedSortOrder { reloadCityData() } }
+    /// The pages over the tabs. A page that only reaches the screen changes nothing to draw.
+    var openPages = PageStack<AppModalSheet>() {
+        willSet { if newValue.pages != openPages.pages { objectWillChange.send() } }
     }
+    /// The page on top. Setting one opens it over the page that asked for it; nil closes only that one.
+    public var activeSheet: AppModalSheet? {
+        get { openPages.top }
+        set { if let newValue { openPages.open(newValue) } else { openPages.closeTop() } }
+    }
+    @Published public var selectedStation: StationRecord?
     @Published public var isOfflineSimulation: Bool = false {
         didSet {
             if oldValue != isOfflineSimulation {
@@ -55,7 +59,11 @@ public final class AppStateViewModel: ObservableObject {
     // Auth & Identity
     @Published public var authFlowState: AuthFlowState = .loggedOut
     @Published public var signedInAlias: String?
+    /// What a sign-out or a deletion left to say on the account page.
     @Published public var authStatusMessage: String?
+    /// Grows with each finished sign-in, also when the same account signs in again.
+    @Published private(set) var signIns = 0
+    private var signOutLeftData = false
     @Published public private(set) var isAuthWorking = false
 
     // Location & Map
@@ -68,19 +76,20 @@ public final class AppStateViewModel: ObservableObject {
     let driverGPS: DriverGpsCoordinator
     let tripRecording: TripRecordingCoordinator
     lazy var driverAccounting = DriverAccountingModel(host: self)
+    private(set) lazy var roadCosts = RoadCostCenter(host: self)
+    lazy var driverWork = DriverWorkModel(host: self)
 
     // Community & Outbox
+    /// The newest prices of the chosen fuel, for the station list, the station page and the map. The Community tab keeps a
+    /// list of its own.
     @Published public var communityFeed: [CommunityPriceObservation] = []
+    let communityPrices = CommunityPricesModel()
     @Published public var stations: [StationRecord] = []
     @Published public var evMapPoints: [ChargingMapPoint] = []
     @Published private(set) var stationReadState: PublicReadState = .loading
-    @Published private(set) var communityReadState: PublicReadState = .loading
     @Published private(set) var nextStationCursor: String?
     @Published private(set) var isLoadingMoreStations = false
     @Published private(set) var stationPageUnavailable = false
-    @Published private(set) var nextCommunityCursor: String?
-    @Published private(set) var isLoadingMoreCommunity = false
-    @Published private(set) var communityPageUnavailable = false
 
     // Official ANP weeks, EV catalog and offline public reads
     public let anpSurvey: AnpSurveyModel
@@ -88,24 +97,29 @@ public final class AppStateViewModel: ObservableObject {
     let publicReadCache: PublicReadCache
     /// Optional offline copy of the selected city's station directory.
     let publicCatalog: PublicCatalogModel
+    let mapSession = MapSessionModel()
     @Published public private(set) var directoryCachedAt: Date?
-    @Published public private(set) var communityCachedAt: Date?
-    /// The first page changed while later pages are on screen. The list stays where the person is reading.
-    @Published private(set) var hasNewCommunityPrices = false
-    private var communityHead: [CommunityPriceObservation] = []
-    private var communityRefresh = CommunityFeedRefresh()
-    @Published public private(set) var communityExpiredCount = 0
     @Published private var surveyWeekTitle = String(localized: "app.survey.label")
     private var communityExpiries: [String: Int64] = [:]
 
     // Navigation paths per tab (reset on tab re-tap per B-BR-NAV-01/02)
     @Published public var explorePath = NavigationPath()
+    /// Explore shows community prices instead of the ANP week. The header then hides the week.
+    @Published var exploreShowsCommunity = false
     @Published public var communityPath = NavigationPath()
     @Published public var mapPath = NavigationPath()
     @Published public var profilePath = NavigationPath()
 
     private let store: IosLocalStore
     let vehicleDetails = VehicleDetailsStore()
+    private var openReferences: VehicleReferences?
+    /// Public consumption, energy and motor oil tables of the current server.
+    var vehicleReferences: VehicleReferences {
+        if let openReferences { return openReferences }
+        let references = VehicleReferences(environment: snapshot.apiEnvironment)
+        openReferences = references
+        return references
+    }
     @Published private(set) var vehicleDetailsRevision = UUID()
     @Published private var vehicleOwnerGeneration = UUID()
     let savedMapStore: SavedMapStore
@@ -133,6 +147,8 @@ public final class AppStateViewModel: ObservableObject {
     public var communityGateway: CommunityWriteClient { identity.communityGateway }
     let advancedAlerts = AdvancedAlertsModel()
     let personalInbox = PersonalInboxModel()
+    let profileHeader = ProfileHeaderModel()
+    let weatherAlerts = WeatherAlertModel()
     let engagement = DriverEngagementModel()
     var accountDataExportScope: AccountDataExportScope? {
         isOfflineSimulation ? nil : advancedAlertScope
@@ -162,7 +178,14 @@ public final class AppStateViewModel: ObservableObject {
     let chargingReports = ChargingReportQueue()
 
     var qualityReportScope: QualityReportScope? {
-        guard !isAuthWorking, let session = authFlow.currentSession(), session.accountId == currentAccountIdOrNil,
+        guard !isAuthWorking else { return nil }
+        // An access token that ran out in the background is renewed by the next read; the reader is still the same.
+        let session: PortableAuth.Session
+        switch authFlow.rehydrate() {
+        case .active(let owner), .needsRefresh(let owner): session = owner
+        case .loggedOut, .pendingKeyAccount: return nil
+        }
+        guard session.accountId == currentAccountIdOrNil,
               let scope = communityGateway.transport.ownerScope(), scope.hasPrefix("account:\(session.accountId):") else {
             return nil
         }
@@ -307,61 +330,13 @@ public final class AppStateViewModel: ObservableObject {
 
     public var surveyWeekLabel: String { surveyWeekTitle }
 
+    /// The city's stations for the map and the vehicle forms: the lowest current community price first, then the name.
     public var sortedStations: [StationRecord] {
-        sortStationRows(stations)
-    }
-
-    func sortStationRows(_ rows: [StationRecord]) -> [StationRecord] {
         let fuel = snapshot.selectedFuel
-        let referenceLocation = sortOrder == .distance ? recentMapCoordinate(at: .now) : nil
-        return rows.sorted { lhs, rhs in
-            switch sortOrder {
-            case .lowestPrice:
-                let lp = communityObservation(stationId: lhs.id, product: fuel)?.amountMilli ?? Int64.max
-                let rp = communityObservation(stationId: rhs.id, product: fuel)?.amountMilli ?? Int64.max
-                if lp != rp { return lp < rp }
-                return lhs.name < rhs.name
-            case .mostRecent:
-                let lt = communityObservation(stationId: lhs.id, product: fuel)?.observedEpochSeconds ?? 0
-                let rt = communityObservation(stationId: rhs.id, product: fuel)?.observedEpochSeconds ?? 0
-                if lt != rt { return lt > rt }
-                return lhs.name < rhs.name
-            case .distance:
-                guard let referenceLocation else { return lhs.name < rhs.name }
-                if lhs.pinTier.allowsMapPin != rhs.pinTier.allowsMapPin { return lhs.pinTier.allowsMapPin }
-                guard lhs.pinTier.allowsMapPin else { return lhs.name < rhs.name }
-                return lhs.distanceKm(fromLat: referenceLocation.latitude, fromLon: referenceLocation.longitude)
-                    < rhs.distanceKm(fromLat: referenceLocation.latitude, fromLon: referenceLocation.longitude)
-            case .name:
-                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
-            }
-        }
-    }
-
-    var communityExpiryDates: [Date] {
-        communityExpiries.values.map { Date(timeIntervalSince1970: Double($0)) }.sorted()
-    }
-
-    var standardTankOffers: [CommunityPriceObservation] {
-        visibleCommunityFeed.filter {
-            $0.condition == .standard && $0.product.unitWire == "L" && communityExpiries[$0.id] != nil
-        }
-    }
-
-    public var visibleCommunityFeed: [CommunityPriceObservation] {
-        let fuel = snapshot.selectedFuel
-        guard let city = selectedMunicipality else { return [] }
-        let now = Int64(Date().timeIntervalSince1970)
-        let values = communityFeed.filter {
-            $0.product == fuel && $0.municipalityCode == city.ibgeCode && (communityExpiries[$0.id].map { $0 > now } ?? true)
-        }
-        switch feedSortOrder {
-        case .recent:
-            return values.sorted { $0.observedEpochSeconds > $1.observedEpochSeconds }
-        case .cheapest:
-            return values.sorted { $0.amountMilli < $1.amountMilli }
-        case .best, .worst:
-            return values
+        return stations.sorted { lhs, rhs in
+            let left = communityObservation(stationId: lhs.id, product: fuel)?.amountMilli ?? Int64.max
+            let right = communityObservation(stationId: rhs.id, product: fuel)?.amountMilli ?? Int64.max
+            return left == right ? lhs.name < rhs.name : left < right
         }
     }
 
@@ -432,7 +407,7 @@ public final class AppStateViewModel: ObservableObject {
         acceptedTerms = nil
         identity.discardCapture()
         clearMapLocation()
-        activeSheet = nil
+        openPages.close(from: 1)
         selectedStation = nil
         navigation.stop()
         navigation.refreshRecovery(in: nil)
@@ -465,10 +440,19 @@ public final class AppStateViewModel: ObservableObject {
         }
     }
 
-    func skipSetup() {
+    /// Opens Explore without a city. Skipping also stops the download; a tab or the city list leaves it running.
+    func skipSetup(keepingDownload: Bool = false) {
+        if !keepingDownload { anpSurvey.firstRun.cancel() }
         selectedTab = .explore
         skippedSetup = true
         suppressCityFollow = true
+    }
+
+    /// B-BR-FIRST-01: the city list opens at once. A survey still on its way holds the chosen city.
+    func chooseSetupCity() {
+        guard !finishSetup(openPicker: true) else { return }
+        skipSetup(keepingDownload: true)
+        activeSheet = .locationPicker
     }
 
     func finishSetup(openPicker: Bool = false, city: Municipality? = nil) -> Bool {
@@ -519,7 +503,7 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     func deviceCity() async -> Municipality? {
-        guard anpSurvey.displayWeek != nil, let result = await nearbyDirectory() else { return nil }
+        guard let result = await nearbyDirectory() else { return nil }
         return nearestCity(result.matches)
     }
 
@@ -542,6 +526,9 @@ public final class AppStateViewModel: ObservableObject {
         followedCity = city
     }
 
+    /// The first city has none before it to go back to.
+    var canUndoCityFollow: Bool { !(previousCityCode ?? "").isEmpty }
+
     func undoCityFollow() {
         guard let previousCityCode, let followedCity, selectedMunicipality == followedCity else { return }
         var next = snapshot
@@ -561,6 +548,9 @@ public final class AppStateViewModel: ObservableObject {
         }
         return PhotoStationChoices(matches: result.matches, accuracy: result.accuracy, city: selectedMunicipality)
     }
+
+    /// The message about the followed city is gone; the city stays.
+    func cityFollowShown() { followedCity = nil }
 
     private func stopCityFollow() {
         suppressCityFollow = true
@@ -632,10 +622,12 @@ public final class AppStateViewModel: ObservableObject {
         advancedAlerts.purge()
         purgeChargingReports()
         personalInbox.purge()
+        profileHeader.purge()
         let previousDriverOrigin = snapshot.apiEnvironment.origin
         snapshot.driverShifts.removeAll { $0.ownerApiOrigin == nil || $0.ownerApiOrigin == previousDriverOrigin }
         premiumStore.invalidate()
         snapshot.apiEnvironment = env
+        openReferences = nil
         refreshSavedMap()
         httpClient.environment = env
         identity.updateEnvironment(env)
@@ -664,7 +656,6 @@ public final class AppStateViewModel: ObservableObject {
         cityReadGeneration = generation
         let municipality = selectedMunicipality
         let fuel = snapshot.selectedFuel
-        let order = feedSortOrder
         let client = httpClient
         let cache = publicReadCache
         let origin = snapshot.apiEnvironment.origin
@@ -675,28 +666,18 @@ public final class AppStateViewModel: ObservableObject {
         nextStationCursor = nil
         isLoadingMoreStations = false
         stationPageUnavailable = false
-        nextCommunityCursor = nil
-        isLoadingMoreCommunity = false
-        communityPageUnavailable = false
         directoryCachedAt = nil
-        communityCachedAt = nil
-        communityExpiredCount = 0
-        hasNewCommunityPrices = false
-        communityHead = []
-        communityRefresh = CommunityFeedRefresh()
         anpSurvey.cityContextChanged()
         guard let municipality else {
             stationReadState = .unavailable
-            communityReadState = .unavailable
             return
         }
         guard !isOfflineSimulation else {
             applyCachedDirectory(origin: origin, municipality: municipality)
-            applyCachedCommunity(origin: origin, municipality: municipality, fuel: fuel, sort: order)
+            applyCachedCommunity(origin: origin, municipality: municipality, fuel: fuel)
             return
         }
         stationReadState = .loading
-        communityReadState = .loading
 
         directoryRead = Task { [weak self] in
             let loaded = try? await client.fetchStations(in: municipality)
@@ -713,58 +694,30 @@ public final class AppStateViewModel: ObservableObject {
         }
         communityRead = Task { [weak self] in
             let fetched = try? await client.fetchCommunityFeedPage(
-                state: municipality.state, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: order
+                state: municipality.state, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: .recent
             )
             guard !Task.isCancelled, let self, self.cityReadGeneration == generation else { return }
             guard let page = fetched else {
-                self.communityRefresh.failed(at: Date())
-                self.applyCachedCommunity(origin: origin, municipality: municipality, fuel: fuel, sort: order)
+                self.applyCachedCommunity(origin: origin, municipality: municipality, fuel: fuel)
                 return
             }
-            self.communityRefresh.succeeded(at: Date())
-            self.showCommunityHead(page)
-            cache.saveCommunityFeed(origin: origin, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: order, items: page.items)
+            self.showCommunityPrices(page.items)
+            cache.saveCommunityFeed(origin: origin, municipalityCode: municipality.ibgeCode, fuel: fuel, items: page.items)
         }
     }
 
-    private func showCommunityHead(_ page: CommunityFeedPage) {
+    private func showCommunityPrices(_ items: [CachedCommunityItem]) {
         let now = Int64(Date().timeIntervalSince1970)
-        let live = page.items.filter { $0.isLive(nowEpochSeconds: now) }
+        let live = items.filter { $0.isLive(nowEpochSeconds: now) }
         communityFeed = live.map(\.observation)
         communityExpiries = Dictionary(live.map { ($0.observation.id, $0.expiresAtEpochSeconds) }, uniquingKeysWith: { first, _ in first })
-        communityHead = communityFeed
-        nextCommunityCursor = page.nextCursor
-        communityCachedAt = nil
-        communityExpiredCount = 0
-        communityReadState = .loaded
-        hasNewCommunityPrices = false
     }
 
-    /// Reads the first page again while the feed is open, without a spinner and without moving a longer list.
-    func refreshCommunityFeedIfDue() async {
-        guard !isOfflineSimulation, communityReadState != .loading, !isLoadingMoreCommunity,
-              communityRefresh.isDue(at: Date()), let municipality = selectedMunicipality else { return }
-        let generation = cityReadGeneration
-        let fuel = snapshot.selectedFuel
-        let sort = feedSortOrder
-        let page = try? await httpClient.fetchCommunityFeedPage(
-            state: municipality.state, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: sort
-        )
-        guard !Task.isCancelled, cityReadGeneration == generation else { return }
-        guard let page else {
-            communityRefresh.failed(at: Date())
-            return
-        }
-        communityRefresh.succeeded(at: Date())
-        publicReadCache.saveCommunityFeed(
-            origin: snapshot.apiEnvironment.origin, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: sort, items: page.items
-        )
-        if communityFeed.count > communityHead.count || isLoadingMoreCommunity {
-            let now = Int64(Date().timeIntervalSince1970)
-            hasNewCommunityPrices = page.items.filter { $0.isLive(nowEpochSeconds: now) }.map(\.observation) != communityHead
-        } else {
-            showCommunityHead(page)
-        }
+    /// The Community tab just read the newest prices. They serve the stations too when both show the same fuel and city.
+    func takeCommunityPrices(_ items: [CachedCommunityItem], from read: CommunityPriceList.Read) {
+        guard read.order == .recent, read.fuel == snapshot.selectedFuel, read.place.city == selectedMunicipality,
+              read.place.origin == snapshot.apiEnvironment.origin else { return }
+        showCommunityPrices(items)
     }
 
     /// The complete offline copy when the person keeps one, otherwise the last page read online.
@@ -785,19 +738,11 @@ public final class AppStateViewModel: ObservableObject {
         stationReadState = .loaded
     }
 
-    /// Saved community prices still before their server expiry; expired ones are only counted.
-    private func applyCachedCommunity(origin: String, municipality: Municipality, fuel: FuelProduct, sort: FeedSortOrder) {
-        guard let cached = publicReadCache.communityFeed(origin: origin, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: sort) else {
-            communityReadState = .unavailable
-            return
+    /// Saved community prices still before their server expiry.
+    private func applyCachedCommunity(origin: String, municipality: Municipality, fuel: FuelProduct) {
+        if let cached = publicReadCache.communityFeed(origin: origin, municipalityCode: municipality.ibgeCode, fuel: fuel) {
+            showCommunityPrices(cached.items)
         }
-        let now = Int64(Date().timeIntervalSince1970)
-        let live = cached.items.filter { $0.isLive(nowEpochSeconds: now) }
-        communityFeed = live.map(\.observation)
-        communityExpiries = Dictionary(live.map { ($0.observation.id, $0.expiresAtEpochSeconds) }, uniquingKeysWith: { first, _ in first })
-        communityExpiredCount = cached.expiredCount(nowEpochSeconds: now)
-        communityCachedAt = Date(timeIntervalSince1970: TimeInterval(cached.savedAtEpochSeconds))
-        communityReadState = .loaded
     }
 
     public func refreshCityData() async {
@@ -826,40 +771,28 @@ public final class AppStateViewModel: ObservableObject {
         nextStationCursor = cursor == page.nextCursor ? nil : page.nextCursor
     }
 
-    public func loadMoreCommunity() async {
-        guard !isOfflineSimulation, !isLoadingMoreCommunity,
-              let cursor = nextCommunityCursor, let municipality = selectedMunicipality else { return }
+    /// The map draws the whole city, so while it is open it asks for the pages the list reads one by one.
+    func loadWholeCity() async {
         let generation = cityReadGeneration
-        let fuel = snapshot.selectedFuel
-        let sort = feedSortOrder
-        isLoadingMoreCommunity = true
-        communityPageUnavailable = false
-        let page = try? await httpClient.fetchCommunityFeedPage(
-            state: municipality.state, municipalityCode: municipality.ibgeCode, fuel: fuel, sort: sort, after: cursor
+        await directoryRead?.value
+        var pages = MapCityPages()
+        var gained = false
+        while !Task.isCancelled, generation == cityReadGeneration, !isOfflineSimulation {
+            // The list may be reading a page of its own.
+            if isLoadingMoreStations {
+                try? await Task.sleep(for: .milliseconds(200))
+                continue
+            }
+            guard let cursor = pages.next(nextStationCursor) else { break }
+            await loadMoreStations()
+            guard !stationPageUnavailable, nextStationCursor != cursor else { return }
+            gained = true
+        }
+        guard gained, !Task.isCancelled, generation == cityReadGeneration, nextStationCursor == nil,
+              let city = selectedMunicipality else { return }
+        publicReadCache.saveDirectory(
+            origin: snapshot.apiEnvironment.origin, municipalityCode: city.ibgeCode, stations: stations
         )
-        guard cityReadGeneration == generation else { return }
-        isLoadingMoreCommunity = false
-        guard !Task.isCancelled else { return }
-        guard let page else {
-            communityPageUnavailable = true
-            return
-        }
-        let now = Int64(Date().timeIntervalSince1970)
-        let existing = Set(communityFeed.map(\.id))
-        let extra = page.items.filter { $0.isLive(nowEpochSeconds: now) && !existing.contains($0.observation.id) }
-        communityFeed.append(contentsOf: extra.map(\.observation))
-        for item in extra {
-            communityExpiries[item.observation.id] = item.expiresAtEpochSeconds
-        }
-        nextCommunityCursor = cursor == page.nextCursor ? nil : page.nextCursor
-    }
-
-    func publicObservationHelpfulness(_ reference: CommunityContributionReference) async throws -> CommunityHelpfulnessTally {
-        guard !isOfflineSimulation else { throw HttpClientError.unavailable }
-        let generation = cityReadGeneration
-        let tally = try await httpClient.publicHelpfulness(for: reference)
-        guard cityReadGeneration == generation else { throw CancellationError() }
-        return tally
     }
 
     public func officialPrices(for station: StationRecord) async throws -> [OfficialStationPrice] {
@@ -955,13 +888,13 @@ public final class AppStateViewModel: ObservableObject {
 
     public func loginWithAccountKey(_ rawKey: String) {
         let flow = authFlow
+        accountAccess.clearError()
         runAuth({ flow.loginWithKey(rawKey: rawKey) }) { viewModel, result in
             switch result {
             case .ok:
-                viewModel.authStatusMessage = String(localized: "auth.key.restored")
                 viewModel.completeSignIn()
             case .err(let verdict):
-                viewModel.authStatusMessage = Self.authErrorMessage(for: verdict)
+                viewModel.accountAccess.show(AccountAccessError(verdict: verdict))
             }
         }
     }
@@ -985,23 +918,24 @@ public final class AppStateViewModel: ObservableObject {
 
     public func completeAppleSignIn(identityToken: Data?, authorizationCode: Data?) {
         guard let rawNonce = pendingAppleNonce else {
-            authStatusMessage = String(localized: "auth.apple.startFailed")
+            accountAccess.show(.appleNotStarted)
             return
         }
         pendingAppleNonce = nil
         guard let tokenData = identityToken,
               let idToken = String(data: tokenData, encoding: .utf8),
               !idToken.isEmpty else {
-            authStatusMessage = String(localized: "auth.apple.tokenMissing")
+            accountAccess.show(.appleWithoutToken)
             return
         }
         guard !isOfflineSimulation else {
-            authStatusMessage = String(localized: "auth.apple.connect")
+            accountAccess.show(.offline)
             return
         }
         let code = authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
         let hasKeyAccount = authFlow.currentKey() != nil
         let flow = authFlow
+        accountAccess.clearError()
         runAuth({
             flow.loginWithProvider(
                 provider: PortableAuth.providerApple,
@@ -1011,32 +945,34 @@ public final class AppStateViewModel: ObservableObject {
             )
         }) { viewModel, result in
             switch result {
-            case .ok(let outcome):
-                viewModel.authStatusMessage = outcome.created ? String(localized: "auth.apple.accountCreated") : String(localized: "auth.apple.signedIn")
+            case .ok:
                 viewModel.completeSignIn()
             case .err(let verdict):
-                if verdict == AuthFlow.clientInvalid && hasKeyAccount {
-                    viewModel.authStatusMessage = String(localized: "auth.apple.keyAccountActive")
-                } else {
-                    viewModel.authStatusMessage = Self.authErrorMessage(for: verdict)
-                }
+                viewModel.accountAccess.show(
+                    verdict == AuthFlow.clientInvalid && hasKeyAccount ? .keyAccountActive : AccountAccessError(verdict: verdict)
+                )
             }
         }
     }
 
     public func failAppleSignIn(cancelled: Bool) {
         pendingAppleNonce = nil
-        authStatusMessage = cancelled ? String(localized: "auth.apple.cancelled") : String(localized: "auth.apple.deviceUnavailable")
+        if cancelled { accountAccess.clearError() } else { accountAccess.show(.appleUnavailable) }
     }
 
-    /// Mirrors Android AuthViewModel; provider refusals share one public message.
-    private static func authErrorMessage(for verdict: String) -> String {
-        AccountAccessCopy.message(for: AccountAccessError(verdict: verdict))
+    /// The sign-in page opens without old messages. Private data that a sign-out could not erase is still said there,
+    /// because that sign-out closed the account page.
+    func beginSignIn() {
+        accountAccess.clearError()
+        if !signOutLeftData { authStatusMessage = nil }
     }
 
     /// After any login: refresh the visible state, then register and bind the device key for owner-signed writes.
     func completeSignIn() {
         rehydrateAuth()
+        authStatusMessage = nil
+        signOutLeftData = false
+        signIns += 1
         identity.afterSignIn()
         premiumStore.foregrounded()
     }
@@ -1075,6 +1011,7 @@ public final class AppStateViewModel: ObservableObject {
         advancedAlerts.purge()
         purgeChargingReports()
         personalInbox.purge()
+        profileHeader.purge()
         communitySafety.clear()
         photoCache.purgeAll()
         identity.purgeOwnedData()
@@ -1084,6 +1021,7 @@ public final class AppStateViewModel: ObservableObject {
         let flow = authFlow
         runAuth({ flow.logout() }) { viewModel, _ in
             viewModel.rehydrateAuth()
+            viewModel.signOutLeftData = !(cleanup.savedMap && cleanup.estimates)
             viewModel.authStatusMessage = cleanup.savedMap && cleanup.estimates
                 ? String(localized: "auth.account.signedOutPurged")
                 : String(localized: "account.map_preferences.logout_cleanup_failed")
@@ -1091,6 +1029,7 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     public func deleteAccountAndPurge() {
+        authStatusMessage = nil
         guard !isOfflineSimulation, let ownerId = currentAccountIdOrNil else {
             authStatusMessage = String(localized: "auth.delete.connect")
             return
@@ -1105,13 +1044,15 @@ public final class AppStateViewModel: ObservableObject {
             case .err(let verdict):
                 viewModel.rehydrateAuth()
                 guard viewModel.currentAccountIdOrNil == ownerId else { return }
-                viewModel.authStatusMessage = verdict == "revendas_renewal"
-                    ? String(localized: "android.auth_error_revendas_renewal") : String(localized: "auth.delete.failed")
+                let refusal = AccountAccessError(verdict: verdict)
+                viewModel.authStatusMessage = [.revendasRenewal, .pautaRenewal].contains(refusal)
+                    ? AccountAccessCopy.message(for: refusal) : String(localized: "auth.delete.failed")
             }
         }
     }
 
     private func finishAccountDeletion(ownerId: String) {
+        UserDefaults.standard.removeObject(forKey: AccountProtection.dismissedKey)
         driverAccounting.purge()
         purgeDriverGps()
         navigation.stop()
@@ -1123,6 +1064,7 @@ public final class AppStateViewModel: ObservableObject {
         advancedAlerts.purge()
         purgeChargingReports()
         personalInbox.purge()
+        profileHeader.purge()
         communitySafety.clear()
         proofSigner.resetKey()
         identity.forgetDeviceIdentity()
@@ -1438,25 +1380,24 @@ public final class AppStateViewModel: ObservableObject {
         vehicleDetailsRevision = UUID()
     }
 
-    public func removeVehicles(_ vehicleIds: Set<String>) {
-        var next = snapshot
-        for id in vehicleIds where !snapshot.hasOpenShift(vehicleId: id) {
-            do {
-                try ledger.removeEstimatedEfficiency(for: [id])
-                try vehicleDetails.remove(id: id)
-                anpSurvey.cancelVehiclePriceDrop(vehicleId: id)
-                next.vehicles.removeAll { $0.id == id }
-            } catch {
-                bannerMessage = VehicleEditorError.storageUnavailable.message
-            }
-        }
+    /// False when a write failed. The vehicles then stay with their photo and price alert, and the garage says so.
+    @discardableResult
+    public func removeVehicles(_ vehicleIds: Set<String>) -> Bool {
+        let (next, removed) = snapshot.removingVehicles(vehicleIds)
         do {
+            // The list is written first: a full phone refuses that write before any photo is gone.
             try store.saveChecked(next)
-            snapshot = next
-            driverGPS.verifyOwner()
+            for id in removed { try vehicleDetails.remove(id: id) }
         } catch {
-            bannerMessage = VehicleEditorError.storageUnavailable.message
+            store.save(snapshot)
+            return false
         }
+        snapshot = next
+        for id in removed { anpSurvey.cancelVehiclePriceDrop(vehicleId: id) }
+        // A number left behind belongs to an identifier that no vehicle uses again. Logout erases it.
+        try? ledger.removeEstimatedEfficiency(for: removed)
+        driverGPS.verifyOwner()
+        return true
     }
 
     /// Logout and account deletion purge the departing owner's photos and preferences at this
@@ -1483,7 +1424,7 @@ public final class AppStateViewModel: ObservableObject {
         snapshot.driverShifts.filter { $0.belongs(to: driverGpsScope) }
     }
 
-    private var driverGpsScope: DriverGpsScope {
+    var driverGpsScope: DriverGpsScope {
         DriverGpsScope(accountId: currentAccountIdOrNil, origin: snapshot.apiEnvironment.origin)
     }
 
@@ -1517,6 +1458,7 @@ public final class AppStateViewModel: ObservableObject {
     /// Logout and account deletion purge the departing owner's GPS checkpoints at this origin; the
     /// guest's stay. An origin switch passes the previous origin and purges every owner's there.
     func purgeDriverGps(previousOrigin: String? = nil) {
+        driverWork.purge(previousOrigin: previousOrigin)
         do {
             if let previousOrigin {
                 try driverGPS.purge(origin: previousOrigin)
@@ -1576,7 +1518,7 @@ public final class AppStateViewModel: ObservableObject {
             odometer = nil
             gpsEstimate = recorded
         }
-        guard [grossCentavos, fuelCentavos].allSatisfy({ (0...PortableMoney.maxRecordCentavos).contains($0) }), minutes > 0 else {
+        guard [grossCentavos, fuelCentavos].allSatisfy({ (0...PortableMoney.maxRecordCentavos).contains($0) }), minutes >= 0 else {
             return .failure(AppValidationError(String(localized: "driver.shift.invalidTotals")))
         }
         var next = snapshot
@@ -1612,6 +1554,8 @@ public final class AppStateViewModel: ObservableObject {
     // MARK: - Map origin (separate from the contribution signal)
 
     var isRouteLocationAuthorized: Bool { locationManager.currentAuthorizationStatus() }
+
+    var mapLocationAccess: MapPositionNotice.Access { mapLocationManager.access }
 
     var mapLocationRequest: MapStationRoute.LocationRequest? {
         guard hasAcceptedTerms else { return nil }
@@ -1683,14 +1627,26 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     public func toggleSavedStation(_ station: StationRecord) {
+        let subtitle = [station.brand, station.neighborhood].filter { !$0.isEmpty }.joined(separator: " · ")
+        toggleSaved(
+            id: station.id, name: station.name, at: EvCoordinate(latitude: station.latitude, longitude: station.longitude),
+            source: .anp, note: subtitle.isEmpty ? nil : subtitle
+        )
+    }
+
+    /// ANP does not know chargers, so Android keeps them with the community as their source.
+    func toggleSavedCharger(_ place: ChargingPlace) {
+        guard let point = place.coordinate else { return }
+        toggleSaved(id: place.id, name: place.displayName, at: point, source: .community, note: place.addressLine)
+    }
+
+    private func toggleSaved(id: String, name: String, at place: EvCoordinate, source: SavedMapSource, note: String?) {
         guard let scope = currentSavedMapScope else { return }
         do {
-            let point = try SavedGeoPoint(latitude: station.latitude, longitude: station.longitude)
-            let name = station.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let subtitle = [station.brand, station.neighborhood].filter { !$0.isEmpty }.joined(separator: " · ")
+            let point = try SavedGeoPoint(latitude: place.latitude, longitude: place.longitude)
             let now = Int64(Date().timeIntervalSince1970 * 1_000)
             let saved = try savedMapStore.toggleStation(
-                id: station.id, name: name, point: point, source: .anp, note: subtitle.isEmpty ? nil : subtitle,
+                id: id, name: name.trimmingCharacters(in: .whitespacesAndNewlines), point: point, source: source, note: note,
                 nowMillis: now, in: scope
             )
             setSavedMap(saved, scope: scope)
@@ -1794,7 +1750,9 @@ public final class AppStateViewModel: ObservableObject {
         let removed = anpSurvey.deleteAllWeeks()
         reloadCityData()
         guard removed else { return false }
-        activeSheet = nil
+        // The introduction starts its own download again.
+        anpSurvey.firstRun.cancel()
+        openPages.closeAll()
         skippedSetup = false
         return true
     }
@@ -1802,10 +1760,12 @@ public final class AppStateViewModel: ObservableObject {
     public func clearOfflineCache() {
         identity.discardCapture()
         personalInbox.purge()
+        profileHeader.purge()
         photoCache.purgeAll()
         publicReadCache.clear()
         publicCatalog.clear()
         qualityPublicCache.purge()
+        communityPrices.forget()
         store.clearCacheKeepingAccount(&snapshot)
         reloadCityData()
     }

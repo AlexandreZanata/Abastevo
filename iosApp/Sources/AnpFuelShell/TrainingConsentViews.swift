@@ -3,20 +3,13 @@ import SwiftUI
 
 public struct TrainingConsentSheetView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.locale) private var locale
-    @State private var showReader = false
     let model: TrainingConsentModel
     let onSignIn: () -> Void
 
     public var body: some View {
         NavigationStack {
             CardPage {
-                PageSection {
-                    Text(String(localized: "android.privacy_training_unavailable"))
-                    Text(String(localized: "android.privacy_training_optional"))
-                }
-                documentSection
-                preferenceSection
+                TrainingConsentCard(model: model, onSignIn: onSignIn)
                 PageSection(String(localized: "android.privacy_rights_heading")) {
                     Text(String(localized: "android.privacy_rights_body"))
                         .textSelection(.enabled)
@@ -28,61 +21,75 @@ public struct TrainingConsentSheetView: View {
                     PageBackButton { dismiss() }
                 }
             }
-            .task(id: model.reviewID) { model.refresh() }
-            .onChange(of: model.reviewID) { _, _ in showReader = false }
-            .sheet(isPresented: $showReader) {
-                TrainingTermsReader(model: model)
-                    .id(model.reviewID)
-            }
         }
     }
+}
 
-    private var documentSection: some View {
-        PageSection(String(localized: "privacy.consent_document")) {
-            if TrainingTermsContract.verifiedDigestMatches() {
-                Text(String(localized: "android.privacy_terms_language"))
-                    .font(.bodyMedium)
-                    .foregroundStyle(.secondary)
-                Button(String(localized: "android.privacy_read_terms")) { showReader = true }
+/// The optional photo training: its document, the unticked box and the way back, all in one card.
+struct TrainingConsentCard: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var scheme
+    @State private var showReader = false
+    let model: TrainingConsentModel
+    let onSignIn: () -> Void
+
+    private var hasDocument: Bool { TrainingTermsContract.verifiedDigestMatches() }
+
+    var body: some View {
+        FormCard {
+            Text(String(localized: "android.privacy_training_heading")).font(.titleMedium).accessibilityAddTraits(.isHeader)
+            Text(String(localized: "android.privacy_training_unavailable"))
+            Text(String(localized: "android.privacy_training_optional"))
+            document
+            if model.hasOwner {
+                preferenceStatus
+                if hasDocument, !model.confirmedGrant, !model.termsSuperseded, !model.isPendingRevocation { decision }
+                withdrawal
             } else {
-                Text(String(localized: "android.privacy_terms_unavailable"))
+                Button(String(localized: "android.privacy_sign_in"), action: onSignIn).buttonStyle(.abastevoText)
             }
+        }
+        .task(id: model.reviewID) { model.refresh() }
+        .onChange(of: model.reviewID) { _, _ in showReader = false }
+        .sheet(isPresented: $showReader) {
+            TrainingTermsReader(model: model)
+                .id(model.reviewID)
         }
     }
 
     @ViewBuilder
-    private var preferenceSection: some View {
-        PageSection {
-            if model.hasOwner {
-                preferenceStatus
-                if !model.confirmedGrant, !model.termsSuperseded, !model.isPendingRevocation,
-                   TrainingTermsContract.verifiedDigestMatches() {
-                    if model.review?.read == true {
-                        Toggle(String(localized: "android.privacy_consent_check"), isOn: Binding(
-                            get: { model.review?.checked == true },
-                            set: { model.checkTerms($0) }
-                        ))
-                        .disabled(!model.canGrant)
-                    }
-                    if model.review?.canConfirm == true {
-                        Button(String(localized: "android.privacy_confirm_preference")) { model.grant() }
-                            .buttonStyle(.abastevoWideFilled)
-                            .disabled(!model.canGrant)
-                    }
-                }
-                Button(String(localized: "android.privacy_revoke_delete"), role: .destructive) { model.revoke() }
-                    .disabled(model.isPendingRevocation)
-                Text(String(localized: "android.privacy_deletion_receipt_note"))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-                if !model.isOffline, model.refusal != nil || model.isPendingRevocation {
-                    Button(String(localized: "android.action_retry")) { model.refresh() }
-                        .disabled(model.isBusy)
-                }
-            } else {
-                Button(String(localized: "android.privacy_sign_in"), action: onSignIn)
-            }
+    private var document: some View {
+        if hasDocument {
+            Text(String(localized: "android.privacy_terms_language"))
+            Button(String(localized: "android.privacy_read_terms")) { showReader = true }
+                .buttonStyle(.abastevoWideOutlined)
+            Text(verbatim: TrainingTermsContract.version).font(.bodySmall)
+        } else {
+            Text(String(localized: "android.privacy_terms_unavailable"))
         }
+    }
+
+    @ViewBuilder
+    private var decision: some View {
+        // A tap always does something: before the whole document was shown it opens it.
+        ConsentCheck(isOn: model.review?.checked == true) { checked in
+            if model.review?.read == true { model.checkTerms(checked) } else { showReader = true }
+        }
+        .disabled(!model.canGrant)
+        Button(String(localized: "android.privacy_confirm_preference")) { model.grant() }
+            .buttonStyle(.abastevoWideFilled)
+            .disabled(!model.canGrant || model.review?.canConfirm != true)
+    }
+
+    @ViewBuilder
+    private var withdrawal: some View {
+        Button(String(localized: "android.privacy_revoke_delete")) { model.revoke() }
+            .buttonStyle(.abastevoWideOutlined)
+            .disabled(model.isPendingRevocation)
+        Text(String(localized: "android.privacy_deletion_receipt_note")).font(.bodySmall)
+        Button(String(localized: "android.action_retry")) { model.refresh() }
+            .buttonStyle(.abastevoText)
+            .disabled(model.isBusy)
     }
 
     @ViewBuilder
@@ -133,10 +140,42 @@ public struct TrainingConsentSheetView: View {
     }
 }
 
+/// Material's box and its text as one control; VoiceOver hears a switch.
+private struct ConsentCheck: View {
+    @Environment(\.colorScheme) private var scheme
+    let isOn: Bool
+    let change: (Bool) -> Void
+
+    var body: some View {
+        Button { change(!isOn) } label: {
+            HStack(alignment: .top, spacing: 12) {
+                AbIcon(isOn ? "check_box" : "check_box_outline_blank")
+                    .foregroundStyle(isOn ? AbastevoTheme.primary(scheme) : AbastevoTheme.muted(scheme))
+                Text(String(localized: "android.privacy_consent_check"))
+                    .font(.bodyMedium)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(String(localized: "android.privacy_consent_check"), isOn: Binding(get: { isOn }, set: change))
+        }
+    }
+}
+
+/// The complete document with the unticked box under it, always in sight as on Android.
 private struct TrainingTermsReader: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var checked = false
     let model: TrainingConsentModel
+
+    /// Large accessibility text would leave no room for the document above a fixed footer.
+    private var scrollsFooter: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
         NavigationStack {
@@ -149,24 +188,22 @@ private struct TrainingTermsReader: View {
                         defaultValue: "Document SHA-256: \(TrainingTermsContract.digestSha256)"
                     ))
                     .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-                    if model.canGrant {
-                        Text(String(localized: "android.privacy_modal_hint"))
-                            .font(.bodyMedium)
-                        Toggle(String(localized: "android.privacy_consent_check"), isOn: $checked)
-                        Button(String(localized: "android.privacy_accept_record"), action: confirm)
-                            .disabled(!checked)
-                            .buttonStyle(.abastevoWideFilled)
-                    }
-                    Button(String(localized: "android.privacy_finish_reading")) {
-                        model.finishReading()
-                        dismiss()
-                    }
-                    .buttonStyle(.abastevoWideOutlined)
+                    if scrollsFooter { footer }
                 }
-                .padding()
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !scrollsFooter {
+                    footer
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: 680)
+                        .frame(maxWidth: .infinity)
+                        .background(AbastevoTheme.screenBackground(scheme).ignoresSafeArea())
+                }
             }
             .rootPageTitle(String(localized: "android.privacy_read_terms"))
             .toolbar {
@@ -174,6 +211,26 @@ private struct TrainingTermsReader: View {
                     PageBackButton { dismiss() }
                 }
             }
+        }
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.canGrant {
+                Text(String(localized: "android.privacy_modal_hint"))
+                    .font(.bodySmall)
+                    .foregroundStyle(AbastevoTheme.muted(scheme))
+                ConsentCheck(isOn: checked) { checked = $0 }
+                Button(String(localized: "android.privacy_accept_record"), action: confirm)
+                    .buttonStyle(.abastevoWideFilled)
+                    .disabled(!checked)
+            }
+            Button(String(localized: "android.privacy_finish_reading")) {
+                model.finishReading()
+                dismiss()
+            }
+            .buttonStyle(.abastevoText)
+            .frame(maxWidth: .infinity)
         }
     }
 

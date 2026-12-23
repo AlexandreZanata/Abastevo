@@ -125,70 +125,46 @@ public struct CommunityOutboxRow: View {
             return AbastevoTheme.accentLight
         case .refused, .expired:
             return AbastevoTheme.errorRed
-        case .draft, .pending, .unconfirmed:
+        case .draft, .pending, .unconfirmed, .cancelled:
             return Color.secondary
         }
     }
 }
 
-/// Station comment composer: publishes through the queue with the account session (280 Unicode scalars).
-public struct StationCommentComposerCard: View {
+/// The comment field at the end of the experience card, for a signed-in reader: publishes through the queue with the
+/// account session (280 Unicode scalars).
+struct StationCommentComposer: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     let station: StationRecord
+    let fuel: FuelProduct
     @State private var text = ""
     @State private var notice: String?
 
-    public init(viewModel: AppStateViewModel, station: StationRecord) {
-        self.viewModel = viewModel
-        self.station = station
-    }
+    private var remaining: Int { PortableText.maxCommentScalars - PortableText.countScalars(PortableText.normalize(text)) }
 
-    public var body: some View {
-        let fuel = viewModel.snapshot.selectedFuel
-        let scalars = PortableText.countScalars(PortableText.normalize(text))
+    var body: some View {
         let queued = viewModel.identity.items(of: .stationComment).filter { $0.text?.stationId == station.id }
         let legacy = viewModel.snapshot.stationComments.filter { $0.isOwn && $0.stationId == station.id }
-        EnergiaCard {
-            Text(String(localized: "community.comment_fuel", defaultValue: "Your comment · \(fuel.localizedName)"))
-                .font(.titleMedium)
-            FormField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical)
-                .lineLimit(1...4)
-            HStack {
-                Text("\(scalars.formatted())/\(PortableText.maxCommentScalars.formatted())")
-                    .font(.bodySmall)
-                    .foregroundStyle(scalars > PortableText.maxCommentScalars ? AbastevoTheme.errorRed : Color.secondary)
-                Spacer()
-                Button(String(localized: "android.forum_comment_publish")) {
-                    publish(fuel: fuel)
-                }
-                .buttonStyle(.abastevoFilled)
-                .disabled(!PortableText.isValidComment(text))
-            }
-            if viewModel.currentAccountIdOrNil == nil {
-                Text(String(localized: "community.comment_draft"))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-            }
-            if let notice {
-                Text(notice)
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(queued) { item in
-                CommunityOutboxRow(viewModel: viewModel, item: item)
-            }
-            if !legacy.isEmpty {
-                Text(String(localized: "community.old_drafts"))
-                    .font(.labelMedium)
-                ForEach(legacy) { comment in
-                    Text(comment.text)
-                        .font(.bodyMedium)
-                }
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            FormField(String(localized: "android.station_feedback_comment_hint"), text: $text, axis: .vertical).lineLimit(2...5)
+            Text(verbatim: "\(remaining.formatted()) / \(PortableText.maxCommentScalars.formatted())")
+                .font(.bodySmall)
+                .foregroundStyle(remaining < 0 ? AbastevoTheme.error(scheme) : AbastevoTheme.muted(scheme))
+                .padding(.horizontal, 16)
+        }
+        Button(String(localized: "android.station_feedback_submit"), action: publish)
+            .buttonStyle(.abastevoWideFilled)
+            .disabled(!PortableText.isValidComment(text))
+        if let notice { Text(notice).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme)) }
+        ForEach(queued) { item in CommunityOutboxRow(viewModel: viewModel, item: item) }
+        if !legacy.isEmpty {
+            Text(String(localized: "community.old_drafts")).font(.labelMedium)
+            ForEach(legacy) { comment in Text(comment.text).font(.bodyMedium) }
         }
     }
 
-    private func publish(fuel: FuelProduct) {
+    private func publish() {
         switch viewModel.publishStationComment(stationId: station.id, product: fuel, text: text) {
         case .success(let item):
             text = ""
@@ -201,40 +177,24 @@ public struct StationCommentComposerCard: View {
     }
 }
 
-/// Valid/invalid vote on a published station comment (`POST /v1/feedback/comments/{id}/votes`).
-public struct StationCommentVoteBar: View {
+/// Valid/invalid vote on a published station comment (`POST /v1/feedback/comments/{id}/votes`), as Android's two text
+/// buttons. The counts show once the server answered a vote.
+struct StationCommentVoteBar: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     let commentId: String
     @State private var tally: StationCommentTally?
     @State private var notice: String?
     @State private var isVoting = false
 
-    public init(viewModel: AppStateViewModel, commentId: String) {
-        self.viewModel = viewModel
-        self.commentId = commentId
-    }
-
-    public var body: some View {
-        HStack(spacing: 12) {
-            Button {
-                vote(valid: true)
-            } label: {
-                Label(validLabel, systemImage: "checkmark.circle")
-            }
-            Button {
-                vote(valid: false)
-            } label: {
-                Label(invalidLabel, systemImage: "xmark.circle")
-            }
-            if let notice {
-                Text(notice)
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-            }
+    var body: some View {
+        Group {
+            Button(validLabel) { vote(valid: true) }
+            Button(invalidLabel) { vote(valid: false) }
+            if let notice { Text(notice).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme)) }
         }
-        .font(.bodySmall)
-        .buttonStyle(.borderless)
-        .disabled(isVoting || viewModel.currentAccountIdOrNil == nil)
+        .buttonStyle(.abastevoText)
+        .disabled(isVoting)
     }
 
     private var validLabel: String {
@@ -261,91 +221,6 @@ public struct StationCommentVoteBar: View {
             case .failure(let error):
                 notice = error.localizedDescription
             }
-        }
-    }
-}
-
-/// Forum comment composer for one post (account session plus signed device proof; enters moderation).
-public struct ForumCommentComposer: View {
-    @Environment(\.colorScheme) private var scheme
-    @ObservedObject var viewModel: AppStateViewModel
-    let postId: String
-    @Binding var replyingTo: ForumPublicComment?
-    /// Grows each time the reader asks to comment.
-    let requests: Int
-    @FocusState private var composerFocused: Bool
-    @State private var text = ""
-    @State private var notice: String?
-
-    public init(
-        viewModel: AppStateViewModel, postId: String, replyingTo: Binding<ForumPublicComment?> = .constant(nil), requests: Int = 0
-    ) {
-        self.viewModel = viewModel
-        self.requests = requests
-        self.postId = postId
-        _replyingTo = replyingTo
-    }
-
-    public var body: some View {
-        let scalars = PortableText.countScalars(PortableText.normalize(text))
-        let mine = viewModel.identity.items(of: .forumComment).filter { $0.text?.postId == postId }
-        VStack(alignment: .leading, spacing: 8) {
-            if let parent = replyingTo {
-                Text(String(localized: "android.forum_replying_to", defaultValue: "Replying to \(parent.publicAlias)"))
-                    .font(.bodySmall)
-                Button(String(localized: "android.forum_cancel_reply")) { replyingTo = nil }
-                    .buttonStyle(.borderless)
-            }
-            TextField(
-                String(localized: "android.forum_comment_composer_hint"), text: $text,
-                prompt: Text(String(localized: "android.forum_comment_composer_hint")).foregroundStyle(AbastevoTheme.muted(scheme)), axis: .vertical
-            )
-            .lineLimit(2...5)
-            .focused($composerFocused)
-            .onChange(of: replyingTo?.id) { _, id in
-                if id != nil { composerFocused = true }
-            }
-            .onChange(of: requests) { _, _ in composerFocused = true }
-            HStack {
-                Text("\(scalars.formatted())/\(PortableText.maxCommentScalars.formatted())")
-                    .font(.bodySmall)
-                    .foregroundStyle(scalars > PortableText.maxCommentScalars ? AbastevoTheme.errorRed : Color.secondary)
-                Spacer()
-                Button(String(localized: "android.forum_comment_publish")) {
-                    publish()
-                }
-                .buttonStyle(.abastevoFilled)
-                .disabled(!PortableText.isValidComment(text))
-            }
-            if viewModel.currentAccountIdOrNil == nil {
-                Text(String(localized: "community.comment_draft"))
-                    .font(.bodySmall)
-                    .foregroundStyle(.secondary)
-            }
-            if let notice {
-                Text(notice)
-                    .font(.bodySmall)
-            }
-            ForEach(mine) { item in
-                CommunityOutboxRow(viewModel: viewModel, item: item)
-            }
-        }
-        .onChange(of: viewModel.forumScreenScope) { _, _ in
-            text = ""
-            notice = nil
-            replyingTo = nil
-            composerFocused = false
-        }
-    }
-
-    private func publish() {
-        switch viewModel.publishForumComment(postId: postId, text: text, parentId: replyingTo?.id) {
-        case .success(let item):
-            text = ""
-            replyingTo = nil
-            notice = IdentityCoordinator.statusLabel(for: item)
-        case .failure(let error):
-            notice = error.localizedDescription
         }
     }
 }

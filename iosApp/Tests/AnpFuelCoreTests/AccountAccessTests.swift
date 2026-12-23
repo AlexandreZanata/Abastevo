@@ -108,19 +108,21 @@ final class AccountAccessTests: XCTestCase {
 
     // MARK: - Wire bodies
 
-    func testRevendasRenewalOnlyAppliesToADeletionConflict() {
+    func testAProductRenewalOnlyAppliesToADeletionConflict() {
         let client = AbastevoHttpClient(environment: .staging)
         client.authExchange = exchange
-        let message = Self.error("account.revendas_renewal")
-        for status in [400, 403, 422, 500] {
-            exchange.reply("/v1/accounts/deletion", status: status, message)
-            XCTAssertEqual(client.deleteAccount(session: Self.liveSession), .err(PortableAuth.unavailable))
+        for verdict in ["revendas_renewal", "pauta_renewal"] {
+            let message = Self.error("account." + verdict)
+            for status in [400, 403, 422, 500] {
+                exchange.reply("/v1/accounts/deletion", status: status, message)
+                XCTAssertEqual(client.deleteAccount(session: Self.liveSession), .err(PortableAuth.unavailable))
+            }
+            exchange.reply("/v1/accounts/email/codes", status: 409, message)
+            XCTAssertEqual(client.requestCode(email: "example@example.invalid", purpose: .signup, locale: "pt-BR"),
+                           .err(PortableAuth.unavailable))
+            exchange.reply("/v1/accounts/deletion", status: 409, message)
+            XCTAssertEqual(client.deleteAccount(session: Self.liveSession), .err(verdict))
         }
-        exchange.reply("/v1/accounts/email/codes", status: 409, message)
-        XCTAssertEqual(client.requestCode(email: "example@example.invalid", purpose: .signup, locale: "pt-BR"),
-                       .err(PortableAuth.unavailable))
-        exchange.reply("/v1/accounts/deletion", status: 409, message)
-        XCTAssertEqual(client.deleteAccount(session: Self.liveSession), .err("revendas_renewal"))
     }
 
     func testCodeRequestsCarryPurposeAndLocale() {
@@ -306,6 +308,17 @@ final class AccountAccessTests: XCTestCase {
         XCTAssertEqual(AccountAccessError(verdict: PortableAuth.Verdict.admissionExhausted), .throttled)
         XCTAssertEqual(AccountAccessError(verdict: PortableAuth.Verdict.sessionBudgetExhausted), .throttled)
         XCTAssertNil(store.load())
+    }
+
+    func testARefusedCodeSaysWhetherToWaitOrToTryLater() {
+        XCTAssertEqual(AccountAccessError(verdict: "mail-delivery-unavailable"), .mailDelivery)
+        XCTAssertEqual(AccountAccessError(verdict: "code-resend-cooldown"), .codeCooldown)
+        XCTAssertEqual(AccountAccessError(verdict: PortableAuth.Verdict.providerEmailInUse), .providerEmailInUse)
+    }
+
+    func testAPaidProductKeepsTheAccountUntilItsRenewalIsCancelled() {
+        XCTAssertEqual(AccountAccessError(verdict: "revendas_renewal"), .revendasRenewal)
+        XCTAssertEqual(AccountAccessError(verdict: "pauta_renewal"), .pautaRenewal)
     }
 
     func testStaleRecoveryEmailChangeAsksForAFreshSignIn() throws {

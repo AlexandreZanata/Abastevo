@@ -257,9 +257,9 @@ final class LedgerModelsTests: XCTestCase {
         var form = LedgerEntryForm(occurredAtMillis: instant + 123)
         form.quantityText = "40"
         form.totalText = "230"
-        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle()], timezone: zone, existing: nil).failureValue, .vehicleRequired)
+        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle()], timezone: zone).failureValue, .vehicleRequired)
         form.vehicleId = vehicleId
-        guard case .success(let record) = form.build(id: recordId, vehicles: [vehicle()], timezone: zone, existing: nil) else {
+        guard case .success(let record) = form.build(id: recordId, vehicles: [vehicle()], timezone: zone) else {
             return XCTFail("refuel should build")
         }
         XCTAssertEqual(record.fuel, .ethanol)
@@ -268,18 +268,18 @@ final class LedgerModelsTests: XCTestCase {
         XCTAssertEqual(record.occurredAtMillis, instant, "whole seconds only")
         XCTAssertNil(record.odometerMetres, "blank optional fields stay absent")
         XCTAssertNil(record.unitPriceMilli)
-        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle(.electric)], timezone: zone, existing: nil).failureValue, .refuelUnavailable)
-        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle(.flex, fuel: .lpgP13)], timezone: zone, existing: nil).failureValue, .fuelRequired)
+        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle(.electric)], timezone: zone).failureValue, .refuelUnavailable)
+        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle(.flex, fuel: .lpgP13)], timezone: zone).failureValue, .fuelRequired)
 
         form.kind = .charge
-        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle()], timezone: zone, existing: nil).failureValue, .chargeUnavailable)
+        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle()], timezone: zone).failureValue, .chargeUnavailable)
         form.energyKwhText = "15"
         form.totalText = ""
         form.socStartText = "80"
         form.socEndText = "101"
-        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle(.electric)], timezone: zone, existing: nil).failureValue, .socInvalid)
+        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle(.electric)], timezone: zone).failureValue, .socInvalid)
         form.socEndText = ""
-        guard case .success(let charge) = form.build(id: recordId, vehicles: [vehicle(.electric)], timezone: zone, existing: nil) else {
+        guard case .success(let charge) = form.build(id: recordId, vehicles: [vehicle(.electric)], timezone: zone) else {
             return XCTFail("charge should build")
         }
         XCTAssertEqual(charge.energyWh, 15_000)
@@ -288,9 +288,67 @@ final class LedgerModelsTests: XCTestCase {
 
         form.kind = .expense
         form.totalText = "1,005"
-        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle()], timezone: zone, existing: nil).failureValue, .totalInvalid)
+        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle()], timezone: zone).failureValue, .totalInvalid)
         form.kind = .odometer
-        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle()], timezone: zone, existing: nil).failureValue, .kindUnsupported)
+        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle()], timezone: zone).failureValue, .kindUnsupported)
+    }
+
+    func testChargeFormKeepsTariffAndPlaceAndSimulatesTheTotal() throws {
+        let tariff = "d6c74c23-63db-4c24-a2e5-408cb23bad26"
+        var form = LedgerEntryForm(vehicleId: vehicleId, kind: .charge, occurredAtMillis: instant)
+        form.energyKwhText = "20,5"
+        XCTAssertNil(form.simulatedChargeCentavos, "no price, no simulation")
+        form.rateText = "0,955"
+        XCTAssertEqual(form.simulatedChargeCentavos, 1_958, "R$ 19.5775 rounds half up")
+        form.chargeContext = .home
+        form.tariffIdText = tariff.uppercased()
+        let cars = [vehicle(.electric)]
+        XCTAssertEqual(form.build(id: recordId, vehicles: cars, timezone: zone).failureValue, .tariffInvalid, "both or none")
+        form.tariffRevisionText = " 3 "
+        let saved = try form.build(id: recordId, vehicles: cars, timezone: zone).get()
+        XCTAssertNil(saved.totalCentavos, "the simulation is never saved")
+        XCTAssertEqual(saved.tariffId, tariff)
+        XCTAssertEqual(saved.tariffRevision, "3")
+        XCTAssertEqual(saved.chargeContext, .home)
+        let reopened = try JSONDecoder().decode(LedgerEntryRecord.self, from: JSONEncoder().encode(saved))
+        XCTAssertEqual(reopened, saved)
+        let edited = LedgerEntryForm.editing(reopened)
+        XCTAssertEqual(edited.tariffIdText, tariff)
+        XCTAssertEqual(edited.chargeContext, .home)
+        form.rateText = "abc"
+        XCTAssertEqual(form.build(id: recordId, vehicles: cars, timezone: zone).failureValue, .rateInvalid)
+    }
+
+    func testRefuelFormRefusesAStationThatIsNotAnIdentifier() {
+        var form = LedgerEntryForm(vehicleId: vehicleId, occurredAtMillis: instant, quantityText: "40", totalText: "230")
+        form.stationText = "posto"
+        XCTAssertEqual(form.build(id: recordId, vehicles: [vehicle()], timezone: zone).failureValue, .stationInvalid)
+    }
+
+    func testAGapStaysOnTheNextRecordOfTheSameVehicle() {
+        func record(_ id: String, _ vehicle: String, _ at: Int64) -> LedgerEntryRecord {
+            LedgerEntryRecord(id: id, vehicleId: vehicle, kind: .expense, occurredAtMillis: at, timezone: zone, totalCentavos: 100)
+        }
+        let first = record("a", vehicleId, instant)
+        let next = record("b", vehicleId, instant + 2_000)
+        let records = [record("d", vehicleId, instant + 9_000), next, record("c", "other", instant + 1_000), first]
+        XCTAssertEqual(LedgerGap.next(after: first, in: records), next)
+        XCTAssertNil(LedgerGap.next(after: records[0], in: records))
+        XCTAssertTrue(next.with(missedFillBefore: true).missedFillBefore)
+        XCTAssertEqual(next.with(missedFillBefore: true).totalCentavos, 100)
+    }
+
+    func testTollExpenseArrivesFilledInAndRefusesAnAmountOutOfRange() throws {
+        let form = try XCTUnwrap(LedgerEntryForm.tollExpense(centavos: 2_345, vehicleId: vehicleId, occurredAtMillis: instant))
+        XCTAssertEqual(form.kind, .expense)
+        XCTAssertEqual(form.category, .tolls)
+        XCTAssertEqual(form.totalText, "23,45")
+        guard case .success(let saved) = form.build(id: recordId, vehicles: [vehicle()], timezone: zone) else {
+            return XCTFail("toll expense should build")
+        }
+        XCTAssertEqual(saved.totalCentavos, 2_345)
+        XCTAssertNil(LedgerEntryForm.tollExpense(centavos: 0, vehicleId: vehicleId, occurredAtMillis: instant))
+        XCTAssertNil(LedgerEntryForm.tollExpense(centavos: 10_000_001, vehicleId: vehicleId, occurredAtMillis: instant))
     }
 
     func testEditingKeepsIdentityStationAndCompletesReview() throws {
@@ -305,7 +363,7 @@ final class LedgerModelsTests: XCTestCase {
         XCTAssertEqual(form.totalText, "230")
         XCTAssertEqual(form.odometerKmText, "12345")
         form.fill = .full
-        guard case .success(let saved) = form.build(id: migrated.id, vehicles: [vehicle()], timezone: zone, existing: migrated) else {
+        guard case .success(let saved) = form.build(id: migrated.id, vehicles: [vehicle()], timezone: zone) else {
             return XCTFail("edit should build")
         }
         XCTAssertEqual(saved.id, recordId)

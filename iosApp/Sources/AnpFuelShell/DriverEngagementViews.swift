@@ -8,6 +8,8 @@ final class DriverEngagementModel: ObservableObject {
     private let key = "driver.engagement.v1"
     @Published private(set) var state: DriverEngagement
     @Published private(set) var returnedFromPrices = false
+    /// The driver has just turned the alerts on; Explore says so once.
+    @Published var alertsJustEnabled = false
 
     init() {
         state = UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(DriverEngagement.self, from: $0) }
@@ -34,8 +36,18 @@ final class DriverEngagementModel: ObservableObject {
     }
 }
 
+/// Plans of the App Store outside the purchase page.
 @MainActor
-private enum PlanPreview {
+enum PlanPreview {
+    static func offers(_ host: AppStateViewModel) async -> [PremiumOffer] {
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.isActive {
+            return [PremiumOffer(id: "example", price: InterfaceTestData.premiumPrice, period: .month, trial: false)]
+        }
+        #endif
+        return await load(host).map(\.offer)
+    }
+
     static func load(_ host: AppStateViewModel) async -> [PremiumPlan] {
         guard !host.isOfflineSimulation, !host.isAuthWorking, AppStore.canMakePayments else { return [] }
         if host.currentAccountIdOrNil != nil {
@@ -68,11 +80,6 @@ private enum PlanPreview {
             return period.unit == .month && period.value == 1
         } ?? plans.first
     }
-
-    static func terms(_ plan: PremiumPlan) -> String {
-        let line = PremiumStoreSheetView.priceLine(plan.product)
-        return plan.trial ? String(format: String(localized: "android.premium_store_trial_then"), line) : line
-    }
 }
 
 @MainActor
@@ -94,7 +101,7 @@ struct StorePricePreview: View {
         VStack(alignment: .leading, spacing: 8) {
             if request.active {
                 ForEach(plans) { plan in
-                    Text(PlanPreview.terms(plan)).font(.titleSmall)
+                    Text(plan.offer.terms).font(.titleSmall)
                 }
             }
         }
@@ -108,10 +115,14 @@ struct StorePricePreview: View {
     }
 }
 
+/// At most one question at a time: price alerts, then Premium. Without one, the page shows `otherwise` in its place.
 @MainActor
-struct ExploreDriverPrompt: View {
+struct ExploreDriverPrompt<Otherwise: View>: View {
     @ObservedObject var host: AppStateViewModel
     @ObservedObject var engagement: DriverEngagementModel
+    /// ANP prices of the city are on the screen, so an alert about them makes sense.
+    let showsPrices: Bool
+    @ViewBuilder let otherwise: () -> Otherwise
     @Environment(\.scenePhase) private var phase
     @Environment(\.requestReview) private var requestReview
     @State private var offerAlert = false
@@ -134,44 +145,54 @@ struct ExploreDriverPrompt: View {
     }
 
     var body: some View {
+        // The stack keeps one identity, so its check does not start again when the card changes.
         VStack(spacing: 0) {
-            if let request, offerAlert, let city = request.city, engagement.state.offerAlert {
-                RowsCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label(String(format: String(localized: "android.home_alert_offer_title"), city.name),
-                              systemImage: "bell").font(.titleMedium)
-                        Text(String(localized: "android.weekly_alert_intro")).font(.bodyMedium)
-                        Button(String(localized: "android.weekly_alert_allow")) {
-                            engagement.update { $0.closedAlert = true }
-                            offerAlert = false
-                            Task { _ = await host.anpSurvey.requestPriceDropAuthorization() }
-                        }.buttonStyle(.abastevoWideFilled)
-                        Button(String(localized: "android.home_alert_offer_later")) {
-                            engagement.update { $0.closedAlert = true }
-                            offerAlert = false
-                        }.buttonStyle(.abastevoText)
-                    }.padding(16)
-                }
+            if let request, offerAlert, showsPrices, let city = request.city, engagement.state.offerAlert {
+                OfferCard(
+                    icon: "trending_down",
+                    title: String(format: String(localized: "android.home_alert_offer_title"), city.name),
+                    text: String(localized: "android.weekly_alert_intro"),
+                    actionLabel: String(localized: "android.weekly_alert_allow"),
+                    closeLabel: String(localized: "android.home_alert_offer_later"),
+                    action: enableAlerts, close: closeAlert
+                )
+                .padding(.bottom, 12)
             } else if let request, checked == request, let plan, engagement.state.mayOffer(request.day),
                       host.ledger.admissionForNewVehicle() == .premiumRequired {
-                RowsCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label(String(localized: "android.home_premium_offer_title"), systemImage: "crown.fill").font(.titleMedium)
-                        Text(String(localized: "android.home_premium_offer_body")).font(.bodyMedium)
-                        Text(PlanPreview.terms(plan)).font(.titleSmall)
-                        Button(plan.trial ? String(localized: "android.premium_offer_try_free") : String(localized: "android.vehicle_view_premium")) {
-                            dismissPlan(request.day)
-                            host.activeSheet = .premium
-                        }.buttonStyle(.abastevoWideFilled)
-                        Button(String(localized: "android.home_premium_offer_close")) {
-                            dismissPlan(request.day)
-                        }.buttonStyle(.abastevoText)
-                    }.padding(16)
-                }
+                OfferCard(
+                    icon: "directions_car_outlined",
+                    title: String(localized: "android.home_premium_offer_title"),
+                    text: String(localized: "android.home_premium_offer_body"),
+                    price: plan.offer.terms,
+                    actionLabel: plan.trial ? String(localized: "android.premium_offer_try_free")
+                        : String(localized: "android.vehicle_view_premium"),
+                    closeLabel: String(localized: "android.home_premium_offer_close"),
+                    action: {
+                        dismissPlan(request.day)
+                        host.activeSheet = .premium
+                    },
+                    close: { dismissPlan(request.day) }
+                )
+                .padding(.bottom, 12)
                 .onAppear { engagement.update { $0.shown(request.day) } }
+            } else {
+                otherwise()
             }
         }
+        // Only a card leaves a gap below it.
         .task(id: request) { if let request { await select(request) } }
+    }
+
+    private func closeAlert() {
+        engagement.update { $0.closedAlert = true }
+        offerAlert = false
+    }
+
+    private func enableAlerts() {
+        closeAlert()
+        Task {
+            if await host.anpSurvey.requestPriceDropAuthorization() { engagement.alertsJustEnabled = true }
+        }
     }
 
     private func dismissPlan(_ day: String) {
