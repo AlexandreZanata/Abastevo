@@ -45,7 +45,7 @@ class MonthlyRankingViewModelTest {
     @AfterEach fun reset() = Dispatchers.resetMain()
 
     @Test fun `the month replaces the total ranking in every area`() = runTest(main) {
-        vm.open(phone.city)
+        vm.open(phone.city, month = true)
         advanceUntilIdle()
         DriverArea.entries.forEach { area ->
             vm.ranking(area)
@@ -60,7 +60,7 @@ class MonthlyRankingViewModelTest {
     }
 
     @Test fun `the own place comes from the standing, also signed out`() = runTest(main) {
-        vm.open(phone.city)
+        vm.open(phone.city, month = true)
         advanceUntilIdle()
         assertEquals(1, vm.state.value.board?.let { board -> (board.podium + board.rows).count { it.own } })
         phone.accountId = null
@@ -72,7 +72,7 @@ class MonthlyRankingViewModelTest {
     }
 
     @Test fun `a profile opens from the month and comes back to it`() = runTest(main) {
-        vm.open(phone.city)
+        vm.open(phone.city, month = true)
         advanceUntilIdle()
         val first = checkNotNull(vm.state.value.board).podium.first().entry.driver
         vm.profile(first)
@@ -87,7 +87,7 @@ class MonthlyRankingViewModelTest {
     /** The month and the guardian of a station do not say how many prices a driver sent, only the profile does. */
     @Test fun `the number of contributions comes only from the profile`() = runTest(main) {
         coEvery { directory.profile(any()) } answers { firstArg<DriverProfile>().copy(contributions = 240) }
-        vm.open(phone.city)
+        vm.open(phone.city, month = true)
         advanceUntilIdle()
         val first = checkNotNull(vm.state.value.board).podium.first().entry.driver
         vm.profile(first)
@@ -116,16 +116,30 @@ class MonthlyRankingViewModelTest {
         assertEquals(DriversState(), vm.state.value)
         coVerify(exactly = 0) { directory.ranking(any()) }
         // The dialog of Comunidade still goes back to its list.
-        vm.open(phone.city)
+        vm.open(phone.city, month = true)
         advanceUntilIdle()
         vm.profile(guardian)
         advanceUntilIdle()
         assertTrue(vm.back())
     }
 
+    /** B-BR-COIN-19: the server gives the month also while the program is off. */
+    @Test fun `while the program is off the ranking is the one of before`() = runTest(main) {
+        vm.open(phone.city)
+        assertNull(vm.state.value.month)
+        advanceUntilIdle()
+        assertNull(vm.state.value.month)
+        assertNull(vm.state.value.board)
+        assertEquals(listOf(person), vm.state.value.rows)
+        // Switched on while the tab was open, the next opening shows the month.
+        vm.open(phone.city, month = true)
+        advanceUntilIdle()
+        assertNotNull(vm.state.value.board)
+    }
+
     @Test fun `without the monthly read the dialog is today's one`() = runTest(main) {
         phone.server.failure = CoinsFailure.OFF
-        vm.open(phone.city)
+        vm.open(phone.city, month = true)
         advanceUntilIdle()
         assertNull(vm.state.value.month)
         assertNull(vm.state.value.board)

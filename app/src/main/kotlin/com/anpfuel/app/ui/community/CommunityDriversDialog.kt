@@ -86,14 +86,16 @@ internal fun CommunityDriversDialog(
     mine: Boolean = false,
     driver: DriverProfile? = null,
     onTab: (String) -> Unit = onNavigate,
+    /** The ranking of the month, while the coins program runs. */
+    month: Boolean = false,
     viewModel: CommunityDriversViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(city, mine, driver?.alias) {
+    LaunchedEffect(city, mine, driver?.alias, month) {
         when {
             mine -> viewModel.openMine()
             driver != null -> viewModel.openDriver(driver)
-            else -> viewModel.open(city)
+            else -> viewModel.open(city, month)
         }
     }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { viewModel.picked(it) }
@@ -111,7 +113,8 @@ internal fun CommunityDriversDialog(
         onNavigate(route)
     }
 
-    Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // A window that takes the system bars out itself still measures the content as high as the screen, and cuts its end.
+    Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val list = state.page == DriverPage.RANKING
         val title = when (state.page) {
             DriverPage.RANKING -> R.string.drivers_ranking
@@ -122,11 +125,11 @@ internal fun CommunityDriversDialog(
             DriverPage.REMOVE -> R.string.drivers_remove
             DriverPage.REPORT -> R.string.drivers_report
         }
-        val month = state.month?.takeIf { list }
-        if (month != null) {
+        val shownMonth = state.month?.takeIf { list }
+        if (shownMonth != null) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 MonthlyRankingContent(
-                    state, month, city,
+                    state, shownMonth, city,
                     MonthlyRankingActions(
                         onBack = back,
                         onArea = viewModel::ranking,

@@ -85,6 +85,16 @@ class CommunityDriversScreenTest {
         capture("public")
     }
 
+    /** The window is as high as the screen without its bars; content made for the whole screen loses its last row. */
+    @Test
+    fun theTabsStayInsideTheWindow() {
+        render()
+        for (tab in listOf(R.string.nav_community, R.string.nav_profile)) {
+            val label = compose.onAllNodes(label(tab), useUnmergedTree = true).onLast().assertIsDisplayed().fetchSemanticsNode()
+            assertEquals(label.size.height.toFloat(), label.boundsInWindow.height, 1f)
+        }
+    }
+
     @Test
     fun privatePreviewMustBeConfirmedAndOwnerCanRemovePhoto() {
         render(dark = true)

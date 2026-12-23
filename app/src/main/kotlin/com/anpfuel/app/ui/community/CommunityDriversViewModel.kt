@@ -73,19 +73,19 @@ class CommunityDriversViewModel @Inject constructor(
     private var city: FeedCity? = null
     private var task: Job? = null
     private var opened = false
+    private var byMonth = false
     private var pickerOwner: DriverOwner? = null
     /** The first page when it is not the ranking: a profile opened from another screen. Back from it closes. */
     private var only: DriverPage? = null
 
-    internal fun open(locality: FeedCity?) {
-        if (opened && city == locality) return
+    /** [month] while the coins program runs (B-BR-COIN-19, -23); the server gives the month also without it. */
+    internal fun open(locality: FeedCity?, month: Boolean = false) {
+        if (opened && city == locality && byMonth == month) return
         city = locality
+        byMonth = month
         opened = true
         only = null
-        // Missions that pay were read a moment ago, so the program is on and the month is what comes.
-        if (community?.recentMissions()?.coins != null) {
-            mutable.value = DriversState(month = YearMonth.from(coinDay(Instant.now())))
-        }
+        mutable.value = if (month) DriversState(month = YearMonth.from(coinDay(Instant.now()))) else DriversState()
         ranking(if (city == null) DriverArea.BRAZIL else DriverArea.CITY)
     }
 
@@ -115,6 +115,7 @@ class CommunityDriversViewModel @Inject constructor(
 
     /** Null when the server has no monthly ranking to give now. */
     private suspend fun monthly(area: DriverArea, query: DriverRanking): RankingBoard? {
+        if (!byMonth) return null
         val ranking = community?.monthlyRanking(query)?.valueOrNull() ?: return null
         val standing = city?.let { community.standing(it).valueOrNull() }
         return RankingBoard.of(ranking, area, ownAlias = null, standing)
