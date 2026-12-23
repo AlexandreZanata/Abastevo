@@ -25,9 +25,10 @@ public struct CapturePriceSheetView: View {
     @State private var galleryItem: PhotosPickerItem?
     #endif
 
-    public init(viewModel: AppStateViewModel, station: StationRecord? = nil) {
+    /// `fuel` is the first one of a price typed by hand; the page of a station brings its own.
+    public init(viewModel: AppStateViewModel, station: StationRecord? = nil, fuel: FuelProduct? = nil) {
         self.viewModel = viewModel
-        _flow = StateObject(wrappedValue: ContributionFlowModel(host: viewModel, station: station))
+        _flow = StateObject(wrappedValue: ContributionFlowModel(host: viewModel, station: station, fuel: fuel))
     }
 
     public var body: some View {

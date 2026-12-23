@@ -12,6 +12,9 @@ final class StationDossierModel: ObservableObject {
     @Published private(set) var page = StationPageState()
     /// Prices saved on the device, for a station whose prices this visit never got from the server.
     @Published private(set) var stored: OfficialPriceRead?
+    /// The feed of the city for a fuel that the app does not have open, read for this page only.
+    @Published private var otherFuel: (fuel: FuelProduct, price: CachedCommunityItem?)?
+    @Published private(set) var isFeedRefused = false
     @Published private(set) var loadedOrigin: String?
     @Published private(set) var loadedSeedId: String?
 
@@ -52,6 +55,7 @@ final class StationDossierModel: ObservableObject {
             loadedSeedId = seed.id
             page = StationPageState()
             stored = nil
+            otherFuel = nil
         }
         page.reload(at: Date())
         guard let key = StationDossierIdentity.from(seed) else {
@@ -111,7 +115,28 @@ final class StationDossierModel: ObservableObject {
     func feedPrice(for fuel: FuelProduct, on host: AppStateViewModel) -> CommunityPriceObservation? {
         guard let station = canonicalStation,
               host.selectedMunicipality?.ibgeCode == station.municipalityCode else { return nil }
-        return host.communityObservation(stationId: station.id, product: fuel)
+        if fuel == host.snapshot.selectedFuel { return host.communityObservation(stationId: station.id, product: fuel) }
+        guard let otherFuel, otherFuel.fuel == fuel, let price = otherFuel.price,
+              price.isLive(nowEpochSeconds: Int64(Date().timeIntervalSince1970)) else { return nil }
+        return price.observation
+    }
+
+    /// The feed that the app holds has only its own fuel, so another one of this page is read here, as on Android.
+    func loadFeedPrice(for fuel: FuelProduct, on host: AppStateViewModel) async {
+        if otherFuel?.fuel != fuel { otherFuel = nil }
+        isFeedRefused = false
+        guard let station = canonicalStation, fuel != host.snapshot.selectedFuel,
+              let city = host.selectedMunicipality, city.ibgeCode == station.municipalityCode else { return }
+        do {
+            let feed = try await host.socialReadClient().fetchCommunityFeedPage(
+                state: city.state, municipalityCode: city.ibgeCode, fuel: fuel, sort: .recent
+            )
+            guard !Task.isCancelled else { return }
+            otherFuel = (fuel, feed.price(of: station.id))
+        } catch {
+            guard !Task.isCancelled else { return }
+            isFeedRefused = true
+        }
     }
 
     private func active(_ host: AppStateViewModel, origin: String, token: UUID) -> Bool {

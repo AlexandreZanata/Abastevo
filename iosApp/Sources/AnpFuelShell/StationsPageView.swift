@@ -20,6 +20,8 @@ struct StationsPageView: View {
     @StateObject private var connection = ConnectionWatch()
 
     private var product: FuelProduct { app.snapshot.selectedFuel }
+    /// The simulated switch, the preview server, or a phone without any connection.
+    private var isOffline: Bool { scope.offline || !connection.isOnline }
 
     private struct Scope: Equatable {
         let owner: MapStationRoute.LocationRequest?
@@ -40,7 +42,15 @@ struct StationsPageView: View {
         )
     }
 
+    /// The ANP rows of the city, and those that answer the search. None while the page shows a prompt instead.
+    private var survey: (all: [AnpStationWeekPrice], matching: [AnpStationWeekPrice]) {
+        guard let city = scope.city, anp.displayManifest != nil, !anp.needsStationDetail, !anp.readingStations else { return ([], []) }
+        let rows = NearbySurveyRule.prices(anp.displayStations, city: city, product: product)
+        return (rows, NearbySurveyRule.filtered(rows, query: query))
+    }
+
     var body: some View {
+        let rows = survey
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
@@ -54,8 +64,10 @@ struct StationsPageView: View {
                         cancelLookup()
                         app.selectFuel(fuel)
                     }
-                    cityContent
-                    StationDirectorySection(viewModel: app, query: query) { details = $0 }
+                    cityContent(all: rows.all, matching: rows.matching)
+                    StationDirectorySection(
+                        viewModel: app, query: query, shownCnpjs: rows.matching.prefix(limit).map(\.cnpj)
+                    ) { details = $0 }
                     links
                 }
                 .frame(maxWidth: 820)
@@ -106,12 +118,12 @@ struct StationsPageView: View {
     }
 
     @ViewBuilder
-    private var cityContent: some View {
+    private func cityContent(all: [AnpStationWeekPrice], matching: [AnpStationWeekPrice]) -> some View {
         if let city = scope.city {
             SearchField(placeholder: String(localized: "android.stations_search_placeholder"), text: $query)
             StationsSummaryCard(city: city, product: product)
             if anp.hasHomeStatus { AnpSyncStatusView(anp: anp) }
-            official(city)
+            official(city, all: all, matching: matching)
         } else {
             EmptyStateCard(
                 icon: "location_on_outlined",
@@ -126,11 +138,10 @@ struct StationsPageView: View {
     private var links: some View {
         Button(String(localized: "android.suggest_open_action")) { app.activeSheet = .suggestStation }.buttonStyle(.abastevoWideOutlined)
         Button(String(localized: "android.master_explore_open")) { app.activeSheet = .masterFaq }.buttonStyle(.abastevoWideOutlined)
-        Button(String(localized: "explore.quality")) { app.activeSheet = .qualityReports }.buttonStyle(.abastevoWideOutlined)
     }
 
     @ViewBuilder
-    private func official(_ city: Municipality) -> some View {
+    private func official(_ city: Municipality, all: [AnpStationWeekPrice], matching: [AnpStationWeekPrice]) -> some View {
         if anp.displayManifest == nil {
             if anp.firstSurvey.holdsCityChoice {
                 FirstSurveyStatus(survey: anp.firstSurvey, retry: { anp.firstRun.retry() }, chooseWeek: { showWeeks = true })
@@ -148,40 +159,37 @@ struct StationsPageView: View {
             EmptyStateCard(message: String(localized: "android.stations_download_prompt"))
             Button(String(localized: "android.stations_download_action")) { anp.loadStationDetail(for: city, explicit: true) }
                 .buttonStyle(.abastevoWideFilled)
-                .disabled(anp.isLoadingCatalog || scope.offline)
-            if scope.offline { Text(String(localized: "anp.sync.offline")).font(.bodySmall) }
+                .disabled(anp.isLoadingCatalog || isOffline)
+            if isOffline { Text(String(localized: "anp.sync.offline")).font(.bodySmall) }
         } else if anp.readingStations {
             StationsSkeleton()
         } else {
-            stationRows(city: city)
+            stationRows(city: city, all: all, matching: matching)
         }
     }
 
     @ViewBuilder
-    private func stationRows(city: Municipality) -> some View {
-        let rows = NearbySurveyRule.prices(anp.displayStations, city: city, product: product)
-        let shown = NearbySurveyRule.filtered(rows, query: query)
-        if rows.isEmpty {
+    private func stationRows(city: Municipality, all: [AnpStationWeekPrice], matching: [AnpStationWeekPrice]) -> some View {
+        if all.isEmpty {
             EmptyStateCard(message: String(localized: "android.stations_empty"))
-        } else if shown.isEmpty {
+        } else if matching.isEmpty {
             EmptyStateCard(message: String(format: String(localized: "android.stations_search_no_match"), query))
         } else {
             nearestControls
             StationsNavigateHint()
             if scope.offline { Text(String(localized: "stations.nearby.cached")).font(.bodySmall) }
             AnpSourceLink()
-            ForEach(Array(shown.prefix(limit).enumerated()), id: \.offset) { _, row in
+            ForEach(Array(matching.prefix(limit).enumerated()), id: \.offset) { _, row in
                 AnpStationRow(row: row) {
                     cancelLookup()
                     details = seed(row, city: city)
                 }
                 .onAppear { app.engagement.sawPrices() }
             }
-            if shown.count > limit {
+            if matching.count > limit {
                 Button(String(localized: "android.feed_load_more")) { limit += 30 }.buttonStyle(.abastevoWideOutlined)
             }
             GeocodingAttribution().padding(.top, 12)
-            EnergiaCard { AnpPriceAlertToggle(anp: anp, fuel: product) }
         }
     }
 

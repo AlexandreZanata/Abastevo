@@ -114,7 +114,8 @@ struct MapDiscoverySearchSheet: View {
     let showCharging: Bool
     let onFocus: (MapSearchSelection?) -> Void
     let onSelect: (MapSearchSelection) -> Void
-    /// A company trip's destination, already written for the driver to confirm. Only places are searched for it.
+    /// A destination already written for the driver to confirm: of a company trip, or of a station without a verified
+    /// position. Only places are searched for it.
     var destination: String?
 
     @StateObject private var stations = StationCatalogSearchModel(pageSize: MapSearchPolicy.directoryPageSize)

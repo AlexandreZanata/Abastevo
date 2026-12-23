@@ -89,6 +89,8 @@ public struct SettingsSheetView: View {
             SettingsRow(icon: "notifications_active_outlined", title: String(localized: "alerts.title")) {
                 viewModel.activeSheet = .advancedAlerts
             }
+            SettingsDivider()
+            AnpPriceAlertToggle(app: viewModel)
         }
         // The person may allow or block the notifications in the system settings and come back.
         .task(id: phase) {

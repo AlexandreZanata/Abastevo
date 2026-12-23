@@ -286,6 +286,11 @@ public struct CommunityFeedRefresh: Equatable, Sendable {
 public struct CommunityFeedPage: Equatable, Sendable {
     public let items: [CachedCommunityItem]
     public let nextCursor: String?
+
+    /// The one price that the page carries for a station. A feed page never repeats a station.
+    public func price(of stationId: String) -> CachedCommunityItem? {
+        items.first { $0.observation.stationId.caseInsensitiveCompare(stationId) == .orderedSame }
+    }
 }
 
 public extension AbastevoHttpClient {

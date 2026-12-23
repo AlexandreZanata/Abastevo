@@ -43,6 +43,11 @@ struct OfficialOccurrenceExplorerView: View {
     }
 
     private var isCurrent: Bool { loadedRequest == request }
+    private var notice: OccurrenceNotice? {
+        OccurrenceNotice(
+            failure: failure, isSourceAvailable: lease?.available, hasRecords: !records.isEmpty || !stations.isEmpty, isLoading: loading
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -70,8 +75,8 @@ struct OfficialOccurrenceExplorerView: View {
                 ProgressView().progressViewStyle(.linear).accessibilityLabel(String(localized: "android.a11y_loading"))
             }
             if isCurrent {
-                if !loading, failure != nil || lease?.available == false {
-                    Text(failure == .invalid ? String(localized: "android.occurrence_unsupported_filter")
+                if notice == .unavailable || notice == .unsupportedFilter {
+                    Text(notice == .unsupportedFilter ? String(localized: "android.occurrence_unsupported_filter")
                          : String(localized: "android.occurrence_unavailable"))
                     Button(String(localized: "android.occurrence_retry")) { Task { await load(after: cursor) } }
                         .buttonStyle(.abastevoOutlined)
@@ -119,7 +124,7 @@ struct OfficialOccurrenceExplorerView: View {
     }
 
     @ViewBuilder private var results: some View {
-        if records.isEmpty && stations.isEmpty && !loading && failure == nil && lease?.available != false {
+        if notice == .empty {
             Text(String(localized: "android.occurrence_empty"))
         }
         if mode == .stations {
@@ -130,7 +135,7 @@ struct OfficialOccurrenceExplorerView: View {
         } else {
             ForEach(records) { item in card(item) }
         }
-        if let cursor, failure == nil {
+        if let cursor {
             Button { Task { await load(after: cursor) } } label: {
                 if loading { ProgressView() } else { Text(String(localized: "quality.occurrences.more")) }
             }

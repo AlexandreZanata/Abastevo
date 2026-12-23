@@ -200,12 +200,13 @@ struct PageWeekChip: View {
 /// Weekly official prices of one directory station (backend ANP history), with offline fallback.
 struct StationOfficialHistoryCard: View {
     @ObservedObject var viewModel: AppStateViewModel
-    let station: StationRecord
+    /// The directory identity: this history has no other key.
+    let stationId: String
+    let fuel: FuelProduct
     @State private var entries: [OfficialPriceHistoryEntry] = []
     @State private var state: PublicReadState = .loading
 
     var body: some View {
-        let fuel = viewModel.snapshot.selectedFuel
         EnergiaCard {
             Text(String(localized: "anp.station_history.title", defaultValue: "Station ANP history · \(fuel.localizedName)"))
                 .font(.titleMedium)
@@ -239,12 +240,12 @@ struct StationOfficialHistoryCard: View {
                 }
             }
         }
-        .task(id: fuel) {
+        .task(id: stationId + fuel.rawValue) {
             entries = []
             state = .loading
             do {
                 let client = try viewModel.socialReadClient()
-                let loaded = try await client.fetchOfficialPriceHistory(stationId: station.id, fuel: fuel)
+                let loaded = try await client.fetchOfficialPriceHistory(stationId: stationId, fuel: fuel)
                 guard !Task.isCancelled else { return }
                 entries = loaded
                 state = .loaded

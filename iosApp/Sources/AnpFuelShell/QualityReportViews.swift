@@ -61,7 +61,10 @@ struct QualityReportScreen: View {
     }
 
     private var input: Input {
-        Input(scope: viewModel.qualityReportScope, active: scenePhase == .active, offline: viewModel.isOfflineSimulation)
+        Input(
+            scope: viewModel.qualityReportScope, active: scenePhase == .active && !viewModel.isAuthWorking,
+            offline: viewModel.isOfflineSimulation
+        )
     }
 
     var body: some View {
@@ -82,6 +85,9 @@ struct QualityReportScreen: View {
                     if stateScope == scope { ownerSections(scope: scope) } else { progress }
                 } else {
                     FormCard {
+                        Text(String(localized: "android.quality_reports_account"))
+                            .font(.bodyLarge)
+                            .foregroundStyle(AbastevoTheme.error(scheme))
                         Button(String(localized: "android.quality_reports_login")) { viewModel.activeSheet = .auth }
                             .buttonStyle(.abastevoWideFilled)
                     }
@@ -153,12 +159,11 @@ struct QualityReportScreen: View {
         FormCard {
             if pending {
                 Text(String(localized: "android.quality_reports_pending"))
-                if let retryAt {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Button(String(localized: "android.action_retry")) { Task { await sendPending(scope: scope) } }
-                            .buttonStyle(.abastevoWideFilled)
-                            .disabled(busy || input.offline || retryAt > context.date)
-                    }
+                // No date means that the saved command could not be read now; the retry reads it again.
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Button(String(localized: "android.action_retry")) { Task { await sendPending(scope: scope) } }
+                        .buttonStyle(.abastevoWideFilled)
+                        .disabled(busy || input.offline || retryAt.map { $0 > context.date } == true)
                 }
             }
             if received { Text(String(localized: "android.quality_reports_received")) }
@@ -249,8 +254,28 @@ struct QualityReportScreen: View {
 
     private func resume() async {
         ticket = UUID()
-        stateScope = nil
         busy = false
+        confirmation = nil
+        showConfirmation = false
+        switch QualityReportResume(shown: stateScope, current: input.scope, isActive: input.active) {
+        case .hide:
+            return
+        case .clear:
+            clearPage()
+            stateScope = input.scope
+        case .keep:
+            error = nil
+        }
+        guard let scope = input.scope else { return }
+        updatePending(scope)
+        if input.offline {
+            error = .unavailable(retryAfterSeconds: nil)
+        } else {
+            await readPage(scope: scope, after: nil, preserveReceipt: true)
+        }
+    }
+
+    private func clearPage() {
         reports = []
         cursor = nil
         hasLoaded = false
@@ -259,14 +284,6 @@ struct QualityReportScreen: View {
         received = false
         retryAt = nil
         resetForm()
-        guard let scope = input.scope, input.active else { return }
-        stateScope = scope
-        updatePending(scope)
-        if input.offline {
-            error = .unavailable(retryAfterSeconds: nil)
-        } else {
-            await readPage(scope: scope, after: nil)
-        }
     }
 
     private func updatePending(_ scope: QualityReportScope) {
@@ -297,13 +314,12 @@ struct QualityReportScreen: View {
         do {
             let page = try await viewModel.communityGateway.qualityReports(after: after, scope: scope)
             guard isCurrent(scope: scope, operation: operation) else { return }
-            let incoming = page.items.filter { target == nil || $0.stationId == target?.stationId }
             if after == nil {
-                reports = incoming
+                reports = page.items
                 if !preserveReceipt { received = false }
             } else {
                 let ids = Set(reports.map(\.id))
-                reports.append(contentsOf: incoming.filter { !ids.contains($0.id) })
+                reports.append(contentsOf: page.items.filter { !ids.contains($0.id) })
             }
             cursor = page.nextAfterId
             hasLoaded = true
@@ -501,6 +517,7 @@ private struct QualityReportsEmpty: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
     let isHistoryOnly: Bool
+    @State private var showStations = false
 
     var body: some View {
         RowsCard {
@@ -515,9 +532,7 @@ private struct QualityReportsEmpty: View {
                     .font(.bodyMedium)
                     .foregroundStyle(AbastevoTheme.muted(scheme))
                 if isHistoryOnly {
-                    NavigationLink {
-                        QualityReportStationPicker(viewModel: viewModel)
-                    } label: {
+                    Button { showStations = true } label: {
                         IconLabel(title: String(localized: "android.quality_reports_choose_station"), icon: "local_gas_station", size: 24)
                     }
                     .buttonStyle(.abastevoWideFilled)
@@ -527,24 +542,6 @@ private struct QualityReportsEmpty: View {
             .frame(maxWidth: .infinity)
             .padding(16)
         }
-    }
-}
-
-@MainActor
-private struct QualityReportStationPicker: View {
-    @ObservedObject var viewModel: AppStateViewModel
-    @State private var selected: StationRecord?
-
-    var body: some View {
-        CardPage {
-            ForEach(viewModel.stations) { station in
-                Button { selected = station } label: {
-                    SelectorCard(title: station.name) { AbIcon("local_gas_station") }
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .pageTitle(String(localized: "android.quality_reports_choose_station"))
-        .pageCover(item: $selected) { station in StationDetailSheetView(viewModel: viewModel, station: station) }
+        .pageCover(isPresented: $showStations) { StationsPageView(app: viewModel, anp: viewModel.anpSurvey) }
     }
 }

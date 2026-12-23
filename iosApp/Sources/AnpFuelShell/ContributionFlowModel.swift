@@ -60,6 +60,7 @@ final class ContributionFlowModel: ObservableObject {
     @Published private(set) var recovery: CaptureRecovery?
     @Published private(set) var recoveredDraft: CaptureRecovery?
 
+    private let startFuel: FuelProduct?
     private var recoveryOwner: String?
     private var checkpointID = UUID()
     /// Changes with the station and with every photo; a late answer for an older one is dropped.
@@ -68,8 +69,9 @@ final class ContributionFlowModel: ObservableObject {
     private var hasLookedForRecovery = false
     private var hasStarted = false
 
-    init(host: AppStateViewModel, station: StationRecord?) {
+    init(host: AppStateViewModel, station: StationRecord?, fuel: FuelProduct? = nil) {
         self.host = host
+        startFuel = fuel
         let known = station.flatMap { CommunityWire.isUuid($0.id) ? $0 : nil }
         isBound = known != nil
         target = known
@@ -265,7 +267,7 @@ final class ContributionFlowModel: ObservableObject {
         guard target != nil, !isReviewing else { return }
         clearReview()
         isManual = true
-        review = CapturePriceReview(initial: host.snapshot.selectedFuel)
+        review = CapturePriceReview(initial: startFuel ?? host.snapshot.selectedFuel)
     }
 
     /// Back to the station step without a photo; nothing was typed.

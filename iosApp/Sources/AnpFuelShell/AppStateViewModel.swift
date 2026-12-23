@@ -39,7 +39,6 @@ public final class AppStateViewModel: ObservableObject {
         set { if let newValue { openPages.open(newValue) } else { openPages.closeTop() } }
     }
     @Published public var selectedStation: StationRecord?
-    @Published public var sortOrder: StationSortOrder = .lowestPrice
     @Published public var feedSortOrder: FeedSortOrder = .recent {
         didSet { if oldValue != feedSortOrder { reloadCityData() } }
     }
@@ -192,7 +191,14 @@ public final class AppStateViewModel: ObservableObject {
     let chargingReports = ChargingReportQueue()
 
     var qualityReportScope: QualityReportScope? {
-        guard !isAuthWorking, let session = authFlow.currentSession(), session.accountId == currentAccountIdOrNil,
+        guard !isAuthWorking else { return nil }
+        // An access token that ran out in the background is renewed by the next read; the reader is still the same.
+        let session: PortableAuth.Session
+        switch authFlow.rehydrate() {
+        case .active(let owner), .needsRefresh(let owner): session = owner
+        case .loggedOut, .pendingKeyAccount: return nil
+        }
+        guard session.accountId == currentAccountIdOrNil,
               let scope = communityGateway.transport.ownerScope(), scope.hasPrefix("account:\(session.accountId):") else {
             return nil
         }
@@ -337,34 +343,13 @@ public final class AppStateViewModel: ObservableObject {
 
     public var surveyWeekLabel: String { surveyWeekTitle }
 
+    /// The city's stations for the map and the vehicle forms: the lowest current community price first, then the name.
     public var sortedStations: [StationRecord] {
-        sortStationRows(stations)
-    }
-
-    func sortStationRows(_ rows: [StationRecord]) -> [StationRecord] {
         let fuel = snapshot.selectedFuel
-        let referenceLocation = sortOrder == .distance ? recentMapCoordinate(at: .now) : nil
-        return rows.sorted { lhs, rhs in
-            switch sortOrder {
-            case .lowestPrice:
-                let lp = communityObservation(stationId: lhs.id, product: fuel)?.amountMilli ?? Int64.max
-                let rp = communityObservation(stationId: rhs.id, product: fuel)?.amountMilli ?? Int64.max
-                if lp != rp { return lp < rp }
-                return lhs.name < rhs.name
-            case .mostRecent:
-                let lt = communityObservation(stationId: lhs.id, product: fuel)?.observedEpochSeconds ?? 0
-                let rt = communityObservation(stationId: rhs.id, product: fuel)?.observedEpochSeconds ?? 0
-                if lt != rt { return lt > rt }
-                return lhs.name < rhs.name
-            case .distance:
-                guard let referenceLocation else { return lhs.name < rhs.name }
-                if lhs.pinTier.allowsMapPin != rhs.pinTier.allowsMapPin { return lhs.pinTier.allowsMapPin }
-                guard lhs.pinTier.allowsMapPin else { return lhs.name < rhs.name }
-                return lhs.distanceKm(fromLat: referenceLocation.latitude, fromLon: referenceLocation.longitude)
-                    < rhs.distanceKm(fromLat: referenceLocation.latitude, fromLon: referenceLocation.longitude)
-            case .name:
-                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
-            }
+        return stations.sorted { lhs, rhs in
+            let left = communityObservation(stationId: lhs.id, product: fuel)?.amountMilli ?? Int64.max
+            let right = communityObservation(stationId: rhs.id, product: fuel)?.amountMilli ?? Int64.max
+            return left == right ? lhs.name < rhs.name : left < right
         }
     }
 

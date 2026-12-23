@@ -999,8 +999,18 @@ class IosAppIntegrityTests(unittest.TestCase):
         page = (shell / "StationPageViews.swift").read_text(encoding="utf-8")
         maps = (shell / "MapTabViews.swift").read_text(encoding="utf-8")
         dossier = (IOS_ROOT / "Sources/AnpFuelCore/StationDossier.swift").read_text(encoding="utf-8")
-        self.assertIn("NativeRouteSheetView(viewModel: viewModel, station: shown)", page)
-        self.assertIn("!station.pinTier.allowsMapPin", page)
+        rules = (IOS_ROOT / "Sources/AnpFuelCore/StationScreenRules.swift").read_text(encoding="utf-8")
+        # Only a verified position routes at once. An address goes through the place search, where the driver confirms the
+        # match, and the coordinates of an unverified record are never read.
+        self.assertIn("if pin(for: station) != nil { return .pin }", rules)
+        self.assertNotIn("station.latitude", rules)
+        self.assertIn("MapStationRoute.target(for: shown,", page)
+        self.assertIn(".disabled(!hasRoute)", page)
+        self.assertNotIn("shown.latitude", page)
+        cover = page.split("private struct StationRouteCover", 1)[1].split("// MARK:", 1)[0]
+        self.assertIn("case .pin:\n            NativeRouteSheetView(viewModel: viewModel, station: station)", cover)
+        self.assertIn("guard let point = result.coordinate else { return }", cover)
+        self.assertNotIn("station.latitude", cover)
         self.assertIn("MapStationRoute.pin(for: station)", maps)
         self.assertIn("station.pinTier.allowsMapPin", dossier)
         view = (shell / "ActiveNavigationViews.swift").read_text(encoding="utf-8")

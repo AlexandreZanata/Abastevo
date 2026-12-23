@@ -1,14 +1,21 @@
 import SwiftUI
 import AnpFuelCore
 
+/// The city of one form. Choosing it leaves the city of the app as it is and needs no survey week.
+struct FormCityChoice {
+    let current: Municipality?
+    let choose: (Municipality) -> Void
+}
+
 /// Android's two steps: the state, then its municipalities. The first field also finds a city directly.
 public struct LocationPickerSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     var linkedCity: Municipality?
+    var form: FormCityChoice?
 
     public var body: some View {
-        LocationPicker(viewModel: viewModel, anp: viewModel.anpSurvey, linkedCity: linkedCity) { dismiss() }
+        LocationPicker(viewModel: viewModel, anp: viewModel.anpSurvey, linkedCity: linkedCity, form: form) { dismiss() }
     }
 }
 
@@ -17,6 +24,7 @@ private struct LocationPicker: View {
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var anp: AnpSurveyModel
     let linkedCity: Municipality?
+    let form: FormCityChoice?
     let close: () -> Void
     @State private var appliedLink = false
     @State private var query = ""
@@ -54,7 +62,7 @@ private struct LocationPicker: View {
         .onChange(of: anp.firstSurvey.phase) { _, _ in surveyChanged() }
         .task(id: "\(state?.rawValue ?? "")|\(anp.displayWeek?.id ?? "")") {
             withoutPrices = []
-            guard let state else { return }
+            guard let state, form == nil else { return }
             withoutPrices = await anp.citiesWithoutPrices(in: state)
         }
     }
@@ -76,7 +84,7 @@ private struct LocationPicker: View {
                             .foregroundStyle(AbastevoTheme.muted(scheme))
                             .accessibilityAddTraits(.isHeader)
                     }
-                    if state == nil, let city = viewModel.selectedMunicipality {
+                    if state == nil, let city = current {
                         Text(String(format: String(localized: "android.location_current_selection"), city.name, city.state.rawValue))
                             .font(.bodyMedium)
                             .foregroundStyle(AbastevoTheme.primary(scheme))
@@ -170,7 +178,8 @@ private struct LocationPicker: View {
         }
     }
 
-    private func isSelected(_ city: Municipality) -> Bool { city.ibgeCode == viewModel.selectedMunicipality?.ibgeCode }
+    private var current: Municipality? { form == nil ? viewModel.selectedMunicipality : form?.current }
+    private func isSelected(_ city: Municipality) -> Bool { city.ibgeCode == current?.ibgeCode }
 
     // MARK: Choice
 
@@ -197,7 +206,10 @@ private struct LocationPicker: View {
         lookup?.cancel()
         resolving = false
         failure = nil
-        if anp.firstSurvey.holdsCityChoice {
+        if let form {
+            form.choose(city)
+            close()
+        } else if anp.firstSurvey.holdsCityChoice {
             awaiting = city
         } else if viewModel.selectMunicipality(city) {
             close()

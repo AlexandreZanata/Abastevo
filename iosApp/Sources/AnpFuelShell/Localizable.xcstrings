@@ -113979,59 +113979,6 @@
         }
       }
     },
-    "community.comment_draft": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in to your free account to publish. Until then, the draft stays on this device."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entre na conta gratuita para publicar. Até lá, o texto fica como rascunho neste aparelho."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inicia sesión en tu cuenta gratuita para publicar. Hasta entonces, el borrador se guarda en este dispositivo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Melde dich zum Veröffentlichen mit deinem kostenlosen Konto an. Bis dahin bleibt der Entwurf auf diesem Gerät."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connectez-vous à votre compte gratuit pour publier. En attendant, le brouillon reste sur cet appareil."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "投稿するには無料アカウントにサインインしてください。それまでは下書きがこの端末に保存されます。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Войдите в бесплатную учётную запись для публикации. До этого черновик хранится на устройстве."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录免费账号后可发布。在此之前，草稿将保存在此设备上。"
-          }
-        }
-      }
-    },
     "community.confirmation_count": {
       "extractionState": "manual",
       "localizations": {
@@ -131045,59 +130992,6 @@
         }
       }
     },
-    "explore.quality": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quality"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qualidade"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calidad"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qualität"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qualité"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "品質"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Качество"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "质量"
-          }
-        }
-      }
-    },
     "explore.stations.next_failed": {
       "extractionState": "manual",
       "localizations": {
@@ -131200,59 +131094,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此列表中没有符合条件的加油站。"
-          }
-        }
-      }
-    },
-    "explore.stations.sort_by_location": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use your location on the map to sort by distance."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use sua localização no mapa para ordenar por distância."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa tu ubicación en el mapa para ordenar por distancia."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verwende deinen Standort auf der Karte, um nach Entfernung zu sortieren."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Utilisez votre position sur la carte pour trier par distance."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "地図で現在地を使用すると、距離順に並べ替えられます。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Используйте своё местоположение на карте для сортировки по расстоянию."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用你在地图上的位置按距离排序。"
           }
         }
       }
@@ -153937,59 +153778,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "建议已取消"
-          }
-        }
-      }
-    },
-    "station.suggestion.charging": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This is an EV charging site"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "É ponto de recarga elétrica"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Es un punto de recarga eléctrica"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dies ist ein E-Auto-Ladestandort"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il s’agit d’un site de recharge électrique"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "EV充電スポットです"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Это зарядная станция для электромобилей"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这是电动车充电站点"
           }
         }
       }

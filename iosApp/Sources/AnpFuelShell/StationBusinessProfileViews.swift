@@ -2,34 +2,39 @@ import SwiftUI
 import UniformTypeIdentifiers
 import AnpFuelCore
 
-/// What the business says about itself on the station page (Android shows the card only when something is there), and the
-/// way to its representation.
-@MainActor
+/// What the business says about itself on the station page. Android shows the card only when something is there.
 struct StationBusinessProfileCard: View {
-    @ObservedObject var viewModel: AppStateViewModel
-    let canonicalStationId: String
-    let fuel: FuelProduct
-    @StateObject private var model = StationBusinessProfileModel()
-    @State private var showProfile = false
+    let business: [StationBusinessField: String]
 
     var body: some View {
-        let key = StationBusinessProfileModel.Key(canonicalStationId, on: viewModel)
-        VStack(spacing: 20) {
-            if let profile = model.profile(for: key), !profile.business.isEmpty {
-                StationSectionCard(title: String(localized: "android.station_profile_title")) {
-                    StationBusinessFields(business: profile.business, titleFont: .labelLarge)
-                }
-            }
-            Button(String(localized: "android.station_profile_claim")) { showProfile = true }
-                .buttonStyle(.abastevoWideOutlined)
-                .accessibilityIdentifier("station-representation")
-        }
-        .task(id: key) { await model.load(key, on: viewModel) }
-        .pageCover(isPresented: $showProfile) {
-            StationProfilePage(viewModel: viewModel, stationId: canonicalStationId, fuel: fuel, model: model)
+        StationSectionCard(title: String(localized: "android.station_profile_title")) {
+            StationBusinessFields(business: business, titleFont: .labelLarge)
         }
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+/// As on Android, no button of the app leads to the pages of the representation yet. The interface tests open them here.
+@MainActor
+struct InterfaceRepresentationDoor: View {
+    @ObservedObject var viewModel: AppStateViewModel
+    let stationId: String
+    let fuel: FuelProduct
+    @ObservedObject var model: StationBusinessProfileModel
+    @State private var showProfile = false
+
+    var body: some View {
+        if InterfaceTestData.isActive, ProcessInfo.processInfo.arguments.contains("-AbastevoStationRepresentation") {
+            Button(String(localized: "android.station_profile_claim")) { showProfile = true }
+                .buttonStyle(.abastevoWideOutlined)
+                .accessibilityIdentifier("station-representation")
+                .pageCover(isPresented: $showProfile) {
+                    StationProfilePage(viewModel: viewModel, stationId: stationId, fuel: fuel, model: model)
+                }
+        }
+    }
+}
+#endif
 
 private struct StationBusinessFields: View {
     let business: [StationBusinessField: String]
@@ -279,6 +284,8 @@ private final class StationRepresentationModel: ObservableObject {
     }
 
     func openClaim() async {
+        // The list that failed is read again first; its answer says why nothing can be requested.
+        if !ready { await refresh() }
         guard ready else { return }
         await perform { request in
             let record = try await request.client.openStationClaim(
@@ -632,7 +639,7 @@ private struct StationClaimView: View {
         Text(String(localized: "android.station_claim_scopes"))
         Button(String(localized: "android.station_claim_open")) { Task { await model.openClaim() } }
             .buttonStyle(.abastevoWideFilled)
-            .disabled(model.busy || !model.ready)
+            .disabled(model.busy)
     }
 
     private func exportDeclaration() {

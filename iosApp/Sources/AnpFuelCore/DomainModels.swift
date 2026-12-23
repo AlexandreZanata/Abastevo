@@ -495,6 +495,10 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
     public let qualitySummary: StationQualitySummary
     public let isClaimedOwner: Bool
     public let ownerPromotionText: String?
+    public let legalName: String?
+
+    /// The registered name, only when it says something the shown name does not.
+    public var secondaryLegalName: String? { StationDossier.secondaryLegalName(legalName, displayName: name) }
 
     public init(
         id: String,
@@ -514,7 +518,8 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
         paymentMethods: [String] = [],
         qualitySummary: StationQualitySummary = StationQualitySummary(samplesTested: 0, nonConformingCount: 0, enforcementNotices: 0, lastAuditLabel: ""),
         isClaimedOwner: Bool = false,
-        ownerPromotionText: String? = nil
+        ownerPromotionText: String? = nil,
+        legalName: String? = nil
     ) {
         self.id = id
         self.cnpj = cnpj
@@ -534,6 +539,7 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
         self.qualitySummary = qualitySummary
         self.isClaimedOwner = isClaimedOwner
         self.ownerPromotionText = ownerPromotionText
+        self.legalName = legalName
     }
 
     public func officialPrice(for product: FuelProduct) -> Int64? {
@@ -559,24 +565,6 @@ public struct StationRecord: Codable, Equatable, Identifiable, Sendable {
             + cos(fromLat * .pi / 180.0) * cos(latitude * .pi / 180.0) * sin(dLon / 2) * sin(dLon / 2)
         let c = 2 * atan2(sqrt(a), sqrt(max(0.0, 1.0 - a)))
         return earthRadiusKm * c
-    }
-}
-
-public enum StationSortOrder: String, CaseIterable, Codable, Identifiable, Sendable {
-    case lowestPrice = "LOWEST_PRICE"
-    case mostRecent = "MOST_RECENT"
-    case distance = "DISTANCE"
-    case name = "NAME"
-
-    public var id: String { rawValue }
-
-    public var localizedLabel: String {
-        switch self {
-        case .lowestPrice: return String(localized: "station.order.lowest", bundle: CoreLocalization.bundle)
-        case .mostRecent: return String(localized: "android.forum_sort_recent", bundle: CoreLocalization.bundle)
-        case .distance: return String(localized: "station.order.closest", bundle: CoreLocalization.bundle)
-        case .name: return String(localized: "station.order.name", bundle: CoreLocalization.bundle)
-        }
     }
 }
 

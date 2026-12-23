@@ -6,7 +6,9 @@ public struct SuggestStationSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
-    @State private var isChargingSite: Bool
+    private let isChargingSite: Bool
+    /// The city of the proposal only. It starts as the city of the app and never changes it.
+    @State private var municipality: Municipality?
     @State private var displayName = ""
     @State private var cnpj = ""
     @State private var address = ""
@@ -32,7 +34,8 @@ public struct SuggestStationSheetView: View {
 
     public init(viewModel: AppStateViewModel, chargingSite: Bool = false) {
         self.viewModel = viewModel
-        self._isChargingSite = State(initialValue: chargingSite)
+        isChargingSite = chargingSite
+        _municipality = State(initialValue: viewModel.selectedMunicipality)
     }
 
     private var scope: Scope {
@@ -42,6 +45,7 @@ public struct SuggestStationSheetView: View {
 
     private var queued: [CommunityOutboxItem] { viewModel.identity.stationSuggestionItems }
     private var completed: Set<String> { Set(queued.compactMap(\.receiptId)) }
+    private var sent: CommunityOutboxItem? { queued.first { $0.id == queuedProposal } }
 
     private var duplicate: StationRecord? {
         guard !isChargingSite, let clean = BrazilianCNPJ.normalized(cnpj) else { return nil }
@@ -77,9 +81,10 @@ public struct SuggestStationSheetView: View {
                 await refresh()
             }
             .onChange(of: completed) { _, _ in Task { await refresh() } }
+            .onChange(of: sent?.status) { _, _ in reopenAfterRefusal() }
             .refreshable { await refresh() }
             .pageCover(isPresented: $openingCityPicker) {
-                LocationPickerSheetView(viewModel: viewModel)
+                LocationPickerSheetView(viewModel: viewModel, form: FormCityChoice(current: municipality) { municipality = $0 })
             }
             .confirmationDialog(
                 String(localized: "android.suggest_cancel"), isPresented: cancellationPresented, presenting: cancellation
@@ -100,7 +105,9 @@ public struct SuggestStationSheetView: View {
             )
             // Choosing the city fills Android's two fields, its IBGE code and its state.
             Button { openingCityPicker = true } label: {
-                SelectorCard(title: viewModel.municipalityLabel) { AbIcon("location_on_outlined") }
+                SelectorCard(title: municipality?.displayTitle ?? String(localized: "android.feed_choose_city")) {
+                    AbIcon("location_on_outlined")
+                }
             }
             .buttonStyle(.plain)
             if isChargingSite {
@@ -116,7 +123,6 @@ public struct SuggestStationSheetView: View {
                     #endif
                     .autocorrectionDisabled()
             }
-            Toggle(String(localized: "station.suggestion.charging"), isOn: $isChargingSite)
         }
         .disabled(queuedProposal != nil)
         outcome
@@ -133,7 +139,7 @@ public struct SuggestStationSheetView: View {
             warning(String(localized: "android.suggest_duplicate_hint", defaultValue: "Already listed as \(duplicate.name) — review will link duplicates."))
         }
         if let formWarning { warning(formWarning) }
-        if queued.contains(where: { $0.id == queuedProposal && $0.status == .accepted }) {
+        if sent?.status == .accepted {
             Text(String(localized: "android.suggest_sent")).font(.bodyMedium)
         }
         if needsAccount {
@@ -188,7 +194,7 @@ public struct SuggestStationSheetView: View {
 
     private func enqueue() {
         needsAccount = false
-        guard queuedProposal == nil, let municipality = viewModel.selectedMunicipality else {
+        guard queuedProposal == nil, let municipality else {
             formWarning = String(localized: "android.feed_choose_city")
             return
         }
@@ -209,9 +215,22 @@ public struct SuggestStationSheetView: View {
         }
     }
 
+    /// A refused proposal keeps what was typed, so the person corrects it and sends it again.
+    private func reopenAfterRefusal() {
+        guard queuedProposal != nil else { return }
+        guard let sent else {
+            queuedProposal = nil
+            return
+        }
+        guard sent.status.reopensForm else { return }
+        formWarning = IdentityCoordinator.statusLabel(for: sent)
+        queuedProposal = nil
+    }
+
     private func resetForm() {
         queuedProposal = nil
         needsAccount = false
+        municipality = viewModel.selectedMunicipality
         displayName = ""
         cnpj = ""
         address = ""
@@ -336,47 +355,23 @@ public struct SuggestStationSheetView: View {
 struct StationCorrectionEntry: View {
     @ObservedObject var app: AppStateViewModel
     let dossier: StationDossier
-    @State private var opened: Context?
-    @State private var asksSignIn = false
-
-    private struct Context: Identifiable {
-        let id = UUID()
-        let scope: AccountDataExportScope
-    }
+    @State private var isOpen = false
 
     var body: some View {
-        Button {
-            if let scope = app.privateAccountScope {
-                opened = Context(scope: scope)
-            } else {
-                app.activeSheet = .auth
-            }
-        } label: {
-            Text(String(localized: "android.station_correction_title"))
-        }
-        .buttonStyle(.abastevoWideOutlined)
-        .disabled(app.isAuthWorking)
-        .sheet(item: $opened, onDismiss: signIn) { context in
-            StationCorrectionForm(app: app, dossier: dossier, scope: context.scope) { asksSignIn = true }
-        }
-    }
-
-    /// The page opens once the sheet is gone.
-    private func signIn() {
-        guard asksSignIn else { return }
-        asksSignIn = false
-        app.activeSheet = .auth
+        Button { isOpen = true } label: { Text(String(localized: "android.station_correction_title")) }
+            .buttonStyle(.abastevoWideOutlined)
+            .disabled(app.isAuthWorking)
+            .sheet(isPresented: $isOpen) { StationCorrectionForm(app: app, dossier: dossier) }
     }
 }
 
+/// Anybody may fill the form, as on Android. Sending asks for the account, and only its own requests are listed.
 @MainActor
 private struct StationCorrectionForm: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var app: AppStateViewModel
     let dossier: StationDossier
-    let scope: AccountDataExportScope
-    let onSignIn: () -> Void
 
     private enum Action {
         case history
@@ -401,36 +396,35 @@ private struct StationCorrectionForm: View {
     @State private var failure: String?
     @State private var sent = false
     @State private var needsSignIn = false
+    @State private var showSignIn = false
     @State private var forbidden = false
 
-    private var current: Bool { app.privateAccountScope == scope && app.hasAcceptedTerms }
-    private var online: Bool { current && !app.isOfflineSimulation }
+    private var scope: AccountDataExportScope? { app.privateAccountScope }
+    private var online: Bool { !app.isOfflineSimulation }
     private var station: StationRecord { dossier.station }
     private var openField: Bool { items.contains { $0.field == field && $0.status.isOpen } }
-    private var draft: StationCorrection.Submission? {
-        StationCorrection.Submission(
-            stationId: station.id, field: field, input: text, municipalityCode: station.municipalityCode,
-            state: dossier.state, operationId: operationId, scope: scope
+    private var isComplete: Bool {
+        StationCorrection.Submission.isComplete(
+            stationId: station.id, field: field, input: text, municipalityCode: station.municipalityCode, state: dossier.state
         )
     }
 
     var body: some View {
         NavigationStack {
             CardPage {
-                if current {
+                if app.hasAcceptedTerms {
                     Text(station.name).font(.titleMedium)
                     if !online { Text(String(localized: "correction.offline")).font(.bodySmall) }
                     if let failure { Text(failure).foregroundStyle(AbastevoTheme.error(scheme)) }
                     if needsSignIn {
-                        Button(String(localized: "android.notifications_sign_in_action")) {
-                            onSignIn()
-                            dismiss()
-                        }
+                        Button(String(localized: "android.notifications_sign_in_action")) { showSignIn = true }
                     }
                     if !needsSignIn && !forbidden {
                         if sent { receipt } else { editor }
-                        if request != nil { ProgressView().frame(maxWidth: .infinity) }
-                        history
+                        if scope != nil {
+                            if request != nil { ProgressView().frame(maxWidth: .infinity) }
+                            history
+                        }
                     }
                 }
             }
@@ -444,8 +438,11 @@ private struct StationCorrectionForm: View {
             .task(id: request?.id) {
                 if let request { await perform(request) }
             }
-            .onChange(of: current, initial: true) { _, valid in
-                if !valid {
+            .onChange(of: scope) { before, _ in
+                // A guest who signed in keeps the text. What an account wrote never meets another one.
+                if before == nil {
+                    request = Request(.history)
+                } else {
                     clearPrivateState()
                     dismiss()
                 }
@@ -454,7 +451,8 @@ private struct StationCorrectionForm: View {
                 confirm = nil
                 request = connected && !needsSignIn && !forbidden ? Request(.history) : nil
             }
-            .onDisappear { clearPrivateState() }
+            .onDisappear { if !showSignIn { clearPrivateState() } }
+            .pageCover(isPresented: $showSignIn, onDismiss: signInClosed) { AuthSheetView(viewModel: app) }
             .confirmationDialog(
                 String(localized: "android.suggest_cancel"),
                 isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
@@ -499,7 +497,7 @@ private struct StationCorrectionForm: View {
                     edited()
                 }))
                 Text(String(localized: "correction.privacy")).font(.bodySmall).foregroundStyle(.secondary)
-                if !text.isEmpty && draft == nil {
+                if !text.isEmpty && !isComplete {
                     Text(String(localized: "android.suggest_invalid")).foregroundStyle(AbastevoTheme.error(scheme))
                 }
             }
@@ -507,13 +505,31 @@ private struct StationCorrectionForm: View {
         }
         .disabled(request != nil)
         VStack(spacing: 4) {
-            Button(String(localized: "android.suggest_submit")) {
-                if let draft, online, request == nil { request = Request(.submit(draft)) }
-            }
-            .buttonStyle(.abastevoWideFilled)
-            .disabled(draft == nil || !online || openField || request != nil)
+            Button(String(localized: "android.suggest_submit"), action: send)
+                .buttonStyle(.abastevoWideFilled)
+                .disabled(!isComplete || !online || openField || request != nil || app.isAuthWorking)
             Button(String(localized: "android.action_cancel")) { dismiss() }.buttonStyle(.abastevoWideText)
         }
+    }
+
+    private func send() {
+        guard online, request == nil else { return }
+        guard let scope else {
+            showSignIn = true
+            return
+        }
+        guard let draft = StationCorrection.Submission(
+            stationId: station.id, field: field, input: text, municipalityCode: station.municipalityCode,
+            state: dossier.state, operationId: operationId, scope: scope
+        ) else { return }
+        request = Request(.submit(draft))
+    }
+
+    /// The same account proved itself again: its form and its requests come back.
+    private func signInClosed() {
+        guard needsSignIn, scope != nil else { return }
+        needsSignIn = false
+        request = Request(.history)
     }
 
     private func choose(_ option: StationCorrection.Field) {
@@ -565,25 +581,25 @@ private struct StationCorrectionForm: View {
 
     private func perform(_ command: Request) async {
         defer { if request?.id == command.id { request = nil } }
-        guard online, request?.id == command.id, !Task.isCancelled else { return }
+        guard online, let owner = scope, request?.id == command.id, !Task.isCancelled else { return }
         let client = app.communityGateway
         failure = nil
         do {
             let rows: [StationCorrection]
             switch command.action {
             case .history:
-                rows = try await client.stationCorrections(stationId: station.id, scope: scope)
+                rows = try await client.stationCorrections(stationId: station.id, scope: owner)
             case .submit(let draft):
                 let row = try await client.submitStationCorrection(draft)
                 rows = [row] + items.filter { $0.id != row.id }
             case .status(let item):
-                let row = try await client.stationCorrectionStatus(item, scope: scope)
+                let row = try await client.stationCorrectionStatus(item, scope: owner)
                 rows = items.map { $0.id == row.id ? row : $0 }
             case .cancel(let item):
-                let row = try await client.cancelStationCorrection(item, scope: scope)
+                let row = try await client.cancelStationCorrection(item, scope: owner)
                 rows = items.map { $0.id == row.id ? row : $0 }
             }
-            guard online, request?.id == command.id, !Task.isCancelled else { return }
+            guard online, scope == owner, request?.id == command.id, !Task.isCancelled else { return }
             items = Array(rows.prefix(20))
             if case .history = command.action { loaded = true }
             if case .submit = command.action {
@@ -594,7 +610,7 @@ private struct StationCorrectionForm: View {
                 sent = false
             }
         } catch {
-            guard online, request?.id == command.id, !Task.isCancelled else { return }
+            guard online, scope == owner, request?.id == command.id, !Task.isCancelled else { return }
             sent = false
             if let refusal = error as? SignedTransportError {
                 switch refusal {

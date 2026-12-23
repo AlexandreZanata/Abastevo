@@ -40,6 +40,9 @@ public enum CommunityItemStatus: String, Codable, Sendable {
         case .draft, .pending, .unconfirmed: return false
         }
     }
+
+    /// The server will never take this item, so its form opens again with what the person wrote.
+    public var reopensForm: Bool { isTerminal && self != .accepted }
 }
 
 /// Photo evidence authorized by `POST /v1/photo-captures` and captured inside its camera window.

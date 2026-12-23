@@ -564,11 +564,14 @@ public enum NearbySurveyRule {
         Array(pricesInOrder.prefix(8))
     }
 
+    /// Android's station search: names, brand and address, from two characters on.
     public static func filtered(_ rows: [AnpStationWeekPrice], query: String) -> [AnpStationWeekPrice] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return rows }
-        return rows.filter {
-            $0.displayName.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        guard term.count >= 2 else { return rows }
+        return rows.filter { row in
+            [row.tradeName, row.legalName, row.brand, row.address].contains { field in
+                field?.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            }
         }
     }
 
