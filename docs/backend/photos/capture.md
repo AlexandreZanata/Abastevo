@@ -8,6 +8,12 @@ Signed `POST /v1/photo-captures` requires a fresh proof nonce, an eligible
 identity and account, quota, a client capture id as the idempotency key and
 an active canonical station. Community v2 accepts a missing location and
 checks an optional fix for forgery. Coordinates never enter receipts.
+For an account that joined [Abastevo Coins](../../product/community/coins.md)
+the server derives a presence band from that fix and keeps only the band
+(`NEAR`, `FAR`, `NO_PIN` or `UNKNOWN`, B-BR-COIN-03). The answer never shows it.
+Without a band the receipt is issued all the same, and the band never changes
+admission, validation or trust. It goes with the receipt after 24 hours; a coin
+visit keeps its own copy for the time of B-BR-COIN-20.
 
 The ordinary camera window lasts two minutes. An Android system camera
 cannot refresh admission at the shutter, so the app may send
