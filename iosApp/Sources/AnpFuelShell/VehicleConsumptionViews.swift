@@ -51,6 +51,7 @@ enum ConsumptionText {
 
 /// A labeled field with the reason it was refused under it, as Android's supporting text.
 struct CheckedField: View {
+    @Environment(\.colorScheme) private var scheme
     let label: String
     @Binding var text: String
     var error: String?
@@ -61,7 +62,7 @@ struct CheckedField: View {
             if let error {
                 Text(error)
                     .font(.bodySmall)
-                    .foregroundStyle(AbastevoTheme.errorRed)
+                    .foregroundStyle(AbastevoTheme.error(scheme))
                     .padding(.horizontal, 16)
             }
         }
