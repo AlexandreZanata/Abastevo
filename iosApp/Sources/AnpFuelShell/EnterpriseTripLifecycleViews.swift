@@ -30,7 +30,7 @@ struct EnterpriseTripLifecycleControls: View {
                     Button(EnterpriseTripLifecycleLabels.action(action)) { select(action) }
                 }
                 if let error {
-                    Text(error).font(.bodySmall).foregroundStyle(AbastevoTheme.errorRed)
+                    Text(error).font(.bodySmall).enterpriseError()
                 }
             }
             .sheet(item: $choice) { selected in
@@ -45,7 +45,7 @@ struct EnterpriseTripLifecycleControls: View {
                                     : String(localized: "android.enterprise_missions_reason_optional"),
                                 text: $reason, axis: .vertical
                             )
-                            if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                            if let error { Text(error).enterpriseError() }
                             Button(EnterpriseTripLifecycleLabels.save(selected.action)) { commit(selected) }
                                 .buttonStyle(.abastevoWideFilled)
                                 .disabled(selected.action == .cancel && reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

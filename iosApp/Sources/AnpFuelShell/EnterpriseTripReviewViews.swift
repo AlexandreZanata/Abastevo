@@ -252,7 +252,7 @@ struct EnterpriseReturnedNoteForm: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(String(localized: "android.enterprise_review_trip_note_time"))
                     FormField(String(localized: "android.enterprise_trips_event_text_note"), text: $text, axis: .vertical)
-                    if let error { EnterpriseLiveText(error).foregroundStyle(AbastevoTheme.errorRed) }
+                    if let error { EnterpriseLiveText(error).enterpriseError() }
                     Button(String(localized: "android.enterprise_review_trip_note_save"), action: save)
                         .buttonStyle(.abastevoWideFilled)
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

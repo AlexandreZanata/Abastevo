@@ -57,7 +57,7 @@ struct EnterpriseContextSections: View {
             EnterpriseLiveText(String(localized: "android.enterprise_context_busy"))
         }
         if let error = enterprise.accessError, error != .offline {
-            EnterpriseLiveText(message(error)).foregroundStyle(AbastevoTheme.errorRed)
+            EnterpriseLiveText(message(error)).enterpriseError()
         }
         if !signedIn {
             Text(String(localized: "android.enterprise_context_sign_in"))

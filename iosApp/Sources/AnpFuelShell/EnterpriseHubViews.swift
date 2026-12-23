@@ -131,7 +131,7 @@ struct EnterpriseCompanySections: View {
     private var status: some View {
         if !connection.isConnected { EnterpriseLiveText(String(localized: "android.enterprise_context_offline")) }
         if active.locked {
-            Text(String(localized: "enterprise.context.locked")).foregroundStyle(AbastevoTheme.errorRed)
+            Text(String(localized: "enterprise.context.locked")).enterpriseError()
         } else {
             Text(String(localized: "android.enterprise_context_confirmed"))
         }
@@ -218,7 +218,7 @@ struct EnterpriseChecklistQuestion: View {
                     AbIcon("warning_amber_outlined", size: 20)
                     Text(String(localized: "android.enterprise_checklists_critical"))
                 }
-                .foregroundStyle(AbastevoTheme.errorRed)
+                .enterpriseError()
                 .accessibilityElement(children: .combine)
             }
             if item.optional {
@@ -264,7 +264,7 @@ struct EnterpriseOutcomeLine: View {
     var body: some View {
         HStack(spacing: 8) {
             switch outcome {
-            case .blocking: AbIcon("block", size: 28).foregroundStyle(AbastevoTheme.errorRed)
+            case .blocking: AbIcon("block", size: 28).enterpriseError()
             case .completedWithIssues: AbIcon("warning_amber_outlined", size: 28)
             case .completedOk: AbIcon("check_circle", size: 28)
             }

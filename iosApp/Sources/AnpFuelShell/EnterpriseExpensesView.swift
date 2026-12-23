@@ -222,7 +222,7 @@ private struct EnterpriseExpenseView: View {
                     enterprise.expenseSnapshot(company)?.locked == false
                 }
             }
-            if let notice { Text(notice).foregroundStyle(AbastevoTheme.errorRed) }
+            if let notice { Text(notice).enterpriseError() }
             Button(String(localized: "android.enterprise_expenses_save"), action: save)
                 .buttonStyle(.abastevoWideFilled)
                 .disabled(preparing || stale || draft.category == nil || draft.payer == nil)
@@ -337,7 +337,7 @@ private struct EnterpriseExpenseDetail: View {
         Text(String(localized: "android.enterprise_expenses_company_value", defaultValue: "Amount for the company: R$ \(share)"))
         Text(EnterpriseExpenseFields.title(values.payer))
         Text(String(localized: "android.enterprise_expenses_decided_by_company")).font(.bodySmall)
-        if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+        if let error { Text(error).enterpriseError() }
     }
 
     @ViewBuilder

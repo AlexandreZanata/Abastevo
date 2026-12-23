@@ -240,7 +240,7 @@ private struct EnterpriseMissionDeclineForm: View {
                 FormCard(spacing: 8) {
                     Text(String(localized: "android.enterprise_missions_decline")).font(.titleMedium).accessibilityAddTraits(.isHeader)
                     FormField(String(localized: "android.enterprise_missions_decline_reason"), text: $reason, axis: .vertical)
-                    if let error { EnterpriseLiveText(error).foregroundStyle(AbastevoTheme.errorRed) }
+                    if let error { EnterpriseLiveText(error).enterpriseError() }
                     Button(String(localized: "android.enterprise_missions_save_decline"), action: save)
                         .buttonStyle(.abastevoWideFilled)
                         .disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

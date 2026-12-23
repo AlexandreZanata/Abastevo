@@ -273,7 +273,7 @@ struct EnterpriseTripDetailView: View {
                 .accessibilityIdentifier("enterprise-trip-ready")
         }
         if let error {
-            Text(error).foregroundStyle(AbastevoTheme.errorRed)
+            Text(error).enterpriseError()
         }
     }
 
@@ -357,7 +357,7 @@ private struct EnterpriseTripPhotoSheet: View {
                     Button(String(localized: "android.enterprise_receipts_save"), action: save)
                         .buttonStyle(.abastevoWideFilled)
                         .disabled(bytes == nil || preparing)
-                    if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                    if let error { Text(error).enterpriseError() }
                     Button(String(localized: "android.enterprise_trips_cancel")) { dismiss() }
                         .buttonStyle(.abastevoWideText)
                 }
@@ -474,7 +474,7 @@ private struct EnterpriseTripEventForm: View {
                 }
                 FormField(type.requiresText ? String(localized: "android.enterprise_trips_event_text_note")
                           : String(localized: "android.enterprise_trips_event_text_optional"), text: $text, axis: .vertical)
-                if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                if let error { Text(error).enterpriseError() }
                 Button(String(localized: "android.enterprise_trips_save_event"), action: save)
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(type.requiresText && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -534,7 +534,7 @@ private struct EnterpriseIncidentForm: View {
                 FormField(String(localized: "android.enterprise_incident_position"), text: $position)
                 TextCounter(text: position, limit: EnterpriseIncidentDraft.maxLocation)
                 answer
-                if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                if let error { Text(error).enterpriseError() }
                 Button(String(localized: "android.enterprise_incident_save"), action: save)
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(draft == nil)
@@ -712,7 +712,7 @@ struct EnterpriseTripStartView: View {
             departureChecklist(asset)
             EnterpriseEvidenceFields(title: String(localized: "android.enterprise_trips_departure_value"), meters: asset.meters,
                                      meterId: $meterId, valueText: $valueText, reasonText: $reasonText)
-            if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+            if let error { Text(error).enterpriseError() }
             Button(String(localized: "android.enterprise_trips_save_start"), action: start)
                 .buttonStyle(.abastevoWideFilled)
                 .disabled(!checklistReady || !hasReading)
@@ -832,7 +832,7 @@ struct EnterpriseTripFinishView: View {
                          : String(localized: "android.enterprise_trips_warning_rate"))
                 }
                 returnChecklist
-                if let error { Text(error).foregroundStyle(AbastevoTheme.errorRed) }
+                if let error { Text(error).enterpriseError() }
                 Button(String(localized: "android.enterprise_trips_save_finish")) { finish(returnRunId: completedReturn?.runId) }
                     .buttonStyle(.abastevoWideFilled)
                     .disabled(waitsForReturn)

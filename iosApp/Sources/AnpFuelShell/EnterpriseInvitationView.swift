@@ -127,7 +127,7 @@ struct EnterpriseInvitationView: View {
             EnterpriseLiveText(String(localized: "android.enterprise_invitation_busy"))
         }
         let error = enterprise.invitationError
-        if let error { EnterpriseLiveText(EnterpriseCoordinator.accessMessage(error)).foregroundStyle(AbastevoTheme.errorRed) }
+        if let error { EnterpriseLiveText(EnterpriseCoordinator.accessMessage(error)).enterpriseError() }
         if !isSignedIn || error == .signInRequired || error == .freshAuthRequired {
             Button(String(localized: "android.enterprise_invitation_sign_in")) {
                 restart()

@@ -122,7 +122,7 @@ struct EnterpriseTripAuthorizationSection: View {
                 ProgressView(String(localized: "enterprise.fueling.authorization_loading"))
             }
             if let error = enterprise.tripFieldError {
-                EnterpriseLiveText(error).foregroundStyle(AbastevoTheme.errorRed)
+                EnterpriseLiveText(error).enterpriseError()
             }
             if available {
                 Button(String(localized: "enterprise.fueling.authorization_refresh")) {
@@ -279,7 +279,7 @@ private struct EnterpriseFuelingCapture: View {
                 Text(String(localized: "android.enterprise_fuelings_receipt_optional")).font(.titleSmall)
                 EnterpriseCostPhotoInput(bytes: $receipt, preparing: $preparing) { current }
             }
-            if let errorText { Text(errorText).foregroundStyle(AbastevoTheme.errorRed) }
+            if let errorText { Text(errorText).enterpriseError() }
             Button(String(localized: "android.enterprise_fuelings_save"), action: save)
                 .buttonStyle(.abastevoWideFilled)
                 .disabled(!current || preparing || staleTrip || isBlank(form.quantity) || isBlank(form.paid)
