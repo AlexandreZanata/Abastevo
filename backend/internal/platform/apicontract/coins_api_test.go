@@ -68,13 +68,13 @@ func TestCoinsResponsesFitTheContract(t *testing.T) {
 	first := coinsapp.FirstExchange{AccountReadyAt: at, VisitsNeeded: 5, DaysNeeded: 3}
 	full := coinsapp.Wallet{
 		Enabled: true, Policy: coins.PolicyVersion, TermsVersion: coins.CurrentTermsVersion, Membership: member,
-		Limits: limits, FirstExchange: first, PremiumUntil: &at,
+		Limits: limits, FirstExchange: first, PremiumUntil: &at, OwnStationIDs: []string{id},
 		Visits: []coinsapp.VisitView{{ID: id, ReceivedAt: at, State: coins.Open}, {ID: id, StationID: id, StationName: "Posto", ReceivedAt: at, State: coins.Pending, Coins: 20, InReview: true, ReleaseAt: &at}},
 	}
 	for _, offer := range coins.Offers() {
 		full.Offers = append(full.Offers, coinsapp.OfferView{Offer: offer, Reason: coins.ExchangeOff})
 	}
-	empty := coinsapp.Wallet{Policy: coins.PolicyVersion, Limits: limits, FirstExchange: first, Offers: []coinsapp.OfferView{}, Visits: []coinsapp.VisitView{}}
+	empty := coinsapp.Wallet{Policy: coins.PolicyVersion, Limits: limits, FirstExchange: first, Offers: []coinsapp.OfferView{}, Visits: []coinsapp.VisitView{}, OwnStationIDs: []string{}}
 	for name, c := range map[string]struct {
 		schema string
 		value  any

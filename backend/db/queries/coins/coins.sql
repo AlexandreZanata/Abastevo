@@ -235,6 +235,12 @@ SELECT EXISTS (
                           WHERE o.photo_capture_id = sqlc.arg(capture_id)::uuid)
           AND mine.bound_capture_id = sqlc.arg(capture_id)::uuid)::boolean AS similar_photo;
 
+-- name: OwnStations :many
+-- The stations of VisitStanding.own_station, for the wallet (B-BR-COIN-07).
+SELECT DISTINCT station_id FROM representation_grants
+WHERE account_id = sqlc.arg(account_id)::uuid AND status IN ('active', 'suspended')
+ORDER BY station_id LIMIT sqlc.arg(row_limit);
+
 -- name: AccountBlocked :one
 SELECT EXISTS (
     SELECT 1 FROM trust_current t

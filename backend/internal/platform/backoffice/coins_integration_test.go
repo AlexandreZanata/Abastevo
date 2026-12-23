@@ -209,6 +209,7 @@ func TestCoinReviews_COIN11_QueueDetailAndPhoto(t *testing.T) {
 	}
 }
 
+// B-BR-COIN-13, BUC-COIN-05: approve, reject and fraud as the team sees them.
 func TestCoinReviews_COIN13_Decisions(t *testing.T) {
 	p, photos := newCoins(t)
 	driver, colleague := p.collector(1, 40), p.collector(2, 0)

@@ -123,7 +123,8 @@ func (m *Member) photograph(station string, latitude, longitude float64, product
 }
 
 // abastevoCoins is a driver who joins the program, photographs the board of a
-// station without a recent price and exchanges the coins for Premium.
+// station without a recent price and exchanges the coins for Premium
+// (BUC-COIN-01, BUC-COIN-02, BUC-COIN-04).
 func abastevoCoins(t T, target *Target) {
 	m, installation := NewMember(t, target), NewID(t)
 	const join, redeem = "/v1/coins/join", "/v1/coins/redeem"

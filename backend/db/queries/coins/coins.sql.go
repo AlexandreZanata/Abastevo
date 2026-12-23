@@ -640,6 +640,38 @@ func (q *Queries) Member(ctx context.Context, accountID pgtype.UUID) (CoinAccoun
 	return i, err
 }
 
+const ownStations = `-- name: OwnStations :many
+SELECT DISTINCT station_id FROM representation_grants
+WHERE account_id = $1::uuid AND status IN ('active', 'suspended')
+ORDER BY station_id LIMIT $2
+`
+
+type OwnStationsParams struct {
+	AccountID pgtype.UUID `json:"account_id"`
+	RowLimit  int32       `json:"row_limit"`
+}
+
+// The stations of VisitStanding.own_station, for the wallet (B-BR-COIN-07).
+func (q *Queries) OwnStations(ctx context.Context, arg OwnStationsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, ownStations, arg.AccountID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var station_id pgtype.UUID
+		if err := rows.Scan(&station_id); err != nil {
+			return nil, err
+		}
+		items = append(items, station_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pendingVisits = `-- name: PendingVisits :many
 WITH blocked_accounts AS MATERIALIZED (
     SELECT DISTINCT b.account_id FROM trust_current t

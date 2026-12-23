@@ -5,6 +5,7 @@ package adapters_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -13,7 +14,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/coins/domain"
 )
 
-// B-BR-COIN-01, -02, -19, BUC-COIN-01, -06, -07.
+// B-BR-COIN-01, -02, -19, BUC-COIN-01, BUC-COIN-06, BUC-COIN-07.
 func TestJoinLeaveAndInstallations(t *testing.T) {
 	w := newWorld(t)
 	ctx := t.Context()
@@ -165,4 +166,62 @@ func TestCommandsRefuseStaleAndForeignProof(t *testing.T) {
 	if got := w.balance(p); got != 100 {
 		t.Fatalf("a refused command changed the balance: %d", got)
 	}
+}
+
+// B-BR-COIN-07: the wallet names the stations that pay the account nothing, so
+// that the app never offers coins there.
+func TestWalletNamesTheOwnStations(t *testing.T) {
+	w := newWorld(t)
+	p, other := w.member(), w.driver()
+	active, paused := w.station(), w.station()
+	w.represent(p, active, "active")
+	w.represent(p, paused, "suspended")
+	w.represent(p, w.station(), "revoked")
+	w.represent(other, w.station(), "active")
+	wallet, err := w.service.Wallet(t.Context(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{active, paused}
+	slices.Sort(want)
+	if !slices.Equal(wallet.OwnStationIDs, want) {
+		t.Fatalf("own stations: %v, want %v", wallet.OwnStationIDs, want)
+	}
+	if wallet, err = w.service.Wallet(t.Context(), w.driver()); err != nil || wallet.OwnStationIDs == nil || len(wallet.OwnStationIDs) != 0 {
+		t.Fatalf("no representation: %v %v", wallet.OwnStationIDs, err)
+	}
+}
+
+// B-BR-COIN-17, -19: the end of the program takes no coin away. A visit that
+// waited still finishes, no new one starts, and the member reads everything
+// and may leave (BUC-COIN-07).
+func TestTheEndOfTheProgramKeepsTheBalance(t *testing.T) {
+	w := newWorld(t)
+	ctx := t.Context()
+	p, station := w.trusted(), w.station()
+	w.oldVisit(p, noon.Add(-25*day), 20)
+	waiting := w.visit(shot{who: p, station: station})
+	w.settle()
+	w.service.Enabled = false
+	wallet, err := w.service.Wallet(ctx, p)
+	if err != nil || wallet.Enabled || wallet.Balance != 20 || wallet.PendingCoins != 20 || !wallet.Membership.Joined || len(wallet.Visits) == 0 {
+		t.Fatalf("wallet at the end: %+v %v", wallet, err)
+	}
+	w.at(noon.Add(domain.ReleaseDelay + time.Minute))
+	w.release()
+	w.expect(waiting, "CREDITED 20 - NONE {}")
+	if _, err := w.service.Redeem(ctx, p, newID(t), domain.OfferWeek); !errors.Is(err, domain.ErrOff) {
+		t.Fatalf("exchange at the end: %v", err)
+	}
+	if entries, err := w.service.Ledger(ctx, p, 0, 10); err != nil || len(entries) != 2 {
+		t.Fatalf("movements at the end: %+v %v", entries, err)
+	}
+	if view, err := w.service.Leave(ctx, p); err != nil || view.Joined {
+		t.Fatalf("leave at the end: %+v %v", view, err)
+	}
+	w.service.Enabled = true
+	if wallet, err = w.service.Wallet(ctx, p); err != nil || wallet.Balance != 40 || wallet.PendingCoins != 0 {
+		t.Fatalf("the program came back: %+v %v", wallet, err)
+	}
+	w.audit()
 }

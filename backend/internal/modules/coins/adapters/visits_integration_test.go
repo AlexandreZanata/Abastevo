@@ -31,7 +31,8 @@ func (w *world) setSuspension(c app.SuspensionChange) error {
 	})
 }
 
-// B-BR-COIN-04..08, -10: the settlement reads the facts that the server owns.
+// B-BR-COIN-04..08, -10, BUC-COIN-03: the settlement reads the facts that the
+// server owns, and a visit without coins says why.
 func TestSettlementReadsTheServerFacts(t *testing.T) {
 	w := newWorld(t)
 	other, third := w.driver(), w.driver()

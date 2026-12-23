@@ -75,7 +75,8 @@ moderation decision or a ranking. The program is off until
   (`unusual-price`). It is never refused for that alone.
 - **B-BR-COIN-07 — Own station.** An account that holds a station
   representation, active or suspended, earns nothing at that station
-  (`own-station`). A visit made or decided during a suspension of B-BR-COIN-13
+  (`own-station`). The wallet names those stations, so the app shows none of them
+  as a mission and promises no coins there. A visit made or decided during a suspension of B-BR-COIN-13
   earns nothing (`suspended`), also when the team lifted the suspension in the
   meantime. Neither does one of an account whose community trust is `BLOCKED`
   (`blocked`); a block while the coins wait closes the visit too.

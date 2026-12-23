@@ -88,7 +88,7 @@ func TestReleaseWaitsForTimeAndDisputes(t *testing.T) {
 	w.audit()
 }
 
-// B-BR-COIN-12: another joined driver near the station confirms early.
+// B-BR-COIN-12, BUC-COIN-02: another joined driver near the station confirms early.
 func TestIndependentPhotoReleasesEarly(t *testing.T) {
 	w := newWorld(t)
 	stationOf := map[string]string{}
@@ -183,7 +183,8 @@ func TestIndependentPhotoReleasesEarly(t *testing.T) {
 	w.audit()
 }
 
-// B-BR-COIN-10, -11, -13: the review of a person and the end of the photo.
+// B-BR-COIN-10, -11, -13, BUC-COIN-05: the review of a person and the end of
+// the photo.
 func TestReviewDecisions(t *testing.T) {
 	w := newWorld(t)
 	newcomer := func() (app.Principal, string) {

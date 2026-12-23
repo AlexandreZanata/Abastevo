@@ -198,6 +198,9 @@ func (h Handler) wallet(w http.ResponseWriter, r *http.Request) {
 	if wallet.Offers == nil {
 		wallet.Offers = []app.OfferView{}
 	}
+	if wallet.OwnStationIDs == nil {
+		wallet.OwnStationIDs = []string{}
+	}
 	write(w, r, wallet, err)
 }
 

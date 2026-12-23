@@ -131,6 +131,14 @@ func (s *Store) Wallet(ctx context.Context, p app.Principal, now time.Time, enab
 		if err != nil {
 			return err
 		}
+		stations, err := q.OwnStations(ctx, qcoins.OwnStationsParams{AccountID: uid(p.AccountID), RowLimit: ownStations})
+		if err != nil {
+			return err
+		}
+		own := make([]string, 0, len(stations))
+		for _, station := range stations {
+			own = append(own, idText(station))
+		}
 		wallet = app.Wallet{
 			Enabled: enabled, Policy: domain.PolicyVersion, Membership: view, Balance: facts.Balance,
 			PendingCoins: int(totals.PendingCoins), PendingVisits: int(totals.PendingVisits),
@@ -145,7 +153,7 @@ func (s *Store) Wallet(ctx context.Context, p app.Principal, now time.Time, enab
 				Visits: facts.CreditedVisits, VisitsNeeded: domain.FirstExchangeVisits,
 				Days: facts.CreditedDays, DaysNeeded: domain.FirstExchangeDays,
 			},
-			Visits: visits,
+			Visits: visits, OwnStationIDs: own,
 		}
 		if facts.CoinUntil.After(now) {
 			wallet.PremiumUntil = optional(facts.CoinUntil)

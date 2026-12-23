@@ -25,7 +25,7 @@ func (p Principal) signed() bool {
 // Premium is the port of the subscription module (B-BR-COIN-16). Each method
 // joins the caller's transaction, which already holds the account row lock.
 type Premium interface {
-	// OtherPremiumActive reports Premium of a store, the web or the team.
+	// OtherPremiumActive reports Premium of a store, the web, the team or ads.
 	OtherPremiumActive(ctx context.Context, tx pgx.Tx, accountID string, now time.Time) (bool, error)
 	// CoinValidUntil is the coin-earned end, zero when there is none.
 	CoinValidUntil(ctx context.Context, tx pgx.Tx, accountID string) (time.Time, error)
@@ -104,6 +104,9 @@ type Wallet struct {
 	Offers        []OfferView   `json:"offers"`
 	PremiumUntil  *time.Time    `json:"premium_until"`
 	Visits        []VisitView   `json:"visits"`
+	// OwnStationIDs are the stations that the account represents, where a
+	// visit earns nothing (B-BR-COIN-07).
+	OwnStationIDs []string `json:"own_station_ids"`
 }
 
 // LedgerEntry is one immutable change of the balance (B-BR-COIN-14).

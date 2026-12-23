@@ -28,6 +28,7 @@ import (
 const (
 	commandTimeout = 5 * time.Second
 	walletVisits   = 20
+	ownStations    = 100
 )
 
 // Store implements the application port.
