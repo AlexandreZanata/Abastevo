@@ -168,6 +168,14 @@ def run(browser):
     expect(page.locator('.topbar')).to_be_hidden()
     expect(page.locator('#console-nav a[data-page]:visible')).to_have_count(0)
     expect(page.locator('#terms-version-label')).to_have_text(TERMS['version'])
+    # One click checks the whole form: the message that shows up under a field
+    # on the way does not move the button away from the pointer.
+    page.locator('#ws-input-cnpj').fill('123')
+    page.locator('#btn-create-ws').click()
+    for field in ('ws-input-name', 'ws-input-cnpj', 'ws-terms-check'):
+        expect(page.locator(f'#{field}-error')).to_be_visible()
+    expect(page.locator('#ws-input-name')).to_be_focused()
+    page.locator('#ws-input-cnpj').fill('')
     page.locator('#ws-input-name').fill('Frota Sintética')
     page.locator('#ws-input-usecase').select_option('erp')
     # The terms are a decision of the customer: without it nothing is sent.

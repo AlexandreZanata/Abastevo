@@ -97,6 +97,16 @@
     }
   }
 
+  let pressed = false;
+  const follow = (event) => { pressed = event.type === 'pointerdown'; };
+  for (const type of ['pointerdown', 'pointerup', 'pointercancel']) document.addEventListener(type, follow, true);
+  /** Runs once the click that is under way has ended: a message that shows up
+   * between press and release moves the button away and the click is lost. */
+  function afterPress(work) {
+    if (pressed) document.addEventListener('pointerup', () => setTimeout(work), { once: true });
+    else setTimeout(work);
+  }
+
   /**
    * One form: its fields are checked here first, each message sits below its
    * field, and a refusal shows beside the button that caused it. The server
@@ -110,7 +120,7 @@
       const field = byId(id);
       const recheck = () => { if (field.hasAttribute('data-invalid')) fieldError(id, rule()); };
       field.addEventListener('input', recheck);
-      field.addEventListener('change', () => { if (field.type !== 'checkbox' && field.value) fieldError(id, rule()); else recheck(); });
+      field.addEventListener('change', () => afterPress(() => { if (field.type !== 'checkbox' && field.value) fieldError(id, rule()); else recheck(); }));
     }
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();

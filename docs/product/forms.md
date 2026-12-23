@@ -10,6 +10,8 @@ something: the app, the API console, Revendas, Pauta and Empresas.
   acceptance. The message names the accepted format and gives an example. It
   sits under its field, is announced to screen readers and leaves when the
   person corrects the field. The first wrong field gets the focus on the web.
+  A message that appears while a button is being pressed waits for the click to
+  end, so it never moves the button from under the pointer.
 - **The client only hints.** It is never stricter than the server for a value
   people really use, and the server validates everything again.
 - **One message per cause.** A wrong value, a taken value, a used or expired

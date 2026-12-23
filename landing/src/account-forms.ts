@@ -163,14 +163,24 @@ export function focusField(id: string): void {
   field(id).scrollIntoView({ block: 'nearest' });
 }
 
+let pressed = false;
+const follow = (event: Event) => { pressed = event.type === 'pointerdown'; };
+/** Runs once the click that is under way has ended: a message that shows up
+ *  between press and release moves the button away and the click is lost. */
+function afterPress(work: () => void): void {
+  if (pressed) document.addEventListener('pointerup', () => setTimeout(work), { once: true });
+  else setTimeout(work);
+}
+
 /** Checks a form before sending: one line per field and focus on the first
  *  wrong one. After an error, the line follows what the reader types. */
 export function guard(rules: Record<string, () => string>) {
   const list = Object.entries(rules);
+  for (const type of ['pointerdown', 'pointerup', 'pointercancel']) document.addEventListener(type, follow, true);
   for (const [id, rule] of list) {
     const control = field(id);
     control.addEventListener('input', () => { if (control.hasAttribute('aria-invalid')) fieldError(id, rule()); });
-    control.addEventListener('change', () => { if (control.type !== 'checkbox' && control.value) fieldError(id, rule()); });
+    control.addEventListener('change', () => afterPress(() => { if (control.type !== 'checkbox' && control.value) fieldError(id, rule()); }));
   }
   return {
     valid(): boolean {
