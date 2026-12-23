@@ -1,5 +1,5 @@
 -- GENERATED with infra/db/runtime-role.sql by backend/internal/platform/runtimegrants; do not edit by hand.
--- Schema version: 000370.
+-- Schema version: 000373.
 GRANT USAGE ON SCHEMA public TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.account_addresses TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.account_binding_audit TO :"runtime_role";
@@ -58,6 +58,10 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_records TO :"runtime_role";
 GRANT SELECT, INSERT, DELETE ON TABLE public.cloud_restores TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.cloud_snapshots TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.cloud_state TO :"runtime_role";
+GRANT SELECT, DELETE ON TABLE public.coin_accounts TO :"runtime_role";
+GRANT SELECT, DELETE ON TABLE public.coin_installations TO :"runtime_role";
+GRANT SELECT, DELETE ON TABLE public.coin_ledger TO :"runtime_role";
+GRANT SELECT, DELETE ON TABLE public.coin_visits TO :"runtime_role";
 GRANT SELECT, INSERT ON TABLE public.commercial_api_alerts TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_checkouts TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.commercial_api_contracts TO :"runtime_role";
@@ -460,6 +464,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.payment_settlements TO :"runtime_ro
 GRANT SELECT, INSERT, UPDATE ON TABLE public.payment_source_switches TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.premium_ad_balances TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.premium_ad_tickets TO :"runtime_role";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.premium_coin_balances TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.privacy_deletion_ledger TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.privacy_requests TO :"runtime_role";
 GRANT SELECT, INSERT, UPDATE ON TABLE public.privacy_training_consents TO :"runtime_role";

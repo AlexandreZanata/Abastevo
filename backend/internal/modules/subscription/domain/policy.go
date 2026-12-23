@@ -54,6 +54,8 @@ var (
 	ErrStale        = errors.New("subscription: stale verification")
 	ErrNotFound     = errors.New("subscription: purchase unavailable")
 	ErrQuota        = errors.New("subscription: admission exhausted")
+	// ErrCoinBank refuses coin time past its limit (B-BR-COIN-16).
+	ErrCoinBank = errors.New("subscription: coin time bank full")
 )
 
 // Store providers that issue in-app purchases (B-BR-STORE-01).
@@ -87,6 +89,8 @@ type Snapshot struct {
 	AdminValidUntil   time.Time
 	// AdValidUntil is the ad-earned end (B-BR-ADS-06); zero when none.
 	AdValidUntil time.Time
+	// CoinValidUntil is the coin-earned end (B-BR-COIN-16); zero when none.
+	CoinValidUntil time.Time
 	// Tiers carries admin grant tier metadata (source "admin").
 	Tiers []TierStatus
 }
@@ -134,15 +138,15 @@ func Evaluate(s *Snapshot, now time.Time, live bool) Status {
 	}
 	if s.Retired {
 		result.Reason = "purchase-retired"
-		return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
+		return mergeAdmin(mergeCoins(mergeAds(mergeWeb(result, s, now), s, now), s, now), s, now)
 	}
 	if s.VerifiedAt.IsZero() || now.Before(s.VerifiedAt) || now.Sub(s.VerifiedAt) >= ProofFreshness {
 		result.Reason = "proof-stale"
-		return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
+		return mergeAdmin(mergeCoins(mergeAds(mergeWeb(result, s, now), s, now), s, now), s, now)
 	}
 	if !now.Before(s.ValidUntil) {
 		result.Reason = "access-expired"
-		return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
+		return mergeAdmin(mergeCoins(mergeAds(mergeWeb(result, s, now), s, now), s, now), s, now)
 	}
 	switch s.State {
 	case Active, Canceled, Grace:
@@ -157,7 +161,7 @@ func Evaluate(s *Snapshot, now time.Time, live bool) Status {
 	default:
 		result.Reason = "state-ineligible"
 	}
-	return mergeAdmin(mergeAds(mergeWeb(result, s, now), s, now), s, now)
+	return mergeAdmin(mergeCoins(mergeAds(mergeWeb(result, s, now), s, now), s, now), s, now)
 }
 
 func mergeWeb(result Status, s *Snapshot, now time.Time) Status {

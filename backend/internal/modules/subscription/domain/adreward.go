@@ -200,7 +200,13 @@ func AdTransactionDigest(transactionID string) string {
 // mergeAds adds the ad-earned source (B-BR-ADS-06) before admin grants,
 // so an open-ended admin grant still reports no end.
 func mergeAds(result Status, s *Snapshot, now time.Time) Status {
-	if s.AdValidUntil.IsZero() || !now.Before(s.AdValidUntil) {
+	return mergeEarned(result, s.AdValidUntil, now, SourceAds, "verified-ads")
+}
+
+// mergeEarned adds Premium time that the server itself verified, as one more
+// source of the same PRO bundle.
+func mergeEarned(result Status, end, now time.Time, source, reason string) Status {
+	if end.IsZero() || !now.Before(end) {
 		return result
 	}
 	hadAny := len(result.Capabilities) > 0
@@ -216,12 +222,12 @@ func mergeAds(result Status, s *Snapshot, now time.Time) Status {
 	}
 	result.State = Active
 	if !hadAny {
-		result.Reason = "verified-ads"
+		result.Reason = reason
 	}
-	until := s.AdValidUntil.UTC()
+	until := end.UTC()
 	if result.ValidUntil == nil || until.After(*result.ValidUntil) {
 		result.ValidUntil = &until
 	}
-	result.Tiers = append(result.Tiers, TierStatus{Tier: "PRO", Source: SourceAds, ValidUntil: &until})
+	result.Tiers = append(result.Tiers, TierStatus{Tier: "PRO", Source: source, ValidUntil: &until})
 	return result
 }
