@@ -73,6 +73,9 @@ import com.anpfuel.app.R
 import com.anpfuel.app.location.openAppSettings
 import com.anpfuel.app.location.rememberLocationPermissionRequest
 import com.anpfuel.app.mapper.FuelProductI18n
+import com.anpfuel.app.ui.coins.PriceSending
+import com.anpfuel.app.ui.coins.PriceSentScreen
+import com.anpfuel.app.ui.coins.PriceSentViewModel
 import com.anpfuel.app.ui.components.AnpScaffold
 import com.anpfuel.app.ui.components.FuelProductIcon
 import com.anpfuel.app.ui.designsystem.Button
@@ -106,6 +109,9 @@ fun CaptureScreen(
     onReturnCommunity: () -> Unit = onNavigateBack,
     onChooseCity: () -> Unit = onNavigateBack,
     onReviewing: (Boolean) -> Unit = {},
+    priceSent: PriceSentViewModel? = null,
+    onNextMission: (sentStationId: String) -> Unit = {},
+    onJoinCoins: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val target by viewModel.target.collectAsStateWithLifecycle()
@@ -118,6 +124,7 @@ fun CaptureScreen(
     val fuelErrors by viewModel.fuelErrors.collectAsStateWithLifecycle()
     val unassignedAmounts by viewModel.unassignedAmounts.collectAsStateWithLifecycle()
     val submit by viewModel.submit.collectAsStateWithLifecycle()
+    val pickedStation by viewModel.pickedStationId.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val files = remember(context) { PrivateCaptureFiles(context) }
@@ -232,6 +239,32 @@ fun CaptureScreen(
         reportReviewing(reviewing)
         onDispose { reportReviewing(false) }
     }
+    val celebration = priceSent?.state?.collectAsStateWithLifecycle()?.value
+    if (priceSent != null) {
+        val reviewedStation = (target?.stationId ?: pickedStation).takeIf { reviewing }
+        val sendStarted = submit is CaptureOcrViewModel.SubmitState.Submitting || submit is CaptureOcrViewModel.SubmitState.Queued ||
+            submit is CaptureOcrViewModel.SubmitState.Sent
+        // The goal belongs to the city of the station, which may not be the chosen one.
+        val goalCity = stationCity?.takeIf { it.code == selectedStation?.municipalityCode }
+        LaunchedEffect(reviewedStation, goalCity) {
+            if (reviewedStation != null) priceSent.prepare(reviewedStation, goalCity, sendStarted)
+        }
+        LaunchedEffect(submit, reviewedStation) {
+            priceSent.onSending(
+                when (val now = submit) {
+                    is CaptureOcrViewModel.SubmitState.Queued -> PriceSending.Queued(now.retrying)
+                    is CaptureOcrViewModel.SubmitState.Sent -> if (reviewedStation == null) PriceSending.Other else
+                        PriceSending.Sent(reviewedStation, selectedStation?.displayName, viewModel.photoCarriesLocation, viewModel.photoFromSystemCamera)
+                    else -> PriceSending.Other
+                },
+            )
+        }
+        celebration?.sent?.let { sent ->
+            PriceSentScreen(sent, onNextMission = { onNextMission(sent.stationId) }, onDone = onReturnCommunity, onJoin = onJoinCoins)
+            return
+        }
+    }
+    val shownSubmit = if (celebration?.waiting == true) CaptureOcrViewModel.SubmitState.Submitting else submit
     val editable = reviewEditable(submit, processing, cameraBusy = gateBusy || phase != CameraPhase.IDLE)
     Box(Modifier.fillMaxSize()) {
         AnpScaffold(
@@ -288,7 +321,7 @@ fun CaptureScreen(
                     if (reviewPhotoUri == null) {
                         NominalStationPicker(viewModel, requestCamera, useMyLocation, scroll)
                     } else {
-                        PhotoSubmissionFeedback(submit, onReturnCommunity)
+                        PhotoSubmissionFeedback(shownSubmit, onReturnCommunity)
                         if (confirmChange && editable) {
                             DiscardSheet(onClose = { confirmChange = false }) {
                                 confirmChange = false
@@ -337,7 +370,7 @@ fun CaptureScreen(
                         conditional = conditional,
                         defaultPriceConfirmed = defaultConfirmed,
                         onConfirmDefault = viewModel::confirmDefaultPrice,
-                        submit = submit,
+                        submit = shownSubmit,
                         onSubmit = viewModel::submitContributions,
                     )
                 }
