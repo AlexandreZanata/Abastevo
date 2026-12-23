@@ -13,14 +13,22 @@ final class StationRepresentationTests: XCTestCase {
     private static let comment = "d1000000-0000-4000-8000-000000000002"
 
     private static func claimBody(declaration: String = StationRepresentationTests.declaration, station: String = StationRepresentationTests.station,
-                                  state: String = "draft", declarationState: String = "active") -> String {
-        #"{"id":"\#(claim)","station_id":"\#(station)","role":"manager","scopes":["profile.edit","reply.official"],"state":"\#(state)","version":1,"declaration_state":"\#(declarationState)","declaration_id":"\#(declaration)","declaration":"exact text\n","expires_at":"2026-10-05T12:30:00Z"}"#
+                                  state: String = "draft", declarationState: String = "active", answer: String = "") -> String {
+        #"{"id":"\#(claim)","station_id":"\#(station)","role":"manager","scopes":["profile.edit","reply.official"],"state":"\#(state)","version":1,"declaration_state":"\#(declarationState)","declaration_id":"\#(declaration)","declaration":"exact text\n","expires_at":"2026-10-05T12:30:00Z","review_message":"\#(answer)"}"#
     }
 
     private struct Harness {
         let client: CommunityWriteClient
         let exchange: ScriptedExchange
         let scope: String
+
+        /// Without the exchange that registers the key of the device.
+        var calls: [URLRequest] {
+            exchange.requests.filter { request in
+                let path = request.url?.path ?? ""
+                return path.hasPrefix("/v1/profile/") || path.hasPrefix("/v1/stations/")
+            }
+        }
     }
 
     private static func session(_ account: String = "a0000000-0000-4000-8000-000000000001") -> PortableAuth.Session {
@@ -32,10 +40,11 @@ final class StationRepresentationTests: XCTestCase {
     private func harness(sessions: StaticSessions? = nil, origin: String = "https://abastevo.com.br",
                          reply: @escaping @Sendable (URLRequest) -> ScriptedExchange.Reply) throws -> Harness {
         let sessionSource = sessions ?? StaticSessions(session: Self.session())
-        let exchange = ScriptedExchange(respond: reply)
+        let exchange = ScriptedExchange { request in FakeIdentityBackend.reply(request, fallback: reply) }
         let transport = SignedRequestTransport(
             origin: origin, signer: try IdentityVectors.signer(),
-            identityStore: IosDeviceIdentityKeychainStore(useMemoryOnly: true), exchange: exchange, sessions: sessionSource
+            identityStore: IosDeviceIdentityKeychainStore(useMemoryOnly: true), exchange: exchange, sessions: sessionSource,
+            nowEpochSeconds: { 1_763_892_000 }
         )
         return Harness(client: CommunityWriteClient(transport: transport, exchange: exchange, sessions: sessionSource, photoBytes: { _ in nil }),
                        exchange: exchange, scope: try XCTUnwrap(transport.ownerScope()))
@@ -86,7 +95,7 @@ final class StationRepresentationTests: XCTestCase {
         XCTAssertFalse(StationRepresentationRules.validateBusinessFields([:]))
     }
 
-    func testClaimRoutesUseSessionEnvelopeAndSameKeyOnReplay() async throws {
+    func testClaimRoutesAreSignedAndUseTheSameKeyOnReplay() async throws {
         let fixture = try harness { request in
             let path = request.url?.path ?? ""
             if path.hasSuffix("/mine") { return .init(200, #"{"items":[{"id":"\#(Self.claim)","state":"draft"}]}"#) }
@@ -106,7 +115,7 @@ final class StationRepresentationTests: XCTestCase {
         XCTAssertEqual(reissued.declarationId, Self.nextDeclaration)
         try await fixture.client.cancelStationClaim(id: first.id, operationId: Self.operation, expectedScope: fixture.scope)
 
-        let calls = fixture.exchange.requests
+        let calls = fixture.calls
         XCTAssertEqual(calls.map { $0.url?.path }, [
             "/v1/stations/\(Self.station)/claims", "/v1/stations/\(Self.station)/claims",
             "/v1/profile/claims/mine", "/v1/profile/claims/\(Self.claim)/status",
@@ -114,7 +123,8 @@ final class StationRepresentationTests: XCTestCase {
         ])
         for call in calls {
             XCTAssertEqual(call.value(forHTTPHeaderField: "Cache-Control"), "no-store")
-            XCTAssertNil(call.value(forHTTPHeaderField: "Signature"))
+            XCTAssertNotNil(call.value(forHTTPHeaderField: "Signature"), "The server refuses a request without the signature of the device")
+            XCTAssertNotNil(call.value(forHTTPHeaderField: "Content-Digest"), "The signature covers the whole body")
             XCTAssertEqual(FakeIdentityBackend.json(call)["family_id"] as? String, Self.session().familyId)
         }
         let opened = FakeIdentityBackend.json(try XCTUnwrap(calls.first))
@@ -138,7 +148,7 @@ final class StationRepresentationTests: XCTestCase {
             now: { Date(timeIntervalSince1970: 1_763_892_000) }
         )
         XCTAssertEqual(receipt.status, "received")
-        let calls = fixture.exchange.requests
+        let calls = fixture.calls
         XCTAssertEqual(calls.map { $0.url?.path }, [
             "/v1/profile/claims/\(Self.claim)/status", "/v1/profile/claims/\(Self.claim)/status",
             "/v1/profile/claims/\(Self.claim)/proof",
@@ -151,6 +161,17 @@ final class StationRepresentationTests: XCTestCase {
         XCTAssertEqual(submitted["content_base64"] as? String, exact.base64EncodedString())
         XCTAssertNil(submitted["operation_id"])
         XCTAssertEqual(calls.last?.value(forHTTPHeaderField: "Idempotency-Key"), Self.operation)
+    }
+
+    func testTheAnswerOfTheReviewerIsShownAsWritten() throws {
+        func claim(_ body: String) throws -> StationRepresentationClaim {
+            try StationRepresentationWire.claim(SignedHttpResponse(status: 200, body: Data(body.utf8)))
+        }
+        XCTAssertEqual(try claim(Self.claimBody(state: "needs_information", answer: "Envie o contrato social")).reviewMessage, "Envie o contrato social")
+        XCTAssertNil(try claim(Self.claimBody(answer: "  ")).reviewMessage)
+        XCTAssertEqual(try claim(Self.claimBody(answer: String(repeating: "a", count: 501))).reviewMessage?.count, 500)
+        let old = Self.claimBody().replacingOccurrences(of: #","review_message":"""#, with: "")
+        XCTAssertNil(try claim(old).reviewMessage)
     }
 
     func testStaleAndExpiredDeclarationsNeverUpload() async throws {
@@ -170,7 +191,7 @@ final class StationRepresentationTests: XCTestCase {
             } catch {
                 XCTAssertEqual(StationRepresentationError.from(error), .invalidInput)
             }
-            XCTAssertEqual(fixture.exchange.requests.map { $0.url?.path }, ["/v1/profile/claims/\(Self.claim)/status"])
+            XCTAssertEqual(fixture.calls.map { $0.url?.path }, ["/v1/profile/claims/\(Self.claim)/status"])
         }
     }
 
@@ -189,10 +210,10 @@ final class StationRepresentationTests: XCTestCase {
         )
         XCTAssertEqual(revision, 2)
         XCTAssertEqual(comment, Self.comment)
-        let edit = FakeIdentityBackend.json(try XCTUnwrap(fixture.exchange.requests.first))
+        let edit = FakeIdentityBackend.json(try XCTUnwrap(fixture.calls.first))
         XCTAssertEqual(edit["expected_revision"] as? Int, 1)
         XCTAssertEqual(edit["fields"] as? [String: String], ["phone": "123"])
-        let reply = FakeIdentityBackend.json(try XCTUnwrap(fixture.exchange.requests.last))
+        let reply = FakeIdentityBackend.json(try XCTUnwrap(fixture.calls.last))
         XCTAssertEqual(reply["product"] as? String, "GASOLINE_ADDITIVED")
         XCTAssertEqual(reply["text"] as? String, "Official reply")
     }
@@ -217,7 +238,7 @@ final class StationRepresentationTests: XCTestCase {
                 XCTAssertEqual(refusal.integrationPending, code == "profile.integration-pending")
                 XCTAssertEqual(refusal.proofStorageUnavailable, code == "proof.storage-unavailable")
             }
-            XCTAssertEqual(fixture.exchange.requests.count, 1)
+            XCTAssertEqual(fixture.calls.count, 1)
         }
     }
 
@@ -236,6 +257,6 @@ final class StationRepresentationTests: XCTestCase {
         let restarted = try harness(sessions: sessions, origin: "https://teste.abastevo.com.br") { _ in .init(200, #"{"items":[]}"#) }
         let reads = try await restarted.client.ownedStationClaims(expectedScope: restarted.scope)
         XCTAssertTrue(reads.isEmpty)
-        XCTAssertEqual(restarted.exchange.requests.first?.url?.host, "teste.abastevo.com.br")
+        XCTAssertEqual(restarted.calls.first?.url?.host, "teste.abastevo.com.br")
     }
 }

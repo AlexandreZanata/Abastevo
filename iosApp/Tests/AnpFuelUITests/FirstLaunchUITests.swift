@@ -496,7 +496,7 @@ final class FirstLaunchUITests: XCTestCase {
         captureWithScroll(app, "community", parts: 2)
         app.swipeDown()
         app.swipeDown()
-        visit("android.community_action_contribute", name: "capture", in: app)
+        visit("android.community_action_contribute", name: "capture", in: app, parts: 2) { photographPrices(in: app) }
         visit("android.forum_card_title", name: "forum", in: app) {
             let post = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Cinco hábitos")).firstMatch
             XCTAssertTrue(post.waitForExistence(timeout: 20))
@@ -1006,6 +1006,47 @@ final class FirstLaunchUITests: XCTestCase {
         capture(app, "covered-\(key)")
         XCTFail("Could not reveal \(key) above the tab bar")
         return false
+    }
+
+    /// The three steps of a contribution. The simulator has no camera, so a drawn board stands in for the photo.
+    @MainActor
+    private func photographPrices(in app: XCUIApplication) {
+        app.swipeDown()
+        let station = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Posto Exemplo Centro")).firstMatch
+        reach(station, in: app)
+        station.tap()
+        let camera = app.buttons["capture-photo"].firstMatch
+        XCTAssertTrue(camera.waitForExistence(timeout: 5), "The chosen station must offer the camera")
+        capture(app, "capture-station")
+        reach(camera, in: app)
+        camera.tap()
+        let shutter = app.buttons["capture-shutter"].firstMatch
+        XCTAssertTrue(shutter.waitForExistence(timeout: 10), "The camera must show its shutter")
+        capture(app, "capture-camera")
+        shutter.tap()
+        let add = app.buttons["add-fuel"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "The photo must open the review")
+        // The fields open when the reading ends.
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: add)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 40), .completed)
+        XCTAssertTrue(app.buttons["send-prices"].firstMatch.exists)
+        captureWithScroll(app, "capture-review", parts: 2)
+        app.swipeDown()
+        app.buttons[text("android.capture_enlarge")].firstMatch.tap()
+        capture(app, "capture-photo")
+        app.buttons[text("android.feed_close")].firstMatch.tap()
+        reach(add, in: app)
+        add.tap()
+        capture(app, "capture-fuel")
+        app.buttons[text("android.feed_close")].firstMatch.tap()
+        let change = app.buttons["change-station"].firstMatch
+        reach(change, in: app)
+        change.tap()
+        let discard = app.buttons["discard-draft"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 5), "A photo is not lost without a question")
+        capture(app, "capture-change")
+        discard.tap()
+        XCTAssertTrue(app.textFields["station-query"].firstMatch.waitForExistence(timeout: 5))
     }
 
     /// Opens a page, records it from the top, runs the extra steps and returns.

@@ -320,7 +320,7 @@ public enum LiveBoardZoom {
     public static let confirmAnalyses = 2
     public static let releaseAnalyses = 6
 
-    public struct Board: Equatable {
+    public struct Board: Equatable, Sendable {
         public let left: Double
         public let top: Double
         public let right: Double
@@ -334,6 +334,12 @@ public enum LiveBoardZoom {
             self.top = top
             self.right = right
             self.bottom = bottom
+        }
+
+        /// Where the board appears after the center of the picture grows; nil once it leaves the frame.
+        public func zoomed(by factor: Double) -> Board? {
+            func scale(_ value: Double) -> Double { min(max(0.5 + (value - 0.5) * factor, 0), 1) }
+            return Board(left: scale(left), top: scale(top), right: scale(right), bottom: scale(bottom))
         }
     }
 
@@ -453,7 +459,8 @@ public struct CapturePriceReview: Equatable, Sendable {
         return marked.isEmpty
     }
 
-    private static func typed(_ milli: Int64) -> String {
+    /// How a read price is written into its field: "6,19", or three decimals when the last one matters.
+    public static func typed(_ milli: Int64) -> String {
         ContributionPrices.shown((Decimal(milli) / 1_000).formatted(.number.precision(.fractionLength(3)).grouping(.never)))
     }
 

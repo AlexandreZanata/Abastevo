@@ -668,7 +668,7 @@ public final class AbastevoHttpClient: AuthAccountApi {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await readTwice(request)
         if data.count > maxBytes { throw HttpClientError.oversizedResponse }
         guard let http = response as? HTTPURLResponse else { throw HttpClientError.unavailable }
         guard (200..<300).contains(http.statusCode) else {
@@ -676,6 +676,26 @@ public final class AbastevoHttpClient: AuthAccountApi {
             throw HttpClientError.unavailable
         }
         return data
+    }
+
+    private func readTwice(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        let wait: Int
+        do {
+            let answer = try await session.data(for: request)
+            guard let http = answer.1 as? HTTPURLResponse,
+                  let asked = PublicReadRepetition.wait(
+                    status: http.statusCode,
+                    retryAfterSeconds: SignedRequestProfile.retryAfterSeconds(
+                        http.value(forHTTPHeaderField: "Retry-After"), nowEpochSeconds: Int64(Date().timeIntervalSince1970)
+                    )
+                  ) else { return answer }
+            wait = asked
+        } catch {
+            guard let asked = PublicReadRepetition.wait(after: error) else { throw error }
+            wait = asked
+        }
+        try await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000)
+        return try await session.data(for: request)
     }
 
     private enum AuthHttpResult {
