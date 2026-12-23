@@ -20,14 +20,15 @@ station lookups). It is not the company app
 | `src/support.ts` | Support request and read state: one reference at a time, cleared when the view closes or the consent ends. |
 | `src/validators.ts` | Form validation (DOM-free, unit-tested). |
 | `src/affiliates.ts` | Pauta partner management and calculated commissions, separated by billing mode. Read-only while disabled. |
-| `src/overview.ts` | First screen: the work waiting for the signed-in person. |
+| `src/overview.ts` | First screen: the work waiting for the signed-in person, the last actions and the owner's month. |
 | `src/indicators.ts` | Owner report: graphs, page and state breakdowns, product metrics and service health. |
 | `src/accounts.ts` | Filtered cursor navigation, account details, grant history and staff roles. |
 | `src/dom.ts` | Shared safe text and DOM helpers, commands and paged lists. |
 | `src/usage.ts` | Usage funnel view: window choice, daily rows and the live paid count. |
 | `src/app.ts` | Page wiring and rendering. |
+| `scripts/portal.mjs` | Menu of the panel, in the shared frame of the [portal design system](../docs/product/portal-design-system.md). |
 | `static/app/index.html` | Single shell served for every admin route. |
-| `static/assets/admin.css` | Admin-only rules using the landing tokens. |
+| `static/assets/admin.css` | What the pages add to the shared frame. |
 | `static/404.html`, `robots.txt`, `_headers` | Noindex fallback, disallow-all, CSP/cache rules. |
 | `scripts/build.mjs`, `scripts/check.mjs` | Build (tsc, fingerprinting, landing styles/fonts/brand copy) and dist verification. |
 | `tests/` | Node test runner suites. `dist/` is the gitignored output. |
