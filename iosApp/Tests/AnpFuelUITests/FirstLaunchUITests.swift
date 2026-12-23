@@ -1130,6 +1130,7 @@ final class FirstLaunchUITests: XCTestCase {
         verifyTrackingPages(in: app, hub: hub)
         verifyCompanyMemberPages(in: app)
         page("trips", tab: "profile", [hub, "android.enterprise_trips_open"], in: app, parts: 3)
+        verifyTripStart(in: app)
         page("trip", tab: "profile", trip, in: app, parts: 6)
         page("trip-event", tab: "profile", trip + ["android.enterprise_trips_add_event"], in: app)
         page("trip-problem", tab: "profile", trip + ["android.enterprise_incident_new"], in: app, parts: 2)
@@ -1162,6 +1163,38 @@ final class FirstLaunchUITests: XCTestCase {
         reach(close, in: app)
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+    }
+
+    /// The departure checklist opens over the start and informs it; one that is not finished does not stop the trip.
+    @MainActor
+    private func verifyTripStart(in app: XCUIApplication) {
+        let start = app.buttons["enterprise-trip-start"].firstMatch
+        reach(start, in: app)
+        start.tap()
+        let car = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Utilitário exemplo")).firstMatch
+        XCTAssertTrue(car.waitForExistence(timeout: 10))
+        reach(car, in: app)
+        car.tap()
+        let open = app.buttons["enterprise-trip-departure-open"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        captureWithScroll(app, "trip-start", parts: 2)
+        reach(open, in: app)
+        open.tap()
+        let begin = app.buttons["enterprise-checklist-start"].firstMatch
+        XCTAssertTrue(begin.waitForExistence(timeout: 10))
+        reach(begin, in: app)
+        begin.tap()
+        XCTAssertTrue(app.staticTexts["enterprise-checklist-progress"].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "trip-start-checklist")
+        let close = app.buttons["enterprise-trip-departure-close"].firstMatch
+        reach(close, in: app)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        let reading = app.textFields[text("android.enterprise_trips_departure_value")].firstMatch
+        reach(reading, in: app)
+        reading.tap()
+        reading.typeText("48100")
+        XCTAssertTrue(app.buttons["enterprise-trip-save-start"].firstMatch.isEnabled, "An unfinished checklist must not stop the start")
     }
 
     /// Leaving the app keeps the company and its records, and says that they need to be confirmed again.

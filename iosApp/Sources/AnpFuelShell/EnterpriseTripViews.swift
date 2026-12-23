@@ -670,7 +670,7 @@ struct EnterpriseTripStartView: View {
             .environment(\.isRootPage, true)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { showChecklist = false }
+                    PageBackButton { showChecklist = false }.accessibilityIdentifier("enterprise-trip-departure-close")
                 }
             }
         }
