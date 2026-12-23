@@ -27,6 +27,9 @@ CLI [`cmd/portalrelease`](../../backend/cmd/portalrelease/).
 - Only one refresh runs at a time (`.portal-refresh.lock`). A second one waits
   up to 90 seconds, which covers the drain of an old worker, and then goes back
   to the queue. The wait uses up no attempt.
+- That lock and every directory above are files of one server, so only one
+  server may run a worker with the export and the portal on. A worker with these
+  switches off leaves their jobs in the queue for the worker that has them.
 - The 15-minute schedule adds no job while one is queued or running. The
   refresh that follows an export build is always queued.
 - A run that would change only the design of the pages (new templates, styles or

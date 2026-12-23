@@ -70,6 +70,15 @@ func ProbeOptions() Options {
 	return opts
 }
 
+// CounterOptions suits a database that receives a few counters a minute from
+// a process whose own database is another one: one connection, opened when
+// there is something to write.
+func CounterOptions() Options {
+	opts := RequestOptions()
+	opts.MaxConns, opts.MinConns = 1, 0
+	return opts
+}
+
 // Pool wraps the pgx pool with validated limits.
 type Pool struct {
 	pool *pgxpool.Pool

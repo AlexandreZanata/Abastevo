@@ -71,6 +71,8 @@ class FakeHost:
         self.calls = []
         self.exposition = exposition(served=1000)
         self.sites = {}
+        self.asked = []
+        self.database = ""  # what psql prints in the database pod
 
     def __call__(self, argv):
         self.calls.append(argv)
@@ -90,6 +92,8 @@ class FakeHost:
             return 0, self.failed
         if argv[0] == "getent":
             return self.getent, "abastevo-sync:x:1000:1000::/nonexistent:/usr/sbin/nologin\n" if self.getent == 0 else ""
+        if argv[:2] == ["k3s", "kubectl"] and "exec" in argv:
+            return (1, "") if self.database is None else (0, self.database + "\n")
         if argv[:2] == ["k3s", "kubectl"]:
             return self.kubectl_code, json.dumps({"items": self.pods if "pods" in argv else self.cronjobs})
         raise AssertionError(f"unexpected command {argv}")
@@ -103,6 +107,7 @@ class FakeHost:
     def http(self, url):
         """One attempt: the next queued answer of the address, else healthy."""
         path = url.partition("?")[0]
+        self.asked.append(path)
         queue = self.sites.get(path, [])
         return queue.pop(0) if queue else 200
 
@@ -127,7 +132,8 @@ class Base(unittest.TestCase):
             "HOST_CHECK_ROOT": str(self.tmp), "HOST_CHECK_STATE": str(self.tmp / "state" / "ledger.json"),
             "HOST_CHECK_TOPIC_FILE": str(self.topic), "HOST_CHECK_BACKUP_DIR": str(self.backups),
             "HOST_CHECK_MONITORING_LEDGER": str(self.ledger), "HOST_CHECK_MIN_FREE_GIB": "0",
-            "HOST_CHECK_DEPLOY_STATE": str(self.tmp), "HOST_CHECK_PUBLIC_RETRY_SECONDS": "0"})
+            "HOST_CHECK_DEPLOY_STATE": str(self.tmp), "HOST_CHECK_PUBLIC_RETRY_SECONDS": "0",
+            "HOST_CHECK_ROLE_FILE": str(self.tmp / "agent.env"), "HOST_CHECK_SYNC_DIR": str(self.tmp / "sync")})
         self.env.start()
         self.addCleanup(self.env.stop)
         self.host = FakeHost()
@@ -442,6 +448,178 @@ class PublicSite(Base):
         self.assertEqual(self.rules()["edge_down"]["severity"], "critical")
 
 
+    def test_every_address_shares_the_same_waits(self):
+        # Three attempts per address in turn would outlast the time limit of
+        # the unit when both servers are away, and then nobody is told.
+        os.environ["HOST_CHECK_PEER_URL"] = PEER
+        self.host.sites = {url: [0, 0, 0] for url in ("https://abastevo.com.br/", "https://abastevo.com.br/health/ready", PEER)}
+        with mock.patch.object(host_check.time, "sleep") as sleep:
+            rules = self.rules()
+        self.assertEqual(sleep.call_count, 2)
+        self.assertIn(",", rules["public_site_down"]["key"])
+        self.assertIn("peer_down", rules)
+
+
+PEER = "http://127.0.0.1:29250/health/ready"
+
+
+class OneServer(Base):
+    def test_a_server_alone_asks_nothing_about_a_second_one(self):
+        self.write("agent.env", "ABASTEVO_NAMESPACE=abastevo-temp\n")
+        self.assertEqual(self.rules(), {})
+        self.assertFalse([call for call in self.host.calls if "exec" in call])
+        self.assertEqual(set(self.host.asked), {"https://abastevo.com.br/", "https://abastevo.com.br/health/ready"})
+
+    def test_an_unknown_role_is_told_and_the_other_checks_still_run(self):
+        self.write("agent.env", "ABASTEVO_ROLE=standby\n")
+        self.host.failed = "k3s.service loaded failed failed Lightweight Kubernetes\n"
+        rules = self.rules()
+        self.assertEqual(rules["check_failed"]["key"], "role")
+        self.assertIn("units_failed", rules)
+
+
+class Primary(Base):
+    """The server whose database the other one copies."""
+
+    def setUp(self):
+        super().setUp()
+        os.environ.update(HOST_CHECK_REPLICA_SLOT="server_b", HOST_CHECK_PEER_URL=PEER)
+        self.host.database = "f|t||0|reserved"
+
+    def test_a_live_copy_is_quiet_and_the_usual_rules_stay(self):
+        self.assertEqual(self.rules(), {})
+        self.host.cronjobs = []
+        self.assertIn("backup_job_stale", self.rules())
+        asked = next(call for call in self.host.calls if "exec" in call)
+        self.assertEqual(asked[2:6], ["-n", "abastevo-temp", "exec", "statefulset/abastevo-temp-db"])
+        self.assertIn("slot_name = 'server_b'", asked[-1])
+
+    def test_a_copy_that_left_pages_after_ten_minutes(self):
+        self.host.database = "f|f|599|0|reserved"
+        self.assertNotIn("replica_missing", self.rules(), "a restart of the other server is normal")
+        self.host.database = "f|f|601|0|reserved"
+        finding = self.rules()["replica_missing"]
+        self.assertEqual((finding["severity"], finding["key"]), ("critical", "away"))
+        self.assertIn("10 min", finding["detail"])
+        self.host.database = "f|f|90000|0|lost"
+        self.assertEqual(self.rules()["replica_missing"]["key"], "lost")
+
+    def test_a_copy_that_is_late_or_was_never_made_pages(self):
+        self.host.database = "f|t||600|extended"
+        self.assertNotIn("replica_missing", self.rules())
+        self.host.database = "f|t||601|extended"
+        self.assertEqual(self.rules()["replica_missing"]["key"], "late")
+        self.host.database = "f|||0|"
+        self.assertEqual(self.rules()["replica_missing"]["key"], "no slot")
+
+    def test_a_primary_whose_database_is_a_standby_pages(self):
+        self.host.database = "t|||0|"
+        self.assertEqual(self.rules()["replica_missing"]["key"], "role")
+
+    def test_a_database_that_does_not_answer_is_unknown(self):
+        self.host.database = None
+        self.assertEqual(self.rules()["check_failed"]["key"], "replica")
+
+    def test_the_slot_name_cannot_carry_sql(self):
+        os.environ["HOST_CHECK_REPLICA_SLOT"] = "b' OR true --"
+        self.assertEqual(self.rules()["check_failed"]["key"], "replica")
+        self.assertFalse([call for call in self.host.calls if "exec" in call])
+
+    def test_the_other_server_is_watched(self):
+        self.host.sites = {PEER: [0, 503]}
+        self.assertNotIn("peer_down", self.rules())
+        self.host.sites = {PEER: [503, 0, 503]}
+        finding = self.rules()["peer_down"]
+        self.assertEqual((finding["severity"], finding["key"]), ("warning", PEER))
+
+
+class Follower(Base):
+    """The server whose database is a standby."""
+
+    def setUp(self):
+        super().setUp()
+        self.write("agent.env", "# role\nABASTEVO_ROLE=primary\nKUBECONFIG=/etc/x\nABASTEVO_ROLE=\"follower\"\n")
+        os.environ.update(HOST_CHECK_REPLICA_SLOT="server_a", HOST_CHECK_PEER_URL=PEER)
+        (self.tmp / "sync").mkdir()
+        self.sync(timedelta(minutes=2))
+        self.releases("a", "a", timedelta(days=1))
+        self.host.database = "t|3|t"
+
+    def sync(self, age, ok=True):
+        self.write("sync/state.json", json.dumps(
+            {"finished_at": stamp(age), "ok": ok, "primary_sha": "a" * 40}))
+
+    def releases(self, primary, own, age):
+        self.write("sync/primary-current.json", json.dumps({"sha": primary * 40, "applied_at": stamp(age)}))
+        self.write("current.json", json.dumps({"sha": own * 40, "applied_at": stamp(timedelta(days=2))}))
+
+    def test_a_healthy_follower_is_quiet_without_schedules_and_backups(self):
+        self.host.cronjobs = [cronjob("abastevo-daily-backup", suspend=True)]
+        for entry in self.backups.iterdir():
+            (entry / "SHA256SUMS").unlink()
+        self.assertEqual(self.rules(), {})
+        self.assertFalse([call for call in self.host.calls if "cronjobs" in call])
+
+    def test_the_rules_of_the_host_stay(self):
+        self.host.pods = [pod(waiting="CrashLoopBackOff")]
+        self.host.caddy = "ActiveState=failed\n"
+        self.release_state("b", timedelta(minutes=5), "a", timedelta(days=1))
+        self.assertLessEqual({"pod_unhealthy", "edge_down", "release_rejected"}, set(self.rules()))
+
+    def test_the_age_of_the_standby(self):
+        for age, severity in (("-2", None), ("60", None), ("61", "warning"), ("600", "warning"), ("601", "critical")):
+            self.host.database = f"t|{age}|t"
+            finding = self.rules().get("standby_lag")
+            self.assertEqual(finding and finding["severity"], severity, age)
+        self.assertEqual(finding["key"], "critical")
+
+    def test_a_standby_that_applied_nothing_yet(self):
+        self.host.database = "t||t"  # it just started and receives
+        self.assertNotIn("standby_lag", self.rules())
+        self.host.database = "t||f"
+        self.assertEqual(self.rules()["standby_lag"]["severity"], "critical")
+
+    def test_a_follower_whose_database_was_promoted_pages(self):
+        self.host.database = "f|9|f"
+        finding = self.rules()["standby_lag"]
+        self.assertEqual((finding["severity"], finding["key"]), ("critical", "role"))
+
+    def test_a_standby_that_does_not_answer_is_unknown(self):
+        self.host.database = None
+        self.assertEqual(self.rules()["check_failed"]["key"], "standby")
+
+    def test_the_copy_of_the_photos_grows_old(self):
+        self.sync(timedelta(minutes=31))
+        finding = self.rules()["sync_stale"]
+        self.assertEqual((finding["severity"], finding["key"]), ("warning", "stale"))
+        (self.tmp / "sync" / "state.json").unlink()
+        self.assertEqual(self.rules()["sync_stale"]["key"], "missing")
+
+    def test_one_failed_copy_is_quiet_and_a_series_is_not(self):
+        self.rules()
+        before = self.counters
+        self.sync(timedelta(minutes=1), ok=False)
+        self.assertNotIn("sync_stale", self.rules(before))
+        before["sync"] = (NOW - timedelta(minutes=31)).timestamp()
+        self.assertEqual(self.rules(before)["sync_stale"]["key"], "stale")
+        self.assertEqual(self.rules({})["sync_stale"]["key"], "failed")  # none ever succeeded
+
+    def test_a_release_that_did_not_arrive(self):
+        self.releases("b", "a", timedelta(minutes=29))
+        self.assertNotIn("release_behind", self.rules())
+        self.releases("b", "a", timedelta(minutes=31))
+        finding = self.rules()["release_behind"]
+        self.assertEqual((finding["severity"], finding["key"]), ("warning", "b" * 40))
+        self.assertIn("aaaaaaaa", finding["detail"])
+        (self.tmp / "current.json").unlink()
+        self.assertIn("release_behind", self.rules())
+
+    def test_the_primary_is_watched_through_the_link(self):
+        self.host.sites = {PEER: [0, 0, 0]}
+        finding = self.rules()["peer_down"]
+        self.assertEqual((finding["severity"], finding["key"]), ("critical", PEER))
+
+
 class Notifications(Base):
     def setUp(self):
         super().setUp()
@@ -468,6 +646,18 @@ class Notifications(Base):
         ledger, _ = host_check.notify(ledger, [], self.send, NOW + timedelta(hours=7), 4)
         self.assertEqual(self.sent[-1], ("abastevo host: timer_stalled resolved", "low"))
         self.assertEqual(ledger, {})
+
+    def test_a_notice_names_its_server(self):
+        os.environ["HOST_CHECK_SERVER"] = "B"
+        self.write("proc/mounts", "/dev/sda1 / ext4 rw,discard 0 0\n")
+        self.run_main()
+        self.write("proc/mounts", "/dev/sda1 / ext4 rw 0 0\n")
+        self.run_main(10)
+        self.assertEqual([title for title, _ in self.sent],
+                         ["abastevo host B: root_discard (critical)", "abastevo host B: root_discard resolved"])
+        os.environ["HOST_CHECK_SERVER"] = "B\nPriority: max"
+        with self.assertRaises(ValueError):
+            host_check.Settings()
 
     def test_warning_uses_default_priority(self):
         host_check.notify({}, [self.finding("disk_low", "", "warning")], self.send, NOW, 4)

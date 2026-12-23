@@ -303,7 +303,9 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	if err != nil {
 		return err
 	}
-	checks := []health.Check{{Name: "db", Fn: probes.Ping}, {Name: "schema", Fn: func(ctx context.Context) error { return schemaChecker.Check(ctx, probes.Underlying()) }}}
+	checks := databaseChecks(probes.Ping, func(ctx context.Context) (migrate.Database, error) {
+		return schemaChecker.Inspect(ctx, probes.Underlying())
+	})
 	var nearby *directoryread.NearbyIndex
 	if cfg.NearbyIndexEnabled {
 		nearby = directoryread.NewNearbyIndex(pool.Underlying())
@@ -325,6 +327,15 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 	rawPool := pool.Underlying()
 	usageStore := usageadapters.Store{Pool: rawPool}
 	usageRecorder.Store = usageStore
+	if cfg.UsageDatabaseURL != "" {
+		// The own database may be a standby, which cannot store the counts.
+		counters, err := database.Open(context.Background(), cfg.UsageDatabaseURL, database.CounterOptions())
+		if err != nil {
+			return err
+		}
+		defer counters.Close()
+		usageRecorder.Store = usageadapters.Store{Pool: counters.Underlying()}
+	}
 	router.Post("/v1/usage/web", traffic.Web)
 	jobQueue := platformjobs.NewQueue(rawPool)
 	scrapeCtx := func() (context.Context, context.CancelFunc) {
@@ -337,6 +348,23 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			return 0
 		}
 		return 1
+	}); err != nil {
+		return err
+	}
+	replication := func() (recovery, age float64) {
+		ctx, cancel := scrapeCtx()
+		defer cancel()
+		return replicationMetrics(migrate.ReadDatabase(ctx, probes.Underlying()))
+	}
+	if _, err := metricsReg.GaugeFunc("database_in_recovery", "Database role: 1 standby, 0 primary.", func() float64 {
+		recovery, _ := replication()
+		return recovery
+	}); err != nil {
+		return err
+	}
+	if _, err := metricsReg.GaugeFunc("replica_replay_age_seconds", "Age of the last transaction a standby applied; 0 on a primary.", func() float64 {
+		_, age := replication()
+		return age
 	}); err != nil {
 		return err
 	}
@@ -1220,11 +1248,11 @@ func runWithRouterCheck(check func(chi.Router) error) error {
 			Hub:     forumHub,
 			Resolve: forumhttp.NewStreamResolver(forumStore),
 			Report: func(event string, err error) {
-				detail := ""
-				if err != nil {
-					detail = err.Error()
+				if err == nil {
+					logger.Info(context.Background(), "forum.stream", "forum stream "+event)
+					return
 				}
-				logger.Warn(context.Background(), "forum.stream", "forum stream "+event, slog.String("error", detail))
+				logger.Warn(context.Background(), "forum.stream", "forum stream "+event, slog.String("error", err.Error()))
 			},
 			MinBackoff: time.Second,
 			MaxBackoff: 30 * time.Second,

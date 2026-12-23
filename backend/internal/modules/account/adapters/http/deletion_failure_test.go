@@ -3,6 +3,8 @@ package http
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -54,5 +56,22 @@ func TestCancelRenewalBeforeAccountErasure(t *testing.T) {
 	}
 	if response := f.call(t, "POST", "/v1/accounts/providers/list", deleteBody(sess)); response.Code != 200 {
 		t.Fatal("lost session")
+	}
+}
+
+// A database that refuses or cannot be reached says nothing about the proof.
+// This covers the standby of a second server, which refuses every write.
+func TestADatabaseFailureIsAnOutageAndNotARefusedProof(t *testing.T) {
+	for name, failure := range map[string]error{
+		"standby":     &pgconn.PgError{Code: "25006", Message: "cannot execute INSERT in a read-only transaction"},
+		"wrapped":     fmt.Errorf("renew session: %w", &pgconn.PgError{Code: "57P01", Message: "terminating connection"}),
+		"unreachable": &pgconn.ConnectError{Config: &pgconn.Config{}},
+		"slow":        fmt.Errorf("read family: %w", context.DeadlineExceeded),
+	} {
+		rec := httptest.NewRecorder()
+		fail(rec, httptest.NewRequest("POST", "/v1/accounts/sessions/refresh", nil), failure)
+		if rec.Code != 503 || !strings.Contains(rec.Body.String(), `"account.unavailable"`) || strings.Contains(rec.Body.String(), "read-only") {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body.String())
+		}
 	}
 }

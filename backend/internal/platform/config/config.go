@@ -55,6 +55,7 @@ const (
 	keyLogLevel           = "ANPFUEL_LOG_LEVEL"
 	keyHTTPAddr           = "ANPFUEL_HTTP_ADDR"
 	keyDatabaseURL        = "ANPFUEL_DATABASE_URL"
+	keyUsageDatabaseURL   = "ANPFUEL_USAGE_DATABASE_URL"
 	keyMaxBodyBytes       = "ANPFUEL_MAX_BODY_BYTES"
 	keyShutdownTimeout    = "ANPFUEL_SHUTDOWN_TIMEOUT"
 	keyShutdownDrainDelay = "ANPFUEL_SHUTDOWN_DRAIN_DELAY"
@@ -163,6 +164,7 @@ type Config struct {
 	LogLevel           string
 	HTTPAddr           string
 	DatabaseURL        string
+	UsageDatabaseURL   string // receives the usage counts; empty means DatabaseURL
 	MaxBodyBytes       int64
 	ShutdownTimeout    time.Duration
 	ShutdownDrainDelay time.Duration
@@ -320,6 +322,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Duration("shutdown_timeout", c.ShutdownTimeout),
 		slog.Duration("shutdown_drain_delay", c.ShutdownDrainDelay),
 		slog.Bool("db_configured", c.DatabaseURL != ""),
+		slog.Bool("usage_db_configured", c.UsageDatabaseURL != ""),
 		slog.Bool("admin_configured", len(c.AdminKeyHashes) > 0),
 		slog.Bool("forum_enabled", c.ForumEnabled),
 		slog.Bool("enterprise_enabled", c.EnterpriseEnabled),
@@ -647,11 +650,17 @@ func load(getenv func(string) (string, bool)) (Config, error) {
 	if (cfg.Env == EnvStaging || cfg.Env == EnvProduction) && dsn == devDatabaseURL {
 		return Config{}, fmt.Errorf("%s must be explicit outside development", keyDatabaseURL)
 	}
-	parsed, err := url.Parse(dsn)
-	if err != nil || (parsed.Scheme != "postgres" && parsed.Scheme != "postgresql") || parsed.Host == "" {
-		return Config{}, fmt.Errorf("%s must be a valid postgres DSN", keyDatabaseURL)
-	}
 	cfg.DatabaseURL = dsn
+	cfg.UsageDatabaseURL, _ = getenv(keyUsageDatabaseURL)
+	for _, named := range []struct{ key, dsn string }{{keyDatabaseURL, dsn}, {keyUsageDatabaseURL, cfg.UsageDatabaseURL}} {
+		if named.dsn == "" {
+			continue // Only the optional one can be empty here.
+		}
+		parsed, err := url.Parse(named.dsn)
+		if err != nil || (parsed.Scheme != "postgres" && parsed.Scheme != "postgresql") || parsed.Host == "" {
+			return Config{}, fmt.Errorf("%s must be a valid postgres DSN", named.key)
+		}
+	}
 
 	rawBody, _ := getenv(keyMaxBodyBytes)
 	if rawBody == "" {

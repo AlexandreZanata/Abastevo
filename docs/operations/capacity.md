@@ -8,8 +8,11 @@ runs on the same host and takes part of the same processors.
 
 ## Measured
 
+### The API and the web tier
+
 24 public routes of the site and the app in one realistic mix, no edge cache,
-the load starting right after a restart of the API:
+the load starting right after a restart of the API. The requests went straight
+to the two services, without the host Caddy in front of them:
 
 | Requests per second | Before, slowest 5 % | Now, slowest 5 % | Now, refused |
 |---|---|---|---|
@@ -22,8 +25,9 @@ the load starting right after a restart of the API:
 - **Long run.** 700 requests per second for five minutes, 210 000 requests: none
   failed, and the API stayed at 171 MiB. The slowest 5 % took 6 ms instead of
   167 ms, the slowest 1 % 62 ms instead of 1 780 ms.
-- **Breaking point.** About 5 000 requests per second. The first limit is the
-  processor of the host, not the database.
+- **Breaking point.** About 5 000 requests per second without the host Caddy,
+  less with it (next section). The first limit is the processor of the host, not
+  the database.
 - **Stolen processor time.** The provider takes 10 % of the processors in the
   median second and up to 71 % in the worst. In one jump from 200 to 4 000
   requests per second this coincided with 2 236 refusals; the next stage was
@@ -31,9 +35,38 @@ the load starting right after a restart of the API:
 - **After an overload** the old release refused or lost most requests of the
   following stage. The present one answers normally within seconds, because a
   full room answers 503 at once instead of letting work pile up.
+
+### With the host Caddy, on each of the two servers
+
+What a visitor's request really passes, one run each, with the same limits, no
+request refused unless stated. The follower is the server of
+[two servers](two-servers.md), with the same 4 vCPUs and 16 GB on paper:
+
+| Load | Present server, slowest 5 % | Second server, slowest 5 % |
+|---|---|---|
+| All 24 routes, 1 000 a second | 6 ms | not measured |
+| All 24 routes, 2 000 a second | 22 ms | not measured |
+| All 24 routes, 3 000 a second | half not sent in time | not measured |
+| 13 public API reads, 2 000 a second | 10 ms | 3 ms |
+| 13 public API reads, 3 000 a second | 54 ms | 5 ms |
+| 13 public API reads, 4 000 a second | not measured | 9 ms |
+| 13 public API reads, 6 000 a second | not measured | 127 ms |
+| 13 public API reads, 7 000 a second | not measured | 746 of 52 386 refused |
+
+- **Both at once** answered 7 400 public API reads a second, 2 440 and 4 970,
+  none refused. The present server was at its limit.
+- **The host Caddy is a real cost**: about one processor for 3 000 requests a
+  second, as much as the API. A share of the reads sent on to the second server
+  from the first one's edge therefore helps little: in the mix of all routes it
+  moved the limit from about 2 000 to about 2 400 a second. Two edges, each with
+  its own visitors, give the sum above.
+- **The second server is the faster one.** The provider took 1 to 7 % of its
+  processors during these runs, against 6 to 34 % on the present server, which it
+  shares with other projects.
 - **People.** A person who is browsing causes roughly one request every 5 to 10
-  seconds; that is an estimate from the screens, not a measurement. 3 000
-  requests per second are then 15 000 to 30 000 people at the same moment.
+  seconds; that is an estimate from the screens, not a measurement. 2 000
+  requests per second are then 10 000 to 20 000 people at the same moment. The
+  measured peak of the live service is under 4 requests per second.
 
 "Nearby" is never cached, because it carries the reader's position. It is
 answered from an index in memory. Repeated reads come from the
@@ -55,8 +88,8 @@ Drills on the same copy, with 200 requests per second arriving:
 | 20 000 jobs in the queue | nothing; the slowest 5 % took 30 ms | yes |
 | Release that crashes, hangs, does not exist or fails its last check | nothing; the previous images stayed or came back within 36 s | yes |
 
-There is one database. While it is away most pages fail, and only a second one
-or the edge cache would change that.
+While the only database is away most pages fail. With a [second
+server](two-servers.md) its live copy goes on answering the public reads.
 
 ## Database settings
 
@@ -95,8 +128,11 @@ release and the serving pod stays.
   was slower in search and nearby. Going back from 19 to 18 needs a dump and a
   restore. Compare again when a feature is needed or 18 nears its end of
   support.
-- **No Redis.** One API process shares its cache in memory with no network hop.
-  A shared cache earns its place with the second API process.
+- **No Redis.** Each API process keeps its cache in memory with no network hop.
+  Two servers do not need a shared one: an entry lives 15 seconds at most, and a
+  signed or signed-in request always goes to the primary. Limits per client are
+  counted in each process, so on the shared reads one client can get up to twice
+  its allowance.
 - **No PgBouncer.** The API and the worker hold small fixed pools, far below the
   100 connections allowed. It earns its place with several API processes.
 
@@ -106,6 +142,6 @@ release and the serving pod stays.
    repeated public reads stop reaching the host.
 2. Move the other projects off the host, or take a host with dedicated
    processors. The API already uses 2 of the 4; more than that starves the rest.
-3. Move the database, then the photo storage, to their own host.
-4. Run a second API process. It needs the shared cache and rate limits outside
-   the process first. The photo storage already runs outside the API pod.
+3. Make the second server the primary, with a planned change.
+4. Give both servers visitors of their own: a second DNS record for the edge of
+   the follower, which already forwards every write to the primary.

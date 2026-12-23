@@ -183,3 +183,54 @@ func TestReportHasEveryDayNewestFirst(t *testing.T) {
 		t.Error("a failed read reported success")
 	}
 }
+
+// A database that stays away for ever must not fill the memory: a day that the
+// table itself would no longer keep leaves the pending counts too.
+func TestRecorderForgetsPendingDaysPastRetention(t *testing.T) {
+	store := &fakeStore{fail: errors.New("primary away")}
+	now := at("2026-12-18T15:00:00Z")()
+	rec := &Recorder{Store: store, Now: func() time.Time { return now }}
+	for range domain.RetentionDays + 50 {
+		rec.Count(domain.PriceReads)
+		if err := rec.Flush(context.Background()); err == nil {
+			t.Fatal("a failed write reported success")
+		}
+		now = now.AddDate(0, 0, 1)
+	}
+	if got := len(rec.pending); got != domain.RetentionDays+1 {
+		t.Fatalf("%d pending days, want %d", got, domain.RetentionDays+1)
+	}
+	store.fail = nil
+	rec.Count(domain.PriceReads)
+	if err := rec.Flush(context.Background()); err != nil || len(rec.pending) != 0 {
+		t.Fatalf("flush after the outage: %v, %d pending", err, len(rec.pending))
+	}
+}
+
+// silentStore never answers, like a primary behind a link that swallows packets.
+type silentStore struct {
+	fakeStore
+	calls chan struct{}
+}
+
+func (s *silentStore) Add(ctx context.Context, _ map[Key]int64, _ string) error {
+	s.calls <- struct{}{}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestRunGivesUpASilentWriteBeforeTheNextOneIsDue(t *testing.T) {
+	store := &silentStore{calls: make(chan struct{}, 100)}
+	rec := &Recorder{Store: store, Now: at("2026-12-18T15:00:00Z")}
+	rec.Count(domain.PriceReads)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go rec.Run(ctx, 20*time.Millisecond)
+	for i := range 3 {
+		select {
+		case <-store.calls:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("write %d never started: the one before still waits", i+1)
+		}
+	}
+}

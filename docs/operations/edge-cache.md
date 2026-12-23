@@ -119,6 +119,7 @@ That Caddy also serves other sites, so check them after a reload. Sources, in
 |---|---|
 | `abastevo.caddy` | `/etc/caddy/abastevo.caddy`, the sites of `abastevo.com.br` |
 | `cloudflare-ranges.caddy` | `/etc/caddy/cloudflare-ranges.caddy`, the one list of Cloudflare addresses |
+| `peers/alone.caddy`, `primary.caddy`, `follower.caddy` | `/etc/caddy/abastevo/peers/`; one of them is also `/etc/caddy/abastevo/peers.caddy`, where this server sends its requests |
 | `Caddyfile` | only its global block, carried over by hand into `/etc/caddy/Caddyfile`, which also imports the other sites |
 | `caddy.service.d/restart.conf` | `/etc/systemd/system/caddy.service.d/restart.conf` |
 
@@ -126,6 +127,12 @@ That Caddy also serves other sites, so check them after a reload. Sources, in
   Health checks and writes answer at once, and a request that reached the API is
   never sent twice.
 - `request_buffers` stays out: on Caddy 2.10.2 held writes lost their body.
+- `peers.caddy` is `alone` unless there are [two servers](two-servers.md). Then
+  the anonymous reads of `backend/cmd/api/testdata/split_reads.json` go to both.
+- While `/run/abastevo/hold-writes` exists every write gets 503 with
+  `Retry-After`. A planned change of the primary uses it; no reload is needed.
+- `http://127.0.0.1:8081` is the API and the web tier of this server alone, for
+  the smoke test of the release agent. It is not reachable from outside.
 - A failed proxy request is logged without the request, because it holds the
   client's address and, for a nearby search, the position. The two loggers serve
   every site of the host.
@@ -138,6 +145,8 @@ Install a change, on the host as root:
 
 ```sh
 install -m 0644 cloudflare-ranges.caddy /etc/caddy/cloudflare-ranges.caddy   # before a file that imports it
+install -d /etc/caddy/abastevo/peers && install -m 0644 peers/*.caddy /etc/caddy/abastevo/peers/
+[ -e /etc/caddy/abastevo/peers.caddy ] || install -m 0644 peers/alone.caddy /etc/caddy/abastevo/peers.caddy
 install -m 0644 abastevo.caddy /etc/caddy/abastevo.caddy.new
 cp -p /etc/caddy/abastevo.caddy /etc/caddy/abastevo.caddy.previous
 mv /etc/caddy/abastevo.caddy.new /etc/caddy/abastevo.caddy

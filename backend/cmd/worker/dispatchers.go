@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	enterprisejobs "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/enterpriseexport/adapters/jobs"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
@@ -16,6 +17,14 @@ func workerDispatchers(queue *jobs.Queue, handlers map[string]jobs.Handler, nati
 	fixedExcluded := []string{"quality-import", "quality-discovery", "quality-revalidate", "quality-recompute", "quality-sanctions-import", "quality-sanctions-discovery", "quality-enforcement-import", "quality-enforcement-discovery", "org-export-build", "org-export-cleanup", "org-document-safety"}
 	excluded := append(append([]string(nil), kinds...), fixedExcluded...)
 	excluded = append(excluded, nativeKinds...)
+	// The export and the portal live on the disk of one server, behind their
+	// own switches. A worker without the handler leaves the job to the worker
+	// that has it: claiming it would end in a dead job after three attempts.
+	for _, kind := range []string{enterprisejobs.BuildKind, enterprisejobs.ReconcileKind, enterprisejobs.RefreshKind} {
+		if handlers[kind] == nil {
+			excluded = append(excluded, kind)
+		}
+	}
 	general := &jobs.Dispatcher{Queue: queue, Handlers: handlers, WorkerID: "worker-1-general", LeaseTTL: 5 * time.Minute, RetryDelay: time.Minute, ExcludedKinds: dedupeStrings(excluded)}
 	dispatchers := []*jobs.Dispatcher{general}
 	for _, kind := range kinds {
