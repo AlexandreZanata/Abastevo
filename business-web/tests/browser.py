@@ -538,7 +538,7 @@ def export_and_audit_checks(page, context, origin, headers, org, foreign, asset)
 def browser_checks(origin, dsn):
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        context = browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000})
+        context = browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True, viewport={"width": 1440, "height": 1000})
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -688,7 +688,7 @@ def browser_checks(origin, dsn):
 
 def setup_checks(browser, origin, dsn):
     """Actual setup/settings HTTP and browser behavior; all records are synthetic."""
-    context = browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000})
+    context = browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True, viewport={"width": 1440, "height": 1000})
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda _error: errors.append("setup browser error"))
@@ -881,7 +881,7 @@ def setup_checks(browser, origin, dsn):
     assert code.startswith("AIN1.") and code not in page.url
     page.locator("#delivery-close").click()
     expect(page.locator("#delivery-code")).to_have_value("")
-    with browser.new_context(ignore_https_errors=True) as recipient:
+    with browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True) as recipient:
         user = create_account("pilotdrv")
         proof = recipient.request.post(origin + "/v1/accounts/keys/login", data={"account_key": user["account_key"], "purpose": "company_web"})
         assert proof.status == 200
@@ -1093,7 +1093,7 @@ def setup_checks(browser, origin, dsn):
     editor_id = editor.get("account_id") or editor.get("account", {}).get("account_id")
     assert editor_id, "Synthetic editor account lacks source identity"
     editor_member = named_member(editor_id, "Pessoa sintética de configuração", "ADMIN")
-    probe_context = browser.new_context(ignore_https_errors=True, viewport={"width": 1280, "height": 900})
+    probe_context = browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True, viewport={"width": 1280, "height": 900})
     probe = probe_context.new_page()
     probe.on("pageerror", lambda _error: errors.append("dirty setup browser error"))
     probe.goto(origin + "/empresas/organizacoes/" + org_a + "/configuracao/")
@@ -1256,7 +1256,7 @@ def delegation_checks(page, dsn, org, browser, origin, member_name, member_key):
     expect(status).to_contain_text("Substituição criada")
     expect(field("new")).to_be_focused()
     expect(listing).to_contain_text("Você passou para " + member_name + " · Valendo")
-    context = browser.new_context(ignore_https_errors=True)
+    context = browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True)
     try:
         person, errors = context.new_page(), []
         person.on("pageerror", lambda error: errors.append(str(error)))
@@ -1483,7 +1483,7 @@ def reach_checks(browser, page, origin, headers, dsn, org, vehicle, member_name,
          tanks=[{"role": "MAIN", "capacity_milli": "50000", "products": ["DIESEL_S10"]}], expected_consumption=[])
     post("roles/assign", 201, schema_version=1, operation_id=str(uuid.uuid4()), membership_id=member, role="SUPERVISOR", scope="UNIT", target_id=unit,
          reason="Supervisão da filial")
-    context = browser.new_context(ignore_https_errors=True)
+    context = browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True)
     try:
         person, errors = context.new_page(), []
         person.on("pageerror", lambda error: errors.append(str(error)))
@@ -2080,7 +2080,7 @@ def stock_checks(page, dsn, org, asset):
 def employee_checks(browser, origin, dsn):
     import json
     import uuid
-    context = browser.new_context(ignore_https_errors=True, viewport={"width": 1440, "height": 1000})
+    context = browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True, viewport={"width": 1440, "height": 1000})
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -2450,7 +2450,7 @@ def employee_checks(browser, origin, dsn):
     assert first_code not in page.locator("body").inner_text() and second_code not in page.locator("body").inner_text()
 
     def redeem(value, expected_state="INVITED"):
-        recipient = browser.new_context(ignore_https_errors=True)
+        recipient = browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True)
         created = recipient.request.post(origin + "/v1/accounts/keys", data={"username": "rec" + secrets.token_hex(6)}, headers=synthetic_client())
         assert created.status == 201, "Synthetic recipient creation failed"
         personal = recipient.request.post(origin + "/v1/accounts/keys/login", data={"account_key": created.json()["account_key"]})
@@ -2627,7 +2627,7 @@ def employee_checks(browser, origin, dsn):
     page.get_by_role("button", name="Consultar aceite", exact=True).click()
     page.locator("#admission-confirm").click()
     expect(page.locator("#employee-fields")).to_contain_text("Ativo")
-    reviewer = browser.new_context(ignore_https_errors=True)
+    reviewer = browser.new_context(timezone_id="America/Sao_Paulo", ignore_https_errors=True)
     try:
         approver = reviewer.new_page()
         approver.on("dialog", lambda dialog: dialog.accept())
