@@ -491,8 +491,11 @@ public final class AbastevoHttpClient: AuthAccountApi {
     // MARK: - Public Reads & Community / Signed Writes (async)
 
     /// B-BR-LOC-02/04. No authentication, URL cache, redirect or error containing the fix.
-    public func nearbyStations(latitude: Double, longitude: Double) async throws -> [NearbyStationMatch] {
+    public func nearbyStations(
+        latitude: Double, longitude: Double, radiusMeters: Int = 15_000, limit: Int = 10
+    ) async throws -> [NearbyStationMatch] {
         guard (-90...90).contains(latitude), (-180...180).contains(longitude),
+              (100...15_000).contains(radiusMeters), (1...100).contains(limit),
               let origin = environment.join("/v1/stations/nearby"),
               var components = URLComponents(url: origin, resolvingAgainstBaseURL: false) else {
             throw HttpClientError.invalidRequest
@@ -500,8 +503,8 @@ public final class AbastevoHttpClient: AuthAccountApi {
         components.queryItems = [
             URLQueryItem(name: "lat", value: String(latitude)),
             URLQueryItem(name: "lon", value: String(longitude)),
-            URLQueryItem(name: "radius_m", value: "15000"),
-            URLQueryItem(name: "limit", value: "10"),
+            URLQueryItem(name: "radius_m", value: String(radiusMeters)),
+            URLQueryItem(name: "limit", value: String(limit)),
         ]
         guard let url = components.url else { throw HttpClientError.invalidRequest }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
@@ -515,15 +518,15 @@ public final class AbastevoHttpClient: AuthAccountApi {
                 guard data.count < Self.maxResponseBytes else { throw HttpClientError.oversizedResponse }
                 data.append(byte)
             }
-            return try Self.decodeNearby(data)
+            return try Self.decodeNearby(data, limit: limit)
         } catch {
             throw HttpClientError.unavailable
         }
     }
 
-    static func decodeNearby(_ data: Data) throws -> [NearbyStationMatch] {
+    static func decodeNearby(_ data: Data, limit: Int = 10) throws -> [NearbyStationMatch] {
         let page = try publicDecoder().decode(StationPageWire.self, from: data)
-        guard page.items.count <= 10 else { throw HttpClientError.invalidJson }
+        guard page.items.count <= limit else { throw HttpClientError.invalidJson }
         return try page.items.map { row -> NearbyStationMatch in
             guard UUID(uuidString: row.stationId) != nil, !row.displayName.isEmpty,
                   let distance = row.distanceM, (0...15000).contains(distance) else {
@@ -537,11 +540,12 @@ public final class AbastevoHttpClient: AuthAccountApi {
         }.sorted { $0.distanceMeters < $1.distanceMeters }
     }
 
+    /// Pages of 100, the size of Android and the most the server gives. A cursor counts only for the size it came with.
     public func fetchStations(in municipality: Municipality, after cursor: String? = nil) async throws -> StationDirectoryPage {
         var query = [
             URLQueryItem(name: "state", value: municipality.state.rawValue),
             URLQueryItem(name: "municipality_code", value: municipality.ibgeCode),
-            URLQueryItem(name: "limit", value: "50"),
+            URLQueryItem(name: "limit", value: "100"),
         ]
         if let cursor {
             query.append(URLQueryItem(name: "cursor", value: cursor))

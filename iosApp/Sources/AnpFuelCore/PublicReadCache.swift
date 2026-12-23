@@ -109,6 +109,8 @@ public struct PublicReadCacheState: Codable, Equatable, Sendable {
 
 public final class PublicReadCache: @unchecked Sendable {
     public static let maxDirectories = 6
+    /// The map reads whole cities, and every other public read opens this same file.
+    public static let maxStations = 600
     public static let maxCommunityFeeds = 24
     public static let maxStationPrices = 300
 
@@ -129,7 +131,7 @@ public final class PublicReadCache: @unchecked Sendable {
             state.directories.removeAll { $0.origin == origin && $0.municipalityCode == municipalityCode }
             state.directories.insert(CachedDirectory(
                 origin: origin, municipalityCode: municipalityCode,
-                savedAtEpochSeconds: Int64(now.timeIntervalSince1970), stations: stations
+                savedAtEpochSeconds: Int64(now.timeIntervalSince1970), stations: Array(stations.prefix(Self.maxStations))
             ), at: 0)
             state.directories = Array(state.directories.prefix(Self.maxDirectories))
         }
