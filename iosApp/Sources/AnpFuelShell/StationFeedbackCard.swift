@@ -113,6 +113,7 @@ struct StationFeedbackCard: View {
             ratingStats = nil
             notice = nil
             intent = nil
+            safety.dismissNotice()
             await loadStats()
         }
         .onDisappear { activeWrite?.cancel() }

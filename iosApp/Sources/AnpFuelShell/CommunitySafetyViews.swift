@@ -313,7 +313,10 @@ struct CommunityBlockedUsersView: View {
             }
         }
         .pageTitle(String(localized: "android.blocked_users_title"))
-        .task(id: model.ownerGeneration) { await model.refreshBlockedUsers() }
+        .task(id: model.ownerGeneration) {
+            model.dismissNotice()
+            await model.refreshBlockedUsers()
+        }
         .alert(unblockTitle, isPresented: showsUnblock, presenting: pending) { user in
             Button(String(localized: "android.blocked_users_unblock"), action: { unblock(user) })
             Button(String(localized: "android.action_cancel"), role: .cancel) {}

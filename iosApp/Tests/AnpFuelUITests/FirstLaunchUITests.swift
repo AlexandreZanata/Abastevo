@@ -724,6 +724,12 @@ final class FirstLaunchUITests: XCTestCase {
         page("driver-profile", tab: "community", ["android.drivers_ranking", "*Ana Exemplo"], in: app)
         page("driver-mine", tab: "community", ["android.drivers_ranking", "android.drivers_mine"], in: app)
         page("new-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
+        // A guest hears first what the text still needs.
+        let publish = app.buttons[text("android.forum_topic_publish")].firstMatch
+        reach(publish, in: app)
+        publish.tap()
+        reach(app.staticTexts[text("android.forum_topic_validation_title_empty")].firstMatch, in: app)
+        capture(app, "new-topic-empty")
         page("bulletin", tab: "community", ["android.forum_card_title", "*Boletim de exemplo: gasolina comum"], in: app, parts: 2)
         XCTAssertEqual(app.state, .runningForeground)
     }

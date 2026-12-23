@@ -157,7 +157,10 @@ struct ForumPostRow<Destination: View>: View {
     var body: some View {
         let author = ForumAuthor(post: post)
         HStack(alignment: .top, spacing: 12) {
-            ForumAvatar(author: author)
+            // The text beside it names the same page to VoiceOver.
+            NavigationLink(destination: destination) { ForumAvatar(author: author) }
+                .buttonStyle(.plain)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 NavigationLink(destination: destination) {
                     VStack(alignment: .leading, spacing: 4) {

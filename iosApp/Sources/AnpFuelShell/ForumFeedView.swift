@@ -252,12 +252,16 @@ public struct ForumFeedSheetView: View {
 
     private func loadCategories() async {
         let scope = query.scope
-        if categoryScope != scope {
-            categoryScope = scope
-            categories = []
-            searchQuery = ""
-            showNewDraft = false
+        if let last = categoryScope, last != scope {
+            let owner = ForumTopicDraftOwner(origin: last.origin, accountId: last.accountId)
+            // Signing in from the form of a new topic returns to it with the text.
+            if !owner.keepsDraft(for: ForumTopicDraftOwner(origin: scope.origin, accountId: scope.accountId)) {
+                categories = []
+                searchQuery = ""
+                showNewDraft = false
+            }
         }
+        categoryScope = scope
         guard categories.isEmpty else { return }
         guard let client = try? viewModel.socialReadClient(),
               let loaded = try? await client.fetchForumCategories(),
@@ -317,7 +321,7 @@ public struct ForumFeedSheetView: View {
                 }
                 if case .httpStatus(404, _) = read { feed = ForumPageAccumulator() }
             }
-            if reset { showsOlderPosts = true }
+            if reset { showsOlderPosts = HttpClientError.isOffline(error) }
             issue = restartCursor ? String(localized: "forum.cursor_invalid") : ForumFeedback.describe(error)
         }
     }

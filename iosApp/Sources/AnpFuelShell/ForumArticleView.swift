@@ -57,6 +57,7 @@ public struct ForumPostDetailView: View {
             editing = nil
             removing = nil
             editingTopic = nil
+            safety.dismissNotice()
             await discussion.open(viewModel, reset: true)
         }
         .task(id: live) {
@@ -65,7 +66,10 @@ public struct ForumPostDetailView: View {
         .onChange(of: discussion.topicRemoved) { _, removed in
             if removed { dismiss() }
         }
-        .onDisappear { discussion.closeScreen() }
+        .onDisappear {
+            discussion.closeScreen()
+            safety.dismissNotice()
+        }
         .sheet(item: $editing) { comment in
             ForumEditCommentSheet(viewModel: viewModel, discussion: discussion, comment: comment)
         }
@@ -91,7 +95,7 @@ public struct ForumPostDetailView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             if post.kind == .topic, let owned = discussion.ownTopic {
                 Button { editingTopic = owned } label: { AbIcon("edit") }
-                    .disabled(discussion.isWriting || discussion.pendingNeedsReview || discussion.pending != nil)
+                    .disabled(discussion.isWriting || discussion.pendingNeedsReview)
                     .accessibilityLabel(String(localized: "android.forum_edit_topic"))
             }
             Button { Task { await discussion.open(viewModel, reset: false) } } label: { AbIcon("refresh") }
@@ -111,7 +115,7 @@ public struct ForumPostDetailView: View {
     private var page: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
-                ForumArticleNotices(viewModel: viewModel, safety: safety, discussion: discussion)
+                ForumArticleNotices(viewModel: viewModel, safety: safety, discussion: discussion, postId: post.id)
                 content
             }
             .padding(16)
@@ -186,11 +190,22 @@ private struct ForumArticleNotices: View {
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var safety: CommunitySafetyViewModel
     @ObservedObject var discussion: ForumDiscussionModel
+    let postId: String
+
+    /// The article stays on the screen while a newer read of it failed.
+    private var readNotice: String? {
+        if viewModel.isOfflineSimulation || (discussion.detail != nil && discussion.detailIsOffline) {
+            return String(localized: "android.forum_offline_notice")
+        }
+        return discussion.detail == nil ? nil : discussion.detailIssue
+    }
+
+    private var commentsInModeration: [CommunityOutboxItem] {
+        CommunityOutbox.commentsInModeration(viewModel.identity.items(of: .forumComment), postId: postId)
+    }
 
     var body: some View {
-        if viewModel.isOfflineSimulation || (discussion.detail != nil && discussion.detailIssue != nil) {
-            ForumNoticeCard(text: String(localized: "android.forum_offline_notice"), style: .plain)
-        }
+        if let readNotice { ForumNoticeCard(text: readNotice, style: .plain) }
         if let notice = discussion.actionNotice {
             if discussion.pendingNeedsReview {
                 ForumNoticeCard(text: notice, style: .error, retry: {
@@ -205,6 +220,11 @@ private struct ForumArticleNotices: View {
         }
         if let receipt = discussion.receipt {
             ForumNoticeCard(text: receipt, style: .plain, close: { discussion.dismissNotice() })
+        }
+        ForEach(commentsInModeration) { item in
+            ForumNoticeCard(text: String(localized: "android.forum_comment_pending_receipt"), style: .plain, close: {
+                viewModel.identity.discard(item.id)
+            })
         }
         if let notice = safety.notice {
             ForumNoticeCard(text: notice.label, style: .success, close: { safety.dismissNotice() })

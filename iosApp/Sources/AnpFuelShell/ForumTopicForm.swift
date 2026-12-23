@@ -188,8 +188,16 @@ private struct ForumSubmitLabel: View {
     }
 }
 
-/// Starts a topic. Without an account it stays as a draft on the device.
+/// Starts a topic. The form stays until the server takes it, so a refused text is never lost. Without an account it asks
+/// for sign-in and keeps the text.
 public struct ForumNewTopicSheetView: View {
+    /// The topic of the last press, in the queue that signs and sends it.
+    private struct Sent {
+        let id: String
+        let fields: ForumTopicDraftFields
+        let attemptsBefore: Int
+    }
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var viewModel: AppStateViewModel
@@ -200,8 +208,19 @@ public struct ForumNewTopicSheetView: View {
     @State private var failure: String?
     @State private var confirmsDiscard = false
     @State private var showsReceipt = false
+    @State private var aliasOffer = ForumAliasOffer()
+    @State private var sent: Sent?
 
-    private var hasDraft: Bool { fields != ForumTopicDraftFields() }
+    /// The name proposed from the account is not something the person wrote.
+    private var hasDraft: Bool {
+        var untouched = ForumTopicDraftFields()
+        untouched.alias = aliasOffer.offered
+        return fields != untouched
+    }
+
+    private var progress: ForumTopicProgress? { sent.flatMap { progress(of: $0) } }
+
+    private var isSending: Bool { progress == .sending }
 
     private var choices: [ForumTopicChoice] {
         (categories.isEmpty ? loadedCategories : categories).map { ForumTopicChoice(code: $0.code, name: $0.name) }
@@ -209,47 +228,116 @@ public struct ForumNewTopicSheetView: View {
 
     public var body: some View {
         NavigationStack {
-            CardPage(spacing: 16) {
-                if let failure { ForumFormProblem(text: failure, close: { self.failure = nil }) }
-                ForumTopicFields(fields: $fields, issue: $issue, categories: choices)
-                note(String(localized: "forum.moderation_notice"))
-                if viewModel.currentAccountIdOrNil == nil { note(String(localized: "forum.topic_draft")) }
-                Button(String(localized: "android.forum_topic_publish"), action: publish)
-                    .buttonStyle(.abastevoWideFilled)
-            }
-            .rootPageTitle(String(localized: "android.forum_new_topic"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PageBackButton { if hasDraft { confirmsDiscard = true } else { dismiss() } }
+            form
+                .rootPageTitle(String(localized: "android.forum_new_topic"))
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        PageBackButton { if hasDraft { confirmsDiscard = true } else { dismiss() } }
+                    }
                 }
-            }
-            .interactiveDismissDisabled(hasDraft)
-            .discardDraftAlert(isPresented: $confirmsDiscard) { dismiss() }
-            .forumTopicReceipt(isPresented: $showsReceipt) { dismiss() }
-            .task {
-                guard categories.isEmpty, let client = try? viewModel.socialReadClient(),
-                      let loaded = try? await client.fetchForumCategories(), !Task.isCancelled else { return }
-                loadedCategories = loaded
-            }
+                .interactiveDismissDisabled(hasDraft)
+                .discardDraftAlert(isPresented: $confirmsDiscard) {
+                    withdraw()
+                    dismiss()
+                }
+                .forumTopicReceipt(isPresented: $showsReceipt) { dismiss() }
+                .onChange(of: progress) { _, reached in follow(reached) }
+                .onChange(of: fields) { _, written in
+                    // The queue must not send later a text that the person has already changed.
+                    if let sent, sent.fields != written { withdraw() }
+                }
+                .onReceive(viewModel.profileHeader.$publicName) { name in
+                    guard sent == nil else { return }
+                    fields.alias = aliasOffer.text(replacing: fields.alias, with: name)
+                }
+                .task(id: viewModel.currentAccountIdOrNil) { await viewModel.profileHeader.open(on: viewModel) }
+                .task {
+                    guard categories.isEmpty, let client = try? viewModel.socialReadClient(),
+                          let loaded = try? await client.fetchForumCategories(), !Task.isCancelled else { return }
+                    loadedCategories = loaded
+                }
         }
     }
 
-    private func note(_ text: String) -> some View {
-        Text(text).font(.bodySmall).foregroundStyle(AbastevoTheme.muted(scheme))
+    private var form: some View {
+        CardPage(spacing: 16) {
+            if let failure { ForumFormProblem(text: failure, close: { self.failure = nil }) }
+            ForumTopicFields(fields: $fields, issue: $issue, categories: choices).disabled(isSending)
+            Text(String(localized: "forum.moderation_notice"))
+                .font(.bodySmall)
+                .foregroundStyle(AbastevoTheme.muted(scheme))
+            Button(action: publish) {
+                ForumSubmitLabel(title: String(localized: "android.forum_topic_publish"), isSending: isSending)
+            }
+            .buttonStyle(.abastevoWideFilled)
+            .disabled(isSending)
+        }
+    }
+
+    // MARK: - Sending
+
+    private func queued(_ id: String) -> CommunityOutboxItem? {
+        viewModel.identity.items(of: .forumTopic).first { $0.id == id }
+    }
+
+    private func progress(of topic: Sent) -> ForumTopicProgress? {
+        ForumTopicProgress(
+            queued(topic.id), attemptsBefore: topic.attemptsBefore, isDispatching: viewModel.identity.isDispatching
+        )
     }
 
     private func publish() {
         issue = fields.issue
         guard issue == nil, let category = fields.category else { return }
+        guard viewModel.currentAccountIdOrNil != nil else {
+            askForSignIn()
+            return
+        }
+        failure = nil
+        if let held = sent, let item = queued(held.id), ForumTopicProgress.sendsAgain(item, sameText: held.fields == fields) {
+            let again = Sent(id: held.id, fields: fields, attemptsBefore: item.attempts)
+            sent = again
+            viewModel.identity.retryNow(held.id)
+            follow(progress(of: again))
+            return
+        }
+        withdraw()
         switch viewModel.publishForumTopic(
             categoryCode: category, title: fields.title, body: fields.text, uf: fields.uf,
             municipalityIbge: fields.municipalityCode, fuel: fields.fuel, alias: fields.alias
         ) {
-        case .success:
-            if viewModel.currentAccountIdOrNil == nil { dismiss() } else { showsReceipt = true }
+        case .success(let item):
+            let first = Sent(id: item.id, fields: fields, attemptsBefore: 0)
+            sent = first
+            follow(progress(of: first))
         case .failure(let error):
             failure = error.localizedDescription
         }
+    }
+
+    private func follow(_ reached: ForumTopicProgress?) {
+        switch reached {
+        case .received:
+            failure = nil
+            showsReceipt = true
+        case .signInRequired:
+            withdraw()
+            askForSignIn()
+        case .failed(let problem):
+            failure = ForumFeedback.describe(problem)
+        case .sending, nil:
+            break
+        }
+    }
+
+    /// The text stays in the form. Publishing after the sign-in is another press, as on Android.
+    private func askForSignIn() { viewModel.activeSheet = .auth }
+
+    /// Takes a topic that the server has not accepted out of the queue.
+    private func withdraw() {
+        guard let topic = sent else { return }
+        sent = nil
+        if queued(topic.id)?.status != .accepted { viewModel.identity.discard(topic.id) }
     }
 }
 

@@ -48,7 +48,10 @@ public struct ForumCommentComposer: View {
                 box
             }
             if let problem { ForumNoticeCard(text: problem, style: .error, close: { self.problem = nil }) }
-            ForEach(mine) { outcome($0) }
+            // The receipt of an accepted comment is above the article (`ForumArticleNotices`).
+            ForEach(mine.filter { $0.status != .accepted }) { item in
+                FormCard { CommunityOutboxRow(viewModel: viewModel, item: item) }
+            }
         }
         .onChange(of: publishedIds) { _, ids in
             guard !ids.isEmpty else { return }
@@ -134,20 +137,6 @@ public struct ForumCommentComposer: View {
         .buttonStyle(.plain)
         .disabled(!isReady)
         .accessibilityLabel(String(localized: "android.forum_comment_publish"))
-    }
-
-    /// What became of a comment sent from this device: Android's receipt, or the row with its way out.
-    @ViewBuilder
-    private func outcome(_ item: CommunityOutboxItem) -> some View {
-        if item.status == .accepted {
-            if item.serverState != "PUBLISHED" {
-                ForumNoticeCard(text: String(localized: "android.forum_comment_pending_receipt"), style: .plain, close: {
-                    viewModel.identity.discard(item.id)
-                })
-            }
-        } else {
-            FormCard { CommunityOutboxRow(viewModel: viewModel, item: item) }
-        }
     }
 
     private func publish() {
