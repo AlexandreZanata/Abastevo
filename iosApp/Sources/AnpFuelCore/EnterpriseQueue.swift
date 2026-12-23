@@ -274,6 +274,8 @@ public enum EnterpriseQueueError: Error, Equatable, Sendable {
     case tripUnavailable
     /// The record no longer admits this command; nothing was saved.
     case recordUnavailable
+    /// A returned trip goes back only after every logbook entry has its final receipt (B-BR-EMP-782).
+    case entryNotReceived
 }
 
 /// Pure queue transitions: creation order, bounded retries with backoff and `Retry-After`,
@@ -679,6 +681,28 @@ public final class EnterprisePartitionStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return loadLocked(partition)
+    }
+
+    /// Every company this account holds on this device, in a stable order. Files of another account or server are not its own.
+    /// Nil when the directory itself cannot be read.
+    public func heldPartitions(accountId: String, origin: String) -> (snapshots: [EnterprisePartitionSnapshot], unchecked: Bool)? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard FileManager.default.fileExists(atPath: directory.path) else { return ([], false) }
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return nil }
+        var held: [EnterprisePartitionSnapshot] = []
+        var unchecked = false
+        for name in names.sorted() where name.hasSuffix(".json") {
+            guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
+                  let snapshot = try? JSONDecoder().decode(EnterprisePartitionSnapshot.self, from: data),
+                  snapshot.schemaVersion == EnterprisePartitionSnapshot.currentVersion,
+                  name == snapshot.partition.storageKey + ".json" else {
+                unchecked = true
+                continue
+            }
+            if snapshot.partition.accountId == accountId && snapshot.partition.origin == origin { held.append(snapshot) }
+        }
+        return (held, unchecked)
     }
 
     private func loadLocked(_ partition: EnterprisePartition) -> EnterprisePartitionSnapshot? {

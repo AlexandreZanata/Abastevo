@@ -333,6 +333,7 @@ public struct AccountManagementSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @State private var confirmDelete = false
+    @State private var asksSignOut = false
     @State private var keyBackup: AuthKeyBackup?
 
     public var body: some View {
@@ -381,10 +382,7 @@ public struct AccountManagementSheetView: View {
                 if let message = viewModel.authStatusMessage { PageNotice(text: message) }
                 if viewModel.currentAccountIdOrNil != nil {
                     RowsCard {
-                        SettingsRow(icon: "lock", title: String(localized: "android.auth_logout")) {
-                            viewModel.logout()
-                            dismiss()
-                        }
+                        SettingsRow(icon: "lock", title: String(localized: "android.auth_logout")) { asksSignOut = true }
                         RowDivider()
                         SettingsRow(
                             icon: "delete_outline", title: String(localized: "android.auth_delete_account"),
@@ -394,6 +392,10 @@ public struct AccountManagementSheetView: View {
                 }
             }
             .disabled(viewModel.isAuthWorking)
+            .companySignOut(isRequested: $asksSignOut, enterprise: viewModel.enterprise) {
+                viewModel.logout()
+                dismiss()
+            }
             .rootPageTitle(String(localized: "android.account_screen_title"))
             .task(id: viewModel.currentAccountIdOrNil) {
                 viewModel.accountAccess.loadProfile()

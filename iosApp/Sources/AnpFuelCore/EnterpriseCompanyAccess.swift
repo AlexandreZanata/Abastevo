@@ -178,7 +178,8 @@ public enum EnterpriseCompanyWire {
 
     /// Android `CompanyAccessClient.error`; context reads deny generically on any 403/404.
     public static func error(status: Int, code: String?, path: String) -> EnterpriseAccessError {
-        if path == contextsListPath || path == contextsReadPath, status == 403 || status == 404 {
+        // Own balances and own notices are withdrawn even on a denial that names no reason.
+        if path == contextsListPath || path == contextsReadPath || isOwnList(path), status == 403 || status == 404 {
             return .accessDenied
         }
         switch (status, code ?? "") {
@@ -196,6 +197,10 @@ public enum EnterpriseCompanyWire {
         case (429, _): return .rateLimited
         default: return .unavailable
         }
+    }
+
+    static func isOwnList(_ path: String) -> Bool {
+        path.hasSuffix("/" + EnterpriseReimbursementWire.route) || path.contains("/notifications/self/")
     }
 
     static func errorCode(_ json: [String: Any]?) -> String? {
@@ -649,6 +654,22 @@ public actor EnterpriseCompanyClient {
         return result
     }
 
+    /// The member's own data of one company. Nothing is asked with another account or server, and an answer that arrives
+    /// after the session changed belongs to nobody here.
+    func postForMember(
+        _ partition: EnterprisePartition, familyId: String, route: String, body: [String: Any]
+    ) async throws -> [String: Any] {
+        guard partition.origin == origin, let session = await sessions.liveSession(), session.accountId == partition.accountId,
+              session.familyId == familyId else { throw EnterpriseAccessError.accessDenied }
+        try Task.checkCancellation()
+        let path = "/v1/orgs/\(partition.organizationId)/\(route)"
+        let (json, owner) = try await post(path, body: body, expectedSession: session)
+        try Task.checkCancellation()
+        guard owner == partition.accountId, let live = await sessions.liveSession(),
+              live.accountId == owner, live.familyId == familyId else { throw EnterpriseAccessError.stale }
+        return json
+    }
+
     /// EMP-GPS-002: the member's own policy read has an empty payload and no location or trip input.
     public func trackingPolicy(
         partition: EnterprisePartition, membershipId: String, enrollmentId: String
@@ -738,7 +759,7 @@ public actor EnterpriseCompanyClient {
 
     private func send(_ path: String, body: [String: Any], channel current: Channel) async throws -> Data {
         // Login or a single channel reopen can suspend. Revalidate before a private policy read or an author resubmission.
-        if path.hasSuffix("/mine/resubmit") || path.hasSuffix("/tracking/policy/mine") {
+        if path.hasSuffix("/mine/resubmit") || path.hasSuffix("/tracking/policy/mine") || EnterpriseCompanyWire.isOwnList(path) {
             guard let live = await sessions.liveSession(), live.accountId == current.accountId,
                   live.familyId == current.familyId else { throw EnterpriseAccessError.stale }
             try Task.checkCancellation()

@@ -46,313 +46,154 @@ struct EnterpriseHubContent: View {
     let signedIn: Bool
     let openSignIn: () -> Void
     let usePersonal: () -> Void
+    @StateObject private var connection = EnterpriseConnection()
 
     var body: some View {
-        CardPage {
-            if !signedIn {
-                EmptyStateCard(
-                    icon: "business", message: String(localized: "enterprise.context.sign_in"),
-                    actionLabel: String(localized: "android.enterprise_invitation_sign_in"), action: openSignIn
-                )
-            } else if !enterprise.isOriginSupported {
+        CardPage(spacing: 16) {
+            if signedIn && !enterprise.isOriginSupported {
                 EmptyStateCard(icon: "business", message: String(localized: "enterprise.context.origin_unavailable"))
-            } else if let active = enterprise.active {
-                EnterpriseCompanySections(enterprise: enterprise, active: active)
+            } else if signedIn, let active = enterprise.active {
+                EnterpriseCompanySections(enterprise: enterprise, connection: connection, active: active, openSignIn: openSignIn, usePersonal: usePersonal)
             } else {
-                EnterpriseContextSections(enterprise: enterprise, usePersonal: usePersonal)
+                EnterpriseContextSections(enterprise: enterprise, connection: connection, signedIn: signedIn, openSignIn: openSignIn, usePersonal: usePersonal)
             }
-            if let notice = enterprise.notice {
-                PageSection(String(localized: "enterprise.notice")) {
-                    Text(notice).font(.bodySmall)
-                }
-            }
+            if let notice = enterprise.notice { PageNotice(text: notice) }
         }
         .onAppear {
+            connection.watch()
             enterprise.revalidate()
             if signedIn && enterprise.active == nil && !enterprise.contextsLoaded {
                 enterprise.refreshContexts()
             }
         }
-    }
-}
-
-// MARK: - Context selection
-
-struct EnterpriseContextSections: View {
-    @ObservedObject var enterprise: EnterpriseCoordinator
-    let usePersonal: () -> Void
-
-    var body: some View {
-        let offline = enterprise.isOfflineProbe() || enterprise.accessError == .offline
-        Text(String(localized: "android.enterprise_context_title"))
-            .font(.titleLarge)
-            .accessibilityAddTraits(.isHeader)
-        Text(String(localized: "android.enterprise_context_intro"))
-        Button(String(localized: "android.enterprise_context_personal"), action: usePersonal)
-            .buttonStyle(.abastevoWideFilled)
-            .accessibilityIdentifier("enterprise-context-personal")
-        if offline { reconnect }
-        if enterprise.isBusy {
-            ProgressView(String(localized: "android.enterprise_context_busy"))
-        }
-        if let error = enterprise.accessError, error != .offline {
-            Text(EnterpriseCoordinator.accessMessage(error)).foregroundStyle(AbastevoTheme.errorRed)
-        }
-        if !offline && enterprise.contextsLoaded && enterprise.contexts.isEmpty && enterprise.suspendedCompanies.isEmpty && !enterprise.isBusy {
-            Text(String(localized: "android.enterprise_context_empty"))
-        }
-        ForEach(enterprise.contexts) { context in
-            option(context)
-        }
-        ForEach(Array(enterprise.suspendedCompanies.enumerated()), id: \.offset) { entry in
-            EnterpriseSuspendedAccessCard(name: entry.element)
-        }
-        Button(String(localized: "android.enterprise_context_refresh")) { enterprise.refreshContexts() }
-            .buttonStyle(.abastevoWideFilled)
-            .disabled(enterprise.isBusy || enterprise.isOfflineProbe())
-        NavigationLink(String(localized: "android.enterprise_context_invitation")) {
-            EnterpriseInvitationView(enterprise: enterprise)
-        }
-        .buttonStyle(.abastevoWideText)
-        .disabled(enterprise.isBusy)
-    }
-
-    private var reconnect: some View {
-        let guidance = String(localized: "android.enterprise_context_reconnect")
-        return Text(guidance)
-            .accessibilityIdentifier("enterprise-context-reconnect")
-            .onAppear {
-                #if canImport(UIKit)
-                if UIAccessibility.isVoiceOverRunning {
-                    UIAccessibility.post(notification: .announcement, argument: guidance)
-                }
-                #endif
-            }
-    }
-
-    private func option(_ context: EnterpriseContextSummary) -> some View {
-        FormCard {
-            Text(context.name).font(.titleMedium)
-            EnterpriseModeNotice(mode: context.dataMode)
-            if let status = context.status, !context.offersNewWork {
-                Text(EnterpriseStatusLabels.title(status)).font(.labelLarge)
-                EnterpriseStatusNotice(status: status, observedAtMillis: enterprise.contextsObservedAtMillis)
-            }
-            Button(String(localized: "android.enterprise_context_select", defaultValue: "Enter \(context.name)")) {
-                enterprise.select(context)
-            }
-            .buttonStyle(.abastevoWideFilled)
-            .disabled(enterprise.isBusy || enterprise.isOfflineProbe())
-        }
+        .onDisappear { connection.stop() }
     }
 }
 
 // MARK: - Active company
 
+/// One action of the company home, as Android's `EnterpriseShortcut`: icon, whole label and arrow.
+struct EnterpriseShortcut<Destination: View>: View {
+    let title: String
+    let icon: String
+    var isPrimary = false
+    @ViewBuilder let destination: () -> Destination
+
+    var body: some View {
+        NavigationLink(destination: destination) {
+            HStack(spacing: 12) {
+                AbIcon(icon)
+                Text(title).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                AbIcon("chevron_right")
+            }
+        }
+        .buttonStyle(AbastevoButtonStyle(kind: isPrimary ? .filled : .outlined, wide: true))
+    }
+}
+
 struct EnterpriseCompanySections: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
+    @ObservedObject var connection: EnterpriseConnection
     let active: EnterpriseActiveCompany
+    let openSignIn: () -> Void
+    let usePersonal: () -> Void
+    @State private var isChoosing = false
 
     var body: some View {
         Text(String(localized: "android.enterprise_context_current", defaultValue: "You are in \(active.summary.name)"))
             .font(.headlineSmall)
             .accessibilityAddTraits(.isHeader)
-        if active.locked {
-            Text(String(localized: "enterprise.context.locked")).foregroundStyle(AbastevoTheme.errorRed)
-        } else {
-            Text(String(localized: "android.enterprise_context_confirmed"))
-        }
+        status
         if let status = active.summary.status, !active.summary.offersNewWork {
-            FormCard {
-                Text(EnterpriseStatusLabels.title(status)).font(.labelLarge)
+            FormCard(spacing: 12) {
                 EnterpriseStatusNotice(status: status, observedAtMillis: active.statusObservedAtMillis)
             }
         }
         EnterpriseModeNotice(mode: active.summary.dataMode)
+        Button(String(localized: "android.enterprise_context_switch")) {
+            isChoosing = true
+            enterprise.refreshContexts()
+        }
+        .accessibilityIdentifier("enterprise-context-switch")
+        .sheet(isPresented: $isChoosing) { chooser }
+        // Another company, or none, ends the choice; the page behind already shows it.
+        .onChange(of: active.confirmedAtMillis) { _, _ in isChoosing = false }
         if let guide = enterprise.currentPanelGuide {
             EnterprisePanelCard(enterprise: enterprise, link: .management(guide),
                                 generation: enterprise.panelGeneration, code: .constant(""))
         }
         EnterpriseSyncHomeCard(enterprise: enterprise)
-        if !active.locked {
-            areas
-        }
-        Text(String(localized: "android.enterprise_context_ownership")).font(.bodySmall)
-        Button(String(localized: "android.enterprise_context_switch")) {
-            enterprise.leaveCompany()
-            enterprise.refreshContexts()
-        }
-        .buttonStyle(.abastevoWideText)
+        Text(String(localized: "android.enterprise_context_ownership")).font(.bodyMedium)
+        if !active.locked { areas }
     }
 
+    @ViewBuilder
+    private var status: some View {
+        if !connection.isConnected { EnterpriseLiveText(String(localized: "android.enterprise_context_offline")) }
+        if active.locked {
+            Text(String(localized: "enterprise.context.locked")).foregroundStyle(AbastevoTheme.errorRed)
+        } else {
+            Text(String(localized: "android.enterprise_context_confirmed"))
+        }
+    }
+
+    /// Android's bottom sheet over the company: closing it changes nothing.
+    private var chooser: some View {
+        NavigationStack {
+            CardPage(spacing: 16) {
+                EnterpriseContextSections(
+                    enterprise: enterprise, connection: connection, signedIn: true, openSignIn: {
+                        isChoosing = false
+                        openSignIn()
+                    }, usePersonal: {
+                        isChoosing = false
+                        enterprise.leaveCompany()
+                        usePersonal()
+                    }
+                )
+                Button(String(localized: "android.enterprise_context_close")) { isChoosing = false }
+                    .buttonStyle(.abastevoWideText)
+                    .accessibilityIdentifier("enterprise-context-close")
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .abastevoDefaults()
+        .presentationDragIndicator(.visible)
+    }
+
+    /// Android's order. Tracking appears only where the pilot allows it.
     @ViewBuilder
     private var areas: some View {
         let partition = active.partition
         let membership = active.summary.membershipId
-        homeCard(
-            String(localized: "android.enterprise_trips_title"), copy: String(localized: "android.enterprise_trips_home_copy"),
-            open: String(localized: "android.enterprise_trips_open")
-        ) {
+        EnterpriseShortcut(title: String(localized: "android.enterprise_trips_open"), icon: "route", isPrimary: true) {
             EnterpriseTripsView(enterprise: enterprise, partition: partition, membershipId: membership)
         }
-        homeCard(
-            String(localized: "android.enterprise_checklists_title"), copy: String(localized: "android.enterprise_checklists_home_copy"),
-            open: String(localized: "android.enterprise_checklists_open")
-        ) {
+        EnterpriseShortcut(title: String(localized: "android.enterprise_checklists_open"), icon: "assignment_turned_in") {
             EnterpriseChecklistsView(enterprise: enterprise, partition: partition, membershipId: membership)
         }
-        homeCard(
-            String(localized: "android.enterprise_fuelings_title"), copy: String(localized: "android.enterprise_fuelings_home_copy"),
-            open: String(localized: "android.enterprise_fuelings_open_list")
-        ) {
+        EnterpriseShortcut(title: String(localized: "android.enterprise_fuelings_open_list"), icon: "local_gas_station") {
             EnterpriseFuelingsView(enterprise: enterprise, partition: partition, membershipId: membership)
         }
-        homeCard(
-            String(localized: "android.enterprise_expenses_title"), copy: String(localized: "android.enterprise_expenses_home_copy"),
-            open: String(localized: "android.enterprise_expenses_open_list")
-        ) {
+        EnterpriseShortcut(title: String(localized: "android.enterprise_expenses_open_list"), icon: "receipt_long") {
             EnterpriseExpensesView(enterprise: enterprise, company: active)
         }
-        homeCard(
-            String(localized: "android.enterprise_assets_title"), copy: String(localized: "android.enterprise_assets_home_copy"),
-            open: String(localized: "android.enterprise_assets_open")
-        ) {
-            EnterpriseAssetsView(enterprise: enterprise, partition: partition, membershipId: membership)
+        EnterpriseShortcut(title: String(localized: "android.enterprise_reimbursements_open"), icon: "payments") {
+            EnterpriseReimbursementsView(enterprise: enterprise, company: active)
+        }
+        EnterpriseShortcut(title: String(localized: "android.enterprise_notices_open"), icon: "notifications") {
+            EnterpriseNoticesView(enterprise: enterprise, company: active)
         }
         if enterprise.canShowTrackingPolicy(for: active) {
-            FormCard {
-                Text(String(localized: "android.enterprise_tracking_mine_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
-                Text(String(localized: "enterprise.tracking_off")).font(.bodySmall)
-                NavigationLink(String(localized: "android.enterprise_tracking_indicator_open")) {
-                    EnterpriseTrackingView(enterprise: enterprise, company: active)
-                }
-                .buttonStyle(.abastevoWideFilled)
+            EnterpriseShortcut(title: String(localized: "android.enterprise_tracking_indicator_open"), icon: "my_location") {
+                EnterpriseTrackingView(enterprise: enterprise, company: active)
             }
+            // Android can record where the pilot allows it; the iPhone never does, so the page says it here too.
+            Text(String(localized: "enterprise.tracking_off")).font(.bodySmall)
         }
-    }
-
-    /// One area of the company: what it is for and the button that opens it, as on Android's company home.
-    private func homeCard<Destination: View>(
-        _ title: String, copy: String, open: String, @ViewBuilder destination: @escaping () -> Destination
-    ) -> some View {
-        FormCard {
-            Text(title).font(.titleMedium).accessibilityAddTraits(.isHeader)
-            Text(copy)
-            NavigationLink(open, destination: destination).buttonStyle(.abastevoWideFilled)
+        EnterpriseShortcut(title: String(localized: "android.enterprise_assets_open"), icon: "directions_car") {
+            EnterpriseAssetsView(enterprise: enterprise, partition: partition, membershipId: membership)
         }
-    }
-}
-
-// MARK: - Invitation
-
-struct EnterpriseInvitationView: View {
-    @ObservedObject var enterprise: EnterpriseCoordinator
-    @Environment(\.dismiss) private var dismiss
-    @State private var code = ""
-    @State private var consented = false
-
-    var body: some View {
-        CardPage {
-            if let result = enterprise.invitationResult {
-                EnterpriseModeNotice(mode: result.dataMode)
-                PageSection {
-                    if result.isActive {
-                        Text(String(localized: "android.enterprise_invitation_active"))
-                    } else if result.awaitsConfirmation {
-                        Text(String(localized: "android.enterprise_invitation_pending"))
-                    } else {
-                        Text(String(localized: "android.enterprise_invitation_declined"))
-                    }
-                    Button(String(localized: "android.enterprise_context_my_companies")) {
-                        enterprise.restartInvitation()
-                        enterprise.refreshContexts()
-                        dismiss()
-                    }
-                    Button(String(localized: "android.enterprise_invitation_restart")) {
-                        enterprise.restartInvitation()
-                        code = ""
-                        consented = false
-                    }
-                }
-            } else if let preview = enterprise.invitationPreview {
-                EnterpriseModeNotice(mode: preview.dataMode)
-                PageSection {
-                    Text(preview.organizationName).font(.titleLarge)
-                    Text(preview.legalEntityVerified ? String(localized: "android.enterprise_invitation_verified") : String(localized: "android.enterprise_invitation_unverified"))
-                        .foregroundStyle(.secondary)
-                } header: {
-                    Text(String(localized: "android.enterprise_invitation_title"))
-                }
-                PageSection(String(localized: "android.enterprise_invitation_roles")) {
-                    ForEach(preview.grants, id: \.self) { grant in
-                        let role = EnterpriseCoordinator.roleLabel(grant.role)
-                        let scope = grant.scope == "ORG"
-                            ? String(localized: "android.enterprise_scope_organization")
-                            : String(localized: "android.enterprise_scope_self")
-                        Text(String(localized: "android.enterprise_invitation_role_scope", defaultValue: "\(role) · \(scope)"))
-                    }
-                }
-                PageSection {
-                    Text(String(localized: "android.enterprise_invitation_privacy"))
-                        .font(.bodySmall)
-                    if preview.confirmationRequired {
-                        Text(String(localized: "android.enterprise_invitation_confirmation_required"))
-                            .font(.bodySmall)
-                    }
-                    Toggle(String(localized: "android.enterprise_invitation_consent"), isOn: $consented)
-                    Button(enterprise.invitationRetryAccept == true ? String(localized: "android.enterprise_invitation_retry") : String(localized: "android.enterprise_invitation_accept")) {
-                        enterprise.decideInvitation(accept: true)
-                    }
-                    .buttonStyle(.abastevoWideFilled)
-                    .disabled(!consented || enterprise.invitationBusy || enterprise.invitationRetryAccept == false)
-                    Button(enterprise.invitationRetryAccept == false ? String(localized: "android.enterprise_invitation_retry") : String(localized: "android.enterprise_invitation_decline")) {
-                        enterprise.decideInvitation(accept: false)
-                    }
-                    .disabled(enterprise.invitationBusy || enterprise.invitationRetryAccept == true)
-                    Button(String(localized: "android.enterprise_invitation_restart")) {
-                        enterprise.restartInvitation()
-                        consented = false
-                    }
-                    .disabled(enterprise.invitationBusy)
-                }
-            } else {
-                if code.isEmpty && !enterprise.invitationBusy {
-                    Button(String(localized: "android.enterprise_context_my_companies")) {
-                        guard code.isEmpty, !enterprise.invitationBusy, enterprise.accountId != nil,
-                              !enterprise.isOfflineProbe(), !enterprise.isBusy else { return }
-                        enterprise.restartInvitation()
-                        enterprise.refreshContexts()
-                        dismiss()
-                    }
-                    .buttonStyle(.abastevoWideOutlined)
-                    .accessibilityIdentifier("company.pilot.lookup")
-                    .disabled(enterprise.isOfflineProbe() || enterprise.isBusy)
-                }
-                PageSection {
-                    Text(String(localized: "android.enterprise_invitation_intro"))
-                    FormField(String(localized: "android.enterprise_invitation_code_label"), text: $code)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled(true)
-                    Button(String(localized: "android.enterprise_invitation_preview")) {
-                        enterprise.previewInvitation(code: code)
-                    }
-                    .buttonStyle(.abastevoWideFilled)
-                    .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || enterprise.invitationBusy)
-                } footer: {
-                    Text(String(localized: "android.enterprise_invitation_offline"))
-                }
-                if code.isEmpty && !enterprise.invitationBusy {
-                    EnterprisePanelCard(enterprise: enterprise, link: .application, generation: enterprise.panelGeneration, code: $code)
-                }
-            }
-            if enterprise.invitationBusy {
-                ProgressView(String(localized: "android.enterprise_invitation_busy")).frame(maxWidth: .infinity)
-            }
-            if let error = enterprise.invitationError {
-                PageNotice(text: EnterpriseCoordinator.accessMessage(error), isError: true)
-            }
-        }
-        .pageTitle(String(localized: "android.enterprise_invitation_title"))
     }
 }
 

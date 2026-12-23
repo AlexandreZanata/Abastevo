@@ -43,6 +43,8 @@ public final class EnterpriseCoordinator: ObservableObject {
     /// Names of the companies that suspended this account's access; display only (B-BR-EMP-644).
     @Published private(set) var suspendedCompanies: [String] = []
     @Published private(set) var contextsObservedAtMillis: Int64?
+    /// Unsent work per company on this device, counted when the choice of company opens (B-BR-EMP-785).
+    @Published private(set) var waitingWork = EnterpriseDeviceWork.none
     @Published public private(set) var isBusy = false
     @Published public private(set) var accessError: EnterpriseAccessError?
     @Published public private(set) var notice: String?
@@ -66,7 +68,7 @@ public final class EnterpriseCoordinator: ObservableObject {
     /// Set by the owning view model; an offline simulation pauses network work.
     public var isOfflineProbe: @MainActor () -> Bool = { false }
 
-    private let sessions: AuthFlowSessionSource
+    let sessions: AuthFlowSessionSource
     private let identity: IdentityCoordinator
     private let store: EnterprisePartitionStore
     private let uploads: UrlSessionSignedExchange
@@ -80,6 +82,8 @@ public final class EnterpriseCoordinator: ObservableObject {
     private static let missionProcessID = UUID()
     private var deliveryTask: Task<Void, Never>?
     private var deliveryToken: UUID?
+    /// A company that is not selected, while "Send now" delivers its records before the account leaves.
+    private var heldDelivery: EnterprisePartition?
     private var wakeTask: Task<Void, Never>?
     private var invitationCode: String?
     private var invitationDecision: (accept: Bool, operationId: String)?
@@ -107,7 +111,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         EnterpriseSyncClient(transport: identity.signedTransport, sessions: sessions, uploads: uploads)
     }
 
-    private func companyClient() -> EnterpriseCompanyClient {
+    func companyClient() -> EnterpriseCompanyClient {
         if company.origin != origin {
             company = EnterpriseCompanyClient(origin: origin, exchange: companyExchange, sessions: sessions)
         }
@@ -133,6 +137,7 @@ public final class EnterpriseCoordinator: ObservableObject {
         contextsLoaded = false
         suspendedCompanies = []
         contextsObservedAtMillis = nil
+        waitingWork = .none
     }
 
     /// Logout, account deletion or an origin switch: all company data leaves this device.
@@ -1458,9 +1463,62 @@ public final class EnterpriseCoordinator: ObservableObject {
         deliveryTask?.cancel()
         deliveryTask = nil
         deliveryToken = nil
+        heldDelivery = nil
         wakeTask?.cancel()
         wakeTask = nil
         isDelivering = false
+    }
+
+    // MARK: - Work of every company on this device
+
+    /// Counts and a size only. A read that fails is announced as unchecked and never as nothing.
+    func deviceWork() -> EnterpriseDeviceWork {
+        guard let accountId, isOriginSupported else { return .none }
+        return store.deviceWork(accountId: accountId, origin: origin)
+    }
+
+    func countWaitingWork() {
+        waitingWork = deviceWork()
+    }
+
+    /// B-BR-EMP-783: "Send now" offers the held work of every company of this account once, each with its own device
+    /// contact and enrollment. No company is selected by it, and what is not confirmed stays here.
+    func deliverEveryCompany() async {
+        #if DEBUG && targetEnvironment(simulator)
+        if InterfaceTestData.showsCompany { return }
+        #endif
+        guard !isOfflineProbe(), let account = accountId, isOriginSupported else { return }
+        let token = generation
+        deliverNow()
+        await deliveryTask?.value
+        let companies = store.heldPartitions(accountId: account, origin: origin)?.snapshots ?? []
+        for held in companies where held.partition != active?.partition && EnterprisePartitionWork(held).items > 0 {
+            await deliverHeld(held, generation: token)
+        }
+    }
+
+    private func deliverHeld(_ held: EnterprisePartitionSnapshot, generation token: UUID) async {
+        guard let known = held.enrollment, let mode = held.companyMode,
+              let contact = try? await syncClient.confirmDevice(partition: held.partition, membershipId: held.membershipId, known: known, mode: mode),
+              generation == token, deliveryTask == nil, contact.enrollment.enrollmentId == known.enrollmentId,
+              accountId == held.partition.accountId, origin == held.partition.origin else { return }
+        switch contact.verdict {
+        case .erase: return store.erase(held.partition)
+        case .lock: mutate(held.partition) { $0.locked = true }
+        case .active: break
+        }
+        let company = EnterpriseActiveCompany(
+            partition: held.partition,
+            summary: EnterpriseContextSummary(organizationId: held.partition.organizationId, membershipId: held.membershipId, name: "",
+                                              status: nil, dataMode: mode),
+            employeeId: nil, enrollment: known, confirmedAtMillis: Self.nowMillis(), statusObservedAtMillis: Self.nowMillis(), locked: held.locked
+        )
+        let delivery = UUID()
+        deliveryToken = delivery
+        heldDelivery = held.partition
+        isDelivering = true
+        deliveryTask = Task { [weak self] in await self?.drain(company, token: delivery) }
+        await deliveryTask?.value
     }
 
     private func drain(_ current: EnterpriseActiveCompany, token: UUID) async {
@@ -1468,6 +1526,7 @@ public final class EnterpriseCoordinator: ObservableObject {
             if deliveryToken == token {
                 deliveryToken = nil
                 deliveryTask = nil
+                heldDelivery = nil
                 isDelivering = false
                 scheduleWake()
             }
@@ -1596,6 +1655,10 @@ public final class EnterpriseCoordinator: ObservableObject {
     }
 
     private func attachmentDeliveryIsCurrent(_ current: EnterpriseActiveCompany, token: UUID) -> Bool {
+        if heldDelivery == current.partition {
+            return deliveryToken == token && !Task.isCancelled && !isOfflineProbe() && accountId == current.partition.accountId &&
+                origin == current.partition.origin && store.load(current.partition)?.locked == false
+        }
         guard let active else { return false }
         return deliveryToken == token && !Task.isCancelled && !isOfflineProbe() && !active.locked &&
             accountId == current.partition.accountId && active.partition == current.partition &&
@@ -1946,12 +2009,39 @@ extension EnterpriseCoordinator {
             )
         } catch EnterpriseQueueError.full {
             throw AppValidationError(String(localized: "enterprise.queue.full"))
+        } catch EnterpriseQueueError.entryNotReceived {
+            throw AppValidationError(String(localized: "android.enterprise_review_trip_entry_waiting"))
         } catch {
             throw AppValidationError(String(localized: "enterprise.trip_transition.changed"))
         }
         guard store.save(held) else { throw AppValidationError(String(localized: "enterprise.queue.save_failed")) }
         snapshot = held
         deliverNow()
+    }
+
+    /// B-BR-EMP-782: a note for the exact return on the screen, with the finish's own declaration of time.
+    func addReturnedNote(
+        _ binding: EnterpriseTripReviewBinding, returning review: EnterpriseTripAuthorReview, text: String
+    ) -> Result<Void, AppValidationError> {
+        guard tripReviewBinding(binding.tripId) == binding, allowsTripResubmission, var held = snapshot else {
+            return .failure(AppValidationError(Self.accessMessage(.stale)))
+        }
+        do {
+            try held.enqueueReturnedNote(
+                operationId: EnterpriseValues.newId(), eventId: EnterpriseValues.newId(), returning: review, text: text,
+                summary: EnterpriseTripLabels.event(.note), nowMillis: Self.nowMillis()
+            )
+        } catch EnterpriseQueueError.full {
+            return .failure(AppValidationError(String(localized: "enterprise.queue.full")))
+        } catch is EnterpriseOperationError {
+            return .failure(AppValidationError(String(localized: "android.enterprise_trips_capture_invalid")))
+        } catch {
+            return .failure(Self.validation(error))
+        }
+        guard store.save(held) else { return .failure(AppValidationError(String(localized: "enterprise.queue.save_failed"))) }
+        snapshot = held
+        deliverNow()
+        return .success(())
     }
 
     /// A fresh read is mandatory even when the screen already contains a return.

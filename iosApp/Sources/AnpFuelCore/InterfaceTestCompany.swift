@@ -167,6 +167,52 @@ public extension InterfaceTestData {
         )
     }
 
+    /// What the invented company still owes the invented member, read by the same rules as a real answer.
+    static func reimbursements(history: Bool) throws -> EnterpriseReimbursementPage {
+        func cost(_ number: Int, _ category: String, day: String, due: Int, paid: Int, state: String) -> [String: Any] {
+            [
+                "expense_id": "00000000-0000-4000-8000-00000000046\(number)", "source": category == "FUEL" ? "FUELING" : "DIRECT",
+                "category": category, "asset_id": truckId, "reporting_day": day, "employee_id": employeeId,
+                "employee_name": "Motorista exemplo", "state": state, "revision": 1, "due_centavos": String(due),
+                "paid_centavos": String(paid), "remaining_centavos": String(max(0, due - paid)),
+            ]
+        }
+        var rows = [
+            cost(1, "TOLL", day: "2026-12-18", due: 2_480, paid: 0, state: "OPEN"),
+            cost(2, "FUEL", day: "2026-12-15", due: 110_500, paid: 60_000, state: "PARTIALLY_SETTLED"),
+        ]
+        if history { rows.append(cost(3, "PARKING", day: "2026-12-02", due: 1_800, paid: 1_800, state: "SETTLED")) }
+        return try EnterpriseReimbursementWire.page(
+            ["items": rows, "open_records": 2, "open_centavos": "52980", "next_cursor": "", "data_mode": "SYNTHETIC"],
+            employeeId: employeeId, history: history
+        )
+    }
+
+    private static func noticeRow(_ number: Int, _ kind: String, _ params: [String: Any], isRead: Bool) -> [String: Any] {
+        [
+            "id": "00000000-0000-4000-8000-00000000047\(number)", "kind": kind, "template": kind, "params": params, "link_path": NSNull(),
+            "created_at": "2026-12-1\(9 - number)T12:00:00Z", "read_at": isRead ? "2026-12-19T13:00:00Z" as Any : NSNull(),
+        ]
+    }
+
+    static func notices(unreadOnly: Bool) throws -> EnterpriseNoticePage {
+        var rows = [
+            noticeRow(1, "exp.reimbursement.changed", ["change": "PAYMENT"], isRead: false),
+            noticeRow(2, "appr.record.decided", ["record": "FUELING", "outcome": "RETURNED"], isRead: false),
+        ]
+        if !unreadOnly {
+            rows.append(noticeRow(3, "data.watch.changed", ["change": "DECREASE", "source": "ANP", "survey_end": "2026-12-12"], isRead: true))
+        }
+        return try EnterpriseNoticeWire.page(["notices": rows, "next_cursor": "", "data_mode": "SYNTHETIC"], unreadOnly: unreadOnly)
+    }
+
+    static func readNotice(_ id: String) throws -> EnterpriseNotice {
+        guard let known = try notices(unreadOnly: false).items.first(where: { $0.id == id }),
+              let read = EnterpriseNotice(id: known.id, subject: known.subject, createdAtMillis: known.createdAtMillis,
+                                          readAtMillis: known.createdAtMillis + 60_000) else { throw EnterpriseAccessError.unavailable }
+        return read
+    }
+
     /// A synthetic completed trip exercised through the real journal and without a location source.
     static func withTrackingHistory(_ held: EnterprisePartitionSnapshot) -> EnterprisePartitionSnapshot {
         guard let index = held.trips.firstIndex(where: { $0.finishOperationId != nil }),

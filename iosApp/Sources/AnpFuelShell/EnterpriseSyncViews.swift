@@ -6,7 +6,7 @@ struct EnterpriseSyncHomeCard: View {
     @ObservedObject var enterprise: EnterpriseCoordinator
 
     var body: some View {
-        FormCard {
+        FormCard(spacing: 12) {
             Text(String(localized: "android.enterprise_sync_title")).font(.titleMedium).accessibilityAddTraits(.isHeader)
             Text(String(localized: "android.enterprise_sync_local_scope"))
             if let overview = enterprise.snapshot.map(EnterpriseSyncOverview.init) {
@@ -25,7 +25,7 @@ struct EnterpriseSyncHomeCard: View {
             NavigationLink(String(localized: "android.enterprise_sync_open")) {
                 EnterpriseSyncView(enterprise: enterprise)
             }
-            .buttonStyle(.abastevoWideFilled)
+            .buttonStyle(.abastevoWideOutlined)
         }
     }
 }
