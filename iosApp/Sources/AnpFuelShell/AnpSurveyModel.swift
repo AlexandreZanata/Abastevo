@@ -599,6 +599,11 @@ public final class AnpSurveyModel: ObservableObject {
         return settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
     }
 
+    /// Reads the answer without asking, for an alert that is already on.
+    func priceDropNoticesAreDenied() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
+
     func cancelVehiclePriceDrop(vehicleId: String) {
         let id = VehiclePriceDropRule.notificationIdentifier(vehicleId: vehicleId)
         let center = UNUserNotificationCenter.current()
