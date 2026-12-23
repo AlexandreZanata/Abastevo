@@ -74,7 +74,7 @@ class CoinsWalletTest {
             Case("turned off with a balance", true, current(wallet(enabled = false)), off, CoinsProgram.Unavailable),
             Case("signed in, not joined", true, current(left), on, CoinsProgram.NotJoined(true, left)),
             Case("offline, joined before", true, last(true, true), offline, CoinsProgram.Joined(65, 20, null, NOW)),
-            Case("offline, not joined before", true, last(true, false), offline, CoinsProgram.NotJoined(true)),
+            Case("offline, not joined before", true, last(true, false), offline, CoinsProgram.NotJoined(true, null, 65, 20, NOW)),
             Case("offline, off before", true, last(false, true), offline, CoinsProgram.Unavailable),
             Case("wallet route missing", true, CoinsWalletView.Failed(CoinsFailure.OFF), on, CoinsProgram.Unavailable),
             Case("membership unknown", true, CoinsWalletView.Failed(CoinsFailure.OFFLINE), on, CoinsProgram.Unavailable),

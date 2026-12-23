@@ -76,7 +76,7 @@ internal fun headerCoins(program: CoinsProgram, onNavigate: (String) -> Unit) =
 /** The balance to show; null invites to join. */
 private fun balanceOf(program: CoinsProgram): Int? = when (program) {
     is CoinsProgram.Joined -> program.balance
-    is CoinsProgram.NotJoined -> program.wallet?.balance?.takeIf { program.hasWallet }
+    is CoinsProgram.NotJoined -> program.balance.takeIf { program.hasWallet }
     CoinsProgram.Unavailable -> null
 }
 

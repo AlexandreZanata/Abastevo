@@ -48,7 +48,7 @@ class CoinsJoinViewModel @Inject constructor(
     }
 
     fun onResumed() {
-        if (saved.remove<Boolean>(AWAITING_SIGN_IN) == true && account.signedIn) afterSignIn()
+        if (saved.remove<Boolean>(AWAITING_SIGN_IN) == true && account.signedIn) afterSignIn(returned = true)
     }
 
     /** Whatever the person answered, the choice to join stands. */
@@ -56,11 +56,22 @@ class CoinsJoinViewModel @Inject constructor(
         if (mutable.value.step == CoinsJoinStep.LOCATION) join()
     }
 
-    private fun afterSignIn() {
+    /** [returned] from the sign-in screen: a session that still fails is told, never sent there again by itself. */
+    private fun afterSignIn(returned: Boolean = false) {
         mutable.value = CoinsJoinUiState(CoinsJoinStep.JOINING)
         viewModelScope.launch {
-            val wallet = (account.wallet() as? CoinsWalletView.Current)?.wallet
+            val view = account.wallet()
+            val wallet = (view as? CoinsWalletView.Current)?.wallet
+            val failure = when (view) {
+                is CoinsWalletView.Failed -> view.failure
+                is CoinsWalletView.LastKnown -> view.failure
+                is CoinsWalletView.Current -> null
+                null -> CoinsFailure.SESSION_REQUIRED
+            }
             when {
+                // Android's question comes only before a joining that can work.
+                failure == CoinsFailure.SESSION_REQUIRED && !returned -> mutable.value = CoinsJoinUiState(CoinsJoinStep.SIGN_IN)
+                failure != null -> mutable.value = CoinsJoinUiState(error = failure)
                 // Someone who joined on another phone or before a new sign-in has nothing to decide here.
                 wallet?.membership?.joined == true && wallet.enabled -> mutable.value = CoinsJoinUiState(CoinsJoinStep.JOINED)
                 wallet?.enabled == false -> mutable.value = CoinsJoinUiState(error = CoinsFailure.OFF)
