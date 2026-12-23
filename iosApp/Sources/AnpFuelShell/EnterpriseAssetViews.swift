@@ -371,6 +371,10 @@ private struct EnterpriseReadingCard: View {
         FormField(EnterpriseLabels.meter(meter.kind), text: $raw)
             .keyboardType(.decimalPad)
             .accessibilityIdentifier("enterprise-reading-value")
+            // A refusal stays while it is corrected; "saved" does not speak for the next value.
+            .onChange(of: raw) { _, text in
+                if !text.isEmpty, message == String(localized: "android.enterprise_readings_saved") { message = nil }
+            }
         if isBelow {
             Text(String(localized: "android.enterprise_readings_below"))
         }

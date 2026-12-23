@@ -93,6 +93,10 @@ private struct EnterpriseExpenseDraft {
     var paid = ""
     var company = ""
 
+    var hasAmounts: Bool {
+        !paid.trimmingCharacters(in: .whitespaces).isEmpty && !company.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
     init(_ values: EnterpriseExpenseValues? = nil) {
         guard let values else { return }
         category = values.category
@@ -225,7 +229,7 @@ private struct EnterpriseExpenseView: View {
             if let notice { Text(notice).enterpriseError() }
             Button(String(localized: "android.enterprise_expenses_save"), action: save)
                 .buttonStyle(.abastevoWideFilled)
-                .disabled(preparing || stale || draft.category == nil || draft.payer == nil)
+                .disabled(preparing || stale || draft.category == nil || draft.payer == nil || !draft.hasAmounts)
                 .accessibilityIdentifier("enterprise-expense-save")
             Button(String(localized: "android.enterprise_expenses_cancel")) { dismiss() }
                 .buttonStyle(.abastevoWideText)
@@ -306,7 +310,8 @@ private struct EnterpriseExpenseDetail: View {
         }
         .privacySensitive()
         .onDisappear { clearReview() }
-        .onChange(of: phase) { _, value in if value != .active { clearReview() } }
+        // A call or Control Center only hides the decision; what the driver typed stays until the app is left.
+        .onChange(of: phase) { _, value in if value == .background { clearReview() } }
         .onChange(of: current) { _, value in if lookup != value { clearReview() } }
     }
 
@@ -445,7 +450,7 @@ private struct EnterpriseExpenseDetail: View {
             defer { if !Task.isCancelled { request = nil } }
             do {
                 let result = try await enterprise.checkExpenseReview(binding, previous: decision, correction: command)
-                guard !Task.isCancelled, phase == .active, lookup == binding,
+                guard !Task.isCancelled, phase != .background, lookup == binding,
                       enterprise.expenseReviewBinding(operationId) == binding else { return }
                 if result.decision != decision {
                     pending = nil

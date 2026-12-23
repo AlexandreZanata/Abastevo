@@ -441,7 +441,8 @@ private struct EnterpriseFuelingDetail: View {
             }
         }
         .pageTitle(String(localized: "android.enterprise_fuelings_title"))
-        .onDisappear { clearReview() }
+        // The change form covers this page; its return shows the same decision with the driver's change below.
+        .onDisappear { if changing == nil { clearReview() } }
         .onChange(of: phase) { _, value in
             if value != .active { clearReview() }
         }
