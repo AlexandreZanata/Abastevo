@@ -121,9 +121,11 @@ struct AbastevoButtonStyle: ButtonStyle {
     let kind: Kind
     /// Takes the whole row, as most of Android's page buttons do.
     var wide = false
+    var radius: CGFloat = 12
+    var minHeight: CGFloat = 48
 
     func makeBody(configuration: Configuration) -> some View {
-        Face(configuration: configuration, kind: kind, wide: wide)
+        Face(configuration: configuration, kind: kind, wide: wide, radius: radius, minHeight: minHeight)
     }
 
     private struct Face: View {
@@ -132,6 +134,8 @@ struct AbastevoButtonStyle: ButtonStyle {
         let configuration: ButtonStyleConfiguration
         let kind: Kind
         let wide: Bool
+        let radius: CGFloat
+        let minHeight: CGFloat
 
         private var label: Color {
             if configuration.role == .destructive, kind != .filled { return AbastevoTheme.error(scheme) }
@@ -165,7 +169,7 @@ struct AbastevoButtonStyle: ButtonStyle {
         }
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
             configuration.label
                 .font(.labelLarge)
                 .foregroundStyle(label)
@@ -173,6 +177,7 @@ struct AbastevoButtonStyle: ButtonStyle {
                 .padding(.horizontal, kind == .outlinedOnHero || kind == .accentOnHero ? 8 : 16)
                 .padding(.vertical, 8)
                 .frame(maxWidth: wide ? .infinity : nil, minHeight: 48)
+                .frame(minHeight: minHeight)
                 .background(fill, in: shape)
                 .overlay { shape.strokeBorder(border.color, lineWidth: border.width) }
                 .opacity(configuration.isPressed ? 0.7 : (isEnabled || kind == .filled ? 1 : 0.45))
