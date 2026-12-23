@@ -203,4 +203,53 @@
     <string name="coins_rules_money">Não são vendidas, transferidas nem trocadas por dinheiro. Não mudam a confiança, os preços nem o ranking, e o ranking não dá prêmio. Não vencem enquanto estas regras valerem. A equipe pode encerrar o programa com aviso.</string>
     <string name="coins_rules_account_title">Sua conta</string>
     <string name="coins_rules_account">Uma conta por celular. Você sai quando quiser e o saldo fica guardado. Excluir a conta apaga tudo. Foto falsa ou repetida pode zerar o saldo e suspender os ganhos.</string>
+
+    <!-- Monthly ranking -->
+    <string name="coins_month_ranking">Ranking de %1$s</string>
+    <string name="coins_you">Você</string>
+    <plurals name="coins_visits">
+        <item quantity="one">%d visita</item>
+        <item quantity="many">%d visitas</item>
+        <item quantity="other">%d visitas</item>
+    </plurals>
+    <string name="coins_ranking_note">Conta uma visita por posto e por dia. Moedas não mudam a posição e o ranking não dá prêmio.</string>
+    <string name="coins_ranking_empty">Ainda não há visitas neste mês.</string>
+
+    <!-- Missions map -->
+    <string name="coins_map_title">Missões perto de você</string>
+    <string name="coins_route">Rota</string>
+    <string name="coins_map_empty">Nenhum posto daqui precisa de preço agora.</string>
+    <string name="coins_sent_marker">Enviado</string>
+    <string name="coins_next_mission">Próxima missão</string>
+    <string name="coins_next_go">Ir para a próxima</string>
+    <string name="coins_done">Concluir</string>
+
+    <!-- Price sent -->
+    <string name="coins_sent_title">Preço enviado</string>
+    <string name="coins_sent_thanks">Obrigado! Seu preço foi enviado.</string>
+    <string name="coins_goal_half">Você levou %1$s à metade da meta</string>
+    <string name="coins_goal_complete">Você completou a meta de %1$s</string>
+    <string name="coins_goal_progress">%1$s tem %2$d dos %3$d postos da meta da semana</string>
+    <plurals name="coins_ring_of">
+        <item quantity="one">de %d posto</item>
+        <item quantity="many">de %d postos</item>
+        <item quantity="other">de %d postos</item>
+    </plurals>
+    <plurals name="coins_sent_was_stale">
+        <item quantity="one">O %1$s estava sem preço há %2$d dia.</item>
+        <item quantity="many">O %1$s estava sem preço há %2$d dias.</item>
+        <item quantity="other">O %1$s estava sem preço há %2$d dias.</item>
+    </plurals>
+    <string name="coins_sent_was_new">O %1$s nunca tinha recebido um preço.</string>
+    <string name="coins_sent_release">Em até 48 h, ou antes se outro motorista confirmar</string>
+    <string name="coins_sent_release_long">Entram no saldo em até 48 h, ou antes se outro motorista confirmar.</string>
+    <string name="coins_sent_checking">Sua visita está em conferência</string>
+    <string name="coins_sent_checking_hint">O resultado aparece nas suas moedas.</string>
+    <string name="coins_sent_none">Esta visita não vale moedas</string>
+    <plurals name="coins_sent_missing">
+        <item quantity="one">Falta %1$d para alcançar o %2$dº lugar</item>
+        <item quantity="many">Faltam %1$d para alcançar o %2$dº lugar</item>
+        <item quantity="other">Faltam %1$d para alcançar o %2$dº lugar</item>
+    </plurals>
+    <string name="coins_next_mission_go">Ir para a próxima missão</string>
 </resources>

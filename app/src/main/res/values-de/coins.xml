@@ -190,4 +190,49 @@
     <string name="coins_rules_money">Sie werden nie verkauft, übertragen oder ausgezahlt. Sie ändern weder Vertrauen noch Preise oder Rangliste, und die Rangliste gibt keinen Preis. Unter diesen Regeln verfallen sie nicht. Das Team kann das Programm mit Ankündigung beenden.</string>
     <string name="coins_rules_account_title">Dein Konto</string>
     <string name="coins_rules_account">Ein Konto pro Handy. Du kannst jederzeit gehen, das Guthaben bleibt. Kontolöschung löscht alles. Ein falsches oder wiederholtes Foto kann das Guthaben löschen und den Verdienst sperren.</string>
+
+    <!-- Monthly ranking -->
+    <string name="coins_month_ranking">Rangliste %1$s</string>
+    <string name="coins_you">Du</string>
+    <plurals name="coins_visits">
+        <item quantity="one">%d Besuch</item>
+        <item quantity="other">%d Besuche</item>
+    </plurals>
+    <string name="coins_ranking_note">Pro Tankstelle und Tag zählt ein Besuch. Münzen ändern den Platz nicht und die Rangliste bringt keinen Preis.</string>
+    <string name="coins_ranking_empty">In diesem Monat gibt es noch keine Besuche.</string>
+
+    <!-- Missions map -->
+    <string name="coins_map_title">Missionen in deiner Nähe</string>
+    <string name="coins_route">Route</string>
+    <string name="coins_map_empty">Hier braucht gerade keine Tankstelle einen Preis.</string>
+    <string name="coins_sent_marker">Gesendet</string>
+    <string name="coins_next_mission">Nächste Mission</string>
+    <string name="coins_next_go">Zur nächsten</string>
+    <string name="coins_done">Fertig</string>
+
+    <!-- Price sent -->
+    <string name="coins_sent_title">Preis gesendet</string>
+    <string name="coins_sent_thanks">Danke! Dein Preis wurde gesendet.</string>
+    <string name="coins_goal_half">Du hast %1$s zur Hälfte des Ziels gebracht</string>
+    <string name="coins_goal_complete">Du hast das Ziel von %1$s erreicht</string>
+    <string name="coins_goal_progress">%1$s hat %2$d von %3$d Tankstellen des Wochenziels</string>
+    <plurals name="coins_ring_of">
+        <item quantity="one">von %d Tankstelle</item>
+        <item quantity="other">von %d Tankstellen</item>
+    </plurals>
+    <plurals name="coins_sent_was_stale">
+        <item quantity="one">%1$s hatte seit %2$d Tag keinen Preis.</item>
+        <item quantity="other">%1$s hatte seit %2$d Tagen keinen Preis.</item>
+    </plurals>
+    <string name="coins_sent_was_new">%1$s hatte noch nie einen Preis.</string>
+    <string name="coins_sent_release">In bis zu 48 Std. oder früher, wenn ein anderer Fahrer bestätigt</string>
+    <string name="coins_sent_release_long">Sie kommen in bis zu 48 Std. aufs Guthaben oder früher, wenn ein anderer Fahrer bestätigt.</string>
+    <string name="coins_sent_checking">Dein Besuch wird geprüft</string>
+    <string name="coins_sent_checking_hint">Das Ergebnis siehst du bei deinen Münzen.</string>
+    <string name="coins_sent_none">Dieser Besuch bringt keine Münzen</string>
+    <plurals name="coins_sent_missing">
+        <item quantity="one">Noch %1$d bis Platz %2$d</item>
+        <item quantity="other">Noch %1$d bis Platz %2$d</item>
+    </plurals>
+    <string name="coins_next_mission_go">Zur nächsten Mission</string>
 </resources>

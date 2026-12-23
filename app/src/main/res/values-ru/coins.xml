@@ -216,4 +216,57 @@
     <string name="coins_rules_money">Их нельзя продать, передать или обменять на деньги. Они не влияют на доверие, цены и рейтинг, а рейтинг не даёт призов. По этим правилам они не сгорают. Команда может закрыть программу, предупредив заранее.</string>
     <string name="coins_rules_account_title">Ваш аккаунт</string>
     <string name="coins_rules_account">Один аккаунт на телефон. Выйти можно в любой момент, баланс сохранится. Удаление аккаунта стирает всё. Поддельное или повторное фото может обнулить баланс и приостановить начисление.</string>
+
+    <!-- Monthly ranking -->
+    <string name="coins_month_ranking">Рейтинг: %1$s</string>
+    <string name="coins_you">Вы</string>
+    <plurals name="coins_visits">
+        <item quantity="one">%d визит</item>
+        <item quantity="few">%d визита</item>
+        <item quantity="many">%d визитов</item>
+        <item quantity="other">%d визита</item>
+    </plurals>
+    <string name="coins_ranking_note">Считается один визит на АЗС в день. Монеты не меняют место, а рейтинг не даёт призов.</string>
+    <string name="coins_ranking_empty">В этом месяце визитов ещё нет.</string>
+
+    <!-- Missions map -->
+    <string name="coins_map_title">Миссии рядом с вами</string>
+    <string name="coins_route">Маршрут</string>
+    <string name="coins_map_empty">Здесь сейчас ни одной АЗС не нужна цена.</string>
+    <string name="coins_sent_marker">Отправлено</string>
+    <string name="coins_next_mission">Следующая миссия</string>
+    <string name="coins_next_go">К следующей</string>
+    <string name="coins_done">Готово</string>
+
+    <!-- Price sent -->
+    <string name="coins_sent_title">Цена отправлена</string>
+    <string name="coins_sent_thanks">Спасибо! Ваша цена отправлена.</string>
+    <string name="coins_goal_half">Благодаря вам %1$s на полпути к цели</string>
+    <string name="coins_goal_complete">Вы выполнили цель: %1$s</string>
+    <string name="coins_goal_progress">%1$s: %2$d из %3$d АЗС недельной цели</string>
+    <plurals name="coins_ring_of">
+        <item quantity="one">из %d АЗС</item>
+        <item quantity="few">из %d АЗС</item>
+        <item quantity="many">из %d АЗС</item>
+        <item quantity="other">из %d АЗС</item>
+    </plurals>
+    <plurals name="coins_sent_was_stale">
+        <item quantity="one">%1$s: цены не было %2$d день.</item>
+        <item quantity="few">%1$s: цены не было %2$d дня.</item>
+        <item quantity="many">%1$s: цены не было %2$d дней.</item>
+        <item quantity="other">%1$s: цены не было %2$d дня.</item>
+    </plurals>
+    <string name="coins_sent_was_new">%1$s: цен ещё не было.</string>
+    <string name="coins_sent_release">В течение 48 ч или раньше, если подтвердит другой водитель</string>
+    <string name="coins_sent_release_long">Они поступят на баланс в течение 48 ч или раньше, если подтвердит другой водитель.</string>
+    <string name="coins_sent_checking">Ваш визит проверяется</string>
+    <string name="coins_sent_checking_hint">Результат появится в разделе монет.</string>
+    <string name="coins_sent_none">За этот визит монет не будет</string>
+    <plurals name="coins_sent_missing">
+        <item quantity="one">Ещё %1$d до места %2$d</item>
+        <item quantity="few">Ещё %1$d до места %2$d</item>
+        <item quantity="many">Ещё %1$d до места %2$d</item>
+        <item quantity="other">Ещё %1$d до места %2$d</item>
+    </plurals>
+    <string name="coins_next_mission_go">К следующей миссии</string>
 </resources>

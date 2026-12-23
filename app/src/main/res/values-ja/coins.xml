@@ -177,4 +177,45 @@
     <string name="coins_rules_money">販売、譲渡、換金はできません。信頼度、価格、ランキングには影響せず、ランキングに賞品はありません。このルールの間は失効しません。チームは予告のうえ終了することがあります。</string>
     <string name="coins_rules_account_title">アカウント</string>
     <string name="coins_rules_account">1台につき1アカウント。いつでも退会でき、残高は保持されます。アカウントを削除するとすべて消えます。偽の写真や使い回しの写真は、残高の没収や獲得停止につながることがあります。</string>
+
+    <!-- Monthly ranking -->
+    <string name="coins_month_ranking">%1$sのランキング</string>
+    <string name="coins_you">あなた</string>
+    <plurals name="coins_visits">
+        <item quantity="other">%d回</item>
+    </plurals>
+    <string name="coins_ranking_note">1つのスタンドにつき1日1回の訪問を数えます。コインは順位に影響せず、賞品もありません。</string>
+    <string name="coins_ranking_empty">今月の訪問はまだありません。</string>
+
+    <!-- Missions map -->
+    <string name="coins_map_title">近くのミッション</string>
+    <string name="coins_route">ルート</string>
+    <string name="coins_map_empty">今、価格が必要なスタンドはありません。</string>
+    <string name="coins_sent_marker">送信済み</string>
+    <string name="coins_next_mission">次のミッション</string>
+    <string name="coins_next_go">次へ向かう</string>
+    <string name="coins_done">完了</string>
+
+    <!-- Price sent -->
+    <string name="coins_sent_title">価格を送信しました</string>
+    <string name="coins_sent_thanks">ありがとうございます。価格を送信しました。</string>
+    <string name="coins_goal_half">あなたの投稿で%1$sが目標の半分に到達</string>
+    <string name="coins_goal_complete">あなたの投稿で%1$sが目標を達成</string>
+    <string name="coins_goal_progress">%1$sは今週の目標%3$dか所のうち%2$dか所</string>
+    <plurals name="coins_ring_of">
+        <item quantity="other">/ %dか所</item>
+    </plurals>
+    <plurals name="coins_sent_was_stale">
+        <item quantity="other">%1$sは%2$d日間価格がありませんでした。</item>
+    </plurals>
+    <string name="coins_sent_was_new">%1$sには価格がありませんでした。</string>
+    <string name="coins_sent_release">48時間以内。別のドライバーが確認すればもっと早く</string>
+    <string name="coins_sent_release_long">48時間以内に残高に入ります。別のドライバーが確認すればもっと早く入ります。</string>
+    <string name="coins_sent_checking">訪問を確認しています</string>
+    <string name="coins_sent_checking_hint">結果はコインの画面に表示されます。</string>
+    <string name="coins_sent_none">この訪問ではコインはもらえません</string>
+    <plurals name="coins_sent_missing">
+        <item quantity="other">あと%1$d回で%2$d位</item>
+    </plurals>
+    <string name="coins_next_mission_go">次のミッションへ</string>
 </resources>

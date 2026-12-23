@@ -177,4 +177,45 @@
     <string name="coins_rules_money">不出售、不转让、不兑换现金。不影响信任度、价格或排名，排名也没有奖品。在本规则有效期内不会过期。团队可在通知后结束计划。</string>
     <string name="coins_rules_account_title">您的账户</string>
     <string name="coins_rules_account">每部手机一个账户。您可随时退出，余额会保留。删除账户会清除所有数据。虚假或重复的照片可能导致余额清零并暂停收入。</string>
+
+    <!-- Monthly ranking -->
+    <string name="coins_month_ranking">%1$s排行榜</string>
+    <string name="coins_you">您</string>
+    <plurals name="coins_visits">
+        <item quantity="other">%d 次</item>
+    </plurals>
+    <string name="coins_ranking_note">每个加油站每天计一次到访。金币不影响名次，排行榜也没有奖品。</string>
+    <string name="coins_ranking_empty">本月还没有到访。</string>
+
+    <!-- Missions map -->
+    <string name="coins_map_title">附近的任务</string>
+    <string name="coins_route">路线</string>
+    <string name="coins_map_empty">这里目前没有需要价格的加油站。</string>
+    <string name="coins_sent_marker">已发送</string>
+    <string name="coins_next_mission">下一个任务</string>
+    <string name="coins_next_go">前往下一个</string>
+    <string name="coins_done">完成</string>
+
+    <!-- Price sent -->
+    <string name="coins_sent_title">价格已发送</string>
+    <string name="coins_sent_thanks">谢谢！您的价格已发送。</string>
+    <string name="coins_goal_half">您让%1$s达到了目标的一半</string>
+    <string name="coins_goal_complete">您完成了%1$s的目标</string>
+    <string name="coins_goal_progress">%1$s本周目标 %3$d 个加油站，已有 %2$d 个</string>
+    <plurals name="coins_ring_of">
+        <item quantity="other">/ %d 个加油站</item>
+    </plurals>
+    <plurals name="coins_sent_was_stale">
+        <item quantity="other">%1$s已有 %2$d 天没有价格。</item>
+    </plurals>
+    <string name="coins_sent_was_new">%1$s此前从未有过价格。</string>
+    <string name="coins_sent_release">48 小时内，若有其他司机确认则更早</string>
+    <string name="coins_sent_release_long">48 小时内计入余额，若有其他司机确认则更早。</string>
+    <string name="coins_sent_checking">正在核对您的到访</string>
+    <string name="coins_sent_checking_hint">结果会显示在您的金币页面。</string>
+    <string name="coins_sent_none">此次到访不获得金币</string>
+    <plurals name="coins_sent_missing">
+        <item quantity="other">再 %1$d 次即可达到第 %2$d 名</item>
+    </plurals>
+    <string name="coins_next_mission_go">前往下一个任务</string>
 </resources>
