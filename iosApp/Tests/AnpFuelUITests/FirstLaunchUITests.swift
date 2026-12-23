@@ -461,7 +461,7 @@ final class FirstLaunchUITests: XCTestCase {
             station.tap()
             let heading = app.staticTexts["POSTO EXEMPLO CENTRO"].firstMatch
             XCTAssertTrue(heading.waitForExistence(timeout: 20))
-            captureWithScroll(app, "station", parts: 3)
+            captureWithScroll(app, "station", parts: 6)
             back(in: app)
         }
         visit("android.nav_history", name: "history", in: app)
@@ -557,6 +557,17 @@ final class FirstLaunchUITests: XCTestCase {
         page("suggest-station", tab: "explore", ["android.nav_stations", "android.suggest_open_action"], in: app, parts: 2)
         page("questions", tab: "explore", ["android.nav_stations", "android.master_explore_open"], in: app)
         page("quality", tab: "explore", ["android.nav_stations", "explore.quality"], in: app)
+        app.buttons[text("android.occurrence_timeline")].firstMatch.tap()
+        capture(app, "occurrence-timeline")
+        app.buttons[text("android.occurrence_filter_type")].firstMatch.tap()
+        XCTAssertTrue(app.buttons[text("android.occurrence_apply")].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "occurrence-filter")
+        app.buttons[text("android.feed_close")].firstMatch.tap()
+        let occurrence = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text("android.occurrence_action_label"))).firstMatch
+        reach(occurrence, in: app)
+        occurrence.tap()
+        XCTAssertTrue(app.staticTexts["Procedimento de exemplo"].waitForExistence(timeout: 10))
+        capture(app, "occurrence-detail")
         page("vehicle-edit", tab: "explore", ["android.nav_vehicles", "Carro exemplo"], in: app, parts: 2)
         page("record-add", tab: "explore", ["android.nav_vehicles", "android.ledger_entries_title", "android.ledger_entry_add_expense"], in: app)
         page("month", tab: "explore", ["android.nav_vehicles", "android.ledger_entries_title", "android.monthly_open"], in: app)
@@ -568,6 +579,51 @@ final class FirstLaunchUITests: XCTestCase {
         page("new-topic", tab: "community", ["android.forum_card_title", "android.forum_new_topic"], in: app, parts: 2)
         page("bulletin", tab: "community", ["android.forum_card_title", "*Boletim de exemplo: gasolina comum"], in: app, parts: 2)
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// What a signed-in reader opens from a station: quality, own reports, profile and claim.
+    @MainActor
+    func testStationPagesForVisualReview() throws {
+        continueAfterFailure = true
+        let app = try launchWithRecords(prefix: "posto", extra: ["-AbastevoInterfaceTestCompany"])
+        page("list", tab: "explore", ["android.nav_stations"], in: app)
+        let station = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "POSTO EXEMPLO CENTRO")).firstMatch
+        reach(station, in: app)
+        station.tap()
+        XCTAssertTrue(app.staticTexts["POSTO EXEMPLO CENTRO"].firstMatch.waitForExistence(timeout: 20))
+        // The correction form asks the server who the reader is, which the invented account has no answer for.
+        XCTAssertTrue(app.buttons[text("android.station_correction_title")].firstMatch.waitForExistence(timeout: 10))
+        let rate = app.buttons[text("android.station_page_rating_save")].firstMatch
+        reach(rate, in: app)
+        capture(app, "experience")
+        open("android.quality_entry", showing: "android.quality_reports_entry", name: "quality", in: app)
+        open("android.quality_periods", showing: "android.quality_current", name: "quality-periods", in: app)
+        app.buttons[text("android.quality_current")].firstMatch.tap()
+        let assay = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Teor de etanol")).firstMatch
+        reach(assay, in: app)
+        assay.tap()
+        XCTAssertTrue(app.buttons[text("android.quality_reports_link")].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "quality-sample")
+        back(in: app)
+        open("android.quality_reports_entry", showing: "android.quality_reports_anp", name: "quality-reports", in: app)
+        app.swipeUp()
+        capture(app, "quality-reports-2")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        open("station-representation", showing: "station-claim", name: "profile", in: app)
+        open("station-claim", showing: "android.station_claim_open", name: "claim", in: app)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// Taps a button of the open page and records what it leads to. A key with a dot is a text of the catalog.
+    @MainActor
+    private func open(_ key: String, showing next: String, name: String, in app: XCUIApplication) {
+        let button = app.buttons[key.contains(".") ? text(key) : key].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), name)
+        reach(button, in: app)
+        button.tap()
+        XCTAssertTrue(app.buttons[next.contains(".") ? text(next) : next].firstMatch.waitForExistence(timeout: 15), name)
+        capture(app, name)
     }
 
     @MainActor
