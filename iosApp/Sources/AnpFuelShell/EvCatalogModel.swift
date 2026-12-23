@@ -104,6 +104,12 @@ public final class EvCatalogModel: ObservableObject {
         host.evMapPoints = ChargingRules.mapPoints(snapshot?.places ?? [])
     }
 
+    /// Without a saved catalog there is nothing to show, so the first visit downloads it.
+    func refreshIfMissing() {
+        guard loaded, !isLoading, snapshot == nil, errorMessage == nil, host?.isOfflineSimulation == false else { return }
+        refresh()
+    }
+
     /// Single-flight manual refresh; the saved catalog stays until a new one is complete.
     public func refresh() {
         guard let host, refreshTask == nil else { return }
