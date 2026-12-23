@@ -707,11 +707,19 @@ public final class AbastevoHttpClient: AuthAccountApi {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let received: AuthHttpReply?
+        var received: AuthHttpReply?
         if let exchange = authExchange {
             received = exchange.send(request)
         } else {
+#if DEBUG && targetEnvironment(simulator)
+            if InterfaceTestData.isActive {
+                received = InterfaceTestData.accountReply(path: path)
+            } else {
+                received = sendOverSession(request)
+            }
+#else
             received = sendOverSession(request)
+#endif
         }
         guard let reply = received, reply.body.count <= Self.maxResponseBytes else {
             return .err(PortableAuth.unavailable)

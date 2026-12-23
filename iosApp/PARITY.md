@@ -470,9 +470,23 @@ Apple review remains pending. Exercise CNPJ resolution, stale/absent identities,
 
 ### Language, notifications, help and source attribution
 
-- **B-BR-IOS-SETTINGS / BUC-IOS-SETTINGS**. Settings exposes the selected system language and opens iOS app settings for the per-app preference. Do not override AppleLanguages or rewrite the account locale. Show the current bundle language even when the system does not offer a language override. Notification preferences use the system settings URL without requesting authorization.
+- **B-BR-IOS-SETTINGS / BUC-IOS-SETTINGS**. Settings exposes the selected system language and opens iOS app settings for the per-app preference. Do not override AppleLanguages or rewrite the account locale. Show the current bundle language even when the system does not offer a language override. The row that opens the system notification settings appears only while the notifications are blocked, and opening it never requests authorization. The Android switch for map downloads on mobile data is absent, because the system downloads the offline maps here.
 - B-BR-IOS-HELP / BUC-IOS-HELP. Help exposes the published terms, privacy contact and account deletion instructions to any visitor. Use canonical HTTPS pages without user data. Leave account deletion behind the existing owner confirmation. Match Android SettingsScreen and HelpScreen. Retain the current account, privacy and survey routes. Identify the ANP source and operator. Show the public contribution, reporting, appeal and privacy guidance without requiring sign-in. Keep the iOS cache and photo purge separate from ANP retention. Explain its scope and require an explicit confirmation before discarding local photos.
 - On Apple devices exercise the eight shipped languages, fallback when no language picker appears, settings return, destination focus, a dismissed destructive action, VoiceOver and the largest text sizes.
+
+### Profile, account, Premium and privacy pages
+
+- **B-BR-IOS-PROFILE / BUC-IOS-PROFILE**. The Profile tab follows Android ProfileScreen: the person or guest card, the Premium banner, the activity, the preferences with the theme switch, the expert tools and the company entries. The header keeps the public name and photo of the owner in a protected copy for the account and origin, and reads them again only when the copy is older than 30 minutes or misses its photo. Sign-out, deletion and a change of origin erase the copy.
+- The account page shows a guest only the sign-in card. A signed-in owner sees Premium, the synchronization, the blocked people, the profile fields, the account key, the data export, sign-out and deletion, in that order. An account key without a public name or a recovery e-mail brings one request to add them, which "not now" ends for that account.
+- Sign-up and recovery replace the address with the code step. Changing the address returns to the form, keeps the typed name and clears the code. Each refusal has its own text and can be put away. Sign in with Apple stays next to Google.
+- Premium has the offer page, the signed-in page and the management page of Android. StoreKit supplies the prices, the trial, the purchase, the restoration and the management sheet. A price is never invented while the App Store is closed.
+- Privacy groups the community guarantees, the documents with their accepted editions and the withdrawal, the rights with the public deletion guide, and the optional photo consent. The documents open from the edition inside the app. The box of the photo consent opens the complete document before it can be ticked, and it starts unticked at each reading.
+
+### B-BR-NOTIF-10 / BUC-NOTIF-10, INMET weather alerts
+
+- The switch starts off, needs no account and uses only the city that the person chose. It never reads the location. The app reads `/v1/road-costs/weather-alerts` for that municipality when it becomes active and during the existing background refresh, at most once every three hours for a city.
+- Turning it on asks for the notification permission. Without it, the alerts stay in the notifications page and the switch explains how to allow them. Each alert is announced once, and one that ended leaves the notification centre. An answer that arrives after the switch was turned off or the city changed is dropped.
+- The page shows the event, the period, the risks, the instructions and the source as INMET wrote them. A failed read keeps the alerts that the person already has.
 
 ### Survey preferences
 
@@ -577,7 +591,7 @@ An approved account can request its company list even after an empty lookup. Sho
 
 ### B-BR-REV-02 / BUC-REV-02 — Subscription conflict during account deletion
 
-Show the Revendas renewal guidance only for the account deletion endpoint's authenticated 409 with account.revendas_renewal. A refusal leaves the account, backup, progress and private data intact. Do not show subscription status from the same string on another endpoint or HTTP status. Do not initiate a cancellation, renewal or erasure on a failed request.
+Show the Revendas or Pauta renewal guidance only for the account deletion endpoint's authenticated 409 with account.revendas_renewal or account.pauta_renewal. A refusal leaves the account, backup, progress and private data intact. Do not show subscription status from the same string on another endpoint or HTTP status. Do not initiate a cancellation, renewal or erasure on a failed request.
 
 ### B-BR-IOS-TERMS / BUC-IOS-TERMS — Read the exact edition before accepting
 

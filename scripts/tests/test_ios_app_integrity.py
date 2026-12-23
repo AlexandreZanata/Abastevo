@@ -465,7 +465,7 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertEqual(project.count("SWIFT_ACTIVE_COMPILATION_CONDITIONS"), 1)
         self.assertIn("name = Debug;", project.split(flag, 1)[1].split("};", 2)[1])
         guard = "#if DEBUG && targetEnvironment(simulator)\n"
-        for name in ("InterfaceTestData", "InterfaceTestCompany"):
+        for name in ("InterfaceTestData", "InterfaceTestCompany", "InterfaceTestAccount"):
             data = (IOS_ROOT / f"Sources/AnpFuelCore/{name}.swift").read_text(encoding="utf-8")
             self.assertTrue(data.startswith(guard), name)
             self.assertTrue(data.rstrip().endswith("#endif"), name)

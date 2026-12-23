@@ -473,7 +473,7 @@ final class FirstLaunchUITests: XCTestCase {
             capture(app, "vehicle-records")
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
-        visit("android.nav_settings", name: "settings", in: app, parts: 3)
+        visit("android.nav_settings", name: "settings", in: app, parts: 5)
         visit("android.nav_location", name: "city", in: app) {
             let state = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mato Grosso,")).firstMatch
             if state.waitForExistence(timeout: 5), state.isHittable {
@@ -554,6 +554,12 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[text("android.notice_explanation")].waitForExistence(timeout: 10))
         capture(app, "notice-drop")
         app.buttons[text("android.feed_close")].firstMatch.tap()
+        let storm = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Tempestade de exemplo")).firstMatch
+        reach(storm, in: app)
+        storm.tap()
+        XCTAssertTrue(app.staticTexts[text("android.weather_instructions")].waitForExistence(timeout: 10))
+        capture(app, "notice-weather")
+        app.buttons[text("android.feed_close")].firstMatch.tap()
         page("suggest-station", tab: "explore", ["android.nav_stations", "android.suggest_open_action"], in: app, parts: 2)
         page("questions", tab: "explore", ["android.nav_stations", "android.master_explore_open"], in: app)
         page("quality", tab: "explore", ["android.nav_stations", "explore.quality"], in: app)
@@ -589,7 +595,9 @@ final class FirstLaunchUITests: XCTestCase {
         continueAfterFailure = true
         let app = try launchInner()
         page("sign-in", tab: "profile", ["android.profile_action_sign_in"], in: app)
-        page("sign-up", tab: "profile", ["android.profile_action_sign_in", "android.auth_create_with_email"], in: app)
+        page("sign-up", tab: "profile", ["android.profile_action_sign_in", "android.auth_create_with_email"], in: app, parts: 2)
+        page("sign-in-key", tab: "profile", ["android.profile_action_sign_in", "android.auth_key_login"], in: app)
+        page("sign-in-recovery", tab: "profile", ["android.profile_action_sign_in", "android.auth_lost_key"], in: app)
         page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
         page("games", tab: "profile", ["android.games_title"], in: app, parts: 2)
         page("games-flight", tab: "profile", ["android.games_title", "Escolher Fuel Flight"], in: app)
@@ -598,9 +606,52 @@ final class FirstLaunchUITests: XCTestCase {
         // Without a tap the drop falls in under a second.
         page("games-finished", tab: "profile", ["android.games_title", "Escolher Fuel Flight", "android.games_start"], in: app)
         page("company", tab: "profile", ["android.enterprise_invitation_entry"], in: app)
-        page("privacy", tab: "profile", ["android.profile_tool_privacy_title"], in: app)
+        verifyPrivacy(in: app)
         page("contributors", tab: "profile", ["android.contributors_entry_title"], in: app, parts: 2)
         XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    /// The rights open over the page and the full policy opens inside the app; both leave the page as it was.
+    @MainActor
+    private func verifyPrivacy(in app: XCUIApplication) {
+        page("privacy", tab: "profile", ["android.profile_tool_privacy_title"], in: app)
+        for (id, shot, close) in [("privacy.policy", "privacy-policy", "terms.reader.close"),
+                                  ("privacy.rights", "privacy-rights", "privacy.rights.close")] {
+            let row = app.buttons[id].firstMatch
+            reach(row, in: app)
+            row.tap()
+            let done = app.buttons[close].firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 8), id)
+            capture(app, shot)
+            reach(done, in: app)
+            done.tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 8), id)
+        }
+        XCTAssertTrue(app.buttons["privacy.revoke"].firstMatch.exists)
+        app.swipeUp()
+        capture(app, "privacy-consent")
+        app.swipeUp()
+        capture(app, "privacy-consent-2")
+    }
+
+    /// The signed-in pages of the invented account.
+    @MainActor
+    private func verifyAccount(in app: XCUIApplication) {
+        let account = "android.profile_action_manage_account"
+        page("account", tab: "profile", [account], in: app, parts: 4)
+        page("account-name", tab: "profile", [account, "android.auth_edit_name"], in: app)
+        page("account-email", tab: "profile", [account, "android.auth_add_recovery_email"], in: app)
+        page("account-photo", tab: "profile", [account, "android.drivers_photo_change"], in: app)
+        returnToTabs("profile", in: app)
+        app.swipeDown()
+        app.swipeDown()
+        visit("android.premium_section_title", name: "premium-active", id: "profile.premium", in: app, parts: 3) {
+            let manage = app.buttons[text("android.premium_manage")].firstMatch
+            reach(manage, in: app)
+            manage.tap()
+            capture(app, "premium-management")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
     }
 
     /// The company and signed-in pages with an invented account, company and records, to compare with the Android captures.
@@ -683,7 +734,7 @@ final class FirstLaunchUITests: XCTestCase {
         let app = try launchCompany()
         openProfile(in: app)
         captureWithScroll(app, "profile", parts: 2)
-        page("account", tab: "profile", ["android.profile_action_manage_account"], in: app, parts: 3)
+        verifyAccount(in: app)
         page("contributions", tab: "profile", ["android.profile_tool_contributions_title"], in: app)
 
         page("chooser", tab: "profile", [hub], in: app, parts: 2)

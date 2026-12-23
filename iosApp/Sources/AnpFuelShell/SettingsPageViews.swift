@@ -82,7 +82,7 @@ public struct SettingsSheetView: View {
             if access == .settings {
                 SettingsRow(
                     icon: "notifications_outlined", title: String(localized: "android.settings_open_notification_settings"),
-                    subtitle: String(localized: "notifications.blocked")
+                    subtitle: String(localized: "android.notification_permission_denied_hint")
                 ) { openURL.notificationSettings() }
                 SettingsDivider()
             }
