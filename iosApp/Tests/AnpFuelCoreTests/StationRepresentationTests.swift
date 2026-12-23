@@ -124,7 +124,7 @@ final class StationRepresentationTests: XCTestCase {
         for call in calls {
             XCTAssertEqual(call.value(forHTTPHeaderField: "Cache-Control"), "no-store")
             XCTAssertNotNil(call.value(forHTTPHeaderField: "Signature"), "The server refuses a request without the signature of the device")
-            XCTAssertNotNil(call.value(forHTTPHeaderField: "Content-Digest"), "The signature covers the whole body")
+            XCTAssertEqual(call.value(forHTTPHeaderField: "Signature-Keyid"), IdentityVectors.fingerprint)
             XCTAssertEqual(FakeIdentityBackend.json(call)["family_id"] as? String, Self.session().familyId)
         }
         let opened = FakeIdentityBackend.json(try XCTUnwrap(calls.first))

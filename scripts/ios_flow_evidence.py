@@ -21,22 +21,22 @@ FLOWS = """
 Account|AccountAccessViews AccountExportViews|AccountAccess AccountDataExport|Reautenticar, trocar e-mail, exportar e apagar a conta
 Auth|AccountAccessViews ProfileTabViews|PortableAuthFlow AccountAccess|Apple, Google, chave, vínculo, cancelamento e recuperação
 BlockedUsers|CommunitySafetyViews|CommunitySafetyClient|Bloquear e desbloquear entre sessões
-Capture|CommunityTabViews ReceiptCameraView|PortableOcrAndFraming PortablePhotoFlow|Câmera real, recusa, OCR, sanitização e falha de envio
+Capture|ContributionFlowModel ContributionFlowViews ContributionStationPickerViews ContributionCameraViews BoardCameraSession BoardVision ContributionReviewViews ReceiptCameraView|ContributionFlow FuelBoardOcr PortableOcrAndFraming PortablePhotoFlow|Câmera real, recusa, OCR, sanitização e falha de envio
 ChargingCommunity|ChargingCommunityViews|ChargingReports|Relato, correção, recusa e reenvio sem duplicação
 ChargingExplore|EvCatalogViews|EvCatalog EvTripPlanning|Filtros, conectores, alcance, rota e dados ausentes
 ChecklistRun|EnterpriseChecklistsView EnterpriseReturnChecklistView|EnterpriseReturnChecklist|Saída, retorno e foto obrigatória com recibo
 Claim|ProjectContributorViews|CommunitySafetyClient|Validar a titularidade de um perfil de colaborador
-Community|CommunityTabViews CommunityDriverViews CommunityObservationActionsView|CommunityDriver DriverRankingActions ObservationActions|Ranking, voto repetido, publicação própria e denúncia
-Contributors|ProjectContributorViews|CommunitySafetyClient|Créditos, links e atribuição
+Community|CommunityFeedViews CommunityDriverViews CommunityPriceActionsRow|CommunityFeedRules CommunityPriceActions CommunityDriver DriverRankingActions ObservationActions|Ranking, voto repetido, publicação própria e denúncia
+Contributors|ContributorsPage ContributorPortrait|ContributorCredits CommunitySafetyClient|Créditos, links e atribuição
 DriverHub|ProfileTabViews DriverServerReportsView|DriverServerReports|Conferir receita e relatório com conta vinculada
 DriverWork|DriverGpsControls DriverAccountingViews|DriverGpsDistance DriverAccounting|Turno manual, perda de sinal, tela bloqueada e parada
 EnterpriseContext|EnterpriseHubViews EnterpriseTrackingView EnterprisePanelCard|EnterpriseAccessWire EnterpriseTrackingPolicy EnterpriseTrackingSession EnterpriseTrackingOperation EnterpriseTrackingSampler EnterpriseTrackingJournal EnterpriseTrackingDelivery EnterpriseTransport|Política da empresa, histórico privado e interrupções. Validar permissões e coleta no aparelho
 EnterpriseInvitation|EnterpriseHubViews EnterprisePanelCard|EnterpriseAccessWire|Convite válido, usado, expirado e revogado. Pedido de piloto e consulta após aprovação
 EnterpriseSync|EnterpriseSyncViews|EnterpriseTransport EnterpriseQueue|Falha de rede, ordem dos comandos, bloqueio e remoção
 Expense|EnterpriseExpensesView|EnterpriseExpenseReview|Comprovante, correção e exclusão
-Forum|CommunityTabViews|ForumJourneys ForumLive|Paginação, busca, escopo regional e reconexão
-ForumDetail|CommunityTabViews|ForumJourneys ForumLive|Respostas, reações, edição e exclusão pelo titular
-ForumTopicForm|CommunityTabViews|ForumJourneys|Nova publicação, moderação, revisão e conflito
+Forum|ForumFeedView ForumFilterSheet|ForumJourneys ForumLive|Paginação, busca, escopo regional e reconexão
+ForumDetail|ForumArticleView ForumConversationViews ForumComposer|ForumJourneys ForumLive|Respostas, reações, edição e exclusão pelo titular
+ForumTopicForm|ForumTopicForm|ForumTopicCheck ForumJourneys|Nova publicação, moderação, revisão e conflito
 Fueling|EnterpriseFuelingsView EnterpriseFuelingChangeViews|EnterpriseFueling|Autorização, registro, correção e cancelamento
 Games|ArcadeGamesViews ArcadePlay|ArcadeGames|Controles, pausa, retomada e pontuação
 Help|ProfileTabViews|PublicWebLinks|Ajuda, termos, privacidade e contato
@@ -50,7 +50,7 @@ MapDownloads|OfflineNavigationViews|NavigationGuidance|Apple Maps com região ba
 MasterExplore|ExploreQuestionsViews|ExploreQuestions|Dúvidas com e sem semana ou cidade disponível
 MonthlyIndicators|LedgerViews LedgerMonthlyExportViews|LedgerLocalAnalysis LedgerServerAnalysis|Mês local, CSV individual e consolidado com expiração
 MyAssets|EnterpriseAssetViews|EnterpriseFieldRecord|Ativos vinculados, medidor e fila
-MyContributions|CommunityTabViews CommunityPublishingViews|CommunityOutbox CommunityWriteWire|Histórico próprio, contagem e reenviar após falha
+MyContributions|MyContributionsViews CommunityPublishingViews|ContributionFlow CommunityOutbox CommunityWriteWire|Histórico próprio, contagem e reenviar após falha
 Notifications|PersonalInboxView DriverReminderViews AdvancedAlertsView|PersonalInbox DriverReminders AdvancedAlerts|Permissão, notificação na tela bloqueada, toque, cancelamento e troca de conta
 OccurrenceDetail|OccurrenceExplorerViews|OfficialQuality|Origem, data, abrangência e estabelecimento correto
 OccurrenceExplorer|OccurrenceExplorerViews|OfficialQuality|Filtros e ausência de cobertura

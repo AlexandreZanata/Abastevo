@@ -150,7 +150,9 @@ class IosAppIntegrityTests(unittest.TestCase):
             "AnpFuelApp.swift",
             "AppStateViewModel.swift",
             "CommunityPublishingViews.swift",
-            "CommunityTabViews.swift",
+            "CommunityFeedViews.swift",
+            "ContributionFlowModel.swift",
+            "ContributionFlowViews.swift",
             "DesignSystem.swift",
             "EnterpriseCoordinator.swift",
             "EnterpriseHubViews.swift",
@@ -160,6 +162,7 @@ class IosAppIntegrityTests(unittest.TestCase):
             "LedgerCoordinator.swift",
             "LedgerViews.swift",
             "MapTabViews.swift",
+            "MyContributionsViews.swift",
             "OnboardingAndTermsViews.swift",
             "ProfileTabViews.swift",
         ]

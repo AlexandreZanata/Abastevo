@@ -28,6 +28,8 @@ final class ForumDiscussionModel: ObservableObject {
     @Published private(set) var isLoadingDetail = true
     @Published private(set) var detailIssue: String?
     @Published private(set) var hidePost = false
+    /// The post left public reads.
+    @Published private(set) var isGone = false
     @Published private(set) var comments = ForumThreadPage()
     @Published private(set) var replies: [String: ForumThreadPage] = [:]
     @Published private(set) var expanded: Set<String> = []
@@ -38,7 +40,10 @@ final class ForumDiscussionModel: ObservableObject {
     @Published private(set) var ownTopic: ForumOwnerTopic?
     @Published private(set) var topicRemoved = false
     @Published private(set) var ownReactionsKnown = false
+    /// Why the last action failed.
     @Published private(set) var actionNotice: String?
+    /// The last change waits for moderation.
+    @Published private(set) var receipt: String?
     @Published private(set) var isWriting = false
     @Published private(set) var pending: ForumPendingCommand?
     @Published private(set) var pendingNeedsReview = false
@@ -94,6 +99,7 @@ final class ForumDiscussionModel: ObservableObject {
             topicRemoved = false
             ownReactionsKnown = false
             actionNotice = nil
+            receipt = nil
             isWriting = false
             pending = nil
             pendingNeedsReview = false
@@ -104,6 +110,7 @@ final class ForumDiscussionModel: ObservableObject {
         }
         isLoadingDetail = true
         detailIssue = nil
+        isGone = false
         defer {
             if generation == token { isLoadingDetail = false }
         }
@@ -137,8 +144,8 @@ final class ForumDiscussionModel: ObservableObject {
         }
     }
 
-    /// The post left public reads.
     private func forgetPost() {
+        isGone = true
         detail = nil
         comments = ForumThreadPage()
         replies = [:]
@@ -498,6 +505,7 @@ final class ForumDiscussionModel: ObservableObject {
         pending = command
         isWriting = true
         actionNotice = nil
+        receipt = nil
         defer {
             if generation == token { isWriting = false }
         }
@@ -506,32 +514,29 @@ final class ForumDiscussionModel: ObservableObject {
             guard current(host, scope: scope, token: token), client.transport.ownerScope() == owner else { return false }
             pending = nil
             switch result {
-            case .comment(let receipt):
-                if receipt.publicationState == "PENDING_REVIEW" {
-                    actionNotice = String(localized: "android.forum_comment_pending_receipt")
+            case .comment(let written):
+                if written.publicationState == "PENDING_REVIEW" {
+                    receipt = String(localized: "android.forum_comment_pending_receipt")
                 }
                 if case .editComment = intent {
                     // Android reloads after an edit. The public list returns the comment again once it is published.
-                    removeFromView(id: receipt.id, remember: false)
+                    removeFromView(id: written.id, remember: false)
                     isWriting = false
                     await loadComments(host, reset: true)
                 } else {
-                    removeFromView(id: receipt.id, remember: true)
+                    removeFromView(id: written.id, remember: true)
                 }
-            case .reaction(let receipt):
+            case .reaction(let written):
                 if case .reaction(let target, _) = intent {
-                    selectedReactions[target] = receipt.reaction
-                    savedCounts[target] = receipt.counts
+                    selectedReactions[target] = written.reaction
+                    savedCounts[target] = written.counts
                 }
-            case .topic(let receipt):
+            case .topic(let written):
                 switch intent {
                 case .editTopic(_, _, let draft):
-                    ownTopic = ForumOwnerTopic(receipt: receipt, draft: draft)
-                    if receipt.publicationState == "PENDING_REVIEW" {
-                        actionNotice = String(
-                            localized: "android.forum_topic_pending_receipt",
-                            defaultValue: "Topic submitted for review. It will be visible once approved by moderation."
-                        )
+                    ownTopic = ForumOwnerTopic(receipt: written, draft: draft)
+                    if written.publicationState == "PENDING_REVIEW" {
+                        receipt = String(localized: "android.forum_topic_pending_receipt")
                     }
                 case .removeTopic:
                     ownTopic = nil
@@ -568,6 +573,19 @@ final class ForumDiscussionModel: ObservableObject {
             pendingNeedsReview = false
             actionNotice = nil
         }
+    }
+
+    /// Puts away the last answer. A command that may have reached the server stays, so it is sent again as the same one.
+    func dismissNotice() {
+        actionNotice = nil
+        receipt = nil
+    }
+
+    /// False for a comment by a blocked author or one the person just changed or removed.
+    func shows(_ comment: ForumPublicComment, safety: CommunitySafetyViewModel) -> Bool {
+        let reference = Self.commentReference(comment.id)
+        return !hidden.contains(reference) && !safety.isLocallyHidden(reference)
+            && !submittedCommentIds.contains(comment.id.lowercased())
     }
 
     func closeScreen() {
