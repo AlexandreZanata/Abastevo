@@ -495,6 +495,8 @@ extension AccountAccessModel {
                         self.freshProofAccepted = false
                         self.keyEntry = ""
                         self.googleLinkNeedsProof = true
+                        // The control that held the refusal leaves the page, so the proof under it says why.
+                        self.error = .reauthenticationRequired
                     }
                     refusal(Self.googleMessage(verdict))
                 }

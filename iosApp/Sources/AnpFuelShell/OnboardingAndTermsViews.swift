@@ -153,7 +153,6 @@ private struct TermsFailureText: View {
 
 private struct TermsDocumentLinks: View {
     @Environment(\.openURL) private var openURL
-    @Environment(\.colorScheme) private var scheme
     @State private var failedAddress: String?
     @State private var selected: PublishedDocuments.Article?
 
@@ -162,7 +161,7 @@ private struct TermsDocumentLinks: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 12) {
             document(String(localized: "android.terms_gate_read_terms"), "https://abastevo.com.br/termos/",
                      edition: PublishedDocuments.current?.terms)
             document(String(localized: "android.terms_gate_read_privacy"), "https://abastevo.com.br/privacidade/",
@@ -193,17 +192,12 @@ private struct TermsDocumentLinks: View {
         } label: {
             HStack(spacing: 8) {
                 Text(title)
-                    .font(.labelLarge)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 AbIcon("open_in_new")
             }
-            .foregroundStyle(AbastevoTheme.accent(scheme))
-            .padding(.horizontal, 12)
-            .frame(minHeight: 48)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.abastevoWideText)
         .accessibilityAddTraits(edition == nil ? .isLink : [])
     }
 }
