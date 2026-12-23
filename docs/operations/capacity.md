@@ -79,22 +79,26 @@ limits (database 1 CPU / 1 GiB, API 2 CPU / 1 GiB, importer half a CPU) and the
 real ANP files, on 2026-12-23. The readers asked for 3 000 surveyed stations.
 Rules: [ANP ingestion](../backend/anp-ingestion.md#weekly-price-history).
 
-| | With 10 weeks, production release | With 120 weeks, this version, three runs |
+| | With 10 weeks, production release | With 120 weeks, this version |
 |---|---|---|
 | Price rows | 221 970 | 2 129 081 |
-| Database | 1.34 GB | 2.22 GB |
-| Daily dump | 204 MB | 286 MB, 30 s |
-| 6 public price and station reads, 1 500 a second | slowest 5 % 2.0 ms | 2.1 to 4.7 ms |
-| Current price and history only, 3 000 a second | slowest 5 % 1.6 ms, slowest 1 % 2.5 ms | 2.0 to 6.0 ms, 3.4 to 33 ms |
-| Database processor in that last run | 0.16 | 0.19 to 0.23 |
-| Rankings of a city or state, mostly not in memory, 50 a second | slowest 5 % 239 ms | 30 to 229 ms |
+| Database | 1.34 GB | 2.21 GB |
+| Daily dump | 204 MB | 286 MB, 28 s |
+| 6 public price and station reads, 1 500 a second | slowest 5 % 1.7 ms | three runs: 1.7 to 2.5 ms |
+| Current price and history only, 3 000 a second | slowest 5 % 1.5 ms, slowest 1 % 2.2 ms | seven of nine runs: 1.5 to 2.1 ms, 2.1 to 5.5 ms |
+| Database processor in that last run | 0.14 | 0.14 to 0.20 |
+| Rankings of a city or state, mostly not in memory, 50 a second | slowest 5 % 1 244 ms, first run of a new database | three runs: 22 to 108 ms |
 
-No request of the table failed. The slowest of the three runs was the one right
-after the import.
+No request of the table was refused. Two of the nine runs were slower: the
+slowest 1 % took 175 ms in one and 905 ms in the other, where the load program
+also gave up sending 1 146 of 90 000 requests. In the first of them the provider
+took up to 57 % of the processor for some seconds; it was not recorded in the
+other.
 
-- **Import.** 120 weeks took 297 seconds, 2.3 seconds for the median week with
-  its download, 77 MiB of memory. Meanwhile 300 reads a second had no error;
-  their slowest 1 % took 46 ms and the slowest one 2.1 s.
+- **Import.** 120 weeks took 257 seconds, 2.1 seconds for the median week with
+  its download, 83 MiB of memory. Meanwhile 300 reads a second had no error;
+  their slowest 1 % took 4 ms and the slowest one 0.8 s. An earlier rehearsal
+  took 297 seconds, with 46 ms and 2.1 s.
 - **Migration.** 6 seconds with the start of its pod, while 300 reads a second
   had no error and their slowest 1 % took 3 ms. The previous release then served
   the new schema during the whole import, so an automatic rollback stays possible.
