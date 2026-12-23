@@ -1286,6 +1286,38 @@ sql:
         emit_json_tags: true
         omit_unused_structs: true
   - engine: postgresql
+    queries: db/queries/coins
+    schema:
+      - db/migrations/000001_enable_postgis.sql
+      - db/migrations/000002_directory.sql
+      - db/migrations/000004_identity.sql
+      - db/migrations/000008_community.sql
+      - db/migrations/000009_attribution.sql
+      - db/migrations/000010_evidence.sql
+      - db/migrations/000012_community_signals.sql
+      - db/migrations/000013_community_votes.sql
+      - db/migrations/000014_trust.sql
+      - db/migrations/000016_moderation.sql
+      - db/migrations/000017_moderation_actions.sql
+      - db/migrations/000020_accounts.sql
+      - db/migrations/000022_account_bindings.sql
+      - db/migrations/000037_profile_claims.sql
+      - db/migrations/000039_claim_decisions_grants.sql
+      - db/migrations/000043_photo_captures.sql
+      - db/migrations/000046_photo_observation_subset.sql
+      - db/migrations/000047_shared_photo_evidence.sql
+      - db/migrations/000054_community_helpfulness.sql
+      - db/migrations/000068_evidence_final_output.sql
+      - db/migrations/000371_abastevo_coins.sql
+      - db/migrations/000372_photo_capture_presence.sql
+    gen:
+      go:
+        package: coins
+        out: db/queries/coins
+        sql_package: pgx/v5
+        emit_json_tags: true
+        omit_unused_structs: true
+  - engine: postgresql
     queries: db/queries/usage
     schema:
       - db/migrations/000003_official.sql
