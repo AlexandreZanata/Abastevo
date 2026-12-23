@@ -8,6 +8,8 @@ import Foundation
 final class DriverWorkModel: ObservableObject {
     @Published private(set) var log = DriverWorkLog()
     @Published private(set) var isLoaded = false
+    /// The saved numbers of this owner could not be read. `open()` tries again.
+    @Published private(set) var loadFailed = false
     @Published private(set) var message: String?
 
     private weak var host: AppStateViewModel?
@@ -39,9 +41,11 @@ final class DriverWorkModel: ObservableObject {
         do {
             log = try store.load(scope: current)
             isLoaded = true
+            loadFailed = false
         } catch {
             log = DriverWorkLog()
             isLoaded = false
+            loadFailed = true
             message = DriverWorkText.message(.storage)
             return
         }
@@ -65,6 +69,7 @@ final class DriverWorkModel: ObservableObject {
         log = DriverWorkLog()
         scope = nil
         isLoaded = false
+        loadFailed = false
         message = nil
     }
 

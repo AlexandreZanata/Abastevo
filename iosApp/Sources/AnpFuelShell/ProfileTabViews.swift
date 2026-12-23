@@ -370,28 +370,27 @@ private struct DriverAccessCard: View {
     @ObservedObject var store: PremiumStoreModel
 
     var body: some View {
-        let verified = viewModel.currentAccountIdOrNil != nil && store.status?.isPremiumActive == true
+        let verified = access == .verified
         VStack(alignment: .leading, spacing: 10) {
-            if viewModel.currentAccountIdOrNil == nil {
+            switch access {
+            case .signedOut:
                 content("person", String(localized: "android.driver_hub_status_signed_out_title"),
                         String(localized: "android.driver_hub_status_signed_out_body"))
                 action(String(localized: "android.driver_hub_sign_in")) { viewModel.activeSheet = .auth }
-            } else if let status = store.status {
-                if status.isPremiumActive {
-                    content("check_circle", String(localized: "android.driver_hub_status_verified_title"),
-                            String(localized: "android.driver_hub_status_verified_body"))
-                } else {
-                    content("lock", String(localized: "android.driver_hub_status_lapsed_title"),
-                            String(localized: "android.driver_hub_status_lapsed_body"))
-                    action(String(localized: "android.driver_hub_open_premium")) { viewModel.activeSheet = .premium }
-                }
-            } else if store.phase == .loading {
+            case .verified:
+                content("check_circle", String(localized: "android.driver_hub_status_verified_title"),
+                        String(localized: "android.driver_hub_status_verified_body"))
+            case .lapsed:
+                content("lock", String(localized: "android.driver_hub_status_lapsed_title"),
+                        String(localized: "android.driver_hub_status_lapsed_body"))
+                action(String(localized: "android.driver_hub_open_premium")) { viewModel.activeSheet = .premium }
+            case .checking:
                 ProgressView().frame(maxWidth: .infinity)
-            } else if isOffline {
+            case .offline:
                 content("cloud_off", String(localized: "android.driver_hub_status_offline_title"),
                         String(localized: "android.driver_hub_status_offline_body"))
                 retry
-            } else {
+            case .unavailable:
                 content("error_outline", String(localized: "android.driver_hub_status_unavailable_title"),
                         String(localized: "android.driver_hub_status_unavailable_body"))
                 retry
@@ -404,10 +403,18 @@ private struct DriverAccessCard: View {
         .abastevoCardOutline(AbastevoTheme.cardBorder(scheme))
     }
 
-    /// The last check got no answer from the server.
-    private var isOffline: Bool {
-        if case .message = store.phase { return true }
-        return viewModel.isOfflineSimulation
+    private var access: DriverHubAccess {
+        .resolve(signedIn: viewModel.currentAccountIdOrNil != nil, isActive: store.status?.isPremiumActive, check: check)
+    }
+
+    /// How the last check of the Premium store ended.
+    private var check: DriverHubAccess.Check {
+        switch store.phase {
+        case .loading: return .running
+        case .message(_, next: .signIn): return .refused
+        case .message(_, next: .reload): return .unanswered
+        default: return viewModel.isOfflineSimulation ? .unanswered : .idle
+        }
     }
 
     private var retry: some View {
