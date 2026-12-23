@@ -16,7 +16,7 @@ pair: [agent README](../../infra/deploy/agent/README.md#two-servers).
 | API | everything | anonymous reads of `backend/cmd/api/testdata/split_reads.json` |
 | Worker, CronJobs, registry timers | run | wait; they start with the promotion |
 | Photo storage | runs | stopped; its files are copied every two minutes |
-| Pages | served here | only when the primary's web tier is down |
+| Pages | served here | the landing, only when the primary's web tier is down; generated pages never |
 | Release agent | newest signed release, backup, migrations | the release that the primary runs, after the copy has its migrations |
 
 - **Writes have one place.** Two databases that both accept writes would need
@@ -76,7 +76,8 @@ after a merge.
 
 1. Host: k3s of the same version and flags with NodePorts on loopback, the host
    Caddy with its certificates and `peers/follower.caddy`, the tools and units of
-   the operator with the primary's timers disabled. Firewall: SSH, the link ports
+   the operator with the primary's timers disabled. `/` without `discard` in
+   `/etc/fstab`; `fstrim.timer` enabled. Firewall: SSH, the link ports
    for the other server, and 443 for the ranges of `cloudflare-ranges.caddy`.
 2. Link, keys and settings above, on both.
 3. Namespace, Secrets and ConfigMaps piped from one server to the other, never
@@ -86,8 +87,8 @@ after a merge.
 4. Primary: `abastevo-replica open`. It adds the replication role, one
    `pg_hba.conf` line and a slot, and reloads; the database does not restart.
 5. Follower: `abastevo-replica copy`, then API and web tier to 1.
-6. Follower: `abastevo-sync`, `baseline --sha <release>` of the agent, then its
-   timer, the sync timer and the host check.
+6. Follower: `abastevo-sync`, `baseline --sha <release>` of the agent as
+   `abastevo-deploy`, then its timer, the sync timer and the host check.
 7. Primary: `abastevo-replica edge primary`. Undo: `edge alone`.
 
 ## Every day
@@ -101,7 +102,8 @@ The slot keeps at most 8 GB for an absent follower. After that it needs a new
 copy; the disk of the primary stays safe.
 
 The follower leaves the reads by itself when its copy is more than ten minutes
-old or lacks a migration. The company portal has about 180,000 files, so a timer
+old or lacks a migration. The generated pages (search, prices, stations, forum,
+enforcement; the folder is `enterprise/portal`) are about 180,000 files, so a timer
 run never reads them: `COPY_PORTAL=yes` copies each new release, `sync.sh --all`
 copies the present one.
 
@@ -135,7 +137,9 @@ abastevo-replica takeover
 ```
 
 It refuses while the other server answers. Then point the DNS records here. The
-worker builds the company portal again from the database, about 25 minutes.
+worker builds the generated pages again from the database, about 25 minutes:
+until then `/consultar/`, `/precos/`, `/postos/` and `/forum/` answer 404, and the
+release agent refuses a new release, because its smoke asks for them.
 **Never start the old database again as it was**: empty its directory and run
 `abastevo-replica copy` there.
 
@@ -167,5 +171,7 @@ reads and 5 writes per second from outside the change:
 | A step failed before the promotion | all | all | undone by itself, 28 s |
 | Primary killed without warning | 1 875 of 1 875 | 267 of 267 | 8 s after the command |
 
-The first copy of 1.4 GB took 37 to 67 seconds. The production change itself has
-not been done.
+The first copy of 1.4 GB took 37 to 67 seconds. In production the second server
+follows and answers a quarter of the public reads since 2026-12-23; both gave the
+same 43 answers. A read sent through the link takes about 7 ms more. The change of
+the primary has not been done in production.

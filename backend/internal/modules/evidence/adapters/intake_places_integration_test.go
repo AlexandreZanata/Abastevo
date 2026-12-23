@@ -256,10 +256,10 @@ func TestPassRecordedWhileAnUploadWaitsKeepsIntakeOpen(t *testing.T) {
 	if !waiting {
 		t.Fatal("the upload never waited for the pass")
 	}
-	// One reading for the three: a healthy pass ends at its last success, and two
-	// readings of clock_timestamp() may differ. It is still after the upload began.
+	// One reading of the clock: a healthy pass has the same end in both columns.
 	if _, err := pass.Exec(ctx, `UPDATE evidence_sweep_observation SET epoch=epoch+1,healthy=true,
- started_at=statement_timestamp(),finished_at=statement_timestamp(),last_success_at=statement_timestamp()`); err != nil {
+ started_at=clock.at,finished_at=clock.at,last_success_at=clock.at
+ FROM (SELECT clock_timestamp() AS at) clock`); err != nil {
 		t.Fatal(err)
 	}
 	if err := pass.Commit(ctx); err != nil {
