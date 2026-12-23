@@ -71,7 +71,7 @@ def exercise(browser, origin, screenshots):
     errors = []
     history = [event(1, "SUBMIT", "SUBMITTED", revision=1, **ORIGINAL)]
     manager, employee = ExpenseSession(False, history), ExpenseSession(True, history)
-    review_context, review = session(browser, origin, manager, errors)
+    review_context, review = session(browser, origin, manager, errors, section="expenses")
     expect(review.locator("#expenses-mine")).to_be_hidden()
     assert not any("/expenses/" in path for path in manager.calls)
     review.locator("#expenses-load").press("Enter")
@@ -90,7 +90,7 @@ def exercise(browser, origin, screenshots):
     expect(review.locator("#expenses-history")).to_contain_text(DESCRIPTION)
     expect(review.locator("#expenses-correction")).to_be_hidden()
 
-    own_context, own = session(browser, origin, employee, errors)
+    own_context, own = session(browser, origin, employee, errors, section="expenses")
     expect(own.locator("#expenses-load")).to_be_hidden()
     own.locator("#expenses-mine").click()
     own.locator("#expenses-list button").click()

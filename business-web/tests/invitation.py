@@ -58,7 +58,7 @@ def exercise(browser, origin, screenshots):
     context.close()
 
     # A person already working for one company is invited to another.
-    context, page = session(browser, origin, Synthetic([]), errors)
+    context, page = session(browser, origin, Synthetic([]), errors, section="employees")
     page.evaluate("code => { location.hash = '#invitation=' + code; }", CODE)
     expect(page.locator("#invitation-code")).to_be_visible()
     expect(page.locator("#invitation-title")).to_be_focused()

@@ -9,6 +9,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 from checkpanel import ACCOUNT, AT, DIST, MEMBER, ORG, PHOTO, STORED, VEHICLE, Dist, Synthetic, error, session, uid
+from panels import open_section
 
 SECOND = uid(90)
 DRIVER = uid(91)
@@ -142,11 +143,11 @@ def viewport_checks(page, scope, screenshots):
         page.emulate_media(color_scheme=scheme)
         assert panel.evaluate("(panel) => panel.scrollWidth <= panel.clientWidth && panel.getBoundingClientRect().right <= innerWidth"), f"{scope} {width}"
         if screenshots:
-            # Frame the full panel below the sticky company heading.
+            # Frame the full panel below the black strip.
             page.set_viewport_size({"width": width, "height": panel.evaluate("p => p.offsetHeight + 200")})
             panel.evaluate("p => scrollBy(0, p.getBoundingClientRect().top - 100)")
             box = panel.bounding_box()
-            assert box["y"] >= page.locator("#selected-company").bounding_box()["height"]
+            assert box["y"] >= page.locator(".portal-bar").bounding_box()["height"]
             page.screenshot(path=screenshots / f"{scope}-{width}-{scheme}.png", clip={
                 "x": box["x"] - 12, "y": box["y"] - 8, "width": box["width"] + 24, "height": box["height"] + 16,
             })
@@ -162,10 +163,10 @@ def viewport_checks(page, scope, screenshots):
 def exercise(browser, origin, screenshots):
     errors = []
     api = Reviews()
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="trips")
     trips, fuels = page.locator("#trips-panel"), page.locator("#fuels-panel")
     expect(trips).to_be_visible()
-    expect(fuels).to_be_visible()
+    expect(fuels).to_be_hidden()
     assert not any("/review/" in path for path in api.calls)
     page.locator("#trips-load").focus()
     page.keyboard.press("Enter")
@@ -196,6 +197,7 @@ def exercise(browser, origin, screenshots):
     expect(trips).to_be_hidden()
     page.locator("#organization-select").select_option(ORG)
     page.locator("#organization-open").click()
+    open_section(page, "trips")
     page.locator("details:has(#trips-search) > summary").click()
     page.locator("#trips-code").fill(TRIP)
     page.locator("#trips-code").press("Enter")
@@ -210,10 +212,12 @@ def exercise(browser, origin, screenshots):
     assert "PAUSE" not in page.locator("#ops-panel").inner_text()
     api.track = dict(summary=dict(quality="GOOD", distance_m=12500), simplified_lines=[], gaps=[],
                      points=[dict(collected_at=AT, received_at=AT, lat_e7=10000000 + i, lon_e7=10000000 + i, accuracy_m=8, speed_cm_s=900, coarse=False) for i in range(3)])
+    open_section(page, "trips")
     track.click()
     expect(page.locator("#ops-replay-summary")).to_contain_text("3 ponto(s) carregado(s) · Distância pelas posições: 12,5 km")
     expect(page.locator("#ops-replay-timeline")).to_be_visible()
     viewport_checks(page, "ops", screenshots)
+    open_section(page, "fuels")
     page.locator("#fuels-load").click()
     page.locator("#fuels-list button").click()
     expect(page.locator("#fuels-heading")).to_be_focused()

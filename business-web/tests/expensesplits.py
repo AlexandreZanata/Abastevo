@@ -62,7 +62,7 @@ def opened(page):
 
 def exercise(browser, origin, screenshots):
     api, errors, asked = Splits(), [], []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="expenses")
     page.on("dialog", lambda dialog: asked.append(dialog.message.replace("\xa0", " ")))
     opened(page)
     part = {name: page.locator("#splits-" + name) for name in ("panel", "load", "now", "current", "edit", "dimension", "place", "add", "more", "level", "parts", "rest", "reason", "save", "end", "status", "past", "history")}

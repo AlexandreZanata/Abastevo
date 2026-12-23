@@ -131,7 +131,7 @@ class MeterApi(Reviews):
 def exercise(browser, origin, screenshots):
     errors = []
     api = MeterApi()
-    context, surface = session(browser, origin, api, errors)
+    context, surface = session(browser, origin, api, errors, section="fleet")
     surface.locator("#fleet-load").press("Enter")
     surface.locator("#fleet-list button").press("Enter")
     expect(surface.locator("#meters-panel")).to_be_visible()

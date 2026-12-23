@@ -93,7 +93,7 @@ class Ledger(Reviews):
 
 def exercise(browser, origin, screenshots):
     api, errors, said = Ledger(), [], []
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="advances")
     page.on("dialog", lambda dialog: said.append(dialog.message))
     at = lambda name: page.locator("#advances-" + name)
     status, facts, entries = at("status"), at("facts"), at("entries").locator("li")
@@ -170,7 +170,7 @@ def exercise(browser, origin, screenshots):
     context.close()
 
     # An employee without the payment permission has only the own list.
-    context, page = session(browser, origin, Ledger(["exp.expense.read"]), errors)
+    context, page = session(browser, origin, Ledger(["exp.expense.read"]), errors, section="advances")
     expect(page.locator("#advances-mine")).to_be_visible()
     for name in ("load", "all", "start", "give", "detail"):
         expect(page.locator("#advances-" + name)).to_be_hidden()

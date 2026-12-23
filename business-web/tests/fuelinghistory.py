@@ -13,6 +13,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from checkpanel import DIST, Dist, error, session, uid
 from tripreviews import BASE, Reviews, viewport_checks
+from panels import offered
 
 STAMP, UNDONE = "2026-12-12T12:00:00Z", "2026-12-12T13:00:00Z"
 VEHICLES = {"ABC1D23": ("Caminhão 12", "ABC1D23"), "FR-02": ("Van 7", "FR-02")}
@@ -89,7 +90,7 @@ class History(Reviews):
 def exercise(browser, origin, screenshots):
     api, errors, said = History(), [], []
     shots = lambda name: screenshots / name if screenshots else None
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="history")
     page.on("dialog", lambda dialog: said.append(dialog.message))
     at = lambda name: page.locator("#history-" + name)
     status = at("status")
@@ -175,9 +176,8 @@ def exercise(browser, origin, screenshots):
     context.close()
 
     # Who does not hold the import for the company has no such panel.
-    context, page = session(browser, origin, History(["kpi.dashboard.read"]), errors)
-    expect(page.locator("#consumption-panel")).to_be_visible()
-    expect(page.locator("#history-panel")).to_be_hidden()
+    context, page = session(browser, origin, History(["kpi.dashboard.read"]), errors, section="history")
+    assert offered(page, "consumption") and not offered(page, "history")
     assert not errors, errors
     context.close()
 

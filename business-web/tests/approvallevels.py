@@ -10,6 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from checkpanel import AT, DIST, Dist, session
 from tripreviews import BASE, FUEL, Reviews, viewport_checks
+from panels import open_section
 
 NOTE = "O frentista confirmou o total"
 
@@ -44,7 +45,7 @@ class Levels(Reviews):
 def exercise(browser, origin, screenshots):
     api, errors = Levels(), []
     api.corrected()
-    context, page = session(browser, origin, api, errors)
+    context, page = session(browser, origin, api, errors, section="approvallimits")
     limits, second, third, status = (page.locator("#approvallimits-" + x) for x in ("panel", "second", "third", "status"))
     page.locator("#approvallimits-load").click()
     expect(page.locator("#approvallimits-now")).to_have_text("Por padrão, uma pessoa aprova.")
@@ -66,6 +67,7 @@ def exercise(browser, origin, screenshots):
     assert api.saved == [(80000, 500000)], api.saved
     viewport_checks(page, "approvallimits", screenshots)
 
+    open_section(page, "fuels")
     page.locator("#fuels-load").click()
     page.locator("#fuels-list button").click()
     fields, decision, help_text = page.locator("#fuels-fields"), page.locator("#fuels-action"), page.locator("#fuels-approvals-help")
