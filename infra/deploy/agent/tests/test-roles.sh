@@ -137,3 +137,14 @@ echo "== role: the smoke asks its own server =="
 new_follower smoke-local
 ABASTEVO_SMOKE_BASE_URL=http://127.0.0.1:8081 expect_success "the smoke accepts the address of its own server" run_follower "$CASE"
 assert_eq "no smoke request leaves the server" "$(grep -vc '^http://127.0.0.1:8081/' "$CASE/smoke-urls" || true)" "0"
+
+echo "== role: a follower keeps no copy of the generated pages =="
+new_follower smoke-no-portal
+SMOKE_MODE=no-portal expect_success "the follower deploys without the generated pages" run_follower "$CASE"
+assert_eq "the follower without the pages records the release" "$(jq -r .sha "$CASE/state/current.json")" "$FIXTURE_SHA"
+assert_eq "the follower still asks its API for data" "$(grep -c '/v1/stations?limit=1' "$CASE/smoke-urls")" "2"
+new_follower smoke-primary-portal
+SMOKE_MODE=no-portal expect_failure "a primary must have the generated pages" run_agent_apply "$CASE"
+new_follower smoke-follower-api
+SMOKE_MODE=fail expect_failure "a follower with a silent API is undone" run_follower "$CASE"
+assert_eq "the refused follower keeps its release" "$(jq -r .sha "$CASE/state/current.json")" "$FIXTURE_OLD_SHA"
