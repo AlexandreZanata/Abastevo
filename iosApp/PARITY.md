@@ -257,7 +257,7 @@ Bind every report to the exact account, origin, organization, enrollment, trip, 
 ### B-BR-IOS-EMP-ROUTE / BUC-IOS-EMP-ROUTE — The open trip's cards and Navigate
 
 - The open trip shows what its signed field read returns: the route plan, expired or expiring documents, open maintenance requests and the fueling authorization. The plan is checked like Android's `TripFieldWire` and kept in memory only. A text-only stop has no point on the map and is never guessed.
-- Follow B-BR-EMP-532 to 535 for Navigate. A mission or trip hands over only its own approved text destination. The driver confirms a place found for it before any route. A company unit, a missing plan or mission, or an outdated copy is explained and opens nothing. Navigation records and sends nothing to the company and offers no other maps app.
+- Follow B-BR-EMP-532 to 535 for Navigate. A mission or trip hands over only its own approved text destination. The search for it starts at once, and the driver confirms a place found for it before any route. A company unit, a missing plan or mission, or an outdated copy is explained and opens nothing. Navigation records and sends nothing to the company and offers no other maps app.
 - Differences: the route opens over the trip instead of on the map tab, so closing it returns to the trip. MapKit can avoid tolls and motorways, not ferries or unpaved roads, and the card says so when the company asked for that. The OpenStreetMap credit is absent because Apple computes this route. The destination text goes to Apple's place search only when the driver searches.
 - Staging acceptance pending: a plan with a stop in another city, a plan changed during the trip and a trip refused by the company.
 
