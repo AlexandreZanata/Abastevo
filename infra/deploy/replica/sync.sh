@@ -108,8 +108,8 @@ daily() {
   # What a pointer names comes before the folder that holds the pointer.
   for part in map-dist/ enterprise/portal/map/ enterprise/portal/map-dist/ enterprise/export/ registry-sync/ opencnpj/ backups/daily/; do
     mkdir -p "$FILES_ROOT/$part"
-    pull "$part" "$part" --exclude=/regions --exclude=/current
-    pull "$part" "$part" --delete
+    pull "$part" "$part" -H --exclude=/regions --exclude=/current
+    pull "$part" "$part" -H --delete
   done
   # This server's own agent expires these; the copy only adds the ones of before its time.
   mkdir -p "$FILES_ROOT/web/landing/retained-assets"; pull web/landing/retained-assets/ web/landing/retained-assets/

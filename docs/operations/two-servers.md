@@ -58,10 +58,13 @@ two servers for many minutes after a copy of about 800 MB. TCP kept working.
   `ABASTEVO_SMOKE_BASE_URL=http://127.0.0.1:8081`.
 - `/etc/caddy/abastevo/peers.caddy`: one of `peers/{alone,primary,follower}.caddy`,
   changed only by `replica.sh edge ROLE`.
-- The API of the follower uses the database of its own server. Its
-  `ANPFUEL_USAGE_DATABASE_URL` names both, own server first, with
+- The API uses the database of its own server. The Secret
+  `abastevo-usage-database`, key `url`, is `ANPFUEL_USAGE_DATABASE_URL`: the same
+  address with both databases, own server first
+  (`@abastevo-temp-db:5432,10.42.0.1:15432/`), and
   `target_session_attrs=read-write`.
-- Secrets and ConfigMaps are equal on both servers.
+- Every other Secret and ConfigMap is equal on both servers. No server is a
+  backup of them: when both are lost they are lost.
 
 `replica.sh`, `sync.sh` and `link.sh` are installed as
 `/usr/local/sbin/abastevo-replica`, `abastevo-sync` and `abastevo-link`, by hand
