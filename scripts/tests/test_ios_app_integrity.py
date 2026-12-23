@@ -70,23 +70,27 @@ class IosAppIntegrityTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^\s*[A-F0-9]{24} /\* ibge_municipalities\.json in Resources \*/,", project, re.M)), 2)
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         explore = (shell / "ExploreTabViews.swift").read_text(encoding="utf-8")
-        onboarding = (shell / "OnboardingAndTermsViews.swift").read_text(encoding="utf-8")
+        picker = (shell / "LocationPickerView.swift").read_text(encoding="utf-8")
+        onboarding = (shell / "OnboardingViews.swift").read_text(encoding="utf-8")
         state = (shell / "AppStateViewModel.swift").read_text(encoding="utf-8")
         root = (shell / "AnpFuelApp.swift").read_text(encoding="utf-8")
         # First run and Explore share a single manual picker, including the state filter.
-        self.assertIn("finish(openPicker: true)", onboarding)
+        self.assertIn("viewModel.chooseSetupCity()", onboarding)
+        setup = state[state.index("func chooseSetupCity()"):state.index("func finishSetup(")]
+        self.assertIn("finishSetup(openPicker: true)", setup)
+        self.assertIn("activeSheet = .locationPicker", setup)
         self.assertIn("if openPicker { activeSheet = .locationPicker }", state)
         self.assertIn("case .locationPicker:", root)
         self.assertIn("LocationPickerSheetView(viewModel: viewModel, linkedCity: linkedCity)", root)
         self.assertIn("viewModel.municipalityCatalog.linkedCity(state: state, slug: slug)", root)
-        self.assertIn("query = linkedCity.name", explore)
-        self.assertIn("viewModel.selectMunicipality(city)", explore)
+        self.assertIn("query = linkedCity.name", picker)
+        self.assertIn("viewModel.selectMunicipality(city)", picker)
         link_handler = root[root.index("private func openPublicLink"):root.index("public init(viewModel:")]
         self.assertNotIn("selectMunicipality(", link_handler)
         self.assertIn("viewModel.hasAcceptedTerms", root[root.index("private var readyLink"):root.index("private func openPublicLink")])
-        self.assertIn("viewModel.municipalityCatalog.search(query: query, state: selectedState)", explore)
+        self.assertIn("viewModel.municipalityCatalog.search(query: query, state: state)", picker)
         self.assertIn("municipalityCatalog.municipality(code: code)", state)
-        for source in (explore, onboarding, state):
+        for source in (explore, picker, onboarding, state):
             self.assertNotIn("SeedCatalog.municipalities", source)
 
     def test_public_explore_uses_real_sources_and_never_sample_prices(self):

@@ -44,6 +44,16 @@ public final class AnpSurveyModel: ObservableObject {
     @Published private(set) var readingStations = false
     private var stationsLoad: Task<Void, Never>?
     private var isEvaluatingPriceDrops = false
+    /// B-BR-FIRST-01: the first survey, as every screen that waits for it sees it.
+    @Published private(set) var firstSurvey = FirstSurveyState()
+    private(set) lazy var firstRun = FirstSurveyDownload(FirstSurveyDownload.Source(
+        discover: { [weak self] in try await self?.firstCatalog() ?? [] },
+        startsAlone: { [weak self] in self?.preferences.autoDownloadLatest == true },
+        importWeek: { [weak self] entry in try await self?.importForSetup(entry) },
+        describe: { ($0 as? SetupFailure)?.message ?? AnpSurveyModel.message(for: $0) }
+    )) { [weak self] state in self?.firstSurvey = state }
+
+    private struct SetupFailure: Error { let message: String }
 
     init(service: AnpSurveyService = AnpSurveyService()) {
         self.service = service
@@ -180,6 +190,19 @@ public final class AnpSurveyModel: ObservableObject {
         if manifests.count != service.store.manifests().count { manifests = service.store.manifests() }
     }
 
+    /// UC-005: the cities of a state without a price in the displayed week that had one in another kept week.
+    func citiesWithoutPrices(in state: BrazilianState) async -> Set<String> {
+        guard let displayed = displayWeek else { return [] }
+        let store = service.store
+        let others = manifests.map(\.week).filter { $0 != displayed }.prefix(8)
+        return await Task.detached(priority: .userInitiated) {
+            func cities(_ week: AnpSurveyWeekRef) -> Set<String> {
+                Set((store.averages(weekId: week.id) ?? []).filter { $0.state == state }.map(\.normalizedMunicipality))
+            }
+            return others.reduce(into: Set<String>()) { $0.formUnion(cities($1)) }.subtracting(cities(displayed))
+        }.value
+    }
+
     /// UC-006 city history for one fuel from every downloaded week.
     public func cityHistory(product: FuelProduct) async -> AnpCityHistory? {
         guard let city = host?.selectedMunicipality else { return nil }
@@ -256,16 +279,38 @@ public final class AnpSurveyModel: ObservableObject {
         if let city = host?.selectedMunicipality { loadStationDetail(for: city) }
     }
 
-    /// Called only after explicit confirmation in the first-run flow.
-    func importForSetup(_ entry: AnpSurveyCatalogEntry) async -> Bool {
-        guard let host, !host.snapshot.onboardingCompleted, !isLoadingCatalog,
-              !isSyncing, catalog.contains(entry) else { return false }
-        if host.isOfflineSimulation {
-            syncError = String(localized: "anp.sync.offline")
-            return false
+    private func firstCatalog() async throws -> [AnpSurveyCatalogEntry] {
+        guard let host, !host.isOfflineSimulation else { throw SetupFailure(message: String(localized: "anp.catalog.offline")) }
+        isLoadingCatalog = true
+        catalogError = nil
+        defer { isLoadingCatalog = false }
+        let entries = try await service.discoverCatalog(automatic: false)
+        try Task.checkCancellation()
+        catalog = entries
+        reloadState()
+        return entries
+    }
+
+    /// Only `firstRun` calls this. Its own cancellation reaches the transfer.
+    private func importForSetup(_ entry: AnpSurveyCatalogEntry) async throws {
+        guard let host, !host.isOfflineSimulation else { throw SetupFailure(message: String(localized: "anp.sync.offline")) }
+        guard !isSyncing, catalog.contains(entry) else { throw AnpSurveyClientError.transport }
+        if manifest(for: entry) != nil {
+            guard setActiveWeek(entry.week.id, followsLatest: entry == catalog.first) else { throw failedSetup() }
+            return
         }
         runSync(entry, automatic: false, activateOnSuccess: true)
-        return await syncTask?.value == true
+        guard let transfer = syncTask, syncingWeekId == entry.week.id else { throw AnpSurveyClientError.transport }
+        let imported = await withTaskCancellationHandler(operation: { await transfer.value }, onCancel: { transfer.cancel() })
+        guard imported else { throw failedSetup() }
+        // The screens of the first run say it themselves.
+        notice = nil
+    }
+
+    /// The reason moves to the first survey, so that a page never reports the same failure twice.
+    private func failedSetup() -> Error {
+        defer { syncError = nil }
+        return syncError.map { SetupFailure(message: $0) } ?? CancellationError()
     }
 
     var needsStationDetail: Bool {
@@ -518,6 +563,8 @@ public final class AnpSurveyModel: ObservableObject {
             return false
         }
         reloadLocal()
+        // Another week chosen elsewhere ends the wait for the first one.
+        if !id.isEmpty, !firstSurvey.isRunning, firstSurvey.phase != .idle, firstSurvey.week?.id != id { firstRun.cancel() }
         return true
     }
 

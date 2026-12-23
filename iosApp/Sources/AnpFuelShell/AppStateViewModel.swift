@@ -475,10 +475,19 @@ public final class AppStateViewModel: ObservableObject {
         }
     }
 
-    func skipSetup() {
+    /// Opens Explore without a city. Skipping also stops the download; a tab or the city list leaves it running.
+    func skipSetup(keepingDownload: Bool = false) {
+        if !keepingDownload { anpSurvey.firstRun.cancel() }
         selectedTab = .explore
         skippedSetup = true
         suppressCityFollow = true
+    }
+
+    /// B-BR-FIRST-01: the city list opens at once. A survey still on its way holds the chosen city.
+    func chooseSetupCity() {
+        guard !finishSetup(openPicker: true) else { return }
+        skipSetup(keepingDownload: true)
+        activeSheet = .locationPicker
     }
 
     func finishSetup(openPicker: Bool = false, city: Municipality? = nil) -> Bool {
@@ -529,7 +538,7 @@ public final class AppStateViewModel: ObservableObject {
     }
 
     func deviceCity() async -> Municipality? {
-        guard anpSurvey.displayWeek != nil, let result = await nearbyDirectory() else { return nil }
+        guard let result = await nearbyDirectory() else { return nil }
         return nearestCity(result.matches)
     }
 
@@ -1808,6 +1817,8 @@ public final class AppStateViewModel: ObservableObject {
         let removed = anpSurvey.deleteAllWeeks()
         reloadCityData()
         guard removed else { return false }
+        // The introduction starts its own download again.
+        anpSurvey.firstRun.cancel()
         activeSheet = nil
         skippedSetup = false
         return true
