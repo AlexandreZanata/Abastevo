@@ -148,6 +148,25 @@ estimates of what the pump charges today.
 - Tests: `PinProjectionTest` (drag, fling, pinch, rotation, double tap, slow
   engine, refusals) and `StationSelectionTest` (placement and clipping).
 
+### B-BR-MAP-MISSION-01 — Mission markers
+
+The missions map (`MissionsMapScreen`) is a layer over the map of the app, not
+another engine. It exists only while the Abastevo Coins program answers.
+
+- The engine draws only the pins of its symbol atlas, so the app draws the coin
+  markers with the projection of B-BR-MAP-FOCUS-02: they pan and turn with the
+  map, and hide while a zoom or the engine moves the camera. The engine leaves
+  the marked stations out of its own pins.
+- While the markers cannot be placed, the engine shows the selected mission as
+  its focused pin and a button brings the markers back.
+- Selecting a mission centres it once in the free map. A city that finishes
+  loading does not move the camera away from it.
+- The list in the sheet holds every mission; the markers add nothing to it for a
+  screen reader. A mission without a point has no marker and no route.
+- Opening it never asks for the location. Without a permission the missions are
+  those of the chosen city, without a distance.
+- Leaving it gives the map back with all pins and nothing selected.
+
 ### B-BR-MAP-OVERLAY-01 — No redraw flash
 
 - The engine plays a pop-in animation for every pin it creates, so the map

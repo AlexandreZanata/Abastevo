@@ -126,8 +126,11 @@ outlines and indicators.
   text that says the same. Gold belongs to the coin and the progress bar
   (`CoinsColors`); waiting coins use a clock and amber text. The nearest
   mission uses the dark green community hero, the balance and the invitation
-  use `hero` black, everything else is a white outlined card. Without the
-  program Comunidade has none of this.
+  use `hero` black, everything else is a white outlined card. A mission marker
+  is a black pill with a white border, larger when selected and with a green
+  check after a price. The podium uses `primary` blocks, pale where a place has
+  no driver; the own row has a 2dp `primary` border. Without the program the app
+  has none of this.
 - **Week picker**: one card says what every week contains; each week is a
   white card with a calendar badge (black once downloaded), the date, an
   "Atual" tag for the latest week and a black "Baixar" action or an outlined
