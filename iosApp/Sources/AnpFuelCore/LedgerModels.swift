@@ -332,6 +332,11 @@ public enum LedgerUnits {
         return negative ? "-" + body : body
     }
 
+    /// The decimal sign of the language for a field that is typed in. The fields read only a comma or a point.
+    public static func inputSeparator(_ locale: Locale) -> String {
+        locale.decimalSeparator == "." ? "." : ","
+    }
+
     /// Grouped, localized decimal text for display. Use the edit formatter for parseable input.
     public static func formatScaled(_ value: Int64, fractionDigits: Int, locale: Locale) -> String {
         let scale = max(0, min(fractionDigits, 18))

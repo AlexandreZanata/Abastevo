@@ -4665,6 +4665,59 @@
           }
         }
       }
+    },
+    "ledger.form.notSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The change was not saved on this device. Check the storage space and try again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A alteração não foi salva neste aparelho. Confira o espaço de armazenamento e tente novamente."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El cambio no se guardó en este dispositivo. Comprueba el espacio de almacenamiento y vuelve a intentarlo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Änderung wurde auf diesem Gerät nicht gespeichert. Prüfe den Speicherplatz und versuche es erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La modification n’a pas été enregistrée sur cet appareil. Vérifiez l’espace de stockage et réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更をこの端末に保存できませんでした。空き容量を確認してもう一度お試しください。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменение не сохранено на этом устройстве. Проверьте свободное место и повторите попытку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改未保存到此设备。请检查存储空间并重试。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
