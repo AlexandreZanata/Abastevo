@@ -18,6 +18,7 @@ import { auditActor, auditName } from './audit.js';
 import { AFFILIATES_PATH, AffiliateView } from './affiliates.js';
 import { INDICATORS_PATH, IndicatorsView } from './indicators.js';
 import { USAGE_PATH, UsageView } from './usage.js';
+import { AGENDA_PATH, AgendaView } from './agenda.js';
 import { STATIONS_PATH, StationLookup } from './stations.js';
 import { CompaniesView, PILOTS_PATH } from './companies.js';
 import { MODERATION_PATH, ModerationView } from './moderation.js';
@@ -67,6 +68,7 @@ const teamView = new TeamView(api);
 const overviewView = new OverviewView(api, navigate, allows);
 const indicatorsView = new IndicatorsView(api);
 const affiliateView = new AffiliateView(api);
+const agendaView = new AgendaView(api, allows);
 const clearAccounts = bindAccounts(api, () => access.owner);
 
 // What the session may open. The server decides; the panel only hides what
@@ -76,6 +78,7 @@ const ROUTE_NEEDS: Record<string, string> = {
   [ACCOUNTS_PATH]: 'accounts.read',
   [CONTRIBUTORS_PATH]: 'contributors.read',
   [FORUM_PATH]: 'forum.read',
+  [AGENDA_PATH]: 'forum.read',
   [MODERATION_PATH]: 'moderation.read',
   [PILOTS_PATH]: 'companies.read',
   [SUPPORT_PATH]: 'companies.support',
@@ -111,6 +114,7 @@ const SIMPLE_VIEWS: Record<string, [view: string, load?: () => void]> = {
   [PILOTS_PATH]: ['view-pilots', () => companiesView.load()],
   [INDICATORS_PATH]: ['view-indicators', () => void indicatorsView.load()],
   [AFFILIATES_PATH]: ['view-affiliates', () => void affiliateView.load()],
+  [AGENDA_PATH]: ['view-agenda', () => void agendaView.load()],
 };
 
 function navigate(path: string): void {
@@ -139,7 +143,7 @@ function wireNav(): void {
 }
 
 function hideAllViews(): void {
-  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-team', 'view-indicators', 'view-affiliates']) {
+  for (const id of ['view-login', 'view-accounts', 'view-contributors', 'view-forum', 'view-audit', 'view-stations', 'view-support', 'view-usage', 'view-pilots', 'view-overview', 'view-moderation', 'view-team', 'view-indicators', 'view-affiliates', 'view-agenda']) {
     el<HTMLElement>(id).hidden = true;
   }
 }
@@ -177,7 +181,7 @@ function route(): void {
   // honest while this document holds a session. Showing a view also loads
   // its data: nothing else triggers the first fetch.
   stationLookup.leave();
-  for (const view of [supportView, companiesView, moderationView, claimsView, teamView, overviewView, indicatorsView, affiliateView]) view.leave();
+  for (const view of [supportView, companiesView, moderationView, claimsView, teamView, overviewView, indicatorsView, affiliateView, agendaView]) view.leave();
   clearAccounts();
   if (api.hasSession() && !allows(ROUTE_NEEDS[window.location.pathname])) {
     window.history.replaceState({}, '', OVERVIEW_PATH);
@@ -257,6 +261,7 @@ function wireLogin(): void {
         const session = await api.whoami();
         access = { owner: session.owner, permissions: session.permissions };
         renderHeader(session);
+        agendaView.enter(session.fingerprint + session.name);
       } catch {
         return;
       }
@@ -303,6 +308,7 @@ function wireLogout(): void {
       } catch {
         // Session already gone; still leave.
       }
+      agendaView.reset();
       goLogin();
     })();
   });
@@ -851,7 +857,7 @@ function renderSelectedForumPost(detail: ForumPostDetail): void {
   el<HTMLElement>('forum-detail-visibility').textContent = stateName(detail.visibility);
   el<HTMLElement>('forum-detail-revision').textContent = String(detail.revision);
   el<HTMLElement>('forum-detail-source').textContent = detail.source_name;
-  const landingRoute = detail.landing_route ?? detail.LandingRoute ?? '';
+  const landingRoute = detail.landing_route;
   el<HTMLElement>('forum-detail-landing-route').textContent = landingRoute || '—';
   el<HTMLElement>('forum-detail-created').textContent = formatDateTime(detail.created_at);
   el<HTMLElement>('forum-detail-updated').textContent = formatDateTime(detail.updated_at);
@@ -1025,13 +1031,12 @@ function wireForum(): void {
 
     void (async () => {
       try {
-        const updated = await api.editForumPost(selectedForumPost.id, {
+        const updated = await api.editForumPost(selectedForumPost, {
           category,
           title: title.trim(),
           excerpt: excerpt.trim(),
           bodyText: bodyText.trim(),
           landingRoute: landingRoute.trim(),
-          expectedRevision: selectedForumPost.revision,
           reason: reason.trim(),
         });
         selectedForumPost = updated;

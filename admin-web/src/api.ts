@@ -415,6 +415,7 @@ export class AdminApi {
     category: string = '',
     cursor: string = '',
     limit: number = 20,
+    kind: string = '',
   ): Promise<ForumPostPage> {
     const params = new URLSearchParams();
     if (status !== '' && status !== 'all') {
@@ -423,6 +424,9 @@ export class AdminApi {
     if (category !== '') {
       params.set('category', category);
     }
+    if (kind !== '') {
+      params.set('kind', kind);
+    }
     if (cursor !== '') {
       params.set('cursor', cursor);
     }
@@ -430,11 +434,11 @@ export class AdminApi {
       params.set('limit', String(limit));
     }
     const query = params.toString();
-    const page = await this.request<{ items: ForumPostSummary[]; next_cursor: string | null }>(
+    const page = await this.request<{ items: ServerForumPost[]; next_cursor: string | null }>(
       'GET',
       `/v1/admin/forum/posts${query === '' ? '' : `?${query}`}`,
     );
-    return { items: page.items, next_cursor: page.next_cursor ?? '' };
+    return { items: page.items.map(forumPost), next_cursor: page.next_cursor ?? '' };
   }
 
   async listPendingForumComments(cursor: string = '', limit: number = 20): Promise<ForumCommentPage> {
@@ -469,72 +473,61 @@ export class AdminApi {
   }
 
   async getForumPost(id: string): Promise<ForumPostDetail> {
-    return this.request<ForumPostDetail>(
-      'GET',
-      `/v1/admin/forum/posts/${encodeURIComponent(id)}`,
-    );
+    return forumPost(await this.request<ServerForumPost>('GET', `/v1/admin/forum/posts/${encodeURIComponent(id)}`));
   }
 
-  async createForumPost(input: CreateForumPostInput): Promise<ForumPostDetail> {
-    return this.request<ForumPostDetail>(
-      'POST',
-      '/v1/admin/forum/posts',
-      {
-        body: {
-          category: input.category,
-          title: input.title,
-          excerpt: input.excerpt,
-          body_text: input.bodyText,
-          source_id: input.sourceId ?? '00000000-0000-0000-0000-000000000001',
-          ...(input.landingRoute !== undefined ? { landing_route: input.landingRoute.trim() || null } : {}),
-          reason: input.reason,
-        },
-      },
-    );
+  async createForumPost(input: CreateForumPostInput, operationId?: string): Promise<ForumPostDetail> {
+    return this.forumCommand('/v1/admin/forum/posts', {
+      kind: 'EDITORIAL',
+      category: input.category,
+      title: input.title,
+      excerpt: input.excerpt,
+      body_text: input.bodyText,
+      source_id: input.sourceId ?? '00000000-0000-0000-0000-000000000001',
+      ...(input.landingRoute !== undefined ? { landing_route: input.landingRoute.trim() || null } : {}),
+      reason: input.reason,
+    }, operationId);
   }
 
-  async editForumPost(id: string, input: EditForumPostInput): Promise<ForumPostDetail> {
-    return this.request<ForumPostDetail>(
-      'POST',
-      `/v1/admin/forum/posts/${encodeURIComponent(id)}/edit`,
-      {
-        body: {
-          category: input.category,
-          title: input.title,
-          excerpt: input.excerpt,
-          body_text: input.bodyText,
-          expected_revision: input.expectedRevision,
-          ...(input.landingRoute !== undefined ? { landing_route: input.landingRoute.trim() || null } : {}),
-          reason: input.reason,
-        },
-      },
-    );
+  // The server replaces the whole post, so what the form does not show goes back
+  // as it came.
+  async editForumPost(current: ForumPostDetail, input: EditForumPostInput, operationId?: string): Promise<ForumPostDetail> {
+    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(current.id)}/edit`, {
+      category: input.category,
+      title: input.title,
+      excerpt: input.excerpt,
+      body_text: input.bodyText,
+      expected_revision: current.revision,
+      ...current.kept,
+      landing_route: input.landingRoute.trim() || null,
+      reason: input.reason,
+    }, operationId);
   }
 
-  async publishForumPost(id: string, expectedRevision: number, reason: string): Promise<ForumPostDetail> {
-    return this.request<ForumPostDetail>(
-      'POST',
-      `/v1/admin/forum/posts/${encodeURIComponent(id)}/publish`,
-      {
-        body: {
-          expected_revision: expectedRevision,
-          reason,
-        },
-      },
-    );
+  async publishForumPost(id: string, expectedRevision: number, reason: string, operationId?: string): Promise<ForumPostDetail> {
+    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/publish`, { expected_revision: expectedRevision, reason }, operationId);
   }
 
   async rejectForumPost(id: string, expectedRevision: number, reason: string): Promise<ForumPostDetail> {
-    return this.request<ForumPostDetail>(
-      'POST',
-      `/v1/admin/forum/posts/${encodeURIComponent(id)}/reject`,
-      {
-        body: {
-          expected_revision: expectedRevision,
-          reason,
-        },
-      },
-    );
+    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/reject`, { expected_revision: expectedRevision, reason });
+  }
+
+  private async forumCommand(path: string, body: unknown, operationId?: string): Promise<ForumPostDetail> {
+    return forumPost(await this.request<ServerForumPost>('POST', path, { body, operationId }));
+  }
+
+  async agenda(): Promise<Agenda> {
+    return this.request<Agenda>('GET', '/v1/admin/forum/schedules');
+  }
+
+  async schedulePost(id: string, expectedRevision: number, publishAt: string, format: string, reason: string, operationId: string): Promise<AgendaEntry> {
+    return this.request<AgendaEntry>('POST', `/v1/admin/forum/posts/${encodeURIComponent(id)}/schedule`, {
+      body: { expected_revision: expectedRevision, publish_at: publishAt, format, reason }, operationId,
+    });
+  }
+
+  async unschedulePost(id: string, reason: string, operationId: string): Promise<void> {
+    await this.request<unknown>('POST', `/v1/admin/forum/posts/${encodeURIComponent(id)}/unschedule`, { body: { reason }, operationId });
   }
 
   async listForumSources(): Promise<ForumSource[]> {
@@ -546,17 +539,7 @@ export class AdminApi {
   }
 
   async setForumPostVisibility(id: string, hidden: boolean, expectedRevision: number, reason: string): Promise<ForumPostDetail> {
-    const action = hidden ? 'hide' : 'unhide';
-    return this.request<ForumPostDetail>(
-      'POST',
-      `/v1/admin/forum/posts/${encodeURIComponent(id)}/${action}`,
-      {
-        body: {
-          expected_revision: expectedRevision,
-          reason,
-        },
-      },
-    );
+    return this.forumCommand(`/v1/admin/forum/posts/${encodeURIComponent(id)}/${hidden ? 'hide' : 'unhide'}`, { expected_revision: expectedRevision, reason });
   }
 
   // B-BR-EMP-647. The view checks the shape before it shows anything.
@@ -792,14 +775,74 @@ export interface ForumPostSummary {
   created_at: string;
   updated_at: string;
   published_at: string | null;
-  source_id: string;
-  landing_route?: string | null;
-  LandingRoute?: string | null;
+  landing_route: string;
 }
 
 export interface ForumPostDetail extends ForumPostSummary {
   body_text: string;
   source_name: string;
+  /** Fields an edit must send back, because the panel does not show them. */
+  kept: Record<string, unknown>;
+}
+
+/** A post as the administrative routes answer it. */
+export interface ServerForumPost {
+  ID: string;
+  Kind: string;
+  Category: string;
+  Title: string;
+  Excerpt: string;
+  BodyText: string;
+  Source: { Name: string } | null;
+  SourceAttribution: { Name: string } | null;
+  FirstPublishedAt: string | null;
+  LocalCreatedAt: string;
+  LocalUpdatedAt: string;
+  PublicationState: string;
+  Visibility: string;
+  Revision: number;
+  CommentsEnabled: boolean;
+  Correction: string | null;
+  Region: { UF: string; MunicipalityIBGE: number | null } | null;
+  FuelProduct: string | null;
+  StationID: string | null;
+  landing_route?: string;
+}
+
+function forumPost(post: ServerForumPost): ForumPostDetail {
+  return {
+    id: post.ID, kind: post.Kind, category: post.Category, title: post.Title, excerpt: post.Excerpt, body_text: post.BodyText,
+    source_name: post.SourceAttribution?.Name ?? post.Source?.Name ?? '—', publication_state: post.PublicationState,
+    visibility: post.Visibility, revision: post.Revision, created_at: post.LocalCreatedAt, updated_at: post.LocalUpdatedAt,
+    published_at: post.FirstPublishedAt, landing_route: post.landing_route ?? '',
+    kept: {
+      comments_enabled: post.CommentsEnabled, correction: post.Correction, fuel_product: post.FuelProduct,
+      region_uf: post.Region?.UF ?? null, region_municipality_ibge: post.Region?.MunicipalityIBGE ?? null, station_id: post.StationID,
+    },
+  };
+}
+
+export interface AgendaEntry {
+  post_id: string;
+  title: string;
+  kind: string;
+  category: string;
+  landing_route: string;
+  format: string;
+  publish_at: string;
+  state: string;
+  failure_code: string;
+  approved_revision: number;
+  revision: number;
+  publication_state: string;
+  visibility: string;
+  published_at: string | null;
+}
+
+export interface Agenda {
+  waiting: AgendaEntry[];
+  published: AgendaEntry[];
+  limit: number;
 }
 
 export interface ForumSource {
@@ -865,8 +908,7 @@ export interface EditForumPostInput {
   title: string;
   excerpt: string;
   bodyText: string;
-  landingRoute?: string;
-  expectedRevision: number;
+  landingRoute: string;
   reason: string;
 }
 
@@ -937,6 +979,9 @@ const EXTRA_ERROR_MESSAGES: Record<string, string> = {
   'forum.not-found': 'Publicação do fórum não encontrada.',
   'forum.revision-conflict': 'A publicação foi alterada por outro usuário. Recarregue os dados antes de salvar.',
   'forum.missing-rights': 'A fonte selecionada não possui direitos de publicação aprovados.',
+  'forum.schedule-invalid': 'Escolha uma data entre agora e um ano à frente.',
+  'forum.not-scheduled': 'Este post não está mais na agenda. Atualize a página.',
+  'forum.agenda-full': 'A agenda está cheia: já há 200 posts esperando. Publique ou retire algum.',
   'forum.invalid': 'Dados da publicação inválidos. Revise os campos.',
   'forum.disabled': 'O módulo de fórum está desativado nesta instância.',
   'forum.unavailable': 'Serviço de fórum indisponível. Tente mais tarde.',

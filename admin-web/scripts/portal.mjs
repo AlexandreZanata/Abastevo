@@ -1,6 +1,11 @@
 // The menu of the admin panel, in the shared portal frame. Every link keeps
 // its route; src/app.ts hides what the session may not open.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { portalBar, portalNav } from '../../landing/scripts/portal/shell.mjs';
+
+const LANDING = fileURLToPath(new URL('../../landing', import.meta.url));
 
 const link = (name, label, icon, more = {}) => ({
   href: `/admin/${name}/`, data: { 'data-route': `/admin/${name}/` }, label, icon, view: `view-${name}`, ...more,
@@ -11,6 +16,7 @@ const GROUPS = [
     link('moderation', 'Moderação', 'flag', { count: 'count-moderation', find: 'denúncia abuso ocultar retirar conteúdo' }),
     link('stations', 'Postos', 'pin', { count: 'count-station-claims', find: 'estação combustível representante dono procuração cnpj' }),
     link('forum', 'Fórum', 'chat', { count: 'count-forum-comments', find: 'comunidade artigo publicação comentário' }),
+    link('agenda', 'Agenda do fórum', 'calendar', { count: 'count-forum-agenda', find: 'agendar programar post data hora calendário notícia relatório artigo escrever publicar depois' }),
     link('contributors', 'Contribuidores', 'check', { count: 'count-contributors', find: 'github código colaborador' }),
   ] },
   { label: 'Clientes', links: [
@@ -30,14 +36,30 @@ const GROUPS = [
 ];
 const BRAND = '/admin/assets/brand';
 
-/** Puts the frame in its two places of the page. */
-export function renderShell(html) {
+// The guides and tools a forum post can point to: the published pages, so the
+// panel never offers a broken address.
+function guideOptions(landing) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(landing, 'content', 'manifest.json'), 'utf8'));
+  const pages = manifest.staticPages.filter(({ guide }) => guide).map(({ route, guide }) => [route, guide.title]);
+  for (const folder of ['guias', 'ferramentas']) {
+    for (const file of fs.readdirSync(path.join(landing, 'content', folder)).filter((name) => name.endsWith('.md'))) {
+      const text = fs.readFileSync(path.join(landing, 'content', folder, file), 'utf8');
+      pages.push([`/${folder}/${/^slug: (.+)$/m.exec(text)[1]}/`, /^title: (.+)$/m.exec(text)[1]]);
+    }
+  }
+  const escape = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  return pages.sort(([, a], [, b]) => a.localeCompare(b, 'pt-BR'))
+    .map(([route, title]) => `<option value="${escape(route)}">${escape(title)}</option>`).join('');
+}
+
+/** Puts the frame and the list of guides in their places of the page. */
+export function renderShell(html, landing = LANDING) {
   const bar = portalBar({
     brand: BRAND, home: '/admin/overview/', menu: 'main-nav',
     session: '<p><strong id="session-fingerprint">…</strong><span>Sessão até <time id="session-expiry">…</time></span></p><button id="logout-button" type="button" hidden>Sair</button>',
   });
   const nav = portalNav({ id: 'main-nav', label: 'Seções do painel', groups: GROUPS });
-  for (const [slot, value] of [['<!-- PORTAL_BAR -->', bar], ['<!-- PORTAL_NAV -->', nav]]) {
+  for (const [slot, value] of [['<!-- PORTAL_BAR -->', bar], ['<!-- PORTAL_NAV -->', nav], ['<!-- GUIDE_OPTIONS -->', guideOptions(landing)]]) {
     if (html.split(slot).length !== 2) throw new Error(`Expected one ${slot}`);
     html = html.replace(slot, () => value);
   }

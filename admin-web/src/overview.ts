@@ -10,6 +10,7 @@ const AREAS: Record<string, [label: string, path: string]> = {
   moderation: ['Denúncias para analisar', '/admin/moderation/'],
   'station-claims': ['Pedidos de posto com documento', '/admin/stations/'],
   'forum-comments': ['Comentários do fórum para revisar', '/admin/forum/'],
+  'forum-agenda': ['Posts agendados que não saíram', '/admin/agenda/'],
   contributors: ['Contribuidores para conferir', '/admin/contributors/'],
   pilots: ['Empresas aguardando liberação', '/admin/pilots/'],
 };
