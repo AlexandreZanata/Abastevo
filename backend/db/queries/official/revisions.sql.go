@@ -606,6 +606,7 @@ WITH latest AS (
     FROM official_station_prices AS p
     JOIN official_revisions AS r ON r.id = p.revision_id
     WHERE p.station_id = $1 AND r.status = 'published'
+        AND p.collected_on >= (SELECT max(survey_start) - 77 FROM official_current_revisions)
     ORDER BY p.collected_on DESC
     LIMIT 1
 )
@@ -649,7 +650,8 @@ type StationCurrentPricesRow struct {
 // week's current pointer. An older correction must not become "current" just
 // because it was published after the newest week. Every row was collected inside
 // its week (B-BR-HIST-09), so the newest row names the week and no other week of
-// the station is read.
+// the station is read. A price that is older than the last twelve survey weeks is
+// history, not the current price (B-BR-HIST-10).
 func (q *Queries) StationCurrentPrices(ctx context.Context, arg StationCurrentPricesParams) ([]StationCurrentPricesRow, error) {
 	rows, err := q.db.Query(ctx, stationCurrentPrices, arg.StationID, arg.Fuel)
 	if err != nil {

@@ -5,6 +5,7 @@ package jobs
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	parentdirectory "github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/directory/adapters"
@@ -109,6 +111,7 @@ func historyImport(pool *pgxpool.Pool) HistoryImport {
 		Parser: anp.Parser{Limits: anp.DefaultLimits()},
 		Import: officialadapters.NewImporter(pool),
 		Known:  parentdirectory.NewRepository(pool).KnownCNPJs,
+		DB:     pool,
 		Now:    func() time.Time { return time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC) },
 	}
 }
@@ -172,6 +175,7 @@ func TestHistoryPublishesAWeekWithoutNewStations(t *testing.T) {
 		"SELECT (error_summary->'reasons'->>'outside-window')::int FROM official_import_runs":                                                             1,
 		"SELECT (error_summary->'unlisted'->>'ETHANOL')::int FROM official_import_runs":                                                                   205,
 		"SELECT station_count FROM official_city_weeks WHERE municipality_code = '5103403' AND fuel_product = 'ETHANOL'":                                  6,
+		"SELECT observation_count FROM official_city_weeks WHERE municipality_code = '5103403' AND fuel_product = 'ETHANOL'":                              7,
 		"SELECT sum_milli_brl::int FROM official_city_weeks WHERE municipality_code = '5103403'":                                                          25200,
 		"SELECT count(*) FROM official_station_cities WHERE municipality_code = '5103403'":                                                                2,
 		"SELECT count(*) FROM official_current_revisions WHERE survey_start = '2025-11-16' AND survey_end = '2025-11-22'":                                 1,
@@ -326,9 +330,8 @@ func TestWeeklyImportLeavesOutRowsOfAnotherWeek(t *testing.T) {
 func TestHistoryRefusesWhatIsNotAPastWeek(t *testing.T) {
 	pool := freshPool(t)
 	history := historyImport(pool)
-	open := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
 	month := weekWorkbook(t, pastWeek.AddDate(0, 0, 1), cuiabaWeek(pastWeek))
-	for name, workbook := range map[string][]byte{"open week": weekWorkbook(t, open, cuiabaWeek(open)), "Monday": month, "not a workbook": []byte("PK")} {
+	for name, workbook := range map[string][]byte{"Monday": month, "not a workbook": []byte("PK")} {
 		if err := history.ImportWeek(t.Context(), "https://example.test/x.xlsx", name, bytes.NewReader(workbook)); err == nil {
 			t.Errorf("%s accepted", name)
 		}
@@ -346,11 +349,174 @@ func TestHistoryRefusesWhatIsNotAPastWeek(t *testing.T) {
 	}
 }
 
+// Discovery watches the present and the previous week. Published from here, they
+// would lose the sellers that the directory does not know yet.
+func TestHistoryLeavesTheNewestWeeksToTheWeeklyImport(t *testing.T) {
+	pool := freshPool(t)
+	history := historyImport(pool) // Its clock says Wednesday, 23 December 2026.
+	day := func(n int) time.Time { return time.Date(2026, 12, n, 0, 0, 0, 0, time.UTC) }
+	for _, start := range []time.Time{day(20), day(13)} {
+		if err := history.ImportWeek(t.Context(), "https://example.test/new.xlsx", start.String(), bytes.NewReader(weekWorkbook(t, start, cuiabaWeek(start)))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := count(t, pool, "SELECT count(*) FROM official_import_runs"); n != 0 {
+		t.Errorf("%d newest weeks imported", n)
+	}
+	knownStation(t, pool, 1)
+	if err := history.ImportWeek(t.Context(), "https://example.test/old.xlsx", "old", bytes.NewReader(weekWorkbook(t, day(6), cuiabaWeek(day(6))))); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, pool, "SELECT count(*) FROM official_current_revisions WHERE survey_start = '2026-12-06'"); n != 1 {
+		t.Error("the week before them was not imported")
+	}
+}
+
+// weeklyImport runs the weekly import of one workbook, as discovery queues it.
+func weeklyImport(t *testing.T, pool *pgxpool.Pool, start time.Time, rows []sheetRow, change func(*Import)) error {
+	t.Helper()
+	first, last := weekStrings(start)
+	name := "revendas_lpc_" + first + "_" + last
+	srv := fixtureServer(t, name, weekWorkbook(t, start, rows))
+	weekly := importHandler(t, pool, loopbackEntries(t, srv.URL))
+	weekly.Known = parentdirectory.NewRepository(pool).KnownCNPJs
+	if change != nil {
+		change(&weekly)
+	}
+	raw, _ := json.Marshal(ImportPayload{Version: 1, SourceURL: srv.URL + "/arquivos-lpc/2025/" + name + ".xlsx", SurveyStart: first, SurveyEnd: last})
+	return weekly.Handle(t.Context(), jobs.Job{Payload: raw})
+}
+
+func TestACorrectedSheetCorrectsTheCityOfAStation(t *testing.T) {
+	pool := freshPool(t)
+	rows := cuiabaWeek(pastWeek)
+	if err := weeklyImport(t, pool, pastWeek, rows, nil); err != nil {
+		t.Fatal(err)
+	}
+	rows[0].city = "SINOP"
+	if err := weeklyImport(t, pool, pastWeek, rows, nil); err != nil {
+		t.Fatal(err)
+	}
+	history := historyImport(pool)
+	// An older week still places the station in its former city.
+	older := pastWeek.AddDate(0, 0, -7)
+	if err := history.ImportWeek(t.Context(), "https://example.test/older.xlsx", "older", bytes.NewReader(weekWorkbook(t, older, cuiabaWeek(older)))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := history.Import.RefreshComparisons(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	facts, err := officialread.NewReader(pool).Comparisons(t.Context(), []string{knownStation(t, pool, 1)})
+	if err != nil || len(facts) != 1 {
+		t.Fatalf("facts = %+v, %v", facts, err)
+	}
+	// Alone in Sinop now. In Cuiabá it was 300 below the 4200 of that week.
+	if f := facts[0]; f.MunicipalityCode != "5107909" || f.CityStations != 1 || f.CityMean != nil || f.Weeks != [3]int{1, 1, 1} || *f.Deviation[2] != -300 {
+		t.Errorf("comparison = %+v", f)
+	}
+}
+
+func TestAStationThatMovedIsComparedWithTheCityOfEachWeek(t *testing.T) {
+	pool := freshPool(t)
+	moved := knownStation(t, pool, 1)
+	history := historyImport(pool)
+	// Three weeks in Cuiabá, 300 below 4200, then two in Sinop, 100 above 3800.
+	// The newest arrives first, as in production.
+	for _, week := range []int{4, 0, 3, 1, 2} {
+		start := pastWeek.AddDate(0, 0, 7*week)
+		rows := cuiabaWeek(start)
+		for seller := range 5 {
+			rows = append(rows, sheetRow{20 + seller, "SINOP", "MATO GROSSO", "3,780", start})
+		}
+		if week >= 3 {
+			rows[0].city = "SINOP" // 3900 beside five of 3780: a mean of 3800.
+		}
+		if err := history.ImportWeek(t.Context(), fmt.Sprintf("https://example.test/%d.xlsx", week), fmt.Sprint(week), bytes.NewReader(weekWorkbook(t, start, rows))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := history.Import.RefreshComparisons(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	facts, err := officialread.NewReader(pool).Comparisons(t.Context(), []string{moved})
+	if err != nil || len(facts) != 1 {
+		t.Fatalf("facts = %+v, %v", facts, err)
+	}
+	// Four weeks: 100, 100, -300, -300. Five weeks: one more of -300.
+	f := facts[0]
+	if f.MunicipalityCode != "5107909" || f.CityStations != 6 || *f.CityMean != 3800 || f.Weeks != [3]int{4, 5, 5} || *f.Deviation[0] != -100 || *f.Deviation[2] != -140 {
+		t.Errorf("comparison = %+v %v %v", f, *f.Deviation[0], *f.Deviation[2])
+	}
+}
+
+// The averages of a week belong to the sheet that is current when they are stored.
+func TestAveragesNeverJoinAReplacedSheet(t *testing.T) {
+	pool := freshPool(t)
+	rows := cuiabaWeek(pastWeek)
+	if err := weeklyImport(t, pool, pastWeek, rows, nil); err != nil {
+		t.Fatal(err)
+	}
+	var first string
+	if err := pool.QueryRow(t.Context(), "SELECT revision_id::text FROM official_current_revisions").Scan(&first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), "DELETE FROM official_city_weeks; DELETE FROM official_city_week_sources"); err != nil {
+		t.Fatal(err)
+	}
+	rows[0].price = "3,800"
+	if err := weeklyImport(t, pool, pastWeek, rows, nil); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := officialadapters.NewImporter(pool).AttachCities(t.Context(), first, officialadapters.CitySnapshot{SourceChecksum: "x", Stations: map[string]string{knownStation(t, pool, 1): "1100122"}})
+	if err != nil || stored {
+		t.Fatalf("stored = %v, %v", stored, err)
+	}
+	if n := count(t, pool, "SELECT count(*) FROM official_station_cities WHERE municipality_code = '1100122'"); n != 0 {
+		t.Error("a replaced sheet moved a station")
+	}
+}
+
+func TestARetryAsksForTheComparisonAgain(t *testing.T) {
+	pool := freshPool(t)
+	var asked []string
+	broken := true
+	change := func(weekly *Import) {
+		weekly.Compare = func(_ context.Context, revisionID string) error {
+			if broken {
+				return errors.New("the worker stopped here")
+			}
+			asked = append(asked, revisionID)
+			return nil
+		}
+	}
+	first, last := weekStrings(pastWeek)
+	name := "revendas_lpc_" + first + "_" + last
+	srv := fixtureServer(t, name, weekWorkbook(t, pastWeek, cuiabaWeek(pastWeek)))
+	weekly := importHandler(t, pool, loopbackEntries(t, srv.URL))
+	change(&weekly)
+	raw, _ := json.Marshal(ImportPayload{Version: 1, SourceURL: srv.URL + "/arquivos-lpc/2025/" + name + ".xlsx", SurveyStart: first, SurveyEnd: last})
+	if err := weekly.Handle(t.Context(), jobs.Job{Payload: raw}); err == nil {
+		t.Fatal("the failure was hidden")
+	}
+	broken = false
+	if err := weekly.Handle(t.Context(), jobs.Job{Payload: raw}); err != nil {
+		t.Fatal(err)
+	}
+	var current string
+	if err := pool.QueryRow(t.Context(), "SELECT revision_id::text FROM official_current_revisions").Scan(&current); err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 1 || asked[0] != current {
+		t.Errorf("asked for %v, want %s", asked, current)
+	}
+}
+
 func TestComparisonFollowsThePublishedWeeks(t *testing.T) {
 	pool := freshPool(t)
 	ctx := t.Context()
 	first, second := knownStation(t, pool, 1), knownStation(t, pool, 2)
 	alone := knownStation(t, pool, 9)
+	knownStation(t, pool, 8)
 	history := historyImport(pool)
 	const weeks = 53 // The newest week and the same one a year before.
 	newest := pastWeek.AddDate(0, 0, 7*(weeks-1))
@@ -360,7 +526,8 @@ func TestComparisonFollowsThePublishedWeeks(t *testing.T) {
 		start := newest.AddDate(0, 0, -7*i)
 		rows := cuiabaWeek(start) // The mean is 4200: seller 1 stands 300 below, seller 2 100 below.
 		if i == 2 {
-			rows = rows[1:] // Seller 1 was not visited in this week.
+			rows = rows[1:]                                                          // Seller 1 was not visited in this week.
+			rows = append(rows, sheetRow{8, "SINOP", "MATO GROSSO", "4,000", start}) // As many rows as the other weeks.
 		}
 		if i == weeks-1 {
 			for j := range rows {
@@ -381,7 +548,7 @@ func TestComparisonFollowsThePublishedWeeks(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 { // Building it again gives the same rows.
-		if done, err := history.Import.RefreshComparisons(ctx); err != nil || done.Stored != 3 || done.Removed != 0 {
+		if done, err := history.Import.RefreshComparisons(ctx); err != nil || done.Stored != 4 || done.Removed != 0 {
 			t.Fatalf("refresh = %+v, %v", done, err)
 		}
 	}
@@ -405,7 +572,7 @@ func TestComparisonFollowsThePublishedWeeks(t *testing.T) {
 				t.Errorf("second = %+v %d", fact, *fact.Deviation[0])
 			}
 		case alone:
-			if fact.Weeks != [3]int{} || fact.Deviation[0] != nil || fact.CityMean != nil || fact.LastAmountMilli != 4800 {
+			if fact.Weeks != [3]int{} || fact.Deviation[0] != nil || fact.CityMean != nil || fact.CityStations != 1 || fact.LastAmountMilli != 4800 {
 				t.Errorf("alone = %+v", fact)
 			}
 		}
@@ -457,14 +624,61 @@ func TestPlanQueuesTheOldestWeekFirst(t *testing.T) {
 		"anp-history-import revendas_lpc-2.xlsx 06:14:30",
 		"anp-history-import revendas_lpc-1.xlsx 08:15:00", // After the backup and the registry sync.
 		"anp-history-import revendas_lpc-0.xlsx 08:16:00",
-		"official-comparison-refresh  08:22:00",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("queue:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// A larger plan of the same day adds what is missing, and a week that ended
+	// dead gets another life.
+	if _, err := pool.Exec(ctx, "UPDATE job_queue SET status = CASE WHEN payload->>'source_url' LIKE '%-3.xlsx' THEN 'dead' ELSE 'done' END"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ask(6); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, pool, "SELECT count(*) FROM job_queue WHERE status = 'queued'"); n != 3 {
+		t.Errorf("%d weeks queued by the larger plan, want 5, 4 and again 3", n)
 	}
 	for _, weeks := range []int{0, 7, MaxHistoryWeeks + 1} {
 		if err := ask(weeks); err == nil {
 			t.Errorf("%d weeks accepted from a page of six", weeks)
 		}
+	}
+}
+
+// All weeks of an hour share one refresh at the next full hour. A week that ends
+// later, or in another plan, brings the next one.
+func TestEveryPastWeekReachesTheComparison(t *testing.T) {
+	pool := freshPool(t)
+	knownStation(t, pool, 1)
+	name := "revendas_lpc_2025-11-16_2025-11-22"
+	srv := fixtureServer(t, name, weekWorkbook(t, pastWeek, cuiabaWeek(pastWeek)))
+	history := historyImport(pool)
+	history.Fetch = importHandler(t, pool, loopbackEntries(t, srv.URL)).Fetch
+	payload, _ := json.Marshal(HistoryImportPayload{Version: 1, SourceURL: srv.URL + "/arquivos-lpc/2025/" + name + ".xlsx"})
+	at := func(clock string) error {
+		moment, err := time.Parse("2006-01-02 15:04", "2026-12-23 "+clock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		history.Now = func() time.Time { return moment }
+		return history.Handle(t.Context(), jobs.Job{Payload: payload})
+	}
+	for _, clock := range []string{"04:10", "04:59", "05:00", "06:14"} {
+		if err := at(clock); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := pool.Query(t.Context(), "SELECT to_char(not_before AT TIME ZONE 'UTC', 'HH24:MI') FROM job_queue WHERE kind = $1 ORDER BY not_before", ComparisonRefreshKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	starts, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || strings.Join(starts, " ") != "05:00 06:00 08:15" {
+		t.Errorf("refreshes at %v, %v", starts, err)
+	}
+	// A new attempt inside the quiet hours waits for their end.
+	if wait, ok := jobs.Postponed(at("07:00")); !ok || wait != 75*time.Minute {
+		t.Errorf("wait = %s, %v", wait, ok)
 	}
 }

@@ -56,8 +56,8 @@ FROM e2e_surveys, generate_series(1, 4) station WHERE n = 5;
 INSERT INTO official_city_week_sources (revision_id, source_checksum, unknown_city_rows, station_count)
 SELECT format('c0000000-0000-4000-8000-00000000000%s', n)::uuid, repeat(n::text, 64), 0, CASE n WHEN 5 THEN 7 ELSE 1 END
 FROM e2e_surveys WHERE n IN (4, 5);
-INSERT INTO official_city_weeks (revision_id, municipality_code, fuel_product, unit, station_count, sum_milli_brl, min_milli_brl, max_milli_brl) VALUES
- ('c0000000-0000-4000-8000-000000000004', '5103403', 'GASOLINE_REGULAR', 'L', 6, 35940, 5690, 6290),
- ('c0000000-0000-4000-8000-000000000005', '5103403', 'GASOLINE_REGULAR', 'L', 6, 36240, 5790, 6290);
-INSERT INTO official_station_cities (station_id, municipality_code, survey_end)
-SELECT 'a0000000-0000-4000-8000-000000000001', '5103403', ends FROM e2e_surveys WHERE n = 5;
+INSERT INTO official_city_weeks (revision_id, municipality_code, fuel_product, unit, station_count, observation_count, sum_milli_brl, min_milli_brl, max_milli_brl) VALUES
+ ('c0000000-0000-4000-8000-000000000004', '5103403', 'GASOLINE_REGULAR', 'L', 6, 6, 35940, 5690, 6290),
+ ('c0000000-0000-4000-8000-000000000005', '5103403', 'GASOLINE_REGULAR', 'L', 6, 6, 36240, 5790, 6290);
+INSERT INTO official_station_cities (station_id, municipality_code, first_week, last_week, seen_at)
+SELECT 'a0000000-0000-4000-8000-000000000001', '5103403', min(starts), max(starts), now() FROM e2e_surveys WHERE n IN (4, 5);

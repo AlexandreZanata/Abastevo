@@ -11,6 +11,7 @@ import (
 
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/commercialapi/domain"
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/modules/kernel"
+	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/municipalities"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -616,6 +617,8 @@ func (r *DataReader) StationPrices(ctx context.Context, stationID, fuel string) 
 			FROM official_station_prices p
 			JOIN official_revisions rv ON rv.id = p.revision_id
 			WHERE p.station_id = $1 AND rv.status = 'published'
+			  -- Older than twelve survey weeks is history (B-BR-HIST-10).
+			  AND p.collected_on >= (SELECT max(survey_start) - 77 FROM official_current_revisions)
 			ORDER BY p.collected_on DESC
 			LIMIT 1
 		)
@@ -773,6 +776,11 @@ func (r *DataReader) Benchmark(ctx context.Context, level, code, fuel, revisionI
 	var rev pgtype.UUID
 	var start, end pgtype.Date
 	var srcURL, srcSHA string
+	// A past week has rows only of the sellers that are in the directory today.
+	// Its averages were counted from every seller of the sheet (B-BR-HIST-04).
+	var incomplete bool
+	const incompleteWeek = `run.error_summary ? 'unlisted'
+			AND EXISTS (SELECT 1 FROM official_city_week_sources w WHERE w.revision_id = rv.id)`
 	var err error
 	if revisionID != "" {
 		rev, err = parseUUID(revisionID)
@@ -780,21 +788,21 @@ func (r *DataReader) Benchmark(ctx context.Context, level, code, fuel, revisionI
 			return BenchmarkResponse{}, ErrBadInput
 		}
 		err = r.Pool.QueryRow(ctx, `
-			SELECT rv.id, rv.survey_start, rv.survey_end, run.source_url, run.source_checksum
+			SELECT rv.id, rv.survey_start, rv.survey_end, run.source_url, run.source_checksum, `+incompleteWeek+`
 			FROM official_revisions rv
 			JOIN official_import_runs run ON run.id = rv.import_run_id
 			WHERE rv.id = $1 AND rv.status = 'published'
-		`, rev).Scan(&rev, &start, &end, &srcURL, &srcSHA)
+		`, rev).Scan(&rev, &start, &end, &srcURL, &srcSHA, &incomplete)
 	} else {
 		err = r.Pool.QueryRow(ctx, `
-			SELECT rv.id, rv.survey_start, rv.survey_end, run.source_url, run.source_checksum
+			SELECT rv.id, rv.survey_start, rv.survey_end, run.source_url, run.source_checksum, `+incompleteWeek+`
 			FROM official_current_revisions c
 			JOIN official_revisions rv ON rv.id = c.revision_id
 			JOIN official_import_runs run ON run.id = rv.import_run_id
 			WHERE rv.status = 'published'
 			ORDER BY rv.survey_end DESC, rv.survey_start DESC, rv.published_at DESC, rv.id DESC
 			LIMIT 1
-		`).Scan(&rev, &start, &end, &srcURL, &srcSHA)
+		`).Scan(&rev, &start, &end, &srcURL, &srcSHA, &incomplete)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return resp, nil
@@ -846,6 +854,11 @@ func (r *DataReader) Benchmark(ctx context.Context, level, code, fuel, revisionI
 		GROUP BY fuel_product, unit
 		ORDER BY fuel_product ASC, unit ASC
 	`, geoClause, fuelClause)
+	if incomplete {
+		if query, args, err = cityWeekBenchmark(rev, level, code, fuel); err != nil {
+			return BenchmarkResponse{}, ErrBadInput
+		}
+	}
 
 	rows, err := r.Pool.Query(ctx, query, args...)
 	if err != nil {
@@ -877,6 +890,33 @@ func (r *DataReader) Benchmark(ctx context.Context, level, code, fuel, revisionI
 		return BenchmarkResponse{}, ErrUnavailable
 	}
 	return resp, nil
+}
+
+// cityWeekBenchmark reads a place from the stored averages of its cities. The
+// first two digits of a municipality code are the state.
+func cityWeekBenchmark(rev pgtype.UUID, level, code, fuel string) (string, []any, error) {
+	from, to := code, code
+	if level == "state" {
+		prefix, ok := municipalities.StateCode(code)
+		if !ok {
+			return "", nil, ErrBadInput
+		}
+		from, to = prefix+"00000", prefix+"99999"
+	}
+	return `
+		SELECT fuel_product, unit,
+		       sum(station_count)::bigint,
+		       sum(observation_count)::bigint,
+		       sum(sum_milli_brl)::bigint,
+		       min(min_milli_brl)::bigint,
+		       max(max_milli_brl)::bigint
+		FROM official_city_weeks
+		WHERE revision_id = $1
+		  AND municipality_code BETWEEN $2 AND $3
+		  AND ($4 = '' OR fuel_product = $4)
+		GROUP BY fuel_product, unit
+		ORDER BY fuel_product ASC, unit ASC
+	`, []any{rev, from, to, fuel}, nil
 }
 
 // Ranking returns the lowest priced stations in the latest published ANP revision.

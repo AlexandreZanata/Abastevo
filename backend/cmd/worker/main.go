@@ -623,11 +623,12 @@ func run() error {
 			return st.ID, nil
 		},
 	}
+	officialImport.Compare = func(ctx context.Context, revisionID string) error {
+		_, err := jobs.Enqueue(ctx, raw, officialjobs.ComparisonRefreshKind, []byte(`{"version":1}`),
+			officialjobs.ComparisonRefreshKind+":"+revisionID, 5, time.Time{})
+		return err
+	}
 	officialImport.AfterPublish = func(ctx context.Context, revisionID string) error {
-		if _, err := jobs.Enqueue(ctx, raw, officialjobs.ComparisonRefreshKind, []byte(`{"version":1}`),
-			officialjobs.ComparisonRefreshKind+":"+revisionID, 5, time.Time{}); err != nil {
-			return err
-		}
 		if cfg.ForumEnabled {
 			payload, err := json.Marshal(forumjobs.BulletinGeneratePayload{Version: 1, RevisionID: revisionID})
 			if err != nil {
@@ -663,10 +664,10 @@ func run() error {
 		officialjobs.HistoryPlanKind: officialjobs.HistoryPlan{
 			Fetch: &fetcher, ListingURL: source.ANPListingURL, DB: raw,
 		},
-		officialjobs.HistoryImportKind: officialjobs.HistoryImport{
+		officialjobs.HistoryImportKind: spaced(officialjobs.HistoryImport{
 			Fetch: &fetcher, Parser: anp.Parser{Limits: anp.DefaultLimits()},
-			Import: importer, Known: directoryRepo.KnownCNPJs,
-		},
+			Import: importer, Known: directoryRepo.KnownCNPJs, DB: raw,
+		}, officialImportWaits),
 		officialjobs.ComparisonRefreshKind:   officialjobs.ComparisonRefresh{Refresh: importer.RefreshComparisons},
 		forumjobs.ForumBulletinGenerateKind:  forumjobs.BulletinGenerate{Generator: bulletinGenerator},
 		forumjobs.ForumModerationAppliedKind: forumjobs.ModerationApplied{Reports: forumStore},
@@ -1095,7 +1096,8 @@ func run() error {
 			}
 		}
 	}
-	nativeKinds := []string{}
+	// ANP may answer slowly for hours; the past weeks never keep other work waiting.
+	nativeKinds := []string{officialjobs.HistoryImportKind}
 	if cfg.EnterpriseExportEnabled {
 		nativeKinds = append(nativeKinds, enterprisejobs.BuildKind)
 	}

@@ -30,7 +30,8 @@ type ComparisonFacts struct {
 	Deviation   [3]*int64
 	EarlierMean [3]*int64
 	CityMean    *int64
-	// CityStations is zero without a city average in the newest week.
+	// CityStations counts the sellers of the newest week, also when they are too
+	// few for an average.
 	CityStations int
 }
 

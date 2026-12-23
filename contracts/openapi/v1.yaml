@@ -59363,7 +59363,7 @@ components:
         observed_weeks:
           type: integer
           minimum: 0
-          description: Weeks in which ANP surveyed the station and its city had an average.
+          description: Weeks in which ANP surveyed the station and the city it was in had an average.
         required_weeks: {type: integer, minimum: 1}
         sample: {$ref: '#/components/schemas/PriceSample'}
         deviation_milli_brl:
@@ -59380,7 +59380,10 @@ components:
       properties:
         municipality_code: {type: string, pattern: '^[0-9]{7}$'}
         sample: {$ref: '#/components/schemas/PriceSample'}
-        stations: {type: integer, minimum: 0}
+        stations:
+          type: integer
+          minimum: 0
+          description: Sellers of the city surveyed in the newest week, also when they are too few for an average.
         required_stations: {type: integer, minimum: 1}
         mean_milli_brl: {type: [integer, 'null'], format: int64}
         trend:

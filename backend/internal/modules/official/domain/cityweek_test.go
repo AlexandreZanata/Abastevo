@@ -20,9 +20,9 @@ func TestCityWeeksCountEachStationOnce(t *testing.T) {
 		at("1100122", "c", "ETHANOL", 5000, day(15), 16),
 	})
 	want := []CityWeek{
-		{"1100122", "ETHANOL", "L", 1, 5000, 5000, 5000},
-		{"5107602", "ETHANOL", "L", 2, 8800, 4200, 4600},
-		{"5107602", "GASOLINE_REGULAR", "L", 1, 6000, 6000, 6000},
+		{"1100122", "ETHANOL", "L", 1, 1, 5000, 5000, 5000},
+		{"5107602", "ETHANOL", "L", 2, 4, 8800, 4200, 4600},
+		{"5107602", "GASOLINE_REGULAR", "L", 1, 1, 6000, 6000, 6000},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)

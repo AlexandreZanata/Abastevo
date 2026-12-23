@@ -21,15 +21,23 @@ type Entry struct {
 type tables struct {
 	byCode map[string]Entry
 	byName map[string]string
+	// joined holds the names with an apostrophe as ANP writes them, in one word:
+	// "SANTANA DO LIVRAMENTO" for "SANT'ANA DO LIVRAMENTO".
+	joined map[string]string
+	states map[string]string
 }
 
 var load = sync.OnceValue(func() tables {
-	t := tables{byCode: map[string]Entry{}, byName: map[string]string{}}
+	t := tables{byCode: map[string]Entry{}, byName: map[string]string{}, joined: map[string]string{}, states: map[string]string{}}
 	if err := json.Unmarshal(raw, &t.byCode); err != nil {
 		panic("municipalities: embedded table is not JSON")
 	}
 	for code, entry := range t.byCode {
+		t.states[entry.UF] = code[:2]
 		t.byName[entry.UF+"/"+Fold(entry.Name)] = code
+		if strings.Contains(entry.Name, "'") {
+			t.joined[entry.UF+"/"+Fold(strings.ReplaceAll(entry.Name, "'", ""))] = code
+		}
 	}
 	return t
 })
@@ -51,7 +59,17 @@ func Code(state, city string) (string, bool) {
 	if letters, ok := stateLetters[uf]; ok {
 		uf = letters
 	}
-	code, ok := load().byName[uf+"/"+Fold(city)]
+	key := uf + "/" + Fold(city)
+	if code, ok := load().byName[key]; ok {
+		return code, true
+	}
+	code, ok := load().joined[key]
+	return code, ok
+}
+
+// StateCode returns the two digits that open every municipality code of a state.
+func StateCode(uf string) (string, bool) {
+	code, ok := load().states[uf]
 	return code, ok
 }
 

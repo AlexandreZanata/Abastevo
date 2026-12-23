@@ -57,6 +57,7 @@ type OfficialCityWeek struct {
 	FuelProduct      string      `json:"fuel_product"`
 	Unit             string      `json:"unit"`
 	StationCount     int32       `json:"station_count"`
+	ObservationCount int32       `json:"observation_count"`
 	SumMilliBrl      int64       `json:"sum_milli_brl"`
 	MinMilliBrl      int64       `json:"min_milli_brl"`
 	MaxMilliBrl      int64       `json:"max_milli_brl"`
@@ -122,9 +123,11 @@ type OfficialRevision struct {
 }
 
 type OfficialStationCity struct {
-	StationID        pgtype.UUID `json:"station_id"`
-	MunicipalityCode string      `json:"municipality_code"`
-	SurveyEnd        pgtype.Date `json:"survey_end"`
+	StationID        pgtype.UUID        `json:"station_id"`
+	MunicipalityCode string             `json:"municipality_code"`
+	FirstWeek        pgtype.Date        `json:"first_week"`
+	LastWeek         pgtype.Date        `json:"last_week"`
+	SeenAt           pgtype.Timestamptz `json:"seen_at"`
 }
 
 type OfficialStationPrice struct {

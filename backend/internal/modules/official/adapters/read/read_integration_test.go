@@ -159,6 +159,53 @@ func TestGroupsNameTheNewestPublishedWeek(t *testing.T) {
 	}
 }
 
+// A price of twelve survey weeks ago is history. The station has no current price
+// then, as before the history was imported (B-BR-HIST-10).
+func TestAnOldPriceIsNotTheCurrentOne(t *testing.T) {
+	r, station, _ := freshWeeks(t) // Its only week opens on Monday, 6 January 2025.
+	other, err := parentdirectory.NewRepository(r.pool).ResolveCNPJ(t.Context(), "11222333000181", "Posto B", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	im := parentofficial.NewImporter(r.pool)
+	publish := func(weeks int) {
+		t.Helper()
+		start := time.Date(2025, 1, 6, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 7*weeks)
+		run, err := im.BeginRun(t.Context(), domain.ImportKey{SourceURL: "https://www.gov.br/anp/later.xlsx", SourceChecksum: fmt.Sprint(weeks), ParserVersion: "read-test"}, start, start.AddDate(0, 0, 6))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var tally domain.QuarantineTally
+		if _, err := im.StageBatch(t.Context(), run.RevisionID, []domain.PriceRow{{StationID: other.ID, Product: "ETHANOL", Unit: "L", AmountMilli: 4000, RawText: "4,000", CollectedOn: start, SourceRow: 9}}, &tally); err != nil {
+			t.Fatal(err)
+		}
+		if fin, err := im.FinishRun(t.Context(), run.RunID, run.RevisionID, &tally); err != nil || !fin.Published {
+			t.Fatalf("finish = %+v, %v", fin, err)
+		}
+	}
+	for _, step := range []struct {
+		weeks int
+		shown bool
+	}{{11, true}, {12, false}} {
+		publish(step.weeks)
+		groups, err := r.Groups(t.Context(), station, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		shown := false
+		for _, group := range groups {
+			shown = shown || group.Official != nil
+		}
+		if shown != step.shown {
+			t.Errorf("after %d weeks the price is shown: %v", step.weeks, shown)
+		}
+	}
+	kept, _, err := r.History(t.Context(), officialapp.HistoryFilter{StationID: station, Limit: 5})
+	if err != nil || len(kept) == 0 {
+		t.Errorf("the history lost the old price: %+v, %v", kept, err)
+	}
+}
+
 func TestGroupsCurrentOnly(t *testing.T) {
 	r, station := freshReader(t)
 	ctx := context.Background()

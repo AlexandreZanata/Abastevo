@@ -25,17 +25,29 @@ type CitySnapshot struct {
 }
 
 // AttachCities stores the averages of a week that was published before they
-// existed. It returns false when the week already has them.
+// existed. It returns false when the week already has them, or when a corrected
+// sheet has taken its place: that one brought its own.
 func (im *Importer) AttachCities(ctx context.Context, revisionID string, cities CitySnapshot) (bool, error) {
 	revUUID, err := mustUUID(revisionID)
 	if err != nil {
 		return false, domain.ErrUnknownRevision
+	}
+	head, err := official.New(im.pool).GetRevision(ctx, revUUID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, domain.ErrUnknownRevision
+	}
+	if err != nil {
+		return false, err
 	}
 	tx, err := im.pool.Begin(ctx)
 	if err != nil {
 		return false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// The same first lock as a publication of this week.
+	if err := lockSurveyWindow(ctx, tx, head.SurveyStart.Time, head.SurveyEnd.Time); err != nil {
+		return false, err
+	}
 	q := official.New(tx)
 	rev, err := q.LockRevision(ctx, revUUID)
 	if err != nil {
@@ -46,6 +58,9 @@ func (im *Importer) AttachCities(ctx context.Context, revisionID string, cities 
 	}
 	if rev.Status != domain.RevisionPublished {
 		return false, fmt.Errorf("adapters: revision %s is %s, not published", revisionID, rev.Status)
+	}
+	if current, found, err := currentPointer(ctx, q, rev); err != nil || !found || current != revUUID {
+		return false, err
 	}
 	if done, err := q.RevisionHasCityWeeks(ctx, revUUID); err != nil || done {
 		return false, err
@@ -69,6 +84,7 @@ func storeCities(ctx context.Context, q *official.Queries, rev official.Official
 		weeks.FuelProducts = append(weeks.FuelProducts, week.Product)
 		weeks.Units = append(weeks.Units, week.Unit)
 		weeks.StationCounts = append(weeks.StationCounts, int32(week.Stations))
+		weeks.ObservationCounts = append(weeks.ObservationCounts, int32(week.Observations))
 		weeks.Sums = append(weeks.Sums, week.SumMilli)
 		weeks.Minimums = append(weeks.Minimums, week.MinMilli)
 		weeks.Maximums = append(weeks.Maximums, week.MaxMilli)
@@ -87,7 +103,7 @@ func storeCities(ctx context.Context, q *official.Queries, rev official.Official
 		stations, codes = append(stations, id), append(codes, code)
 	}
 	_, err = q.UpsertStationCities(ctx, official.UpsertStationCitiesParams{
-		StationIds: stations, MunicipalityCodes: codes, SurveyEnd: rev.SurveyEnd,
+		StationIds: stations, MunicipalityCodes: codes, SurveyStart: rev.SurveyStart,
 	})
 	return err
 }

@@ -17,7 +17,7 @@ import (
 	"github.com/AlexandreZanata/brazil-fuel-prices/backend/internal/platform/jobs"
 )
 
-// Kinds of the price history (B-BR-HIST-01 to 08).
+// Kinds of the price history (B-BR-HIST-01 to 10).
 const (
 	HistoryPlanKind       = "anp-history-plan"
 	HistoryImportKind     = "anp-history-import"
@@ -31,7 +31,11 @@ const (
 	MaxHistoryWeeks = 120
 	// historySpacing leaves the server free between two weeks.
 	historySpacing = time.Minute
-	historyTries   = 5
+	// HistoryTries is how often a week is tried; the worker sets the waits.
+	HistoryTries = 8
+	// historyLives bounds how often a new plan queues a week that ended dead.
+	historyLives = 3
+	refreshTries = 5
 )
 
 // The daily backup and the daily registry sync run inside these hours (UTC). No
@@ -42,7 +46,7 @@ const (
 )
 
 // HistoryPlan reads the list of weekly files published by ANP and queues one
-// import per week, oldest first, then one refresh of the comparisons.
+// import per week, oldest first. Each import asks for the comparisons itself.
 type HistoryPlan struct {
 	Fetch      *source.Fetcher
 	ListingURL string
@@ -71,9 +75,9 @@ func (HistoryPlan) Kind() string { return HistoryPlanKind }
 // Version implements jobs.Handler.
 func (HistoryPlan) Version() int { return 1 }
 
-// Handle implements jobs.Handler. A second plan of the same day queues nothing
-// again; a plan of another day visits every week, and the finished ones answer
-// without writing.
+// Handle implements jobs.Handler. A second plan of the same day adds only the
+// weeks that are missing or ended dead; a plan of another day visits every week,
+// and the finished ones answer without writing.
 func (p HistoryPlan) Handle(ctx context.Context, job jobs.Job) error {
 	var payload HistoryPlanPayload
 	if err := json.Unmarshal(job.Payload, &payload); err != nil || payload.Version != 1 || !ValidHistoryWeeks(payload.Weeks) {
@@ -104,19 +108,27 @@ func (p HistoryPlan) Handle(ctx context.Context, job jobs.Job) error {
 	at := start
 	for i := payload.Weeks - 1; i >= 0; i-- {
 		at = afterQuietHours(at)
-		week, err := json.Marshal(HistoryImportPayload{Version: 1, SourceURL: files[i]})
-		if err != nil {
-			return err
-		}
-		if _, err := jobs.Enqueue(ctx, p.DB, HistoryImportKind, week,
-			HistoryImportKind+":"+day+":"+files[i], historyTries, at); err != nil {
+		if err := p.queueWeek(ctx, files[i], day, at); err != nil {
 			return err
 		}
 		at = at.Add(historySpacing)
 	}
-	_, err = jobs.Enqueue(ctx, p.DB, ComparisonRefreshKind, []byte(`{"version":1}`),
-		ComparisonRefreshKind+":history:"+day, historyTries, afterQuietHours(at.Add(5*historySpacing)))
-	return err
+	return nil
+}
+
+func (p HistoryPlan) queueWeek(ctx context.Context, file, day string, at time.Time) error {
+	payload, err := json.Marshal(HistoryImportPayload{Version: 1, SourceURL: file})
+	if err != nil {
+		return err
+	}
+	key := HistoryImportKind + ":" + day + ":" + file
+	for life := 1; ; life++ {
+		queued, err := jobs.Enqueue(ctx, p.DB, HistoryImportKind, payload, key, HistoryTries, at)
+		if err != nil || queued.Status != "dead" || life == historyLives {
+			return err
+		}
+		key = fmt.Sprintf("%s:%s:%s:life-%d", HistoryImportKind, day, file, life+1)
+	}
 }
 
 func afterQuietHours(at time.Time) time.Time {
@@ -135,6 +147,7 @@ type HistoryImport struct {
 	Parser anp.Parser
 	Import *adapters.Importer
 	Known  func(ctx context.Context, cnpjs []string) (map[string]string, error)
+	DB     platform.DBTX // where the refresh of the comparisons is queued
 	Now    func() time.Time
 }
 
@@ -150,6 +163,10 @@ func (h HistoryImport) Handle(ctx context.Context, job jobs.Job) error {
 	if err := json.Unmarshal(job.Payload, &payload); err != nil || payload.Version != 1 || payload.SourceURL == "" {
 		return errors.New("history: bad import payload")
 	}
+	// A new attempt may fall into the quiet hours too.
+	if now := h.now().UTC(); afterQuietHours(now).After(now) {
+		return jobs.Postpone(errors.New("history: waiting for the backup and the registry sync"), afterQuietHours(now).Sub(now))
+	}
 	res, err := h.Fetch.Fetch(ctx, payload.SourceURL, "", "")
 	if err != nil {
 		return err
@@ -160,10 +177,32 @@ func (h HistoryImport) Handle(ctx context.Context, job jobs.Job) error {
 		return err
 	}
 	defer func() { _ = file.Close() }()
-	return h.ImportWeek(ctx, payload.SourceURL, res.SHA256, file)
+	if err := h.ImportWeek(ctx, payload.SourceURL, res.SHA256, file); err != nil {
+		return err
+	}
+	return h.queueRefresh(ctx)
 }
 
-// ImportWeek publishes the week of one workbook, or leaves it as it is.
+// queueRefresh asks for the comparisons at the next full hour. All weeks that end
+// in one hour share that refresh, so a plan of many weeks builds them few times
+// and a week that ends late still reaches them.
+func (h HistoryImport) queueRefresh(ctx context.Context) error {
+	at := afterQuietHours(h.now().UTC().Truncate(time.Hour).Add(time.Hour))
+	_, err := jobs.Enqueue(ctx, h.DB, ComparisonRefreshKind, []byte(`{"version":1}`),
+		ComparisonRefreshKind+":history:"+at.Format("2006-01-02T15:04"), refreshTries, at)
+	return err
+}
+
+func (h HistoryImport) now() time.Time {
+	if h.Now != nil {
+		return h.Now()
+	}
+	return time.Now()
+}
+
+// ImportWeek publishes the week of one workbook, or leaves it as it is. The weeks
+// that discovery still watches belong to the weekly import, which also creates
+// the stations that are new in them.
 func (h HistoryImport) ImportWeek(ctx context.Context, sourceURL, checksum string, workbook io.Reader) error {
 	raw, err := io.ReadAll(io.LimitReader(workbook, h.Parser.Limits.MaxCompressedBytes+1))
 	if err != nil {
@@ -177,12 +216,12 @@ func (h HistoryImport) ImportWeek(ctx context.Context, sourceURL, checksum strin
 	if err != nil {
 		return err
 	}
-	now := time.Now
-	if h.Now != nil {
-		now = h.Now
+	published, err := h.Import.CurrentRevision(ctx, start, end)
+	if err != nil && !errors.Is(err, odomain.ErrUnknownRevision) {
+		return err
 	}
-	if !end.AddDate(0, 0, 1).Before(now()) {
-		return fmt.Errorf("history: the week of %s is not over", start.Format("2006-01-02"))
+	if published == "" && !start.Before(WeekStart(h.now().UTC()).AddDate(0, 0, -7*(defaultRecentWeeks-1))) {
+		return nil
 	}
 	week.keepWindow(start, end)
 	known, err := h.Known(ctx, week.cnpjs())
@@ -190,12 +229,8 @@ func (h HistoryImport) ImportWeek(ctx context.Context, sourceURL, checksum strin
 		return err
 	}
 	cities := week.cities(checksum, known)
-	published, err := h.Import.CurrentRevision(ctx, start, end)
-	if err == nil {
+	if published != "" {
 		_, err = h.Import.AttachCities(ctx, published, cities)
-		return err
-	}
-	if !errors.Is(err, odomain.ErrUnknownRevision) {
 		return err
 	}
 	begun, err := h.Import.BeginRun(ctx, odomain.ImportKey{

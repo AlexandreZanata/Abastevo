@@ -22,6 +22,7 @@ type CityWeek struct {
 	Product          string
 	Unit             string
 	Stations         int
+	Observations     int // every valid row, also a second price of one seller
 	SumMilli         int64
 	MinMilli         int64
 	MaxMilli         int64
@@ -31,8 +32,11 @@ type CityWeek struct {
 // counts once, with its newest collection and, on the same day, its first row.
 func CityWeeks(rows []CityObservation) []CityWeek {
 	type seller struct{ city, product, unit, station string }
+	type group struct{ city, product, unit string }
 	newest := make(map[seller]CityObservation, len(rows))
+	observed := map[group]int{}
 	for _, row := range rows {
+		observed[group{row.MunicipalityCode, row.Product, row.Unit}]++
 		key := seller{row.MunicipalityCode, row.Product, row.Unit, row.Station}
 		kept, seen := newest[key]
 		if !seen || row.CollectedOn.After(kept.CollectedOn) ||
@@ -40,13 +44,12 @@ func CityWeeks(rows []CityObservation) []CityWeek {
 			newest[key] = row
 		}
 	}
-	type group struct{ city, product, unit string }
 	groups := map[group]CityWeek{}
 	for key, row := range newest {
 		id := group{key.city, key.product, key.unit}
 		week, seen := groups[id]
 		if !seen {
-			week = CityWeek{MunicipalityCode: key.city, Product: key.product, Unit: key.unit,
+			week = CityWeek{MunicipalityCode: key.city, Product: key.product, Unit: key.unit, Observations: observed[id],
 				MinMilli: row.AmountMilli, MaxMilli: row.AmountMilli}
 		}
 		week.Stations++

@@ -304,6 +304,67 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 		t.Fatalf("expected AVAILABLE stations=5 obs=6 mean=6000, got %+v err=%v", bmOK, err)
 	}
 
+	// A past week keeps rows only of today's directory. Its benchmark comes from
+	// the averages of the whole sheet, for the city and for the state.
+	for _, statement := range []string{
+		`UPDATE official_import_runs SET error_summary = '{"unlisted": {"GASOLINE_REGULAR": 3}}' WHERE id = $1`,
+		`INSERT INTO official_city_week_sources (revision_id, source_checksum, unknown_city_rows, station_count)
+		 SELECT id, 'sha256:abc', 0, 5 FROM official_revisions WHERE import_run_id = $1`,
+		`INSERT INTO official_city_weeks (revision_id, municipality_code, fuel_product, unit, station_count, observation_count, sum_milli_brl, min_milli_brl, max_milli_brl)
+		 SELECT r.id, w.* FROM official_revisions r, (VALUES
+		     ('3550308', 'GASOLINE_REGULAR', 'L', 8, 9, 47200, 5500, 6300),
+		     ('3509502', 'GASOLINE_REGULAR', 'L', 2, 2, 12800, 6300, 6500),
+		     ('3304557', 'GASOLINE_REGULAR', 'L', 9, 9, 90000, 9000, 11000)) w
+		 WHERE r.import_run_id = $1`,
+	} {
+		if _, err := pool.Exec(ctx, statement, runID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		level, code, revision                string
+		stations, observations, mean, lo, hi int64
+	}{
+		{"municipality", "3550308", revID, 8, 9, 5900, 5500, 6300},
+		{"state", "SP", "", 10, 11, 6000, 5500, 6500},
+	} {
+		got, err := reader.Benchmark(ctx, tc.level, tc.code, "GASOLINE_REGULAR", tc.revision)
+		if err != nil || len(got.Items) != 1 {
+			t.Fatalf("%s: %+v, %v", tc.code, got, err)
+		}
+		if it := got.Items[0]; it.StationCount != tc.stations || it.ObservationCount != tc.observations ||
+			*it.MeanMilliBRL != tc.mean || *it.MinMilliBRL != tc.lo || *it.MaxMilliBRL != tc.hi {
+			t.Errorf("%s = %+v", tc.code, it)
+		}
+	}
+	if small, err := reader.Benchmark(ctx, "municipality", "3509502", "", revID); err != nil || len(small.Items) != 1 || small.Items[0].Readiness != "INSUFFICIENT_SAMPLE" {
+		t.Errorf("a city of two sellers = %+v, %v", small, err)
+	}
+
+	// Twelve survey weeks later the price of the station is history (B-BR-HIST-10).
+	for _, tc := range []struct {
+		start string
+		shown int
+	}{{"2027-02-21", 1}, {"2027-02-28", 0}} {
+		laterRun, _ := newUUIDv4()
+		laterRev, _ := newUUIDv4()
+		if _, err := pool.Exec(ctx, `INSERT INTO official_import_runs (id, source_url, source_checksum, parser_version, status)
+			VALUES ($1, 'https://www.gov.br/anp/later', $2, 'v1', 'completed')`, laterRun, tc.start); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO official_revisions (id, import_run_id, survey_start, survey_end, status, published_at)
+			VALUES ($1, $2, $3::text::date, $3::text::date + 6, 'published', $4)`, laterRev, laterRun, tc.start, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO official_current_revisions (survey_start, survey_end, revision_id)
+			VALUES ($1::text::date, $1::text::date + 6, $2)`, tc.start, laterRev); err != nil {
+			t.Fatal(err)
+		}
+		if prices, err := reader.StationPrices(ctx, stationIDs[0], ""); err != nil || len(prices) != tc.shown {
+			t.Errorf("newest week %s: %d prices, %v, want %d", tc.start, len(prices), err, tc.shown)
+		}
+	}
+
 	// WITHDRAWN review blocks serving immediately (BR-API-013).
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO enterprise_data_source_reviews (source_code, source_digest, revision, status, decision_ref)

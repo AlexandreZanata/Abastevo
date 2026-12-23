@@ -41,6 +41,10 @@ type Import struct {
 	// publication commit; a failure is visible to the job and recovered by the
 	// periodic export reconciliation, never by rolling back published data.
 	AfterPublish func(ctx context.Context, revisionID string) error
+	// Compare asks for the comparisons of a published week. A retry that finds the
+	// week already imported asks again, because nothing else would (B-BR-HIST-07),
+	// so it must accept the same revision twice.
+	Compare func(ctx context.Context, revisionID string) error
 }
 
 // Kind implements jobs.Handler.
@@ -89,7 +93,7 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 		return err
 	}
 	if begun.NoOp {
-		return nil
+		return im.compareCurrent(ctx, surveyStart, surveyEnd)
 	}
 	known := map[string]string{}
 	if im.Known != nil {
@@ -122,12 +126,32 @@ func (im Import) Handle(ctx context.Context, job jobs.Job) error {
 	if !fin.Published && fin.Verdict.Reason == "empty" {
 		return fmt.Errorf("import: empty source")
 	}
-	if fin.Published && im.AfterPublish != nil {
-		if err := im.AfterPublish(ctx, fin.RevisionID); err != nil {
+	if !fin.Published {
+		return nil
+	}
+	if im.Compare != nil {
+		if err := im.Compare(ctx, fin.RevisionID); err != nil {
 			return err
 		}
 	}
+	if im.AfterPublish != nil {
+		return im.AfterPublish(ctx, fin.RevisionID)
+	}
 	return nil
+}
+
+func (im Import) compareCurrent(ctx context.Context, surveyStart, surveyEnd time.Time) error {
+	if im.Compare == nil {
+		return nil
+	}
+	current, err := im.Import.CurrentRevision(ctx, surveyStart, surveyEnd)
+	if errors.Is(err, odomain.ErrUnknownRevision) {
+		return nil // The week waits for a person.
+	}
+	if err != nil {
+		return err
+	}
+	return im.Compare(ctx, current)
 }
 
 type normalizedRow struct {

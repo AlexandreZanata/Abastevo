@@ -1,14 +1,16 @@
--- 000380: twenty-four months of weekly prices (B-BR-HIST-01 to 08).
+-- 000380: twenty-four months of weekly prices (B-BR-HIST-01 to 10).
 -- Facts stay append-only. The city averages belong to one published revision
 -- and never change; the last two tables are projections that every publication
 -- can build again from the facts.
 
 -- The history of one station is read from here, newest first, without visiting
--- each week. The older index on (revision_id, station_id, ...) only repeated
--- what the ranking index already answers.
+-- each week.
 CREATE INDEX official_station_prices_station_idx
     ON official_station_prices (station_id, collected_on DESC);
-DROP INDEX official_station_prices_natural_idx;
+-- The surveyed stations of a place in one week. It takes the place of the wide
+-- index on the same first columns, dropped at the end of this file.
+CREATE INDEX official_station_prices_revision_station_idx
+    ON official_station_prices (revision_id, station_id);
 
 -- One row says that the averages of this revision are complete, from which bytes
 -- of the source they were counted, and how many directory stations have a price.
@@ -28,19 +30,27 @@ CREATE TABLE official_city_weeks (
     fuel_product TEXT NOT NULL,
     unit TEXT NOT NULL,
     station_count INTEGER NOT NULL CHECK (station_count > 0),
+    observation_count INTEGER NOT NULL,
     sum_milli_brl BIGINT NOT NULL,
     min_milli_brl BIGINT NOT NULL CHECK (min_milli_brl > 0),
     max_milli_brl BIGINT NOT NULL,
-    PRIMARY KEY (municipality_code, fuel_product, unit, revision_id),
+    PRIMARY KEY (revision_id, municipality_code, fuel_product, unit),
+    CHECK (observation_count >= station_count),
     CHECK (max_milli_brl >= min_milli_brl),
     CHECK (sum_milli_brl BETWEEN min_milli_brl * station_count AND max_milli_brl * station_count)
 );
 
--- The city in which the newest sheet places a station.
+-- The cities in which the sheets place a station, each with its first and last
+-- survey week. The weeks may arrive in any order. seen_at decides between two
+-- cities of the same last week: a corrected sheet is read after the first one.
 CREATE TABLE official_station_cities (
-    station_id UUID PRIMARY KEY REFERENCES directory_stations (id) ON DELETE RESTRICT,
+    station_id UUID NOT NULL REFERENCES directory_stations (id) ON DELETE RESTRICT,
     municipality_code TEXT NOT NULL CHECK (municipality_code ~ '^[0-9]{7}$'),
-    survey_end DATE NOT NULL
+    first_week DATE NOT NULL,
+    last_week DATE NOT NULL,
+    seen_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (station_id, municipality_code),
+    CHECK (last_week >= first_week)
 );
 
 -- What the price of a station usually is beside the average of its city, and
@@ -69,5 +79,8 @@ CREATE TABLE official_price_comparisons (
     CHECK ((weeks_4 = 0) = (deviation_4_milli_brl IS NULL)),
     CHECK ((weeks_12 = 0) = (deviation_12_milli_brl IS NULL)),
     CHECK ((weeks_52 = 0) = (deviation_52_milli_brl IS NULL)),
-    CHECK ((city_stations IS NULL) = (city_mean_milli_brl IS NULL))
+    CHECK (city_mean_milli_brl IS NULL OR city_stations IS NOT NULL)
 );
+
+-- Last, because it stops every read of the prices until this file is committed.
+DROP INDEX official_station_prices_natural_idx;
