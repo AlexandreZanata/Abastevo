@@ -191,13 +191,21 @@ class Screens:
 
     def look(self):
         found, folder = [], "app/src/main/kotlin/com/anpfuel/app/ui/"
-        for android, ios in self.register.data.get("look", {}).items():
+        pairs = self.register.data.get("look", {})
+        named = {folder + name.partition(" ")[0] + ".kt" for name in pairs} \
+            | {"iosApp/Sources/" + name.partition(" ")[0] + ".swift" for name in pairs.values()}
+        gone = {path for path in named if not self.tree.exists(path)}
+        for path in sorted(gone):
+            found.append(f"The design file {path.removeprefix(folder)} does not exist any more. Write its new name into `look` of the register.")
+        for android, ios in pairs.items():
             values = []
+            if gone & {folder + android.partition(" ")[0] + ".kt", "iosApp/Sources/" + ios.partition(" ")[0] + ".swift"}:
+                continue
             for name, start, end in ((android, folder, ".kt"), (ios, "iosApp/Sources/", ".swift")):
                 file, _, path = name.partition(" ")
                 shared = "iosApp/Sources/AnpFuelShell/DesignSystem.swift"
-                values.append(look.value(self.tree.read(start + file + end), path, self.tree.read(shared) if ios is name and self.tree.exists(shared) else "")
-                              if self.tree.exists(start + file + end) else None)
+                values.append(look.value(self.tree.read(start + file + end), path,
+                                         self.tree.read(shared) if ios is name and self.tree.exists(shared) else ""))
             if not look.equal(*values):
                 found.append(f"The design value {android} is {look.shown(values[0])} and {ios} is {look.shown(values[1])}. "
                              "Make them equal, correct the names in `look` of the register, or record the difference and take the pair out.")

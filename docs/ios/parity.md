@@ -61,7 +61,9 @@ without an answer does not merge.
 constants, comparisons, branches, calls, requests, pictures and the order of the
 blocks. What does not count: comments, layout of the code, names, moved or
 renamed files and functions, previews, tests, logs, state plumbing and build
-files. A refactoring passes without a record.
+files. A refactoring passes without a record. Only a file that the register
+names (a screen, a theme file, the single file of a unit) needs its new name
+there, and the check says so.
 
 **B-BR-PARITY-06 · Shared rules.** A rule with a number in it belongs in
 `contracts/testdata/parity`, one line per case. `SharedRulesTest` (Kotlin) and

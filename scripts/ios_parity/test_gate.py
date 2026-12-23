@@ -358,6 +358,9 @@ class Order(Repository):
         self.fails("Mist", "#FFFFFF", "#F3F3F0")
         self.write(colors, "val Fog = Color(0xFFFFFFFF)\n")
         self.fails("home/Look Mist", "nothing")
+        self.git("add", "-A")
+        self.git("mv", colors, colors.replace("Look.kt", "Tones.kt"))
+        self.fails("home/Look.kt does not exist", "Write its new name into `look`")
 
 
 class Fixtures(Repository):
