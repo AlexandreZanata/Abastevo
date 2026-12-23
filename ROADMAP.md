@@ -179,7 +179,8 @@ The organic growth and multilingual items follow
 ## iOS app
 
 - **iOS device and staging acceptance.** Exercise the [iOS journey contracts](iosApp/PARITY.md) against staging and on physical iPhone and iPad. Record evidence for signed owner and company flows, accessibility and languages, background location and voice, local notifications, camera media, Keychain, Sign in with Apple, and StoreKit.
-- **Trip cost calculator, company notices and own company reimbursements on iOS.** The Android trip calculator (tolls, freight and fuel of a route), the screen of company notices, the list of what a company still owes the member, the note on a returned trip and the question about unsent company work at the sign out have no iPhone version yet. The [flow evidence](scripts/ios_flow_evidence.py) lists the two missing screens as Android only.
+- **Unsent company work at the sign out (owner decision).** iOS deletes it after a warning; Android keeps it for the next sign-in. Choose one rule for both apps.
+- **iOS corrections without a test.** Many small corrections of the parity work with Android were only read against the Kotlin code. Add tests when their pages change. On a compact iPhone simulator the first tap after a long first load of the map was lost; look for it on a real device.
 - **Server-wide forum text search.** Provide a cursor-based public search over published forum text. The iOS search currently covers the titles and excerpts loaded into the feed.
 - **Cross-device station comment ownership.** Add a private, session-scoped projection of a station's comments owned by the reader. iOS uses accepted local receipts to find eligible edit and removal controls.
 - **Idempotent station comment and reply creation.** Have the feedback routes bind the result to a stable client operation ID. This would let clients recover the receipt after a connection drops during creation.
