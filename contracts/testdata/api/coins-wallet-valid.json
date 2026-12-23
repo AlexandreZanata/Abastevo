@@ -1,0 +1,107 @@
+{
+  "id": "coins-wallet-valid",
+  "version": 1,
+  "schema": "CoinsWallet",
+  "valid": true,
+  "provenance": "B-BR-COIN-05, -09, -15, -20; one visit of each state; synthetic",
+  "value": {
+    "enabled": true,
+    "policy": "coins-v1",
+    "current_terms_version": "coins-terms-v1",
+    "membership": {
+      "joined": true,
+      "joined_at": "2026-12-01T12:00:00Z",
+      "terms_version": "coins-terms-v1",
+      "show_guardian": false,
+      "suspended": false,
+      "suspended_until": null
+    },
+    "balance": 65,
+    "pending_coins": 20,
+    "pending_visits": 2,
+    "limits": {
+      "day_visits": 2,
+      "day_limit": 3,
+      "day_visits_left": 1,
+      "day_resets_at": "2026-12-23T03:00:00Z",
+      "week_coins": 45,
+      "week_limit": 100,
+      "week_coins_left": 55,
+      "week_resets_at": "2026-12-28T03:00:00Z"
+    },
+    "first_exchange": {
+      "ready": false,
+      "account_ready_at": "2026-12-08T12:00:00Z",
+      "visits": 3,
+      "visits_needed": 5,
+      "days": 2,
+      "days_needed": 3
+    },
+    "offers": [
+      {
+        "id": "premium-7d",
+        "coins": 100,
+        "days": 7,
+        "available": false,
+        "reason": "first-exchange"
+      }
+    ],
+    "premium_until": null,
+    "visits": [
+      {
+        "id": "c0000000-0000-4000-8000-000000000001",
+        "station_id": "a0000000-0000-4000-8000-000000000001",
+        "station_name": "Posto 1",
+        "received_at": "2026-12-22T14:55:00.123456Z",
+        "state": "OPEN",
+        "coins": 0,
+        "in_review": false,
+        "release_at": null,
+        "closed_at": null
+      },
+      {
+        "id": "c0000000-0000-4000-8000-000000000002",
+        "station_id": "a0000000-0000-4000-8000-000000000002",
+        "station_name": "Posto 2",
+        "received_at": "2026-12-22T12:00:00Z",
+        "state": "PENDING",
+        "coins": 20,
+        "in_review": true,
+        "release_at": "2026-12-24T12:00:00Z",
+        "closed_at": null
+      },
+      {
+        "id": "c0000000-0000-4000-8000-000000000003",
+        "station_id": "a0000000-0000-4000-8000-000000000003",
+        "station_name": "Posto 3",
+        "received_at": "2026-12-20T12:00:00Z",
+        "state": "CREDITED",
+        "coins": 10,
+        "in_review": false,
+        "release_at": null,
+        "closed_at": "2026-12-22T12:00:05Z"
+      },
+      {
+        "id": "c0000000-0000-4000-8000-000000000004",
+        "station_id": "a0000000-0000-4000-8000-000000000004",
+        "station_name": "Posto 4",
+        "received_at": "2026-12-19T12:00:00Z",
+        "state": "CLOSED",
+        "coins": 0,
+        "in_review": false,
+        "release_at": null,
+        "closed_at": "2026-12-19T12:10:00Z",
+        "reason": "no-location"
+      },
+      {
+        "id": "c0000000-0000-4000-8000-000000000005",
+        "received_at": "2026-09-01T12:00:00Z",
+        "state": "CREDITED",
+        "coins": 5,
+        "in_review": false,
+        "release_at": null,
+        "closed_at": "2026-09-03T12:00:05Z"
+      }
+    ]
+  }
+}

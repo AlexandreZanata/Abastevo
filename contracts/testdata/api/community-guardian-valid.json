@@ -1,0 +1,15 @@
+{
+  "id": "community-guardian-valid",
+  "version": 1,
+  "schema": "StationGuardianView",
+  "valid": true,
+  "provenance": "B-BR-COIN-24; synthetic",
+  "value": {
+    "guardian": {
+      "public_alias": "aaaa-bbbb-0001",
+      "public_name": "Ana Modelo",
+      "days": 4,
+      "has_photo": true
+    }
+  }
+}
