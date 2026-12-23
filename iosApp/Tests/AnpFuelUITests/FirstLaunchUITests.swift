@@ -147,7 +147,8 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(stations.waitForExistence(timeout: 10))
         XCTAssertTrue(close.waitForNonExistence(timeout: 10))
         reach(simulate, in: app)
-        let area = simulate.frame
+        let area = settledFrame(of: simulate, in: app)
+        XCTAssertTrue(simulate.isHittable)
         XCTAssertGreaterThanOrEqual(area.width, 100)
         XCTAssertGreaterThanOrEqual(area.height, 48)
         // Far enough from the corner and outside the text: the whole outlined action is interactive.
@@ -1071,6 +1072,22 @@ final class FirstLaunchUITests: XCTestCase {
         scroll(to: element, tries: 12) { app.swipeUp() }
         scroll(to: element, tries: 12) { app.swipeDown() }
         XCTAssertTrue(element.isHittable, element.debugDescription)
+    }
+
+    /// The page may still move while a sheet and its keyboard leave, and a tap would go to where the element was.
+    /// Its place counts once the keyboard is gone and two reads 0.3 s apart agree.
+    @MainActor
+    private func settledFrame(of element: XCUIElement, in app: XCUIApplication) -> CGRect {
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "The keyboard must leave with its sheet")
+        var last = element.frame
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = element.frame
+            if now == last { return now }
+            last = now
+        }
+        XCTFail("The element never stopped moving: \(element.debugDescription)")
+        return last
     }
 
     /// A permission prompt belongs to the system; the app must keep working when it is declined.

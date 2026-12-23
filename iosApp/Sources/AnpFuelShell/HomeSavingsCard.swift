@@ -34,10 +34,16 @@ private struct PublicSurvey {
     }
 }
 
+/// One opening of the detour sheet. A Boolean stays `true` when the system drops a presentation, and then no later
+/// tap changes anything; a new identity for each tap always asks again.
+private struct DetourOpening: Identifiable {
+    let id = UUID()
+}
+
 struct HomeSavingsCard: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var size
-    @State private var simulating = false
+    @State private var detour: DetourOpening?
     @State private var sharing = false
     let saving: CitySaving
     let parity: EthanolParity?
@@ -76,7 +82,7 @@ struct HomeSavingsCard: View {
                 }
                 .buttonStyle(.abastevoOnHero)
                 .accessibilityHint(String(localized: "android.home_savings_action"))
-                Button { simulating = true } label: {
+                Button { detour = DetourOpening() } label: {
                     Text(String(localized: "android.detour_short"))
                 }
                 .buttonStyle(.abastevoOutlinedOnHero)
@@ -85,7 +91,7 @@ struct HomeSavingsCard: View {
         .foregroundStyle(.white)
         .padding(12)
         .background(AbastevoTheme.hero(scheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .sheet(isPresented: $simulating) {
+        .sheet(item: $detour) { _ in
             DetourSheet(survey: survey, parity: parity, vehicles: vehicles)
                 .id([city.id, week, saving.product.rawValue, String(saving.averageMilli), String(saving.lowestMilli)])
         }
