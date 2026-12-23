@@ -37,7 +37,11 @@ type coinsWorker struct {
 
 func newCoinsWorker(t *testing.T, enabled bool) *coinsWorker {
 	t.Helper()
-	pool := freshNativeWorkerDB(t)
+	return coinsWorkerOn(t, freshNativeWorkerDB(t), enabled)
+}
+
+func coinsWorkerOn(t *testing.T, pool *pgxpool.Pool, enabled bool) *coinsWorker {
+	t.Helper()
 	logger, _ := testLogger(t)
 	w := &coinsWorker{T: t, pool: pool, coins: newCoins(pool, subscriptionadapters.NewStore(pool), enabled), store: communityadapters.NewStore(pool)}
 	w.store.Decided = decided(coinsVisits(w.coins, enqueueCoinsVisit, logger),
