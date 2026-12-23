@@ -452,6 +452,7 @@
 		9C66B246396D973AE69BE8F9 /* DetourSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 326BEB389A867B148BAE2CA0 /* DetourSheetView.swift */; };
 		9BE90E9C7C015A6E4BC9A530 /* HomeStatusViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33268011A6A15F06B427BE2 /* HomeStatusViews.swift */; };
 		A522BA112466A693293102FC /* AmountHeadlineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02334B055ACF2428A555619 /* AmountHeadlineTests.swift */; };
+		FF5B830656121F7D9C12AD3D /* WeekPickerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0934FA62F6F4198535588EE2 /* WeekPickerViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -940,6 +941,7 @@
 		326BEB389A867B148BAE2CA0 /* DetourSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetourSheetView.swift; sourceTree = "<group>"; };
 		C33268011A6A15F06B427BE2 /* HomeStatusViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeStatusViews.swift; sourceTree = "<group>"; };
 		C02334B055ACF2428A555619 /* AmountHeadlineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmountHeadlineTests.swift; sourceTree = "<group>"; };
+		0934FA62F6F4198535588EE2 /* WeekPickerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekPickerViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1234,6 +1236,7 @@
 			4244599904735F18411321E4,
 			326BEB389A867B148BAE2CA0,
 			C33268011A6A15F06B427BE2,
+			0934FA62F6F4198535588EE2,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -1881,6 +1884,7 @@
 			39F63340A236667202CC2FD2,
 			9C66B246396D973AE69BE8F9,
 			9BE90E9C7C015A6E4BC9A530,
+			FF5B830656121F7D9C12AD3D,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,

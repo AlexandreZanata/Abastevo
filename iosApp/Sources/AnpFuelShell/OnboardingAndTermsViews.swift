@@ -560,10 +560,12 @@ extension View {
             get: { pending.wrappedValue != nil },
             set: { if !$0 { pending.wrappedValue = nil } }
         ), presenting: pending.wrappedValue) { entry in
-            Button(String(localized: "android.onboarding_action_sync_now")) { confirm(entry) }
+            Button(String(localized: "android.week_picker_download_week")) { confirm(entry) }
             Button(String(localized: "android.action_cancel"), role: .cancel) {}
         } message: { entry in
-            Text(String(localized: "android.week_picker_confirm_message", defaultValue: "Download and import ANP data for \(AnpWeekText.range(entry.week))? This may take a few minutes."))
+            let question = String(localized: "android.week_picker_confirm_message", defaultValue: "Download and import ANP data for \(AnpWeekText.range(entry.week))? This may take a few minutes.")
+            let note = entry.operationalNote.map { String(localized: "android.week_picker_operational_note", defaultValue: "Note: \($0)") }
+            Text([question, note].compactMap { $0 }.joined(separator: "\n\n"))
         }
     }
 }
