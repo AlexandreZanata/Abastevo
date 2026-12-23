@@ -256,8 +256,7 @@ struct RouteEditorSheet: View {
         }
     }
 
-    /// Android repeats its toll row in the editor: `RouteTollsSection` goes here too.
-    @ViewBuilder private var tolls: some View { EmptyView() }
+    private var tolls: some View { RouteTollsPanel(viewModel: viewModel) }
 
     private func save() {
         guard let target, let start = coordinator.origin else { return }

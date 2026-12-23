@@ -46,7 +46,7 @@ struct EvExploreContent: View {
                 label: String(localized: "ev.catalog.scope"), options: EvCatalogScope.allCases.map { ($0, $0.label) }, selection: $ev.scope
             )
             EvExploreFilters(filter: $ev.filter)
-            EvCatalogRefresh(ev: ev)
+            EvCatalogRefresh(app: app, ev: ev)
             if ev.isLoading || (ev.snapshot == nil && ev.isRefreshing) {
                 ProgressView().controlSize(.large).frame(maxWidth: .infinity).padding(.vertical, 24)
             } else if places.isEmpty {
@@ -151,8 +151,9 @@ private struct EvExploreFilters: View {
     }
 }
 
-/// Updates the saved list. Home charging of Android belongs beside this button.
+/// Updates the saved list. Beside it, what charging at home costs.
 private struct EvCatalogRefresh: View {
+    @ObservedObject var app: AppStateViewModel
     @ObservedObject var ev: EvCatalogModel
 
     var body: some View {
@@ -175,8 +176,40 @@ private struct EvCatalogRefresh: View {
         }
     }
 
-    /// Insertion point of `home_charging_action`.
-    @ViewBuilder private var homeCharging: some View { EmptyView() }
+    /// Android opens this page from a vehicle. Here it offers the cars that charge.
+    @ViewBuilder private var homeCharging: some View {
+        let cars = app.snapshot.vehicles.filter(\.propulsion.supportsElectric)
+        if cars.count > 1 {
+            HomeChargingChoice(app: app, cars: cars)
+        } else if let car = cars.first {
+            HomeChargingAction(viewModel: app, vehicleId: car.id)
+        }
+    }
+}
+
+/// `HomeChargingAction` for more than one car: asks which one first.
+private struct HomeChargingChoice: View {
+    @ObservedObject var app: AppStateViewModel
+    let cars: [VehicleRecord]
+    @State private var isAsking = false
+    @State private var shown: VehicleRecord?
+
+    var body: some View {
+        Button(String(localized: "android.home_charging_action")) { isAsking = true }
+            .buttonStyle(.abastevoWideOutlined)
+            .accessibilityIdentifier("home_charging")
+            .confirmationDialog(
+                String(localized: "android.home_charging_action"), isPresented: $isAsking, titleVisibility: .visible
+            ) {
+                ForEach(cars) { car in
+                    Button(car.name) { shown = car }
+                }
+                Button(String(localized: "android.action_cancel"), role: .cancel) {}
+            }
+            .sheet(item: $shown) { car in
+                HomeChargingSheet(client: app.vehicleReferences.homeEnergy, isOffline: app.isOfflineSimulation, vehicle: car)
+            }
+    }
 }
 
 struct EvPlaceRow: View {

@@ -42,8 +42,8 @@ struct ActiveNavigationSheetView: View {
         Group {
             if coordinator.hasSession, let shown {
                 ActiveDriveView(
-                    coordinator: coordinator, destination: shown, voiceEnabled: $viewModel.isVoiceGuidanceEnabled,
-                    isOtherRoute: target.map { $0.id != shown.id } ?? true, close: close
+                    coordinator: coordinator, tolls: viewModel.roadCosts.mapTolls, destination: shown,
+                    voiceEnabled: $viewModel.isVoiceGuidanceEnabled, isOtherRoute: target.map { $0.id != shown.id } ?? true, close: close
                 )
             } else {
                 preview
@@ -73,7 +73,9 @@ struct ActiveNavigationSheetView: View {
     }
 
     private var preview: some View {
-        RoutePreviewMap(coordinator: coordinator, destination: target, camera: $camera, center: $mapCenter)
+        RoutePreviewMap(
+            coordinator: coordinator, tolls: viewModel.roadCosts.mapTolls, destination: target, camera: $camera, center: $mapCenter
+        )
             .safeAreaInset(edge: .top, spacing: 0) {
                 RoutePreviewHeader(coordinator: coordinator, destination: target, origin: manualOrigin, close: close)
                     .padding(.horizontal, 12)
@@ -113,8 +115,7 @@ struct ActiveNavigationSheetView: View {
 
     private func showWholeRoute() {
         if let rect = coordinator.routeRect {
-            let extra = max(1, max(rect.size.width, rect.size.height) * 0.15)
-            camera = .rect(rect.insetBy(dx: -extra, dy: -extra))
+            camera = .framing(rect)
         } else if let target, target.isRoutable {
             camera = .region(MKCoordinateRegion(
                 center: target.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)
@@ -125,6 +126,7 @@ struct ActiveNavigationSheetView: View {
 
 private struct RoutePreviewMap: View {
     @ObservedObject var coordinator: NavigationCoordinator
+    @ObservedObject var tolls: MapTollsModel
     let destination: NavigationDestination?
     @Binding var camera: MapCameraPosition
     @Binding var center: CLLocationCoordinate2D?
@@ -135,9 +137,14 @@ private struct RoutePreviewMap: View {
                 lines: coordinator.driveLines, stops: coordinator.stops, destination: destination,
                 origin: coordinator.legs.isEmpty ? nil : coordinator.origin
             )
+            MapTollMarkers(tolls: tolls.state.pins, selected: tolls.state.selection?.id) { tolls.select($0) }
         }
+        .tollLayer(tolls, isActive: !coordinator.hasSession)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onMapCameraChange(frequency: .onEnd) { center = $0.region.center }
+        .onMapCameraChange(frequency: .onEnd) { change in
+            center = change.region.center
+            tolls.show(change.region)
+        }
         .accessibilityLabel(String(localized: "map.route.preview"))
     }
 }
@@ -268,6 +275,14 @@ struct RouteCheckView: View {
     }
 }
 
+extension MapCameraPosition {
+    /// `rect` with some road around it. `margin` counts in map points and keeps a single place from filling the screen.
+    static func framing(_ rect: MKMapRect, margin: Double = 1) -> MapCameraPosition {
+        let extra = max(margin, max(rect.size.width, rect.size.height) * 0.15)
+        return .rect(rect.insetBy(dx: -extra, dy: -extra))
+    }
+}
+
 extension View {
     /// Android's `surfaceContainerHigh`: white, and one step lighter than a card in the dark theme.
     func routeCard(_ scheme: ColorScheme, shadow: CGFloat, dark: UInt32 = 0x26272A) -> some View {
@@ -346,8 +361,8 @@ private struct RoutePreviewFooter: View {
         }
     }
 
-    /// Android's toll row goes here, after the duration line: `RouteTollsSection` takes `coordinator.legs`.
-    @ViewBuilder private var tolls: some View { EmptyView() }
+    /// It follows the planned route by itself and opens the full list.
+    private var tolls: some View { RouteTollsRow(viewModel: viewModel) }
 
     private var startButton: some View {
         Button(String(localized: "android.map23_start")) {

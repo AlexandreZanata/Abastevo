@@ -26,6 +26,7 @@ enum DriveFormat {
 struct ActiveDriveView: View {
     @Environment(\.colorScheme) private var scheme
     @ObservedObject var coordinator: NavigationCoordinator
+    let tolls: MapTollsModel
     let destination: NavigationDestination
     @Binding var voiceEnabled: Bool
     /// This guidance goes somewhere else than the place the driver just chose.
@@ -34,7 +35,7 @@ struct ActiveDriveView: View {
     @State private var showSteps = false
 
     var body: some View {
-        DrivingMap(coordinator: coordinator, destination: destination)
+        DrivingMap(coordinator: coordinator, tolls: tolls, destination: destination)
             .safeAreaInset(edge: .top, spacing: 0) {
                 DriveHeader(coordinator: coordinator, destination: destination, close: close)
                     .padding(.horizontal, 12)
@@ -180,6 +181,7 @@ private struct DriveHeader: View {
 @MainActor
 private struct DrivingMap: View {
     @ObservedObject var coordinator: NavigationCoordinator
+    @ObservedObject var tolls: MapTollsModel
     let destination: NavigationDestination
     @State private var camera: MapCameraPosition = .automatic
     @State private var visible: MapCamera?
@@ -188,6 +190,8 @@ private struct DrivingMap: View {
     var body: some View {
         Map(position: $camera, interactionModes: [.pan, .zoom, .rotate]) {
             RouteLineContent(lines: coordinator.driveLines, stops: coordinator.stops, destination: destination)
+            // Nothing opens over the map while driving, so these pins cannot be chosen.
+            MapTollMarkers(tolls: tolls.state.pins)
             if let fix = coordinator.liveFix {
                 Annotation(String(localized: "map.active.position"), coordinate: coordinate(fix.point)) { position }
                     .annotationTitles(.hidden)
@@ -195,6 +199,10 @@ private struct DrivingMap: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onMapCameraChange(frequency: .onEnd) { change in visible = change.camera }
+        // The automatic camera would also make room for tolls far from the route.
+        .onAppear {
+            if coordinator.liveFix == nil, let rect = coordinator.routeRect { camera = .framing(rect) }
+        }
         .onChange(of: camera.positionedByUser) { _, manual in
             if manual { tracking.pan() }
         }
@@ -271,8 +279,7 @@ private struct DrivingMap: View {
             camera = .automatic
             return
         }
-        let extra = max(1, max(rect.size.width, rect.size.height) * 0.15)
-        camera = .rect(rect.insetBy(dx: -extra, dy: -extra))
+        camera = .framing(rect)
     }
 
     private func zoom(inward: Bool) {

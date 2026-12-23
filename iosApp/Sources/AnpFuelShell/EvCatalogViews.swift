@@ -273,10 +273,10 @@ struct EvPlannerContent: View {
             let plug = vehicle.chargeConnector == .unknown ? nil : vehicle.chargeConnector
             let plugName = plug?.label ?? String(localized: "android.ev_unknown")
             Text(String(localized: "android.ev_connector", defaultValue: "Connector: \(plugName)"))
+            HomeChargingAction(viewModel: app, vehicleId: vehicle.id)
             if plug == nil {
                 Text(String(localized: "android.ev_no_connector")).foregroundStyle(AbastevoTheme.error(scheme))
             }
-            homeCharging
         } else {
             CardPicker(String(localized: "ev.trip.connector"), selection: $connectorRaw) {
                 ForEach(ChargingConnector.vehicleChoices) { connector in
@@ -285,9 +285,6 @@ struct EvPlannerContent: View {
             }
         }
     }
-
-    /// Insertion point of Android's `home_charging_action`, full width.
-    @ViewBuilder private var homeCharging: some View { EmptyView() }
 
     @ViewBuilder private var energyFields: some View {
         FormField(String(localized: "android.ev_soc"), text: $socText).decimalKeyboard()

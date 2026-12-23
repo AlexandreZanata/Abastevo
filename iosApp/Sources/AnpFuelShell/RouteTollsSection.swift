@@ -192,7 +192,7 @@ private struct RouteFuelRows: View {
             .accessibilityIdentifier("route-fuel")
         RoadNote(text: String(
             format: String(localized: "android.road_fuel_basis"), fuel.vehicleName, consumption,
-            fuel.product.localizedLabel, RoadCostText.unitPrice(fuel.price.unitMilli), fuel.price.municipality,
+            fuel.product.localizedName, RoadCostText.unitPrice(fuel.price.unitMilli), fuel.price.municipality,
             AnpWeekText.compact(fuel.price.week)
         ))
         if tollCentavos > 0 {

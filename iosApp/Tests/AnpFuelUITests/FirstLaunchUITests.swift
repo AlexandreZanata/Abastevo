@@ -345,6 +345,21 @@ final class FirstLaunchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Parada elétrica"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts[text("android.map22_tolls")].firstMatch.exists)
         capture(app, "veiculo")
+        let home = app.buttons["home_charging"].firstMatch
+        reach(home, in: app)
+        home.tap()
+        let bill = app.textFields[text("android.home_charging_bill")].firstMatch
+        XCTAssertTrue(bill.waitForExistence(timeout: 10))
+        let price = app.staticTexts[text("android.home_charging_from_bill")].firstMatch
+        XCTAssertFalse(price.exists, "Nothing is priced before the person gives a value")
+        bill.tap()
+        bill.typeText("0,95")
+        XCTAssertTrue(price.waitForExistence(timeout: 10))
+        capture(app, "custo-em-casa")
+        let leave = app.buttons[text("android.feed_close")].firstMatch
+        reach(leave, in: app)
+        leave.tap()
+        XCTAssertTrue(bill.waitForNonExistence(timeout: 10))
         reach(calculate, in: app)
         XCTAssertTrue(calculate.isEnabled)
         capture(app, "itinerario")
@@ -477,6 +492,64 @@ final class FirstLaunchUITests: XCTestCase {
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 10))
         XCTAssertTrue(app.buttons["map.filters"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    /// Pins, sheet and filter of the invented tolls on the map, then the same tolls on the route card and in its editor.
+    @MainActor
+    func testMapTollsForVisualReview() throws {
+        let map = try launchWithRecords(prefix: "pedagio", extra: ["-AbastevoRoadCosts"])
+        tabButton("map", in: map).tap()
+        dismissSystemAlert()
+        let offer = map.buttons["map.region.dismiss"].firstMatch
+        if offer.waitForExistence(timeout: 10) { offer.tap() }
+        let pin = map.descendants(matching: .any)["map-toll-exemplo-norte"].firstMatch
+        let surface = map.maps.firstMatch
+        XCTAssertTrue(surface.waitForExistence(timeout: 20))
+        // The map frames the stations, and this toll lies north of them all, behind the controls.
+        surface.pinch(withScale: 0.5, velocity: -1)
+        XCTAssertTrue(pin.waitForExistence(timeout: 20))
+        capture(map, "pins")
+        pin.tap()
+        let close = map.buttons["toll-close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        XCTAssertTrue(map.staticTexts["toll-status"].firstMatch.exists)
+        capture(map, "sheet")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10))
+        for isShown in [false, true] {
+            map.buttons["map.filters"].firstMatch.tap()
+            let filter = map.buttons["map-filter-tolls"].firstMatch
+            XCTAssertTrue(filter.waitForExistence(timeout: 10))
+            reach(filter, in: map)
+            XCTAssertEqual(filter.isSelected, !isShown)
+            filter.tap()
+            XCTAssertEqual(filter.isSelected, isShown)
+            capture(map, isShown ? "filter-on" : "filter-off")
+            map.buttons[text("android.map_apply")].firstMatch.tap()
+            XCTAssertTrue(isShown ? pin.waitForExistence(timeout: 10) : pin.waitForNonExistence(timeout: 10))
+            XCTAssertTrue(filter.waitForNonExistence(timeout: 10))
+        }
+
+        let route = try launch(
+            language: "pt-BR", prefix: "pedagio", textSize: "UICTContentSizeCategoryL",
+            extra: ["-AbastevoInterfaceTestData", "-AbastevoDriveControls", "-AbastevoRoadCosts"]
+        )
+        let stop = route.buttons["guidance.stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 30))
+        dismissSystemAlert()
+        XCTAssertFalse(route.buttons["map-route-tolls"].firstMatch.exists, "Nothing about tolls opens while driving")
+        stop.tap()
+        let tolls = route.buttons["map-route-tolls"].firstMatch
+        XCTAssertTrue(tolls.waitForExistence(timeout: 15))
+        capture(route, "route-card")
+        let edit = route.buttons["map.route.edit"].firstMatch
+        reach(edit, in: route)
+        edit.tap()
+        let total = route.staticTexts["route-tolls-total"].firstMatch
+        XCTAssertTrue(route.buttons["map.route.slot.origin"].firstMatch.waitForExistence(timeout: 10))
+        reach(total, in: route)
+        captureWithScroll(route, "editor-tolls", parts: 2)
+        XCTAssertEqual(route.state, .runningForeground)
     }
 
     /// Writes in the field over the map and searches with the keyboard.

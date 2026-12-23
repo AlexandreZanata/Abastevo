@@ -410,7 +410,7 @@ private struct TripEnergySection: View {
 
     private static func origin(_ fuel: RouteFuelEstimate) -> String {
         String(
-            format: String(localized: "android.road_prefilled"), fuel.vehicleName, fuel.product.localizedLabel,
+            format: String(localized: "android.road_prefilled"), fuel.vehicleName, fuel.product.localizedName,
             fuel.price.municipality, AnpWeekText.compact(fuel.price.week)
         )
     }
