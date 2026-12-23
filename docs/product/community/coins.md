@@ -191,8 +191,9 @@ moderation decision or a ranking. The program is off until
   [all-time one](public-drivers.md) in the app.
   The API and the worker need the same value, on
   [both servers](../../operations/two-servers.md#settings-of-each-server).
-  The owner turns it on after the privacy policy, the Play Data safety form and
-  the program terms describe it.
+  The owner turns it on after the privacy policy, the
+  [Play Data safety form](../../store/coins-store-answers.md) and the program
+  terms describe it.
 - **B-BR-COIN-20 — Retention and deletion.** A visit forgets its station and its
   receipt 90 days after it was made; the ledger keeps the amount and the time. A
   visit that still waits at that age closes with zero coins first (`expired`).
