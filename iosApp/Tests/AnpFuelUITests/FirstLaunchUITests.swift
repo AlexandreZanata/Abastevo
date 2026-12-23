@@ -1890,8 +1890,12 @@ final class FirstLaunchUITests: XCTestCase {
     /// to the bar. Under a sheet the bar takes no tap, so it covers nothing there.
     @MainActor
     private func isUnderTabBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        let bar = tabButton("explore", in: app)
-        return bar.exists && element.frame.midY >= bar.frame.minY && bar.isHittable
+        let middle = element.frame.midY
+        guard middle > app.frame.midY else { return false }
+        // A page over the tabs has a bar of its own, and the one below it may still be in the tree.
+        return app.buttons.matching(identifier: text("android.nav_explore")).allElementsBoundByIndex.contains {
+            middle >= $0.frame.minY && $0.isHittable
+        }
     }
 
     @MainActor

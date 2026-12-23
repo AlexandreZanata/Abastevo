@@ -950,7 +950,9 @@ struct SegmentedChoice<Value: Hashable>: View {
                 } label: {
                     HStack(spacing: 8) {
                         if selected { AbIcon("check", size: 18) }
+                        // A single word gets smaller instead of breaking inside itself.
                         Text(option.title).font(.labelLarge).multilineTextAlignment(.center)
+                            .lineLimit(option.title.contains(" ") ? nil : 1).minimumScaleFactor(0.6)
                     }
                     .foregroundStyle(selected ? AbastevoTheme.onPrimary(scheme) : AbastevoTheme.primary(scheme))
                     .padding(.horizontal, 8)

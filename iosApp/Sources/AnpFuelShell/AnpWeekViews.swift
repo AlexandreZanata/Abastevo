@@ -158,13 +158,17 @@ struct AnpSyncStatusView: View {
     }
 }
 
-/// The shown week on a black page bar; it opens the picker.
+/// The shown week on a black page bar; it opens the picker. Without a survey on the device there is nothing to show.
 struct PageWeekChip: View {
     @Environment(\.horizontalSizeClass) private var width
     @ObservedObject var anp: AnpSurveyModel
     let action: () -> Void
 
     var body: some View {
+        if anp.displayWeek != nil { chip }
+    }
+
+    private var chip: some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 AbIcon("calendar_month_outlined", size: 18)
