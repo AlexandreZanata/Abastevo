@@ -68,6 +68,7 @@ public final class AppStateViewModel: ObservableObject {
     let driverGPS: DriverGpsCoordinator
     let tripRecording: TripRecordingCoordinator
     lazy var driverAccounting = DriverAccountingModel(host: self)
+    private(set) lazy var roadCosts = RoadCostCenter(host: self)
 
     // Community & Outbox
     @Published public var communityFeed: [CommunityPriceObservation] = []

@@ -469,6 +469,13 @@
 		3AAAAAF395AD0768BF025E0C /* VehicleConsumptionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B86CCE2B5865FF51CB05685 /* VehicleConsumptionTests.swift */; };
 		1863ECBD4020A5A012F9CD30 /* VehicleReferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2963FD10D8E94729050547 /* VehicleReferencesTests.swift */; };
 		D6366E8A801E59D73D5DB8DE /* vehicles.seed in Resources */ = {isa = PBXBuildFile; fileRef = 9232FDA9AC875A469B89E411 /* vehicles.seed */; };
+		15A3BC7A52C411BA90EFDBED /* RoadCostInterfaceData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D563757162AF559BBCD3840 /* RoadCostInterfaceData.swift */; };
+		6373F5EE5E9B5D64FF183B5A /* MapTollMarkers.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6122D5D79B6366E2C12A9E1 /* MapTollMarkers.swift */; };
+		C834AECF3B2A4DD23744229B /* RoadCostModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0769163C85B4C758C7422F34 /* RoadCostModels.swift */; };
+		C5CF17ACE3B2436C8A7B6770 /* RoadCostViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A3CA044858C76AC2F054667 /* RoadCostViews.swift */; };
+		9FDD43518CDD8830091C37BC /* RouteTollsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57CB8660D015608A85C9A2C3 /* RouteTollsSection.swift */; };
+		0C1EDC68580C33458E98766D /* TollDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 944EB62C2AC3596CEB79FDFE /* TollDetailSheet.swift */; };
+		8D419325D08B6DDF4E6A8AA5 /* TripCalculatorViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DBF66F3FD0BDABF4D2A3103 /* TripCalculatorViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -972,6 +979,13 @@
 		8B86CCE2B5865FF51CB05685 /* VehicleConsumptionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleConsumptionTests.swift; sourceTree = "<group>"; };
 		CA2963FD10D8E94729050547 /* VehicleReferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleReferencesTests.swift; sourceTree = "<group>"; };
 		9232FDA9AC875A469B89E411 /* vehicles.seed */ = {isa = PBXFileReference; lastKnownFileType = text; name = "vehicles.seed"; path = "../data/src/main/assets/road-costs/vehicles.seed"; sourceTree = SOURCE_ROOT; };
+		5D563757162AF559BBCD3840 /* RoadCostInterfaceData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoadCostInterfaceData.swift; sourceTree = "<group>"; };
+		E6122D5D79B6366E2C12A9E1 /* MapTollMarkers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapTollMarkers.swift; sourceTree = "<group>"; };
+		0769163C85B4C758C7422F34 /* RoadCostModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoadCostModels.swift; sourceTree = "<group>"; };
+		8A3CA044858C76AC2F054667 /* RoadCostViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoadCostViews.swift; sourceTree = "<group>"; };
+		57CB8660D015608A85C9A2C3 /* RouteTollsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteTollsSection.swift; sourceTree = "<group>"; };
+		944EB62C2AC3596CEB79FDFE /* TollDetailSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TollDetailSheet.swift; sourceTree = "<group>"; };
+		0DBF66F3FD0BDABF4D2A3103 /* TripCalculatorViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripCalculatorViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1175,6 +1189,7 @@
 			3491EE921A3906A7F20F41C8,
 			A9C96C7C5B7BBA3B7FC8B8E6,
 			6730C5AF7868C0B8F75A89E8,
+			5D563757162AF559BBCD3840,
 		); path = AnpFuelCore; sourceTree = "<group>"; };
 		75554FF80EAC9DF02D5876DB /* AnpFuelShell */ = {isa = PBXGroup; children = (
 			912F4E40081F5007CF1C6D59,
@@ -1278,6 +1293,12 @@
 			8F6C3A741F6A1CBE92BA0812,
 			98040C13C90C0874A9D7AB5F,
 			4244599904735F18411321E4,
+			E6122D5D79B6366E2C12A9E1,
+			0769163C85B4C758C7422F34,
+			8A3CA044858C76AC2F054667,
+			57CB8660D015608A85C9A2C3,
+			944EB62C2AC3596CEB79FDFE,
+			0DBF66F3FD0BDABF4D2A3103,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -1840,6 +1861,7 @@
 			638AB85E7C3986CD36331417,
 			BAB22109F428E408AC2C473F,
 			F386A60192028A765E6904AA,
+			15A3BC7A52C411BA90EFDBED,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		AD6DDB77B0D78A2D25806034 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			B7D2E2DD83BFFC27B6409CDC,
@@ -1942,6 +1964,12 @@
 			D576DADA8FD9717611651E18,
 			91664F5F5A86DA0606F478A2,
 			39F63340A236667202CC2FD2,
+			6373F5EE5E9B5D64FF183B5A,
+			C834AECF3B2A4DD23744229B,
+			C5CF17ACE3B2436C8A7B6770,
+			9FDD43518CDD8830091C37BC,
+			0C1EDC68580C33458E98766D,
+			8D419325D08B6DDF4E6A8AA5,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,

@@ -35,7 +35,7 @@ final class DriverEngagementModel: ObservableObject {
 }
 
 @MainActor
-private enum PlanPreview {
+enum PlanPreview {
     static func load(_ host: AppStateViewModel) async -> [PremiumPlan] {
         guard !host.isOfflineSimulation, !host.isAuthWorking, AppStore.canMakePayments else { return [] }
         if host.currentAccountIdOrNil != nil {

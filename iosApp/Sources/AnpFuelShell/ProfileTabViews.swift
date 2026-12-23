@@ -445,6 +445,7 @@ public struct DriverHubSheetView: View {
                     }
                     if let vehicle { expenses(vehicle) }
                     work(vehicle)
+                    TripCalculatorHubGroup(viewModel: viewModel)
                     if !vehicles.isEmpty {
                         SettingsGroup(title: String(localized: "android.driver_hub_vehicle_group")) {
                             ToolRow(
