@@ -6880,7 +6880,9 @@ paths:
       summary: Product groups with official and community sections (anonymous).
       operationId: stationPrices
       tags: [directory]
-      description: The official section is from the last 12 ANP survey weeks. Older values are only in the history of the station.
+      description: |
+        The official section has the prices of the newest ANP survey week that has the station, among the last 12 weeks.
+        Older values are only in the history of the station.
       security: []
       parameters:
         - name: station_id

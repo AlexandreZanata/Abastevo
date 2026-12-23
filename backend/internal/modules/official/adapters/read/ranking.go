@@ -237,7 +237,7 @@ func (s rankingQueries) sheetCoverage(ctx context.Context, q application.Ranking
 	}
 	sort.SliceStable(out.municipalities, func(i, j int) bool { return out.municipalities[i].State < out.municipalities[j].State })
 	out.sourceStations, err = s.q.RankingCityWeekSellers(ctx, official.RankingCityWeekSellersParams{
-		RevisionID: revision, FirstCode: first, LastCode: last,
+		RevisionID: revision, FirstCode: first, LastCode: last, Country: uf == "" && municipality == "",
 	})
 	return out, err
 }

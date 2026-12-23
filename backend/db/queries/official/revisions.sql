@@ -126,17 +126,17 @@ SELECT revision_id FROM official_current_revisions
 WHERE survey_start = @survey_start AND survey_end = @survey_end;
 
 -- name: StationCurrentPrices :many
--- The latest survey week that contains the station, resolved through that
--- week's current pointer. An older correction must not become "current" just
--- because it was published after the newest week. Every row was collected inside
+-- The latest survey week whose current sheet contains the station. An older
+-- correction must not become "current" just because it was published after the
+-- newest week, and a replaced sheet counts for nothing. Every row was collected inside
 -- its week (B-BR-HIST-09), so the newest row names the week and no other week of
 -- the station is read. A price that is older than the last twelve survey weeks is
 -- history, not the current price (B-BR-HIST-10).
 WITH latest AS (
-    SELECT r.survey_start, r.survey_end
+    SELECT c.revision_id
     FROM official_station_prices AS p
-    JOIN official_revisions AS r ON r.id = p.revision_id
-    WHERE p.station_id = @station_id AND r.status = 'published'
+    JOIN official_current_revisions AS c ON c.revision_id = p.revision_id
+    WHERE p.station_id = @station_id
         AND p.collected_on >= (SELECT max(survey_start) - 77 FROM official_current_revisions)
     ORDER BY p.collected_on DESC
     LIMIT 1
@@ -145,13 +145,11 @@ SELECT p.id, p.revision_id, p.station_id, p.fuel_product, p.unit,
     p.amount_milli_brl, p.raw_price_text, p.collected_on, p.source_row,
     r.survey_start, r.survey_end, run.source_url, run.source_checksum
 FROM latest
-JOIN official_current_revisions AS c
-    ON c.survey_start = latest.survey_start AND c.survey_end = latest.survey_end
-JOIN official_revisions AS r ON r.id = c.revision_id AND r.status = 'published'
+JOIN official_revisions AS r ON r.id = latest.revision_id AND r.status = 'published'
 JOIN official_import_runs AS run ON run.id = r.import_run_id
 JOIN official_station_prices AS p ON p.revision_id = r.id
 WHERE p.station_id = @station_id
-    AND p.collected_on BETWEEN latest.survey_start AND latest.survey_end
+    AND p.collected_on BETWEEN r.survey_start AND r.survey_end
     AND (@fuel::text = '' OR p.fuel_product = @fuel)
 ORDER BY p.fuel_product ASC, p.unit ASC, p.collected_on DESC, p.id ASC;
 

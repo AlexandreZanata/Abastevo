@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 	"testing/fstest"
@@ -462,4 +463,62 @@ func TestCommercialAPIWorkspaceKeysUsageAndRights(t *testing.T) {
 		t.Fatalf("expected idempotent empty alert rerun, got %+v err=%v", alerts2, err)
 	}
 	_ = stationIDs
+}
+
+// The API answers one week: the newest one of the station among the current
+// sheets. A corrected sheet that leaves the station out gives the week before.
+func TestStationPricesAreOfOneCurrentWeek(t *testing.T) {
+	pool := openTestDB(t)
+	ctx := t.Context()
+	now := time.Now().UTC()
+	reader := &DataReader{Pool: pool, Cache: NewResponseCache(64, 4<<20, time.Minute, func() time.Time { return now }), Now: func() time.Time { return now }}
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	newID := func() string {
+		id, err := newUUIDv4()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	station := newID()
+	exec(`INSERT INTO directory_stations (id, display_name, municipality_code, state, status) VALUES ($1, 'Posto', '3550308', 'SP', 'active')`, station)
+	sheet := func(start string, prices map[string]int) {
+		t.Helper()
+		run, revision := newID(), newID()
+		exec(`INSERT INTO official_import_runs (id, source_url, source_checksum, parser_version, status) VALUES ($1, 'https://example.test/week.xlsx', $2, 'v1', 'completed')`, run, run)
+		exec(`INSERT INTO official_revisions (id, import_run_id, survey_start, survey_end, status, published_at) VALUES ($1, $2, $3::text::date, $3::text::date + 6, 'published', now())`, revision, run, start)
+		exec(`INSERT INTO official_current_revisions (survey_start, survey_end, revision_id) VALUES ($1::text::date, $1::text::date + 6, $2)
+			ON CONFLICT (survey_start, survey_end) DO UPDATE SET revision_id = EXCLUDED.revision_id`, start, revision)
+		row := 0
+		for fuel, amount := range prices {
+			row++
+			exec(`INSERT INTO official_station_prices (id, revision_id, station_id, fuel_product, unit, amount_milli_brl, raw_price_text, collected_on, source_row)
+				VALUES ($1, $2, $3, $4, 'L', $5, 'x', $6::text::date + 2, $7)`, newID(), revision, station, fuel, amount, start, row)
+		}
+	}
+	check := func(fuel string, want ...int64) {
+		t.Helper()
+		prices, err := reader.StationPrices(ctx, station, fuel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := make([]int64, 0, len(prices))
+		for _, price := range prices {
+			got = append(got, price.Official.AmountMilliBRL)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("prices of %q = %v, want %v", fuel, got, want)
+		}
+	}
+	sheet("2026-12-06", map[string]int{"DIESEL_S10": 6100, "GASOLINE_REGULAR": 5900})
+	sheet("2026-12-13", map[string]int{"GASOLINE_REGULAR": 5950})
+	check("", 5950)
+	check("DIESEL_S10") // Not surveyed in the newest week of the station.
+	sheet("2026-12-13", nil)
+	check("", 6100, 5900)
 }

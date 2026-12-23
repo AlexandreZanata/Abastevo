@@ -423,6 +423,30 @@ func TestACorrectedSheetCorrectsTheCityOfAStation(t *testing.T) {
 
 // The first sheet of the newest week placed the station in Sinop by mistake. The
 // second one puts it back in Cuiabá, or leaves it out.
+// The first sheet of the newest week had the station, the corrected one does not.
+// The week before it is then the newest one of the station.
+func TestAPriceLeftOutByACorrectionShowsTheWeekBefore(t *testing.T) {
+	pool := freshPool(t)
+	station := knownStation(t, pool, 1)
+	before, rows := cuiabaWeek(pastWeek.AddDate(0, 0, -7)), cuiabaWeek(pastWeek)
+	before[0].price, rows[0].price = "3,500", "3,900"
+	if err := weeklyImport(t, pool, pastWeek.AddDate(0, 0, -7), before, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		sheet []sheetRow
+		want  int64
+	}{{rows, 3900}, {rows[1:], 3500}} {
+		if err := weeklyImport(t, pool, pastWeek, step.sheet, nil); err != nil {
+			t.Fatal(err)
+		}
+		groups, err := officialread.NewReader(pool).Groups(t.Context(), station, "")
+		if err != nil || len(groups) != 1 || groups[0].Official == nil || groups[0].Official.AmountMilli != step.want {
+			t.Errorf("groups = %+v, %v; want %d", groups, err, step.want)
+		}
+	}
+}
+
 func TestACorrectedSheetLeavesNothingOfTheFirstOne(t *testing.T) {
 	for name, leftOut := range map[string]bool{"back": false, "left out": true} {
 		t.Run(name, func(t *testing.T) {
@@ -483,11 +507,11 @@ func TestAMissingWeekNeverMakesTheNextOneLookBroken(t *testing.T) {
 			t.Fatalf("week %d: %v", step.week, err)
 		}
 	}
-	// Beside the week right before it a loss is still a reason, and it is told
-	// each time the week is tried.
-	for _, reason := range []string{"refused: row-drop", "waits for a person"} {
-		if err := send(3, 1); err == nil || !strings.Contains(err.Error(), reason) {
-			t.Errorf("the refusal was hidden: %v", err)
+	// Beside the week right before it a loss is still a reason. A dead job keeps
+	// the error of its last try, so every try has to name it.
+	for try := range 3 {
+		if err := send(3, 1); err == nil || !strings.Contains(err.Error(), "refused: row-drop") {
+			t.Errorf("try %d hid the reason: %v", try+1, err)
 		}
 	}
 	if n := count(t, pool, "SELECT count(*) FROM official_current_revisions"); n != 3 {
@@ -504,6 +528,7 @@ func TestARankingOfAPastWeekAveragesTheWholeSheet(t *testing.T) {
 	for seller := range 3 {
 		rows = append(rows, sheetRow{20 + seller, "SÃO PAULO", "SÃO PAULO", "4,000", pastWeek})
 	}
+	rows = append(rows, sheetRow{30, "ATLÂNTIDA", "MATO GROSSO", "5,000", pastWeek}) // Not a city.
 	if err := historyImport(pool).ImportWeek(t.Context(), "https://example.test/week.xlsx", "sum", bytes.NewReader(weekWorkbook(t, pastWeek, rows))); err != nil {
 		t.Fatal(err)
 	}
@@ -518,11 +543,13 @@ func TestARankingOfAPastWeekAveragesTheWholeSheet(t *testing.T) {
 		geography application.RankingGeography
 		want      []application.MunicipalityAggregate
 		sellers   int64
+		rows      int64
 	}{
-		{application.RankingGeography{Level: "COUNTRY"}, []application.MunicipalityAggregate{cuiaba, saoPaulo}, 9},
-		{application.RankingGeography{Level: "STATE", UF: "SP"}, []application.MunicipalityAggregate{saoPaulo}, 3},
-		{application.RankingGeography{Level: "MUNICIPALITY", UF: "MT", IBGECode: "5103403"}, []application.MunicipalityAggregate{cuiaba}, 6},
-		{application.RankingGeography{Level: "MUNICIPALITY", UF: "SP", IBGECode: "5103403"}, nil, 0},
+		// The country also counts the seller whose city is not known.
+		{application.RankingGeography{Level: "COUNTRY"}, []application.MunicipalityAggregate{cuiaba, saoPaulo}, 10, 9},
+		{application.RankingGeography{Level: "STATE", UF: "SP"}, []application.MunicipalityAggregate{saoPaulo}, 3, 3},
+		{application.RankingGeography{Level: "MUNICIPALITY", UF: "MT", IBGECode: "5103403"}, []application.MunicipalityAggregate{cuiaba}, 6, 6},
+		{application.RankingGeography{Level: "MUNICIPALITY", UF: "SP", IBGECode: "5103403"}, nil, 0, 0},
 	} {
 		query := application.RankingQuery{Geography: tc.geography}
 		query.Product.Fuel, query.Product.Unit = "ETHANOL", "L"
@@ -531,7 +558,7 @@ func TestARankingOfAPastWeekAveragesTheWholeSheet(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(got.Municipalities, tc.want) || got.SourceStations != tc.sellers || got.SourceObservations != tc.sellers {
+		if !slices.Equal(got.Municipalities, tc.want) || got.SourceStations != tc.sellers || got.SourceObservations != tc.rows {
 			t.Errorf("%+v: %+v", tc.geography, got)
 		}
 	}

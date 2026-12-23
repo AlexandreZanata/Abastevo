@@ -52,20 +52,29 @@ func (q *Queries) CurrentRankingRevision(ctx context.Context, surveyWeekStart pg
 }
 
 const rankingCityWeekSellers = `-- name: RankingCityWeekSellers :one
-SELECT COALESCE(SUM(seller_count), 0)::bigint AS source_stations
-FROM official_city_week_stations
-WHERE revision_id = $1::uuid
-    AND municipality_code BETWEEN $2::text AND $3::text
+SELECT COALESCE(CASE WHEN $1::boolean
+    THEN (SELECT w.station_count FROM official_city_week_sources AS w WHERE w.revision_id = $2::uuid)
+    ELSE (SELECT SUM(s.seller_count) FROM official_city_week_stations AS s
+        WHERE s.revision_id = $2::uuid
+            AND s.municipality_code BETWEEN $3::text AND $4::text)
+    END, 0)::bigint AS source_stations
 `
 
 type RankingCityWeekSellersParams struct {
+	Country    bool        `json:"country"`
 	RevisionID pgtype.UUID `json:"revision_id"`
 	FirstCode  string      `json:"first_code"`
 	LastCode   string      `json:"last_code"`
 }
 
+// The whole country also has the sellers whose city is not known.
 func (q *Queries) RankingCityWeekSellers(ctx context.Context, arg RankingCityWeekSellersParams) (int64, error) {
-	row := q.db.QueryRow(ctx, rankingCityWeekSellers, arg.RevisionID, arg.FirstCode, arg.LastCode)
+	row := q.db.QueryRow(ctx, rankingCityWeekSellers,
+		arg.Country,
+		arg.RevisionID,
+		arg.FirstCode,
+		arg.LastCode,
+	)
 	var source_stations int64
 	err := row.Scan(&source_stations)
 	return source_stations, err

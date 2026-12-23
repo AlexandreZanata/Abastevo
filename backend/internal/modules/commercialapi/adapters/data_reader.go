@@ -592,7 +592,8 @@ func (r *DataReader) StationChanges(ctx context.Context, since time.Time, state 
 	return items, next, nil
 }
 
-// StationPrices returns latest published ANP prices for one station.
+// StationPrices returns the ANP prices of one station in the newest survey week
+// whose current sheet has it.
 func (r *DataReader) StationPrices(ctx context.Context, stationID, fuel string) ([]PriceGroup, error) {
 	if _, err := r.CheckSourceRights(ctx, "S-ESP-02"); err != nil {
 		return nil, err
@@ -613,10 +614,10 @@ func (r *DataReader) StationPrices(ctx context.Context, stationID, fuel string) 
 	}
 	rows, err := r.Pool.Query(ctx, `
 		WITH latest AS (
-			SELECT rv.survey_start, rv.survey_end
+			SELECT c.revision_id
 			FROM official_station_prices p
-			JOIN official_revisions rv ON rv.id = p.revision_id
-			WHERE p.station_id = $1 AND rv.status = 'published'
+			JOIN official_current_revisions c ON c.revision_id = p.revision_id
+			WHERE p.station_id = $1
 			  -- Older than twelve survey weeks is history (B-BR-HIST-10).
 			  AND p.collected_on >= (SELECT max(survey_start) - 77 FROM official_current_revisions)
 			ORDER BY p.collected_on DESC
@@ -626,13 +627,11 @@ func (r *DataReader) StationPrices(ctx context.Context, stationID, fuel string) 
 		       rv.survey_start, rv.survey_end, p.revision_id,
 		       run.source_url, run.source_checksum, p.raw_price_text
 		FROM latest
-		JOIN official_current_revisions c
-		  ON c.survey_start = latest.survey_start AND c.survey_end = latest.survey_end
-		JOIN official_revisions rv ON rv.id = c.revision_id AND rv.status = 'published'
+		JOIN official_revisions rv ON rv.id = latest.revision_id AND rv.status = 'published'
 		JOIN official_import_runs run ON run.id = rv.import_run_id
 		JOIN official_station_prices p ON p.revision_id = rv.id
 		WHERE p.station_id = $1
-		  AND p.collected_on BETWEEN latest.survey_start AND latest.survey_end
+		  AND p.collected_on BETWEEN rv.survey_start AND rv.survey_end
 		  AND ($2 = '' OR p.fuel_product = $2)
 		ORDER BY p.fuel_product ASC, p.unit ASC, p.collected_on DESC, p.id ASC
 	`, sid, fuel)

@@ -204,7 +204,10 @@ WHERE revision_id = @revision_id::uuid
 ORDER BY municipality_code;
 
 -- name: RankingCityWeekSellers :one
-SELECT COALESCE(SUM(seller_count), 0)::bigint AS source_stations
-FROM official_city_week_stations
-WHERE revision_id = @revision_id::uuid
-    AND municipality_code BETWEEN @first_code::text AND @last_code::text;
+-- The whole country also has the sellers whose city is not known.
+SELECT COALESCE(CASE WHEN @country::boolean
+    THEN (SELECT w.station_count FROM official_city_week_sources AS w WHERE w.revision_id = @revision_id::uuid)
+    ELSE (SELECT SUM(s.seller_count) FROM official_city_week_stations AS s
+        WHERE s.revision_id = @revision_id::uuid
+            AND s.municipality_code BETWEEN @first_code::text AND @last_code::text)
+    END, 0)::bigint AS source_stations;

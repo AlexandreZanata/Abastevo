@@ -555,7 +555,7 @@ write(
         </ul>
         <h3>Alterado</h3>
         <ul>
-          <li><code>/v1/data/stations/{station_id}/prices</code> responde o preço mais novo das últimas 12 semanas de pesquisa. Lista vazia quer dizer que a ANP não pesquisou o posto nesse período; os preços mais antigos ficam no histórico.</li>
+          <li><code>/v1/data/stations/{station_id}/prices</code> responde os preços da semana de pesquisa mais nova do posto, entre as últimas 12. Um combustível que a ANP não coletou nessa semana não aparece. Sem filtro de combustível, lista vazia quer dizer que a ANP não pesquisou o posto nas últimas 12 semanas; os preços mais antigos ficam no histórico.</li>
         </ul>
         <h3>Corrigido</h3>
         <ul>

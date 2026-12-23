@@ -82,8 +82,10 @@ type BeginResult struct {
 	RevisionID       string
 	NoOp             bool
 	ExistingRevision string
-	SurveyStart      time.Time
-	SurveyEnd        time.Time
+	// Refused is the reason that kept the week of an earlier, equal run back.
+	Refused     string
+	SurveyStart time.Time
+	SurveyEnd   time.Time
 }
 
 // BeginRun records an import run and its staging revision atomically, or
@@ -230,7 +232,11 @@ func openStagingRevision(ctx context.Context, q *official.Queries, runID pgtype.
 func convergeImportRun(ctx context.Context, tx pgx.Tx, q *official.Queries, key domain.ImportKey, existing official.GetImportRunByIdentityRow, surveyStart, surveyEnd time.Time) (BeginResult, error) {
 	switch existing.Status {
 	case domain.RunCompleted, domain.RunFailed:
-		return BeginResult{NoOp: true, ExistingRevision: ""}, nil
+		var evidence struct {
+			Refused string `json:"refused"`
+		}
+		_ = json.Unmarshal(existing.ErrorSummary, &evidence) // Older runs do not name it.
+		return BeginResult{NoOp: true, ExistingRevision: "", Refused: evidence.Refused}, nil
 	default:
 		rev, err := q.GetRevisionByRun(ctx, existing.ID)
 		if err == nil {
@@ -620,6 +626,9 @@ func (im *Importer) finishWeek(ctx context.Context, runID, revisionID string, q 
 	}
 	if len(q.Unlisted) > 0 {
 		evidence["unlisted"] = q.Unlisted
+	}
+	if !verdict.Publish {
+		evidence["refused"] = verdict.Reason
 	}
 	summary, _ := json.Marshal(evidence)
 	runStatus := domain.RunCompleted
