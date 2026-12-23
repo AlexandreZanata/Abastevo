@@ -85,6 +85,15 @@ public final class AccountAccessModel: ObservableObject {
         }
     }
 
+    /// Back to the address; the typed name stays. The server's cooldown for the old address still counts there.
+    public func changeCodeAddress() {
+        stopResend()
+        form.codeSentTo = nil
+        form.code = ""
+        form.resendSeconds = 0
+        error = nil
+    }
+
     public func clearError() {
         error = nil
     }

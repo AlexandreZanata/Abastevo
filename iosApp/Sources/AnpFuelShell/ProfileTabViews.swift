@@ -27,13 +27,13 @@ public struct AuthSheetView: View {
                         IssuedKeySection(access: access, issued: issued, isWorking: viewModel.isAuthWorking) {
                             access.continueAfterIssuedKey { dismiss() }
                         }
-                        AccountAccessErrorSection(error: access.error)
+                        AccountAccessErrorSection(error: access.error) { access.clearError() }
                         AuthProgress(viewModel: viewModel)
                     }
                 } else {
                     ScrollView {
                         FormCard {
-                            heading
+                            AccountAccessHeading()
                             if case .loggedOut = viewModel.authFlowState {
                                 GoogleSignInControl(viewModel: viewModel, access: access, mode: .login)
                             }
@@ -41,7 +41,7 @@ public struct AuthSheetView: View {
                             NavigationLink {
                                 AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .signUp)
                             } label: {
-                                actionLabel("mail_outline", String(localized: "android.auth_create_with_email"))
+                                IconLabel(title: String(localized: "android.auth_create_with_email"), icon: "mail_outline")
                             }
                             .buttonStyle(.abastevoWideFilled)
                             RowDivider().padding(.vertical, 4)
@@ -51,13 +51,13 @@ public struct AuthSheetView: View {
                             NavigationLink {
                                 AccountKeyLoginView(viewModel: viewModel, access: access)
                             } label: {
-                                actionLabel("vpn_key_outlined", String(localized: "android.auth_key_login"))
+                                IconLabel(title: String(localized: "android.auth_key_login"), icon: "key_outlined")
                             }
                             .buttonStyle(.abastevoWideOutlined)
                             NavigationLink {
                                 AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .recovery)
                             } label: {
-                                actionLabel("lock_reset", String(localized: "android.auth_lost_key"))
+                                IconLabel(title: String(localized: "android.auth_lost_key"), icon: "lock_reset")
                             }
                             .buttonStyle(.abastevoWideOutlined)
                             AuthProgress(viewModel: viewModel)
@@ -80,43 +80,12 @@ public struct AuthSheetView: View {
         // A new key stays on screen until Continue; a swipe must not hide its only display.
         .interactiveDismissDisabled(shownKey != nil || viewModel.isAuthWorking)
     }
-
-    private var heading: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                AbastevoMark(size: 40)
-                Image("abastevo_wordmark")
-                    .renderingMode(scheme == .dark ? .template : .original)
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(.white)
-                    .frame(width: 148)
-                    .accessibilityLabel(String(localized: "android.auth_brand_wordmark"))
-            }
-            Text(String(localized: "android.auth_signup_heading"))
-                .font(.headlineSmall)
-                .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "android.auth_entry_benefits"))
-                .font(.bodyMedium)
-                .foregroundStyle(AbastevoTheme.muted(scheme))
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-    }
-
-    private func actionLabel(_ icon: String, _ title: String) -> some View {
-        HStack(spacing: 8) {
-            AbIcon(icon, size: 20)
-            Text(title)
-        }
-        .frame(maxWidth: .infinity)
-    }
 }
 
 /// Sign-in with the saved account key.
 private struct AccountKeyLoginView: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: AppStateViewModel
     @ObservedObject var access: AccountAccessModel
     @State private var key = ""
@@ -133,23 +102,35 @@ private struct AccountKeyLoginView: View {
                 FormField(String(localized: "android.auth_key_label"), text: $key, isSecure: true)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                Button { viewModel.loginWithAccountKey(key) } label: {
-                    Text(String(localized: "android.auth_key_login")).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.abastevoFilled)
-                .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .submitLabel(.go)
+                    .onSubmit(signIn)
+                Button(String(localized: "android.auth_key_login"), action: signIn)
+                    .buttonStyle(.abastevoWideFilled)
+                    .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 NavigationLink {
                     AccountCodeJourneyView(viewModel: viewModel, access: access, journey: .recovery)
                 } label: {
-                    Text(String(localized: "android.auth_lost_key")).frame(maxWidth: .infinity)
+                    IconLabel(title: String(localized: "android.auth_lost_key"), icon: "lock_reset")
                 }
-                .buttonStyle(.abastevoOutlined)
+                .buttonStyle(.abastevoWideOutlined)
                 AuthProgress(viewModel: viewModel)
+                if !viewModel.isAuthWorking {
+                    Button(String(localized: "android.action_back")) { dismiss() }.buttonStyle(.abastevoWideOutlined)
+                }
             }
-            .padding(16)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
+        .scrollDismissesKeyboard(.interactively)
         .disabled(viewModel.isAuthWorking)
-        .pageTitle(String(localized: "android.auth_key_login"))
+        .pageTitle(String(localized: "android.auth_title"))
+    }
+
+    private func signIn() {
+        guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        viewModel.loginWithAccountKey(key)
     }
 }
 
@@ -157,7 +138,7 @@ private struct AuthProgress: View {
     @ObservedObject var viewModel: AppStateViewModel
 
     var body: some View {
-        if viewModel.isAuthWorking { ProgressView().frame(maxWidth: .infinity) }
+        if viewModel.isAuthWorking { WorkingLine() }
         if let message = viewModel.authStatusMessage { Text(message).font(.bodyMedium) }
     }
 }
@@ -171,40 +152,10 @@ public struct AccountManagementSheetView: View {
     public var body: some View {
         NavigationStack {
             CardPage(spacing: 16) {
-                if viewModel.currentAccountIdOrNil != nil {
-                    GoldEntryCard(title: String(localized: "android.premium_section_title")) { viewModel.activeSheet = .premium } icon: { AbIcon("premium_crown") }
-                    RowsCard {
-                        SettingsLink(
-                            icon: "account_circle_outlined", title: String(localized: "android.drivers_photo_entry"),
-                            subtitle: String(localized: "android.drivers_photo_entry_account")
-                        ) { CommunityDriverProfileView(host: viewModel, selected: nil) }
-                        SettingsLink(
-                            icon: "person_outlined", title: String(localized: "android.ledger_sync_title"),
-                            subtitle: String(localized: "android.ledger_sync_explanation")
-                        ) { LedgerSyncView(viewModel: viewModel, ledger: viewModel.ledger) }
-                    }
+                if viewModel.currentAccountIdOrNil == nil {
+                    AccountGuestCard { viewModel.activeSheet = .auth }
                 } else {
-                    FormCard {
-                        HStack(spacing: 12) {
-                            AbIcon("person_outlined")
-                            Text(String(localized: "android.account_guest_title"))
-                                .font(.titleLarge)
-                                .accessibilityAddTraits(.isHeader)
-                        }
-                        Text(String(localized: "android.account_guest_subtitle")).font(.bodyMedium)
-                        Button(String(localized: "android.profile_action_sign_in")) { viewModel.activeSheet = .auth }
-                            .buttonStyle(.abastevoWideFilled)
-                    }
-                }
-                RowsCard {
-                    SettingsLink(
-                        icon: "block", title: String(localized: "android.blocked_users_title"),
-                        subtitle: String(localized: "android.blocked_users_entry_subtitle")
-                    ) {
-                        CommunityBlockedUsersView(model: viewModel.communitySafety) { viewModel.activeSheet = .auth }
-                    }
-                }
-                if viewModel.currentAccountIdOrNil != nil {
+                    AccountEntries(viewModel: viewModel)
                     AccountProfileSection(viewModel: viewModel, access: viewModel.accountAccess)
                     if let keyBackup { AccountKeyCard(access: viewModel.accountAccess, backup: keyBackup) }
                 }
@@ -214,7 +165,7 @@ public struct AccountManagementSheetView: View {
                 if let message = viewModel.authStatusMessage { PageNotice(text: message) }
                 if viewModel.currentAccountIdOrNil != nil {
                     RowsCard {
-                        SettingsRow(icon: "lock", title: String(localized: "android.auth_logout")) {
+                        SettingsRow(icon: "logout", title: String(localized: "android.auth_logout")) {
                             viewModel.logout()
                             dismiss()
                         }
@@ -233,12 +184,12 @@ public struct AccountManagementSheetView: View {
                 keyBackup = viewModel.currentAccountIdOrNil == nil ? nil : viewModel.authFlow.currentKey()
             }
             .alert(String(localized: "android.auth_delete_title"), isPresented: $confirmDelete) {
-                Button(String(localized: "account.request_deletion_action"), role: .destructive) {
+                Button(String(localized: "android.auth_delete_confirm"), role: .destructive) {
                     viewModel.deleteAccountAndPurge()
                 }
-                Button(String(localized: "android.action_cancel"), role: .cancel) {}
+                Button(String(localized: "android.action_back"), role: .cancel) {}
             } message: {
-                Text([String(localized: "account.deletion_notice"), String(localized: "premium.delete_warning")].joined(separator: "\n\n"))
+                Text([String(localized: "android.auth_delete_copy"), String(localized: "account.deletion_notice"), String(localized: "premium.delete_warning")].joined(separator: "\n\n"))
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

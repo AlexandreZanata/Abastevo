@@ -719,7 +719,7 @@ public final class AbastevoHttpClient: AuthAccountApi {
         if reply.status < 200 || reply.status >= 300 {
             let code = parseErrorCode(reply.body) ?? ""
             let verdict = code.hasPrefix("account.") ? String(code.dropFirst("account.".count)) : PortableAuth.unavailable
-            if verdict == "revendas_renewal", path != "/v1/accounts/deletion" || reply.status != 409 {
+            if ["revendas_renewal", "pauta_renewal"].contains(verdict), path != "/v1/accounts/deletion" || reply.status != 409 {
                 return .err(PortableAuth.unavailable)
             }
             return .err(verdict)

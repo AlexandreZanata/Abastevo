@@ -452,6 +452,7 @@
 		FE9AA7426CCF365FE0CBBCC9 /* ProfileHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5EC3E9907F827C6524BB5B3 /* ProfileHomeView.swift */; };
 		2E6BD0A5D6EFCF44026D898D /* PremiumCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3007C1BA23C5637D2C1F3193 /* PremiumCards.swift */; };
 		E59D496E0B83E4ED1126C3DA /* PremiumPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69BE7C4E784D6B67A54AF399 /* PremiumPageViews.swift */; };
+		8774C1B3924C1D4C47A21A5E /* AccountPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEBA67FE5A897AC730DFD2A6 /* AccountPageViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -940,6 +941,7 @@
 		B5EC3E9907F827C6524BB5B3 /* ProfileHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileHomeView.swift; sourceTree = "<group>"; };
 		3007C1BA23C5637D2C1F3193 /* PremiumCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumCards.swift; sourceTree = "<group>"; };
 		69BE7C4E784D6B67A54AF399 /* PremiumPageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumPageViews.swift; sourceTree = "<group>"; };
+		EEBA67FE5A897AC730DFD2A6 /* AccountPageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountPageViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1234,6 +1236,7 @@
 			B5EC3E9907F827C6524BB5B3,
 			3007C1BA23C5637D2C1F3193,
 			69BE7C4E784D6B67A54AF399,
+			EEBA67FE5A897AC730DFD2A6,
 		); path = AnpFuelShell; sourceTree = "<group>"; };
 		D29A9AA1D40D68CDEC6567F6 /* Tests */ = {isa = PBXGroup; children = (
 			C94131A3A8D14E2994E71B30,
@@ -1881,6 +1884,7 @@
 			FE9AA7426CCF365FE0CBBCC9,
 			2E6BD0A5D6EFCF44026D898D,
 			E59D496E0B83E4ED1126C3DA,
+			8774C1B3924C1D4C47A21A5E,
 		); runOnlyForDeploymentPostprocessing = 0; };
 		58E6D120C756DCA8062CCDE6 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			D2C2E8915DB7BC9E8E642887,

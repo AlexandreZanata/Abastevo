@@ -18,7 +18,7 @@ ANDROID = ROOT / "app/src/main/kotlin"
 
 # Screen stem, Swift UI sources, related suites, acceptance case.
 FLOWS = """
-Account|AccountAccessViews AccountExportViews|AccountAccess AccountDataExport|Reautenticar, trocar e-mail, exportar e apagar a conta
+Account|AccountPageViews AccountAccessViews AccountExportViews|AccountAccess AccountDataExport|Reautenticar, trocar e-mail, exportar e apagar a conta
 Auth|AccountAccessViews ProfileTabViews|PortableAuthFlow AccountAccess|Apple, Google, chave, vínculo, cancelamento e recuperação
 BlockedUsers|CommunitySafetyViews|CommunitySafetyClient|Bloquear e desbloquear entre sessões
 Capture|CommunityTabViews ReceiptCameraView|PortableOcrAndFraming PortablePhotoFlow|Câmera real, recusa, OCR, sanitização e falha de envio

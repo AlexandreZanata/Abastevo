@@ -1109,13 +1109,15 @@ public final class AppStateViewModel: ObservableObject {
             case .err(let verdict):
                 viewModel.rehydrateAuth()
                 guard viewModel.currentAccountIdOrNil == ownerId else { return }
-                viewModel.authStatusMessage = verdict == "revendas_renewal"
-                    ? String(localized: "android.auth_error_revendas_renewal") : String(localized: "auth.delete.failed")
+                let refusal = AccountAccessError(verdict: verdict)
+                viewModel.authStatusMessage = [.revendasRenewal, .pautaRenewal].contains(refusal)
+                    ? AccountAccessCopy.message(for: refusal) : String(localized: "auth.delete.failed")
             }
         }
     }
 
     private func finishAccountDeletion(ownerId: String) {
+        UserDefaults.standard.removeObject(forKey: AccountProtection.dismissedKey)
         driverAccounting.purge()
         purgeDriverGps()
         navigation.stop()
