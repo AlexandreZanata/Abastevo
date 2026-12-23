@@ -8,6 +8,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.launch
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -27,7 +28,7 @@ class LocationPermissionHandlerTest {
 
     @AfterEach
     fun tearDown() {
-        unmockkStatic(ContextCompat::class)
+        unmockkStatic(ContextCompat::class, android.os.Looper::class)
     }
 
     @Test
@@ -104,6 +105,25 @@ class LocationPermissionHandlerTest {
         every { location.hasAccuracy() } returns true
         every { location.time } returns System.currentTimeMillis() + 60000
         org.junit.jupiter.api.Assertions.assertNull(handler.getFreshCaptureFix())
+    }
+
+    @Test fun theProvidersWorkOnlyWhileTheCameraIsOpen() = kotlinx.coroutines.test.runTest {
+        val manager = mockk<android.location.LocationManager>(relaxed = true)
+        every { context.getSystemService(android.location.LocationManager::class.java) } returns manager
+        every { manager.getProviders(true) } returns listOf("gps", "passive")
+        mockkStatic(android.os.Looper::class)
+        every { android.os.Looper.getMainLooper() } returns mockk()
+        every { ContextCompat.checkSelfPermission(context, any()) } returns PackageManager.PERMISSION_DENIED
+        handler.keepLooking()
+        io.mockk.verify(exactly = 0) { manager.requestLocationUpdates(any<String>(), any(), any(), any<android.location.LocationListener>(), any()) }
+        every { ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) } returns PackageManager.PERMISSION_GRANTED
+        val looking = launch { handler.keepLooking() }
+        testScheduler.runCurrent()
+        io.mockk.verify(exactly = 1) { manager.requestLocationUpdates("gps", any(), any(), any<android.location.LocationListener>(), any()) }
+        io.mockk.verify(exactly = 0) { manager.removeUpdates(any<android.location.LocationListener>()) }
+        looking.cancel()
+        looking.join()
+        io.mockk.verify(exactly = 1) { manager.removeUpdates(any<android.location.LocationListener>()) }
     }
 
     @Test fun presenceFixPrefersTheLastSecondsThenWaitsThenAcceptsTheLastMinute() = kotlinx.coroutines.test.runTest {

@@ -639,11 +639,24 @@ class CaptureOcrViewModel @Inject constructor(
         try {
             if (!stillHere() || !captureGate.isCurrent(previous)) return refused("photo.permission-expired")
             val renew = system || previous.cameraExpiresAtMillis - captureClock() <= 10_000
-            val permission = if (renew) {
+            suspend fun next(): PhotoCapturePermission {
                 val key = java.util.UUID.randomUUID().toString()
-                if (system) captureGate.authorizeSystemCamera(station, key)
-                else captureGate.authorizeCommunity(station, key)
-            } else previous
+                return if (system) captureGate.authorizeSystemCamera(station, key) else captureGate.authorizeCommunity(station, key)
+            }
+            val permission = when {
+                renew -> next()
+                // The first position came after the camera opened (B-BR-LOC-05). It never costs the photo.
+                !previous.locationSent -> try {
+                    kotlinx.coroutines.withTimeoutOrNull(LOCATED_RECEIPT_WAIT_MILLIS) {
+                        if (captureGate.locationReady()) next() else previous
+                    } ?: previous
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    previous
+                }
+                else -> previous
+            }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             // A phone slightly behind the issuer must never submit a pre-issuance timestamp.
             val ahead = permission.issuedAtMillis - captureClock()
@@ -1119,6 +1132,7 @@ class CaptureOcrViewModel @Inject constructor(
     companion object {
         const val MIN_STATION_AREA_METERS: Double = 150.0
         const val DEFAULT_CONDITION: String = "STANDARD"
+        private const val LOCATED_RECEIPT_WAIT_MILLIS = 3_000L
 
         fun isInsideStationArea(distanceMeters: Double?): Boolean =
             distanceMeters != null && distanceMeters.isFinite() && distanceMeters in 0.0..MIN_STATION_AREA_METERS
@@ -1132,8 +1146,9 @@ class CaptureOcrViewModel @Inject constructor(
      * has a server receipt or rejection. Receipt is distinct from validation.
      * Survives process death without resubmitting the review.
      */
-    private var submittedIds: List<String> =
+    internal var submittedIds: List<String> =
         savedState.get<ArrayList<String>>("submittedIds")?.toList() ?: emptyList()
+        private set
     private var statusPoller: kotlinx.coroutines.Job? = null
 
     init {

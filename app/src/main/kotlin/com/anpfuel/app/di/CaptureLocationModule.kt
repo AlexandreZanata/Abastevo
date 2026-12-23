@@ -17,5 +17,8 @@ object CaptureLocationModule {
 
     @Provides
     fun presenceFixSource(handler: LocationPermissionHandler): PresenceFixSource =
-        PresenceFixSource { waitMillis -> handler.getPresenceFix(waitMillis) }
+        object : PresenceFixSource {
+            override suspend fun currentFix(waitMillis: Long) = handler.getPresenceFix(waitMillis)
+            override suspend fun keepLooking() = handler.keepLooking()
+        }
 }

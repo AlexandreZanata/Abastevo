@@ -34,6 +34,9 @@ data class PhotoCapturePermission(
 /** The current position for a receipt, waiting at most [waitMillis]; null without permission or fix. */
 fun interface PresenceFixSource {
     suspend fun currentFix(waitMillis: Long): CaptureFix?
+
+    /** Keeps the phone looking for its position until it is cancelled, so that [currentFix] has one. It hands out nothing. */
+    suspend fun keepLooking() = Unit
 }
 
 /**
@@ -42,6 +45,15 @@ fun interface PresenceFixSource {
  */
 fun interface PresenceEvidence {
     suspend fun fixForReceipt(): CaptureFix?
+
+    /** [fixForReceipt] would give a fix at once. */
+    suspend fun ready(): Boolean = false
+
+    /**
+     * Runs while the camera is open and ends with it: a first fix often takes
+     * longer than the shutter may wait. Nothing happens for who sends no location.
+     */
+    suspend fun whileCameraOpen() = Unit
 
     companion object {
         val NONE = PresenceEvidence { null }
@@ -55,6 +67,8 @@ interface PhotoCaptureGate {
     suspend fun authorizeSystemCamera(stationId: String, clientCaptureId: String): PhotoCapturePermission =
         authorizeCommunity(stationId, clientCaptureId)
     fun isCurrent(permission: PhotoCapturePermission): Boolean
+    /** A receipt asked for now would carry a location, without waiting for one. */
+    suspend fun locationReady(): Boolean = false
     suspend fun authorize(stationId: String, clientCaptureId: String, fix: CaptureFix): PhotoCapturePermission
 }
 

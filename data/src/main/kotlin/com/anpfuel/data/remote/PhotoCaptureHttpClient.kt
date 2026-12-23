@@ -33,6 +33,8 @@ class PhotoCaptureHttpClient @Inject constructor(
     override fun isCurrent(permission: PhotoCapturePermission): Boolean =
         permission.origin == transport.origin && permission.ownerScope == transport.ownerScope()
 
+    override suspend fun locationReady(): Boolean = presence.ready()
+
     override suspend fun authorizeCommunity(stationId: String, clientCaptureId: String): PhotoCapturePermission =
         request(stationId, clientCaptureId, systemCamera = false)
 

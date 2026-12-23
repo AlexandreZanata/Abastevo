@@ -81,14 +81,20 @@ authorizes a price photo (`POST /v1/photo-captures`) may therefore carry the
 existing location object, for the in-app camera and for the system camera.
 
 - It happens only for a signed-in account that joined the program on this
-  phone's last wallet read, with location permission already granted. When the
-  phone has no such read yet, as after a new sign-in, opening the camera starts
-  one in the background; the camera does not wait for it. The photo
+  phone's last wallet read, with location permission already granted. When that
+  read is missing or knows of no membership, as after a new sign-in or joining on
+  another phone, opening the photo flow starts one in the background; the camera
+  does not wait for it. The photo
   flow does not ask for the permission for this purpose. For everyone else the
   app reads no position here and the request stays byte for byte the same.
 - The app sends one real position: of the last 5 seconds, else a new one within
   3 seconds, else the newest of the last minute. A simulated position, one with
   more than 100 m of uncertainty or one without its time stays on the phone.
+- For that account the phone looks for its position while the camera of the app is
+  on the screen, not before and not after, because a first position often takes
+  longer than 3 seconds. The result stays in memory. When the receipt went without a
+  position and one is there at the shutter, the app asks for a new receipt with it,
+  for at most 3 seconds; if that fails, the photo keeps the first receipt.
 - A position never costs the photo. Without one the request goes as before. A
   server that refuses the object (`community.capture-invalid` from an older
   version, `community.location-forged` when the clocks disagree) gets the same
@@ -102,7 +108,8 @@ existing location object, for the in-app camera and for the system camera.
 Code: `DeviceProximityRule` (domain), `FollowDeviceCityUseCase`
 (application), `CaptureOcrViewModel` and `HomeViewModel` (app). Presence
 evidence: `JoinedPresenceEvidence` (application), `PhotoCaptureHttpClient`
-(data) and `LocationPermissionHandler.getPresenceFix` (app).
+(data), `LocationPermissionHandler.getPresenceFix` and `keepLooking`, and
+`CaptureOcrViewModel` (app).
 
 ### B-BR-LOC-01 · Live contribution picker
 

@@ -16,6 +16,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -146,6 +147,32 @@ class LocationPermissionHandler @Inject constructor(
         )
     }
 
+    /**
+     * B-BR-LOC-05: keeps the providers working while the camera is open, so
+     * that [getPresenceFix] finds a position of the last seconds. Android holds
+     * the position; nothing is kept here. It ends when it is cancelled.
+     */
+    @SuppressLint("MissingPermission")
+    suspend fun keepLooking() {
+        if (!hasPreciseLocationPermission()) return
+        val manager = context.getSystemService(LocationManager::class.java)
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) = Unit
+            override fun onProviderEnabled(provider: String) = Unit
+            override fun onProviderDisabled(provider: String) = Unit
+            @Deprecated("Called by Android 8 and 9")
+            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+        }
+        try {
+            manager.getProviders(true).filterNot { it == LocationManager.PASSIVE_PROVIDER }.forEach { provider ->
+                runCatching { manager.requestLocationUpdates(provider, LOOKING_INTERVAL_MILLIS, 0f, listener, Looper.getMainLooper()) }
+            }
+            awaitCancellation()
+        } finally {
+            runCatching { manager.removeUpdates(listener) }
+        }
+    }
+
     private fun isFresh(location: Location): Boolean =
         (System.currentTimeMillis() - location.time) in 0..FRESH_LAST_KNOWN_MAX_AGE_MILLIS
 
@@ -198,6 +225,8 @@ class LocationPermissionHandler @Inject constructor(
     }
 
     private companion object {
+        const val LOOKING_INTERVAL_MILLIS = 1_000L
+
         /**
          * Cached fixes older than this are treated as stale and a fresh fix is requested.
          */

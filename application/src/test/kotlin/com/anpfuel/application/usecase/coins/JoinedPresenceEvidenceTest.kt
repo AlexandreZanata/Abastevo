@@ -7,9 +7,14 @@ import com.anpfuel.domain.coins.CoinsSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -29,6 +34,17 @@ class JoinedPresenceEvidenceTest {
     fun `a joined account sends its current fix`() = runTest {
         assertSame(fix, evidence { fix }.fixForReceipt())
         assertNull(PresenceEvidence.NONE.fixForReceipt())
+    }
+
+    @Test
+    fun `ready tells without waiting whether a receipt would carry a fix`() = runTest {
+        assertTrue(evidence { fix }.ready())
+        assertFalse(evidence { fix.copy(simulated = true) }.ready())
+        assertFalse(evidence { awaitCancellation() }.ready())
+        assertTrue(currentTime <= 500)
+        snapshots.kept = null
+        assertFalse(evidence { fix }.ready())
+        assertFalse(PresenceEvidence.NONE.ready())
     }
 
     @Test
@@ -67,6 +83,41 @@ class JoinedPresenceEvidenceTest {
         assertNull(evidence { sessions.account = "b"; fix }.fixForReceipt())
         sessions.account = "a"
         assertNull(evidence { snapshots.kept = null; fix }.fixForReceipt())
+    }
+
+    private inner class Looking : PresenceFixSource {
+        var running = false
+        override suspend fun currentFix(waitMillis: Long): CaptureFix? = null
+        override suspend fun keepLooking() {
+            running = true
+            try { awaitCancellation() } finally { running = false }
+        }
+    }
+
+    @Test
+    fun `B-BR-LOC-05 the position is looked for while the camera is open and only for who joined`() = runTest {
+        val looking = Looking()
+        val camera = JoinedPresenceEvidence(snapshots, sessions, looking, { now })
+        val open = launch { camera.whileCameraOpen() }
+        runCurrent()
+        assertTrue(looking.running)
+        open.cancelAndJoin()
+        assertFalse(looking.running, "the camera closed")
+
+        val kept = snapshots.kept!!
+        snapshots.kept = kept.copy(joined = false)
+        val waiting = launch { camera.whileCameraOpen() }
+        advanceTimeBy(3_500)
+        assertFalse(looking.running)
+        snapshots.kept = kept
+        advanceTimeBy(1_000)
+        assertTrue(looking.running, "the wallet arrived while the camera was open")
+        waiting.cancelAndJoin()
+
+        snapshots.kept = null
+        camera.whileCameraOpen()
+        assertFalse(looking.running)
+        PresenceEvidence.NONE.whileCameraOpen()
     }
 
     @Test
