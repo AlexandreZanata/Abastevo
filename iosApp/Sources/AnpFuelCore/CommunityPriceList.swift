@@ -39,6 +39,8 @@ public struct CommunityPriceList: Equatable, Sendable {
     public private(set) var hasNewPrices = false
 
     private var head: [CommunityPriceObservation] = []
+    /// The person asked for older rows, so the list is more than its first page.
+    private var holdsOlderRows = false
     private var refresh = CommunityFeedRefresh()
     /// The next look reads at once: a full saved page cannot say whether there are more, and the connection may be back.
     private var needsRead = false
@@ -51,13 +53,11 @@ public struct CommunityPriceList: Equatable, Sendable {
 
     /// Nil without a city.
     public mutating func open(_ next: Place?) {
-        guard next != place else {
-            if next == nil { isLoading = false }
-            return
+        if next != place {
+            place = next
+            clear()
         }
-        place = next
-        clear()
-        isLoading = next != nil
+        if next == nil { isLoading = false }
     }
 
     public mutating func select(_ next: FuelProduct) {
@@ -76,7 +76,8 @@ public struct CommunityPriceList: Equatable, Sendable {
         prices = []
         head = []
         nextCursor = nil
-        isLoading = place != nil
+        holdsOlderRows = false
+        isLoading = true
         isLoadingMore = false
         hasFailed = false
         isTrimmed = false
@@ -157,18 +158,20 @@ public struct CommunityPriceList: Equatable, Sendable {
             let longer = CommunityFeedWindow.appending(fresh, to: Self.live(prices, at: now), id: \.observation.stationId)
             prices = longer.items
             isTrimmed = isTrimmed || longer.trimmed
+            holdsOlderRows = true
             nextCursor = page.nextCursor == cursor ? nil : page.nextCursor
             return true
         }
         refresh.succeeded(at: now)
         needsRead = false
         let first = fresh.map(\.observation)
-        if !read.restarts, prices.count > CommunityFeedWindow.page || isTrimmed {
+        if holdsOlderRows, !read.restarts {
             hasNewPrices = first != head
             sweep(at: now)
         } else {
             prices = fresh
             head = first
+            holdsOlderRows = false
             nextCursor = page.nextCursor
             isTrimmed = false
             hasNewPrices = false

@@ -621,11 +621,13 @@ final class FirstLaunchUITests: XCTestCase {
         }
         tabButton("community", in: app).tap()
         captureWithScroll(app, "community", parts: 2)
+        app.swipeDown()
+        app.swipeDown()
         // The tab has a fuel of its own. Nothing is saved for this one and the invented server has no answer.
         let fuel = app.buttons[text("android.history_fuel_product_label")].firstMatch
         reach(fuel, in: app)
         fuel.tap()
-        let ethanol = app.buttons[text("android.fuel_product_ethanol")].firstMatch
+        let ethanol = app.buttons["Etanol"].firstMatch
         XCTAssertTrue(ethanol.waitForExistence(timeout: 10))
         ethanol.tap()
         reach(app.staticTexts[text("android.feed_unavailable")].firstMatch, in: app)

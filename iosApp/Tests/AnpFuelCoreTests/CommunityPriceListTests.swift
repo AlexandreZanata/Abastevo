@@ -180,6 +180,32 @@ final class CommunityPriceListTests: XCTestCase {
         XCTAssertEqual(list.nextCursor, "b")
     }
 
+    func testAShortListWithOlderRowsStaysWhereThePersonReadsToo() throws {
+        var list = opened()
+        XCTAssertTrue(list.finish(try XCTUnwrap(list.startRead(at: start)), with: page(1...3, next: "a"), at: start))
+        XCTAssertTrue(list.finish(try XCTUnwrap(list.startNextPage()), with: page(4...5), at: start))
+        let later = start.addingTimeInterval(60)
+        XCTAssertTrue(list.finish(try XCTUnwrap(list.startRead(at: later)), with: page(6...8, next: "b"), at: later))
+        XCTAssertEqual(list.prices.count, 5)
+        XCTAssertTrue(list.hasNewPrices)
+        XCTAssertTrue(list.finish(
+            try XCTUnwrap(list.startRead(restarting: true, at: later)), with: page(6...8, next: "b"), at: later
+        ))
+        XCTAssertEqual(ids(list), ["station-6", "station-7", "station-8"])
+        let last = later.addingTimeInterval(60)
+        XCTAssertTrue(list.finish(try XCTUnwrap(list.startRead(at: last)), with: page(1...3), at: last))
+        XCTAssertEqual(ids(list), ["station-1", "station-2", "station-3"], "one page alone follows the server")
+    }
+
+    func testAFuelChosenBeforeTheTabOpensDoesNotSayThatThereAreNoPrices() {
+        var list = CommunityPriceList()
+        list.select(.ethanol)
+        XCTAssertTrue(list.isLoading)
+        list.open(sorriso)
+        XCTAssertTrue(list.isLoading)
+        XCTAssertEqual(list.fuel, .ethanol)
+    }
+
     func testARefreshByThePersonReplacesTheRequestOnItsWay() throws {
         var list = opened()
         let slow = try XCTUnwrap(list.startRead(at: start))
