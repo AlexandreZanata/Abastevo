@@ -917,7 +917,7 @@ class IosAppIntegrityTests(unittest.TestCase):
     def test_savings_actions_fill_their_visible_touch_targets(self):
         shell = IOS_ROOT / "Sources/AnpFuelShell"
         view = (shell / "HomeSavingsCard.swift").read_text(encoding="utf-8")
-        action = view.split("Button { simulating = true }", 1)[1].split(".foregroundStyle(.white)", 1)[0]
+        action = view.split("Button { detour = DetourOpening() }", 1)[1].split(".foregroundStyle(.white)", 1)[0]
         self.assertIn(".buttonStyle(.abastevoOutlinedOnHero)", action)
         design = (shell / "DesignSystem.swift").read_text(encoding="utf-8")
         self.assertIn("AbastevoButtonStyle(kind: .outlinedOnHero, wide: true)", design)
